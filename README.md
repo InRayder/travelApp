@@ -19,7 +19,7 @@
 - **🤖 AI 智能輔助 (AI Integration)**
   - **AI 助理 (AI Assistant)**：整合 Google Generative AI，隨時提供旅行建議。
   - **AI 相機 (AI Camera)**：結合 MediaPipe 進行即時影像辨識。
-  - **Vlog 腳本生成 (Vlog Script)**：自動生成旅行 Vlog 錄影腳本。
+  - **Vlog Studio**：用 3 個問題決定影片感覺，把行程變成分鏡表；拍攝清單、構圖卡、剪輯包與 3D 運鏡教學（沒有 API Key 也能用模板）。
 - **✅ 待辦清單 (Checklist)**
   - 建立並管理旅遊前的行李清單及重要任務。
 - **📖 旅遊小冊 (Travel Booklet)**
@@ -38,6 +38,7 @@
 - **UI & 樣式**：[Tailwind CSS 4](https://tailwindcss.com/) & Sass
 - **地圖整合**：[Leaflet](https://leafletjs.com/)
 - **圖表分析**：[Chart.js](https://www.chartjs.org/) / [vue-chartjs](https://vue-chartjs.org/)
+- **3D 教學**：[Three.js](https://threejs.org/)（Vlog 運鏡／景別示範，延遲載入）
 - **AI 與機器視覺**：`@google/genai`、`@mediapipe/tasks-vision`
 - **圖標庫**：[FontAwesome 7](https://fontawesome.com/)
 - **拖曳互動**：[SortableJS](https://github.com/SortableJS/Sortable)

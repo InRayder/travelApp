@@ -189,6 +189,126 @@ export interface TripMeta {
 }
 
 // ============================================
+// Vlog Studio 類型 (Vlog Types)
+// ============================================
+
+export type VlogStyle = 'cinematic' | 'cozy' | 'reels' | 'food' | 'couple' | 'family';
+export type VlogRatio = '9:16' | '16:9';
+export type VlogLength = '60s' | '3m' | '8m';
+export type VlogGear = 'phone' | 'cam360' | 'action' | 'camera';
+export type VlogArc = 'hook' | 'setup' | 'peak' | 'ending';
+export type VlogShotType = 'WIDE' | 'MED' | 'CU' | 'BROLL' | 'AROLL' | 'SOUND';
+export type VlogShotSize = 'ELS' | 'LS' | 'MS' | 'CU' | 'ECU' | '-';
+export type VlogAngle = 'eye' | 'low' | 'high' | 'ground' | '-';
+export type VlogMove = 'static' | 'pan' | 'tilt' | 'dolly' | 'orbit' | 'whip' | 'pov';
+export type VlogMotive = 'reveal' | 'parallax' | 'follow' | 'calm' | 'detail' | 'transition' | 'sound' | 'moment';
+export type VlogShotStatus = 'todo' | 'done' | 'retake' | 'skipped';
+/** 整部片的主感覺：決定音樂、色調、節奏與鏡頭比例 */
+export type VlogFeel = 'yearn' | 'calm' | 'joy' | 'warm' | 'yum' | 'thrill';
+export type VlogWho = 'me' | 'pair' | 'family' | 'friends' | 'scenery';
+/** 每一段（場景）的小感覺，組成情緒曲線 */
+export type VlogMood = '期待' | '好奇' | '驚嘆' | '開心' | '滿足' | '寧靜' | '感動' | '興奮' | '放鬆' | '不捨';
+export type VlogSource = 'itinerary' | 'guides' | 'manual' | 'quick' | 'derive';
+
+export interface VlogShot {
+    id: string;
+    type: VlogShotType;
+    size: VlogShotSize;
+    angle: VlogAngle;
+    device: VlogGear;
+    lens: string;
+    move: VlogMove;
+    motive: VlogMotive;
+    sec: number;
+    /** 1 = 可捨棄、3 = 必拍 */
+    priority: 1 | 2 | 3;
+    desc: string;
+    /** 沒有指定器材時的替代拍法 */
+    alt?: string;
+    layers: { fg: string; mg: string; bg: string };
+    geom: string;
+    why: string;
+    moment?: string;
+    status: VlogShotStatus;
+    keep: boolean;
+    /** 使用者手動改過，AI「換一組」時不會覆蓋 */
+    edited?: boolean;
+    note?: string;
+    thumbId?: string;
+    doneAt?: string;
+}
+
+export interface VlogScene {
+    id: string;
+    /** 對應行程事件 id（隨拍或手動輸入時可能沒有） */
+    eventId?: string;
+    title: string;
+    time: string;
+    dayIndex: number;
+    category: Event['category'];
+    lat?: number;
+    lng?: number;
+    mood: VlogMood;
+    /** 情緒高低 1–5 */
+    level: number;
+    light: string;
+    golden?: boolean;
+    ask?: { feel: string; tell: string; reveal: string };
+    shots: VlogShot[];
+    /** AI 生成失敗、改用模板時標記 */
+    fallback?: boolean;
+}
+
+export interface VlogChapter {
+    id: string;
+    dayIndex: number;
+    title: string;
+    arc: VlogArc;
+    scenes: VlogScene[];
+}
+
+export interface VlogNote {
+    id: string;
+    tag: string;
+    text: string;
+    thumbId?: string;
+    time: string;
+    place?: string;
+    lat?: number;
+    lng?: number;
+    createdAt: string;
+}
+
+export interface VlogStory {
+    feel: VlogFeel;
+    who: VlogWho;
+    /** 最期待的那一刻（行程事件 id / 攻略 id / 手動 id），成為高潮 */
+    peakId?: string;
+    /** 每段的小感覺（key = 來源項目 id） */
+    moods: Record<string, VlogMood>;
+    /** 使用者手動改過的段落感覺，重新建議時不覆蓋 */
+    moodsEdited?: Record<string, VlogMood>;
+}
+
+export interface VlogProject {
+    id: string;
+    name: string;
+    style: VlogStyle;
+    ratio: VlogRatio;
+    length: VlogLength;
+    mode: 'plan' | 'quick';
+    gen: 'ai' | 'template';
+    source: VlogSource;
+    parentId?: string;
+    story?: VlogStory;
+    chapters: VlogChapter[];
+    notes: VlogNote[];
+    ruleOfSix: Record<number, boolean>;
+    createdAt: string;
+    updatedAt: string;
+}
+
+// ============================================
 // Store 狀態類型 (Store State Type)
 // ============================================
 
