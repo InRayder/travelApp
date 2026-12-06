@@ -1,0 +1,113 @@
+import { describe, it, expect, beforeEach } from 'vitest'
+import { mount, flushPromises } from '@vue/test-utils'
+import { setActivePinia, createPinia } from 'pinia'
+import { useTripStore } from '../../stores/trip'
+import SettingsModal from '../SettingsModal.vue'
+import ConfirmModal from '../ConfirmModal.vue'
+
+const mountSettings = async () => {
+    const wrapper = mount(SettingsModal, {
+        props: { isOpen: false },
+        global: { stubs: { 'font-awesome-icon': true, transition: false } }
+    })
+    await wrapper.setProps({ isOpen: true })
+    return wrapper
+}
+
+const clickTab = async (wrapper: Awaited<ReturnType<typeof mountSettings>>, name: string) => {
+    await wrapper.findAll('button').find(b => b.text() === name)!.trigger('click')
+}
+
+const clickButton = async (wrapper: Awaited<ReturnType<typeof mountSettings>>, text: string) => {
+    await wrapper.findAll('button').find(b => b.text().includes(text))!.trigger('click')
+}
+
+beforeEach(() => {
+    localStorage.clear()
+    setActivePinia(createPinia())
+})
+
+describe('SettingsModal', () => {
+    it('行程分頁：修改標題與新增旅伴會寫回 store', async () => {
+        const store = useTripStore()
+        store.title = '原標題'
+        const wrapper = await mountSettings()
+
+        const title = wrapper.find('input[placeholder="輸入旅遊標題"]')
+        expect((title.element as HTMLInputElement).value).toBe('原標題')
+        await title.setValue('新標題')
+        await title.trigger('change')
+        expect(store.title).toBe('新標題')
+
+        await clickButton(wrapper, '新增旅伴')
+        expect(store.travelers).toEqual(['我', '旅伴 2'])
+    })
+
+    it('依 store.settingsTab 開啟指定分頁', async () => {
+        const store = useTripStore()
+        store.setSettingsOpen(true, 'ai')
+        const wrapper = await mountSettings()
+        expect(wrapper.text()).toContain('Google AI Studio API Key')
+    })
+
+    it('AI 分頁：輸入 API Key 與切換即時搜尋', async () => {
+        const store = useTripStore()
+        const wrapper = await mountSettings()
+        await clickTab(wrapper, 'AI')
+        await wrapper.find('input[type="password"]').setValue('KEY')
+        expect(store.settings.aiSettings?.apiKey).toBe('KEY')
+        await wrapper.find('button[role="switch"]').trigger('click')
+        expect(store.settings.aiSettings?.enableGoogleSearch).toBe(false)
+    })
+
+    it('偏好分頁：切換時間格式', async () => {
+        const store = useTripStore()
+        const wrapper = await mountSettings()
+        await clickTab(wrapper, '偏好')
+        await clickButton(wrapper, '12小時制')
+        expect(store.settings.timeFormat).toBe('12h')
+    })
+
+    it('系統分頁：清空資料後關閉設定並顯示提示', async () => {
+        const store = useTripStore()
+        store.loadExampleData()
+        const wrapper = await mountSettings()
+        await clickTab(wrapper, '系統')
+        await clickButton(wrapper, '清空所有資料')
+
+        const confirm = wrapper.findComponent(ConfirmModal)
+        expect(confirm.props('isOpen')).toBe(true)
+        confirm.vm.$emit('confirm')
+        confirm.vm.$emit('close')
+        await flushPromises()
+
+        expect(store.days).toEqual([])
+        expect(wrapper.emitted('close')).toHaveLength(1)
+        expect(confirm.props('isOpen')).toBe(true)
+        expect(confirm.props('message')).toBe('資料已清空')
+    })
+
+    it('系統分頁：貼上文字匯入', async () => {
+        const store = useTripStore()
+        const wrapper = await mountSettings()
+        await clickTab(wrapper, '系統')
+        await clickButton(wrapper, '匯入備份')
+        await clickButton(wrapper, '文字貼上')
+        await wrapper.find('textarea').setValue(JSON.stringify({ title: '匯入的行程', days: [] }))
+        await clickButton(wrapper, '確認匯入')
+
+        expect(store.title).toBe('匯入的行程')
+        expect(wrapper.findComponent(ConfirmModal).props('message')).toBe('資料匯入成功')
+    })
+
+    it('系統分頁：格式錯誤時提示失敗', async () => {
+        const wrapper = await mountSettings()
+        await clickTab(wrapper, '系統')
+        await clickButton(wrapper, '匯入備份')
+        await clickButton(wrapper, '文字貼上')
+        await wrapper.find('textarea').setValue('{bad')
+        await clickButton(wrapper, '確認匯入')
+        expect(wrapper.findComponent(ConfirmModal).props('message')).toBe('匯入失敗：格式錯誤')
+        expect(wrapper.emitted('close')).toBeUndefined()
+    })
+})

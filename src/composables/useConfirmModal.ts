@@ -35,13 +35,14 @@ export function useConfirmModal() {
 
     /**
      * 處理確認動作
+     * ConfirmModal 按下確認時會依序發出 confirm、close。callback 延到 microtask 執行，
+     * 讓 callback 內再開的提示（例如「資料已清空」）不會馬上被後面的 close 關掉。
      */
     const confirm = () => {
-        if (confirmCallback.value) {
-            confirmCallback.value()
-            confirmCallback.value = null
-        }
+        const callback = confirmCallback.value
+        confirmCallback.value = null
         isOpen.value = false
+        if (callback) queueMicrotask(callback)
     }
 
     /**
