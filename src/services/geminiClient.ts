@@ -10,7 +10,7 @@
  * - 錯誤：一律拋出 {@link AiError}，message 已是給使用者看的中文說明，kind 可供程式判斷
  */
 import { GoogleGenAI, Type, type Content, type Schema } from '@google/genai'
-import { buildAiTools, getAiErrorMessage, resolveAiModel } from './aiModels'
+import { buildAiTools, getAiErrorMessage, resolveAiModel, toModelOptions, type AiModelOption } from './aiModels'
 
 export { Type }
 export type { Schema }
@@ -225,4 +225,27 @@ export async function generateJson<T = unknown>(opts: AiRequestOptions & { promp
     }
     const text = await call(opts, opts.prompt, { responseMimeType: 'application/json', responseSchema: opts.schema })
     return parseJsonLoose<T>(text)
+}
+
+/**
+ * 用使用者的 API Key 查詢可用的 Gemini 模型（Gemini API models.list）。
+ * 注意：清單代表「這把 Key 看得到的模型」，不代表一定有配額，Preview 模型在免費 Key 上仍可能 429。
+ */
+export async function listAvailableModels(apiKey: string, timeoutMs = 15_000): Promise<AiModelOption[]> {
+    const client = getClient(apiKey)
+    const controller = new AbortController()
+    const timer = setTimeout(() => controller.abort(), timeoutMs)
+    try {
+        const models = []
+        const pager = await client.models.list({ config: { pageSize: 100, abortSignal: controller.signal } })
+        for await (const m of pager) models.push(m)
+        const options = toModelOptions(models)
+        if (!options.length) throw new AiError('empty', '這把 API Key 沒有可用的 Gemini 文字模型')
+        return options
+    } catch (e) {
+        if (controller.signal.aborted) throw new AiError('timeout', '取得模型清單逾時，請稍後再試', e)
+        throw toAiError(e)
+    } finally {
+        clearTimeout(timer)
+    }
 }
