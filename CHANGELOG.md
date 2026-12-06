@@ -1,5 +1,10 @@
 # 更新日誌 (Changelog)
 
+## [0.4.4] - 2026-12-06
+
+### 修正 (Bug Fixes)
+- **地圖顯示「API KEY REQUIRED」**：CARTO 底圖已改為需要 API Key，未帶 Key 的圖磚會蓋上浮水印。改用 OpenStreetMap 官方圖磚（免費、免 Key），設定集中在 `src/utils/mapTiles.ts`。
+
 ## [0.4.3] - 2026-12-06
 
 ### 重構 (Refactor)
