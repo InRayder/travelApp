@@ -1,12 +1,16 @@
 <template>
-  <transition name="slide-up">
-    <div v-if="isOpen" class="fixed inset-0 flex items-end justify-center pointer-events-none" :style="{ zIndex }">
-      <div class="absolute inset-0 bg-black/30 pointer-events-auto transition-opacity" @click="emit('close')"></div>
-      <div class="bg-white w-full max-w-md rounded-t-3xl shadow-2xl pointer-events-auto flex flex-col h-[80vh] relative z-50">
+  <transition :name="isPhone ? 'slide-up' : 'slide-left'">
+    <!-- 手機：底部彈窗；iPad／桌面：右側抽屜，行程與地圖保持可見（POC「AI 助理 側邊抽屜」） -->
+    <div v-if="isOpen" class="fixed inset-0 flex pointer-events-none" :class="isPhone ? 'items-end justify-center' : 'items-stretch justify-end'" :style="{ zIndex }">
+      <div class="absolute inset-0 pointer-events-auto transition-opacity" :class="isPhone ? 'bg-black/30' : 'bg-black/10'" @click="emit('close')"></div>
+      <div
+        class="bg-white w-full shadow-2xl pointer-events-auto flex flex-col relative z-50"
+        :class="isPhone ? 'max-w-md rounded-t-3xl h-[80vh]' : 'max-w-[460px] h-full border-l border-[#ECE6D6] pt-[env(safe-area-inset-top)]'"
+      >
         
         <!-- Header -->
         <!-- Header -->
-        <div class="p-4 border-b border-gray-100 flex justify-between items-center bg-white rounded-t-3xl shrink-0">
+        <div class="p-4 border-b border-gray-100 flex justify-between items-center bg-white shrink-0" :class="{ 'rounded-t-3xl': isPhone }">
           <div class="flex items-center gap-3">
             <div class="w-8 h-8 rounded-full flex items-center justify-center text-white text-xs shadow-lg transition-colors duration-300"
                  :class="isAllPowerfulMode ? 'bg-gradient-to-br from-red-500 to-orange-500' : 'bg-gradient-to-br from-purple-500 to-blue-500'">
@@ -286,6 +290,7 @@ import { chat, toAiError } from '../services/geminiClient'
 import ConfirmModal from './ConfirmModal.vue'
 import MarkdownIt from 'markdown-it'
 import { useDynamicZIndex } from '../composables/useZIndex'
+import { useLayoutMode } from '../composables/useLayoutMode'
 import { buildDayDiffs } from '../utils/itineraryDiff'
 import type { Event } from '../stores/types'
 
@@ -299,6 +304,7 @@ const props = defineProps<{
 }>()
 
 const { zIndex } = useDynamicZIndex(toRef(props, 'isOpen'))
+const { isPhone } = useLayoutMode()
 
 const emit = defineEmits(['close', 'open-settings'])
 const store = useTripStore()
@@ -693,6 +699,17 @@ const sendMessage = async () => {
 .slide-up-enter-from,
 .slide-up-leave-to {
   transform: translateY(100%);
+  opacity: 0;
+}
+
+.slide-left-enter-active,
+.slide-left-leave-active {
+  transition: all 0.3s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.slide-left-enter-from,
+.slide-left-leave-to {
+  transform: translateX(100%);
   opacity: 0;
 }
 
