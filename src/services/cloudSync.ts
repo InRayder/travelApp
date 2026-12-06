@@ -1,0 +1,426 @@
+/**
+ * 雲端行程同步（Firestore）。
+ *
+ * - 作用中的雲端行程：監聽 trips/{id} 與各子集合，別台裝置的變更即時套用。
+ * - 本機存檔（tripStore.saveData）後稍等一下，把有變的文件寫回雲端。
+ * - 離線時 Firestore 會把寫入排隊，連上網路後自動送出；畫面一律以本機資料為準。
+ * - 衝突：以「文件」為單位。本機改過、還沒上傳的文件保留本機版，其他用雲端版；
+ *   兩人同時改同一份文件（例如同一天的行程）時，後送出的為準。
+ *
+ * 「上次確認的雲端版本」指紋存在 localStorage，關掉 App 再開也能分辨哪些是離線時改的。
+ */
+import { reactive } from 'vue'
+import type { Firestore, DocumentData } from 'firebase/firestore'
+import { getFirebase } from './firebase'
+import { useTripStore } from '../stores/trip'
+import { useTripListStore, getTripStorageKey } from '../stores/tripList'
+import { saveHooks } from '../stores/tripCore/saveHooks'
+import {
+    SUBCOLLECTIONS, TRIP_DOC, diffDocs, hashAll, hashDoc, mergeTrip, metaOf, ordersOf, reconcile, splitTrip,
+    type CloudDocs, type TripSnapshot
+} from '../stores/tripCore/cloudDocs'
+import { normalizeSavedTrip } from '../stores/tripCore/migrations'
+import { stripAiSettings } from '../stores/tripCore/deviceAi'
+import type { TripMeta } from '../stores/types'
+
+export type SyncStatus = 'idle' | 'loading' | 'syncing' | 'synced' | 'offline' | 'error'
+
+export const syncState = reactive({
+    status: 'idle' as SyncStatus,
+    tripId: null as string | null,
+    lastSyncedAt: null as string | null,
+    error: '' as string,
+    /** 雲端行程已被刪除或自己已被移出時為 true */
+    lost: false
+})
+
+export interface CloudUser {
+    uid: string
+    name: string
+    photoURL: string
+    provider: string
+}
+
+const SYNCED_KEY_PREFIX = 'easy_trip_sync_v1:'
+export const BACKUP_KEY_PREFIX = 'easy_trip_backup_v1:'
+const PUSH_DELAY_MS = 800
+const BATCH_LIMIT = 450
+
+let currentUser: CloudUser | null = null
+let session: {
+    tripId: string
+    unsubs: Array<() => void>
+    remote: CloudDocs
+    synced: Record<string, string>
+    pending: Set<string>
+    ready: boolean
+    pushTimer: ReturnType<typeof setTimeout> | null
+    applyTimer: ReturnType<typeof setTimeout> | null
+} | null = null
+
+const loadSynced = (tripId: string): Record<string, string> | null => {
+    try {
+        const raw = localStorage.getItem(SYNCED_KEY_PREFIX + tripId)
+        return raw ? JSON.parse(raw) : null
+    } catch {
+        return null
+    }
+}
+const saveSynced = (tripId: string, synced: Record<string, string>) =>
+    localStorage.setItem(SYNCED_KEY_PREFIX + tripId, JSON.stringify(synced))
+
+const fullPath = (tripId: string, rel: string) => (rel === TRIP_DOC ? `trips/${tripId}` : `trips/${tripId}/${rel}`)
+
+function localDocs(): CloudDocs {
+    const store = useTripStore()
+    return splitTrip(store.toSnapshot(), ordersOf(session?.remote || {}))
+}
+
+const isOnline = () => typeof navigator === 'undefined' || navigator.onLine !== false
+
+// ------------------------------------------------------------------
+// 啟動／停止
+// ------------------------------------------------------------------
+
+export function setCloudUser(user: CloudUser | null) {
+    currentUser = user
+    if (!user) stopTripSync()
+}
+
+/** 切換到某個行程時呼叫：雲端行程就開始同步，本機行程就停止 */
+export async function syncActiveTrip() {
+    const list = useTripListStore()
+    const meta = list.trips.find(t => t.id === list.activeTripId)
+    if (!currentUser || !meta?.cloud) {
+        stopTripSync()
+        return
+    }
+    if (session?.tripId === meta.id) return
+    await startTripSync(meta.id)
+}
+
+export function stopTripSync() {
+    if (!session) return
+    // 還沒送出的變更已經寫在本機快取，指紋也還是舊的；下次開啟這個行程時會被認出來並補送
+    if (session.pushTimer) clearTimeout(session.pushTimer)
+    if (session.applyTimer) clearTimeout(session.applyTimer)
+    session.unsubs.forEach(u => u())
+    session = null
+    syncState.status = 'idle'
+    syncState.tripId = null
+}
+
+async function startTripSync(tripId: string) {
+    stopTripSync()
+    const { db } = await getFirebase()
+    const { doc, collection, onSnapshot } = await import('firebase/firestore')
+
+    session = {
+        tripId, unsubs: [], remote: {}, synced: loadSynced(tripId) || {},
+        pending: new Set(['trip', ...SUBCOLLECTIONS]), ready: false, pushTimer: null, applyTimer: null
+    }
+    const s = session
+    const hadSynced = loadSynced(tripId) !== null
+    syncState.tripId = tripId
+    syncState.status = 'loading'
+    syncState.lost = false
+    syncState.error = ''
+
+    const onError = (e: any) => {
+        if (session !== s) return
+        console.error('雲端同步錯誤', e)
+        if (e?.code === 'permission-denied') {
+            syncState.lost = true
+            syncState.error = '沒有這個行程的權限，可能已被移出或行程已刪除'
+        } else {
+            syncState.error = e?.message || String(e)
+        }
+        syncState.status = 'error'
+    }
+
+    const markLoaded = (key: string) => {
+        if (!s.pending.delete(key) || s.pending.size > 0) return
+        s.ready = true
+        // 這台裝置第一次同步這個行程：沒有「上次確認的版本」可比，以雲端為準
+        applyRemote(!hadSynced)
+    }
+
+    s.unsubs.push(onSnapshot(doc(db, 'trips', tripId), { includeMetadataChanges: true }, snap => {
+        if (session !== s) return
+        if (snap.exists()) s.remote[TRIP_DOC] = snap.data() as DocumentData
+        else delete s.remote[TRIP_DOC]
+        if (!snap.exists() && !snap.metadata.fromCache) {
+            syncState.lost = true
+            syncState.status = 'error'
+            syncState.error = '這個行程已經不在雲端上'
+        }
+        updateStatusFromMetadata(snap.metadata.hasPendingWrites, snap.metadata.fromCache)
+        markLoaded('trip')
+        scheduleApply()
+    }, onError))
+
+    for (const name of SUBCOLLECTIONS) {
+        s.unsubs.push(onSnapshot(collection(db, 'trips', tripId, name), snap => {
+            if (session !== s) return
+            snap.docChanges().forEach(ch => {
+                const rel = `${name}/${ch.doc.id}`
+                if (ch.type === 'removed') delete s.remote[rel]
+                else s.remote[rel] = ch.doc.data()
+            })
+            markLoaded(name)
+            scheduleApply()
+        }, onError))
+    }
+}
+
+function updateStatusFromMetadata(hasPendingWrites: boolean, fromCache: boolean) {
+    if (syncState.status === 'error') return
+    if (hasPendingWrites || (session?.pushTimer)) {
+        syncState.status = isOnline() ? 'syncing' : 'offline'
+    } else if (fromCache && !isOnline()) {
+        syncState.status = 'offline'
+    } else {
+        syncState.status = 'synced'
+        syncState.lastSyncedAt = new Date().toISOString()
+    }
+}
+
+// ------------------------------------------------------------------
+// 收到雲端變更
+// ------------------------------------------------------------------
+
+function scheduleApply() {
+    if (!session?.ready) return
+    if (session.applyTimer) clearTimeout(session.applyTimer)
+    session.applyTimer = setTimeout(() => applyRemote(), 30)
+}
+
+function applyRemote(remoteWins = false) {
+    const s = session
+    if (!s || !s.ready) return
+    s.applyTimer = null
+    const store = useTripStore()
+    if (store.id !== s.tripId) return
+
+    const local = localDocs()
+    const { docs, dirty } = remoteWins ? { docs: s.remote, dirty: false } : reconcile(s.remote, local, s.synced)
+    s.synced = hashAll(s.remote)
+    saveSynced(s.tripId, s.synced)
+
+    const merged = mergeTrip(docs)
+    if (merged && hashAllEqual(docs, local) === false) {
+        store.applySnapshot(merged)
+    }
+    if (dirty) schedulePush()
+}
+
+function hashAllEqual(a: CloudDocs, b: CloudDocs): boolean {
+    const ka = Object.keys(a), kb = Object.keys(b)
+    if (ka.length !== kb.length) return false
+    return ka.every(k => hashDoc(a[k]) === hashDoc(b[k]))
+}
+
+// ------------------------------------------------------------------
+// 送出本機變更
+// ------------------------------------------------------------------
+
+saveHooks.afterSave = (tripId: string) => {
+    if (session && session.tripId === tripId) schedulePush()
+}
+
+function schedulePush() {
+    const s = session
+    if (!s) return
+    if (s.pushTimer) clearTimeout(s.pushTimer)
+    syncState.status = isOnline() ? 'syncing' : 'offline'
+    s.pushTimer = setTimeout(() => { void pushNow() }, PUSH_DELAY_MS)
+}
+
+async function pushNow() {
+    const s = session
+    if (!s) return
+    s.pushTimer = null
+    if (!s.ready || !currentUser) return
+    const store = useTripStore()
+    if (store.id !== s.tripId) return
+
+    const local = localDocs()
+    const { set, del } = diffDocs(s.synced, local)
+    if (!set.length && !del.length) {
+        updateStatusFromMetadata(false, false)
+        return
+    }
+
+    const { db } = await getFirebase()
+    const now = new Date().toISOString()
+    const ops: Array<{ path: string; data?: DocumentData }> = []
+    for (const rel of set) {
+        const prevMeta = metaOf(s.remote[rel])
+        const data: DocumentData = { ...local[rel], ...prevMeta, updatedAt: now, updatedBy: currentUser.uid }
+        if (rel.startsWith('expenses/') && !prevMeta.createdBy) data.createdBy = currentUser.uid
+        ops.push({ path: fullPath(s.tripId, rel), data })
+        s.synced[rel] = hashDoc(local[rel])
+    }
+    for (const rel of del) {
+        ops.push({ path: fullPath(s.tripId, rel) })
+        delete s.synced[rel]
+    }
+    saveSynced(s.tripId, s.synced)
+
+    try {
+        await commitOps(db, ops)
+        if (session === s) updateStatusFromMetadata(false, false)
+    } catch (e: any) {
+        console.error('上傳失敗', e)
+        if (session === s) {
+            syncState.status = 'error'
+            syncState.error = e?.code === 'permission-denied' ? '你沒有修改這部分的權限' : (e?.message || String(e))
+        }
+    }
+}
+
+async function commitOps(db: Firestore, ops: Array<{ path: string; data?: DocumentData }>) {
+    const { doc, writeBatch } = await import('firebase/firestore')
+    for (let i = 0; i < ops.length; i += BATCH_LIMIT) {
+        const batch = writeBatch(db)
+        for (const op of ops.slice(i, i + BATCH_LIMIT)) {
+            if (op.data) batch.set(doc(db, op.path), op.data)
+            else batch.delete(doc(db, op.path))
+        }
+        // 離線時這個 Promise 會等到連上網路才完成，但寫入已經進了本機佇列，畫面不用等
+        await batch.commit()
+    }
+}
+
+// ------------------------------------------------------------------
+// 行程清單、上傳、刪除
+// ------------------------------------------------------------------
+
+/** 讀取雲端上「我參加的行程」，併進行程清單 */
+export async function refreshCloudTrips(): Promise<void> {
+    if (!currentUser) return
+    const { db } = await getFirebase()
+    const { collection, query, where, getDocs } = await import('firebase/firestore')
+    const snap = await getDocs(query(collection(db, 'trips'), where('memberIds', 'array-contains', currentUser.uid)))
+    const list: TripMeta[] = snap.docs.map(d => {
+        const data = d.data()
+        const role = data.members?.[currentUser!.uid]?.role || (data.ownerId === currentUser!.uid ? 'owner' : 'viewer')
+        return {
+            id: d.id,
+            title: data.title || '未命名行程',
+            ownerId: data.ownerId,
+            collaborators: (data.memberIds || []).filter((u: string) => u !== data.ownerId),
+            createdAt: data.createdAt || data.updatedAt || new Date().toISOString(),
+            updatedAt: data.updatedAt || new Date().toISOString(),
+            cloud: true,
+            role
+        }
+    })
+    useTripListStore().mergeCloudTrips(list)
+}
+
+/** 這台裝置上還沒上傳的本機行程 */
+export function localOnlyTrips(): TripMeta[] {
+    return useTripListStore().trips.filter(t => !t.cloud)
+}
+
+/**
+ * 把一個本機行程上傳成雲端行程。
+ * 上傳前在本機留一份備份（easy_trip_backup_v1:{舊 id}），上傳後行程換成新的雲端 id。
+ */
+export async function uploadLocalTrip(localId: string): Promise<string> {
+    if (!currentUser) throw new Error('請先登入')
+    const user = currentUser
+    const list = useTripListStore()
+    const store = useTripStore()
+    const meta = list.trips.find(t => t.id === localId)
+    if (!meta || meta.cloud) throw new Error('找不到這個本機行程')
+
+    // 作用中的行程以 store 為準（可能有還沒寫進 localStorage 的變更）
+    let snapshot: TripSnapshot
+    const raw = localStorage.getItem(getTripStorageKey(localId))
+    if (store.id === localId) {
+        store.persistLocal()
+        snapshot = JSON.parse(JSON.stringify(store.toSnapshot()))
+    } else if (raw) {
+        const data = normalizeSavedTrip(JSON.parse(raw))
+        snapshot = {
+            title: data.title, startDate: data.startDate, settings: stripAiSettings(data.settings), travelers: data.travelers,
+            days: data.days, backups: data.backups, expenses: data.expenses, passes: data.passes,
+            attractionGuides: data.attractionGuides, checklists: data.checklists, currencies: data.currencies || store.currencies
+        }
+    } else {
+        throw new Error('這個行程沒有資料')
+    }
+    if (raw) localStorage.setItem(BACKUP_KEY_PREFIX + localId, raw)
+
+    const { db } = await getFirebase()
+    const { doc, collection } = await import('firebase/firestore')
+    const newId = doc(collection(db, 'trips')).id
+    const now = new Date().toISOString()
+    const docs = splitTrip(snapshot)
+    const ops: Array<{ path: string; data?: DocumentData }> = []
+    // 主文件先寫（規則要先有成員名單，子文件才能寫）
+    ops.push({
+        path: fullPath(newId, TRIP_DOC),
+        data: {
+            ...docs[TRIP_DOC],
+            ownerId: user.uid,
+            memberIds: [user.uid],
+            members: { [user.uid]: { role: 'owner', name: user.name, photoURL: user.photoURL, joinedAt: now } },
+            schemaVersion: 1,
+            createdAt: now,
+            updatedAt: now,
+            updatedBy: user.uid
+        }
+    })
+    await commitOps(db, ops)
+    const children = Object.keys(docs).filter(p => p !== TRIP_DOC).map(rel => ({
+        path: fullPath(newId, rel),
+        data: { ...docs[rel], updatedAt: now, updatedBy: user.uid, ...(rel.startsWith('expenses/') ? { createdBy: user.uid } : {}) }
+    }))
+    if (children.length) await commitOps(db, children)
+
+    // 本機：資料搬到新 key、清單換成雲端行程、記下已同步的版本
+    const payload = { ...snapshot, id: newId, ownerId: user.uid, collaborators: [] }
+    localStorage.setItem(getTripStorageKey(newId), JSON.stringify(payload))
+    localStorage.removeItem(getTripStorageKey(localId))
+    saveSynced(newId, hashAll(docs))
+    list.replaceWithCloudTrip(localId, {
+        ...meta, id: newId, ownerId: user.uid, collaborators: [], cloud: true, role: 'owner', updatedAt: now
+    })
+    if (store.id === localId) {
+        store.id = newId
+        store.ownerId = user.uid
+        await syncActiveTrip()
+    }
+    return newId
+}
+
+/** 刪除雲端行程（只有擁有者可以）。先刪子文件再刪主文件 */
+export async function deleteCloudTrip(tripId: string) {
+    const { db } = await getFirebase()
+    const { collection, getDocs } = await import('firebase/firestore')
+    if (session?.tripId === tripId) stopTripSync()
+    const ops: Array<{ path: string }> = []
+    for (const name of SUBCOLLECTIONS) {
+        const snap = await getDocs(collection(db, 'trips', tripId, name))
+        snap.docs.forEach(d => ops.push({ path: `trips/${tripId}/${name}/${d.id}` }))
+    }
+    ops.push({ path: `trips/${tripId}` })
+    await commitOps(db, ops)
+    localStorage.removeItem(SYNCED_KEY_PREFIX + tripId)
+}
+
+/** 登出時清掉同步指紋（雲端行程快取由 tripList.removeCloudTrips 清） */
+export function clearSyncRecords() {
+    for (let i = localStorage.length - 1; i >= 0; i--) {
+        const k = localStorage.key(i)
+        if (k?.startsWith(SYNCED_KEY_PREFIX)) localStorage.removeItem(k)
+    }
+}
+
+if (typeof window !== 'undefined') {
+    window.addEventListener('online', () => { if (session) schedulePush() })
+    window.addEventListener('offline', () => { if (session) syncState.status = 'offline' })
+}

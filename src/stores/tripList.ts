@@ -60,8 +60,9 @@ export const useTripListStore = defineStore('tripList', {
                 }
             }
 
-            // 確保至少有一筆行程（涵蓋全新使用者與舊版升級兩種情境）
-            if (!this.trips.some(t => t.id === LEGACY_TRIP_ID)) {
+            // 確保至少有一筆行程（涵蓋全新使用者與舊版升級兩種情境）。
+            // 舊版的 local-default 上傳到雲端後會換成雲端 id，那時就不再補回來。
+            if (this.trips.length === 0) {
                 const now = new Date().toISOString()
                 this.trips.unshift({
                     id: LEGACY_TRIP_ID,
@@ -140,6 +141,46 @@ export const useTripListStore = defineStore('tripList', {
                 this.activeTripId = this.trips[0]?.id || LEGACY_TRIP_ID
             }
             this.saveIndex()
+        },
+        /** 本機行程上傳到雲端後換成雲端 id（保留在清單中的位置） */
+        replaceWithCloudTrip(oldId: string, meta: TripMeta) {
+            const idx = this.trips.findIndex(t => t.id === oldId)
+            if (idx === -1) this.trips.push(meta)
+            else this.trips.splice(idx, 1, meta)
+            if (this.activeTripId === oldId) this.activeTripId = meta.id
+            this.saveIndex()
+        },
+        /** 登入後把雲端上「我參加的行程」併進清單：新增沒有的、更新標題與角色、移除已經沒權限的 */
+        mergeCloudTrips(list: TripMeta[]) {
+            const ids = new Set(list.map(t => t.id))
+            const removed = this.trips.filter(t => t.cloud && !ids.has(t.id)).map(t => t.id)
+            this.trips = this.trips.filter(t => !t.cloud || ids.has(t.id))
+            for (const remote of list) {
+                const existing = this.trips.find(t => t.id === remote.id)
+                if (existing) Object.assign(existing, remote)
+                else this.trips.push(remote)
+            }
+            removed.forEach(id => localStorage.removeItem(getTripStorageKey(id)))
+            this.ensureActive()
+            this.saveIndex()
+            return removed
+        },
+        /** 登出：清掉這台裝置上的雲端行程快取（雲端資料不受影響），只留本機行程 */
+        removeCloudTrips() {
+            this.trips.filter(t => t.cloud).forEach(t => localStorage.removeItem(getTripStorageKey(t.id)))
+            this.trips = this.trips.filter(t => !t.cloud)
+            this.ensureActive()
+            this.saveIndex()
+        },
+        /** 清單空了就補一筆本機行程，作用中的行程不在清單裡就切到第一筆 */
+        ensureActive() {
+            if (this.trips.length === 0) {
+                const now = new Date().toISOString()
+                this.trips.push({ id: crypto.randomUUID(), title: '我的行程', ownerId: 'local', collaborators: [], createdAt: now, updatedAt: now })
+            }
+            if (!this.trips.some(t => t.id === this.activeTripId)) {
+                this.activeTripId = this.trips[0].id
+            }
         },
         setActiveTrip(id: string) {
             if (this.trips.some(t => t.id === id)) {

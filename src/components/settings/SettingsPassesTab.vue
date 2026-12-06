@@ -47,6 +47,7 @@
 </template>
 
 <script setup lang="ts">
+import { shrinkImageDataUrl } from '../../utils/imageResize'
 import { ref } from 'vue'
 import { useTripStore } from '../../stores/trip'
 import { useSettingsDialog } from './dialog'
@@ -65,8 +66,14 @@ const triggerPassImageUpload = () => {
     const file = (e.target as HTMLInputElement).files?.[0]
     if (!file) return
     const reader = new FileReader()
-    reader.onload = (res) => {
-      newPassImage.value = res.target?.result as string
+    reader.onload = async (res) => {
+      const raw = res.target?.result as string
+      // 縮小照片：避免塞爆本機空間，也讓票券能同步到雲端
+      try {
+        newPassImage.value = await shrinkImageDataUrl(raw)
+      } catch {
+        newPassImage.value = raw
+      }
     }
     reader.readAsDataURL(file)
   }

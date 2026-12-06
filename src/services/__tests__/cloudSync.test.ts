@@ -1,0 +1,177 @@
+/**
+ * 雲端同步流程測試：用記憶體版的假 Firestore 取代真的 SDK，
+ * 驗證上傳、本機修改送出、收到別台裝置變更、離線時改的內容不會被蓋掉。
+ */
+import { describe, it, expect, beforeEach, vi } from 'vitest'
+import { setActivePinia, createPinia } from 'pinia'
+
+// ---------------- 假 Firestore ----------------
+type Listener = { path: string; kind: 'doc' | 'col'; cb: (s: any) => void; seen: Map<string, string> }
+const db = new Map<string, any>()
+let listeners: Listener[] = []
+let autoId = 0
+const clone = (v: any) => JSON.parse(JSON.stringify(v))
+const childrenOf = (col: string) => [...db.keys()].filter(k => k.startsWith(col + '/') && !k.slice(col.length + 1).includes('/'))
+
+function fire(l: Listener) {
+    if (l.kind === 'doc') {
+        const data = db.get(l.path)
+        l.cb({ exists: () => data !== undefined, data: () => clone(data), metadata: { hasPendingWrites: false, fromCache: false } })
+        return
+    }
+    const now = new Map(childrenOf(l.path).map(k => [k, JSON.stringify(db.get(k))]))
+    const changes: any[] = []
+    now.forEach((v, k) => {
+        if (l.seen.get(k) !== v) changes.push({ type: l.seen.has(k) ? 'modified' : 'added', doc: { id: k.split('/').pop(), data: () => JSON.parse(v) } })
+    })
+    l.seen.forEach((v, k) => {
+        if (!now.has(k)) changes.push({ type: 'removed', doc: { id: k.split('/').pop(), data: () => JSON.parse(v) } })
+    })
+    l.seen = now
+    if (changes.length || !(l as any).fired) {
+        ;(l as any).fired = true
+        l.cb({ docChanges: () => changes })
+    }
+}
+const notifyAll = () => listeners.forEach(fire)
+const remoteWrite = (path: string, data: any) => { if (data === null) db.delete(path); else db.set(path, clone(data)); notifyAll() }
+
+vi.mock('firebase/firestore', () => ({
+    doc: (base: any, ...segs: string[]) => {
+        if (base?.kind === 'col') { const id = 'auto' + (++autoId); return { kind: 'doc', path: base.path + '/' + id, id } }
+        const path = segs.join('/')
+        return { kind: 'doc', path, id: segs[segs.length - 1] }
+    },
+    collection: (_db: any, ...segs: string[]) => ({ kind: 'col', path: segs.join('/') }),
+    onSnapshot: (ref: any, ...args: any[]) => {
+        const cb = typeof args[0] === 'function' ? args[0] : args[1]
+        const l: Listener = { path: ref.path, kind: ref.kind, cb, seen: new Map() }
+        listeners.push(l)
+        queueMicrotask(() => fire(l))
+        return () => { listeners = listeners.filter(x => x !== l) }
+    },
+    writeBatch: () => {
+        const ops: Array<[string, any]> = []
+        return {
+            set: (ref: any, data: any) => ops.push([ref.path, clone(data)]),
+            delete: (ref: any) => ops.push([ref.path, null]),
+            commit: async () => { ops.forEach(([p, d]) => d === null ? db.delete(p) : db.set(p, d)); notifyAll() }
+        }
+    },
+    query: (col: any, w: any) => ({ ...col, where: w }),
+    where: (field: string, op: string, value: any) => ({ field, op, value }),
+    getDocs: async (q: any) => {
+        let keys = childrenOf(q.path)
+        if (q.where) keys = keys.filter(k => (db.get(k)[q.where.field] || []).includes(q.where.value))
+        return { docs: keys.map(k => ({ id: k.split('/').pop(), data: () => clone(db.get(k)) })) }
+    }
+}))
+vi.mock('../firebase', () => ({
+    isCloudConfigured: true,
+    getFirebase: async () => ({ db: {}, auth: {}, app: {} })
+}))
+
+import { useTripStore } from '../../stores/trip'
+import { useTripListStore, LEGACY_TRIP_ID } from '../../stores/tripList'
+import { setCloudUser, uploadLocalTrip, syncActiveTrip, stopTripSync, refreshCloudTrips, syncState } from '../cloudSync'
+
+const flush = async (ms = 0) => {
+    for (let i = 0; i < 5; i++) await new Promise(r => setTimeout(r, 0))
+    if (ms) await new Promise(r => setTimeout(r, ms))
+    for (let i = 0; i < 5; i++) await new Promise(r => setTimeout(r, 0))
+}
+
+const user = { uid: 'u1', name: '我', photoURL: '', provider: 'google.com' }
+
+beforeEach(() => {
+    stopTripSync()
+    db.clear()
+    listeners = []
+    localStorage.clear()
+    setActivePinia(createPinia())
+})
+
+async function setupUploaded() {
+    const list = useTripListStore()
+    list.loadIndex()
+    const store = useTripStore()
+    store.loadData(list.activeTripId)
+    store.addExpenseRecord({ id: 'x0', title: '機票', amount: 8000, currency: 'TWD', category: 'transport', date: '2026-09-10', payer: '我', split: ['我'] })
+    setCloudUser(user)
+    const id = await uploadLocalTrip(LEGACY_TRIP_ID)
+    await flush()
+    return { list, store, id }
+}
+
+describe('cloudSync', () => {
+    it('上傳本機行程：建立主文件與子文件，清單換成雲端 id 並留下備份', async () => {
+        const { list, store, id } = await setupUploaded()
+        const main = db.get(`trips/${id}`)
+        expect(main.ownerId).toBe('u1')
+        expect(main.memberIds).toEqual(['u1'])
+        expect(main.settings.aiSettings).toBeUndefined()
+        expect(childrenOf(`trips/${id}/days`).length).toBe(store.days.length)
+        expect(childrenOf(`trips/${id}/expenses`).length).toBe(store.expenses.length)
+        expect(db.get(childrenOf(`trips/${id}/expenses`)[0]).createdBy).toBe('u1')
+        expect(list.activeTripId).toBe(id)
+        expect(list.trips[0].cloud).toBe(true)
+        expect(store.id).toBe(id)
+        expect(localStorage.getItem('easy_trip_backup_v1:' + LEGACY_TRIP_ID)).toBeTruthy()
+    })
+
+    it('本機修改只寫有變的文件；別台裝置的修改會套用進來', async () => {
+        const { store, id } = await setupUploaded()
+        const before = JSON.stringify(db.get(`trips/${id}/days/d001`))
+        store.title = '改過的標題'
+        store.saveData()
+        store.addExpenseRecord({ id: 'new1', title: '咖啡', amount: 500, currency: 'JPY', category: 'food', date: '2026-09-10', payer: '我', split: ['我'] })
+        await flush(1000)
+        expect(db.get(`trips/${id}`).title).toBe('改過的標題')
+        expect(db.get(`trips/${id}/expenses/new1`).createdBy).toBe('u1')
+        expect(JSON.stringify(db.get(`trips/${id}/days/d001`))).toBe(before)
+
+        // 別台裝置改了記帳金額
+        remoteWrite(`trips/${id}/expenses/new1`, { ...db.get(`trips/${id}/expenses/new1`), amount: 999 })
+        await flush(100)
+        expect(store.expenses.find(e => e.id === 'new1')?.amount).toBe(999)
+        expect(syncState.status).not.toBe('error')
+    })
+
+    it('本機還沒送出的修改不會被雲端蓋掉', async () => {
+        const { store, id } = await setupUploaded()
+        store.title = '本機標題'
+        store.saveData() // 還在等待送出（800ms）
+        const exp = db.get(childrenOf(`trips/${id}/expenses`)[0])
+        remoteWrite(childrenOf(`trips/${id}/expenses`)[0], { ...exp, title: '雲端改的' })
+        await flush(50)
+        expect(store.title).toBe('本機標題')
+        expect(store.expenses.find(e => e.id === exp.id)?.title).toBe('雲端改的')
+        await flush(1000)
+        expect(db.get(`trips/${id}`).title).toBe('本機標題')
+        expect(db.get(`trips/${id}`).memberIds).toEqual(['u1'])
+    })
+
+    it('新裝置登入：從雲端下載行程，以雲端內容為準', async () => {
+        const { id, store } = await setupUploaded()
+        const title = store.title
+        stopTripSync()
+        // 模擬另一台裝置：清空本機
+        localStorage.clear()
+        setActivePinia(createPinia())
+        const list = useTripListStore()
+        list.loadIndex()
+        setCloudUser(user)
+        await refreshCloudTrips()
+        list.setActiveTrip(id)
+        const store2 = useTripStore()
+        store2.loadData(id)
+        expect(store2.days).toEqual([])
+        await syncActiveTrip()
+        await flush(100)
+        expect(store2.title).toBe(title)
+        expect(store2.days.length).toBeGreaterThan(0)
+        // 下載後不應該把雲端內容改掉
+        expect(db.get(`trips/${id}`).title).toBe(title)
+    })
+})
+

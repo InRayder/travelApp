@@ -324,3 +324,65 @@ describe('importData', () => {
         expect(store.importData('nope')).toEqual({ success: false, error: '匯入失敗：格式錯誤' })
     })
 })
+
+describe('雲端行程（清單與套用）', () => {
+    const meta = (id: string, extra: Record<string, unknown> = {}) => ({
+        id, title: id, ownerId: 'u1', collaborators: [], createdAt: '', updatedAt: '', cloud: true, role: 'owner' as const, ...extra
+    })
+
+    it('上傳後本機 id 換成雲端 id，舊的 local-default 不會被補回來', () => {
+        const list = useTripListStore()
+        list.loadIndex()
+        list.replaceWithCloudTrip(LEGACY_TRIP_ID, meta('cloud1'))
+        expect(list.activeTripId).toBe('cloud1')
+        setActivePinia(createPinia())
+        const again = useTripListStore()
+        again.loadIndex()
+        expect(again.trips.map(t => t.id)).toEqual(['cloud1'])
+    })
+
+    it('mergeCloudTrips 新增、更新並移除已沒有權限的雲端行程與其快取', () => {
+        const list = useTripListStore()
+        list.loadIndex()
+        list.mergeCloudTrips([meta('a'), meta('b')])
+        localStorage.setItem(getTripStorageKey('b'), '{}')
+        const removed = list.mergeCloudTrips([meta('a', { title: '新名字' })])
+        expect(removed).toEqual(['b'])
+        expect(localStorage.getItem(getTripStorageKey('b'))).toBeNull()
+        expect(list.trips.find(t => t.id === 'a')?.title).toBe('新名字')
+        expect(list.trips.some(t => t.id === LEGACY_TRIP_ID)).toBe(true)
+    })
+
+    it('登出時移除雲端行程；清單空了會補一筆本機行程', () => {
+        const list = useTripListStore()
+        list.loadIndex()
+        list.replaceWithCloudTrip(LEGACY_TRIP_ID, meta('c'))
+        list.removeCloudTrips()
+        expect(list.trips.length).toBe(1)
+        expect(list.trips[0].cloud).toBeFalsy()
+        expect(list.activeTripId).toBe(list.trips[0].id)
+    })
+
+    it('雲端行程沒有本機快取時顯示空白、不載入範例', () => {
+        const list = useTripListStore()
+        list.loadIndex()
+        list.mergeCloudTrips([meta('remote', { title: '雲端的行程' })])
+        const store = useTripStore()
+        store.loadData('remote')
+        expect(store.title).toBe('雲端的行程')
+        expect(store.days).toEqual([])
+        expect(localStorage.getItem(getTripStorageKey('remote'))).toBeNull()
+    })
+
+    it('applySnapshot 套用雲端內容並保留裝置上的 AI 設定', () => {
+        const store = useTripStore()
+        store.loadData('t1')
+        store.settings.aiSettings = { apiKey: 'K', model: 'm' }
+        const snap = store.toSnapshot()
+        store.applySnapshot({ ...snap, title: '別台改的', days: [{ dateStr: 'x', events: [makeEvent({ time: '12:00', id: 'b' }), makeEvent({ time: '08:00', id: 'a' })] }] })
+        expect(store.title).toBe('別台改的')
+        expect(store.days[0].events.map(e => e.id)).toEqual(['a', 'b'])
+        expect(store.settings.aiSettings?.apiKey).toBe('K')
+        expect(saved('t1').title).toBe('別台改的')
+    })
+})

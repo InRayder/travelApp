@@ -11,6 +11,8 @@ import {
 import { formatDayDateStr, recalculateDayStrings, sortEventsByTime } from './tripCore/dates'
 import { normalizeSavedTrip, parseImportJson, sanitizeImportedTrip } from './tripCore/migrations'
 import { loadDeviceAiSettings, resolveAiSettings, saveDeviceAiSettings, stripAiSettings } from './tripCore/deviceAi'
+import { saveHooks } from './tripCore/saveHooks'
+import type { TripSnapshot } from './tripCore/cloudDocs'
 import type {
     Guide,
     TransportPass,
@@ -175,6 +177,16 @@ export const useTripStore = defineStore('trip', {
             }
 
             if (!saved) {
+                // 雲端行程在這台裝置還沒有快取：先顯示空白，等雲端資料下載後由同步程式填入
+                if (useTripListStore().trips.find(t => t.id === id)?.cloud) {
+                    const meta = useTripListStore().trips.find(t => t.id === id)!
+                    this.applySnapshot({
+                        title: meta.title, startDate: this.startDate, settings: stripAiSettings(createDefaultSettings()),
+                        travelers: [], days: [], backups: [], expenses: [], passes: [], attractionGuides: {},
+                        checklists: [], currencies: createDefaultCurrencies()
+                    }, { persist: false })
+                    return
+                }
                 this.loadExampleData()
                 return
             }
@@ -201,7 +213,48 @@ export const useTripStore = defineStore('trip', {
                 this.loadExampleData()
             }
         },
+        /** 目前行程的內容（不含 AI 設定），用於本機存檔與雲端同步 */
+        toSnapshot(): TripSnapshot {
+            return {
+                title: this.title,
+                startDate: this.startDate,
+                settings: stripAiSettings(this.settings),
+                travelers: this.travelers,
+                days: this.days,
+                backups: this.backups,
+                expenses: this.expenses,
+                passes: this.passes,
+                attractionGuides: this.attractionGuides,
+                checklists: this.checklists,
+                currencies: this.currencies
+            }
+        },
+        /**
+         * 套用一份行程內容（雲端同步收到別台裝置的變更時使用）。
+         * 只寫本機快取，不會再觸發上傳。
+         */
+        applySnapshot(snap: TripSnapshot, opts: { persist?: boolean } = {}) {
+            const data = JSON.parse(JSON.stringify(snap)) as TripSnapshot
+            this.title = data.title
+            this.startDate = data.startDate
+            this.settings = { ...(data.settings as Settings), aiSettings: this.settings.aiSettings }
+            this.travelers = data.travelers
+            this.days = data.days
+            this.days.forEach(day => sortEventsByTime(day.events || (day.events = [])))
+            this.backups = data.backups
+            this.expenses = data.expenses
+            this.passes = data.passes
+            this.attractionGuides = data.attractionGuides
+            this.checklists = data.checklists
+            if (data.currencies && Object.keys(data.currencies).length) this.currencies = data.currencies
+            if (opts.persist !== false) this.persistLocal()
+        },
         saveData() {
+            this.persistLocal()
+            saveHooks.afterSave?.(this.id || LEGACY_TRIP_ID)
+        },
+        /** 只寫本機 localStorage 與行程索引 */
+        persistLocal() {
             const data = {
                 id: this.id,
                 ownerId: this.ownerId,
