@@ -187,7 +187,7 @@ import { ref, watch, toRaw, nextTick, computed, toRef } from 'vue'
 import { useTripStore } from '../stores/trip.ts'
 import type { Event as TripEvent } from '../stores/trip.ts'
 import { diffMinutes, addMinutes } from '../utils/time.ts'
-import { getAiErrorMessage } from '../services/aiModels'
+import { toAiError } from '../services/geminiClient'
 import { generateEventGuide, suggestEventTransport, type GeneratedGuide } from '../services/eventAi'
 import {
   applyAiTransportSuggestion,
@@ -287,7 +287,7 @@ const generateGuide = async () => {
     }
   } catch (e) {
     console.error('AI Guide Generation Error:', e)
-    alert(getAiErrorMessage(e))
+    alert(toAiError(e).message)
   } finally {
     isGuideGenerating.value = false
   }
@@ -342,7 +342,7 @@ const suggestTransport = async (transportIndex: number) => {
     }
   } catch (e) {
     console.error('AI Suggestion Error:', e)
-    alert(getAiErrorMessage(e))
+    alert(toAiError(e).message)
   } finally {
     isAiLoading.value = false
   }

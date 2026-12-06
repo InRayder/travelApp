@@ -1,5 +1,31 @@
 # 更新日誌 (Changelog)
 
+## [0.4.3] - 2026-12-06
+
+### 重構 (Refactor)
+- **拆分大型檔案**：`stores/trip.ts`（822 → 約 580 行）的預設值、日期與資料遷移抽到 `stores/tripCore/`；`EditEventModal.vue`（1051 → 約 400 行）拆出交通段、住宿、地點子元件、共用 `TimeInput`，AI 呼叫移到 `services/eventAi.ts`（沿用 `geminiClient`）；`SettingsModal.vue`（1007 → 約 100 行）依分頁拆成五個元件，「取得可用模型」移到 `SettingsAiTab`。
+
+### 開發工具 (Tooling)
+- 加入 vitest 與 vue-tsc：`npm test`、`npm run typecheck`、`npm run check`，並在 GitHub Actions 對每個 PR 執行。修正既有的 4 個型別錯誤。
+- 新增工具函式、trip store、編輯行程與設定視窗的測試。
+
+### 修正 (Bug Fixes)
+- 清空資料、載入範例後的提示框會被立刻關掉。
+- 讀檔時備案的舊版 `flightInfo` 遷移沒有套用到讀入的資料。
+- 範例資料改為深拷貝，避免改到共用的範例行程。
+- 匯入備份時，已有 `transports` 的交通行程不再被多塞一個預設步行欄位。
+
+## [0.4.2] - 2026-12-06
+
+### 重構 (Refactor)
+- **統一 Gemini 呼叫層**：新增 `src/services/geminiClient.ts`，集中處理 client 快取、逾時與取消、`responseSchema` 結構化輸出與 `AiError` 中文錯誤訊息。`EditEventModal`、`AiAssistantModal`、`ConversationView`、`aiService`、`vlogAi` 都改用它。開啟 Google 搜尋時，因 Gemini 2.5 無法同時使用搜尋與 schema，會自動改用搜尋工具並寬鬆解析 JSON。
+
+### 修正 (Bug Fixes)
+- **AI 助理重複送出訊息**：原本使用者訊息放進 history 後又以 `sendMessage` 再送一次，AI 會看到同一句話兩次；現在整段對話只送一次。
+
+### 新增功能 (New Features)
+- **依 API Key 查詢可用模型**：設定頁模型選單新增「取得可用模型」，透過 Gemini API `models.list` 列出可用的文字模型（穩定版優先、Preview 版標示免費額度有限），結果存在本機；查不到時沿用內建清單。
+
 ## [0.4.1] - 2026-12-06
 
 ### AI 助手 (AI Assistant)

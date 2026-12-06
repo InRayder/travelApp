@@ -5,13 +5,13 @@
  * - 失敗重試一次；某一天還是失敗就改用模板並標 ⚠️
  * - 規則整理自 6 本攝影 / 剪輯書籍（見 data/vlog/guide.ts）
  */
-import { GoogleGenAI, Type } from '@google/genai'
+import { generateJson, generateText, isQuotaError, toAiError, Type } from './geminiClient'
 import type { VlogArc, VlogChapter, VlogGear, VlogLength, VlogRatio, VlogScene, VlogShot, VlogStyle } from '../stores/trip'
 import { enumKeys, MOVES, VLOG_GEAR, VLOG_LENGTHS, VLOG_STYLES } from '../data/vlog/meta'
 import { FEELS, WHO } from '../data/vlog/feelings'
 import { arcFor, assembleChapters, buildTemplateScene, lightFor, resolveDevice, type BuildContext, type SceneSource } from './vlogBuilder'
 import { lightHint } from '../utils/sunTimes'
-import { buildAiTools, getAiErrorMessage, resolveAiModel } from './aiModels'
+import { buildAiTools } from './aiModels'
 
 export interface AiConfig {
     apiKey: string
@@ -142,44 +142,21 @@ export function sanitizeShot(raw: any, gear: VlogGear[]): VlogShot {
     }
 }
 
-function withTimeout<T>(p: Promise<T>, ms: number): Promise<T> {
-    return new Promise((resolve, reject) => {
-        const t = setTimeout(() => reject(new Error('AI 回應逾時，請稍後再試')), ms)
-        p.then(v => { clearTimeout(t); resolve(v) }, e => { clearTimeout(t); reject(e) })
-    })
-}
-
-function isQuotaError(e: unknown) {
-    const m = e instanceof Error ? e.message : String(e)
-    return /429|RESOURCE_EXHAUSTED/.test(m)
-}
-
-async function callJson(ai: GoogleGenAI, cfg: AiConfig, system: string, contents: string): Promise<any> {
-    const res = await withTimeout(ai.models.generateContent({
-        model: resolveAiModel(cfg.model),
-        contents,
-        config: { systemInstruction: system, responseMimeType: 'application/json', responseSchema: daySchema },
-    }), TIMEOUT_MS)
-    const text = res.text || ''
-    try {
-        return JSON.parse(text)
-    } catch {
-        const m = text.match(/\{[\s\S]*\}/)
-        if (!m) throw new Error('無法解析 AI 回應')
-        return JSON.parse(m[0])
-    }
+async function callJson(cfg: AiConfig, system: string, contents: string): Promise<any> {
+    // 搜尋另外在 fetchSpotNotes 做，這裡固定關閉搜尋以使用 responseSchema
+    return generateJson({ config: cfg, useSearch: false, systemInstruction: system, prompt: contents, schema: daySchema, timeoutMs: TIMEOUT_MS })
 }
 
 /** Google 搜尋與 JSON schema 無法同時使用，所以開啟搜尋時先查景點特色（失敗不影響主流程） */
-async function fetchSpotNotes(ai: GoogleGenAI, cfg: AiConfig, sources: SceneSource[], destination: string): Promise<string | undefined> {
+async function fetchSpotNotes(cfg: AiConfig, sources: SceneSource[], destination: string): Promise<string | undefined> {
     if (!buildAiTools(cfg.enableGoogleSearch).length) return undefined
     try {
-        const res = await withTimeout(ai.models.generateContent({
-            model: resolveAiModel(cfg.model),
-            contents: `目的地：${destination}。請用繁體中文，每個地點一行、30 字以內，寫出最值得拍的畫面或特色：\n${sources.map(s => `- ${s.title}`).join('\n')}`,
-            config: { tools: buildAiTools(true) },
-        }), TIMEOUT_MS)
-        return res.text || undefined
+        return await generateText({
+            config: cfg,
+            useSearch: true,
+            prompt: `目的地：${destination}。請用繁體中文，每個地點一行、30 字以內，寫出最值得拍的畫面或特色：\n${sources.map(s => `- ${s.title}`).join('\n')}`,
+            timeoutMs: TIMEOUT_MS,
+        })
     } catch {
         return undefined
     }
@@ -204,7 +181,6 @@ function scenesFromAi(json: any, sources: SceneSource[], o: GenerateOptions) {
  * 產生整個故事板：每天一次 AI 呼叫，onDay 會在每天完成時回報（可以逐天顯示進度）
  */
 export async function generateBoard(cfg: AiConfig, sources: SceneSource[], o: GenerateOptions, onDay?: (r: DayResult) => void): Promise<{ chapters: VlogChapter[]; results: DayResult[] }> {
-    const ai = new GoogleGenAI({ apiKey: cfg.apiKey })
     const system = systemPrompt({ ...o, customPrompt: cfg.customPrompt })
     const days = [...new Set(sources.map(s => s.dayIndex))].sort((a, b) => a - b)
     const items: { scene: VlogScene; arc: VlogArc; chapterTitle?: string }[] = []
@@ -216,12 +192,12 @@ export async function generateBoard(cfg: AiConfig, sources: SceneSource[], o: Ge
         let json: any = null
         let error: string | undefined
         if (!quotaHit) {
-            const notes = await fetchSpotNotes(ai, cfg, daySources, o.destination)
+            const notes = await fetchSpotNotes(cfg, daySources, o.destination)
             for (let attempt = 0; attempt < 2 && !json; attempt++) {
                 try {
-                    json = await callJson(ai, cfg, system, dayPrompt(daySources, o, notes))
+                    json = await callJson(cfg, system, dayPrompt(daySources, o, notes))
                 } catch (e) {
-                    error = getAiErrorMessage(e)
+                    error = toAiError(e).message
                     if (isQuotaError(e)) { quotaHit = true; break }
                 }
             }
@@ -254,20 +230,19 @@ const HINT_TEXT: Record<RegenHint, string> = {
 
 /** 重新設計一個場景：已拍或手動改過的鏡頭會保留，只替換其他鏡頭 */
 export async function regenerateScene(cfg: AiConfig, scene: VlogScene, src: SceneSource, o: GenerateOptions, hint: RegenHint): Promise<VlogShot[]> {
-    const ai = new GoogleGenAI({ apiKey: cfg.apiKey })
     const locked = scene.shots.filter(s => s.status !== 'todo' || s.edited)
     const keepText = locked.length ? `\n\n以下鏡頭已經拍好或使用者改過，請保留、不要重複：\n${locked.map(s => `- ${s.desc}（${MOVES[s.move].name}）`).join('\n')}` : ''
     let json: any = null
     let lastErr: unknown
     for (let attempt = 0; attempt < 2 && !json; attempt++) {
         try {
-            json = await callJson(ai, cfg, systemPrompt({ ...o, customPrompt: cfg.customPrompt }), `${dayPrompt([src], o)}\n\n${HINT_TEXT[hint]}${keepText}`)
+            json = await callJson(cfg, systemPrompt({ ...o, customPrompt: cfg.customPrompt }), `${dayPrompt([src], o)}\n\n${HINT_TEXT[hint]}${keepText}`)
         } catch (e) {
             lastErr = e
             if (isQuotaError(e)) break
         }
     }
-    if (!json) throw new Error(getAiErrorMessage(lastErr))
+    if (!json) throw toAiError(lastErr)
     const raw = (json.scenes || [])[0]
     if (!raw?.shots?.length) throw new Error('AI 回傳的內容不完整，請再試一次')
     const fresh = raw.shots.map((r: any) => sanitizeShot(r, o.gear))

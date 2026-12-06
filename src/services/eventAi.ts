@@ -1,11 +1,11 @@
 /**
  * 編輯行程時使用的 AI 功能：產生景點導覽、推薦交通方式。
- * 只負責呼叫 Gemini 與解析回應，畫面狀態由元件處理。
+ * 透過 geminiClient 統一呼叫層送出結構化 JSON 請求，畫面狀態由元件處理。
+ * 錯誤一律以 AiError 拋出（message 可直接顯示給使用者）。
  */
-import { GoogleGenAI } from '@google/genai'
 import type { Guide, Settings } from '../stores/types'
 import type { AiTransportSuggestion } from '../utils/eventForm'
-import { resolveAiModel, buildAiTools } from './aiModels'
+import { generateJson, Type, type Schema } from './geminiClient'
 
 type AiSettings = NonNullable<Settings['aiSettings']>
 
@@ -15,39 +15,54 @@ export type GeneratedGuide = Omit<Guide, 'id'>
 const userPreference = (settings: AiSettings) =>
     settings.customPrompt ? `\nUser preferences: ${settings.customPrompt}` : ''
 
-/** 從 AI 回應中擷取第一個 JSON 物件；找不到時回傳 null */
-export function extractJsonObject<T = any>(text: string): T | null {
-    const match = text.match(/\{[\s\S]*\}/)
-    return match ? JSON.parse(match[0]) : null
+export const guideSchema: Schema = {
+    type: Type.OBJECT,
+    properties: {
+        desc: { type: Type.STRING, description: 'Detailed description (approx 100 words) in Traditional Chinese' },
+        tags: { type: Type.ARRAY, items: { type: Type.STRING }, description: '3-5 short tags in Traditional Chinese' },
+        highlights: { type: Type.ARRAY, items: { type: Type.STRING }, description: '3-5 bullet points in Traditional Chinese' },
+        tips: { type: Type.STRING, description: 'Practical tips for visiting, in Traditional Chinese' },
+        link: { type: Type.STRING, description: 'Official website or relevant URL, empty string if unknown' },
+        color: { type: Type.STRING, description: "Tailwind CSS gradient class, e.g. 'from-pink-500 to-red-600'" },
+        icon: { type: Type.STRING, description: "FontAwesome class, e.g. 'fa-solid fa-torii-gate'" },
+    },
+    required: ['desc', 'tags', 'highlights', 'tips', 'color', 'icon'],
 }
 
-async function generateJson<T>(settings: AiSettings, prompt: string): Promise<T | null> {
-    const genAI = new GoogleGenAI({ apiKey: settings.apiKey })
-    const result = await genAI.models.generateContent({
-        model: resolveAiModel(settings.model),
-        contents: prompt,
-        config: { tools: buildAiTools(settings.enableGoogleSearch) }
-    })
-    return extractJsonObject<T>(result.text || '')
+export const transportSchema: Schema = {
+    type: Type.OBJECT,
+    properties: {
+        segments: {
+            type: Type.ARRAY,
+            items: {
+                type: Type.OBJECT,
+                properties: {
+                    type: { type: Type.STRING, enum: ['walk', 'public', 'express', 'ferry', 'taxi', 'drive', 'flight'] },
+                    duration: { type: Type.INTEGER, description: 'minutes' },
+                    cost: { type: Type.INTEGER, description: 'yen' },
+                    line: { type: Type.STRING, description: 'Line name (if public)' },
+                    trainNumber: { type: Type.STRING, description: 'Train name (if express)' },
+                    company: { type: Type.STRING, description: 'Company name (if applicable)' },
+                    direction: { type: Type.STRING, description: 'Direction, e.g. Towards Shinjuku' },
+                    note: { type: Type.STRING, description: 'Boarding/alighting info or other details' },
+                    dep: { type: Type.STRING, description: 'HH:MM' },
+                    arr: { type: Type.STRING, description: 'HH:MM' },
+                },
+                required: ['type', 'duration', 'cost'],
+            },
+        },
+        reasoning: { type: Type.STRING, description: 'Brief explanation of why this is the best option, in Traditional Chinese' },
+    },
+    required: ['segments', 'reasoning'],
 }
 
-/** 依行程標題與地點產生景點導覽；AI 沒回傳 JSON 時回傳 null */
+/** 依行程標題與地點產生景點導覽；AI 沒回傳內容時回傳 null */
 export async function generateEventGuide(settings: AiSettings, title: string, location?: string): Promise<GeneratedGuide | null> {
     const prompt = `
       Generate a travel guide for "${title}" ${location ? `located at "${location}"` : ''}.${userPreference(settings)}
-      
-      Output ONLY a JSON object with this schema:
-      {
-        "desc": "Detailed description (approx 100 words) in Traditional Chinese",
-        "tags": ["Tag1", "Tag2", "Tag3"] (3-5 short tags in Traditional Chinese),
-        "highlights": ["Highlight1", "Highlight2", "Highlight3"] (3-5 bullet points in Traditional Chinese),
-        "tips": "Practical tips for visiting (in Traditional Chinese)",
-        "link": "Official website or relevant URL (if available, otherwise empty string)",
-        "color": "Tailwind CSS gradient class (e.g. 'from-pink-500 to-red-600')",
-        "icon": "FontAwesome class (e.g. 'fa-solid fa-torii-gate')"
-      }
+      All text fields must be written in Traditional Chinese.
     `
-    const data = await generateJson<any>(settings, prompt)
+    const data = await generateJson<any>({ config: settings, prompt, schema: guideSchema })
     if (!data) return null
 
     return {
@@ -73,30 +88,12 @@ export interface TransportRequest {
     toTime: string
 }
 
-/** 推薦兩地之間的交通方式（可能包含多段轉乘）；AI 沒回傳 JSON 時回傳 null */
+/** 推薦兩地之間的交通方式（可能包含多段轉乘）；AI 沒回傳內容時回傳 null */
 export async function suggestEventTransport(settings: AiSettings, req: TransportRequest): Promise<AiTransportSuggestion | null> {
     const prompt = `
       Suggest the best transport method from "${req.fromLocation}" (${req.fromTime}) to "${req.toLocation}" (${req.toTime}) in Japan.${userPreference(settings)}
       If transfers are needed, provide multiple segments.
-      
-      Output ONLY a JSON object with this schema:
-      {
-        "segments": [
-          {
-            "type": "walk" | "public" | "express" | "ferry" | "taxi" | "drive" | "flight",
-            "duration": number (minutes),
-            "cost": number (yen),
-            "line": "Line name (if public)",
-            "trainNumber": "Train name (if express)",
-            "company": "Company name (if applicable)",
-            "direction": "Direction (e.g. Towards Shinjuku)",
-            "note": "Boarding/Alighting info or other details",
-            "dep": "HH:MM",
-            "arr": "HH:MM"
-          }
-        ],
-        "reasoning": "Brief explanation of why this is the best option (in Traditional Chinese)"
-      }
     `
-    return generateJson<AiTransportSuggestion>(settings, prompt)
+    const data = await generateJson<AiTransportSuggestion>({ config: settings, prompt, schema: transportSchema })
+    return data || null
 }
