@@ -1,0 +1,142 @@
+<template>
+  <!-- iPad 直向：地圖鋪滿＋可拉高的底部抽屜（POC 方案 D） -->
+  <div class="relative h-full overflow-hidden bg-[#ECEFE2] text-[#33312D]">
+    <div class="absolute inset-0 z-0 isolate">
+      <TripMap ref="mapRef" :events="events" :selected-index="selectedIndex" :fit-padding="[210, 90, 660, 50]" @select="i => emit('select-event', i)" />
+    </div>
+
+    <header class="absolute top-[max(16px,env(safe-area-inset-top))] left-5 right-5 z-10 rounded-[22px] bg-[#FDFCF6]/95 backdrop-blur shadow-[0_6px_20px_rgba(0,0,0,0.10)] px-4 py-3.5">
+      <div class="flex items-center gap-2.5">
+        <div class="flex-1 min-w-0">
+          <div class="text-[13px] text-[#6E695F]">{{ days.length }} 天・預估 {{ tripTotal }}</div>
+          <h1 class="text-[22px] font-black truncate">{{ store.title || '我的旅程' }}</h1>
+        </div>
+        <button type="button" class="w-11 h-11 rounded-xl bg-[#2E2C29] text-white flex items-center justify-center" aria-label="新增行程" @click="emit('add')">
+          <font-awesome-icon icon="fa-solid fa-plus" />
+        </button>
+      </div>
+      <div class="flex gap-2 mt-3 overflow-x-auto hide-scrollbar" role="tablist" aria-label="選擇天數">
+        <button
+          v-for="(day, i) in days" :key="i" type="button" role="tab" :aria-selected="i === currentDayIndex"
+          class="shrink-0 h-11 px-4 rounded-xl border text-sm whitespace-nowrap"
+          :class="i === currentDayIndex ? 'bg-[#2E2C29] text-white border-[#2E2C29] font-bold' : 'bg-white border-[#E5DFCE]'"
+          @click="emit('select-day', i)"
+        >Day {{ i + 1 }}・{{ shortDate(day.dateStr) }}</button>
+        <button type="button" class="shrink-0 w-11 h-11 rounded-xl border border-dashed border-[#C9BF9F] text-[#6E695F]" aria-label="新增一天" @click="store.addDay()">
+          <font-awesome-icon icon="fa-solid fa-plus" />
+        </button>
+      </div>
+    </header>
+
+    <div class="absolute right-5 top-[190px] z-10 flex flex-col gap-2.5">
+      <button type="button" class="fab" aria-label="顯示全部地點" @click="mapRef?.fitAll()"><font-awesome-icon icon="fa-solid fa-expand" /></button>
+      <button v-if="hasAi" type="button" class="fab !bg-[#E6B422]" aria-label="AI 助理" @click="store.isAiAssistantOpen = true"><font-awesome-icon icon="fa-solid fa-wand-magic-sparkles" /></button>
+    </div>
+
+    <section
+      class="absolute left-0 right-0 bottom-0 z-20 bg-[#FDFCF6] rounded-t-[28px] shadow-[0_-8px_30px_rgba(0,0,0,0.12)] flex flex-col transition-[height] duration-300 ease-out"
+      :style="{ height: sheetHeight }"
+      aria-label="當日行程"
+    >
+      <button type="button" class="w-full pt-3 pb-1 shrink-0" :aria-label="`抽屜：${sheetLabels[sheet]}`" @click="cycleSheet">
+        <span class="block w-12 h-[5px] rounded-full bg-[#D3CCB8] mx-auto"></span>
+      </button>
+      <div class="flex items-center gap-2.5 px-6 pt-1.5 pb-3 shrink-0">
+        <div class="flex-1 min-w-0">
+          <div class="text-[13px] text-[#6E695F]">Day {{ currentDayIndex + 1 }}・{{ currentDay.dateStr }}</div>
+          <h2 class="text-xl font-black">{{ events.length }} 站・{{ dayTotal(events) }}</h2>
+        </div>
+        <button type="button" class="h-10 px-3.5 rounded-xl border border-[#E5DFCE] bg-white text-sm flex items-center gap-1.5" @click="cycleSheet">
+          <font-awesome-icon :icon="sheet === 2 ? 'fa-solid fa-chevron-down' : 'fa-solid fa-chevron-up'" />{{ sheetLabels[sheet] }}
+        </button>
+      </div>
+
+      <div class="flex-1 min-h-0 overflow-y-auto px-6 pb-[calc(110px+env(safe-area-inset-bottom))]">
+        <div v-if="selected" class="flex flex-wrap items-center gap-3.5 rounded-[18px] bg-[#2E2C29] text-white px-4 py-3.5 mb-3.5">
+          <span class="text-[28px] font-bold tabular-nums">{{ time(selected.time) }}</span>
+          <span class="flex-1 min-w-[160px]">
+            <span class="block text-[13px] text-[#E8D9A8] truncate">{{ categoryLabel(selected.category) }}・{{ selected.location }}・{{ costText(selected) }}</span>
+            <span class="block text-[19px] font-bold truncate">{{ selected.title }}</span>
+          </span>
+          <span class="flex gap-2">
+            <button type="button" class="dark-btn" aria-label="記帳" @click="emit('open-expense', selected)"><font-awesome-icon icon="fa-solid fa-calculator" /></button>
+            <button v-if="guideKey(selected)" type="button" class="dark-btn" aria-label="攻略" @click="emit('open-guide', selected)"><font-awesome-icon icon="fa-solid fa-book-open" /></button>
+            <button type="button" class="dark-btn" aria-label="編輯" @click="emit('edit', selected, selectedIndex)"><font-awesome-icon icon="fa-solid fa-pen" /></button>
+            <a :href="mapLink(selected)" target="_blank" rel="noopener" class="h-11 px-4 rounded-xl bg-[#E6B422] text-[#2E2C29] font-bold flex items-center gap-1.5">
+              <font-awesome-icon icon="fa-solid fa-location-arrow" />導航
+            </a>
+          </span>
+        </div>
+
+        <div class="grid grid-cols-2 gap-2.5">
+          <button
+            v-for="(item, idx) in events" :key="item.id || idx" type="button"
+            class="flex flex-col gap-1.5 w-full px-4 py-3.5 rounded-2xl bg-white text-left border-2 transition-colors"
+            :class="[idx === selectedIndex ? 'border-[#E6B422]' : 'border-[#EEE8D8] hover:border-[#E6D9A8]', conflictIds.includes(item.id || '') ? '!border-red-500' : '']"
+            @click="emit('select-event', idx)"
+          >
+            <span class="flex items-center gap-2">
+              <span class="w-6 h-6 rounded-full text-white text-xs font-bold flex items-center justify-center" :style="{ background: categoryStyle(item.category).pin }">{{ idx + 1 }}</span>
+              <span class="font-bold tabular-nums">{{ time(item.time) }}</span>
+              <span class="text-xs font-bold px-2 py-0.5 rounded-full" :style="{ background: categoryStyle(item.category).tint, color: categoryStyle(item.category).color }">{{ categoryLabel(item.category) }}</span>
+            </span>
+            <span class="font-bold truncate w-full">{{ item.title }}</span>
+            <span class="text-[13px] text-[#6E695F] truncate w-full">{{ transitSummary(item) || item.location }}</span>
+          </button>
+          <button type="button" class="min-h-[96px] rounded-2xl border-2 border-dashed border-[#D8CFB4] text-[#55504A]" @click="emit('add')">＋ 加入這一天</button>
+        </div>
+      </div>
+    </section>
+  </div>
+</template>
+
+<script setup lang="ts">
+import { ref, computed } from 'vue'
+import type { Day, Event } from '../../stores/trip.ts'
+import TripMap from './TripMap.vue'
+import { categoryStyle } from './categoryStyle'
+import { useTabletItinerary } from './useTabletItinerary'
+
+const props = defineProps<{
+  days: Day[]
+  currentDayIndex: number
+  selectedIndex: number
+  conflictIds: string[]
+}>()
+
+const emit = defineEmits<{
+  (e: 'select-day', index: number): void
+  (e: 'select-event', index: number): void
+  (e: 'add'): void
+  (e: 'edit', item: Event, index: number, scrollToTransport?: boolean): void
+  (e: 'open-guide', item: Event): void
+  (e: 'open-expense', item: Event): void
+}>()
+
+const { store, categoryLabel, time, costText, dayTotal, guideKey, mapLink, transitSummary, hasAi } = useTabletItinerary()
+
+const mapRef = ref<InstanceType<typeof TripMap> | null>(null)
+const currentDay = computed(() => props.days[props.currentDayIndex] || { dateStr: '', events: [] })
+const events = computed(() => currentDay.value.events || [])
+const selected = computed(() => events.value[props.selectedIndex] || null)
+const tripTotal = computed(() => dayTotal(props.days.flatMap(d => d.events || [])))
+const shortDate = (s: string) => (s || '').split(' ')[0]
+
+// 抽屜三段高度：收合／半開／全開
+const sheet = ref<0 | 1 | 2>(1)
+const sheetLabels = ['展開', '全螢幕', '收合'] as const
+const sheetHeight = computed(() => ['300px', '52%', 'calc(100% - 200px)'][sheet.value])
+const cycleSheet = () => { sheet.value = ((sheet.value + 1) % 3) as 0 | 1 | 2 }
+</script>
+
+<style scoped>
+.fab {
+  width: 52px; height: 52px; border-radius: 16px; background: rgba(255, 255, 255, .95);
+  box-shadow: 0 4px 16px rgba(0, 0, 0, .12); display: flex; align-items: center; justify-content: center; font-size: 18px;
+}
+.dark-btn {
+  width: 44px; height: 44px; border-radius: 12px; background: rgba(255, 255, 255, .12); color: #fff;
+  display: flex; align-items: center; justify-content: center;
+}
+.dark-btn:hover { background: rgba(255, 255, 255, .2); }
+</style>
