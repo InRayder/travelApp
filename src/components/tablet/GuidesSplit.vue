@@ -1,0 +1,196 @@
+<template>
+  <!-- iPad／桌面：攻略列表＋詳細內容（POC「攻略 平板版」） -->
+  <div class="flex h-full min-h-0 bg-[#FDFCF6] text-[#33312D]">
+    <section class="w-[340px] lg:w-[400px] xl:w-[440px] shrink-0 flex flex-col min-h-0 border-r border-[#ECE6D6]" aria-label="攻略列表">
+      <header class="px-6 pt-[max(24px,env(safe-area-inset-top))] pb-3">
+        <div class="flex items-center gap-2.5">
+          <h1 class="flex-1 text-[28px] font-black">攻略</h1>
+          <button type="button" class="h-10 px-3.5 rounded-xl border border-[#DCD4BF] bg-white text-sm flex items-center gap-1.5 hover:border-[#E6B422]" @click="emit('open-import')">
+            <font-awesome-icon icon="fa-solid fa-wand-magic-sparkles" class="text-[#8A6A06]" />AI 智能匯入
+          </button>
+          <button type="button" class="w-10 h-10 rounded-xl bg-[#2E2C29] text-white" aria-label="新增攻略" title="新增攻略" @click="emit('add-new')">
+            <font-awesome-icon icon="fa-solid fa-plus" />
+          </button>
+        </div>
+        <label class="flex items-center gap-2 h-11 mt-3.5 px-3.5 rounded-xl border border-[#E5DFCE] bg-white text-[#6E695F]">
+          <font-awesome-icon icon="fa-solid fa-magnifying-glass" class="text-sm" />
+          <input v-model="query" aria-label="搜尋攻略" placeholder="搜尋景點、地點、標籤" class="flex-1 min-w-0 bg-transparent outline-none text-base text-[#33312D]" />
+        </label>
+        <div class="flex gap-1.5 mt-3 overflow-x-auto hide-scrollbar" role="group" aria-label="狀態篩選">
+          <button
+            v-for="f in filters" :key="f.key" type="button"
+            class="shrink-0 h-9 px-3 rounded-full text-sm"
+            :class="filter === f.key ? 'bg-[#2E2C29] text-white' : 'bg-white border border-[#E5DFCE]'"
+            :aria-pressed="filter === f.key"
+            @click="filter = f.key"
+          >{{ f.label }} {{ f.count }}</button>
+        </div>
+      </header>
+
+      <div class="flex-1 overflow-y-auto px-6 pb-28 flex flex-col gap-2.5">
+        <button
+          v-for="g in list" :key="g.key" type="button"
+          class="flex gap-3.5 items-center w-full p-3 rounded-[18px] bg-white border-2 text-left transition-all"
+          :class="g.key === selectedKey ? 'border-[#E6B422] shadow-[0_8px_20px_rgba(120,90,0,0.12)]' : 'border-[#F0EBDD] hover:border-[#E6D9A8]'"
+          @click="selectedKey = g.key"
+        >
+          <span class="relative shrink-0 w-16 h-16 rounded-[14px] overflow-hidden bg-gradient-to-br text-white flex items-center justify-center" :class="g.guide.color">
+            <span v-if="g.guide.thumbnail_url" class="absolute inset-0 bg-cover bg-center" :style="{ backgroundImage: `url('${g.guide.thumbnail_url}')` }"></span>
+            <font-awesome-icon v-else :icon="g.guide.icon || 'fa-solid fa-location-dot'" class="text-2xl" />
+          </span>
+          <span class="flex-1 min-w-0 flex flex-col gap-1">
+            <span class="text-base font-bold truncate">{{ g.key }}</span>
+            <span class="text-[13px] text-[#6E695F] truncate">{{ g.guide.location?.name || '未設定地點' }}<template v-if="g.guide.tags?.length">・{{ g.guide.tags.slice(0, 2).join('、') }}</template></span>
+            <span class="self-start text-xs font-bold px-2 py-0.5 rounded-full" :class="STATUS[g.guide.status]?.chip">{{ STATUS[g.guide.status]?.label }}</span>
+          </span>
+        </button>
+        <div v-if="!list.length" class="py-12 text-center text-[#6E695F]">
+          <font-awesome-icon icon="fa-solid fa-book-open" class="text-4xl text-[#C9BF9F] mb-3" />
+          <p class="font-bold">{{ total ? '沒有符合的攻略' : '還沒有攻略' }}</p>
+          <button v-if="!total" type="button" class="mt-3 h-11 px-6 rounded-full bg-[#2E2C29] text-white font-bold" @click="emit('add-new')">新增第一篇</button>
+        </div>
+      </div>
+    </section>
+
+    <main class="flex-1 min-w-0 overflow-y-auto pb-28">
+      <template v-if="current">
+        <div class="relative h-[220px] flex items-end text-white bg-gradient-to-br overflow-hidden" :class="current.guide.color">
+          <div v-if="current.guide.thumbnail_url" class="absolute inset-0 bg-cover bg-center" :style="{ backgroundImage: `url('${current.guide.thumbnail_url}')` }"></div>
+          <div class="absolute inset-0 bg-gradient-to-t from-black/55 via-black/10 to-transparent"></div>
+          <div class="relative w-full max-w-[760px] mx-auto px-8 pb-7">
+            <div class="text-sm opacity-90 flex items-center gap-1.5">
+              <font-awesome-icon icon="fa-solid fa-location-dot" />{{ current.guide.location?.name || '未設定地點' }}
+            </div>
+            <h2 class="mt-1.5 text-[36px] leading-tight font-black drop-shadow">{{ current.key }}</h2>
+          </div>
+        </div>
+
+        <div class="max-w-[760px] mx-auto px-8 py-7 flex flex-col gap-5">
+          <div class="flex flex-wrap gap-2.5 items-center">
+            <div class="flex bg-[#EFEADC] rounded-xl p-1" role="group" aria-label="狀態">
+              <button
+                v-for="k in STATUS_ORDER" :key="k" type="button"
+                class="h-9 px-3.5 rounded-[9px] text-sm"
+                :class="current.guide.status === k ? 'bg-white font-bold shadow-sm' : ''"
+                :aria-pressed="current.guide.status === k"
+                @click="emit('set-status', current.key, k)"
+              >{{ STATUS[k].label }}</button>
+            </div>
+            <div class="ml-auto flex gap-2 items-center">
+            <a v-if="current.guide.location?.name" :href="mapUrl(current.guide)" target="_blank" rel="noopener" class="h-11 w-11 rounded-xl border border-[#E5DFCE] bg-white flex items-center justify-center" aria-label="導航" title="導航">
+              <font-awesome-icon icon="fa-solid fa-diamond-turn-right" />
+            </a>
+            <a v-if="current.guide.original_url" :href="current.guide.original_url" target="_blank" rel="noopener" class="h-11 px-4 rounded-xl border border-[#E5DFCE] bg-white flex items-center gap-2 text-[15px]">
+              <font-awesome-icon v-if="current.guide.media_type === 'instagram'" :icon="['fab', 'instagram']" class="text-pink-600" />
+              <font-awesome-icon v-else-if="current.guide.media_type === 'youtube'" :icon="['fab', 'youtube']" class="text-red-600" />
+              <font-awesome-icon v-else icon="fa-solid fa-globe" class="text-blue-500" />原始連結
+            </a>
+            <button type="button" class="h-11 w-11 rounded-xl border border-[#E5DFCE] bg-white flex items-center justify-center" aria-label="編輯攻略" title="編輯攻略" @click="emit('edit', current.key)">
+              <font-awesome-icon icon="fa-solid fa-pen" class="text-sm" />
+            </button>
+            <button type="button" class="h-11 px-[18px] rounded-xl bg-[#2E2C29] text-white text-[15px] font-bold flex items-center gap-2" @click="emit('add-to-itinerary', current.key, current.guide)">
+              <font-awesome-icon icon="fa-solid fa-calendar-plus" />加入行程
+            </button>
+            </div>
+          </div>
+
+          <p v-if="current.guide.desc" class="text-[17px] leading-relaxed whitespace-pre-line">{{ current.guide.desc }}</p>
+
+          <div v-if="current.guide.highlights?.length || current.guide.tips" class="grid gap-4" :class="current.guide.highlights?.length && current.guide.tips ? 'lg:grid-cols-2' : ''">
+            <section v-if="current.guide.highlights?.length" class="bg-white border border-[#EEE8D8] rounded-[18px] px-5 py-4">
+              <h3 class="font-bold mb-2.5">必看重點</h3>
+              <div v-for="(h, i) in current.guide.highlights" :key="i" class="flex gap-2.5 py-1.5 text-[15px] leading-normal">
+                <span class="text-[#8A6A06] font-black">✓</span><span>{{ h }}</span>
+              </div>
+            </section>
+            <section v-if="current.guide.tips" class="bg-[#FBF6E6] border border-[#F0E3B8] rounded-[18px] px-5 py-4">
+              <h3 class="font-bold mb-2.5">參觀小撇步</h3>
+              <p class="text-[15px] leading-relaxed whitespace-pre-line">{{ current.guide.tips }}</p>
+            </section>
+          </div>
+
+          <section>
+            <h3 class="font-bold mb-2">我的筆記</h3>
+            <textarea
+              :value="current.guide.user_notes || ''"
+              aria-label="我的筆記"
+              placeholder="點一下寫下自己的筆記…"
+              rows="3"
+              class="w-full min-h-[88px] rounded-2xl border border-dashed border-[#D8CFB4] bg-white px-4 py-3.5 text-[15px] text-[#55504A] outline-none focus:border-[#E6B422] resize-y"
+              @change="emit('save-notes', current.key, ($event.target as HTMLTextAreaElement).value)"
+            ></textarea>
+          </section>
+
+          <div v-if="current.guide.tags?.length" class="flex gap-2 flex-wrap">
+            <span v-for="t in current.guide.tags" :key="t" class="text-[13px] px-2.5 py-1 rounded-full bg-[#F1EDE2] text-[#55504A]">#{{ t }}</span>
+          </div>
+        </div>
+      </template>
+      <div v-else class="h-full flex flex-col items-center justify-center gap-3 text-[#6E695F]">
+        <font-awesome-icon icon="fa-solid fa-book-open" class="text-5xl text-[#C9BF9F]" />
+        <p>從左邊選一篇攻略</p>
+      </div>
+    </main>
+  </div>
+</template>
+
+<script setup lang="ts">
+import { computed, ref, watch } from 'vue'
+import type { Guide } from '../../stores/types'
+
+const props = defineProps<{ guides: Record<string, Guide> }>()
+const emit = defineEmits<{
+  (e: 'open-import'): void
+  (e: 'add-new'): void
+  (e: 'edit', key: string): void
+  (e: 'add-to-itinerary', key: string, guide: Guide): void
+  (e: 'set-status', key: string, status: Guide['status']): void
+  (e: 'save-notes', key: string, notes: string): void
+}>()
+
+type Status = Guide['status']
+const STATUS_ORDER: Status[] = ['want_to_go', 'planned', 'visited']
+const STATUS: Record<Status, { label: string; chip: string }> = {
+  want_to_go: { label: '想去', chip: 'bg-[#FFF4D6] text-[#7A5B00]' },
+  planned: { label: '已排程', chip: 'bg-[#E6EEF7] text-[#2F5277]' },
+  visited: { label: '已去過', chip: 'bg-[#EAF1E1] text-[#3E5A28]' },
+}
+
+const query = ref('')
+const filter = ref<'all' | Status>('all')
+const selectedKey = ref<string | null>(null)
+
+const entries = computed(() => Object.entries(props.guides || {}).map(([key, guide]) => ({ key, guide })))
+const total = computed(() => entries.value.length)
+
+const filters = computed(() => [
+  { key: 'all' as const, label: '全部', count: total.value },
+  ...STATUS_ORDER.map((k) => ({ key: k, label: STATUS[k].label, count: entries.value.filter((e) => e.guide.status === k).length })),
+])
+
+const list = computed(() => {
+  const q = query.value.trim().toLowerCase()
+  return entries.value.filter(({ key, guide }) => {
+    if (filter.value !== 'all' && guide.status !== filter.value) return false
+    if (!q) return true
+    return [key, guide.location?.name, ...(guide.tags || [])].some((s) => s?.toLowerCase().includes(q))
+  })
+})
+
+const current = computed(() => {
+  const key = selectedKey.value
+  if (key && props.guides?.[key]) return { key, guide: props.guides[key] }
+  const first = list.value[0]
+  return first ? { key: first.key, guide: first.guide } : null
+})
+
+// 重新命名或刪除後，選取改回列表第一篇
+watch(() => Object.keys(props.guides || {}).join('|'), () => {
+  if (selectedKey.value && !props.guides?.[selectedKey.value]) selectedKey.value = null
+})
+
+const select = (key: string) => { selectedKey.value = key }
+defineExpose({ select })
+
+const mapUrl = (g: Guide) => `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(g.location.name)}`
+</script>

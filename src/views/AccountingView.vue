@@ -1,5 +1,7 @@
 <template>
   <div class="h-full flex flex-col bg-jp-cream">
+    <AccountingDashboard v-if="!isPhone" class="flex-1 min-h-0" @add="openAddExpense" @edit="openEditExpense" />
+    <template v-else>
     <div class="px-6 pt-8 pb-4 flex justify-between items-end">
       <div>
         <h1 class="text-2xl font-black text-jp-dark mb-1">記帳分帳</h1>
@@ -58,6 +60,7 @@
     <button @click="openAddExpense" class="fixed bottom-40 right-6 w-14 h-14 rounded-full bg-jp-accent-green text-white shadow-lg shadow-green-500/30 flex items-center justify-center text-xl hover:scale-110 transition-transform z-40">
       <font-awesome-icon icon="fa-solid fa-plus" />
     </button>
+    </template>
 
     <ExpenseModal
       :isOpen="expenseModalOpen"
@@ -88,6 +91,10 @@ import ConfirmModal from '../components/ConfirmModal.vue'
 import { useConfirmModal } from '../composables/useConfirmModal'
 import { calculateSettlement } from '../utils/settlementUtil'
 import type { Expense } from '../stores/trip.ts'
+import AccountingDashboard from '../components/tablet/AccountingDashboard.vue'
+import { useLayoutMode } from '../composables/useLayoutMode'
+
+const { isPhone } = useLayoutMode()
 
 ChartJS.register(ArcElement, Tooltip, Legend)
 

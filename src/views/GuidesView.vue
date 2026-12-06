@@ -1,5 +1,18 @@
 <template>
   <div class="h-full flex flex-col bg-jp-cream">
+    <GuidesSplit
+      v-if="!isPhone"
+      ref="splitRef"
+      class="flex-1 min-h-0"
+      :guides="attractionGuides"
+      @open-import="openImportModal"
+      @add-new="addNewGuide"
+      @edit="editGuide"
+      @add-to-itinerary="openAddToItinerary"
+      @set-status="setStatus"
+      @save-notes="saveNotes"
+    />
+    <template v-else>
     <div class="px-6 pt-8 pb-4">
       <h1 class="text-2xl font-black text-jp-dark mb-1">深度導覽</h1>
       <p class="text-xs text-gray-500">Travel Guides & Tips</p>
@@ -112,6 +125,7 @@
         </div>
       </div>
     </div>
+    </template>
 
     <GuideModal
       :key="guideUpdateCount"
@@ -147,6 +161,11 @@ import GuideModal from '../components/GuideModal.vue'
 import ImportGuideModal from '../components/ImportGuideModal.vue'
 import AddToItineraryModal from '../components/AddToItineraryModal.vue'
 import type { Guide } from '../stores/trip.ts'
+import GuidesSplit from '../components/tablet/GuidesSplit.vue'
+import { useLayoutMode } from '../composables/useLayoutMode'
+
+const { isPhone } = useLayoutMode()
+const splitRef = ref<InstanceType<typeof GuidesSplit> | null>(null)
 
 const store = useTripStore()
 const { attractionGuides } = storeToRefs(store)
@@ -198,8 +217,24 @@ const addNewGuide = () => {
   guideModalOpen.value = true
 }
 
+const editGuide = (key: string) => {
+  openGuide(key)
+  initialEditMode.value = true
+}
+
+const setStatus = (key: string, status: Guide['status']) => {
+  const guide = attractionGuides.value[key]
+  if (guide) store.updateGuide(key, { ...guide, status })
+}
+
+const saveNotes = (key: string, notes: string) => {
+  const guide = attractionGuides.value[key]
+  if (guide && (guide.user_notes || '') !== notes) store.updateGuide(key, { ...guide, user_notes: notes })
+}
+
 const handleGuideSave = (newTitle: string, data: any, oldTitle?: string) => {
   store.updateGuide(newTitle, data, oldTitle)
+  splitRef.value?.select(newTitle)
   guideUpdateCount.value++
   guideModalOpen.value = false
 }
@@ -220,6 +255,7 @@ const openImportModal = () => {
 
 const handleImportSave = (title: string, data: Guide) => {
   store.updateGuide(title, data)
+  splitRef.value?.select(title)
   guideUpdateCount.value++
 }
 
