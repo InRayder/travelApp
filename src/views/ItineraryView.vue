@@ -403,7 +403,7 @@ const mapContainer = ref<HTMLElement | null>(null)
 let map: L.Map | null = null
 let markers: L.Marker[] = []
 let polyline: L.Polyline | null = null
-let baseLayers: L.TileLayer[] = []
+let baseLayers: L.Layer[] = []
 
 const initMap = () => {
   if (!mapContainer.value) return
