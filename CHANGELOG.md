@@ -6,6 +6,9 @@
 - **iPad 版面**：寬度 768px 以上自動切換版面，手機版維持原樣。
   - 橫向與桌面（方案 A）：左側深色導覽列＋時間軸欄（交通段、拖拉排序、備案、花費摘要、退房提醒）＋大地圖與浮動詳細卡（導航、攻略、記帳、編輯、在後面插入、交通、優惠、住宿資訊）。
   - 直向（方案 D）：地圖鋪滿畫面，行程放在可三段調整高度的底部抽屜（同樣支援拖拉排序、插入、備案、刪除天數），底部為浮動分頁列。
+### 修正 (Bug Fixes)
+- **地圖顯示「API KEY REQUIRED」**：CARTO 底圖已改為需要 API Key，改用 OpenStreetMap 官方圖磚（免費、免 Key），設定集中在 `utils/mapTiles.ts`。
+
 - 新增 `useLayoutMode`（判斷 phone／tablet-portrait／tablet-landscape）、共用地圖元件 `TripMap` 與 `components/tablet/` 下的版面元件。
 
 ## [0.4.3] - 2026-12-06

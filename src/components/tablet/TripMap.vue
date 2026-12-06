@@ -7,6 +7,7 @@ import { ref, watch, onMounted, onBeforeUnmount } from 'vue'
 // @ts-ignore
 import L from 'leaflet'
 import 'leaflet/dist/leaflet.css'
+import { MAP_TILE_URL, MAP_TILE_OPTIONS } from '../../utils/mapTiles'
 import type { Event } from '../../stores/trip.ts'
 import { categoryStyle } from './categoryStyle'
 
@@ -60,11 +61,7 @@ const render = (fit: boolean) => {
 onMounted(() => {
   if (!container.value) return
   map = L.map(container.value, { zoomControl: false }).setView([33.5902, 130.4207], 13)
-  L.tileLayer('https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png', {
-    attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors &copy; <a href="https://carto.com/attributions">CARTO</a>',
-    subdomains: 'abcd',
-    maxZoom: 20
-  }).addTo(map)
+  L.tileLayer(MAP_TILE_URL, MAP_TILE_OPTIONS).addTo(map)
   L.control.zoom({ position: 'bottomright' }).addTo(map)
   layer = L.layerGroup().addTo(map)
   render(true)
