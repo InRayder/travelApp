@@ -282,9 +282,8 @@ import { ref, computed, watch, nextTick, toRef } from 'vue'
 import { useTripStore } from '../stores/trip'
 import { useConversationStore } from '../stores/conversations'
 import { TIME_ADJUSTMENT_AI_DOCS } from '../utils/TimeAdjustmentUtil'
-import { resolveAiModel, getAiErrorMessage, buildAiTools } from '../services/aiModels'
+import { chat, toAiError } from '../services/geminiClient'
 import ConfirmModal from './ConfirmModal.vue'
-import { GoogleGenAI } from '@google/genai'
 import MarkdownIt from 'markdown-it'
 import { useDynamicZIndex } from '../composables/useZIndex'
 import { buildDayDiffs } from '../utils/itineraryDiff'
@@ -657,26 +656,13 @@ const sendMessage = async () => {
   error.value = ''
 
   try {
-    const apiKey = store.settings.aiSettings?.apiKey
-    const modelName = resolveAiModel(store.settings.aiSettings?.model)
-    
-    if (!apiKey) throw new Error('API Key not found')
-
-    const genAI = new GoogleGenAI({ apiKey })
-    const chat = genAI.chats.create({
-      model: modelName,
-      config: {
-        systemInstruction: getSystemInstruction(),
-        tools: buildAiTools(store.settings.aiSettings?.enableGoogleSearch)
-      },
-      history: messages.value.map(m => ({
-        role: m.role,
-        parts: [{ text: m.text }]
-      }))
+    // messages 已包含剛剛 push 的這則使用者訊息，直接整段送出即可；
+    // 以前用 chats.create({ history }) 再 sendMessage(userMsg)，同一句話會被送兩次
+    const rawResponse = await chat({
+      config: store.settings.aiSettings,
+      systemInstruction: getSystemInstruction(),
+      history: messages.value.map(m => ({ role: m.role, text: m.text })),
     })
-
-    const result = await chat.sendMessage({ message: userMsg })
-    const rawResponse = result.text || ''
     
     // Handle potential actions
     const processed = handleAiAction(rawResponse)
@@ -691,7 +677,7 @@ const sendMessage = async () => {
 
   } catch (e: any) {
     console.error('AI Error:', e)
-    error.value = getAiErrorMessage(e)
+    error.value = toAiError(e).message
   } finally {
     isLoading.value = false
   }

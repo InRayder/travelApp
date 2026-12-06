@@ -95,3 +95,74 @@ export function getAiErrorMessage(error: unknown): string {
 
     return apiMessage || raw || '發生未知錯誤，請稍後再試。'
 }
+
+/** 不適合拿來做文字生成／聊天的模型（語音、圖片、嵌入、即時串流等），從 API 清單中排除 */
+const NON_CHAT_MODEL_PATTERN = /(embedding|embed|tts|image|imagen|veo|live|audio|native|robotics|computer-use|aqa|learnlm|gemma)/i
+
+function isPreviewModel(id: string): boolean {
+    return /(preview|exp)/i.test(id)
+}
+
+/**
+ * 把 Gemini API `models.list` 回傳的模型轉成下拉選單選項：
+ * - 只留支援 generateContent 的 Gemini 文字模型
+ * - 穩定版排前面、Preview 版排後面並加上配額提示
+ * - 已知模型沿用 {@link AI_MODEL_OPTIONS} 的中文標籤
+ */
+export function toModelOptions(models: { name?: string; displayName?: string; supportedActions?: string[] }[]): AiModelOption[] {
+    const known = new Map(AI_MODEL_OPTIONS.map(o => [o.value, o.label]))
+    const seen = new Set<string>()
+    const options: (AiModelOption & { preview: boolean })[] = []
+    for (const m of models) {
+        const id = (m.name || '').replace(/^models\//, '')
+        if (!id.startsWith('gemini') || seen.has(id)) continue
+        if (m.supportedActions && !m.supportedActions.includes('generateContent')) continue
+        if (NON_CHAT_MODEL_PATTERN.test(id)) continue
+        seen.add(id)
+        const preview = isPreviewModel(id)
+        const label = known.get(id) || `${m.displayName || id}${preview ? ' (Preview，免費額度有限)' : ' (穩定版)'}`
+        options.push({ value: id, label, preview })
+    }
+    // 預設模型放最前面，其次穩定版優先；同類中依版本號由新到舊
+    options.sort((a, b) =>
+        Number(b.value === DEFAULT_AI_MODEL) - Number(a.value === DEFAULT_AI_MODEL)
+        || Number(a.preview) - Number(b.preview)
+        || b.value.localeCompare(a.value, undefined, { numeric: true }))
+    return options.map(({ value, label }) => ({ value, label }))
+}
+
+/** 從 API 取得的模型清單會存在 localStorage；只存 API Key 末幾碼當作識別，不存完整 Key */
+const MODEL_CACHE_KEY = 'travelApp.aiModelOptions'
+
+export interface CachedModelOptions {
+    keyHint: string
+    fetchedAt: number
+    options: AiModelOption[]
+}
+
+function keyHint(apiKey: string): string {
+    return apiKey.slice(-6)
+}
+
+export function loadCachedModelOptions(apiKey?: string): CachedModelOptions | null {
+    if (!apiKey) return null
+    try {
+        const raw = localStorage.getItem(MODEL_CACHE_KEY)
+        if (!raw) return null
+        const data = JSON.parse(raw) as CachedModelOptions
+        if (data.keyHint !== keyHint(apiKey) || !Array.isArray(data.options) || !data.options.length) return null
+        return data
+    } catch {
+        return null
+    }
+}
+
+export function saveCachedModelOptions(apiKey: string, options: AiModelOption[]): CachedModelOptions {
+    const data: CachedModelOptions = { keyHint: keyHint(apiKey), fetchedAt: Date.now(), options }
+    try {
+        localStorage.setItem(MODEL_CACHE_KEY, JSON.stringify(data))
+    } catch {
+        // 無法寫入（例如無痕模式空間不足）就只用記憶體中的結果
+    }
+    return data
+}

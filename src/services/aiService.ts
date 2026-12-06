@@ -1,6 +1,31 @@
-import { GoogleGenAI } from '@google/genai';
 import type { Guide } from '../stores/trip';
-import { resolveAiModel, getAiErrorMessage, buildAiTools } from './aiModels';
+import { generateJson, toAiError, Type, type Schema } from './geminiClient';
+
+const guideSchema: Schema = {
+    type: Type.OBJECT,
+    properties: {
+        color: { type: Type.STRING, description: '適合該景點氛圍的 Tailwind CSS 漸層 class，例如 from-pink-500 to-red-600' },
+        icon: { type: Type.STRING, description: 'FontAwesome 6 icon class，例如 fa-solid fa-torii-gate' },
+        desc: { type: Type.STRING, description: '50 字以內的精簡介紹' },
+        tags: { type: Type.ARRAY, items: { type: Type.STRING }, description: '3-5 個精簡標籤' },
+        highlights: { type: Type.ARRAY, items: { type: Type.STRING }, description: '2-3 個必看重點' },
+        tips: { type: Type.STRING, description: '參觀小撇步' },
+        original_url: { type: Type.STRING, description: '官方網站或相關連結，若無則使用輸入的網址' },
+        location: { type: Type.OBJECT, properties: { name: { type: Type.STRING } }, required: ['name'] },
+        user_notes: { type: Type.STRING, description: '根據內容摘要出的個人化筆記' },
+    },
+    required: ['color', 'icon', 'desc', 'tags', 'highlights', 'tips', 'location'],
+};
+
+const placementSchema: Schema = {
+    type: Type.OBJECT,
+    properties: {
+        dayIndex: { type: Type.INTEGER, description: '推薦的日期索引（0-based）' },
+        reason: { type: Type.STRING, description: '推薦原因，50 字以內' },
+        suggestedTime: { type: Type.STRING, description: '建議時間，HH:MM 格式' },
+    },
+    required: ['dayIndex', 'reason'],
+};
 
 /**
  * 根據景點描述生成旅遊景點攻略
@@ -18,12 +43,6 @@ export async function generateGuideFromContent(
     url: string,
     enableGoogleSearch?: boolean
 ): Promise<Guide> {
-    if (!apiKey) {
-        throw new Error('請先在設定中輸入 Gemini API Key');
-    }
-
-    const genAI = new GoogleGenAI({ apiKey });
-
     const prompt = `
     你是一個專業的旅遊規劃師。請根據以下提供的內容（可能包含社群貼文文字與連結），分析並整理出一份詳細的旅遊景點攻略。
     
@@ -31,32 +50,15 @@ export async function generateGuideFromContent(
     網址: ${url}
     內容: ${text}
 
-    請回傳符合以下 TypeScript 介面的 JSON 物件 (不要包含 markdown code block):
-
-    interface Guide {
-        color: string;      // 適合該景點氛圍的 Tailwind CSS 漸層 class (e.g. "from-pink-500 to-red-600")
-        icon: string;       // FontAwesome 6 icon class (e.g. "fa-solid fa-torii-gate")
-        desc: string;       // 50字以內的精簡介紹
-        tags: string[];     // 3-5個精簡標籤
-        highlights: string[]; // 2-3個必看重點 (條列式)
-        tips: string;       // 參觀小撇步
-        original_url: string; // 官方網站或相關連結 (若無則使用輸入的網址)
-        location: { name: string }; // 地點名稱 (e.g. "福岡・太宰府")
-        user_notes: string; // 根據內容摘要出的個人化筆記 (e.g. "必吃梅枝餅")
-    }
+    請以繁體中文填寫各欄位。location.name 為地點名稱（例如「福岡・太宰府」），user_notes 例如「必吃梅枝餅」。
     `;
 
     try {
-        const result = await genAI.models.generateContent({
-            model: resolveAiModel(modelName),
-            contents: prompt,
-            config: { tools: buildAiTools(enableGoogleSearch) }
+        const data = await generateJson<any>({
+            config: { apiKey, model: modelName, enableGoogleSearch },
+            prompt,
+            schema: guideSchema,
         });
-        let text = result.text || '';
-        // Remove markdown code blocks if present
-        text = text.replace(/```json/g, '').replace(/```/g, '').trim();
-
-        const data = JSON.parse(text);
 
         return {
             id: crypto.randomUUID(),
@@ -75,7 +77,7 @@ export async function generateGuideFromContent(
         };
     } catch (error) {
         console.error('AI Generation Error:', error);
-        throw new Error(getAiErrorMessage(error));
+        throw toAiError(error);
     }
 }
 
@@ -95,10 +97,6 @@ export async function suggestItineraryPlacement(
     days: any[],
     enableGoogleSearch?: boolean
 ): Promise<{ dayIndex: number; reason: string; suggestedTime?: string }> {
-    if (!apiKey) throw new Error('請先設定 API Key');
-
-    const genAI = new GoogleGenAI({ apiKey });
-
     const itinerarySummary = days.map((day, index) => {
         const events = day.events.map((e: any) => `${e.time} ${e.title} (${e.location})`).join(', ');
         return `Day ${index} (${day.dateStr}): ${events}`;
@@ -115,25 +113,19 @@ export async function suggestItineraryPlacement(
     [目前行程]
     ${itinerarySummary}
     
-    請分析地點順路程度與時間安排，回傳一個 JSON 物件 (不要 markdown):
-    {
-        "dayIndex": number, // 推薦的日期索引 (0-based)
-        "reason": "string", // 推薦原因 (50字以內，例如：位於 Day 2 的博多車站附近，順路)
-        "suggestedTime": "string" // 建議時間 (HH:MM format, e.g. "14:00")
-    }
+    請分析地點順路程度與時間安排，回傳推薦的日期索引（0-based）、推薦原因（50 字以內，例如：位於 Day 2 的博多車站附近，順路）與建議時間（HH:MM，例如 14:00）。
     `;
 
     try {
-        const result = await genAI.models.generateContent({
-            model: resolveAiModel(modelName),
-            contents: prompt,
-            config: { tools: buildAiTools(enableGoogleSearch) }
+        const data = await generateJson<{ dayIndex: number; reason: string; suggestedTime?: string }>({
+            config: { apiKey, model: modelName, enableGoogleSearch },
+            prompt,
+            schema: placementSchema,
         });
-        let text = result.text || '';
-        text = text.replace(/```json/g, '').replace(/```/g, '').trim();
-        return JSON.parse(text);
+        const dayIndex = Number.isInteger(data.dayIndex) && data.dayIndex >= 0 && data.dayIndex < days.length ? data.dayIndex : -1;
+        return { dayIndex, reason: data.reason || '', suggestedTime: data.suggestedTime || '' };
     } catch (error) {
         console.error('AI Suggestion Error:', error);
-        return { dayIndex: -1, reason: getAiErrorMessage(error), suggestedTime: '' };
+        return { dayIndex: -1, reason: toAiError(error).message, suggestedTime: '' };
     }
 }

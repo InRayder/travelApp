@@ -140,8 +140,8 @@ import { ref, computed } from 'vue'
 import { useConversationStore } from '../stores/conversations'
 import { useTripStore } from '../stores/trip.ts'
 import ConversationCard from '../components/ConversationCard.vue'
-import { GoogleGenAI } from '@google/genai'
-import { FAST_AI_MODEL, resolveAiModel, getAiErrorMessage, buildAiTools } from '../services/aiModels'
+import { FAST_AI_MODEL } from '../services/aiModels'
+import { generateText, toAiError } from '../services/geminiClient'
 
 const store = useConversationStore()
 const tripStore = useTripStore()
@@ -194,12 +194,8 @@ const handleAiAction = async (mode: 'translate' | 'scenario') => {
   }
 
   try {
-    const genAI = new GoogleGenAI({ apiKey: tripStore.settings.aiSettings.apiKey })
-    
     // Use fastest model for translation, otherwise use user setting
-    const modelName = mode === 'translate' 
-      ? FAST_AI_MODEL
-      : resolveAiModel(tripStore.settings.aiSettings.model)
+    const modelName = mode === 'translate' ? FAST_AI_MODEL : undefined
 
     let prompt = ''
     if (mode === 'translate') {
@@ -219,16 +215,16 @@ const handleAiAction = async (mode: 'translate' | 'scenario') => {
       `
     }
 
-    const result = await genAI.models.generateContent({
+    const response = await generateText({
+      config: tripStore.settings.aiSettings,
       model: modelName,
-      contents: prompt,
-      config: { tools: buildAiTools(tripStore.settings.aiSettings.enableGoogleSearch) }
+      prompt,
+      timeoutMs: 30_000,
     })
-    const response = (result.text || '').trim()
     newPhrase.value.japanese = response
   } catch (e) {
     console.error('AI Generation Error:', e)
-    alert(getAiErrorMessage(e))
+    alert(toAiError(e).message)
   } finally {
     isTranslating.value = false
     isGenerating.value = false
