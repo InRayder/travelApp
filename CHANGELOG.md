@@ -1,6 +1,6 @@
 # 更新日誌 (Changelog)
 
-## [0.4.2] - 2026-12-06
+## [0.4.1] - 2026-12-06
 
 ### 重構 (Refactor)
 - **統一 Gemini 呼叫層**：新增 `src/services/geminiClient.ts`，集中處理 client 快取、逾時與取消、`responseSchema` 結構化輸出與 `AiError` 中文錯誤訊息。`EditEventModal`、`AiAssistantModal`、`ConversationView`、`aiService`、`vlogAi` 都改用它。開啟 Google 搜尋時，因 Gemini 2.5 無法同時使用搜尋與 schema，會自動改用搜尋工具並寬鬆解析 JSON。
