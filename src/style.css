@@ -340,3 +340,7 @@ header button {
 .booklet-polaroid:nth-child(even) {
     transform: rotate(2deg);
 }
+/* 地圖底圖「OSM 淡化」樣式：降低飽和度與對比，讓行程圖釘更突出 */
+.map-tiles-muted {
+  filter: grayscale(0.85) brightness(1.08) contrast(0.85);
+}

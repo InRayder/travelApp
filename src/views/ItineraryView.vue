@@ -365,7 +365,7 @@ import { formatTime, addMinutes, diffMinutes, parseTime, stringifyTime } from '.
 // @ts-ignore
 import L from 'leaflet'
 import 'leaflet/dist/leaflet.css'
-import { MAP_TILE_URL, MAP_TILE_OPTIONS } from '../utils/mapTiles'
+import { addBaseLayers, replaceBaseLayers } from '../utils/mapTiles'
 import { useNotificationStore } from '../stores/notification'
 
 const isFooterExpanded = ref(false)
@@ -490,6 +490,7 @@ const mapContainer = ref<HTMLElement | null>(null)
 let map: L.Map | null = null
 let markers: L.Marker[] = []
 let polyline: L.Polyline | null = null
+let baseLayers: L.TileLayer[] = []
 
 const initMap = () => {
   if (!mapContainer.value) return
@@ -498,7 +499,7 @@ const initMap = () => {
   // Default to Fukuoka
   map = L.map(mapContainer.value).setView([33.5902, 130.4207], 13)
   
-  L.tileLayer(MAP_TILE_URL, MAP_TILE_OPTIONS).addTo(map)
+  baseLayers = addBaseLayers(map, store.settings.mapStyle)
   
   updateMap()
 }
@@ -702,6 +703,10 @@ onMounted(() => {
 
 onUnmounted(() => {
   store.setHeaderCollapsed(false)
+})
+
+watch(() => store.settings.mapStyle, (style) => {
+  if (map) baseLayers = replaceBaseLayers(map, baseLayers, style)
 })
 
 watch(currentDayIndex, () => {

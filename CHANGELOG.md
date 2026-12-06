@@ -11,11 +11,17 @@
   - 清單：所有分類並排顯示，每個分類各自勾選、新增、刪除，頂端顯示整體完成度。
   - 會話：左側情境分類、右側雙欄句子卡，任何分類都能直接新增自訂對話。
   - AI 助理：在 iPad／桌面改為右側抽屜，開著時行程與地圖仍看得到。
-### 修正 (Bug Fixes)
-- **地圖顯示「API KEY REQUIRED」**：CARTO 底圖已改為需要 API Key，改用 OpenStreetMap 官方圖磚（免費、免 Key），設定集中在 `utils/mapTiles.ts`。
-
+- 平板版地圖同樣跟著「設定 → 偏好 → 地圖樣式」切換底圖。
 - **平板版交通資訊**：兩站之間直接顯示每段的出發→抵達時間、路線、公司、方向、月台、車廂、費用、其他班次、使用的周遊券，以及抵達後距離行程開始的餘裕（會遲到時標紅）；點擊開啟完整交通視窗。交通顯示工具抽到 `utils/transportDisplay.ts`，手機版 `TransportConnector` 共用。
 - 新增 `useLayoutMode`（判斷 phone／tablet-portrait／tablet-landscape）、共用地圖元件 `TripMap` 與 `components/tablet/` 下的版面元件。
+
+## [0.4.4] - 2026-12-06
+
+### 修正 (Bug Fixes)
+- **地圖顯示「API KEY REQUIRED」**：CARTO 底圖已改為需要 API Key，未帶 Key 的圖磚會蓋上浮水印。改用 OpenStreetMap 官方圖磚（免費、免 Key），設定集中在 `src/utils/mapTiles.ts`。
+
+### 新增功能 (Features)
+- **可自選地圖樣式**：「設定 → 偏好」新增地圖樣式，可選簡潔淺灰（預設，Esri）、OSM 淡化、街道地圖（Esri）、OSM 標準，都不需要 API Key，切換後地圖立即更新。
 
 ## [0.4.3] - 2026-12-06
 
