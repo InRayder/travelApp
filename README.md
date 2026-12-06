@@ -70,6 +70,14 @@ npm run build
 npm run preview
 ```
 
+### 6. 型別檢查與測試 (Type Check & Tests)
+```bash
+npm run typecheck   # vue-tsc 型別檢查
+npm test            # vitest 單元與元件測試
+npm run check       # 兩者一起跑（CI 也會在每個 PR 執行）
+```
+測試檔放在被測檔案旁（`*.test.ts`）或 `__tests__/` 資料夾。
+
 ## 📂 專案結構 (Project Structure)
 
 ```text
