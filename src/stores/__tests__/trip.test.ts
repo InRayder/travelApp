@@ -120,7 +120,30 @@ describe('loadData', () => {
         store.loadData('t1')
         store.loadData('t2')
         expect(Object.keys(store.attractionGuides)).toEqual(['乙'])
-        expect(store.settings.aiSettings?.customPrompt).toBeUndefined()
+        expect(store.settings.currency).toBe('TWD')
+        expect(store.settings.timeFormat).toBe('12h')
+    })
+
+    it('AI 設定存在裝置上：舊行程裡的金鑰會搬到裝置，之後所有行程共用', () => {
+        localStorage.setItem(getTripStorageKey('t1'), JSON.stringify({
+            title: '一', days: [], settings: { currency: 'JPY', timeFormat: '24h', aiSettings: { apiKey: 'OLD', model: 'm' } }
+        }))
+        localStorage.setItem(getTripStorageKey('t2'), JSON.stringify({ title: '二', days: [] }))
+        const store = useTripStore()
+        store.loadData('t1')
+        expect(store.settings.aiSettings?.apiKey).toBe('OLD')
+        store.saveData()
+        expect(saved('t1').settings.aiSettings).toBeUndefined()
+        store.loadData('t2')
+        expect(store.settings.aiSettings?.apiKey).toBe('OLD')
+    })
+
+    it('匯入的檔案帶有 AI 金鑰時不會蓋掉裝置上的設定', () => {
+        const store = useTripStore()
+        store.loadData('t1')
+        store.settings.aiSettings = { apiKey: 'MINE', model: 'm' }
+        store.importData(JSON.stringify({ title: '匯入', days: [], settings: { currency: 'JPY', aiSettings: { apiKey: 'THEIRS', model: 'x' } } }))
+        expect(store.settings.aiSettings?.apiKey).toBe('MINE')
     })
 
     it('已存的清單會原樣保留', () => {
