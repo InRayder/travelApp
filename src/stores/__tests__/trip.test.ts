@@ -1,0 +1,303 @@
+import { describe, it, expect, beforeEach } from 'vitest'
+import { setActivePinia, createPinia } from 'pinia'
+import { useTripStore } from '../trip'
+import { useTripListStore, getTripStorageKey, LEGACY_TRIP_ID } from '../tripList'
+import type { Event } from '../types'
+
+const makeEvent = (overrides: Partial<Event> = {}): Event => ({
+    title: '行程',
+    location: '',
+    category: 'fun',
+    time: '09:00',
+    cost: 0,
+    ...overrides
+})
+
+const saved = (id = LEGACY_TRIP_ID) => JSON.parse(localStorage.getItem(getTripStorageKey(id)) || 'null')
+
+beforeEach(() => {
+    localStorage.clear()
+    setActivePinia(createPinia())
+})
+
+describe('loadData', () => {
+    it('沒有存檔時載入範例行程並寫回 localStorage', () => {
+        const store = useTripStore()
+        store.loadData()
+        expect(store.title).toBe('日本九州自由行')
+        expect(store.days.length).toBeGreaterThan(0)
+        expect(store.days.every(d => d.events.every(e => e.id && e.currency === 'JPY'))).toBe(true)
+        expect(store.checklists.map(c => c.id)).toEqual(['pre-trip', 'checkout'])
+        expect(saved().title).toBe('日本九州自由行')
+    })
+
+    it('舊版單一行程 key 會被讀入', () => {
+        localStorage.setItem('kyushu_trip_data_v7', JSON.stringify({ title: '舊資料', days: [] }))
+        const store = useTripStore()
+        store.loadData()
+        expect(store.title).toBe('舊資料')
+    })
+
+    it('JSON 損毀時退回範例行程', () => {
+        localStorage.setItem(getTripStorageKey(LEGACY_TRIP_ID), '{bad json')
+        const store = useTripStore()
+        store.loadData()
+        expect(store.title).toBe('日本九州自由行')
+    })
+
+    it('舊格式資料會被遷移成目前的結構', () => {
+        localStorage.setItem(getTripStorageKey('t1'), JSON.stringify({
+            title: '遷移測試',
+            startDate: '2026-03-01',
+            settings: { currency: 'TWD' },
+            travelers: ['A'],
+            expenses: [{ title: '餐', amount: 100, payer: 'A', split: [] }],
+            days: [{
+                dateStr: '3/1 (Sun)',
+                backups: [makeEvent({ title: '舊備案' })],
+                events: [
+                    makeEvent({ title: '晚', time: '18:00' }),
+                    { ...makeEvent({ title: '單一交通', time: '10:00' }), transport: { type: 'walk' } },
+                    {
+                        ...makeEvent({ title: '航班', time: '08:00', category: 'flight' }),
+                        flightInfo: { flightNo: 'IT1', dep: 'TPE', arr: 'FUK', depTime: '08:00', arrTime: '11:00' }
+                    }
+                ]
+            }],
+            attractionGuides: { 景點: { link: 'https://a', image: 'https://img' } }
+        }))
+        const store = useTripStore()
+        store.loadData('t1')
+
+        expect(store.id).toBe('t1')
+        expect(store.settings).toMatchObject({ currency: 'TWD', timeFormat: '24h', voiceURI: '' })
+        expect(store.settings.aiSettings?.apiKey).toBe('')
+
+        const events = store.days[0].events
+        expect(events.map(e => e.title)).toEqual(['航班', '單一交通', '晚'])
+        expect(events.every(e => e.id && e.currency === 'TWD')).toBe(true)
+        expect(events[0].transports).toEqual([{
+            type: 'flight', flightNo: 'IT1', depAirport: 'TPE', arrAirport: 'FUK', dep: '08:00', arr: '11:00', cost: 0
+        }])
+        expect((events[0] as any).flightInfo).toBeUndefined()
+        expect(events[1].transports).toEqual([{ type: 'walk' }])
+        expect((events[1] as any).transport).toBeUndefined()
+
+        expect(store.backups.map(b => b.title)).toEqual(['舊備案'])
+        expect((store.days[0] as any).backups).toBeUndefined()
+
+        expect(store.expenses[0]).toMatchObject({ currency: 'TWD' })
+        expect(store.expenses[0].id).toBeTruthy()
+
+        expect(store.attractionGuides['景點']).toMatchObject({
+            original_url: 'https://a',
+            thumbnail_url: 'https://img',
+            media_type: 'web',
+            location: { name: '' },
+            user_notes: '',
+            status: 'want_to_go'
+        })
+        expect(store.checklists.map(c => c.id)).toEqual(['pre-trip', 'checkout'])
+    })
+
+    it('儲存的備案是空陣列時載入範例備案', () => {
+        localStorage.setItem(getTripStorageKey('t1'), JSON.stringify({ title: 'x', days: [], backups: [] }))
+        const store = useTripStore()
+        store.loadData('t1')
+        expect(store.backups.length).toBeGreaterThan(0)
+    })
+
+    it('切換行程時不會殘留前一個行程的導覽或設定', () => {
+        localStorage.setItem(getTripStorageKey('t1'), JSON.stringify({
+            title: '一', days: [], attractionGuides: { 甲: { id: 'g1' } },
+            settings: { currency: 'JPY', timeFormat: '24h', aiSettings: { apiKey: 'k', model: 'm', customPrompt: '自訂' } }
+        }))
+        localStorage.setItem(getTripStorageKey('t2'), JSON.stringify({
+            title: '二', days: [], attractionGuides: { 乙: { id: 'g2' } },
+            settings: { currency: 'TWD', timeFormat: '12h', aiSettings: { apiKey: 'k', model: 'm' } }
+        }))
+        const store = useTripStore()
+        store.loadData('t1')
+        store.loadData('t2')
+        expect(Object.keys(store.attractionGuides)).toEqual(['乙'])
+        expect(store.settings.aiSettings?.customPrompt).toBeUndefined()
+    })
+
+    it('已存的清單會原樣保留', () => {
+        const checklists = [{ id: 'c', name: '自訂', items: [] }]
+        localStorage.setItem(getTripStorageKey('t1'), JSON.stringify({ title: 'x', days: [], checklists }))
+        const store = useTripStore()
+        store.loadData('t1')
+        expect(store.checklists).toEqual(checklists)
+    })
+})
+
+describe('saveData / initBlankTrip / clearData', () => {
+    it('saveData 寫入對應 key 並同步行程索引', () => {
+        const store = useTripStore()
+        store.id = 'abc'
+        store.title = '新標題'
+        store.saveData()
+        expect(saved('abc').title).toBe('新標題')
+        expect(useTripListStore().trips.find(t => t.id === 'abc')?.title).toBe('新標題')
+    })
+
+    it('initBlankTrip 建立空白行程並保留 API Key 與模型', () => {
+        const store = useTripStore()
+        store.settings.aiSettings = { apiKey: 'KEY', model: 'm1' }
+        store.initBlankTrip('new', '')
+        expect(store.title).toBe('未命名行程')
+        expect(store.days).toEqual([])
+        expect(store.checklists).toEqual([])
+        expect(store.settings.aiSettings).toEqual({ apiKey: 'KEY', model: 'm1' })
+        expect(Object.keys(store.currencies)).toEqual(['TWD', 'JPY'])
+        expect(saved('new')).not.toBeNull()
+    })
+
+    it('clearData 清空資料但保留 API Key', () => {
+        const store = useTripStore()
+        store.loadData()
+        store.settings.aiSettings = { apiKey: 'KEY', model: 'x' }
+        store.clearData()
+        expect(store.title).toBe('我的行程')
+        expect(store.days).toEqual([])
+        expect(store.travelers).toEqual(['我'])
+        expect(store.settings.aiSettings?.apiKey).toBe('KEY')
+    })
+})
+
+describe('天數管理', () => {
+    it('addDay 依開始日期產生日期字串', () => {
+        const store = useTripStore()
+        store.startDate = '2026-03-01'
+        store.addDay()
+        store.addDay()
+        expect(store.days.map(d => d.dateStr)).toEqual(['3/1 (Sun)', '3/2 (Mon)'])
+    })
+
+    it('updateTripInfo 會重新計算每天日期', () => {
+        const store = useTripStore()
+        store.startDate = '2026-03-01'
+        store.addDay()
+        store.addDay()
+        store.updateTripInfo('新行程', '2026-12-31')
+        expect(store.title).toBe('新行程')
+        expect(store.days.map(d => d.dateStr)).toEqual(['12/31 (Thu)', '1/1 (Fri)'])
+    })
+
+    it('removeDay 把該天行程移到備案，且至少保留一天', () => {
+        const store = useTripStore()
+        store.startDate = '2026-03-01'
+        store.addDay()
+        store.addDay()
+        store.insertEvent(0, makeEvent({ title: '第一天' }))
+        store.removeDay(0)
+        expect(store.days).toHaveLength(1)
+        expect(store.days[0].dateStr).toBe('3/1 (Sun)')
+        expect(store.backups.map(b => b.title)).toContain('第一天')
+        store.removeDay(0)
+        expect(store.days).toHaveLength(1)
+    })
+})
+
+describe('行程與衝突', () => {
+    it('insertEvent 會補上 id、依時間排序並偵測衝突', () => {
+        const store = useTripStore()
+        store.startDate = '2026-03-01'
+        store.insertEvent(0, makeEvent({ id: 'b', time: '10:00' }))
+        store.insertEvent(0, makeEvent({ id: 'a', time: '09:30' }))
+        store.insertEvent(0, makeEvent({ title: '無 id', time: '12:00' }))
+        expect(store.days[0].events.map(e => e.id?.length ? e.time : null)).toEqual(['09:30', '10:00', '12:00'])
+        expect(store.eventConflictIds).toEqual(['a', 'b'])
+    })
+
+    it('adjustEventTime / updateEvent / removeEvent / moveEventToBackup', () => {
+        const store = useTripStore()
+        store.insertEvent(0, makeEvent({ id: 'a', time: '09:00' }))
+        store.insertEvent(0, makeEvent({ id: 'b', time: '11:00' }))
+        store.adjustEventTime(0, 'a', '12:00')
+        expect(store.days[0].events.map(e => e.id)).toEqual(['b', 'a'])
+        store.updateEvent(0, 'a', { time: '08:00', title: '改名' })
+        expect(store.days[0].events[0]).toMatchObject({ id: 'a', title: '改名' })
+        store.moveEventToBackup(0, 'a')
+        expect(store.backups.map(b => b.id)).toContain('a')
+        store.removeEvent(0, 'b')
+        expect(store.days[0].events).toEqual([])
+    })
+
+    it('promoteBackupToEvent 把備案排進指定天', () => {
+        const store = useTripStore()
+        store.addBackup(makeEvent({ title: '備案' }))
+        store.promoteBackupToEvent(0, 1, { ...store.backups[0], time: '14:00' })
+        expect(store.backups).toEqual([])
+        expect(store.days).toHaveLength(2)
+        expect(store.days[1].events[0]).toMatchObject({ title: '備案', time: '14:00' })
+    })
+})
+
+describe('其他 CRUD', () => {
+    it('清單項目新增、勾選、刪除', () => {
+        const store = useTripStore()
+        store.addChecklistCategory('行李')
+        const cat = store.checklists[0]
+        store.addChecklistItem(cat.id, '牙刷')
+        const item = store.checklists[0].items[0]
+        store.toggleChecklistItem(cat.id, item.id)
+        expect(store.checklists[0].items[0].checked).toBe(true)
+        store.deleteChecklistItem(cat.id, item.id)
+        expect(store.checklists[0].items).toEqual([])
+        store.deleteChecklistCategory(cat.id)
+        expect(store.checklists).toEqual([])
+    })
+
+    it('支出新增、修改、刪除', () => {
+        const store = useTripStore()
+        store.addExpenseRecord({ id: '', title: 'a', amount: 1, currency: 'JPY', category: 'food', date: '', payer: '我', split: [] })
+        expect(store.expenses[0].id).toBeTruthy()
+        store.updateExpenseAt(0, { ...store.expenses[0], amount: 5 })
+        expect(store.expenses[0].amount).toBe(5)
+        store.removeExpense(0)
+        expect(store.expenses).toEqual([])
+    })
+
+    it('導覽改名時移除舊 key', () => {
+        const store = useTripStore()
+        const guide = { id: 'g', color: '', icon: '', desc: '', tags: [], highlights: [], tips: '', location: { name: '' }, status: 'planned' as const }
+        store.updateGuide('舊', guide)
+        store.updateGuide('新', guide, '舊')
+        expect(Object.keys(store.attractionGuides)).toEqual(['新'])
+        store.deleteGuide('新')
+        expect(store.attractionGuides).toEqual({})
+    })
+})
+
+describe('importData', () => {
+    it('匯入資料並補齊交通與 id', () => {
+        const store = useTripStore()
+        const result = store.importData(JSON.stringify({
+            title: '匯入',
+            settings: { currency: 'TWD' },
+            days: [{ dateStr: 'x', events: [makeEvent({ category: 'transport', time: '10:00', endTime: '10:30' })] }]
+        }))
+        expect(result).toEqual({ success: true })
+        expect(store.title).toBe('匯入')
+        expect(store.settings.currency).toBe('TWD')
+        expect(store.settings.timeFormat).toBe('24h')
+        const ev = store.days[0].events[0]
+        expect(ev.id).toBeTruthy()
+        expect(ev.transports).toEqual([{
+            type: 'walk', company: '', line: '', direction: '', dep: '10:00', arr: '10:30', cost: 0, note: ''
+        }])
+    })
+
+    it('支援被字串化兩次的舊格式', () => {
+        const store = useTripStore()
+        expect(store.importData(JSON.stringify(JSON.stringify({ title: '雙重' })))).toEqual({ success: true })
+        expect(store.title).toBe('雙重')
+    })
+
+    it('格式錯誤時回傳失敗', () => {
+        const store = useTripStore()
+        expect(store.importData('nope')).toEqual({ success: false, error: '匯入失敗：格式錯誤' })
+    })
+})

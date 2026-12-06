@@ -1,0 +1,281 @@
+<template>
+  <div class="space-y-4">
+    <div class="space-y-2">
+      <label class="block text-xs font-bold text-gray-500">資料管理</label>
+      
+      <!-- Export Section -->
+      <div class="space-y-2">
+        <button @click="showExportOptions = !showExportOptions" class="w-full py-3 rounded-xl bg-gray-50 border border-gray-200 text-gray-700 font-bold hover:bg-gray-100 flex items-center justify-center gap-2 text-sm">
+          <font-awesome-icon icon="fa-solid fa-file-export" /> 匯出備份 (JSON)
+          <font-awesome-icon :icon="showExportOptions ? 'fa-solid fa-chevron-up' : 'fa-solid fa-chevron-down'" class="text-xs text-gray-400 ml-1" />
+        </button>
+        
+        <transition name="fade">
+          <div v-if="showExportOptions" class="bg-gray-50 rounded-xl p-3 border border-gray-200 space-y-3">
+            <div class="grid grid-cols-2 gap-2">
+              <button @click="handleExportFile" class="py-2 bg-white border border-gray-200 text-jp-dark rounded-lg text-xs font-bold hover:bg-gray-50 transition-colors flex items-center justify-center gap-2">
+                <font-awesome-icon icon="fa-solid fa-download" /> 下載檔案
+              </button>
+              <button @click="handleExportCopy" class="py-2 bg-jp-dark text-white rounded-lg text-xs font-bold hover:bg-gray-700 transition-colors flex items-center justify-center gap-2">
+                <font-awesome-icon icon="fa-solid fa-copy" /> {{ exportCopyStatus }}
+              </button>
+            </div>
+          </div>
+        </transition>
+      </div>
+
+      <!-- Import Section -->
+      <div class="space-y-2">
+        <button @click="showImportOptions = !showImportOptions" class="w-full py-3 rounded-xl bg-gray-50 border border-gray-200 text-gray-700 font-bold hover:bg-gray-100 flex items-center justify-center gap-2 text-sm">
+          <font-awesome-icon icon="fa-solid fa-file-import" /> 匯入備份 (JSON)
+          <font-awesome-icon :icon="showImportOptions ? 'fa-solid fa-chevron-up' : 'fa-solid fa-chevron-down'" class="text-xs text-gray-400 ml-1" />
+        </button>
+        
+        <transition name="fade">
+          <div v-if="showImportOptions" class="bg-gray-50 rounded-xl p-3 border border-gray-200 space-y-3">
+            <div class="flex gap-2 border-b border-gray-200 pb-2">
+              <button 
+                @click="importMode = 'file'" 
+                class="flex-1 py-1 text-xs font-bold rounded transition-colors"
+                :class="importMode === 'file' ? 'bg-white shadow text-jp-dark' : 'text-gray-400 hover:text-gray-600'"
+              >
+                檔案匯入
+              </button>
+              <button 
+                @click="importMode = 'text'" 
+                class="flex-1 py-1 text-xs font-bold rounded transition-colors"
+                :class="importMode === 'text' ? 'bg-white shadow text-jp-dark' : 'text-gray-400 hover:text-gray-600'"
+              >
+                文字貼上
+              </button>
+            </div>
+
+            <!-- File Import Mode -->
+            <div v-if="importMode === 'file'" class="text-center py-2">
+              <button @click="triggerFileImport" class="px-4 py-2 bg-jp-dark text-white rounded-lg text-xs font-bold hover:bg-gray-700 transition-colors flex items-center gap-2 mx-auto">
+                <font-awesome-icon icon="fa-solid fa-folder-open" /> 選擇 JSON 檔案
+              </button>
+              <p class="text-[10px] text-gray-400 mt-2">支援 .json 格式備份檔</p>
+            </div>
+
+            <!-- Text Import Mode -->
+            <div v-else class="space-y-2">
+              <textarea 
+                v-model="importText"
+                class="w-full h-24 p-2 rounded border border-gray-300 bg-white text-[10px] font-mono leading-tight resize-none focus:outline-none focus:border-jp-mustard"
+                placeholder="在此貼上 JSON 內容..."
+              ></textarea>
+              <button 
+                @click="handleTextImport" 
+                class="w-full py-2 bg-jp-mustard text-white rounded-lg text-xs font-bold hover:bg-yellow-600 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+                :disabled="!importText"
+              >
+                確認匯入
+              </button>
+            </div>
+          </div>
+        </transition>
+      </div>
+
+      <div class="space-y-2">
+        <label class="block text-xs font-bold text-gray-500">載入範例行程</label>
+        <button @click="handleLoadExample()" class="w-full py-3 rounded-xl bg-blue-50 border border-blue-100 text-blue-600 font-bold hover:bg-blue-100 flex items-center justify-center gap-2 text-sm">
+          <font-awesome-icon icon="fa-solid fa-book-open" /> 載入福岡 (九州) 範例行程
+        </button>
+
+      </div>
+      <button @click="openOnboarding" class="w-full py-3 rounded-xl bg-orange-50 border border-orange-100 text-orange-600 font-bold hover:bg-orange-100 flex items-center justify-center gap-2 text-sm">
+        <font-awesome-icon icon="fa-solid fa-circle-info" /> 重看導覽介紹
+      </button>
+      <button @click="showAiHelper = !showAiHelper" class="w-full py-3 rounded-xl bg-gradient-to-r from-purple-50 to-blue-50 border border-purple-100 text-purple-700 font-bold hover:from-purple-100 hover:to-blue-100 flex items-center justify-center gap-2 text-sm">
+        <font-awesome-icon icon="fa-solid fa-wand-magic-sparkles" /> AI 行程轉換助手
+      </button>
+    </div>
+
+    <!-- AI Helper Content -->
+    <div v-if="showAiHelper" class="bg-gray-50 rounded-xl p-4 border border-gray-200 text-xs space-y-3">
+      <p class="font-bold text-gray-700">使用說明：</p>
+      <ol class="list-decimal list-inside text-gray-600 space-y-1 ml-1">
+        <li>複製下方的 Prompt 指令</li>
+        <li>開啟 ChatGPT / Gemini 等 AI 工具</li>
+        <li>貼上指令，{{ selectedAiMode === 'excel' ? '並附上您的 Excel 行程文字' : '告訴 AI 您想去哪裡、旅遊天數與喜好' }}</li>
+        <li>將 AI 產生的 JSON 貼回上方的「匯入備份」</li>
+      </ol>
+
+      <!-- Mode Switcher -->
+      <div class="flex bg-gray-200 rounded-lg p-1 gap-1 mb-2">
+        <button 
+          @click="selectedAiMode = 'excel'" 
+          class="flex-1 py-1.5 text-xs font-bold rounded-md transition-all flex items-center justify-center gap-1"
+          :class="selectedAiMode === 'excel' ? 'bg-white shadow text-jp-dark' : 'text-gray-500 hover:text-gray-700'"
+        >
+          <font-awesome-icon icon="fa-solid fa-file-excel" /> Excel 轉行程
+        </button>
+        <button 
+          @click="selectedAiMode = 'pro'" 
+          class="flex-1 py-1.5 text-xs font-bold rounded-md transition-all flex items-center justify-center gap-1"
+          :class="selectedAiMode === 'pro' ? 'bg-white shadow text-jp-dark' : 'text-gray-500 hover:text-gray-700'"
+        >
+          <font-awesome-icon icon="fa-solid fa-wand-magic-sparkles" /> AI 智能規劃
+        </button>
+      </div>
+      <div class="relative">
+        <textarea 
+          readonly 
+          class="w-full h-32 p-2 rounded border border-gray-300 bg-white text-[10px] font-mono leading-tight resize-none focus:outline-none"
+          :value="displayedPrompt"
+        ></textarea>
+        <button @click="copyPrompt" class="absolute top-2 right-2 bg-jp-dark text-white px-2 py-1 rounded text-[10px] hover:bg-gray-700 transition-colors">
+          {{ copyStatus }}
+        </button>
+      </div>
+    </div>
+
+    <hr class="border-gray-100 mb-3">
+
+    <button @click="handleReset" class="w-full py-3 rounded-xl bg-red-50 text-red-500 font-bold hover:bg-red-100 flex items-center justify-center gap-2 text-sm">
+      <font-awesome-icon icon="fa-solid fa-trash-can" /> 清空所有資料
+    </button>
+  </div>
+</template>
+
+<script setup lang="ts">
+import { ref, computed } from 'vue'
+import { useTripStore, getTripStorageKey } from '../../stores/trip'
+import { EXCEL_PROMPT, PRO_PLANNER_PROMPT } from '../../data/tripImportPrompts'
+import { backupFileName, formatTripBackup, prepareBackupForImport } from '../../utils/tripBackup'
+import { useSettingsDialog } from './dialog'
+
+const emit = defineEmits<{ close: [] }>()
+
+const store = useTripStore()
+const dialog = useSettingsDialog()
+
+// ============================================
+// 清空 / 範例資料
+// ============================================
+const handleReset = () => {
+  dialog.open('清空資料', '確定要清空所有資料嗎？此動作將刪除所有行程與設定且無法復原。', () => {
+    store.clearData()
+    dialog.openAlert('資料已清空')
+    emit('close')
+  })
+}
+
+const handleLoadExample = () => {
+  dialog.open(`載入範例`, `確定要載入福岡範例行程嗎？目前的資料將被覆蓋。`, () => {
+    store.loadExampleData()
+    dialog.openAlert(`範例行程已載入`)
+    emit('close')
+  })
+}
+
+const openOnboarding = () => {
+  store.openOnboarding()
+  emit('close')
+}
+
+// ============================================
+// 匯出
+// ============================================
+const showExportOptions = ref(false)
+const exportCopyStatus = ref('複製內容')
+
+const getFormattedData = () => formatTripBackup(localStorage.getItem(getTripStorageKey(store.id)))
+
+const handleExportFile = () => {
+  const formatted = getFormattedData()
+  if (!formatted) {
+    dialog.openAlert('無資料可匯出')
+    return
+  }
+
+  try {
+    const blob = new Blob([formatted], { type: 'application/json' })
+    const url = URL.createObjectURL(blob)
+    const a = document.createElement('a')
+    a.href = url
+    a.download = backupFileName()
+    a.click()
+    URL.revokeObjectURL(url)
+  } catch (e) {
+    console.error('Export failed', e)
+    dialog.openAlert('匯出失敗')
+  }
+}
+
+const handleExportCopy = () => {
+  const formatted = getFormattedData()
+  if (!formatted) {
+    dialog.openAlert('無資料可匯出')
+    return
+  }
+
+  navigator.clipboard.writeText(formatted).then(() => {
+    exportCopyStatus.value = '已複製！'
+    setTimeout(() => {
+      exportCopyStatus.value = '複製內容'
+    }, 2000)
+  }).catch(() => {
+    dialog.openAlert('複製失敗')
+  })
+}
+
+// ============================================
+// 匯入
+// ============================================
+const showImportOptions = ref(false)
+const importMode = ref<'file' | 'text'>('file')
+const importText = ref('')
+
+const processImportData = (jsonString: string) => {
+  try {
+    localStorage.setItem(getTripStorageKey(store.id), prepareBackupForImport(jsonString))
+    store.loadData()
+    dialog.openAlert('資料匯入成功')
+    emit('close')
+    showImportOptions.value = false
+    importText.value = ''
+  } catch (err) {
+    dialog.openAlert('匯入失敗：格式錯誤')
+    console.error(err)
+  }
+}
+
+const triggerFileImport = () => {
+  const input = document.createElement('input')
+  input.type = 'file'
+  input.accept = '.json'
+  input.onchange = (e) => {
+    const file = (e.target as HTMLInputElement).files?.[0]
+    if (!file) return
+    const reader = new FileReader()
+    reader.onload = (res) => processImportData(res.target?.result as string)
+    reader.readAsText(file)
+  }
+  input.click()
+}
+
+const handleTextImport = () => {
+  if (!importText.value) return
+  processImportData(importText.value)
+}
+
+// ============================================
+// AI 行程轉換助手
+// ============================================
+const showAiHelper = ref(false)
+const copyStatus = ref('複製')
+const selectedAiMode = ref<'excel' | 'pro'>('excel')
+
+const displayedPrompt = computed(() => selectedAiMode.value === 'excel' ? EXCEL_PROMPT : PRO_PLANNER_PROMPT)
+
+const copyPrompt = () => {
+  navigator.clipboard.writeText(displayedPrompt.value).then(() => {
+    copyStatus.value = '已複製！'
+    setTimeout(() => {
+      copyStatus.value = '複製'
+    }, 2000)
+  })
+}
+</script>

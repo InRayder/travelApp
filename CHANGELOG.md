@@ -1,5 +1,20 @@
 # 更新日誌 (Changelog)
 
+## [0.4.3] - 2026-12-06
+
+### 重構 (Refactor)
+- **拆分大型檔案**：`stores/trip.ts`（822 → 約 580 行）的預設值、日期與資料遷移抽到 `stores/tripCore/`；`EditEventModal.vue`（1051 → 約 400 行）拆出交通段、住宿、地點子元件、共用 `TimeInput`，AI 呼叫移到 `services/eventAi.ts`（沿用 `geminiClient`）；`SettingsModal.vue`（1007 → 約 100 行）依分頁拆成五個元件，「取得可用模型」移到 `SettingsAiTab`。
+
+### 開發工具 (Tooling)
+- 加入 vitest 與 vue-tsc：`npm test`、`npm run typecheck`、`npm run check`，並在 GitHub Actions 對每個 PR 執行。修正既有的 4 個型別錯誤。
+- 新增工具函式、trip store、編輯行程與設定視窗的測試。
+
+### 修正 (Bug Fixes)
+- 清空資料、載入範例後的提示框會被立刻關掉。
+- 讀檔時備案的舊版 `flightInfo` 遷移沒有套用到讀入的資料。
+- 範例資料改為深拷貝，避免改到共用的範例行程。
+- 匯入備份時，已有 `transports` 的交通行程不再被多塞一個預設步行欄位。
+
 ## [0.4.2] - 2026-12-06
 
 ### 重構 (Refactor)
