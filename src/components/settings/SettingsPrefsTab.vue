@@ -79,18 +79,14 @@
           class="text-left rounded-xl border-2 overflow-hidden transition-all"
           :class="currentMapStyle === style.id ? 'border-[#E6B422] shadow' : 'border-gray-200 hover:border-gray-300'"
         >
-          <span class="relative block h-16 bg-gray-100 overflow-hidden">
-            <img
-              v-for="(layer, i) in style.layers"
-              :key="i"
-              :src="previewTile(layer.url)"
-              alt=""
-              loading="lazy"
-              @error="($event.target as HTMLImageElement).style.visibility = 'hidden'"
-              class="absolute inset-0 w-full h-full object-cover"
-              :class="layer.options.className"
-            >
-          </span>
+          <!-- 示意預覽：用各樣式的配色畫出簡化的街區 -->
+          <svg class="block w-full h-16" viewBox="0 0 120 64" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+            <rect width="120" height="64" :fill="style.swatch.land" />
+            <path d="M0 46 C30 40 50 56 80 50 S110 44 120 48 V64 H0 Z" :fill="style.swatch.water" />
+            <rect x="74" y="6" width="30" height="20" rx="3" :fill="style.swatch.park" />
+            <path d="M0 18 H120 M20 0 V64 M58 0 V64 M0 34 H120" :stroke="style.swatch.road" stroke-width="3" fill="none" />
+            <path d="M0 8 L120 30" :stroke="style.swatch.major" stroke-width="5" fill="none" />
+          </svg>
           <span class="block px-2 py-1.5">
             <span class="block text-xs font-bold text-jp-dark">{{ style.label }}</span>
             <span class="block text-[10px] text-gray-500 leading-tight">{{ style.description }}</span>
@@ -109,8 +105,6 @@ import { MAP_STYLES, getMapStyle } from '../../utils/mapTiles'
 const store = useTripStore()
 
 const currentMapStyle = computed(() => getMapStyle(store.settings.mapStyle).id)
-// 預覽用：福岡市中心的一張圖磚（App 地圖的預設位置）
-const previewTile = (url: string) => url.replace('{z}', '15').replace('{x}', '28255').replace('{y}', '13137')
 
 const updateCurrency = (e: Event) => {
   store.updateSettings({ currency: (e.target as HTMLSelectElement).value })
