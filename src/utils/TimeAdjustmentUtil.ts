@@ -1,4 +1,4 @@
-import { Event, Transport } from '../stores/trip'
+import type { Event, Transport } from '../stores/types'
 import { addMinutes, diffMinutes } from './time'
 
 export const TIME_ADJUSTMENT_AI_DOCS = `

@@ -331,7 +331,7 @@ import type { Event, Expense, Transport } from '../stores/trip.ts'
 
 const store = useTripStore()
 const notificationStore = useNotificationStore()
-const { days, attractionGuides, eventConflictIds, transportConflictIds } = storeToRefs(store)
+const { days, attractionGuides } = storeToRefs(store)
 
 const currentDayIndex = ref(0)
 const eventsList = ref<HTMLElement | null>(null)

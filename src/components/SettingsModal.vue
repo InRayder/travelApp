@@ -507,7 +507,7 @@ const handleReset = () => {
 
 const handleLoadExample = () => {
   openConfirmModal(`載入範例`, `確定要載入福岡範例行程嗎？目前的資料將被覆蓋。`, () => {
-    store.loadExampleData('fukuoka')
+    store.loadExampleData()
     openAlert(`範例行程已載入`)
     emit('close')
   })
