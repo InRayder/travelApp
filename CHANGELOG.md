@@ -5,6 +5,9 @@
 ### 修正 (Bug Fixes)
 - **地圖顯示「API KEY REQUIRED」**：CARTO 底圖已改為需要 API Key，未帶 Key 的圖磚會蓋上浮水印。改用 OpenStreetMap 官方圖磚（免費、免 Key），設定集中在 `src/utils/mapTiles.ts`。
 
+### 新增功能 (Features)
+- **可自選地圖樣式**：「設定 → 偏好」新增地圖樣式，可選簡潔淺灰（預設，Esri）、OSM 淡化、街道地圖（Esri）、OSM 標準，都不需要 API Key，切換後地圖立即更新。
+
 ## [0.4.3] - 2026-12-06
 
 ### 重構 (Refactor)
