@@ -249,7 +249,7 @@
     </section>
 
     <!-- 底部按鈕 -->
-    <div class="fixed left-0 right-0 max-w-md mx-auto bg-[#f6f4f0]/95 backdrop-blur border-t border-zinc-200 p-4 flex gap-2 z-30" :class="ABOVE_NAV">
+    <div class="fixed left-0 right-0 max-w-md md:max-w-2xl mx-auto bg-[#f6f4f0]/95 backdrop-blur border-t border-zinc-200 p-4 flex gap-2 z-30" :class="ABOVE_NAV">
       <template v-if="step === 'done'">
         <button type="button" class="flex-1 py-3.5 rounded-2xl bg-gradient-to-r from-rose-500 to-orange-500 text-white font-bold" @click="created && emit('done', created.id)">開始 →</button>
       </template>

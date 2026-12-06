@@ -2,7 +2,7 @@
   <transition name="fade">
     <div v-if="isOpen" class="fixed inset-0 flex items-center justify-center p-4" :style="{ zIndex }">
       <div class="absolute inset-0 bg-black/60 backdrop-blur-sm" @click="emit('close')"></div>
-      <div class="bg-white w-full max-w-xs rounded-2xl shadow-2xl overflow-hidden relative z-10 max-h-[85vh] flex flex-col">
+      <div class="bg-white w-full max-w-xs md:max-w-lg md:rounded-3xl rounded-2xl shadow-2xl overflow-hidden relative z-10 max-h-[85vh] flex flex-col">
         
         <!-- Header & Tabs -->
         <div class="bg-white border-b border-gray-100 shrink-0">

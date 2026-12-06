@@ -2,7 +2,7 @@
   <Teleport to="body">
     <Transition name="vlog-fade">
       <div v-if="vlogUi.guide.open" class="fixed inset-0 bg-[#f6f4f0] text-zinc-800 overflow-y-auto" :style="{ zIndex }" ref="scroller">
-        <div class="max-w-md mx-auto px-4 pb-16">
+        <div class="max-w-md md:max-w-2xl mx-auto px-4 pb-16">
           <div class="sticky top-0 bg-[#f6f4f0]/95 backdrop-blur pt-5 pb-3 z-10">
             <div class="flex justify-between items-center">
               <h1 class="text-lg font-bold">📖 Vlog 小百科</h1>

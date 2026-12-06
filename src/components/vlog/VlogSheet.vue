@@ -6,7 +6,7 @@
     <Transition name="vlog-sheet">
       <div
         v-if="open"
-        class="fixed bottom-0 left-0 right-0 max-w-md mx-auto rounded-t-3xl max-h-[88vh] overflow-y-auto no-scrollbar pb-[env(safe-area-inset-bottom)] shadow-2xl"
+        class="fixed bottom-0 left-0 right-0 max-w-md mx-auto rounded-t-3xl max-h-[88vh] md:max-w-xl md:bottom-6 md:rounded-3xl md:max-h-[80vh] overflow-y-auto no-scrollbar pb-[env(safe-area-inset-bottom)] shadow-2xl"
         :class="dark ? 'bg-zinc-900 text-white' : 'bg-white text-zinc-800'"
         :style="{ zIndex: zIndex + 1 }"
         role="dialog"

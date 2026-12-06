@@ -1,8 +1,8 @@
 <template>
   <transition name="slide-up">
-    <div v-if="isOpen" class="fixed inset-0 flex items-end justify-center pointer-events-none" :style="{ zIndex }">
+    <div v-if="isOpen" class="fixed inset-0 flex items-end justify-center pointer-events-none md:items-center md:p-6" :style="{ zIndex }">
       <div class="absolute inset-0 bg-black/30 pointer-events-auto transition-opacity" @click="emit('close')"></div>
-      <div class="bg-white rounded-2xl w-[90%] max-w-sm p-6 shadow-2xl transform transition-all relative overflow-hidden pointer-events-auto">
+      <div class="bg-white rounded-2xl w-[90%] max-w-sm p-6 md:max-w-md md:rounded-3xl shadow-2xl transform transition-all relative overflow-hidden pointer-events-auto">
         <div class="absolute top-0 left-0 w-full h-2 bg-gradient-to-r from-red-400 to-pink-500"></div>
         
         <h3 class="text-lg font-bold text-gray-800 mb-4 flex items-center gap-2">
