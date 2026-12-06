@@ -9,6 +9,7 @@
 ### 修正 (Bug Fixes)
 - **地圖顯示「API KEY REQUIRED」**：CARTO 底圖已改為需要 API Key，改用 OpenStreetMap 官方圖磚（免費、免 Key），設定集中在 `utils/mapTiles.ts`。
 
+- **平板版交通資訊**：兩站之間直接顯示每段的出發→抵達時間、路線、公司、方向、月台、車廂、費用、其他班次、使用的周遊券，以及抵達後距離行程開始的餘裕（會遲到時標紅）；點擊開啟完整交通視窗。交通顯示工具抽到 `utils/transportDisplay.ts`，手機版 `TransportConnector` 共用。
 - 新增 `useLayoutMode`（判斷 phone／tablet-portrait／tablet-landscape）、共用地圖元件 `TripMap` 與 `components/tablet/` 下的版面元件。
 
 ## [0.4.3] - 2026-12-06

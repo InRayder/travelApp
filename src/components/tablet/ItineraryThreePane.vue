@@ -41,13 +41,9 @@
 
         <div ref="listEl" class="flex flex-col gap-1.5">
           <div v-for="(item, idx) in events" :key="item.id || idx" class="sortable-item">
-            <button
-              v-if="idx > 0 && transitSummary(item)" type="button"
-              class="flex items-center gap-2 w-full py-1.5 pl-[74px] pr-2 text-[13px] text-[#3F6C9E] text-left hover:underline"
-              @click="emit('open-transport', item, idx)"
-            >
-              <font-awesome-icon icon="fa-solid fa-train-subway" class="text-xs" /><span class="truncate">{{ transitSummary(item) }}</span>
-            </button>
+            <div v-if="item.transports?.length || idx > 0" class="ml-5 pl-4 border-l-2 border-dashed border-[#D7E3F0] py-1.5 mb-1.5">
+              <TabletTransport :event="item" :index="idx" @open="(e, i) => emit('open-transport', e, i)" @add="(e, i) => emit('edit', e, i, true)" />
+            </div>
             <div
               class="relative rounded-2xl bg-white border-2 transition-all"
               :class="[idx === selectedIndex ? 'border-[#E6B422] shadow-[0_8px_20px_rgba(120,90,0,0.12)]' : 'border-[#F0EBDD] hover:border-[#E6D9A8]', conflictIds.includes(item.id || '') ? '!border-red-500' : '']"
@@ -113,6 +109,7 @@
         <TabletStayInfo v-if="selected.category === 'stay' && selected.stayInfo" :info="selected.stayInfo" />
         <p v-if="selected.notes" class="text-sm leading-relaxed bg-[#FBF8EE] rounded-xl px-3 py-2.5 whitespace-pre-line">{{ selected.notes }}</p>
 
+        <TabletTransport :event="selected" :index="selectedIndex" @open="(e, i) => emit('open-transport', e, i)" @add="(e, i) => emit('edit', e, i, true)" />
         <div class="grid grid-cols-4 gap-2">
           <a :href="mapLink(selected)" target="_blank" rel="noopener" class="act is-primary"><font-awesome-icon icon="fa-solid fa-location-arrow" />導航</a>
           <button type="button" class="act" :disabled="!guideKey(selected)" @click="emit('open-guide', selected)">攻略</button>
@@ -121,8 +118,6 @@
         </div>
         <div class="flex flex-wrap gap-2">
           <button type="button" class="pill" @click="emit('insert', selectedIndex)"><font-awesome-icon icon="fa-solid fa-plus" />在後面插入</button>
-          <button v-if="selected.transports?.length" type="button" class="pill" @click="emit('open-transport', selected, selectedIndex)"><font-awesome-icon icon="fa-solid fa-train-subway" />交通</button>
-          <button v-else type="button" class="pill" @click="emit('edit', selected, selectedIndex, true)"><font-awesome-icon icon="fa-solid fa-train-subway" />新增交通</button>
           <button v-if="selected.discounts?.length" type="button" class="pill" @click="emit('open-discount', selected)"><font-awesome-icon icon="fa-solid fa-tags" />優惠 {{ selected.discounts.length }}</button>
           <a v-if="selected.bookingLink" :href="selected.bookingLink" target="_blank" rel="noopener" class="pill"><font-awesome-icon icon="fa-solid fa-calendar-check" />訂房</a>
           <a v-if="selected.ticketLink" :href="selected.ticketLink" target="_blank" rel="noopener" class="pill"><font-awesome-icon icon="fa-solid fa-ticket" />票券</a>
@@ -141,6 +136,7 @@ import TripSwitcherModal from '../TripSwitcherModal.vue'
 import TripMap from './TripMap.vue'
 import TabletDayExtras from './TabletDayExtras.vue'
 import TabletStayInfo from './TabletStayInfo.vue'
+import TabletTransport from './TabletTransport.vue'
 import { categoryStyle } from './categoryStyle'
 import { useTabletItinerary, type CostSummary } from './useTabletItinerary'
 import { useSortableList } from './useSortableList'
@@ -173,7 +169,7 @@ const emit = defineEmits<{
   (e: 'delete-backup', index: number): void
 }>()
 
-const { store, categoryLabel, time, costText, guideKey, mapLink, transitSummary, hasAi } = useTabletItinerary()
+const { store, categoryLabel, time, costText, guideKey, mapLink, hasAi } = useTabletItinerary()
 
 const currentDay = computed(() => props.days[props.currentDayIndex] || { dateStr: '', events: [] })
 const events = computed(() => currentDay.value.events || [])

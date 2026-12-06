@@ -61,7 +61,6 @@
           <span class="flex gap-2">
             <button type="button" class="dark-btn" aria-label="記帳" @click="emit('open-expense', selected)"><font-awesome-icon icon="fa-solid fa-calculator" /></button>
             <button v-if="guideKey(selected)" type="button" class="dark-btn" aria-label="攻略" @click="emit('open-guide', selected)"><font-awesome-icon icon="fa-solid fa-book-open" /></button>
-            <button v-if="selected.transports?.length" type="button" class="dark-btn" aria-label="交通" @click="emit('open-transport', selected, selectedIndex)"><font-awesome-icon icon="fa-solid fa-train-subway" /></button>
             <button v-if="selected.discounts?.length" type="button" class="dark-btn" aria-label="優惠" @click="emit('open-discount', selected)"><font-awesome-icon icon="fa-solid fa-tags" /></button>
             <button type="button" class="dark-btn" aria-label="在後面插入" @click="emit('insert', selectedIndex)"><font-awesome-icon icon="fa-solid fa-plus" /></button>
             <button type="button" class="dark-btn" aria-label="編輯" @click="emit('edit', selected, selectedIndex)"><font-awesome-icon icon="fa-solid fa-pen" /></button>
@@ -76,6 +75,7 @@
           <span class="flex-1 min-w-0 text-sm"><b>今天退房 {{ time(checkoutHotel.stayInfo?.checkOut || '11:00') }}</b>・{{ checkoutHotel.title }}</span>
         </div>
         <TabletStayInfo v-if="selected?.category === 'stay' && selected.stayInfo" class="mb-3" :info="selected.stayInfo" />
+        <TabletTransport v-if="selected && selectedIndex > 0" class="mb-3" :event="selected" :index="selectedIndex" @open="(e, i) => emit('open-transport', e, i)" @add="(e, i) => emit('edit', e, i, true)" />
 
         <div ref="listEl" class="grid grid-cols-2 gap-2.5">
           <div
@@ -91,8 +91,11 @@
               <span class="text-xs font-bold px-2 py-0.5 rounded-full" :style="{ background: categoryStyle(item.category).tint, color: categoryStyle(item.category).color }">{{ categoryLabel(item.category) }}</span>
             </span>
             <span class="font-bold truncate w-full">{{ item.title }}</span>
-            <span class="text-[13px] text-[#6E695F] truncate w-full">{{ transitSummary(item) || item.location }}</span>
+            <span class="text-[13px] text-[#6E695F] truncate w-full">{{ item.location }}</span>
           </button>
+          <div v-if="item.transports?.length" class="px-3 pb-3">
+            <TabletTransport compact :event="item" :index="idx" @open="(e, i) => emit('open-transport', e, i)" @add="(e, i) => emit('edit', e, i, true)" />
+          </div>
           </div>
         </div>
         <div class="flex items-center gap-2.5 mt-2.5">
@@ -122,6 +125,7 @@ import { categoryStyle } from './categoryStyle'
 import { useTabletItinerary, type CostSummary } from './useTabletItinerary'
 import TabletDayExtras from './TabletDayExtras.vue'
 import TabletStayInfo from './TabletStayInfo.vue'
+import TabletTransport from './TabletTransport.vue'
 import { useSortableList } from './useSortableList'
 
 const props = defineProps<{
@@ -152,7 +156,7 @@ const emit = defineEmits<{
   (e: 'delete-backup', index: number): void
 }>()
 
-const { store, categoryLabel, time, costText, dayTotal, guideKey, mapLink, transitSummary, hasAi } = useTabletItinerary()
+const { store, categoryLabel, time, costText, dayTotal, guideKey, mapLink, hasAi } = useTabletItinerary()
 
 const mapRef = ref<InstanceType<typeof TripMap> | null>(null)
 const currentDay = computed(() => props.days[props.currentDayIndex] || { dateStr: '', events: [] })

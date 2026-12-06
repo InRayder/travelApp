@@ -87,10 +87,11 @@
 
 <script setup lang="ts">
 import { computed, ref } from 'vue'
-import type { Event, Transport, TransportPass } from '../stores/trip.ts'
+import type { Event, TransportPass } from '../stores/trip.ts'
 import { useTripStore } from '../stores/trip.ts'
 import { formatTime } from '../utils/time.ts'
 import PassDisplayModal from './PassDisplayModal.vue'
+import { getTransportIcon, getTransportTitle, getTransportBadge } from '../utils/transportDisplay'
 
 const store = useTripStore()
 
@@ -105,45 +106,8 @@ const emit = defineEmits(['open-transport', 'add-transport'])
 
 
 
-const getTransportIcon = (type: string) => {
-  const map: Record<string, string> = { 
-    public: 'fa-solid fa-train-subway', 
-    express: 'fa-solid fa-train-tram', 
-    ferry: 'fa-solid fa-ship', 
-    walk: 'fa-solid fa-person-walking',
-    taxi: 'fa-solid fa-taxi',
-    drive: 'fa-solid fa-car',
-    flight: 'fa-solid fa-plane',
-    // Legacy mapping
-    train: 'fa-solid fa-train', 
-    subway: 'fa-solid fa-train-subway', 
-    shinkansen: 'fa-solid fa-train-tram', 
-    bus: 'fa-solid fa-bus', 
-    boat: 'fa-solid fa-ship'
-  }
-  return map[type] || 'fa-solid fa-arrow-right'
-}
-
 const transports = computed(() => props.currentEvent.transports || [])
 const hasTransports = computed(() => props.currentEvent.transports && props.currentEvent.transports.length > 0)
-
-const getTransportTitle = (t: Transport) => {
-  if (t.type === 'walk') return '步行前往'
-  if (t.type === 'public') return t.line || '公車/地鐵'
-  if (t.type === 'express') return t.trainNumber || t.line || '特急/新幹線'
-  if (t.type === 'taxi') return '計程車/Uber'
-  if (t.type === 'drive') return t.company ? `${t.company} (自駕)` : '自駕'
-  if (t.type === 'ferry') return t.line || '船'
-  if (t.type === 'flight') return t.flightNo || '航班'
-  return t.line || '交通'
-}
-
-const getTransportBadge = (t: Transport) => {
-  if (t.type === 'drive') return t.car
-  if (t.type === 'taxi') return ''
-  if (t.type === 'walk') return ''
-  return t.company
-}
 
 // Pass Display Logic
 const isPassModalOpen = ref(false)
