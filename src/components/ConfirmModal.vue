@@ -14,7 +14,7 @@
 
         <!-- Title & Message -->
         <h3 class="text-lg font-bold text-gray-800 mb-2">{{ title }}</h3>
-        <p class="text-sm text-gray-500 mb-6 leading-relaxed">{{ message }}</p>
+        <p class="text-sm text-gray-500 mb-6 leading-relaxed whitespace-pre-line">{{ message }}</p>
 
         <!-- Buttons -->
         <div class="flex gap-3">

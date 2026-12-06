@@ -94,7 +94,8 @@
                   }}
                 </div>
                 
-                <div class="text-xs text-gray-500 mb-3 bg-white p-2 rounded border border-gray-100 max-h-40 overflow-y-auto">
+                <div class="text-xs text-gray-500 mb-3 bg-white p-2 rounded border border-gray-100 overflow-y-auto"
+                     :class="msg.pendingAction.action === 'modify_days' ? 'max-h-80' : 'max-h-40'">
                   <div v-if="msg.pendingAction.action === 'add_event'">
                     <span class="font-bold">{{ msg.pendingAction.event.title }}</span><br>
                     {{ msg.pendingAction.event.time }} @ {{ msg.pendingAction.event.location }}
@@ -104,29 +105,45 @@
                     {{ msg.pendingAction.guide.desc }}
                   </div>
                   <div v-else-if="msg.pendingAction.action === 'modify_days'">
-                    <div v-for="mod in msg.pendingAction.modifications" :key="mod.dayIndex" class="mb-4 bg-gray-50 p-2 rounded-lg">
-                        <div class="font-bold text-gray-700 mb-2 border-b border-gray-200 pb-1">Day {{ mod.dayIndex + 1 }} 修改對比</div>
-                        
-                        <div class="grid grid-cols-2 gap-2 text-[10px]">
-                            <!-- Original -->
-                            <div class="bg-white p-2 rounded border border-gray-100">
-                                <div class="font-bold text-gray-400 mb-1 text-center">修改前</div>
-                                <div v-if="!store.days[mod.dayIndex] || store.days[mod.dayIndex].events.length === 0" class="text-gray-300 text-center italic">無行程</div>
-                                <div v-else v-for="(evt, i) in store.days[mod.dayIndex].events" :key="'old-'+i" class="mb-1 text-gray-500 truncate">
-                                    <span class="font-mono">{{ evt.time }}</span> {{ evt.title }}
-                                </div>
-                            </div>
-
-                            <!-- New -->
-                            <div class="bg-red-50 p-2 rounded border border-red-100">
-                                <div class="font-bold text-red-500 mb-1 text-center">修改後</div>
-                                <div v-if="mod.events.length === 0" class="text-red-300 text-center italic">清空行程</div>
-                                <div v-else v-for="(evt, i) in mod.events" :key="'new-'+i" class="mb-1 text-red-700 font-bold truncate">
-                                    <span class="font-mono">{{ evt.time }}</span> {{ evt.title }}
-                                </div>
-                            </div>
-                        </div>
+                    <div v-if="msg.pendingAction.reason" class="mb-2 text-gray-600">
+                      <font-awesome-icon icon="fa-solid fa-lightbulb" class="text-yellow-500 mr-1" />{{ msg.pendingAction.reason }}
                     </div>
+                    <div v-for="dd in getDayDiffs(msg.pendingAction)" :key="dd.dayIndex" class="mb-3 bg-gray-50 p-2 rounded-lg">
+                      <div class="flex items-center justify-between font-bold text-gray-700 mb-2 border-b border-gray-200 pb-1">
+                        <span>Day {{ dd.dayIndex + 1 }} 差異預覽</span>
+                        <span v-if="!dd.missing" class="flex gap-1 text-[10px] font-normal">
+                          <span v-if="dd.summary.added" class="px-1.5 rounded bg-green-100 text-green-700">+{{ dd.summary.added }} 新增</span>
+                          <span v-if="dd.summary.modified" class="px-1.5 rounded bg-amber-100 text-amber-700">~{{ dd.summary.modified }} 調整</span>
+                          <span v-if="dd.summary.removed" class="px-1.5 rounded bg-red-100 text-red-600">-{{ dd.summary.removed }} 移除</span>
+                          <span v-if="!dd.summary.added && !dd.summary.modified && !dd.summary.removed" class="px-1.5 rounded bg-gray-100 text-gray-500">無變更</span>
+                        </span>
+                      </div>
+                      <div v-if="dd.missing" class="text-[10px] text-red-500 italic">找不到這一天，套用時會略過</div>
+                      <div v-else-if="dd.items.length === 0" class="text-[10px] text-gray-300 italic text-center">這天沒有行程</div>
+                      <div v-else class="space-y-1 text-[10px]">
+                        <div v-for="(it, i) in dd.items" :key="i"
+                             class="rounded px-2 py-1 border-l-2"
+                             :class="{
+                               'bg-green-50 border-green-400 text-green-800': it.status === 'added',
+                               'bg-red-50 border-red-300 text-red-500 line-through': it.status === 'removed',
+                               'bg-amber-50 border-amber-400 text-amber-800': it.status === 'modified',
+                               'bg-white border-gray-200 text-gray-400': it.status === 'unchanged'
+                             }">
+                          <div class="flex items-center gap-1 truncate">
+                            <span class="w-3 shrink-0 font-bold">{{ it.status === 'added' ? '+' : it.status === 'removed' ? '−' : it.status === 'modified' ? '~' : '' }}</span>
+                            <span class="font-mono">{{ (it.after || it.before)?.time }}</span>
+                            <span class="truncate" :class="{ 'font-bold': it.status !== 'unchanged' }">{{ (it.after || it.before)?.title }}</span>
+                          </div>
+                          <div v-for="c in it.changes" :key="c.key" class="pl-4 text-[10px] text-amber-700 truncate">
+                            {{ c.label }}：<span class="line-through text-gray-400">{{ c.before || '（空）' }}</span> → <span class="font-bold">{{ c.after || '（空）' }}</span>
+                          </div>
+                        </div>
+                      </div>
+                    </div>
+                    <label v-if="countRemoved(msg.pendingAction) > 0" class="flex items-center gap-2 text-[11px] text-gray-600 cursor-pointer select-none">
+                      <input type="checkbox" v-model="msg.keepRemovedAsBackup" class="accent-jp-dark" />
+                      將被移除的 {{ countRemoved(msg.pendingAction) }} 個活動移到「備案」，之後還能加回來
+                    </label>
                   </div>
                   <div v-else>
                     <span class="font-bold">{{ msg.pendingAction.phrase.chinese }}</span><br>
@@ -151,9 +168,23 @@
               </div>
 
               <!-- Action Result -->
-              <div v-if="msg.actionStatus === 'confirmed'" class="mt-2 text-xs text-green-600 flex items-center gap-1">
-                <font-awesome-icon icon="fa-solid fa-check-circle" />
-                已完成操作
+              <div v-if="msg.actionStatus === 'confirmed'" class="mt-2 text-xs text-green-600 flex items-center gap-2 flex-wrap">
+                <span class="flex items-center gap-1">
+                  <font-awesome-icon icon="fa-solid fa-check-circle" />
+                  已完成操作
+                </span>
+                <button
+                  v-if="msg.undoSnapshot"
+                  @click="undoAction(idx)"
+                  class="ml-auto flex items-center gap-1 px-2 py-0.5 rounded-md bg-white border border-gray-200 text-gray-600 hover:bg-gray-50 hover:text-jp-dark font-bold transition-colors"
+                >
+                  <font-awesome-icon icon="fa-solid fa-rotate-left" />
+                  復原修改
+                </button>
+              </div>
+              <div v-if="msg.actionStatus === 'reverted'" class="mt-2 text-xs text-gray-500 flex items-center gap-1">
+                <font-awesome-icon icon="fa-solid fa-rotate-left" />
+                已復原為修改前的行程
               </div>
               <div v-if="msg.actionStatus === 'cancelled'" class="mt-2 text-xs text-gray-400 flex items-center gap-1">
                 <font-awesome-icon icon="fa-solid fa-ban" />
@@ -255,6 +286,8 @@ import { chat, toAiError } from '../services/geminiClient'
 import ConfirmModal from './ConfirmModal.vue'
 import MarkdownIt from 'markdown-it'
 import { useDynamicZIndex } from '../composables/useZIndex'
+import { buildDayDiffs } from '../utils/itineraryDiff'
+import type { Event } from '../stores/types'
 
 const md = new MarkdownIt({
   breaks: true,
@@ -271,12 +304,27 @@ const emit = defineEmits(['close', 'open-settings'])
 const store = useTripStore()
 const conversationStore = useConversationStore()
 
-const messages = ref<{ 
-  role: 'user' | 'model', 
-  text: string,
-  pendingAction?: any,
-  actionStatus?: 'pending' | 'confirmed' | 'cancelled'
-}[]>([])
+/** 套用 modify_days 前留下的快照，用於一鍵復原 */
+interface UndoSnapshot {
+  /** 套用前各天的行程（深拷貝） */
+  before: { dayIndex: number; events: Event[] }[]
+  /** 套用後各天的行程 JSON，用來偵測之後是否又被手動改過 */
+  afterJson: string
+  /** 因「移到備案」而新增到 store.backups 的活動 id */
+  addedBackupIds: string[]
+}
+
+interface ChatMessage {
+  role: 'user' | 'model'
+  text: string
+  pendingAction?: any
+  actionStatus?: 'pending' | 'confirmed' | 'cancelled' | 'reverted'
+  /** modify_days：被移除的活動是否移到備案 */
+  keepRemovedAsBackup?: boolean
+  undoSnapshot?: UndoSnapshot
+}
+
+const messages = ref<ChatMessage[]>([])
 const inputText = ref('')
 const isLoading = ref(false)
 const error = ref('')
@@ -471,12 +519,102 @@ const handleAiAction = (response: string) => {
     return {
       text: text || '我已準備好為您執行此操作，請確認：',
       pendingAction: data,
-      actionStatus: 'pending'
+      actionStatus: 'pending',
+      keepRemovedAsBackup: data.action === 'modify_days' ? true : undefined
     }
   } catch (e) {
     console.error('Failed to parse AI action:', e)
     return { text: response }
   }
+}
+
+const clone = <T,>(v: T): T => JSON.parse(JSON.stringify(v))
+
+const getDayDiffs = (action: any) => buildDayDiffs(store.days, action?.modifications || [])
+
+const countRemoved = (action: any) =>
+  getDayDiffs(action).reduce((sum, d) => sum + d.summary.removed, 0)
+
+const snapshotDays = (dayIndexes: number[]) =>
+  JSON.stringify(dayIndexes.map(i => store.days[i]?.events ?? null))
+
+const applyModifyDays = (msg: ChatMessage) => {
+  const data = msg.pendingAction
+  const diffs = getDayDiffs(data)
+  const validMods = (data.modifications || []).filter((mod: any) => store.days[mod.dayIndex])
+
+  // 1. 先留快照，供復原使用
+  const before = validMods.map((mod: any) => ({
+    dayIndex: mod.dayIndex,
+    events: clone(store.days[mod.dayIndex].events)
+  }))
+
+  // 2. 被移除的活動移到備案（可選）
+  const addedBackupIds: string[] = []
+  if (msg.keepRemovedAsBackup) {
+    diffs.forEach(d => d.items.forEach(it => {
+      if (it.status !== 'removed' || !it.before) return
+      const backup = clone(it.before) as Event
+      // 新給一個 id，避免與原行程中的活動 id 混淆，也方便復原時精準移除
+      backup.id = crypto.randomUUID()
+      store.backups.push(backup)
+      addedBackupIds.push(backup.id)
+    }))
+  }
+
+  // 3. 套用 AI 的新行程（全能模式：直接替換 events 列表）
+  validMods.forEach((mod: any) => {
+    store.days[mod.dayIndex].events = (mod.events || []).map((evt: any) => ({
+      ...evt,
+      id: evt.id || crypto.randomUUID(),
+      transports: evt.transports || []
+    }))
+    store.validateConflicts(mod.dayIndex)
+  })
+  store.saveData()
+
+  msg.undoSnapshot = {
+    before,
+    afterJson: snapshotDays(before.map((b: { dayIndex: number }) => b.dayIndex)),
+    addedBackupIds
+  }
+}
+
+const revertModifyDays = (msg: ChatMessage) => {
+  const snap = msg.undoSnapshot
+  if (!snap) return
+  snap.before.forEach(({ dayIndex, events }) => {
+    if (store.days[dayIndex]) {
+      store.days[dayIndex].events = clone(events)
+      store.validateConflicts(dayIndex)
+    }
+  })
+  if (snap.addedBackupIds.length) {
+    const ids = new Set(snap.addedBackupIds)
+    store.backups = store.backups.filter(b => !b.id || !ids.has(b.id))
+  }
+  store.saveData()
+  msg.undoSnapshot = undefined
+  msg.actionStatus = 'reverted'
+}
+
+const undoAction = (msgIndex: number) => {
+  const msg = messages.value[msgIndex]
+  const snap = msg?.undoSnapshot
+  if (!snap) return
+
+  // 若之後還有其他 AI 修改套用在同一天，提醒使用者復原會一併蓋掉
+  const laterTouched = messages.value.slice(msgIndex + 1).some(m =>
+    m.undoSnapshot && m.undoSnapshot.before.some(b => snap.before.some(sb => sb.dayIndex === b.dayIndex))
+  )
+  const editedSince = snapshotDays(snap.before.map(b => b.dayIndex)) !== snap.afterJson
+  const days = snap.before.map(b => `Day ${b.dayIndex + 1}`).join('、')
+
+  let message = `要將 ${days} 復原成 AI 修改前的樣子嗎？`
+  if (snap.addedBackupIds.length) message += `\n這次移到備案的 ${snap.addedBackupIds.length} 個活動也會一併從備案移除。`
+  if (editedSince || laterTouched) message += `\n\n⚠️ 這幾天在 AI 修改後又有變動，復原會一併蓋掉這些變動。`
+
+  openConfirmModal('復原 AI 修改', message, () => revertModifyDays(msg))
 }
 
 const confirmAction = (msgIndex: number) => {
@@ -498,18 +636,7 @@ const confirmAction = (msgIndex: number) => {
   } else if (data.action === 'add_conversation') {
     conversationStore.addPhrase(data.categoryId, data.phrase)
   } else if (data.action === 'modify_days') {
-      data.modifications.forEach((mod: any) => {
-          if (store.days[mod.dayIndex]) {
-              // 直接替換 events 列表（全能模式）
-              const newEvents = mod.events.map((evt: any) => ({
-                  ...evt,
-                  id: evt.id || crypto.randomUUID(),
-                  transports: evt.transports || []
-              }))
-              store.days[mod.dayIndex].events = newEvents
-          }
-      })
-      store.saveData()
+      applyModifyDays(msg)
   }
 
   msg.actionStatus = 'confirmed'
@@ -544,7 +671,8 @@ const sendMessage = async () => {
       role: 'model', 
       text: processed.text,
       pendingAction: (processed as any).pendingAction,
-      actionStatus: (processed as any).actionStatus
+      actionStatus: (processed as any).actionStatus,
+      keepRemovedAsBackup: (processed as any).keepRemovedAsBackup
     })
 
   } catch (e: any) {

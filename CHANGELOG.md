@@ -1,6 +1,6 @@
 # 更新日誌 (Changelog)
 
-## [0.4.1] - 2026-12-06
+## [0.4.2] - 2026-12-06
 
 ### 重構 (Refactor)
 - **統一 Gemini 呼叫層**：新增 `src/services/geminiClient.ts`，集中處理 client 快取、逾時與取消、`responseSchema` 結構化輸出與 `AiError` 中文錯誤訊息。`EditEventModal`、`AiAssistantModal`、`ConversationView`、`aiService`、`vlogAi` 都改用它。開啟 Google 搜尋時，因 Gemini 2.5 無法同時使用搜尋與 schema，會自動改用搜尋工具並寬鬆解析 JSON。
@@ -10,6 +10,14 @@
 
 ### 新增功能 (New Features)
 - **依 API Key 查詢可用模型**：設定頁模型選單新增「取得可用模型」，透過 Gemini API `models.list` 列出可用的文字模型（穩定版優先、Preview 版標示免費額度有限），結果存在本機；查不到時沿用內建清單。
+
+## [0.4.1] - 2026-12-06
+
+### AI 助手 (AI Assistant)
+- **修改行程差異預覽**：全能模式下 AI 提出 `modify_days` 時，逐筆標示新增、調整、移除與未變項目，調整項目列出欄位前後值，並顯示 AI 的修改理由；指到不存在的天數會提示將略過。
+- **移除的活動移到備案**：可選擇將 AI 移除的活動放進備案清單（預設開啟）。
+- **一鍵復原**：套用後可按「復原修改」還原受影響的天數，並移除這次加入備案的活動；若之後又有變動會先提醒。
+- 套用與復原後自動重新檢查時間衝突。
 
 ## [0.4.0] - 2026-11-05
 
