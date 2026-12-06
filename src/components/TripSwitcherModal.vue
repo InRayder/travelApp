@@ -4,7 +4,7 @@
     <div class="absolute inset-0 bg-black/30 backdrop-blur-sm transition-opacity" @click="emit('close')"></div>
 
     <!-- Modal Content -->
-    <div class="bg-white rounded-2xl shadow-xl w-full max-w-sm relative z-10 overflow-hidden animate-fade-in-up max-h-[80vh] flex flex-col">
+    <div class="bg-white rounded-2xl shadow-xl w-full max-w-sm md:max-w-md relative z-10 overflow-hidden animate-fade-in-up max-h-[80vh] flex flex-col">
       <div class="p-5 pb-3 flex items-center justify-between border-b border-gray-100 shrink-0">
         <h3 class="text-lg font-bold text-gray-800">我的行程</h3>
         <button @click="emit('close')" class="text-gray-400 hover:text-gray-600 w-8 h-8 flex items-center justify-center">

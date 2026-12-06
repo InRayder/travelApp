@@ -1,5 +1,59 @@
 <template>
   <div class="flex flex-col h-full">
+    <!-- iPad 橫向／桌面：時間軸＋大地圖（方案 A） -->
+    <ItineraryThreePane
+      v-if="layoutMode === 'tablet-landscape'"
+      :days="days"
+      :currentDayIndex="currentDayIndex"
+      :selectedIndex="selectedEventIndex"
+      :conflictIds="store.eventConflictIds"
+      :backups="store.backups"
+      :cost="costSummary"
+      :checkoutHotel="checkoutHotel"
+      @reorder="handleTabletReorder"
+      @insert="openInsertModal"
+      @delete-day="confirmTabletDeleteDay"
+      @add-backup="openAddModal(true)"
+      @edit-backup="editBackup"
+      @promote-backup="promoteBackup"
+      @delete-backup="deleteBackup"
+      @select-day="selectDay"
+      @select-event="(i: number) => selectedEventIndex = i"
+      @add="openAddModal(false)"
+      @edit="openEditModal"
+      @open-guide="openGuide"
+      @open-expense="openExpense"
+      @open-transport="openTransport"
+      @open-discount="openDiscount"
+    />
+    <!-- iPad 直向：地圖優先＋底部抽屜 -->
+    <ItineraryMapSheet
+      v-else-if="layoutMode === 'tablet-portrait'"
+      :days="days"
+      :currentDayIndex="currentDayIndex"
+      :selectedIndex="selectedEventIndex"
+      :conflictIds="store.eventConflictIds"
+      :backups="store.backups"
+      :cost="costSummary"
+      :checkoutHotel="checkoutHotel"
+      @reorder="handleTabletReorder"
+      @insert="openInsertModal"
+      @delete-day="confirmTabletDeleteDay"
+      @add-backup="openAddModal(true)"
+      @edit-backup="editBackup"
+      @promote-backup="promoteBackup"
+      @delete-backup="deleteBackup"
+      @select-day="selectDay"
+      @select-event="(i: number) => selectedEventIndex = i"
+      @add="openAddModal(false)"
+      @edit="openEditModal"
+      @open-guide="openGuide"
+      @open-expense="openExpense"
+      @open-transport="openTransport"
+      @open-discount="openDiscount"
+    />
+    <!-- 手機版（維持原樣） -->
+    <template v-else>
     <DateSelector :days="days" :currentDayIndex="currentDayIndex" @select-day="selectDay" />
 
     <!-- View Toggle -->
@@ -241,6 +295,7 @@
       </div>
     </div>
 
+    </template>
     <!-- 模態視窗 (Modals) -->
     <EditEventModal 
       :isOpen="editModalOpen"
@@ -327,6 +382,9 @@ import ExpenseModal from '../components/ExpenseModal.vue'
 import TransportModal from '../components/TransportModal.vue'
 import DiscountModal from '../components/DiscountModal.vue'
 import ConfirmModal from '../components/ConfirmModal.vue'
+import ItineraryThreePane from '../components/tablet/ItineraryThreePane.vue'
+import ItineraryMapSheet from '../components/tablet/ItineraryMapSheet.vue'
+import { useLayoutMode } from '../composables/useLayoutMode'
 import { useConfirmModal } from '../composables/useConfirmModal'
 import type { Event, Expense, Transport } from '../stores/trip.ts'
 
@@ -335,6 +393,35 @@ const notificationStore = useNotificationStore()
 const { days, attractionGuides } = storeToRefs(store)
 
 const currentDayIndex = ref(0)
+// iPad／桌面版目前選取的行程（手機版不使用）
+const selectedEventIndex = ref(0)
+const { mode: layoutMode, isPhone } = useLayoutMode()
+
+// --- iPad／桌面版專用 ---
+const costSummary = computed(() => {
+  const fmt = (n: number) => `${store.currentCurrency.symbol}${Math.round(n * store.currentCurrency.rate).toLocaleString()}`
+  const twd = (n: number) => `NT$ ${Math.round(n * 0.22).toLocaleString()}`
+  const showTwd = store.settings.currency !== 'TWD'
+  return {
+    day: fmt(dailyTotal.value),
+    total: fmt(totalEstimatedCost.value),
+    dayTwd: showTwd ? twd(dailyTotal.value) : undefined,
+    totalTwd: showTwd ? twd(totalEstimatedCost.value) : undefined
+  }
+})
+const handleTabletReorder = (oldIndex: number, newIndex: number) => {
+  const moved = currentDay.value.events[oldIndex]
+  handleDragEnd({ oldIndex, newIndex })
+  selectedEventIndex.value = Math.max(0, currentDay.value.events.indexOf(moved))
+}
+const confirmTabletDeleteDay = (index: number) => {
+  const count = days.value[index]?.events?.length || 0
+  const msg = count > 0 ? `確定要刪除 Day ${index + 1} 嗎？該天的 ${count} 個行程將會移至備案。` : `確定要刪除 Day ${index + 1} 嗎？`
+  openConfirmModal('刪除這一天', msg, () => {
+    store.removeDay(index)
+    selectDay(0)
+  })
+}
 const eventsList = ref<HTMLElement | null>(null)
 const isDragging = ref(false)
 let sortableInstance: Sortable | null = null
@@ -591,6 +678,7 @@ const initSortable = () => {
 
 const selectDay = (index: number) => {
   currentDayIndex.value = index
+  selectedEventIndex.value = 0
   nextTick(() => {
     initSortable()
     if (viewMode.value === 'map') {
@@ -623,6 +711,16 @@ watch(() => store.settings.mapStyle, (style) => {
 
 watch(currentDayIndex, () => {
   nextTick(() => initSortable())
+})
+
+// 從 iPad／桌面切回手機寬度時，手機版的拖曳排序需要重新綁定
+watch(isPhone, (phone) => {
+  if (phone) nextTick(() => initSortable())
+})
+
+// 行程被刪除後，避免選取索引超出範圍
+watch(() => currentDay.value.events?.length || 0, (len) => {
+  if (selectedEventIndex.value >= len) selectedEventIndex.value = Math.max(0, len - 1)
 })
 
 // Watch for conflicts and notify

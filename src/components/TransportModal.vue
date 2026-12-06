@@ -1,9 +1,9 @@
 <template>
   <transition name="slide-up">
-    <div v-if="isOpen && transportData" class="fixed inset-0 flex items-end justify-center pointer-events-none" :style="{ zIndex }">
+    <div v-if="isOpen && transportData" class="fixed inset-0 flex items-end justify-center pointer-events-none md:items-center md:p-6" :style="{ zIndex }">
       <div class="absolute inset-0 bg-black/30 pointer-events-auto transition-opacity" @click="emit('close')"></div>
-      <div class="bg-white w-full max-w-md rounded-t-3xl p-6 pointer-events-auto transform transition-transform shadow-2xl relative z-50 modal-body flex flex-col max-h-[90vh]">
-        <div class="w-12 h-1 bg-gray-200 rounded-full mx-auto mb-6 shrink-0"></div>
+      <div class="bg-white w-full max-w-md rounded-t-3xl p-6 md:max-w-xl md:rounded-3xl md:p-8 pointer-events-auto transform transition-transform shadow-2xl relative z-50 modal-body flex flex-col max-h-[90vh]">
+        <div class="w-12 h-1 bg-gray-200 rounded-full mx-auto mb-6 shrink-0 md:hidden"></div>
         
         <div class="flex items-center justify-between mb-4 shrink-0">
           <h3 class="font-bold text-xl text-jp-dark">交通詳情</h3>

@@ -2,7 +2,7 @@
   <transition name="fade">
     <div v-if="isOpen" class="fixed inset-0 flex items-center justify-center p-4" :style="{ zIndex }">
       <div class="absolute inset-0 bg-black/60 backdrop-blur-sm" @click="emit('close')"></div>
-      <div class="bg-white w-full max-w-xs rounded-2xl shadow-2xl p-4 relative z-10 transform scale-100 transition-all">
+      <div class="bg-white w-full max-w-xs md:max-w-sm rounded-2xl shadow-2xl p-4 relative z-10 transform scale-100 transition-all">
         <h3 class="text-center font-bold text-gray-700 mb-4">在此處插入行程</h3>
         <div class="space-y-3">
           <button @click="emit('new-event')" class="w-full py-3 rounded-xl bg-jp-mustard text-white font-bold flex items-center justify-center gap-2">

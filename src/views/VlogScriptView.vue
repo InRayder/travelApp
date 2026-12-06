@@ -1,6 +1,6 @@
 <template>
   <div data-vlog-scroll class="h-full overflow-y-auto transition-colors" :class="screen.kind === 'project' && vlogUi.dark ? 'bg-[#0b0b0f]' : 'bg-[#f6f4f0] text-zinc-800'">
-    <div class="max-w-md mx-auto">
+    <div class="max-w-md md:max-w-2xl mx-auto">
       <VlogHome v-if="screen.kind === 'home'" @create="go({ kind: 'wizard', mode: 'plan' })" @quick="go({ kind: 'wizard', mode: 'quick' })" @open="id => go({ kind: 'project', id })" />
       <VlogWizard v-else-if="screen.kind === 'wizard'" :key="wizardKey" :mode="screen.mode" :parent-id="screen.parentId" @cancel="go({ kind: 'home' })" @done="id => go({ kind: 'project', id })" />
       <VlogProjectView

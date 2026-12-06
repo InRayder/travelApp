@@ -1,13 +1,18 @@
 <template>
-  <div class="app-root h-[100dvh] flex flex-col relative overflow-hidden text-jp-dark font-sans bg-pattern-seigaiha">
-    <div class="no-print"><AppHeader /></div>
-    <div class="view-port flex-1 overflow-hidden relative"> <!-- 內距由視圖處理 (Padding handled by views) -->
+  <div
+    class="app-root h-[100dvh] flex relative overflow-hidden text-jp-dark font-sans bg-pattern-seigaiha"
+    :class="[layoutMode === 'tablet-landscape' ? 'flex-row' : 'flex-col', `layout-${layoutMode}`]"
+  >
+    <!-- 手機維持原本的頂部標題與底部導覽；iPad／桌面改用 TabletNav -->
+    <div v-if="isPhone" class="no-print"><AppHeader /></div>
+    <div v-else class="no-print shrink-0 flex"><TabletNav :mode="layoutMode" /></div>
+    <div class="view-port flex-1 min-w-0 overflow-hidden relative"> <!-- 內距由視圖處理 (Padding handled by views) -->
       <RouterView />
     </div>
     
     <div class="no-print"><GlobalNotification /></div>
     
-    <div class="no-print"><BottomNav /></div>
+    <div v-if="isPhone" class="no-print"><BottomNav /></div>
     <div class="no-print">
       <SettingsModal :isOpen="store.isSettingsOpen" @close="store.setSettingsOpen(false)" />
       <AiAssistantModal 
@@ -20,9 +25,10 @@
     
     <!-- AI Assistant FAB -->
     <button
-      v-if="store.settings.aiSettings?.apiKey"
+      v-if="store.settings.aiSettings?.apiKey && (isPhone || route.path !== '/')"
       @click="store.isAiAssistantOpen = true"
-      class="no-print fixed bottom-24 right-4 z-40 w-14 h-14 rounded-full bg-gradient-to-r from-indigo-500 to-purple-600 text-white shadow-lg flex items-center justify-center hover:scale-110 transition-transform cursor-pointer"
+      :class="layoutMode === 'tablet-portrait' ? 'bottom-28 right-6' : 'bottom-24 right-4'"
+      class="no-print fixed z-40 w-14 h-14 rounded-full bg-gradient-to-r from-indigo-500 to-purple-600 text-white shadow-lg flex items-center justify-center hover:scale-110 transition-transform cursor-pointer"
       aria-label="AI 助手"
     >
       <font-awesome-icon icon="wand-magic-sparkles" class="text-xl" />
@@ -38,7 +44,7 @@
 
 <script setup lang="ts">
 import { onMounted, onBeforeUnmount } from 'vue'
-import { RouterView } from 'vue-router'
+import { RouterView, useRoute } from 'vue-router'
 import { useTripStore } from './stores/trip.ts'
 import { useTripListStore } from './stores/tripList.ts'
 import AppHeader from './components/AppHeader.vue'
@@ -48,11 +54,15 @@ import AiAssistantModal from './components/AiAssistantModal.vue'
 import InstallPrompt from './components/InstallPrompt.vue'
 import OnboardingModal from './components/OnboardingModal.vue'
 import GlobalNotification from './components/GlobalNotification.vue'
+import TabletNav from './components/tablet/TabletNav.vue'
+import { useLayoutMode } from './composables/useLayoutMode'
 
 import { SpeedInsights } from "@vercel/speed-insights/vue"
 
 const store = useTripStore()
 const tripListStore = useTripListStore()
+const { mode: layoutMode, isPhone } = useLayoutMode()
+const route = useRoute()
 
 const handleInstallPrompt = (e: Event) => {
   // Prevent the mini-infobar from appearing on mobile

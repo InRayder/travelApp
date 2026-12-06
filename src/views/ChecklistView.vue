@@ -1,5 +1,66 @@
 <template>
-  <div class="h-full flex flex-col bg-gray-50">
+<div class="h-full">
+  <div v-if="!isPhone" class="h-full overflow-y-auto bg-[#FDFCF6] text-[#33312D]">
+    <!-- iPad／桌面：所有清單分類並排（POC「清單 平板版」） -->
+    <div class="max-w-[1240px] mx-auto px-8 pt-[max(28px,env(safe-area-inset-top))] pb-32 flex flex-col gap-5">
+      <header class="flex flex-wrap items-center gap-5">
+        <div class="flex-1 min-w-[260px]">
+          <div class="text-sm text-[#6E695F]">做好萬全準備，享受無憂旅程</div>
+          <h1 class="mt-0.5 text-[30px] font-black">準備清單</h1>
+        </div>
+        <div class="flex items-center gap-3.5 rounded-[18px] bg-white border border-[#EEE8D8] px-[18px] py-3">
+          <div class="w-[72px] h-[72px] rounded-full flex items-center justify-center" :style="{ background: `conic-gradient(#E6B422 ${overall.pct}%, #EFEADC 0)` }">
+            <div class="w-[52px] h-[52px] rounded-full bg-white flex items-center justify-center font-black text-[15px]">{{ overall.pct }}%</div>
+          </div>
+          <div>
+            <div class="text-[13px] text-[#6E695F]">完成度</div>
+            <div class="text-lg font-bold">{{ overall.done }} / {{ overall.total }} 項</div>
+          </div>
+        </div>
+        <button type="button" class="h-11 px-4 rounded-xl bg-[#2E2C29] text-white text-[15px] font-bold flex items-center gap-2" @click="addCategory">
+          <font-awesome-icon icon="fa-solid fa-plus" />新增分類
+        </button>
+      </header>
+
+      <div class="grid gap-4 items-start grid-cols-[repeat(auto-fill,minmax(270px,1fr))]">
+        <section v-for="category in store.checklists" :key="category.id" class="rounded-[20px] bg-white border border-[#EEE8D8] px-4 pt-4 pb-3">
+          <div class="flex items-center gap-2 mb-2">
+            <h2 class="flex-1 min-w-0 text-[17px] font-bold truncate">{{ category.name }}</h2>
+            <span class="text-[13px] text-[#6E695F] tabular-nums">{{ category.items.filter(i => i.checked).length }}/{{ category.items.length }}</span>
+            <button type="button" class="w-8 h-8 rounded-lg text-[#B5AE9C] hover:text-red-500 hover:bg-[#F6F3EA]" :aria-label="`刪除清單 ${category.name}`" :title="`刪除清單 ${category.name}`" @click="deleteCategory(category.id)">
+              <font-awesome-icon icon="fa-solid fa-trash" class="text-sm" />
+            </button>
+          </div>
+          <div class="h-[5px] rounded-full bg-[#EFEADC] overflow-hidden mb-2">
+            <div class="h-full bg-[#E6B422] transition-all duration-500" :style="{ width: `${category.items.length ? (category.items.filter(i => i.checked).length / category.items.length) * 100 : 0}%` }"></div>
+          </div>
+          <div v-for="item in category.items" :key="item.id" class="group flex items-center gap-1 rounded-[10px] hover:bg-[#FBF8EF]">
+            <button type="button" role="checkbox" :aria-checked="item.checked" class="flex-1 min-w-0 flex items-center gap-3 min-h-11 px-1.5 py-1 text-left" @click="store.toggleChecklistItem(category.id, item.id)">
+              <span class="shrink-0 w-[22px] h-[22px] rounded-md border-2 flex items-center justify-center text-xs" :class="item.checked ? 'bg-[#E6B422] border-[#E6B422] text-white' : 'border-[#C9BF9F] text-transparent'">
+                <font-awesome-icon icon="fa-solid fa-check" />
+              </span>
+              <span class="text-[15px]" :class="item.checked ? 'text-[#8C877D] line-through' : ''">{{ item.text }}</span>
+            </button>
+            <button type="button" class="shrink-0 w-9 h-9 rounded-lg text-[#C9BF9F] hover:text-red-500 opacity-0 group-hover:opacity-100 focus:opacity-100 [@media(hover:none)]:opacity-100" :aria-label="`刪除 ${item.text}`" @click="deleteItem(item.id, category.id)">
+              <font-awesome-icon icon="fa-solid fa-xmark" />
+            </button>
+          </div>
+          <label class="flex items-center gap-2 mt-1.5 px-1.5 h-10 border-t border-dashed border-[#EEE8D8] text-[#8C877D] text-sm">
+            <font-awesome-icon icon="fa-solid fa-plus" class="text-xs" />
+            <input
+              v-model="newItemTexts[category.id]"
+              type="text"
+              placeholder="新增項目…"
+              :aria-label="`在 ${category.name} 新增項目`"
+              class="flex-1 min-w-0 bg-transparent outline-none text-[15px] text-[#33312D] placeholder-[#8C877D]"
+              @keyup.enter="addItemTo(category.id)"
+            >
+          </label>
+        </section>
+      </div>
+    </div>
+  </div>
+  <div v-else class="h-full flex flex-col bg-gray-50">
     <!-- Header -->
     <div class="bg-white px-6 pt-6 pb-4 shadow-sm z-10">
       <h1 class="text-2xl font-bold text-jp-dark mb-1">準備清單</h1>
@@ -112,6 +173,7 @@
         </div>
       </div>
     </div>
+  </div>
     <!-- Modals -->
     <InputModal
       :isOpen="showAddCategoryModal"
@@ -140,7 +202,7 @@
       @close="showDeleteItemModal = false"
       @confirm="handleDeleteItemConfirm"
     />
-  </div>
+</div>
 </template>
 
 <script setup lang="ts">
@@ -148,6 +210,9 @@ import { ref, computed, watch } from 'vue'
 import { useTripStore } from '../stores/trip.ts'
 import ConfirmModal from '../components/ConfirmModal.vue'
 import InputModal from '../components/InputModal.vue'
+import { useLayoutMode } from '../composables/useLayoutMode'
+
+const { isPhone } = useLayoutMode()
 
 const store = useTripStore()
 const activeTab = ref('pre-trip')
@@ -184,14 +249,31 @@ const addItem = () => {
   newItemText.value = ''
 }
 
-const deleteItem = (itemId: string) => {
+// 平板版：每個分類各自的新增輸入框
+const newItemTexts = ref<Record<string, string>>({})
+const addItemTo = (categoryId: string) => {
+  const text = (newItemTexts.value[categoryId] || '').trim()
+  if (!text) return
+  store.addChecklistItem(categoryId, text)
+  newItemTexts.value[categoryId] = ''
+}
+
+const overall = computed(() => {
+  const items = (store.checklists || []).flatMap(c => c.items)
+  const done = items.filter(i => i.checked).length
+  return { done, total: items.length, pct: items.length ? Math.round((done / items.length) * 100) : 0 }
+})
+
+const itemToDeleteCategoryId = ref<string | null>(null)
+const deleteItem = (itemId: string, categoryId?: string) => {
+  itemToDeleteCategoryId.value = categoryId || activeCategory.value?.id || null
   itemToDeleteId.value = itemId
   showDeleteItemModal.value = true
 }
 
 const handleDeleteItemConfirm = () => {
-  if (activeCategory.value && itemToDeleteId.value) {
-    store.deleteChecklistItem(activeCategory.value.id, itemToDeleteId.value)
+  if (itemToDeleteCategoryId.value && itemToDeleteId.value) {
+    store.deleteChecklistItem(itemToDeleteCategoryId.value, itemToDeleteId.value)
     itemToDeleteId.value = null
   }
 }

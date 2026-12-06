@@ -89,7 +89,7 @@
       </div>
     </template>
 
-    <button type="button" class="fixed left-4 w-12 h-12 rounded-full bg-gradient-to-r from-rose-500 to-orange-500 text-white shadow-xl shadow-orange-500/30 text-xl z-30 bottom-[calc(80px+env(safe-area-inset-bottom,0px))]" aria-label="快速速記" @click="openCapture(null)">＋</button>
+    <button type="button" class="vlog-fab fixed left-4 md:bottom-[calc(112px+env(safe-area-inset-bottom,0px))] w-12 h-12 rounded-full bg-gradient-to-r from-rose-500 to-orange-500 text-white shadow-xl shadow-orange-500/30 text-xl z-30 bottom-[calc(80px+env(safe-area-inset-bottom,0px))]" aria-label="快速速記" @click="openCapture(null)">＋</button>
 
     <VlogCaptureSheet :open="captureOpen" :project-id="project.id" :shot="captureShot" :place="current?.scene.title" :dark="dark" @close="captureOpen = false" />
     <VlogArriveSheet :open="arriveOpen" :project="project" :day-index="day" :dark="dark" @close="arriveOpen = false" @added="onAdded" />
