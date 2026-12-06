@@ -1,3 +1,4 @@
+import type { MapStyleId } from '../utils/mapTiles'
 /**
  * TravelApp 核心類型定義
  * 從 trip.ts 抽取的介面定義，提高程式碼的模組化和可讀性
@@ -136,6 +137,8 @@ export interface Settings {
     currency: string;
     timeFormat: '12h' | '24h';
     voiceURI?: string;
+    /** 地圖底圖樣式（見 utils/mapTiles.ts），未設定時用預設樣式 */
+    mapStyle?: MapStyleId;
     aiSettings?: {
         apiKey: string;
         model: string;

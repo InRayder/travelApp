@@ -66,15 +66,51 @@
           <font-awesome-icon icon="fa-solid fa-play" />
         </button>
       </div>
+
+      <label class="block text-xs font-bold text-gray-500">地圖樣式</label>
+      <div class="grid grid-cols-2 gap-2" role="radiogroup" aria-label="地圖樣式">
+        <button
+          v-for="style in MAP_STYLES"
+          :key="style.id"
+          type="button"
+          role="radio"
+          :aria-checked="currentMapStyle === style.id"
+          @click="store.updateSettings({ mapStyle: style.id })"
+          class="text-left rounded-xl border-2 overflow-hidden transition-all"
+          :class="currentMapStyle === style.id ? 'border-[#E6B422] shadow' : 'border-gray-200 hover:border-gray-300'"
+        >
+          <span class="relative block h-16 bg-gray-100 overflow-hidden">
+            <img
+              v-for="(layer, i) in style.layers"
+              :key="i"
+              :src="previewTile(layer.url)"
+              alt=""
+              loading="lazy"
+              @error="($event.target as HTMLImageElement).style.visibility = 'hidden'"
+              class="absolute inset-0 w-full h-full object-cover"
+              :class="layer.options.className"
+            >
+          </span>
+          <span class="block px-2 py-1.5">
+            <span class="block text-xs font-bold text-jp-dark">{{ style.label }}</span>
+            <span class="block text-[10px] text-gray-500 leading-tight">{{ style.description }}</span>
+          </span>
+        </button>
+      </div>
     </div>
   </div>
 </template>
 
 <script setup lang="ts">
-import { ref, onMounted, onBeforeUnmount } from 'vue'
+import { ref, computed, onMounted, onBeforeUnmount } from 'vue'
 import { useTripStore } from '../../stores/trip'
+import { MAP_STYLES, getMapStyle } from '../../utils/mapTiles'
 
 const store = useTripStore()
+
+const currentMapStyle = computed(() => getMapStyle(store.settings.mapStyle).id)
+// 預覽用：福岡市中心的一張圖磚（App 地圖的預設位置）
+const previewTile = (url: string) => url.replace('{z}', '15').replace('{x}', '28255').replace('{y}', '13137')
 
 const updateCurrency = (e: Event) => {
   store.updateSettings({ currency: (e.target as HTMLSelectElement).value })

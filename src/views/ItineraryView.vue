@@ -310,6 +310,7 @@ import { formatTime, addMinutes, diffMinutes, parseTime, stringifyTime } from '.
 // @ts-ignore
 import L from 'leaflet'
 import 'leaflet/dist/leaflet.css'
+import { addBaseLayers, replaceBaseLayers } from '../utils/mapTiles'
 import { useNotificationStore } from '../stores/notification'
 
 const isFooterExpanded = ref(false)
@@ -402,6 +403,7 @@ const mapContainer = ref<HTMLElement | null>(null)
 let map: L.Map | null = null
 let markers: L.Marker[] = []
 let polyline: L.Polyline | null = null
+let baseLayers: L.TileLayer[] = []
 
 const initMap = () => {
   if (!mapContainer.value) return
@@ -410,11 +412,7 @@ const initMap = () => {
   // Default to Fukuoka
   map = L.map(mapContainer.value).setView([33.5902, 130.4207], 13)
   
-  L.tileLayer('https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png', {
-    attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors &copy; <a href="https://carto.com/attributions">CARTO</a>',
-    subdomains: 'abcd',
-    maxZoom: 20
-  }).addTo(map)
+  baseLayers = addBaseLayers(map, store.settings.mapStyle)
   
   updateMap()
 }
@@ -617,6 +615,10 @@ onMounted(() => {
 
 onUnmounted(() => {
   store.setHeaderCollapsed(false)
+})
+
+watch(() => store.settings.mapStyle, (style) => {
+  if (map) baseLayers = replaceBaseLayers(map, baseLayers, style)
 })
 
 watch(currentDayIndex, () => {
