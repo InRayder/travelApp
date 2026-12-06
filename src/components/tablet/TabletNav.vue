@@ -1,21 +1,17 @@
 <template>
-  <!-- 橫向：左側導覽列（POC 方案 A/C）；直向：底部浮動分頁列（POC 方案 D） -->
-  <nav
-    v-if="mode === 'tablet-landscape'"
-    aria-label="主選單"
-    class="w-20 shrink-0 bg-[#2E2C29] flex flex-col items-center gap-1.5 py-5 pt-[max(20px,env(safe-area-inset-top))] overflow-y-auto hide-scrollbar"
+  <!-- 橫向（方案 C）：行程頁的功能切換在行程側欄裡；其他頁面顯示頂部列 -->
+  <header
+    v-if="mode === 'tablet-landscape' && route.path !== '/'"
+    class="shrink-0 flex items-center gap-4 px-6 pt-[max(14px,env(safe-area-inset-top))] pb-3 bg-[#F4F0E4] border-b border-[#E6DFCB]"
   >
-    <button type="button" class="w-11 h-11 rounded-[14px] bg-[#E6B422] text-[#2E2C29] font-black mb-3 shrink-0" aria-label="切換行程" @click="isTripSwitcherOpen = true">ET</button>
-    <RouterLink v-for="item in items" :key="item.to" :to="item.to" custom v-slot="{ navigate, isExactActive }">
-      <button type="button" class="rail-item" :class="isExactActive ? 'is-active' : ''" :aria-current="isExactActive ? 'page' : undefined" @click="navigate">
-        <font-awesome-icon :icon="item.icon" class="text-lg" />{{ item.label }}
-      </button>
-    </RouterLink>
-    <div class="flex-1"></div>
-    <button type="button" class="rail-item" aria-label="設定" @click="store.setSettingsOpen(true)"><font-awesome-icon icon="fa-solid fa-gear" class="text-lg" />設定</button>
-  </nav>
+    <button type="button" class="flex-1 min-w-0 text-left" aria-label="切換行程" @click="isTripSwitcherOpen = true">
+      <span class="block text-[13px] text-[#6E695F]">{{ currentLabel }}</span>
+      <span class="block text-lg font-black truncate">{{ store.title || '我的旅程' }} <font-awesome-icon icon="fa-solid fa-chevron-down" class="text-xs text-[#8C877D]" /></span>
+    </button>
+    <TabletSectionSwitch class="w-[320px]" />
+  </header>
 
-  <template v-else>
+  <template v-else-if="mode === 'tablet-portrait'">
     <nav aria-label="主選單" class="fixed left-5 right-5 bottom-[max(16px,env(safe-area-inset-bottom))] z-50 flex gap-1.5 p-1.5 rounded-3xl bg-[#2E2C29]/95 backdrop-blur shadow-[0_10px_30px_rgba(0,0,0,0.25)]">
       <RouterLink v-for="item in primary" :key="item.to" :to="item.to" custom v-slot="{ navigate, isExactActive }">
         <button type="button" class="tab-item" :class="isExactActive ? 'is-active' : ''" :aria-current="isExactActive ? 'page' : undefined" @click="navigate">
@@ -47,6 +43,8 @@ import { RouterLink, useRoute } from 'vue-router'
 import { useTripStore } from '../../stores/trip.ts'
 import TripSwitcherModal from '../TripSwitcherModal.vue'
 import type { LayoutMode } from '../../composables/useLayoutMode'
+import TabletSectionSwitch from './TabletSectionSwitch.vue'
+import { PRIMARY_NAV, SECONDARY_NAV } from './navItems'
 
 defineProps<{ mode: LayoutMode }>()
 
@@ -55,30 +53,13 @@ const route = useRoute()
 const isTripSwitcherOpen = ref(false)
 const isMoreOpen = ref(false)
 
-const primary = [
-  { to: '/', label: '行程', icon: 'fa-solid fa-suitcase-rolling' },
-  { to: '/guides', label: '攻略', icon: 'fa-solid fa-book-open' },
-  { to: '/accounting', label: '記帳', icon: 'fa-solid fa-calculator' },
-  { to: '/checklist', label: '清單', icon: 'fa-solid fa-list-check' }
-]
-const secondary = [
-  { to: '/conversation', label: '會話', icon: 'fa-solid fa-comments' },
-  { to: '/vlog-script', label: 'Vlog', icon: 'fa-solid fa-video' },
-  { to: '/ai-camera', label: 'AI 相機', icon: 'fa-solid fa-camera' },
-  { to: '/booklet', label: '旅遊小冊', icon: 'fa-solid fa-book' }
-]
-const items = [...primary, ...secondary]
+const primary = PRIMARY_NAV
+const secondary = SECONDARY_NAV
+const currentLabel = computed(() => [...primary, ...secondary].find(i => i.to === route.path)?.label || '')
 const isSecondaryActive = computed(() => secondary.some(i => i.to === route.path))
 </script>
 
 <style scoped>
-.rail-item {
-  width: 64px; min-height: 58px; flex-shrink: 0; border-radius: 14px; color: #BDB8AD;
-  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; font-size: 12px;
-  transition: background .15s, color .15s;
-}
-.rail-item:hover { color: #fff; background: rgba(255, 255, 255, .06); }
-.rail-item.is-active { background: rgba(230, 180, 34, .2); color: #F3D06B; font-weight: 700; }
 .tab-item {
   flex: 1; height: 56px; border-radius: 18px; color: #D7D2C6;
   display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; font-size: 12px;

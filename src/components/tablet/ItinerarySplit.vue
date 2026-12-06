@@ -2,15 +2,17 @@
   <!-- iPad 橫向／桌面：側欄列表＋詳細頁＋地圖（POC 方案 C） -->
   <div class="flex h-full min-h-0 bg-[#FDFCF6] text-[#33312D]">
     <aside class="w-[320px] xl:w-[340px] shrink-0 bg-[#F4F0E4] border-r border-[#E6DFCB] flex flex-col min-h-0" aria-label="行程側欄">
-      <div class="flex items-center gap-2 px-5 pt-6 pb-3">
-        <div class="flex-1 min-w-0">
-          <div class="text-[13px] text-[#6E695F]">{{ days.length }} 天・預估 {{ tripTotal }}</div>
-          <h1 class="text-xl font-black truncate">{{ store.title || '我的旅程' }}</h1>
-        </div>
+      <div class="flex items-center gap-2 px-5 pt-[max(22px,env(safe-area-inset-top))] pb-3">
+        <button type="button" class="flex-1 min-w-0 text-left" aria-label="切換行程" @click="isTripSwitcherOpen = true">
+          <span class="block text-[13px] text-[#6E695F]">{{ days.length }} 天・預估 {{ tripTotal }}</span>
+          <span class="flex items-center gap-1.5 text-xl font-black"><span class="truncate">{{ store.title || '我的旅程' }}</span><font-awesome-icon icon="fa-solid fa-chevron-down" class="text-xs text-[#8C877D] shrink-0" /></span>
+        </button>
         <button type="button" class="w-11 h-11 rounded-xl bg-[#2E2C29] text-white flex items-center justify-center hover:bg-black" aria-label="新增行程" @click="emit('add')">
           <font-awesome-icon icon="fa-solid fa-plus" />
         </button>
       </div>
+
+      <TabletSectionSwitch class="mx-4 mb-3.5" />
 
       <div class="flex gap-1.5 overflow-x-auto px-4 pb-3 hide-scrollbar" role="tablist" aria-label="選擇天數">
         <button
@@ -128,11 +130,14 @@
         <button v-if="hasAi" type="button" class="h-12 px-6 rounded-full bg-[#E6B422] text-[#2E2C29] font-bold" @click="store.isAiAssistantOpen = true">用 AI 生成行程</button>
       </div>
     </main>
+    <TripSwitcherModal :isOpen="isTripSwitcherOpen" @close="isTripSwitcherOpen = false" />
   </div>
 </template>
 
 <script setup lang="ts">
-import { computed } from 'vue'
+import { ref, computed } from 'vue'
+import TripSwitcherModal from '../TripSwitcherModal.vue'
+import TabletSectionSwitch from './TabletSectionSwitch.vue'
 import type { Day, Event } from '../../stores/trip.ts'
 import TripMap from './TripMap.vue'
 import { categoryStyle } from './categoryStyle'
@@ -164,6 +169,7 @@ const selected = computed(() => events.value[props.selectedIndex] || null)
 const nextEvent = computed(() => events.value[props.selectedIndex + 1] || null)
 const tripTotal = computed(() => dayTotal(props.days.flatMap(d => d.events || [])))
 const chipStyle = (cat: string) => ({ background: categoryStyle(cat).tint, color: categoryStyle(cat).color })
+const isTripSwitcherOpen = ref(false)
 const shortDate = (s: string) => (s || '').split(' ')[0]
 </script>
 
