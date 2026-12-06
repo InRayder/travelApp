@@ -1,7 +1,22 @@
 <template>
-  <div class="h-full flex flex-col bg-gray-50">
+  <div class="h-full flex" :class="isPhone ? 'flex-col bg-gray-50' : 'flex-row bg-[#FDFCF6] text-[#33312D]'">
+    <!-- iPad／桌面：左側情境分類（POC「會話 平板版」） -->
+    <aside v-if="!isPhone" aria-label="情境分類" class="w-[240px] lg:w-[280px] shrink-0 flex flex-col gap-1 px-4 pt-[max(28px,env(safe-area-inset-top))] pb-28 border-r border-[#ECE6D6] bg-[#F7F4EA] overflow-y-auto">
+      <h1 class="mx-2 mb-4 text-[26px] font-black leading-tight">實用日語對話</h1>
+      <button
+        v-for="category in store.categories" :key="category.id" type="button"
+        class="flex items-center gap-3 min-h-12 px-3 rounded-xl text-[15px] text-left transition-colors"
+        :class="selectedCategory === category.id ? 'bg-[#2E2C29] text-white font-bold' : 'hover:bg-white'"
+        :aria-current="selectedCategory === category.id ? 'true' : undefined"
+        @click="selectedCategory = category.id"
+      >
+        <font-awesome-icon :icon="['fas', category.icon.replace('fa-', '')]" class="w-4" />
+        <span class="flex-1 truncate">{{ category.name }}</span>
+        <span class="text-[13px] opacity-70 tabular-nums">{{ category.phrases.length }}</span>
+      </button>
+    </aside>
     <!-- Header -->
-    <div class="bg-white px-6 pt-6 pb-4 shadow-sm z-10">
+    <div v-if="isPhone" class="bg-white px-6 pt-6 pb-4 shadow-sm z-10">
       <h1 class="text-2xl font-bold text-gray-800 mb-4">實用日語對話</h1>
       
       <!-- Category Tabs -->
@@ -22,10 +37,10 @@
     </div>
 
     <!-- Content Area -->
-    <div class="flex-1 overflow-y-auto p-6 pb-24">
+    <div class="flex-1 min-w-0 overflow-y-auto p-6 pb-24" :class="{ 'px-8 pt-[max(28px,env(safe-area-inset-top))] pb-32': !isPhone }">
       <div class="grid gap-4">
-        <div v-if="currentCategory" class="space-y-4">
-          <div class="flex items-center justify-between mb-2 px-1">
+        <div v-if="currentCategory" :class="isPhone ? 'space-y-4' : 'grid grid-cols-1 lg:grid-cols-2 gap-4 items-start max-w-[1100px] w-full mx-auto'">
+          <div class="col-span-full flex items-center justify-between mb-2 px-1">
             <div class="flex items-center gap-2 text-gray-500 text-sm">
               <font-awesome-icon :icon="['fas', currentCategory.icon.replace('fa-', '')]" />
               <span>{{ currentCategory.name }}情境</span>
@@ -33,15 +48,15 @@
             </div>
             
             <button 
-              v-if="selectedCategory === 'custom'"
-              @click="openAddModal"
+              v-if="selectedCategory === 'custom' || !isPhone"
+              @click="selectedCategory = 'custom'; openAddModal()"
               class="text-xs bg-jp-mustard text-white px-3 py-1.5 rounded-full font-bold shadow-sm hover:bg-yellow-600 transition-colors flex items-center gap-1"
             >
               <font-awesome-icon icon="fa-solid fa-plus" /> 新增對話
             </button>
           </div>
           
-          <div v-if="currentCategory.phrases.length === 0" class="text-center py-10 text-gray-400 bg-white rounded-xl border border-dashed border-gray-200">
+          <div v-if="currentCategory.phrases.length === 0" class="col-span-full text-center py-10 text-gray-400 bg-white rounded-xl border border-dashed border-gray-200">
             <font-awesome-icon icon="fa-solid fa-pen-to-square" class="text-2xl mb-2 opacity-50" />
             <p class="text-sm">還沒有自訂對話</p>
             <button @click="openAddModal" class="mt-3 text-jp-mustard font-bold text-sm hover:underline">立即新增</button>
@@ -140,11 +155,13 @@ import { ref, computed } from 'vue'
 import { useConversationStore } from '../stores/conversations'
 import { useTripStore } from '../stores/trip.ts'
 import ConversationCard from '../components/ConversationCard.vue'
+import { useLayoutMode } from '../composables/useLayoutMode'
 import { FAST_AI_MODEL } from '../services/aiModels'
 import { generateText, toAiError } from '../services/geminiClient'
 
 const store = useConversationStore()
 const tripStore = useTripStore()
+const { isPhone } = useLayoutMode()
 const selectedCategory = ref(store.categories[0].id)
 
 const currentCategory = computed(() => 
