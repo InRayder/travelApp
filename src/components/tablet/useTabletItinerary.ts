@@ -3,6 +3,9 @@ import { useTripStore } from '../../stores/trip.ts'
 import type { Event, Transport } from '../../stores/trip.ts'
 import { formatTime } from '../../utils/time.ts'
 
+/** 花費摘要（由 ItineraryView 計算後傳入） */
+export interface CostSummary { day: string; total: string; dayTwd?: string; totalTwd?: string }
+
 /** iPad／桌面版行程畫面共用的顯示邏輯 */
 export function useTabletItinerary() {
   const store = useTripStore()

@@ -1,11 +1,11 @@
 <template>
   <div
-    class="app-root h-[100dvh] flex flex-col relative overflow-hidden text-jp-dark font-sans bg-pattern-seigaiha"
-    :class="`layout-${layoutMode}`"
+    class="app-root h-[100dvh] flex relative overflow-hidden text-jp-dark font-sans bg-pattern-seigaiha"
+    :class="[layoutMode === 'tablet-landscape' ? 'flex-row' : 'flex-col', `layout-${layoutMode}`]"
   >
     <!-- 手機維持原本的頂部標題與底部導覽；iPad／桌面改用 TabletNav -->
     <div v-if="isPhone" class="no-print"><AppHeader /></div>
-    <div v-else class="no-print shrink-0"><TabletNav :mode="layoutMode" /></div>
+    <div v-else class="no-print shrink-0 flex"><TabletNav :mode="layoutMode" /></div>
     <div class="view-port flex-1 min-w-0 overflow-hidden relative"> <!-- 內距由視圖處理 (Padding handled by views) -->
       <RouterView />
     </div>
