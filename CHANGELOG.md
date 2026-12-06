@@ -1,5 +1,16 @@
 # 更新日誌 (Changelog)
 
+## [0.4.2] - 2026-12-06
+
+### 重構 (Refactor)
+- **統一 Gemini 呼叫層**：新增 `src/services/geminiClient.ts`，集中處理 client 快取、逾時與取消、`responseSchema` 結構化輸出與 `AiError` 中文錯誤訊息。`EditEventModal`、`AiAssistantModal`、`ConversationView`、`aiService`、`vlogAi` 都改用它。開啟 Google 搜尋時，因 Gemini 2.5 無法同時使用搜尋與 schema，會自動改用搜尋工具並寬鬆解析 JSON。
+
+### 修正 (Bug Fixes)
+- **AI 助理重複送出訊息**：原本使用者訊息放進 history 後又以 `sendMessage` 再送一次，AI 會看到同一句話兩次；現在整段對話只送一次。
+
+### 新增功能 (New Features)
+- **依 API Key 查詢可用模型**：設定頁模型選單新增「取得可用模型」，透過 Gemini API `models.list` 列出可用的文字模型（穩定版優先、Preview 版標示免費額度有限），結果存在本機；查不到時沿用內建清單。
+
 ## [0.4.0] - 2026-11-05
 
 ### Vlog Studio（Vlog 功能全面改版）
