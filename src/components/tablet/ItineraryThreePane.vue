@@ -48,7 +48,7 @@
               class="relative rounded-2xl bg-white border-2 transition-all"
               :class="[idx === selectedIndex ? 'border-[#E6B422] shadow-[0_8px_20px_rgba(120,90,0,0.12)]' : 'border-[#F0EBDD] hover:border-[#E6D9A8]', conflictIds.includes(item.id || '') ? '!border-red-500' : '']"
             >
-              <button type="button" class="grid grid-cols-[62px_minmax(0,1fr)] gap-3 items-start w-full pl-4 pr-11 py-3.5 text-left" @click="emit('select-event', idx)">
+              <button type="button" class="grid grid-cols-[62px_minmax(0,1fr)] gap-3 items-start w-full pl-4 pr-11 py-3.5 text-left" @click="pick(idx)">
                 <span class="text-xl font-bold tabular-nums leading-tight">{{ time(item.time) }}<span v-if="item.endTime" class="block text-xs font-normal text-[#8C877D]">{{ time(item.endTime) }}</span></span>
                 <span class="flex flex-col gap-1 min-w-0">
                   <span class="flex items-center gap-2">
@@ -87,7 +87,7 @@
 
     <section class="relative flex-1 min-w-0 overflow-hidden bg-[#ECEFE2]" aria-label="地圖">
       <div class="absolute inset-0 z-0 isolate">
-        <TripMap :events="events" :selected-index="selectedIndex" :fit-padding="[90, 60, 60, 460]" @select="i => emit('select-event', i)" />
+        <TripMap :events="events" :selected-index="selectedIndex" :fit-padding="[90, 60, 60, 460]" @select="pick" />
       </div>
 
       <div class="absolute top-5 right-5 z-10 flex gap-2.5">
@@ -96,8 +96,11 @@
         </button>
       </div>
 
-      <article v-if="selected" class="absolute left-5 bottom-5 z-10 w-[400px] max-w-[calc(100%-40px)] max-h-[calc(100%-100px)] overflow-y-auto rounded-[20px] bg-white p-5 shadow-[0_10px_30px_rgba(0,0,0,0.14)] flex flex-col gap-3" aria-label="行程詳細">
-        <div class="flex items-center gap-2 text-[13px] text-[#6E695F]">
+      <article v-if="selected && cardOpen" class="absolute left-5 bottom-5 z-10 w-[400px] max-w-[calc(100%-40px)] max-h-[calc(100%-100px)] overflow-y-auto rounded-[20px] bg-white p-5 shadow-[0_10px_30px_rgba(0,0,0,0.14)] flex flex-col gap-3" aria-label="行程詳細">
+        <button type="button" class="absolute top-3 right-3 w-10 h-10 rounded-full bg-[#F6F3EA] text-[#6E695F] hover:text-[#2E2C29] flex items-center justify-center" aria-label="關閉詳細資訊" title="關閉" @click="cardOpen = false">
+          <font-awesome-icon icon="fa-solid fa-xmark" />
+        </button>
+        <div class="flex items-center gap-2 pr-12 text-[13px] text-[#6E695F]">
           <span class="text-xs font-bold px-2 py-0.5 rounded-full" :style="chipStyle(selected.category)">{{ categoryLabel(selected.category) }}</span>
           Day {{ currentDayIndex + 1 }}・{{ time(selected.time) }}<template v-if="selected.endTime"> – {{ time(selected.endTime) }}</template>
         </div>
@@ -130,7 +133,7 @@
 </template>
 
 <script setup lang="ts">
-import { ref, computed } from 'vue'
+import { ref, computed, watch } from 'vue'
 import type { Day, Event } from '../../stores/trip.ts'
 import TripSwitcherModal from '../TripSwitcherModal.vue'
 import TripMap from './TripMap.vue'
@@ -178,6 +181,15 @@ const eventCount = computed(() => props.days.reduce((n, d) => n + (d.events?.len
 const chipStyle = (cat: string) => ({ background: categoryStyle(cat).tint, color: categoryStyle(cat).color })
 const shortDate = (s: string) => (s || '').split(' ')[0]
 const isTripSwitcherOpen = ref(false)
+
+// 浮動詳細卡可關閉：按 X，或再點一次同一個行程／圖釘；點其他行程時重新打開
+const cardOpen = ref(true)
+const pick = (idx: number) => {
+  if (idx === props.selectedIndex) cardOpen.value = !cardOpen.value
+  else cardOpen.value = true
+  emit('select-event', idx)
+}
+watch(() => props.currentDayIndex, () => { cardOpen.value = true })
 
 const listEl = ref<HTMLElement | null>(null)
 useSortableList(listEl, () => [props.currentDayIndex, events.value.length], (o, n) => emit('reorder', o, n))
