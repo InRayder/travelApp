@@ -77,7 +77,7 @@
           :aria-checked="currentMapStyle === style.id"
           @click="store.updateSettings({ mapStyle: style.id })"
           class="text-left rounded-xl border-2 overflow-hidden transition-all"
-          :class="currentMapStyle === style.id ? 'border-jp-mustard shadow' : 'border-gray-200 hover:border-gray-300'"
+          :class="currentMapStyle === style.id ? 'border-[#E6B422] shadow' : 'border-gray-200 hover:border-gray-300'"
         >
           <span class="relative block h-16 bg-gray-100 overflow-hidden">
             <img
@@ -86,6 +86,7 @@
               :src="previewTile(layer.url)"
               alt=""
               loading="lazy"
+              @error="($event.target as HTMLImageElement).style.visibility = 'hidden'"
               class="absolute inset-0 w-full h-full object-cover"
               :class="layer.options.className"
             >
