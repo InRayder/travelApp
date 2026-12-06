@@ -1,0 +1,228 @@
+/**
+ * Gemini 統一呼叫層
+ *
+ * 所有 AI 呼叫都應經過本檔案，不要在元件或其他服務裡直接 `new GoogleGenAI()`。
+ * 這裡統一處理：
+ * - Client 建立與快取（同一把 API Key 共用一個 GoogleGenAI 實例）
+ * - 模型解析（使用者設定 → 預設模型）與 Google 搜尋工具開關
+ * - 逾時（預設 60 秒，可透過 AbortSignal 由外部取消）
+ * - 結構化輸出（responseSchema），並在開啟 Google 搜尋時自動改用寬鬆 JSON 解析
+ * - 錯誤：一律拋出 {@link AiError}，message 已是給使用者看的中文說明，kind 可供程式判斷
+ */
+import { GoogleGenAI, Type, type Content, type Schema } from '@google/genai'
+import { buildAiTools, getAiErrorMessage, resolveAiModel } from './aiModels'
+
+export { Type }
+export type { Schema }
+
+/** 呼叫 AI 所需的使用者設定（可直接傳入 store.settings.aiSettings） */
+export interface AiCallConfig {
+    apiKey?: string
+    model?: string | null
+    enableGoogleSearch?: boolean
+}
+
+export interface ChatTurn {
+    role: 'user' | 'model'
+    text: string
+}
+
+export interface AiRequestOptions {
+    /** 使用者設定（API Key、模型、搜尋開關） */
+    config?: AiCallConfig | null
+    /** 指定模型，覆寫使用者設定（例如即時翻譯固定用 FAST_AI_MODEL） */
+    model?: string
+    systemInstruction?: string
+    /** 是否使用 Google 搜尋；未指定時依使用者設定 */
+    useSearch?: boolean
+    /** 逾時毫秒數，預設 {@link DEFAULT_TIMEOUT_MS} */
+    timeoutMs?: number
+    /** 外部取消用（例如關閉視窗時中止請求） */
+    signal?: AbortSignal
+}
+
+export const DEFAULT_TIMEOUT_MS = 60_000
+
+export type AiErrorKind =
+    | 'no_key'
+    | 'timeout'
+    | 'aborted'
+    | 'quota'
+    | 'auth'
+    | 'not_found'
+    | 'bad_request'
+    | 'empty'
+    | 'parse'
+    | 'unknown'
+
+/** 統一的 AI 錯誤：message 可直接顯示給使用者 */
+export class AiError extends Error {
+    readonly kind: AiErrorKind
+    readonly cause?: unknown
+
+    constructor(kind: AiErrorKind, message: string, cause?: unknown) {
+        super(message)
+        this.name = 'AiError'
+        this.kind = kind
+        this.cause = cause
+    }
+}
+
+/** 把任何錯誤轉成 AiError（已經是 AiError 就原樣回傳） */
+export function toAiError(error: unknown): AiError {
+    if (error instanceof AiError) return error
+    const raw = error instanceof Error ? error.message : String(error)
+    if (error instanceof Error && error.name === 'AbortError') {
+        return new AiError('aborted', '已取消 AI 請求', error)
+    }
+    let kind: AiErrorKind = 'unknown'
+    if (/429|RESOURCE_EXHAUSTED/.test(raw)) kind = 'quota'
+    else if (/\b40[13]\b|PERMISSION_DENIED|UNAUTHENTICATED|API key not valid/i.test(raw)) kind = 'auth'
+    else if (/\b404\b|NOT_FOUND/.test(raw)) kind = 'not_found'
+    else if (/\b400\b|INVALID_ARGUMENT/.test(raw)) kind = 'bad_request'
+    return new AiError(kind, getAiErrorMessage(error), error)
+}
+
+export function isQuotaError(error: unknown): boolean {
+    return toAiError(error).kind === 'quota'
+}
+
+const clients = new Map<string, GoogleGenAI>()
+
+function getClient(apiKey?: string): GoogleGenAI {
+    if (!apiKey) throw new AiError('no_key', '請先在「設定」中輸入 Gemini API Key')
+    let client = clients.get(apiKey)
+    if (!client) {
+        client = new GoogleGenAI({ apiKey })
+        clients.set(apiKey, client)
+    }
+    return client
+}
+
+function searchEnabled(opts: AiRequestOptions): boolean {
+    const enabled = opts.useSearch ?? opts.config?.enableGoogleSearch
+    return buildAiTools(enabled).length > 0
+}
+
+function toContents(prompt: string | ChatTurn[]): string | Content[] {
+    if (typeof prompt === 'string') return prompt
+    // Gemini 要求 user / model 交錯；連續同角色的訊息（例如上一則回覆失敗）合併成一則
+    const contents: Content[] = []
+    for (const turn of prompt) {
+        if (!turn.text) continue
+        const last = contents[contents.length - 1]
+        if (last && last.role === turn.role) {
+            last.parts!.push({ text: turn.text })
+        } else {
+            contents.push({ role: turn.role, parts: [{ text: turn.text }] })
+        }
+    }
+    return contents
+}
+
+/** 核心呼叫：處理逾時、取消與錯誤轉換 */
+async function call(
+    opts: AiRequestOptions,
+    contents: string | Content[],
+    extra: { responseMimeType?: string; responseSchema?: Schema; tools?: ReturnType<typeof buildAiTools> }
+): Promise<string> {
+    const client = getClient(opts.config?.apiKey)
+    const timeoutMs = opts.timeoutMs ?? DEFAULT_TIMEOUT_MS
+    const controller = new AbortController()
+    const onAbort = () => controller.abort()
+    if (opts.signal) {
+        if (opts.signal.aborted) throw new AiError('aborted', '已取消 AI 請求')
+        opts.signal.addEventListener('abort', onAbort, { once: true })
+    }
+
+    let timer: ReturnType<typeof setTimeout> | undefined
+    const timeout = new Promise<never>((_, reject) => {
+        timer = setTimeout(() => {
+            controller.abort()
+            reject(new AiError('timeout', `AI 回應逾時（超過 ${Math.max(1, Math.round(timeoutMs / 1000))} 秒），請稍後再試`))
+        }, timeoutMs)
+    })
+    const aborted = new Promise<never>((_, reject) => {
+        controller.signal.addEventListener('abort', () => {
+            if (opts.signal?.aborted) reject(new AiError('aborted', '已取消 AI 請求'))
+        }, { once: true })
+    })
+
+    try {
+        const request = client.models.generateContent({
+            model: opts.model || resolveAiModel(opts.config?.model),
+            contents,
+            config: {
+                abortSignal: controller.signal,
+                ...(opts.systemInstruction ? { systemInstruction: opts.systemInstruction } : {}),
+                ...(extra.tools?.length ? { tools: extra.tools } : {}),
+                ...(extra.responseMimeType ? { responseMimeType: extra.responseMimeType } : {}),
+                ...(extra.responseSchema ? { responseSchema: extra.responseSchema } : {}),
+            },
+        })
+        const res = await Promise.race([request, timeout, aborted])
+        const text = res.text?.trim() || ''
+        if (!text) {
+            const reason = res.promptFeedback?.blockReason || res.candidates?.[0]?.finishReason
+            throw new AiError('empty', reason ? `AI 沒有回傳內容（${reason}），請換個說法再試一次` : 'AI 沒有回傳內容，請再試一次')
+        }
+        return text
+    } catch (e) {
+        throw toAiError(e)
+    } finally {
+        clearTimeout(timer)
+        opts.signal?.removeEventListener('abort', onAbort)
+    }
+}
+
+/** 一般文字輸出（依設定使用 Google 搜尋） */
+export async function generateText(opts: AiRequestOptions & { prompt: string | ChatTurn[] }): Promise<string> {
+    return call(opts, toContents(opts.prompt), { tools: buildAiTools(searchEnabled(opts)) })
+}
+
+/**
+ * 多輪對話：`history` 需包含「這一次」使用者的訊息作為最後一則。
+ * 採用無狀態的 generateContent，避免 chats.sendMessage 再送一次同一則訊息。
+ */
+export async function chat(opts: AiRequestOptions & { history: ChatTurn[] }): Promise<string> {
+    return generateText({ ...opts, prompt: opts.history })
+}
+
+/** 從文字中盡量取出 JSON（容忍 ```json 區塊或前後說明文字） */
+export function parseJsonLoose<T = unknown>(text: string): T {
+    const cleaned = text.replace(/```(?:json)?/gi, '').trim()
+    try {
+        return JSON.parse(cleaned) as T
+    } catch {
+        const objStart = cleaned.indexOf('{')
+        const arrStart = cleaned.indexOf('[')
+        const useArray = arrStart !== -1 && (objStart === -1 || arrStart < objStart)
+        const start = useArray ? arrStart : objStart
+        const end = cleaned.lastIndexOf(useArray ? ']' : '}')
+        if (start !== -1 && end > start) {
+            try {
+                return JSON.parse(cleaned.slice(start, end + 1)) as T
+            } catch {
+                // 落到下方統一錯誤
+            }
+        }
+        throw new AiError('parse', 'AI 回傳的格式無法解析，請再試一次')
+    }
+}
+
+/**
+ * 結構化 JSON 輸出。
+ *
+ * Gemini 2.5 系列無法同時使用 Google 搜尋與 responseSchema，所以：
+ * - 未開啟搜尋：使用 responseMimeType + responseSchema，由 API 保證格式
+ * - 開啟搜尋：改用搜尋工具，並把 schema 附在提示詞中，回傳後寬鬆解析
+ */
+export async function generateJson<T = unknown>(opts: AiRequestOptions & { prompt: string; schema: Schema }): Promise<T> {
+    if (searchEnabled(opts)) {
+        const prompt = `${opts.prompt}\n\n請只輸出一個符合下列 JSON Schema 的 JSON，不要加上 markdown 或其他說明文字：\n${JSON.stringify(opts.schema)}`
+        const text = await call(opts, prompt, { tools: buildAiTools(true) })
+        return parseJsonLoose<T>(text)
+    }
+    const text = await call(opts, opts.prompt, { responseMimeType: 'application/json', responseSchema: opts.schema })
+    return parseJsonLoose<T>(text)
+}

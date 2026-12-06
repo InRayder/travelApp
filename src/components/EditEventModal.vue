@@ -468,8 +468,48 @@ import { ref, watch, toRaw, nextTick, computed, toRef } from 'vue'
 import { useTripStore } from '../stores/trip.ts'
 import type { Event as TripEvent, Transport } from '../stores/trip.ts'
 import { diffMinutes, addMinutes } from '../utils/time.ts'
-import { GoogleGenAI } from '@google/genai'
-import { resolveAiModel, getAiErrorMessage, buildAiTools } from '../services/aiModels'
+import { generateJson, toAiError, Type, type Schema } from '../services/geminiClient'
+
+const guideSchema: Schema = {
+  type: Type.OBJECT,
+  properties: {
+    desc: { type: Type.STRING, description: 'Detailed description (approx 100 words) in Traditional Chinese' },
+    tags: { type: Type.ARRAY, items: { type: Type.STRING }, description: '3-5 short tags in Traditional Chinese' },
+    highlights: { type: Type.ARRAY, items: { type: Type.STRING }, description: '3-5 bullet points in Traditional Chinese' },
+    tips: { type: Type.STRING, description: 'Practical tips for visiting, in Traditional Chinese' },
+    link: { type: Type.STRING, description: 'Official website or relevant URL, empty string if unknown' },
+    color: { type: Type.STRING, description: "Tailwind CSS gradient class, e.g. 'from-pink-500 to-red-600'" },
+    icon: { type: Type.STRING, description: "FontAwesome class, e.g. 'fa-solid fa-torii-gate'" },
+  },
+  required: ['desc', 'tags', 'highlights', 'tips', 'color', 'icon'],
+}
+
+const transportSchema: Schema = {
+  type: Type.OBJECT,
+  properties: {
+    segments: {
+      type: Type.ARRAY,
+      items: {
+        type: Type.OBJECT,
+        properties: {
+          type: { type: Type.STRING, enum: ['walk', 'public', 'express', 'ferry', 'taxi', 'drive', 'flight'] },
+          duration: { type: Type.INTEGER, description: 'minutes' },
+          cost: { type: Type.INTEGER, description: 'yen' },
+          line: { type: Type.STRING, description: 'Line name (if public)' },
+          trainNumber: { type: Type.STRING, description: 'Train name (if express)' },
+          company: { type: Type.STRING, description: 'Company name (if applicable)' },
+          direction: { type: Type.STRING, description: 'Direction, e.g. Towards Shinjuku' },
+          note: { type: Type.STRING, description: 'Boarding/alighting info or other details' },
+          dep: { type: Type.STRING, description: 'HH:MM' },
+          arr: { type: Type.STRING, description: 'HH:MM' },
+        },
+        required: ['type', 'duration', 'cost'],
+      },
+    },
+    reasoning: { type: Type.STRING, description: 'Brief explanation of why this is the best option, in Traditional Chinese' },
+  },
+  required: ['segments', 'reasoning'],
+}
 import LoadingAnimation from './LoadingAnimation.vue'
 import GuideModal from './GuideModal.vue'
 import { useDynamicZIndex } from '../composables/useZIndex'
@@ -601,35 +641,20 @@ const generateGuide = async () => {
 
   isGuideGenerating.value = true
   try {
-    const genAI = new GoogleGenAI({ apiKey: store.settings.aiSettings.apiKey })
-
     const customPrompt = store.settings.aiSettings.customPrompt ? `\nUser preferences: ${store.settings.aiSettings.customPrompt}` : ''
 
     const prompt = `
       Generate a travel guide for "${form.value.title}" ${form.value.location ? `located at "${form.value.location}"` : ''}.${customPrompt}
-      
-      Output ONLY a JSON object with this schema:
-      {
-        "desc": "Detailed description (approx 100 words) in Traditional Chinese",
-        "tags": ["Tag1", "Tag2", "Tag3"] (3-5 short tags in Traditional Chinese),
-        "highlights": ["Highlight1", "Highlight2", "Highlight3"] (3-5 bullet points in Traditional Chinese),
-        "tips": "Practical tips for visiting (in Traditional Chinese)",
-        "link": "Official website or relevant URL (if available, otherwise empty string)",
-        "color": "Tailwind CSS gradient class (e.g. 'from-pink-500 to-red-600')",
-        "icon": "FontAwesome class (e.g. 'fa-solid fa-torii-gate')"
-      }
+      All text fields must be written in Traditional Chinese.
     `
 
-    const result = await genAI.models.generateContent({
-      model: resolveAiModel(store.settings.aiSettings.model),
-      contents: prompt,
-      config: { tools: buildAiTools(store.settings.aiSettings.enableGoogleSearch) }
+    const data = await generateJson<any>({
+      config: store.settings.aiSettings,
+      prompt,
+      schema: guideSchema,
     })
-    const response = result.text || ''
-    const jsonMatch = response.match(/\{[\s\S]*\}/)
-    
-    if (jsonMatch) {
-      const data = JSON.parse(jsonMatch[0])
+
+    if (data) {
       
       // Prepare data for review
       generatedGuideData.value = {
@@ -655,7 +680,7 @@ const generateGuide = async () => {
     }
   } catch (e) {
     console.error('AI Guide Generation Error:', e)
-    alert(getAiErrorMessage(e))
+    alert(toAiError(e).message)
   } finally {
     isGuideGenerating.value = false
   }
@@ -748,46 +773,20 @@ const suggestTransport = async (transportIndex: number) => {
   aiReasoning.value = null
 
   try {
-    const genAI = new GoogleGenAI({ apiKey })
-
     const customPrompt = store.settings.aiSettings?.customPrompt ? `\nUser preferences: ${store.settings.aiSettings.customPrompt}` : ''
 
     const prompt = `
       Suggest the best transport method from "${fromLocation}" (${fromTime}) to "${toLocation}" (${toTime}) in Japan.${customPrompt}
       If transfers are needed, provide multiple segments.
-      
-      Output ONLY a JSON object with this schema:
-      {
-        "segments": [
-          {
-            "type": "walk" | "public" | "express" | "ferry" | "taxi" | "drive" | "flight",
-            "duration": number (minutes),
-            "cost": number (yen),
-            "line": "Line name (if public)",
-            "trainNumber": "Train name (if express)",
-            "company": "Company name (if applicable)",
-            "direction": "Direction (e.g. Towards Shinjuku)",
-            "note": "Boarding/Alighting info or other details",
-            "dep": "HH:MM",
-            "arr": "HH:MM"
-          }
-        ],
-        "reasoning": "Brief explanation of why this is the best option (in Traditional Chinese)"
-      }
     `
 
-    const result = await genAI.models.generateContent({
-      model: resolveAiModel(store.settings.aiSettings?.model),
-      contents: prompt,
-      config: { tools: buildAiTools(store.settings.aiSettings?.enableGoogleSearch) }
+    const data = await generateJson<any>({
+      config: { ...store.settings.aiSettings, apiKey },
+      prompt,
+      schema: transportSchema,
     })
-    const response = result.text || ''
-    console.log('AI Transport Response:', response) // Debug log
-    const jsonMatch = response.match(/\{[\s\S]*\}/)
-    
-    if (jsonMatch) {
-      const data = JSON.parse(jsonMatch[0])
-      console.log('Parsed AI Data:', data) // Debug log
+
+    if (data) {
       
       if (data.segments && Array.isArray(data.segments) && data.segments.length > 0) {
         const newSegments = data.segments.map((seg: any) => {
@@ -850,7 +849,7 @@ const suggestTransport = async (transportIndex: number) => {
     }
   } catch (e) {
     console.error('AI Suggestion Error:', e)
-    alert(getAiErrorMessage(e))
+    alert(toAiError(e).message)
   } finally {
     isAiLoading.value = false
   }
