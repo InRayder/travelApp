@@ -3,75 +3,142 @@ import L from 'leaflet'
 /**
  * 地圖底圖樣式（集中管理，之後要加減供應商只改這裡）
  *
- * CARTO 底圖自 2026 年起需要 API Key，未帶 Key 的圖磚會出現「API KEY REQUIRED」浮水印，
- * 因此改提供幾種免 Key 的底圖讓使用者在「設定 → 偏好」自行選擇：
- * - OpenStreetMap 官方圖磚：須遵守使用政策（標示來源、不大量預先下載）
- *   https://operations.osmfoundation.org/policies/tiles/
- * - Esri（ArcGIS Online）底圖：免 Key 可直接取用，須標示來源；
- *   淺灰底圖只到 16 級，超過時放大顯示。
+ * 預設使用 OpenFreeMap 的向量地圖（https://openfreemap.org）：免費、不需要 API Key，
+ * 由 MapLibre 在瀏覽器即時繪製，iPad 等 Retina 螢幕上的地名與線條一樣銳利
+ * （點陣圖磚是 256px 圖片，在 2 倍螢幕會被放大而出現鋸齒）。
+ * 另保留 OpenStreetMap 點陣圖磚作為「OSM 標準」選項，以及向量地圖載入失敗
+ * （例如裝置不支援 WebGL）時的備援；OSM 圖磚須遵守使用政策：
+ * https://operations.osmfoundation.org/policies/tiles/
+ *
+ * MapLibre 體積較大，只在第一次顯示向量地圖時才動態載入。
  */
-export type MapStyleId = 'esri-gray' | 'osm-muted' | 'esri-street' | 'osm'
+export type MapStyleId = 'light' | 'bright' | 'colorful' | 'osm'
 
-interface TileLayerDef {
-  url: string
-  options: L.TileLayerOptions
+/** 設定頁預覽用的配色（背景、道路、水域、綠地） */
+export interface MapStyleSwatch {
+  land: string
+  road: string
+  major: string
+  water: string
+  park: string
 }
 
 export interface MapStyle {
   id: MapStyleId
   label: string
   description: string
-  layers: TileLayerDef[]
+  swatch: MapStyleSwatch
+  /** 向量地圖的樣式網址；沒有的話代表點陣圖磚 */
+  vectorStyleUrl?: string
 }
 
+const OPENFREEMAP_STYLE = 'https://tiles.openfreemap.org/styles'
+const OPENFREEMAP_ATTRIBUTION =
+  '<a href="https://openfreemap.org" target="_blank">OpenFreeMap</a> &copy; <a href="https://www.openmaptiles.org/" target="_blank">OpenMapTiles</a> Data from <a href="https://www.openstreetmap.org/copyright" target="_blank">OpenStreetMap</a>'
 const OSM_URL = 'https://tile.openstreetmap.org/{z}/{x}/{y}.png'
 const OSM_ATTRIBUTION = '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'
-const ESRI_BASE = 'https://server.arcgisonline.com/ArcGIS/rest/services'
-const ESRI_ATTRIBUTION = 'Tiles &copy; <a href="https://www.esri.com/">Esri</a>'
 
 export const MAP_STYLES: MapStyle[] = [
   {
-    id: 'esri-gray',
-    label: '簡潔淺灰',
+    id: 'light',
+    label: '簡潔淺色',
     description: '只留路網和地名，行程圖釘最清楚',
-    layers: [
-      { url: `${ESRI_BASE}/Canvas/World_Light_Gray_Base/MapServer/tile/{z}/{y}/{x}`, options: { attribution: `${ESRI_ATTRIBUTION} &mdash; Esri, HERE, Garmin, &copy; OpenStreetMap contributors`, maxNativeZoom: 16, maxZoom: 19 } },
-      { url: `${ESRI_BASE}/Canvas/World_Light_Gray_Reference/MapServer/tile/{z}/{y}/{x}`, options: { maxNativeZoom: 16, maxZoom: 19 } }
-    ]
+    vectorStyleUrl: `${OPENFREEMAP_STYLE}/positron`,
+    swatch: { land: '#F2F3F0', road: '#FFFFFF', major: '#E4E4E0', water: '#C8D3D6', park: '#E3EBDD' }
   },
   {
-    id: 'osm-muted',
-    label: 'OSM 淡化',
-    description: '資訊完整，但顏色調淡不搶眼',
-    layers: [{ url: OSM_URL, options: { attribution: OSM_ATTRIBUTION, maxZoom: 19, className: 'map-tiles-muted' } }]
+    id: 'bright',
+    label: '明亮',
+    description: '道路分級上色，車站與地標清楚',
+    vectorStyleUrl: `${OPENFREEMAP_STYLE}/bright`,
+    swatch: { land: '#F8F4F0', road: '#FFFFFF', major: '#FFCC88', water: '#A0C8F0', park: '#D8E8C8' }
   },
   {
-    id: 'esri-street',
-    label: '街道地圖',
-    description: '車站、地名清楚，接近一般導航地圖',
-    layers: [{ url: `${ESRI_BASE}/World_Street_Map/MapServer/tile/{z}/{y}/{x}`, options: { attribution: `${ESRI_ATTRIBUTION} &mdash; Esri, HERE, Garmin, &copy; OpenStreetMap contributors`, maxZoom: 19 } }]
+    id: 'colorful',
+    label: '彩色街道',
+    description: '接近一般導航地圖，建築與綠地都有',
+    vectorStyleUrl: `${OPENFREEMAP_STYLE}/liberty`,
+    swatch: { land: '#F8F4F0', road: '#FFFFFF', major: '#FFEEAA', water: '#A0C8F0', park: '#CDE6B8' }
   },
   {
     id: 'osm',
     label: 'OSM 標準',
-    description: 'OpenStreetMap 原始配色，資訊最多',
-    layers: [{ url: OSM_URL, options: { attribution: OSM_ATTRIBUTION, maxZoom: 19 } }]
+    description: 'OpenStreetMap 原始圖磚，資訊最多（Retina 螢幕較模糊）',
+    swatch: { land: '#F2EFE9', road: '#FFFFFF', major: '#F9B29C', water: '#AAD3DF', park: '#C8FACC' }
   }
 ]
 
-export const DEFAULT_MAP_STYLE: MapStyleId = 'esri-gray'
+export const DEFAULT_MAP_STYLE: MapStyleId = 'light'
 
+/** 找不到（未設定或舊版的 esri-gray 等已移除樣式）時回到預設樣式 */
 export function getMapStyle(id?: string | null): MapStyle {
   return MAP_STYLES.find((s) => s.id === id) ?? MAP_STYLES.find((s) => s.id === DEFAULT_MAP_STYLE)!
 }
 
-/** 把指定樣式的底圖加到地圖上，回傳加入的圖層（換樣式時先移除舊的） */
-export function addBaseLayers(map: L.Map, id?: string | null): L.TileLayer[] {
-  return getMapStyle(id).layers.map(({ url, options }) => L.tileLayer(url, options).addTo(map))
+/**
+ * OpenFreeMap 的地名預設顯示「羅馬拼音＋當地文字」，對中文使用者太擠；
+ * 改成只顯示當地名稱（日本就是漢字／假名），沒有時才用英文。
+ * 只改用到 name:latin 的標籤，道路編號等其他文字不動。
+ */
+export function localizeLabels<T extends { layers?: any[] }>(style: T): T {
+  for (const layer of style.layers || []) {
+    const field = layer.layout?.['text-field']
+    if (field && JSON.stringify(field).includes('name:latin')) {
+      layer.layout['text-field'] = ['coalesce', ['get', 'name'], ['get', 'name_en']]
+    }
+  }
+  return style
+}
+
+const osmLayer = () => L.tileLayer(OSM_URL, { attribution: OSM_ATTRIBUTION, maxZoom: 19 })
+
+const styleCache = new Map<string, Promise<any>>()
+const loadStyle = (url: string) => {
+  if (!styleCache.has(url)) {
+    styleCache.set(url, fetch(url).then((r) => {
+      if (!r.ok) throw new Error(`地圖樣式載入失敗：${r.status}`)
+      return r.json()
+    }).then(localizeLabels).catch((e) => {
+      styleCache.delete(url)
+      throw e
+    }))
+  }
+  // 每張地圖各自一份，避免 MapLibre 改到共用物件
+  return styleCache.get(url)!.then((s) => JSON.parse(JSON.stringify(s)))
+}
+
+const loadMaplibre = () => Promise.all([
+  import('maplibre-gl'),
+  import('@maplibre/maplibre-gl-leaflet'),
+  import('maplibre-gl/dist/maplibre-gl.css')
+])
+
+/**
+ * 把指定樣式的底圖加到地圖上。回傳一個圖層群組（陣列形式，方便換樣式時移除）；
+ * 向量地圖會在背景載入完成後才放進群組，失敗時改放 OSM 圖磚。
+ */
+export function addBaseLayers(map: L.Map, id?: string | null): L.Layer[] {
+  const style = getMapStyle(id)
+  const group = L.layerGroup().addTo(map)
+  if (!style.vectorStyleUrl) {
+    osmLayer().addTo(group)
+    return [group]
+  }
+  Promise.all([loadMaplibre(), loadStyle(style.vectorStyleUrl)])
+    .then(([[, plugin], glStyle]) => {
+      if (!map.hasLayer(group)) return // 載入期間已換樣式或地圖已移除
+      // 不支援 WebGL 時 MapLibre 會丟錯，交給下面的 catch 改用點陣圖磚
+      plugin.maplibreGL({ style: glStyle, attributionControl: { customAttribution: OPENFREEMAP_ATTRIBUTION } } as any).addTo(group)
+    })
+    .catch((e) => {
+      console.warn('向量地圖無法顯示，改用 OpenStreetMap 圖磚', e)
+      if (map.hasLayer(group)) osmLayer().addTo(group)
+    })
+  return [group]
 }
 
 /** 換底圖：移除舊圖層、加上新樣式，回傳新圖層 */
-export function replaceBaseLayers(map: L.Map, oldLayers: L.TileLayer[], id?: string | null): L.TileLayer[] {
+export function replaceBaseLayers(map: L.Map, oldLayers: L.Layer[], id?: string | null): L.Layer[] {
   oldLayers.forEach((layer) => map.removeLayer(layer))
   return addBaseLayers(map, id)
 }

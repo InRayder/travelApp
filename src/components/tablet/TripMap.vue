@@ -60,7 +60,7 @@ const render = (fit: boolean) => {
 }
 
 const store = useTripStore()
-let baseLayers: L.TileLayer[] = []
+let baseLayers: L.Layer[] = []
 
 onMounted(() => {
   if (!container.value) return
