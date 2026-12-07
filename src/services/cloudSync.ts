@@ -402,6 +402,23 @@ export function localOnlyTrips(): TripMeta[] {
  * 把一個本機行程上傳成雲端行程。
  * 上傳前在本機留一份備份（easy_trip_backup_v1:{舊 id}），上傳後行程換成新的雲端 id。
  */
+/** 讀出某個行程目前的完整內容。作用中的行程以 store 為準（可能有還沒寫進 localStorage 的變更） */
+function readTripSnapshot(tripId: string): TripSnapshot {
+    const store = useTripStore()
+    if (store.id === tripId) {
+        store.persistLocal()
+        return JSON.parse(JSON.stringify(store.toSnapshot()))
+    }
+    const raw = localStorage.getItem(getTripStorageKey(tripId))
+    if (!raw) throw new Error('這個行程沒有資料')
+    const data = normalizeSavedTrip(JSON.parse(raw))
+    return {
+        title: data.title, startDate: data.startDate, settings: stripAiSettings(data.settings), travelers: data.travelers,
+        days: data.days, backups: data.backups, expenses: data.expenses, passes: data.passes,
+        attractionGuides: data.attractionGuides, checklists: data.checklists, currencies: data.currencies || store.currencies
+    }
+}
+
 export async function uploadLocalTrip(localId: string): Promise<string> {
     if (!currentUser) throw new Error('請先登入')
     const user = currentUser
@@ -410,22 +427,8 @@ export async function uploadLocalTrip(localId: string): Promise<string> {
     const meta = list.trips.find(t => t.id === localId)
     if (!meta || meta.cloud) throw new Error('找不到這個本機行程')
 
-    // 作用中的行程以 store 為準（可能有還沒寫進 localStorage 的變更）
-    let snapshot: TripSnapshot
+    const snapshot = readTripSnapshot(localId)
     const raw = localStorage.getItem(getTripStorageKey(localId))
-    if (store.id === localId) {
-        store.persistLocal()
-        snapshot = JSON.parse(JSON.stringify(store.toSnapshot()))
-    } else if (raw) {
-        const data = normalizeSavedTrip(JSON.parse(raw))
-        snapshot = {
-            title: data.title, startDate: data.startDate, settings: stripAiSettings(data.settings), travelers: data.travelers,
-            days: data.days, backups: data.backups, expenses: data.expenses, passes: data.passes,
-            attractionGuides: data.attractionGuides, checklists: data.checklists, currencies: data.currencies || store.currencies
-        }
-    } else {
-        throw new Error('這個行程沒有資料')
-    }
     if (raw) localStorage.setItem(BACKUP_KEY_PREFIX + localId, raw)
 
     const { db } = await getFirebase()
@@ -507,6 +510,43 @@ export async function deleteTrip(tripId: string) {
     if (meta.cloud) await deleteCloudTrip(tripId)
     list.deleteTrip(tripId)
     if (store.id !== list.activeTripId) store.loadData(list.activeTripId)
+}
+
+/**
+ * 取消同步：把雲端行程改回「只在這台裝置」（只有擁有者可以）。
+ * 先在本機用新 id 留一份完整內容，再從雲端刪除；其他裝置上的這個行程會一起移除。
+ * 回傳本機行程的新 id。
+ */
+export async function unsyncTrip(cloudId: string): Promise<string> {
+    const list = useTripListStore()
+    const store = useTripStore()
+    const meta = list.trips.find(t => t.id === cloudId)
+    if (!meta || !meta.cloud) throw new Error('找不到這個雲端行程')
+    if (meta.role && meta.role !== 'owner') throw new Error('只有行程擁有者可以取消同步')
+
+    const snapshot = readTripSnapshot(cloudId)
+    const localId = crypto.randomUUID()
+    const now = new Date().toISOString()
+    localStorage.setItem(getTripStorageKey(localId), JSON.stringify({ ...snapshot, id: localId, ownerId: 'local', collaborators: [] }))
+    const wasActive = store.id === cloudId
+    if (wasActive) stopTripSync()
+    list.replaceWithCloudTrip(cloudId, {
+        ...meta, id: localId, ownerId: 'local', collaborators: [], cloud: false, role: undefined, updatedAt: now
+    })
+    localStorage.removeItem(getTripStorageKey(cloudId))
+    if (wasActive) {
+        store.id = localId
+        store.ownerId = 'local'
+        store.persistLocal()
+    }
+    // 刪除期間雲端清單監聽可能還看得到它，先跳過，免得又被加回清單
+    list.uploadingIds.push(cloudId)
+    try {
+        await deleteCloudTrip(cloudId)
+    } finally {
+        list.uploadingIds = list.uploadingIds.filter(id => id !== cloudId)
+    }
+    return localId
 }
 
 /** 登出時清掉同步指紋（雲端行程快取由 tripList.removeCloudTrips 清） */

@@ -80,7 +80,7 @@ vi.mock('../firebase', () => ({
 
 import { useTripStore } from '../../stores/trip'
 import { useTripListStore, LEGACY_TRIP_ID } from '../../stores/tripList'
-import { setCloudUser, uploadLocalTrip, syncActiveTrip, stopTripSync, refreshCloudTrips, watchCloudTrips, syncState, deleteTrip, localOnlyTrips } from '../cloudSync'
+import { setCloudUser, uploadLocalTrip, syncActiveTrip, stopTripSync, refreshCloudTrips, watchCloudTrips, syncState, deleteTrip, localOnlyTrips, unsyncTrip } from '../cloudSync'
 import { useAuthStore } from '../../stores/auth'
 
 const flush = async (ms = 0) => {
@@ -226,6 +226,25 @@ describe('cloudSync', () => {
         expect(list.trips.some(t => t.id === id)).toBe(false)
         expect(list.trips.length).toBe(1)
         expect(store.id).toBe(list.activeTripId)
+    })
+
+    it('取消同步：行程改回只在這台裝置，內容保留，雲端資料刪除', async () => {
+        const { id, list, store } = await setupUploaded()
+        await watchCloudTrips()
+        const localId = await unsyncTrip(id)
+        await flush()
+        expect([...db.keys()].filter(k => k.startsWith(`trips/${id}`))).toEqual([])
+        expect(list.trips.some(t => t.id === id)).toBe(false)
+        const meta = list.trips.find(t => t.id === localId)!
+        expect(meta.cloud).toBe(false)
+        expect(list.activeTripId).toBe(localId)
+        expect(store.id).toBe(localId)
+        expect(store.expenses.some(e => e.id === 'x0')).toBe(true)
+        // 重新讀取本機資料也還在
+        store.loadData(localId)
+        expect(store.expenses.some(e => e.id === 'x0')).toBe(true)
+        // 改回本機後可以再上傳
+        expect(localOnlyTrips().map(t => t.id)).toContain(localId)
     })
 
     it('沒改過的範例行程不列入要上傳的本機行程', async () => {

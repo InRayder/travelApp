@@ -49,6 +49,17 @@
             <font-awesome-icon :icon="uploadingId === trip.id ? 'fa-solid fa-spinner' : 'fa-solid fa-cloud-arrow-up'" :spin="uploadingId === trip.id" class="text-sm" />
           </button>
           <button
+            v-if="authStore.isSignedIn && trip.cloud && trip.role === 'owner'"
+            @click="pendingUnsyncId = trip.id"
+            :disabled="unsyncingId === trip.id"
+            class="text-gray-400 hover:text-[#C2363B] w-8 h-8 flex items-center justify-center shrink-0 disabled:opacity-50"
+            aria-label="取消同步"
+            title="取消同步，改成只在這台裝置"
+            data-test="unsync-trip"
+          >
+            <font-awesome-icon :icon="unsyncingId === trip.id ? 'fa-solid fa-spinner' : 'fa-solid fa-cloud-arrow-down'" :spin="unsyncingId === trip.id" class="text-sm" />
+          </button>
+          <button
             v-if="canDelete(trip)"
             @click="handleDelete(trip.id)"
             class="text-gray-300 hover:text-red-500 w-8 h-8 flex items-center justify-center shrink-0"
@@ -103,6 +114,15 @@
       @close="isConfirmOpen = false"
       @confirm="confirmDelete"
     />
+
+    <ConfirmModal
+      :isOpen="!!pendingUnsyncId"
+      title="取消同步"
+      message="這個行程會改成只存在這台裝置，並從雲端移除。其他登入同一帳號的裝置會看不到它，之後可以再上傳。確定要取消同步嗎？"
+      confirm-text="取消同步"
+      @close="pendingUnsyncId = null"
+      @confirm="confirmUnsync"
+    />
   </div>
 </template>
 
@@ -115,7 +135,7 @@ import InputModal from './InputModal.vue'
 import ConfirmModal from './ConfirmModal.vue'
 import { useAuthStore } from '../stores/auth'
 import { useNotificationStore } from '../stores/notification'
-import { deleteTrip, uploadLocalTrip } from '../services/cloudSync'
+import { deleteTrip, unsyncTrip, uploadLocalTrip } from '../services/cloudSync'
 
 const props = defineProps({
   isOpen: {
@@ -183,6 +203,24 @@ const handleUpload = async (id: string) => {
     notify.add('上傳失敗：' + (e?.message || e), 'error')
   } finally {
     uploadingId.value = null
+  }
+}
+
+const pendingUnsyncId = ref<string | null>(null)
+const unsyncingId = ref<string | null>(null)
+
+const confirmUnsync = async () => {
+  const id = pendingUnsyncId.value
+  pendingUnsyncId.value = null
+  if (!id) return
+  unsyncingId.value = id
+  try {
+    await unsyncTrip(id)
+    notify.add('已取消同步，這個行程現在只在這台裝置', 'success')
+  } catch (e: any) {
+    notify.add('取消同步失敗：' + (e?.message || e), 'error')
+  } finally {
+    unsyncingId.value = null
   }
 }
 
