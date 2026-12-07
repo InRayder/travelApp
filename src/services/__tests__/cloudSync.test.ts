@@ -80,7 +80,7 @@ vi.mock('../firebase', () => ({
 
 import { useTripStore } from '../../stores/trip'
 import { useTripListStore, LEGACY_TRIP_ID } from '../../stores/tripList'
-import { setCloudUser, uploadLocalTrip, syncActiveTrip, stopTripSync, refreshCloudTrips, watchCloudTrips, syncState, deleteTrip, localOnlyTrips, unsyncTrip } from '../cloudSync'
+import { setCloudUser, uploadLocalTrip, syncActiveTrip, stopTripSync, refreshCloudTrips, watchCloudTrips, syncState, deleteTrip, localOnlyTrips, unsyncTrip, deleteAllOwnedCloudTrips } from '../cloudSync'
 import { useAuthStore } from '../../stores/auth'
 
 const flush = async (ms = 0) => {
@@ -245,6 +245,17 @@ describe('cloudSync', () => {
         expect(store.expenses.some(e => e.id === 'x0')).toBe(true)
         // 改回本機後可以再上傳
         expect(localOnlyTrips().map(t => t.id)).toContain(localId)
+    })
+
+    it('刪除帳號前：只刪自己擁有的雲端行程（含子文件），別人的行程不動', async () => {
+        const { id } = await setupUploaded()
+        remoteWrite('trips/other', { title: '朋友的行程', ownerId: 'u2', memberIds: ['u2', 'u1'] })
+        remoteWrite('trips/other/days/d000', { date: '2026-09-10' })
+        const count = await deleteAllOwnedCloudTrips()
+        expect(count).toBe(1)
+        expect([...db.keys()].filter(k => k.startsWith(`trips/${id}`))).toEqual([])
+        expect(db.has('trips/other')).toBe(true)
+        expect(db.has('trips/other/days/d000')).toBe(true)
     })
 
     it('沒改過的範例行程不列入要上傳的本機行程', async () => {

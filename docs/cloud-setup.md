@@ -51,7 +51,14 @@ Easy Trip 用 Firebase（Authentication＋Firestore）做 Google 登入與跨裝
   - 清單是空的：確認兩台裝置登入的是同一個 Google 帳號，也確認另一台已經把行程上傳（行程清單上標示「雲端」）。
 - **登入視窗跳出後馬上關閉**：Authentication → 設定 → 授權網域，要加入目前使用的網址（Vercel 的 Preview 網址每個分支不同）。
 
-## 5. 之後的階段
+## 5. 刪除帳號與使用者資料
+
+- App 內「設定 → 帳號 → 刪除帳號」：先刪掉這個帳號擁有的所有雲端行程（含每天、記帳等子文件），再刪除 Firebase 帳號。免費方案即可使用。這台裝置上「只在這台裝置」的行程會保留。
+- 如果是從 Firebase 後台（Authentication → 使用者）直接刪人，資料不會自動清掉。想要自動清，可以安裝官方擴充功能「Delete User Data」（需要 Blaze 方案），設定建議：
+  - Enable auto discovery：Yes，搜尋欄位填 `ownerId`
+  - Cloud Firestore delete mode：Recursive（子文件才會一起刪）
+
+## 6. 之後的階段
 
 - 邀請旅伴、角色權限（共同規劃／記帳夥伴／檢視者／自訂）：會擴充 `members` 與 `firestore.rules`。
 - LINE 登入：Vercel 函式 `/api/auth/line` 完成 LINE 授權後發 Firebase 自訂登入憑證，需要 LINE Login 頻道與 Firebase 服務帳號金鑰（只放在 Vercel 環境變數）。

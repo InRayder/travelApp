@@ -1,7 +1,7 @@
 import { defineStore } from 'pinia'
 import { getFirebase, isCloudConfigured } from '../services/firebase'
 import {
-    clearSyncRecords, localOnlyTrips, setCloudUser, syncActiveTrip, watchCloudTrips, type CloudUser
+    clearSyncRecords, deleteAllOwnedCloudTrips, localOnlyTrips, setCloudUser, syncActiveTrip, watchCloudTrips, type CloudUser
 } from '../services/cloudSync'
 import { useTripListStore } from './tripList'
 import { useTripStore } from './trip'
@@ -138,6 +138,54 @@ export const useAuthStore = defineStore('auth', {
             const { auth } = await getFirebase()
             const { signOut } = await import('firebase/auth')
             await signOut(auth)
+        },
+        /**
+         * 刪除帳號：先確認最近登入過（太久沒登入會要求再選一次 Google 帳號），
+         * 再刪掉自己擁有的所有雲端行程，最後刪除 Firebase 帳號。這台裝置的本機行程保留。
+         * 成功回傳 true；使用者取消或失敗時回傳 false，錯誤訊息放在 error。
+         */
+        async deleteAccount(): Promise<boolean> {
+            if (!this.configured || !this.user || this.busy) return false
+            this.busy = true
+            this.error = ''
+            try {
+                const { auth } = await getFirebase()
+                const fbUser = auth.currentUser
+                if (!fbUser) throw new Error('請先登入')
+                const { GoogleAuthProvider, reauthenticateWithPopup } = await import('firebase/auth')
+                // Firebase 規定刪帳號前要「最近登入過」，先處理好再刪資料，避免資料刪了帳號卻刪不掉
+                const signedInAt = Date.parse(fbUser.metadata.lastSignInTime || '')
+                if (!(Date.now() - signedInAt < 4 * 60 * 1000)) {
+                    try {
+                        const provider = new GoogleAuthProvider()
+                        provider.setCustomParameters({ prompt: 'select_account' })
+                        await reauthenticateWithPopup(fbUser, provider)
+                    } catch (e: any) {
+                        const code = String(e?.code || '')
+                        if (code.includes('popup-closed-by-user') || code.includes('cancelled-popup-request')) return false
+                        if (code.includes('user-mismatch')) throw new Error('請選擇目前登入的同一個 Google 帳號')
+                        if (code.includes('popup-blocked') || code.includes('operation-not-supported')) {
+                            throw new Error('無法開啟登入視窗。請先登出再重新登入，然後馬上刪除帳號')
+                        }
+                        throw e
+                    }
+                }
+                await deleteAllOwnedCloudTrips()
+                await fbUser.delete()
+                localStorage.removeItem(MIGRATION_PROMPTED_KEY)
+                localStorage.removeItem(CLOUD_OPENED_KEY)
+                return true
+            } catch (e: any) {
+                const code = String(e?.code || '')
+                this.error = code.includes('requires-recent-login')
+                    ? '需要重新登入才能刪除帳號，請登出後重新登入再試一次'
+                    : '刪除帳號失敗：' + friendlyError(e)
+                // 刪到一半失敗時，把雲端清單監聽接回來
+                void watchCloudTrips().catch(() => {})
+                return false
+            } finally {
+                this.busy = false
+            }
         },
         /** 登出後只留本機行程；雲端資料不受影響，下次登入會再下載 */
         cleanupAfterSignOut() {

@@ -116,6 +116,19 @@
         登出
       </button>
       <p class="text-xs leading-relaxed text-gray-400">登出後，這台裝置只會留下本機行程；雲端行程不會被刪除，下次登入會再下載。</p>
+
+      <div class="pt-4 mt-2 border-t border-gray-100 space-y-2">
+        <button
+          type="button"
+          class="w-full py-3 rounded-xl border border-[#C2363B]/40 text-[#C2363B] font-bold text-sm hover:bg-[#C2363B]/5 disabled:opacity-50"
+          :disabled="auth.busy"
+          data-test="delete-account"
+          @click="handleDeleteAccount"
+        >
+          {{ auth.busy ? '處理中…' : '刪除帳號' }}
+        </button>
+        <p class="text-xs leading-relaxed text-gray-400">會刪除你建立的所有雲端行程和這個帳號，所有裝置都看不到，且無法復原。這台裝置上「只在這台裝置」的行程會保留。</p>
+      </div>
     </template>
   </div>
 </template>
@@ -194,6 +207,17 @@ const uploadActive = async () => {
   } finally {
     uploading.value = false
   }
+}
+
+const handleDeleteAccount = () => {
+  const run = async () => {
+    const ok = await auth.deleteAccount()
+    if (ok) dialog?.openAlert('帳號和雲端行程已刪除。')
+    else if (auth.error) dialog?.openAlert(auth.error)
+  }
+  const count = cloudTrips.value.filter(t => t.role === 'owner').length
+  const msg = `確定要刪除帳號嗎？你建立的 ${count} 個雲端行程會一起刪除，所有裝置都會消失，且無法復原。可能會請你再選一次 Google 帳號確認身分。`
+  if (dialog) dialog.open('刪除帳號', msg, () => { void run() })
 }
 
 const handleSignOut = () => {

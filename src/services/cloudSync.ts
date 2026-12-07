@@ -549,6 +549,23 @@ export async function unsyncTrip(cloudId: string): Promise<string> {
     return localId
 }
 
+/**
+ * 刪除帳號前用：刪掉這個帳號「擁有」的所有雲端行程（含子文件），回傳刪掉的數量。
+ * 只讀伺服器上的最新清單，不靠這台裝置的清單，避免漏掉別台裝置建立的行程。
+ */
+export async function deleteAllOwnedCloudTrips(): Promise<number> {
+    if (!currentUser) return 0
+    const uid = currentUser.uid
+    stopWatchingCloudTrips()
+    stopTripSync()
+    const { db } = await getFirebase()
+    const { collection, query, where, getDocs } = await import('firebase/firestore')
+    const snap = await getDocs(query(collection(db, 'trips'), where('memberIds', 'array-contains', uid)))
+    const owned = snap.docs.filter(d => d.data().ownerId === uid).map(d => d.id)
+    for (const id of owned) await deleteCloudTrip(id)
+    return owned.length
+}
+
 /** 登出時清掉同步指紋（雲端行程快取由 tripList.removeCloudTrips 清） */
 export function clearSyncRecords() {
     for (let i = localStorage.length - 1; i >= 0; i--) {
