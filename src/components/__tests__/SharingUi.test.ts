@@ -65,6 +65,11 @@ describe('成員分頁', () => {
         await flushPromises()
         expect(createInvite).toHaveBeenCalledWith('t1', { canEdit: false, canExpense: true, days: 7 })
         expect(wrapper.text()).toContain('已產生的連結')
+        // 新產生的連結直接顯示 QR Code，可以再按一次收起
+        await vi.waitFor(() => expect(wrapper.find('[data-test="invite-qr"]').exists()).toBe(true), { timeout: 3000 })
+        expect(wrapper.find('[data-test="invite-qr"] img').attributes('src')).toMatch(/^data:image\/svg\+xml/)
+        await wrapper.find('[data-test="show-qr"]').trigger('click')
+        expect(wrapper.find('[data-test="invite-qr"]').exists()).toBe(false)
     })
 
     it('成員看到自己的權限與退出按鈕，看不到邀請區', async () => {

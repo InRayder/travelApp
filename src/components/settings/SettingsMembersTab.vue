@@ -95,9 +95,9 @@
           {{ busy ? '產生中…' : '產生邀請連結' }}
         </button>
 
-        <div v-if="invites.length" class="space-y-2 pt-1">
+        <div v-if="activeInvites.length" class="space-y-2 pt-1">
           <div class="text-xs font-bold text-gray-500">已產生的連結</div>
-          <div v-for="inv in invites" :key="inv.code" class="rounded-xl bg-white border border-gray-100 p-3 space-y-2">
+          <div v-for="inv in activeInvites" :key="inv.code" class="rounded-xl bg-white border border-gray-100 p-3 space-y-2">
             <div class="flex items-center gap-2 text-xs">
               <span class="font-bold text-jp-dark">{{ permText(inv.canEdit, inv.canExpense) }}</span>
               <span class="ml-auto" :class="stateOf(inv) === 'ok' ? 'text-[#5E7A3E]' : 'text-gray-400'">{{ stateLabel(inv) }}</span>
@@ -107,11 +107,18 @@
                 {{ canShare ? '分享連結' : '複製連結' }}
               </button>
               <button v-if="canShare" type="button" class="px-3 py-2 rounded-lg border border-gray-200 text-xs font-bold text-gray-600" @click="copy(inv)">複製</button>
+              <button type="button" class="px-3 py-2 rounded-lg border border-gray-200 text-xs font-bold text-gray-600" :aria-pressed="qrFor === inv.code" data-test="show-qr" @click="toggleQr(inv)">
+                <font-awesome-icon icon="fa-solid fa-qrcode" />
+              </button>
               <button type="button" class="px-3 py-2 rounded-lg border border-gray-200 text-xs font-bold text-[#C2363B]" @click="revoke(inv)">作廢</button>
+            </div>
+            <div v-if="qrFor === inv.code && qrDataUrl && stateOf(inv) === 'ok'" class="flex flex-col items-center gap-2 pt-1" data-test="invite-qr">
+              <img :src="qrDataUrl" alt="邀請連結 QR Code" class="w-48 h-48 rounded-xl border border-gray-100 bg-white p-2" />
+              <span class="text-[11px] text-gray-500">請旅伴用手機相機掃描加入</span>
             </div>
           </div>
         </div>
-        <p class="text-xs leading-relaxed text-gray-400">拿到連結的人用 Google 登入後就會加入。連結外流時按「作廢」，已加入的人不受影響，可以在上面個別移除。</p>
+        <p class="text-xs leading-relaxed text-gray-400">拿到連結的人用 Google 登入後就會加入。連結外流時按「作廢」，連結會被刪除、不能再用；已加入的人不受影響，可以在上面個別移除。過期的連結不會列出。</p>
       </section>
 
       <!-- 成員：自己的權限與退出 -->
@@ -189,6 +196,29 @@ const newCanEdit = ref(true)
 const newCanExpense = ref(true)
 const newDays = ref(7)
 const invites = ref<InviteInfo[]>([])
+/** 只列還能用的連結；作廢的會刪掉，過期的不顯示 */
+const activeInvites = computed(() => invites.value.filter(inv => inviteState(inv) === 'ok'))
+const qrFor = ref('')
+const qrDataUrl = ref('')
+
+const showQr = async (inv: InviteInfo) => {
+  qrFor.value = inv.code
+  qrDataUrl.value = ''
+  try {
+    const QRCode = await import('qrcode')
+    // 用 SVG 產生（不需要 canvas），放大也清楚
+    const svg = await QRCode.toString(inviteLink(inv.code), { type: 'svg', margin: 1, color: { dark: '#2B2B2B', light: '#FFFFFF' } })
+    const url = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg)
+    if (qrFor.value === inv.code) qrDataUrl.value = url
+  } catch (e) {
+    console.warn('產生 QR Code 失敗', e)
+    qrFor.value = ''
+  }
+}
+const toggleQr = (inv: InviteInfo) => {
+  if (qrFor.value === inv.code) { qrFor.value = ''; return }
+  void showQr(inv)
+}
 const canShare = typeof navigator !== 'undefined' && typeof navigator.share === 'function'
 
 const permText = (canEdit: boolean, canExpense: boolean) => {
@@ -235,6 +265,7 @@ const upload = () => run(async () => {
 const create = () => run(async () => {
   const inv = await createInvite(activeTrip.value!.id, { canEdit: newCanEdit.value, canExpense: newCanExpense.value, days: newDays.value })
   invites.value = [inv, ...invites.value]
+  await showQr(inv)
   await share(inv)
 }, '產生邀請連結失敗')
 
@@ -265,7 +296,8 @@ const revoke = (inv: InviteInfo) => {
   dialog.open('作廢邀請連結', '作廢後這個連結就不能再用來加入，已經加入的成員不受影響。確定要作廢嗎？', () => {
     void run(async () => {
       await revokeInvite(inv.code)
-      inv.revoked = true
+      invites.value = invites.value.filter(i => i.code !== inv.code)
+      if (qrFor.value === inv.code) qrFor.value = ''
     }, '作廢失敗')
   })
 }

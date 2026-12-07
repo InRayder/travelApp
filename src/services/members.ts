@@ -96,11 +96,12 @@ export async function listInvites(tripId: string): Promise<InviteInfo[]> {
     return snap.docs.map(d => toInvite(d.id, d.data())).sort((a, b) => b.createdAt.localeCompare(a.createdAt))
 }
 
+/** 作廢邀請：直接刪掉，連結就不能再用（已加入的成員不受影響） */
 export async function revokeInvite(code: string) {
     requireUser()
     const { db } = await getFirebase()
-    const { doc, updateDoc } = await import('firebase/firestore')
-    await updateDoc(doc(db, 'invites', code), { revoked: true })
+    const { doc, deleteDoc } = await import('firebase/firestore')
+    await deleteDoc(doc(db, 'invites', code))
 }
 
 /** 讀邀請內容（加入前顯示行程名稱與權限） */

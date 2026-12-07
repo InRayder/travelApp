@@ -389,7 +389,8 @@ describe('共用行程：邀請與權限', () => {
         const good = await createInvite(id, { canEdit: true, canExpense: true, days: 7 })
 
         const { list } = await switchToUser2()
-        await expect(joinTrip(bad.code)).rejects.toThrow('作廢')
+        expect(db.has(`invites/${bad.code}`)).toBe(false)
+        await expect(joinTrip(bad.code)).rejects.toThrow('找不到這個邀請')
         await joinTrip(good.code)
         await flush(100)
         expect(list.trips.find(t => t.id === id)?.canEdit).toBe(true)
