@@ -14,6 +14,12 @@ const clone = (v: any) => JSON.parse(JSON.stringify(v))
 const childrenOf = (col: string) => [...db.keys()].filter(k => k.startsWith(col + '/') && !k.slice(col.length + 1).includes('/'))
 
 function fire(l: Listener) {
+    if ((l as any).where) {
+        const w = (l as any).where
+        const keys = childrenOf(l.path).filter(k => (db.get(k)[w.field] || []).includes(w.value))
+        l.cb({ docs: keys.map(k => ({ id: k.split('/').pop(), data: () => clone(db.get(k)) })), metadata: { fromCache: false } })
+        return
+    }
     if (l.kind === 'doc') {
         const data = db.get(l.path)
         l.cb({ exists: () => data !== undefined, data: () => clone(data), metadata: { hasPendingWrites: false, fromCache: false } })
@@ -46,6 +52,7 @@ vi.mock('firebase/firestore', () => ({
     onSnapshot: (ref: any, ...args: any[]) => {
         const cb = typeof args[0] === 'function' ? args[0] : args[1]
         const l: Listener = { path: ref.path, kind: ref.kind, cb, seen: new Map() }
+        ;(l as any).where = ref.where
         listeners.push(l)
         queueMicrotask(() => fire(l))
         return () => { listeners = listeners.filter(x => x !== l) }
@@ -73,7 +80,8 @@ vi.mock('../firebase', () => ({
 
 import { useTripStore } from '../../stores/trip'
 import { useTripListStore, LEGACY_TRIP_ID } from '../../stores/tripList'
-import { setCloudUser, uploadLocalTrip, syncActiveTrip, stopTripSync, refreshCloudTrips, syncState } from '../cloudSync'
+import { setCloudUser, uploadLocalTrip, syncActiveTrip, stopTripSync, refreshCloudTrips, watchCloudTrips, syncState } from '../cloudSync'
+import { useAuthStore } from '../../stores/auth'
 
 const flush = async (ms = 0) => {
     for (let i = 0; i < 5; i++) await new Promise(r => setTimeout(r, 0))
@@ -173,5 +181,41 @@ describe('cloudSync', () => {
         // 下載後不應該把雲端內容改掉
         expect(db.get(`trips/${id}`).title).toBe(title)
     })
-})
 
+    it('監聽雲端行程清單：別台裝置新增的行程會即時出現在清單', async () => {
+        const { id } = await setupUploaded()
+        const list = useTripListStore()
+        await watchCloudTrips()
+        remoteWrite('trips/other', { title: '另一台建立的', ownerId: 'u1', memberIds: ['u1'], members: { u1: { role: 'owner' } }, updatedAt: '2030-01-01T00:00:00Z' })
+        await flush()
+        expect(list.trips.map(t => t.id)).toEqual(expect.arrayContaining([id, 'other']))
+        remoteWrite('trips/other', null)
+        await flush()
+        expect(list.trips.some(t => t.id === 'other')).toBe(false)
+    })
+
+    it('B 裝置登入：自動打開雲端上最近更新的行程並下載內容', async () => {
+        const { id, store } = await setupUploaded()
+        const title = store.title
+        stopTripSync()
+        setCloudUser(null)
+        // 另一台裝置：有自己的本機範例行程，從沒登入過
+        localStorage.clear()
+        setActivePinia(createPinia())
+        const listB = useTripListStore()
+        listB.loadIndex()
+        const storeB = useTripStore()
+        storeB.loadData(listB.activeTripId)
+        const auth = useAuthStore()
+        await auth.handleUser(user)
+        await flush(100)
+        expect(listB.activeTripId).toBe(id)
+        expect(storeB.id).toBe(id)
+        expect(storeB.title).toBe(title)
+        expect(storeB.days.length).toBeGreaterThan(0)
+        // 本機行程還在，詢問要不要上傳，但預設不勾
+        expect(auth.isMigrationOpen).toBe(true)
+        expect(auth.hasCloudTrips).toBe(true)
+        expect(listB.trips.some(t => !t.cloud)).toBe(true)
+    })
+})

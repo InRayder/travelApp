@@ -7,8 +7,9 @@
       class="relative z-10 w-full max-w-sm md:max-w-md bg-[#FDFCF6] rounded-3xl shadow-xl overflow-hidden max-h-[85vh] flex flex-col"
     >
       <div class="p-6 pb-3">
-        <h3 id="cloud-migration-title" class="text-xl font-black text-jp-dark">這台裝置上有 {{ trips.length }} 個行程</h3>
-        <p class="mt-2 text-sm leading-relaxed text-gray-500">勾選要上傳到雲端的行程。上傳後在其他裝置登入就看得到；沒勾的行程會繼續只留在這台裝置。</p>
+        <h3 id="cloud-migration-title" class="text-xl font-black text-jp-dark">這台裝置上有 {{ trips.length }} 個本機行程</h3>
+        <p v-if="auth.hasCloudTrips" class="mt-2 text-sm leading-relaxed text-gray-500">你的雲端行程已經下載到這台裝置，可在「我的行程」切換。下面是只存在這台裝置的行程，需要的話勾選上傳；不需要就按「稍後再說」。</p>
+        <p v-else class="mt-2 text-sm leading-relaxed text-gray-500">勾選要上傳到雲端的行程。上傳後在其他裝置登入就看得到；沒勾的行程會繼續只留在這台裝置。</p>
       </div>
 
       <div class="flex-1 overflow-y-auto px-6 space-y-2">
@@ -75,7 +76,8 @@ const pickedCount = computed(() => trips.value.filter(t => picked[t.id]).length)
 watch(isOpen, (open) => {
   if (!open) return
   Object.keys(results).forEach(k => delete results[k])
-  trips.value.forEach(t => { picked[t.id] = true })
+  // 雲端上已經有行程時（例如在別台裝置上傳過），本機行程預設不勾，避免重複上傳
+  trips.value.forEach(t => { picked[t.id] = !auth.hasCloudTrips })
 }, { immediate: true })
 
 const formatDate = (iso: string) => {

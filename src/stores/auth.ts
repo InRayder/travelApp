@@ -1,13 +1,16 @@
 import { defineStore } from 'pinia'
 import { getFirebase, isCloudConfigured } from '../services/firebase'
 import {
-    clearSyncRecords, localOnlyTrips, refreshCloudTrips, setCloudUser, syncActiveTrip, type CloudUser
+    clearSyncRecords, localOnlyTrips, setCloudUser, syncActiveTrip, watchCloudTrips, type CloudUser
 } from '../services/cloudSync'
 import { useTripListStore } from './tripList'
 import { useTripStore } from './trip'
+import { useNotificationStore } from './notification'
 
 /** 使用者看過「要不要上傳本機行程」的提示後就不再自動跳出（每個帳號記一次） */
 const MIGRATION_PROMPTED_KEY = 'easy_trip_migration_prompted_v1'
+/** 這台裝置是否已經自動打開過雲端行程（每個帳號一次） */
+const CLOUD_OPENED_KEY = 'easy_trip_cloud_opened_v1'
 
 interface AuthState {
     configured: boolean
@@ -16,6 +19,8 @@ interface AuthState {
     user: CloudUser | null
     error: string
     isMigrationOpen: boolean
+    /** 雲端上已經有我的行程（決定上傳視窗預設要不要全勾） */
+    hasCloudTrips: boolean
 }
 
 function friendlyError(e: any): string {
@@ -34,7 +39,8 @@ export const useAuthStore = defineStore('auth', {
         busy: false,
         user: null,
         error: '',
-        isMigrationOpen: false
+        isMigrationOpen: false,
+        hasCloudTrips: false
     }),
     getters: {
         isSignedIn: (s) => !!s.user
@@ -71,21 +77,31 @@ export const useAuthStore = defineStore('auth', {
                 if (wasSignedIn) this.cleanupAfterSignOut()
                 return
             }
+            const firstTimeHere = localStorage.getItem(MIGRATION_PROMPTED_KEY) !== user.uid
+            const cloudNotOpenedYet = localStorage.getItem(CLOUD_OPENED_KEY) !== user.uid
+            const list = useTripListStore()
+            const store = useTripStore()
             try {
-                await refreshCloudTrips()
-                // 作用中的雲端行程可能剛被移除，清單換過後重新載入
-                const list = useTripListStore()
-                const store = useTripStore()
+                const cloudTrips = await watchCloudTrips()
+                // 這台裝置第一次登入、雲端上已經有行程（例如在另一台電腦上傳過）：
+                // 直接打開最近更新的雲端行程，不要停在這台裝置的範例或本機行程
+                if (cloudNotOpenedYet && cloudTrips.length > 0 && !list.activeTrip?.cloud) {
+                    const latest = [...cloudTrips].sort((a, b) => (b.updatedAt || '').localeCompare(a.updatedAt || ''))[0]
+                    list.setActiveTrip(latest.id)
+                    useNotificationStore().add(`已開啟雲端行程「${latest.title}」，其他行程在「我的行程」切換`, 'success')
+                }
+                // 作用中的雲端行程可能剛被移除，或剛切換過，清單換過後重新載入
+                if (cloudTrips.length > 0) localStorage.setItem(CLOUD_OPENED_KEY, user.uid)
                 if (store.id !== list.activeTripId) store.loadData(list.activeTripId)
                 await syncActiveTrip()
+                this.hasCloudTrips = cloudTrips.length > 0
             } catch (e) {
                 console.error('讀取雲端行程失敗', e)
             }
-            const promptedFor = localStorage.getItem(MIGRATION_PROMPTED_KEY)
-            if (promptedFor !== user.uid && localOnlyTrips().length > 0) {
+            if (firstTimeHere && localOnlyTrips().length > 0) {
                 this.isMigrationOpen = true
-                localStorage.setItem(MIGRATION_PROMPTED_KEY, user.uid)
             }
+            localStorage.setItem(MIGRATION_PROMPTED_KEY, user.uid)
         },
         async signInWithGoogle() {
             if (!this.configured || this.busy) return

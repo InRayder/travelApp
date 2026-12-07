@@ -84,7 +84,13 @@ const isOnline = () => typeof navigator === 'undefined' || navigator.onLine !== 
 
 export function setCloudUser(user: CloudUser | null) {
     currentUser = user
-    if (!user) stopTripSync()
+    if (!user) {
+        stopTripSync()
+        stopWatchingCloudTrips()
+        cloudListState.loaded = false
+        cloudListState.count = 0
+        cloudListState.error = ''
+    }
 }
 
 /** 切換到某個行程時呼叫：雲端行程就開始同步，本機行程就停止 */
@@ -296,27 +302,94 @@ async function commitOps(db: Firestore, ops: Array<{ path: string; data?: Docume
 // 行程清單、上傳、刪除
 // ------------------------------------------------------------------
 
-/** 讀取雲端上「我參加的行程」，併進行程清單 */
-export async function refreshCloudTrips(): Promise<void> {
-    if (!currentUser) return
+/** 雲端行程清單的讀取狀態（給「設定 → 帳號」顯示） */
+export const cloudListState = reactive({
+    loaded: false,
+    count: 0,
+    error: '' as string
+})
+
+let listUnsub: (() => void) | null = null
+
+function toMeta(id: string, data: DocumentData, uid: string): TripMeta {
+    const role = data.members?.[uid]?.role || (data.ownerId === uid ? 'owner' : 'viewer')
+    return {
+        id,
+        title: data.title || '未命名行程',
+        ownerId: data.ownerId,
+        collaborators: (data.memberIds || []).filter((u: string) => u !== data.ownerId),
+        createdAt: data.createdAt || data.updatedAt || new Date().toISOString(),
+        updatedAt: data.updatedAt || new Date().toISOString(),
+        cloud: true,
+        role
+    }
+}
+
+function describeListError(e: any): string {
+    const code = String(e?.code || '')
+    if (code.includes('permission-denied')) return '雲端拒絕讀取行程清單：請確認 Firestore 規則已發布（內容同 repo 的 firestore.rules）'
+    if (code.includes('failed-precondition')) return '雲端需要建立索引才能讀取行程清單：' + (e?.message || '')
+    if (code.includes('unavailable')) return '目前連不上雲端，先顯示這台裝置上的資料'
+    return '讀取雲端行程失敗：' + (e?.message || String(e))
+}
+
+/** 讀取一次雲端上「我參加的行程」，併進行程清單 */
+export async function refreshCloudTrips(): Promise<TripMeta[]> {
+    if (!currentUser) return []
+    const uid = currentUser.uid
     const { db } = await getFirebase()
     const { collection, query, where, getDocs } = await import('firebase/firestore')
-    const snap = await getDocs(query(collection(db, 'trips'), where('memberIds', 'array-contains', currentUser.uid)))
-    const list: TripMeta[] = snap.docs.map(d => {
-        const data = d.data()
-        const role = data.members?.[currentUser!.uid]?.role || (data.ownerId === currentUser!.uid ? 'owner' : 'viewer')
-        return {
-            id: d.id,
-            title: data.title || '未命名行程',
-            ownerId: data.ownerId,
-            collaborators: (data.memberIds || []).filter((u: string) => u !== data.ownerId),
-            createdAt: data.createdAt || data.updatedAt || new Date().toISOString(),
-            updatedAt: data.updatedAt || new Date().toISOString(),
-            cloud: true,
-            role
-        }
+    try {
+        const snap = await getDocs(query(collection(db, 'trips'), where('memberIds', 'array-contains', uid)))
+        const list = snap.docs.map(d => toMeta(d.id, d.data(), uid))
+        useTripListStore().mergeCloudTrips(list)
+        cloudListState.loaded = true
+        cloudListState.count = list.length
+        cloudListState.error = ''
+        return list
+    } catch (e) {
+        cloudListState.error = describeListError(e)
+        throw e
+    }
+}
+
+/**
+ * 持續監聽「我參加的行程」：別台裝置新增、改名或刪除行程時，清單即時更新。
+ * 回傳第一次讀到的清單（讀取失敗時丟出錯誤）。
+ */
+export async function watchCloudTrips(): Promise<TripMeta[]> {
+    stopWatchingCloudTrips()
+    if (!currentUser) return []
+    const uid = currentUser.uid
+    const { db } = await getFirebase()
+    const { collection, query, where, onSnapshot } = await import('firebase/firestore')
+    return new Promise<TripMeta[]>((resolve, reject) => {
+        let first = true
+        listUnsub = onSnapshot(query(collection(db, 'trips'), where('memberIds', 'array-contains', uid)), snap => {
+            if (currentUser?.uid !== uid) return
+            const list = snap.docs.map(d => toMeta(d.id, d.data(), uid))
+            // 離線時第一次可能只拿到快取：快取是空的就先不要把清單上的雲端行程清掉
+            if (!(snap.metadata?.fromCache && list.length === 0 && !first)) {
+                const removed = useTripListStore().mergeCloudTrips(list)
+                const store = useTripStore()
+                const active = useTripListStore().activeTripId
+                if (removed.length && store.id !== active) store.loadData(active)
+            }
+            cloudListState.loaded = true
+            cloudListState.count = list.length
+            cloudListState.error = ''
+            if (first) { first = false; resolve(list) }
+        }, e => {
+            console.error('讀取雲端行程清單失敗', e)
+            cloudListState.error = describeListError(e)
+            if (first) { first = false; reject(e) }
+        })
     })
-    useTripListStore().mergeCloudTrips(list)
+}
+
+export function stopWatchingCloudTrips() {
+    if (listUnsub) listUnsub()
+    listUnsub = null
 }
 
 /** 這台裝置上還沒上傳的本機行程 */

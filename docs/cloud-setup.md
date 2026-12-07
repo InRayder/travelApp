@@ -44,7 +44,14 @@ Easy Trip 用 Firebase（Authentication＋Firestore）做 Google 登入與跨裝
 - **離線**：Firestore 離線快取，沒網路也能看、能改，連上後自動上傳。
 - **衝突**：以文件為單位。兩人同時改「不同天」或「不同筆帳」不會互相蓋掉；同時改同一份文件時以後送出的為準。
 
-## 4. 之後的階段
+## 4. 疑難排解
+
+- **另一台裝置登入後看不到行程**：打開「設定 → 帳號 → 雲端上的行程」。
+  - 顯示「雲端拒絕讀取行程清單」：Firestore 規則沒有發布，或還是預設規則。請把 `firestore.rules` 的內容貼到 Firestore → 規則後按「發布」。
+  - 清單是空的：確認兩台裝置登入的是同一個 Google 帳號，也確認另一台已經把行程上傳（行程清單上標示「雲端」）。
+- **登入視窗跳出後馬上關閉**：Authentication → 設定 → 授權網域，要加入目前使用的網址（Vercel 的 Preview 網址每個分支不同）。
+
+## 5. 之後的階段
 
 - 邀請旅伴、角色權限（共同規劃／記帳夥伴／檢視者／自訂）：會擴充 `members` 與 `firestore.rules`。
 - LINE 登入：Vercel 函式 `/api/auth/line` 完成 LINE 授權後發 Firebase 自訂登入憑證，需要 LINE Login 頻道與 Firebase 服務帳號金鑰（只放在 Vercel 環境變數）。

@@ -67,6 +67,29 @@
         </button>
       </div>
 
+      <div class="space-y-2">
+        <div class="flex items-center justify-between">
+          <div class="text-xs font-bold text-gray-500">雲端上的行程</div>
+          <button type="button" class="text-xs font-bold text-gray-400 hover:text-gray-600 disabled:opacity-50" :disabled="refreshing" @click="refresh">
+            {{ refreshing ? '讀取中…' : '重新讀取' }}
+          </button>
+        </div>
+        <p v-if="cloudListState.error" class="text-xs leading-relaxed text-[#C2363B]">{{ cloudListState.error }}</p>
+        <p v-else-if="!cloudListState.loaded" class="text-xs text-gray-400">讀取中…</p>
+        <p v-else-if="cloudTrips.length === 0" class="text-xs text-gray-400">雲端上還沒有行程。</p>
+        <button
+          v-for="t in cloudTrips"
+          :key="t.id"
+          type="button"
+          class="w-full flex items-center gap-3 p-3 rounded-xl border text-left"
+          :class="t.id === tripList.activeTripId ? 'border-[#E6B422] bg-[#F3E7CA]/40' : 'border-gray-100 hover:bg-gray-50'"
+          @click="openTrip(t.id)"
+        >
+          <span class="min-w-0 flex-1 font-bold text-sm text-jp-dark truncate">{{ t.title }}</span>
+          <span class="text-xs text-gray-400 shrink-0">{{ t.id === tripList.activeTripId ? '目前開啟' : '開啟' }}</span>
+        </button>
+      </div>
+
       <button
         v-if="localCount > 0"
         type="button"
@@ -92,7 +115,8 @@
 import { computed, inject, ref } from 'vue'
 import { useAuthStore } from '../../stores/auth'
 import { useTripListStore } from '../../stores/tripList'
-import { syncState, uploadLocalTrip } from '../../services/cloudSync'
+import { cloudListState, syncState, uploadLocalTrip, watchCloudTrips } from '../../services/cloudSync'
+import { useTripStore } from '../../stores/trip'
 import { SETTINGS_DIALOG_KEY } from './dialog'
 
 const auth = useAuthStore()
@@ -102,6 +126,26 @@ const uploading = ref(false)
 
 const activeIsCloud = computed(() => !!tripList.activeTrip?.cloud)
 const localCount = computed(() => tripList.trips.filter(t => !t.cloud).length)
+const cloudTrips = computed(() => tripList.trips.filter(t => t.cloud))
+const tripStore = useTripStore()
+const refreshing = ref(false)
+
+const refresh = async () => {
+  refreshing.value = true
+  try {
+    await watchCloudTrips()
+  } catch {
+    // 錯誤訊息顯示在 cloudListState.error
+  } finally {
+    refreshing.value = false
+  }
+}
+
+const openTrip = (id: string) => {
+  if (id === tripList.activeTripId) return
+  tripList.setActiveTrip(id)
+  tripStore.loadData(id)
+}
 
 const status = computed(() => {
   if (!activeIsCloud.value) return { label: '只存在這台裝置', dot: 'bg-gray-400' }
