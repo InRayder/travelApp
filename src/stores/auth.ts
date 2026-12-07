@@ -12,6 +12,9 @@ const MIGRATION_PROMPTED_KEY = 'easy_trip_migration_prompted_v1'
 /** 這台裝置是否已經自動打開過雲端行程（每個帳號一次） */
 const CLOUD_OPENED_KEY = 'easy_trip_cloud_opened_v1'
 
+/** 登入後多久內刪帳號不用再確認身分（Firebase 的限制約 5 分鐘，留一點餘裕） */
+const REAUTH_WINDOW_MS = 4 * 60 * 1000
+
 interface AuthState {
     configured: boolean
     ready: boolean
@@ -139,6 +142,16 @@ export const useAuthStore = defineStore('auth', {
             const { signOut } = await import('firebase/auth')
             await signOut(auth)
         },
+        /** 刪除帳號前是否需要再選一次 Google 帳號（Firebase 規定最近幾分鐘內登入過才能刪） */
+        async needsReauthForDelete(): Promise<boolean> {
+            try {
+                const { auth } = await getFirebase()
+                const t = Date.parse(auth.currentUser?.metadata.lastSignInTime || '')
+                return !(Date.now() - t < REAUTH_WINDOW_MS)
+            } catch {
+                return true
+            }
+        },
         /**
          * 刪除帳號：先確認最近登入過（太久沒登入會要求再選一次 Google 帳號），
          * 再刪掉自己擁有的所有雲端行程，最後刪除 Firebase 帳號。這台裝置的本機行程保留。
@@ -155,7 +168,7 @@ export const useAuthStore = defineStore('auth', {
                 const { GoogleAuthProvider, reauthenticateWithPopup } = await import('firebase/auth')
                 // Firebase 規定刪帳號前要「最近登入過」，先處理好再刪資料，避免資料刪了帳號卻刪不掉
                 const signedInAt = Date.parse(fbUser.metadata.lastSignInTime || '')
-                if (!(Date.now() - signedInAt < 4 * 60 * 1000)) {
+                if (!(Date.now() - signedInAt < REAUTH_WINDOW_MS)) {
                     try {
                         const provider = new GoogleAuthProvider()
                         provider.setCustomParameters({ prompt: 'select_account' })

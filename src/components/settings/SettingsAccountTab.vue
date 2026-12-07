@@ -125,7 +125,7 @@
           data-test="delete-account"
           @click="handleDeleteAccount"
         >
-          {{ auth.busy ? '處理中…' : '刪除帳號' }}
+          {{ auth.busy ? '正在刪除帳號與雲端行程…' : '刪除帳號' }}
         </button>
         <p class="text-xs leading-relaxed text-gray-400">會刪除你建立的所有雲端行程和這個帳號，所有裝置都看不到，且無法復原。這台裝置上「只在這台裝置」的行程會保留。</p>
       </div>
@@ -209,14 +209,17 @@ const uploadActive = async () => {
   }
 }
 
-const handleDeleteAccount = () => {
+const handleDeleteAccount = async () => {
   const run = async () => {
     const ok = await auth.deleteAccount()
-    if (ok) dialog?.openAlert('帳號和雲端行程已刪除。')
+    if (ok) dialog?.openAlert('帳號和你建立的雲端行程都已刪除，已自動登出。這台裝置上「只在這台裝置」的行程還在。')
     else if (auth.error) dialog?.openAlert(auth.error)
   }
   const count = cloudTrips.value.filter(t => t.role === 'owner').length
-  const msg = `確定要刪除帳號嗎？你建立的 ${count} 個雲端行程會一起刪除，所有裝置都會消失，且無法復原。可能會請你再選一次 Google 帳號確認身分。`
+  let msg = `確定要刪除帳號嗎？你建立的 ${count} 個雲端行程會一起刪除，所有裝置都會消失，且無法復原。`
+  if (await auth.needsReauthForDelete()) {
+    msg += `\n\n為了確認是你本人，按「確定」後會開啟 Google 帳號視窗，請選擇目前登入的帳號（${auth.user?.name || ''}）。這不是重新登入，選完就會開始刪除。`
+  }
   if (dialog) dialog.open('刪除帳號', msg, () => { void run() })
 }
 

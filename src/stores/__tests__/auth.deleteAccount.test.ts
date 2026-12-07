@@ -39,6 +39,7 @@ describe('刪除帳號', () => {
         fbUser.metadata.lastSignInTime = new Date().toUTCString()
         const auth = useAuthStore()
         auth.user = { uid: 'u1', name: 'A', photoURL: '', provider: 'google.com' }
+        expect(await auth.needsReauthForDelete()).toBe(false)
         expect(await auth.deleteAccount()).toBe(true)
         expect(calls).toEqual(['deleteTrips', 'deleteUser'])
     })
@@ -47,6 +48,7 @@ describe('刪除帳號', () => {
         fbUser.metadata.lastSignInTime = new Date(Date.now() - 3600_000).toUTCString()
         const auth = useAuthStore()
         auth.user = { uid: 'u1', name: 'A', photoURL: '', provider: 'google.com' }
+        expect(await auth.needsReauthForDelete()).toBe(true)
         reauth.mockImplementationOnce(async () => { throw Object.assign(new Error('x'), { code: 'auth/popup-closed-by-user' }) })
         expect(await auth.deleteAccount()).toBe(false)
         expect(calls).toEqual([])
