@@ -61,13 +61,32 @@ Easy Trip 用 Firebase（Authentication＋Firestore）做 Google 登入與跨裝
 - **更新規則**：這一版的 `firestore.rules` 有改，請重新貼到 Firestore → 規則並按「發布」（或 `firebase deploy --only firestore:rules`），否則邀請與加入會被拒絕。
 - 規則測試：`npm run test:rules`（需要 Java，第一次會下載 Firestore 模擬器）。
 
-## 6. 刪除帳號與使用者資料
+## 6. 加到主畫面的 App 登入（同網域登入）
+
+加到主畫面的 App 不能開彈出視窗，只能整頁導向到 Google 登入。現在的瀏覽器會擋跨網域的登入資料，登入網域（`xxx.firebaseapp.com`）跟 App 網址不同時，導回來就拿不到登入結果，看起來「登入後沒反應」。
+
+解法是讓登入流程走 App 自己的網址：`vercel.json` 把 `/__/auth/*` 轉給 `api/firebase-auth.js`，再由它轉給 Firebase。要做的設定：
+
+1. **Vercel**：Project → Settings → Environment Variables 新增
+   - `VITE_FIREBASE_AUTH_SELF_HOSTS` = 正式網址的網域，例如 `travel-app-psi-taupe.vercel.app`（有多個用逗號分隔），環境勾 Production。
+   - `VITE_FIREBASE_AUTH_DOMAIN` 維持原本的 `xxx.firebaseapp.com`，不用改。
+2. **Google Cloud Console**（跟 Firebase 同一個專案）：APIs & Services → Credentials → OAuth 2.0 Client IDs → 「Web client (auto created by Google Service)」
+   - Authorized JavaScript origins 加 `https://travel-app-psi-taupe.vercel.app`
+   - Authorized redirect URIs 加 `https://travel-app-psi-taupe.vercel.app/__/auth/handler`
+   - 按 Save，生效可能要等幾分鐘。
+3. **Firebase Console**：Authentication → 設定 → 授權網域，確認有 `travel-app-psi-taupe.vercel.app`。
+4. **重新部署**：改了環境變數要重新部署才會生效（合併 PR 或在 Vercel 按 Redeploy）。
+5. 手機上打開主畫面的 App，重新整理一次拿到新版後再登入。
+
+沒列在 `VITE_FIREBASE_AUTH_SELF_HOSTS` 的網址（例如 Vercel 預覽網址）照舊用 `xxx.firebaseapp.com` 登入，在一般瀏覽器分頁用彈出視窗即可。
+
+## 7. 刪除帳號與使用者資料
 
 - App 內「設定 → 帳號 → 刪除帳號」：先退出別人分享給你的行程，再刪掉這個帳號擁有的所有雲端行程（含每天、記帳等子文件，已加入的旅伴也會看不到），最後刪除 Firebase 帳號。免費方案即可使用。這台裝置上「只在這台裝置」的行程會保留。
 - 如果是從 Firebase 後台（Authentication → 使用者）直接刪人，資料不會自動清掉。想要自動清，可以安裝官方擴充功能「Delete User Data」（需要 Blaze 方案），設定建議：
   - Enable auto discovery：Yes，搜尋欄位填 `ownerId`
   - Cloud Firestore delete mode：Recursive（子文件才會一起刪）
 
-## 7. 之後的階段
+## 8. 之後的階段
 
 - LINE 登入：Vercel 函式 `/api/auth/line` 完成 LINE 授權後發 Firebase 自訂登入憑證，需要 LINE Login 頻道與 Firebase 服務帳號金鑰（只放在 Vercel 環境變數）。
