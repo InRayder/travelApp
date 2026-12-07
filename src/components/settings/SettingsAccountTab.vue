@@ -77,17 +77,26 @@
         <p v-if="cloudListState.error" class="text-xs leading-relaxed text-[#C2363B]">{{ cloudListState.error }}</p>
         <p v-else-if="!cloudListState.loaded" class="text-xs text-gray-400">讀取中…</p>
         <p v-else-if="cloudTrips.length === 0" class="text-xs text-gray-400">雲端上還沒有行程。</p>
-        <button
+        <div
           v-for="t in cloudTrips"
           :key="t.id"
-          type="button"
-          class="w-full flex items-center gap-3 p-3 rounded-xl border text-left"
-          :class="t.id === tripList.activeTripId ? 'border-[#E6B422] bg-[#F3E7CA]/40' : 'border-gray-100 hover:bg-gray-50'"
-          @click="openTrip(t.id)"
+          class="flex items-center gap-1 rounded-xl border"
+          :class="t.id === tripList.activeTripId ? 'border-[#E6B422] bg-[#F3E7CA]/40' : 'border-gray-100'"
         >
-          <span class="min-w-0 flex-1 font-bold text-sm text-jp-dark truncate">{{ t.title }}</span>
-          <span class="text-xs text-gray-400 shrink-0">{{ t.id === tripList.activeTripId ? '目前開啟' : '開啟' }}</span>
-        </button>
+          <button type="button" class="min-w-0 flex-1 flex items-center gap-3 p-3 text-left" @click="openTrip(t.id)">
+            <span class="min-w-0 flex-1 font-bold text-sm text-jp-dark truncate">{{ t.title }}</span>
+            <span class="text-xs text-gray-400 shrink-0">{{ t.id === tripList.activeTripId ? '目前開啟' : '開啟' }}</span>
+          </button>
+          <button
+            v-if="t.role === 'owner'"
+            type="button"
+            class="w-10 h-10 mr-1 shrink-0 rounded-lg text-gray-300 hover:text-[#C2363B] flex items-center justify-center"
+            :aria-label="`從雲端刪除「${t.title}」`"
+            @click="confirmDeleteCloud(t.id, t.title)"
+          >
+            <font-awesome-icon icon="fa-solid fa-trash-can" class="text-sm" />
+          </button>
+        </div>
       </div>
 
       <button
@@ -115,7 +124,7 @@
 import { computed, inject, ref } from 'vue'
 import { useAuthStore } from '../../stores/auth'
 import { useTripListStore } from '../../stores/tripList'
-import { cloudListState, syncState, uploadLocalTrip, watchCloudTrips } from '../../services/cloudSync'
+import { cloudListState, deleteTrip, localOnlyTrips, syncState, uploadLocalTrip, watchCloudTrips } from '../../services/cloudSync'
 import { useTripStore } from '../../stores/trip'
 import { SETTINGS_DIALOG_KEY } from './dialog'
 
@@ -125,7 +134,10 @@ const dialog = inject(SETTINGS_DIALOG_KEY, null)
 const uploading = ref(false)
 
 const activeIsCloud = computed(() => !!tripList.activeTrip?.cloud)
-const localCount = computed(() => tripList.trips.filter(t => !t.cloud).length)
+const localCount = computed(() => {
+  void tripList.trips.map(t => t.updatedAt)
+  return localOnlyTrips().length
+})
 const cloudTrips = computed(() => tripList.trips.filter(t => t.cloud))
 const tripStore = useTripStore()
 const refreshing = ref(false)
@@ -138,6 +150,19 @@ const refresh = async () => {
     // 錯誤訊息顯示在 cloudListState.error
   } finally {
     refreshing.value = false
+  }
+}
+
+const confirmDeleteCloud = (id: string, title: string) => {
+  const run = async () => {
+    try {
+      await deleteTrip(id)
+    } catch (e: any) {
+      dialog?.openAlert('刪除失敗：' + (e?.message || e))
+    }
+  }
+  if (dialog) {
+    dialog.open('從雲端刪除行程', `確定要刪除「${title}」嗎？刪除後所有登入同一帳號的裝置都會一起消失，且無法復原。`, () => { void run() })
   }
 }
 

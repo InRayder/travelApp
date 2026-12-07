@@ -392,9 +392,10 @@ export function stopWatchingCloudTrips() {
     listUnsub = null
 }
 
-/** 這台裝置上還沒上傳的本機行程 */
+/** 這台裝置上還沒上傳、值得上傳的本機行程（沒改過的範例行程不算，每台裝置都有一份） */
 export function localOnlyTrips(): TripMeta[] {
-    return useTripListStore().trips.filter(t => !t.cloud)
+    const list = useTripListStore()
+    return list.trips.filter(t => !t.cloud && !list.isPristineExample(t.id))
 }
 
 /**
@@ -483,6 +484,20 @@ export async function deleteCloudTrip(tripId: string) {
     ops.push({ path: `trips/${tripId}` })
     await commitOps(db, ops)
     localStorage.removeItem(SYNCED_KEY_PREFIX + tripId)
+}
+
+/**
+ * 刪除行程：雲端行程會從雲端刪除（所有裝置都會消失），本機行程只刪這台裝置。
+ * 刪的是目前開啟的行程時，切到清單上的下一個。
+ */
+export async function deleteTrip(tripId: string) {
+    const list = useTripListStore()
+    const store = useTripStore()
+    const meta = list.trips.find(t => t.id === tripId)
+    if (!meta) return
+    if (meta.cloud) await deleteCloudTrip(tripId)
+    list.deleteTrip(tripId)
+    if (store.id !== list.activeTripId) store.loadData(list.activeTripId)
 }
 
 /** 登出時清掉同步指紋（雲端行程快取由 tripList.removeCloudTrips 清） */

@@ -81,8 +81,8 @@ export function stableStringify(value: any): string {
     return '{' + keys.map(k => JSON.stringify(k) + ':' + stableStringify(value[k])).join(',') + '}'
 }
 
-/** cyrb53：輕量的 53-bit 雜湊，只用來比對內容有沒有變，不涉及安全性 */
-function cyrb53(str: string): string {
+/** cyrb53 雜湊：輕量的 53-bit 雜湊，只用來比對內容有沒有變，不涉及安全性 */
+export function hashString(str: string): string {
     let h1 = 0xdeadbeef, h2 = 0x41c6ce57
     for (let i = 0; i < str.length; i++) {
         const ch = str.charCodeAt(i)
@@ -96,7 +96,7 @@ function cyrb53(str: string): string {
 
 /** 文件內容指紋（忽略雲端管理欄位）；文件不存在時為空字串 */
 export function hashDoc(doc: CloudDoc | undefined): string {
-    return doc ? cyrb53(stableStringify(contentOf(doc))) : ''
+    return doc ? hashString(stableStringify(contentOf(doc))) : ''
 }
 
 export function hashAll(docs: CloudDocs): Record<string, string> {

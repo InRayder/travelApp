@@ -386,3 +386,48 @@ describe('雲端行程（清單與套用）', () => {
         expect(saved('t1').title).toBe('別台改的')
     })
 })
+
+describe('範例行程與刪除', () => {
+    it('剛載入的範例行程標記為範例，內容一改就不再算範例', () => {
+        const list = useTripListStore()
+        list.loadIndex()
+        const store = useTripStore()
+        store.loadData(LEGACY_TRIP_ID)
+        expect(list.isPristineExample(LEGACY_TRIP_ID)).toBe(true)
+        store.addDay()
+        expect(list.isPristineExample(LEGACY_TRIP_ID)).toBe(false)
+    })
+
+    it('雲端行程是最後一筆也能刪，清單會補一筆本機行程', () => {
+        const list = useTripListStore()
+        list.loadIndex()
+        list.replaceWithCloudTrip(LEGACY_TRIP_ID, {
+            id: 'c1', title: 'c', ownerId: 'u', collaborators: [], createdAt: '', updatedAt: '', cloud: true, role: 'owner'
+        })
+        list.deleteTrip('c1')
+        expect(list.trips.length).toBe(1)
+        expect(list.trips[0].cloud).toBeFalsy()
+        expect(list.activeTripId).toBe(list.trips[0].id)
+    })
+
+    it('本機行程只剩一筆時不能刪', () => {
+        const list = useTripListStore()
+        list.loadIndex()
+        list.deleteTrip(LEGACY_TRIP_ID)
+        expect(list.trips.map(t => t.id)).toEqual([LEGACY_TRIP_ID])
+    })
+})
+
+describe('舊版範例行程（沒有標記）', () => {
+    it('內容跟範例一樣也視為範例', () => {
+        const list = useTripListStore()
+        list.loadIndex()
+        const store = useTripStore()
+        store.loadData(LEGACY_TRIP_ID)
+        localStorage.removeItem('easy_trip_example_v1:' + LEGACY_TRIP_ID)
+        expect(list.isPristineExample(LEGACY_TRIP_ID)).toBe(true)
+        store.title = '改名'
+        store.saveData()
+        expect(list.isPristineExample(LEGACY_TRIP_ID)).toBe(false)
+    })
+})

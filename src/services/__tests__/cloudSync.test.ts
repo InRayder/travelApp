@@ -80,7 +80,7 @@ vi.mock('../firebase', () => ({
 
 import { useTripStore } from '../../stores/trip'
 import { useTripListStore, LEGACY_TRIP_ID } from '../../stores/tripList'
-import { setCloudUser, uploadLocalTrip, syncActiveTrip, stopTripSync, refreshCloudTrips, watchCloudTrips, syncState } from '../cloudSync'
+import { setCloudUser, uploadLocalTrip, syncActiveTrip, stopTripSync, refreshCloudTrips, watchCloudTrips, syncState, deleteTrip, localOnlyTrips } from '../cloudSync'
 import { useAuthStore } from '../../stores/auth'
 
 const flush = async (ms = 0) => {
@@ -213,9 +213,29 @@ describe('cloudSync', () => {
         expect(storeB.id).toBe(id)
         expect(storeB.title).toBe(title)
         expect(storeB.days.length).toBeGreaterThan(0)
-        // 本機行程還在，詢問要不要上傳，但預設不勾
-        expect(auth.isMigrationOpen).toBe(true)
+        // B 只有沒改過的範例行程：不跳出上傳視窗，避免雲端多一份範例
+        expect(auth.isMigrationOpen).toBe(false)
         expect(auth.hasCloudTrips).toBe(true)
-        expect(listB.trips.some(t => !t.cloud)).toBe(true)
+    })
+
+    it('刪除雲端行程：主文件與所有子文件都刪掉，清單移除並切到其他行程', async () => {
+        const { id, list, store } = await setupUploaded()
+        expect(childrenOf(`trips/${id}/days`).length).toBeGreaterThan(0)
+        await deleteTrip(id)
+        expect([...db.keys()].filter(k => k.startsWith(`trips/${id}`))).toEqual([])
+        expect(list.trips.some(t => t.id === id)).toBe(false)
+        expect(list.trips.length).toBe(1)
+        expect(store.id).toBe(list.activeTripId)
+    })
+
+    it('沒改過的範例行程不列入要上傳的本機行程', async () => {
+        const list = useTripListStore()
+        list.loadIndex()
+        const store = useTripStore()
+        store.loadData(list.activeTripId)
+        expect(localOnlyTrips()).toEqual([])
+        store.title = '我改過了'
+        store.saveData()
+        expect(localOnlyTrips().map(t => t.id)).toEqual([list.activeTripId])
     })
 })

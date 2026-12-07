@@ -1,5 +1,21 @@
 import { defineStore } from 'pinia'
 import type { TripMeta } from './types'
+import { hashString } from './tripCore/cloudDocs'
+import { EXAMPLE_TRIP } from '../data/exampleTrip'
+
+const eventFingerprint = (days: any[] | undefined) =>
+    JSON.stringify((days || []).map(d => (d.events || []).map((e: any) => [e.title, e.time, e.cost])))
+
+function looksLikeUntouchedExample(raw: string): boolean {
+    try {
+        const data = JSON.parse(raw)
+        return data.title === EXAMPLE_TRIP.title
+            && eventFingerprint(data.days) === eventFingerprint(EXAMPLE_TRIP.days)
+            && (data.expenses || []).length === (EXAMPLE_TRIP.expenses || []).length
+    } catch {
+        return false
+    }
+}
 
 export type { TripMeta } from './types'
 
@@ -22,6 +38,7 @@ export const LEGACY_TRIP_ID = 'local-default'
 
 const TRIP_DATA_KEY_PREFIX = 'easy_trip_data_v7'
 const INDEX_STORAGE_KEY = 'easy_trip_index_v1'
+const EXAMPLE_MARK_PREFIX = 'easy_trip_example_v1:'
 
 /** 取得某個行程資料應該存放的 localStorage key */
 export function getTripStorageKey(tripId: string): string {
@@ -132,15 +149,33 @@ export const useTripListStore = defineStore('tripList', {
         },
         /** 刪除一筆行程（含其 localStorage 資料）。若刪除的是當前作用中的行程，會切到清單中的第一筆 */
         deleteTrip(id: string) {
-            if (this.trips.length <= 1) return // 至少保留一筆行程，避免變成無行程可用的狀態
+            const meta = this.trips.find(t => t.id === id)
+            // 本機行程至少保留一筆；雲端行程（已從雲端刪除）可以刪到清單空掉，會自動補一筆空白本機行程
+            if (!meta || (this.trips.length <= 1 && !meta.cloud)) return
 
             this.trips = this.trips.filter(t => t.id !== id)
             localStorage.removeItem(getTripStorageKey(id))
+            localStorage.removeItem(EXAMPLE_MARK_PREFIX + id)
 
             if (this.activeTripId === id) {
                 this.activeTripId = this.trips[0]?.id || LEGACY_TRIP_ID
             }
+            this.ensureActive()
             this.saveIndex()
+        },
+        /** 記下「這份行程是剛載入、還沒改過的範例」：之後內容一變就不再算範例 */
+        markExample(id: string) {
+            const raw = localStorage.getItem(getTripStorageKey(id))
+            if (raw) localStorage.setItem(EXAMPLE_MARK_PREFIX + id, hashString(raw))
+        },
+        /** 沒改過的範例行程（每台裝置都有一份，不需要上傳） */
+        isPristineExample(id: string): boolean {
+            const mark = localStorage.getItem(EXAMPLE_MARK_PREFIX + id)
+            const raw = localStorage.getItem(getTripStorageKey(id))
+            if (!raw) return false
+            if (mark) return hashString(raw) === mark
+            // 舊版建立的範例沒有標記：內容（標題、每天的行程點）跟範例一模一樣也算
+            return looksLikeUntouchedExample(raw)
         },
         /** 本機行程上傳到雲端後換成雲端 id（保留在清單中的位置） */
         replaceWithCloudTrip(oldId: string, meta: TripMeta) {

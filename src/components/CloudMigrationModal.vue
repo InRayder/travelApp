@@ -35,7 +35,7 @@
           </span>
           <span v-if="results[t.id]" class="text-xs font-bold" :class="results[t.id] === '完成' ? 'text-[#56723C]' : 'text-[#C2363B]'">{{ results[t.id] }}</span>
         </button>
-        <div class="rounded-xl bg-[#F3E7CA] px-4 py-3 text-xs leading-relaxed text-jp-dark">上傳前會先在這台裝置留一份備份。AI 金鑰不會上傳。</div>
+        <div class="rounded-xl bg-[#F3E7CA] px-4 py-3 text-xs leading-relaxed text-jp-dark">上傳前會先在這台裝置留一份備份。AI 金鑰不會上傳；沒改過的範例行程不會列出。</div>
       </div>
 
       <div class="p-6 pt-4 space-y-2">
@@ -58,7 +58,7 @@ import { computed, reactive, ref, toRef, watch } from 'vue'
 import { useDynamicZIndex } from '../composables/useZIndex'
 import { useAuthStore } from '../stores/auth'
 import { useTripListStore } from '../stores/tripList'
-import { uploadLocalTrip } from '../services/cloudSync'
+import { localOnlyTrips, uploadLocalTrip } from '../services/cloudSync'
 import { useNotificationStore } from '../stores/notification'
 
 const auth = useAuthStore()
@@ -67,7 +67,12 @@ const notify = useNotificationStore()
 const isOpen = toRef(auth, 'isMigrationOpen')
 const { zIndex } = useDynamicZIndex(isOpen)
 
-const trips = computed(() => tripList.trips.filter(t => !t.cloud))
+// 沒改過的範例行程不列出：每台裝置都有一份，上傳只會在雲端變出好幾份一樣的範例
+const trips = computed(() => {
+  // 範例判斷存在 localStorage（不是響應式）：讀一下各行程的更新時間，讓內容改過後重新計算
+  void tripList.trips.map(t => t.updatedAt)
+  return localOnlyTrips()
+})
 const picked = reactive<Record<string, boolean>>({})
 const results = reactive<Record<string, string>>({})
 const busy = ref(false)

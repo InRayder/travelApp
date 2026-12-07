@@ -31,6 +31,10 @@
                 class="px-1.5 py-0.5 rounded-full font-bold"
                 :class="trip.cloud ? 'bg-[#5B84B1]/15 text-[#2F5785]' : 'bg-gray-100 text-gray-500'"
               >{{ trip.cloud ? '雲端' : '只在這台裝置' }}</span>
+              <span
+                v-if="!trip.cloud && tripListStore.isPristineExample(trip.id)"
+                class="px-1.5 py-0.5 rounded-full font-bold bg-[#F3E7CA] text-[#7A5B00]"
+              >範例</span>
               <span>最後更新：{{ formatDate(trip.updatedAt) }}</span>
             </div>
           </button>
@@ -45,7 +49,7 @@
             <font-awesome-icon :icon="uploadingId === trip.id ? 'fa-solid fa-spinner' : 'fa-solid fa-cloud-arrow-up'" :spin="uploadingId === trip.id" class="text-sm" />
           </button>
           <button
-            v-if="tripListStore.trips.length > 1 && (!trip.cloud || trip.role === 'owner')"
+            v-if="canDelete(trip)"
             @click="handleDelete(trip.id)"
             class="text-gray-300 hover:text-red-500 w-8 h-8 flex items-center justify-center shrink-0"
             aria-label="刪除行程"
@@ -78,8 +82,8 @@
 
     <ConfirmModal
       :isOpen="isConfirmOpen"
-      title="刪除行程"
-      message="確定要刪除這筆行程嗎？此動作將刪除該行程的所有資料且無法復原。"
+      :title="pendingIsCloud ? '從雲端刪除行程' : '刪除行程'"
+      :message="deleteMessage"
       type="danger"
       confirm-text="刪除"
       @close="isConfirmOpen = false"
@@ -89,7 +93,7 @@
 </template>
 
 <script setup lang="ts">
-import { ref, defineProps, defineEmits, toRef } from 'vue'
+import { ref, computed, defineProps, defineEmits, toRef } from 'vue'
 import { useDynamicZIndex } from '../composables/useZIndex'
 import { useTripStore } from '../stores/trip.ts'
 import { useTripListStore } from '../stores/tripList.ts'
@@ -97,7 +101,7 @@ import InputModal from './InputModal.vue'
 import ConfirmModal from './ConfirmModal.vue'
 import { useAuthStore } from '../stores/auth'
 import { useNotificationStore } from '../stores/notification'
-import { deleteCloudTrip, uploadLocalTrip } from '../services/cloudSync'
+import { deleteTrip, uploadLocalTrip } from '../services/cloudSync'
 
 const props = defineProps({
   isOpen: {
@@ -168,23 +172,26 @@ const handleDelete = (id: string) => {
 }
 
 const confirmDelete = async () => {
-  if (!pendingDeleteId.value) return
-  const meta = tripListStore.trips.find(t => t.id === pendingDeleteId.value)
-  if (meta?.cloud) {
-    try {
-      await deleteCloudTrip(meta.id)
-    } catch (e: any) {
-      notify.add('刪除雲端行程失敗：' + (e?.message || e), 'error')
-      pendingDeleteId.value = null
-      return
-    }
-  }
-  const wasActive = pendingDeleteId.value === tripListStore.activeTripId
-  tripListStore.deleteTrip(pendingDeleteId.value)
-  if (wasActive) {
-    store.loadData(tripListStore.activeTripId)
-  }
+  const id = pendingDeleteId.value
   pendingDeleteId.value = null
+  if (!id) return
+  const wasCloud = !!tripListStore.trips.find(t => t.id === id)?.cloud
+  try {
+    await deleteTrip(id)
+    if (wasCloud) notify.add('已從雲端刪除，所有裝置都會一併移除', 'success')
+  } catch (e: any) {
+    notify.add('刪除失敗：' + (e?.message || e), 'error')
+  }
+}
+
+const pendingIsCloud = computed(() => !!tripListStore.trips.find(t => t.id === pendingDeleteId.value)?.cloud)
+const deleteMessage = computed(() => pendingIsCloud.value
+  ? '這是雲端行程，刪除後所有登入同一帳號的裝置都會一起消失，且無法復原。確定要刪除嗎？'
+  : '確定要刪除這筆行程嗎？此動作將刪除這台裝置上該行程的所有資料且無法復原。')
+
+const canDelete = (trip: { id: string; cloud?: boolean; role?: string }) => {
+  if (trip.cloud) return trip.role === 'owner'
+  return tripListStore.trips.length > 1
 }
 </script>
 

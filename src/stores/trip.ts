@@ -331,6 +331,7 @@ export const useTripStore = defineStore('trip', {
             })
 
             this.saveData()
+            useTripListStore().markExample(this.id || LEGACY_TRIP_ID)
         },
         clearData() {
             // Preserve API Key
