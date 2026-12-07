@@ -19,6 +19,7 @@ export default defineConfig({
       manifest: {
         name: 'Easy Trip',
         short_name: 'Easy Trip',
+        lang: 'zh-Hant-TW',
         description: 'Easy Trip Itinerary',
         theme_color: '#ffffff',
         share_target: {
