@@ -10,7 +10,8 @@ The system includes a robust utility for handling itinerary time changes.
    - **Transport Conflict**: 
      - "Missed Connection": Previous event ends after transport departure.
      - "Late Arrival": Transport arrives after next event starts.
-   - **Overlap**: Event time overlaps with the previous event (without transport buffer).
+   - **Overlap**: Event end time (only when set) is after the next event starts.
+   - Events without an end time are not assumed to last any particular duration; transports departing at or after the event start are treated as part of the event (travel events), not as late arrivals.
    - Conflicting events are visually highlighted with a red border.
 `
 
@@ -44,54 +45,39 @@ export const isFixedTimeEvent = (event: Event): boolean => {
  * Validates the schedule for a single day and returns IDs of conflicting events.
  */
 export const validateDaySchedule = (events: Event[]): { transportConflicts: string[], eventConflicts: string[] } => {
+    // 判斷原則：只在「確定」有衝突時標示，避免一改行程就整天都是紅框。
+    // - 沒填結束時間的行程，不假設它會持續多久（以前預設 1 小時，範例行程很多項目間隔不到 1 小時就被誤判）。
+    // - 交通段出發時間比行程開始時間早，才當成「前往這個行程」的交通；
+    //   出發時間不早於開始時間（例如「搭機返台」「前往海之中道」這種行程本身就是移動），交通是在行程中進行，不算晚到。
     const transportConflicts: Set<string> = new Set()
     const eventConflicts: Set<string> = new Set()
 
     for (let i = 0; i < events.length; i++) {
         const current = events[i]
         const next = events[i + 1]
+        const prev = events[i - 1]
 
-        // 1. Check Transport Conflicts (within the event itself)
         if (current.transports && current.transports.length > 0) {
-            // Usually transport represents travel TO this event.
-            // So we check if the *previous* event ends before this transport departs.
-            const prev = events[i - 1]
-            if (prev) {
-                const firstTransport = current.transports[0]
-                if (firstTransport.dep) {
-                    const prevEndTime = prev.endTime || addMinutes(prev.time, 60) // Default 1h duration if not set
-                    const depTime = firstTransport.dep
-
-                    // If previous event ends AFTER transport departs -> Missed Connection
-                    if (diffMinutes(prevEndTime, depTime) < 0) {
-                        transportConflicts.add(current.id || '')
-                        // We mark the current event's transport as conflicting. 
-                        // Optionally mark previous event as 'eventConflict'? No, keep it specific.
-                    }
-                }
+            const first = current.transports[0]
+            // 錯過接駁：上一個行程有填結束時間，而且比這段交通的出發時間晚
+            if (prev?.endTime && first.dep && diffMinutes(prev.endTime, first.dep) < 0) {
+                transportConflicts.add(current.id || '')
             }
 
-            // Check if transport arrives after event starts
-            const lastTransport = current.transports[current.transports.length - 1]
-            if (lastTransport.arr) {
-                if (diffMinutes(lastTransport.arr, current.time) < 0) {
-                    // Transport arrives AFTER event starts -> Late
-                    transportConflicts.add(current.id || '')
-                }
+            // 晚到：前往這個行程的交通（出發早於行程開始），抵達時間卻比行程開始晚
+            const inbound = current.transports.filter(t => t.dep && current.time && diffMinutes(t.dep, current.time) > 0)
+            const lastInbound = inbound[inbound.length - 1]
+            if (lastInbound?.arr && diffMinutes(lastInbound.arr, current.time) < 0) {
+                transportConflicts.add(current.id || '')
             }
         }
 
-        // 2. Check Overlap with Next Event
-        if (next) {
-            const currentEndTime = current.endTime || addMinutes(current.time, 60)
-
-            // If next event has transport, we check against transport departure (handled in next iteration's transport check)
-            // If next event has NO transport, we check against its start time directly
-            if ((!next.transports || next.transports.length === 0) && diffMinutes(currentEndTime, next.time) < 0) {
-                // Current ends AFTER next starts
-                eventConflicts.add(current.id || '')
-                eventConflicts.add(next.id || '')
-            }
+        // 和下一個行程重疊：這個行程有填結束時間，而且比下一個行程開始晚
+        // （下一個行程有交通時，改由上面的「錯過接駁」檢查）
+        if (next && current.endTime && (!next.transports || next.transports.length === 0)
+            && diffMinutes(current.endTime, next.time) < 0) {
+            eventConflicts.add(current.id || '')
+            eventConflicts.add(next.id || '')
         }
     }
 

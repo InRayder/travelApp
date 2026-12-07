@@ -164,7 +164,7 @@ const openEditExpense = (exp: Expense, idx: number) => {
 const saveExpense = (data: Expense) => {
   if (editingIndex.value !== -1) {
     // 編輯現有 - 使用封裝的 action
-    store.updateExpenseAt(editingIndex.value, data)
+    store.updateExpense(editingExpense.value?.id, editingIndex.value, data)
   } else {
     // 新增 - 使用封裝的 action
     store.addExpenseRecord(data)
@@ -175,7 +175,7 @@ const saveExpense = (data: Expense) => {
 const deleteExpense = () => {
   openConfirmModal('刪除支出', '確定要刪除此筆支出嗎？', () => {
     // 使用封裝的 action
-    store.removeExpense(editingIndex.value)
+    store.removeExpenseById(editingExpense.value?.id, editingIndex.value)
     expenseModalOpen.value = false
   })
 }

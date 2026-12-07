@@ -632,6 +632,28 @@ export const useTripStore = defineStore('trip', {
             this.expenses.push(newExpense)
             this.saveData()
         },
+        /**
+         * 用 id 找記帳來改：共用行程裡別人新增或刪除記帳時陣列順序會變，
+         * 用打開視窗當下的索引可能改到另一筆。找不到 id 時才退回索引。
+         */
+        updateExpense(id: string | undefined, index: number, data: Expense) {
+            if (!this.guardExpense()) return
+            const i = id ? this.expenses.findIndex(e => e.id === id) : -1
+            const at = i >= 0 ? i : (id ? -1 : index)
+            if (at >= 0 && at < this.expenses.length) {
+                this.expenses[at] = { ...data, id: this.expenses[at].id || data.id }
+                this.saveData()
+            }
+        },
+        removeExpenseById(id: string | undefined, index: number) {
+            if (!this.guardExpense()) return
+            const i = id ? this.expenses.findIndex(e => e.id === id) : -1
+            const at = i >= 0 ? i : (id ? -1 : index)
+            if (at >= 0 && at < this.expenses.length) {
+                this.expenses.splice(at, 1)
+                this.saveData()
+            }
+        },
         updateExpenseAt(index: number, data: Expense) {
             if (!this.guardExpense()) return
             if (index >= 0 && index < this.expenses.length) {

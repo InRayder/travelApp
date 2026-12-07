@@ -23,10 +23,17 @@ export function useTravelerLinks() {
         return map
     })
 
-    /** 我自己是哪一位旅伴（名字要還在旅伴名單裡） */
+    /**
+     * 我自己是哪一位旅伴：優先用連結的旅伴；還沒連結時，旅伴名單上有跟帳號同名的就用那位
+     * （名字要還在旅伴名單裡）
+     */
     const myTraveler = computed(() => {
         const me = members.value.find(m => m.uid === auth.user?.uid)
-        return me?.traveler && store.travelers.includes(me.traveler) ? me.traveler : ''
+        if (me?.traveler && store.travelers.includes(me.traveler)) return me.traveler
+        const name = (auth.user?.name || '').trim()
+        if (members.value.length && name && store.travelers.includes(name)
+            && !members.value.some(m => m.uid !== auth.user?.uid && m.traveler === name)) return name
+        return ''
     })
 
     return { members, byTraveler, myTraveler }

@@ -68,11 +68,26 @@ describe('validateDaySchedule', () => {
         expect(validateDaySchedule(events).eventConflicts).toEqual(['a', 'b'])
     })
 
-    it('未設定結束時間時預設持續 60 分鐘', () => {
-        const overlap = [makeEvent({ id: 'a', time: '09:00' }), makeEvent({ id: 'b', time: '09:59' })]
-        const ok = [makeEvent({ id: 'a', time: '09:00' }), makeEvent({ id: 'b', time: '10:00' })]
+    it('沒填結束時間不假設持續多久；有填才檢查重疊', () => {
+        const noEnd = [makeEvent({ id: 'a', time: '09:00' }), makeEvent({ id: 'b', time: '09:20' })]
+        const overlap = [makeEvent({ id: 'a', time: '09:00', endTime: '09:30' }), makeEvent({ id: 'b', time: '09:20' })]
+        expect(validateDaySchedule(noEnd).eventConflicts).toEqual([])
         expect(validateDaySchedule(overlap).eventConflicts).toEqual(['a', 'b'])
-        expect(validateDaySchedule(ok).eventConflicts).toEqual([])
+    })
+
+    it('行程本身就是移動（交通在行程開始後才出發）不算晚到', () => {
+        const flight = [makeEvent({ id: 'a', time: '19:00', transports: [makeTransport({ dep: '19:55', arr: '21:30' })] })]
+        const late = [makeEvent({ id: 'b', time: '10:00', transports: [makeTransport({ dep: '09:30', arr: '10:20' })] })]
+        expect(validateDaySchedule(flight).transportConflicts).toEqual([])
+        expect(validateDaySchedule(late).transportConflicts).toEqual(['b'])
+    })
+
+    it('範例行程本身沒有衝突', async () => {
+        const { EXAMPLE_TRIP } = await import('../data/exampleTrip')
+        for (const day of EXAMPLE_TRIP.days || []) {
+            const events = day.events.map((e, i) => ({ ...e, id: e.id || `e${i}` }))
+            expect(validateDaySchedule(events)).toEqual({ transportConflicts: [], eventConflicts: [] })
+        }
     })
 
     it('下一個行程有交通時，不做直接重疊檢查，改檢查交通出發時間', () => {
