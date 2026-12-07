@@ -29,6 +29,7 @@
           <SettingsAiTab v-if="activeTab === 'ai'" />
           <SettingsPassesTab v-if="activeTab === 'passes'" />
           <SettingsSystemTab v-if="activeTab === 'system'" @close="emit('close')" />
+          <SettingsMembersTab v-if="activeTab === 'members'" />
           <SettingsAccountTab v-if="activeTab === 'account'" />
         </div>
 
@@ -61,6 +62,7 @@ import SettingsTripTab from './settings/SettingsTripTab.vue'
 import SettingsPrefsTab from './settings/SettingsPrefsTab.vue'
 import SettingsAiTab from './settings/SettingsAiTab.vue'
 import SettingsAccountTab from './settings/SettingsAccountTab.vue'
+import SettingsMembersTab from './settings/SettingsMembersTab.vue'
 import SettingsPassesTab from './settings/SettingsPassesTab.vue'
 import SettingsSystemTab from './settings/SettingsSystemTab.vue'
 import { useDynamicZIndex } from '../composables/useZIndex'
@@ -92,6 +94,7 @@ const tabs = [
   { id: 'ai', name: 'AI' },
   { id: 'passes', name: '票券' },
   { id: 'system', name: '系統' },
+  { id: 'members', name: '成員' },
   { id: 'account', name: '帳號' }
 ]
 

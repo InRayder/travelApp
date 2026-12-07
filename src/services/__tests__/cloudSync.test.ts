@@ -16,7 +16,7 @@ const childrenOf = (col: string) => [...db.keys()].filter(k => k.startsWith(col 
 function fire(l: Listener) {
     if ((l as any).where) {
         const w = (l as any).where
-        const keys = childrenOf(l.path).filter(k => (db.get(k)[w.field] || []).includes(w.value))
+        const keys = childrenOf(l.path).filter(k => matches(db.get(k), w))
         l.cb({ docs: keys.map(k => ({ id: k.split('/').pop(), data: () => clone(db.get(k)) })), metadata: { fromCache: false } })
         return
     }
@@ -38,6 +38,22 @@ function fire(l: Listener) {
         ;(l as any).fired = true
         l.cb({ docChanges: () => changes })
     }
+}
+const matches = (data: any, w: any) => w.op === 'array-contains' ? (data[w.field] || []).includes(w.value) : data[w.field] === w.value
+/** 模擬 updateDoc：支援 a.b.c 欄位路徑、arrayUnion／arrayRemove／deleteField */
+function applyUpdate(base: any, data: any) {
+    const out = clone(base || {})
+    for (const [path, val] of Object.entries<any>(data)) {
+        const keys = path.split('.')
+        let o = out
+        keys.slice(0, -1).forEach(k => { o[k] = o[k] || {}; o = o[k] })
+        const last = keys[keys.length - 1]
+        if (val?.__op === 'delete') delete o[last]
+        else if (val?.__op === 'union') o[last] = [...new Set([...(o[last] || []), ...val.v])]
+        else if (val?.__op === 'remove') o[last] = (o[last] || []).filter((x: any) => !val.v.includes(x))
+        else o[last] = clone(val)
+    }
+    return out
 }
 const notifyAll = () => listeners.forEach(fire)
 const remoteWrite = (path: string, data: any) => { if (data === null) db.delete(path); else db.set(path, clone(data)); notifyAll() }
@@ -61,17 +77,32 @@ vi.mock('firebase/firestore', () => ({
         const ops: Array<[string, any]> = []
         return {
             set: (ref: any, data: any) => ops.push([ref.path, clone(data)]),
+            update: (ref: any, data: any) => ops.push([ref.path, applyUpdate(db.get(ref.path), data)]),
             delete: (ref: any) => ops.push([ref.path, null]),
             commit: async () => { ops.forEach(([p, d]) => d === null ? db.delete(p) : db.set(p, d)); notifyAll() }
         }
     },
-    query: (col: any, w: any) => ({ ...col, where: w }),
+    query: (col: any, ...ws: any[]) => ({ ...col, where: ws[0], wheres: ws }),
     where: (field: string, op: string, value: any) => ({ field, op, value }),
     getDocs: async (q: any) => {
         let keys = childrenOf(q.path)
-        if (q.where) keys = keys.filter(k => (db.get(k)[q.where.field] || []).includes(q.where.value))
+        for (const w of q.wheres || []) keys = keys.filter(k => matches(db.get(k), w))
         return { docs: keys.map(k => ({ id: k.split('/').pop(), data: () => clone(db.get(k)) })) }
-    }
+    },
+    getDoc: async (ref: any) => {
+        const data = db.get(ref.path)
+        return { id: ref.id, exists: () => data !== undefined, data: () => clone(data) }
+    },
+    setDoc: async (ref: any, data: any) => { db.set(ref.path, clone(data)); notifyAll() },
+    updateDoc: async (ref: any, data: any) => {
+        if (!db.has(ref.path)) throw Object.assign(new Error('not found'), { code: 'not-found' })
+        db.set(ref.path, applyUpdate(db.get(ref.path), data)); notifyAll()
+    },
+    deleteDoc: async (ref: any) => { db.delete(ref.path); notifyAll() },
+    arrayUnion: (...v: any[]) => ({ __op: 'union', v }),
+    arrayRemove: (...v: any[]) => ({ __op: 'remove', v }),
+    deleteField: () => ({ __op: 'delete' }),
+    Timestamp: { fromMillis: (ms: number) => ({ seconds: Math.floor(ms / 1000), nanoseconds: 0 }) }
 }))
 vi.mock('../firebase', () => ({
     isCloudConfigured: true,
@@ -82,6 +113,8 @@ import { useTripStore } from '../../stores/trip'
 import { useTripListStore, LEGACY_TRIP_ID } from '../../stores/tripList'
 import { setCloudUser, uploadLocalTrip, syncActiveTrip, stopTripSync, refreshCloudTrips, watchCloudTrips, syncState, deleteTrip, localOnlyTrips, unsyncTrip, deleteAllOwnedCloudTrips } from '../cloudSync'
 import { useAuthStore } from '../../stores/auth'
+import { createInvite, joinTrip, revokeInvite, updateMemberPerms, removeMember, leaveTrip, listInvites } from '../members'
+import { syncState as membersSyncState } from '../cloudSync'
 
 const flush = async (ms = 0) => {
     for (let i = 0; i < 5; i++) await new Promise(r => setTimeout(r, 0))
@@ -286,5 +319,111 @@ describe('cloudSync', () => {
         expect(list.trips.filter(t => t.id === newId).length).toBe(1)
         expect(list.trips.filter(t => t.title === '台北').length).toBe(1)
         expect([...db.keys()].filter(k => /^trips\/[^/]+$/.test(k) && db.get(k).title === '台北').length).toBe(1)
+    })
+})
+
+const user2 = { uid: 'u2', name: '小明', photoURL: '', provider: 'google.com' }
+
+/** 換到另一個人的裝置 */
+async function switchToUser2() {
+    stopTripSync()
+    setCloudUser(null)
+    localStorage.clear()
+    setActivePinia(createPinia())
+    const list = useTripListStore()
+    list.loadIndex()
+    const store = useTripStore()
+    store.loadData(list.activeTripId)
+    setCloudUser(user2)
+    return { list, store }
+}
+
+describe('共用行程：邀請與權限', () => {
+    it('擁有者建立邀請，旅伴用連結加入後看到行程，權限照邀請設定', async () => {
+        const { id } = await setupUploaded()
+        const inv = await createInvite(id, { canEdit: false, canExpense: true, days: 7 })
+        expect(db.get(`invites/${inv.code}`).tripId).toBe(id)
+        expect((await listInvites(id)).map(i => i.code)).toEqual([inv.code])
+
+        const { list, store } = await switchToUser2()
+        await joinTrip(inv.code)
+        await flush(100)
+        const main = db.get(`trips/${id}`)
+        expect(main.memberIds).toEqual(['u1', 'u2'])
+        expect(main.members.u2).toMatchObject({ role: 'member', canEdit: false, canExpense: true, inviteCode: inv.code })
+        expect(list.activeTripId).toBe(id)
+        const meta = list.trips.find(t => t.id === id)!
+        expect(meta).toMatchObject({ cloud: true, role: 'member', canEdit: false, canExpense: true, memberCount: 2 })
+        expect(store.id).toBe(id)
+        expect(store.canEditTrip).toBe(false)
+        expect(store.canEditExpenses).toBe(true)
+        expect(membersSyncState.members.map(m => m.uid)).toEqual(['u1', 'u2'])
+    })
+
+    it('只能記帳的成員：記帳會上傳，改行程被擋下', async () => {
+        const { id } = await setupUploaded()
+        const inv = await createInvite(id, { canEdit: false, canExpense: true, days: 7 })
+        const { store } = await switchToUser2()
+        await joinTrip(inv.code)
+        await flush(100)
+        const before = JSON.stringify(db.get(`trips/${id}/days/d000`))
+        store.addExpenseRecord({ id: 'x9', title: '拉麵', amount: 1200, currency: 'JPY', category: 'food', date: '2026-09-10', payer: '我', split: ['我'] })
+        store.addDay()
+        await flush(1000)
+        expect(db.get(`trips/${id}/expenses/x9`)?.title).toBe('拉麵')
+        expect(db.get(`trips/${id}/expenses/x9`)?.createdBy).toBe('u2')
+        expect(JSON.stringify(db.get(`trips/${id}/days/d000`))).toBe(before)
+        // 直接改資料（繞過 store 的檢查）也不會送出，而且會被改回雲端版本
+        const dayCount = store.days.length
+        store.days.push({ ...store.days[0], events: [] })
+        store.saveData()
+        await flush(1000)
+        expect(store.days.length).toBe(dayCount)
+        expect(db.has(`trips/${id}/days/d00${dayCount}`)).toBe(false)
+    })
+
+    it('作廢的邀請不能加入；擁有者可改權限、移除成員；成員可以自己退出', async () => {
+        const { id } = await setupUploaded()
+        const bad = await createInvite(id, { canEdit: true, canExpense: true, days: 7 })
+        await revokeInvite(bad.code)
+        const good = await createInvite(id, { canEdit: true, canExpense: true, days: 7 })
+
+        const { list } = await switchToUser2()
+        await expect(joinTrip(bad.code)).rejects.toThrow('作廢')
+        await joinTrip(good.code)
+        await flush(100)
+        expect(list.trips.find(t => t.id === id)?.canEdit).toBe(true)
+
+        // 擁有者把權限改成只能看
+        await updateMemberPerms(id, 'u2', { canEdit: false, canExpense: false })
+        await flush(100)
+        expect(list.trips.find(t => t.id === id)).toMatchObject({ canEdit: false, canExpense: false })
+
+        await leaveTrip(id)
+        await flush(100)
+        expect(db.get(`trips/${id}`).memberIds).toEqual(['u1'])
+        expect(db.get(`trips/${id}`).members.u2).toBeUndefined()
+        expect(list.trips.some(t => t.id === id)).toBe(false)
+
+        // 再加入一次，被擁有者移除後清單也會拿掉
+        await joinTrip(good.code)
+        await flush(100)
+        expect(list.trips.some(t => t.id === id)).toBe(true)
+        await removeMember(id, 'u2')
+        await flush(100)
+        expect(list.trips.some(t => t.id === id)).toBe(false)
+    })
+
+    it('擁有者編輯行程主文件時不會蓋掉剛加入的成員', async () => {
+        const { id, store } = await setupUploaded()
+        await flush(100)
+        // 旅伴在擁有者裝置還沒收到之前加入
+        const main = db.get(`trips/${id}`)
+        db.set(`trips/${id}`, { ...main, memberIds: ['u1', 'u2'], members: { ...main.members, u2: { role: 'member', canEdit: true, canExpense: true } } })
+        store.title = '改名'
+        store.saveData()
+        await flush(1000)
+        expect(db.get(`trips/${id}`).title).toBe('改名')
+        expect(db.get(`trips/${id}`).memberIds).toEqual(['u1', 'u2'])
     })
 })

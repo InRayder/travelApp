@@ -39,6 +39,7 @@ Easy Trip 用 Firebase（Authentication＋Firestore）做 Google 登入與跨裝
 | `trips/{tripId}/guides/{id}` | 攻略 |
 | `trips/{tripId}/checklists/{id}` | 清單分類 |
 | `trips/{tripId}/passes/{id}` | 票券（圖片超過約 700 KB 不上傳） |
+| `invites/{code}` | 邀請連結：行程、權限（可編輯行程／可記帳）、期限、是否作廢 |
 
 - **只留在裝置上**：AI 金鑰與 AI 設定、Vlog 專案、會話紀錄。
 - **離線**：Firestore 離線快取，沒網路也能看、能改，連上後自動上傳。
@@ -51,14 +52,22 @@ Easy Trip 用 Firebase（Authentication＋Firestore）做 Google 登入與跨裝
   - 清單是空的：確認兩台裝置登入的是同一個 Google 帳號，也確認另一台已經把行程上傳（行程清單上標示「雲端」）。
 - **登入視窗跳出後馬上關閉**：Authentication → 設定 → 授權網域，要加入目前使用的網址（Vercel 的 Preview 網址每個分支不同）。
 
-## 5. 刪除帳號與使用者資料
+## 5. 共用行程（邀請旅伴與權限）
 
-- App 內「設定 → 帳號 → 刪除帳號」：先刪掉這個帳號擁有的所有雲端行程（含每天、記帳等子文件），再刪除 Firebase 帳號。免費方案即可使用。這台裝置上「只在這台裝置」的行程會保留。
+- 擁有者在「設定 → 成員」產生邀請連結（可設定 1／7／30 天有效），用 LINE 或其他 App 傳給旅伴。旅伴用 Google 登入後按「加入行程」。
+- 每位成員有兩個開關：**可編輯行程**（每天的行程、攻略、清單、票券、行程設定）和**可記帳**。兩個都關就是只能檢視。擁有者隨時可以改，也可以移除成員；成員可以自己退出。
+- 權限寫在 `firestore.rules`，不是只有畫面上擋：沒權限的修改不會送出，畫面會改回雲端版本並提示。
+- 連結外流時按「作廢」，已經加入的人不受影響。刪除行程時，它的邀請連結會一起刪掉。
+- **更新規則**：這一版的 `firestore.rules` 有改，請重新貼到 Firestore → 規則並按「發布」（或 `firebase deploy --only firestore:rules`），否則邀請與加入會被拒絕。
+- 規則測試：`npm run test:rules`（需要 Java，第一次會下載 Firestore 模擬器）。
+
+## 6. 刪除帳號與使用者資料
+
+- App 內「設定 → 帳號 → 刪除帳號」：先退出別人分享給你的行程，再刪掉這個帳號擁有的所有雲端行程（含每天、記帳等子文件，已加入的旅伴也會看不到），最後刪除 Firebase 帳號。免費方案即可使用。這台裝置上「只在這台裝置」的行程會保留。
 - 如果是從 Firebase 後台（Authentication → 使用者）直接刪人，資料不會自動清掉。想要自動清，可以安裝官方擴充功能「Delete User Data」（需要 Blaze 方案），設定建議：
   - Enable auto discovery：Yes，搜尋欄位填 `ownerId`
   - Cloud Firestore delete mode：Recursive（子文件才會一起刪）
 
-## 6. 之後的階段
+## 7. 之後的階段
 
-- 邀請旅伴、角色權限（共同規劃／記帳夥伴／檢視者／自訂）：會擴充 `members` 與 `firestore.rules`。
 - LINE 登入：Vercel 函式 `/api/auth/line` 完成 LINE 授權後發 Firebase 自訂登入憑證，需要 LINE Login 頻道與 Firebase 服務帳號金鑰（只放在 Vercel 環境變數）。

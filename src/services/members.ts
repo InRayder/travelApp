@@ -1,0 +1,193 @@
+/**
+ * 共用行程：邀請連結、加入、成員權限、退出。
+ *
+ * 資料：
+ * - trips/{tripId}.members[uid] = { role, canEdit, canExpense, name, photoURL, joinedAt, inviteCode? }
+ * - invites/{code} = { tripId, tripTitle, canEdit, canExpense, createdBy, createdByName, createdAt, expiresAt, revoked }
+ *
+ * 邀請碼就是 invites 的文件 id（Firestore 自動產生的 20 碼亂數），拿到連結的人登入後才能加入。
+ * 加入時自己把自己寫進 trips/{tripId}，firestore.rules 會比對邀請內容（權限、期限、是否作廢）。
+ * 全部在瀏覽器端完成，不需要 Cloud Functions（免費方案可用）。
+ */
+import type { DocumentData } from 'firebase/firestore'
+import { getFirebase } from './firebase'
+import { getCloudUser, syncActiveTrip, watchCloudTrips } from './cloudSync'
+import { useTripListStore } from '../stores/tripList'
+import { useTripStore } from '../stores/trip'
+import { INVITE_PARAM } from './inviteLink'
+
+export interface InviteInfo {
+    code: string
+    tripId: string
+    tripTitle: string
+    canEdit: boolean
+    canExpense: boolean
+    createdBy: string
+    createdByName: string
+    createdAt: string
+    expiresAt: number
+    revoked: boolean
+}
+
+const DAY_MS = 24 * 60 * 60 * 1000
+
+function requireUser() {
+    const user = getCloudUser()
+    if (!user) throw new Error('請先登入')
+    return user
+}
+
+function toInvite(code: string, d: DocumentData): InviteInfo {
+    const exp = d.expiresAt
+    return {
+        code,
+        tripId: d.tripId,
+        tripTitle: d.tripTitle || '未命名行程',
+        canEdit: d.canEdit === true,
+        canExpense: d.canExpense === true,
+        createdBy: d.createdBy,
+        createdByName: d.createdByName || '',
+        createdAt: d.createdAt || '',
+        expiresAt: typeof exp?.toMillis === 'function' ? exp.toMillis() : typeof exp?.seconds === 'number' ? exp.seconds * 1000 : Number(exp) || 0,
+        revoked: d.revoked === true
+    }
+}
+
+export function inviteLink(code: string): string {
+    const base = typeof window !== 'undefined' ? window.location.origin + window.location.pathname : ''
+    return `${base}?${INVITE_PARAM}=${encodeURIComponent(code)}`
+}
+
+export function inviteState(inv: InviteInfo, now = Date.now()): 'ok' | 'revoked' | 'expired' {
+    if (inv.revoked) return 'revoked'
+    if (inv.expiresAt <= now) return 'expired'
+    return 'ok'
+}
+
+/** 擁有者建立邀請連結 */
+export async function createInvite(tripId: string, opts: { canEdit: boolean; canExpense: boolean; days: number }): Promise<InviteInfo> {
+    const user = requireUser()
+    const meta = useTripListStore().trips.find(t => t.id === tripId)
+    if (!meta?.cloud || meta.role !== 'owner') throw new Error('只有行程擁有者可以邀請旅伴')
+    const { db } = await getFirebase()
+    const { doc, collection, setDoc, Timestamp } = await import('firebase/firestore')
+    const ref = doc(collection(db, 'invites'))
+    const data = {
+        tripId,
+        tripTitle: meta.title,
+        canEdit: opts.canEdit,
+        canExpense: opts.canExpense,
+        createdBy: user.uid,
+        createdByName: user.name,
+        createdAt: new Date().toISOString(),
+        expiresAt: Timestamp.fromMillis(Date.now() + opts.days * DAY_MS),
+        revoked: false
+    }
+    await setDoc(ref, data)
+    return toInvite(ref.id, data)
+}
+
+/** 這個行程我建立過的邀請（新的在前） */
+export async function listInvites(tripId: string): Promise<InviteInfo[]> {
+    const user = requireUser()
+    const { db } = await getFirebase()
+    const { collection, query, where, getDocs } = await import('firebase/firestore')
+    const snap = await getDocs(query(collection(db, 'invites'), where('createdBy', '==', user.uid), where('tripId', '==', tripId)))
+    return snap.docs.map(d => toInvite(d.id, d.data())).sort((a, b) => b.createdAt.localeCompare(a.createdAt))
+}
+
+export async function revokeInvite(code: string) {
+    requireUser()
+    const { db } = await getFirebase()
+    const { doc, updateDoc } = await import('firebase/firestore')
+    await updateDoc(doc(db, 'invites', code), { revoked: true })
+}
+
+/** 讀邀請內容（加入前顯示行程名稱與權限） */
+export async function fetchInvite(code: string): Promise<InviteInfo | null> {
+    requireUser()
+    const { db } = await getFirebase()
+    const { doc, getDoc } = await import('firebase/firestore')
+    const snap = await getDoc(doc(db, 'invites', code))
+    return snap.exists() ? toInvite(code, snap.data() as DocumentData) : null
+}
+
+/** 用邀請加入行程；已經是成員就直接打開。回傳行程 id */
+export async function joinTrip(code: string): Promise<string> {
+    const user = requireUser()
+    const inv = await fetchInvite(code)
+    if (!inv) throw new Error('找不到這個邀請，可能已被刪除')
+    const list = useTripListStore()
+    const existing = list.trips.find(t => t.id === inv.tripId && t.cloud)
+    if (!existing) {
+        const state = inviteState(inv)
+        if (state === 'revoked') throw new Error('這個邀請連結已經作廢，請向行程擁有者索取新的連結')
+        if (state === 'expired') throw new Error('這個邀請連結已經過期，請向行程擁有者索取新的連結')
+        const { db } = await getFirebase()
+        const { doc, updateDoc, arrayUnion } = await import('firebase/firestore')
+        await updateDoc(doc(db, 'trips', inv.tripId), {
+            memberIds: arrayUnion(user.uid),
+            [`members.${user.uid}`]: {
+                role: 'member',
+                canEdit: inv.canEdit,
+                canExpense: inv.canExpense,
+                name: user.name,
+                photoURL: user.photoURL,
+                joinedAt: new Date().toISOString(),
+                inviteCode: code
+            }
+        })
+        await watchCloudTrips()
+    }
+    list.setActiveTrip(inv.tripId)
+    const store = useTripStore()
+    if (store.id !== inv.tripId) store.loadData(inv.tripId)
+    await syncActiveTrip()
+    return inv.tripId
+}
+
+/** 擁有者修改成員權限 */
+export async function updateMemberPerms(tripId: string, uid: string, perms: { canEdit: boolean; canExpense: boolean }) {
+    requireUser()
+    const { db } = await getFirebase()
+    const { doc, updateDoc } = await import('firebase/firestore')
+    await updateDoc(doc(db, 'trips', tripId), {
+        [`members.${uid}.canEdit`]: perms.canEdit,
+        [`members.${uid}.canExpense`]: perms.canExpense
+    })
+}
+
+/** 擁有者移除成員 */
+export async function removeMember(tripId: string, uid: string) {
+    requireUser()
+    const { db } = await getFirebase()
+    const { doc, updateDoc, arrayRemove, deleteField } = await import('firebase/firestore')
+    await updateDoc(doc(db, 'trips', tripId), {
+        memberIds: arrayRemove(uid),
+        [`members.${uid}`]: deleteField()
+    })
+}
+
+/** 成員自己退出行程（擁有者不能退出，只能刪除行程） */
+export async function leaveTrip(tripId: string) {
+    const user = requireUser()
+    const list = useTripListStore()
+    const meta = list.trips.find(t => t.id === tripId)
+    if (meta?.role === 'owner') throw new Error('擁有者不能退出自己的行程')
+    await removeMember(tripId, user.uid)
+    const store = useTripStore()
+    list.deleteTrip(tripId)
+    if (store.id !== list.activeTripId) store.loadData(list.activeTripId)
+    await syncActiveTrip()
+}
+
+/** 刪除帳號前：退出所有「別人的」行程 */
+export async function leaveAllSharedTrips(): Promise<number> {
+    const user = requireUser()
+    const { db } = await getFirebase()
+    const { collection, query, where, getDocs } = await import('firebase/firestore')
+    const snap = await getDocs(query(collection(db, 'trips'), where('memberIds', 'array-contains', user.uid)))
+    const shared = snap.docs.filter(d => d.data().ownerId !== user.uid).map(d => d.id)
+    for (const id of shared) await removeMember(id, user.uid)
+    return shared.length
+}

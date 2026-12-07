@@ -22,6 +22,7 @@ import {
 import { normalizeSavedTrip } from '../stores/tripCore/migrations'
 import { stripAiSettings } from '../stores/tripCore/deviceAi'
 import type { TripMeta } from '../stores/types'
+import { useNotificationStore } from '../stores/notification'
 
 export type SyncStatus = 'idle' | 'loading' | 'syncing' | 'synced' | 'offline' | 'error'
 
@@ -31,8 +32,43 @@ export const syncState = reactive({
     lastSyncedAt: null as string | null,
     error: '' as string,
     /** 雲端行程已被刪除或自己已被移出時為 true */
-    lost: false
+    lost: false,
+    /** 作用中雲端行程的成員（給「設定 → 成員」顯示） */
+    members: [] as MemberInfo[],
+    ownerId: '' as string
 })
+
+export interface MemberInfo {
+    uid: string
+    name: string
+    photoURL: string
+    role: 'owner' | 'member'
+    canEdit: boolean
+    canExpense: boolean
+    joinedAt: string
+}
+
+export function membersOf(data: DocumentData | undefined): MemberInfo[] {
+    if (!data) return []
+    const ids: string[] = data.memberIds || []
+    return ids.map(uid => {
+        const m = data.members?.[uid] || {}
+        const isOwner = data.ownerId === uid
+        return {
+            uid,
+            name: m.name || '旅伴',
+            photoURL: m.photoURL || '',
+            role: isOwner ? 'owner' : 'member',
+            canEdit: isOwner || m.canEdit === true,
+            canExpense: isOwner || m.canExpense === true,
+            joinedAt: m.joinedAt || ''
+        } as MemberInfo
+    }).sort((a, b) => (a.role === 'owner' ? -1 : b.role === 'owner' ? 1 : a.joinedAt.localeCompare(b.joinedAt)))
+}
+
+export function getCloudUser(): CloudUser | null {
+    return currentUser
+}
 
 export interface CloudUser {
     uid: string
@@ -114,6 +150,8 @@ export function stopTripSync() {
     session = null
     syncState.status = 'idle'
     syncState.tripId = null
+    syncState.members = []
+    syncState.ownerId = ''
 }
 
 async function startTripSync(tripId: string) {
@@ -155,6 +193,9 @@ async function startTripSync(tripId: string) {
         if (session !== s) return
         if (snap.exists()) s.remote[TRIP_DOC] = snap.data() as DocumentData
         else delete s.remote[TRIP_DOC]
+        syncState.members = membersOf(s.remote[TRIP_DOC])
+        syncState.ownerId = s.remote[TRIP_DOC]?.ownerId || ''
+        updateActivePerms(s.tripId, s.remote[TRIP_DOC])
         if (!snap.exists() && !snap.metadata.fromCache) {
             syncState.lost = true
             syncState.status = 'error'
@@ -177,6 +218,18 @@ async function startTripSync(tripId: string) {
             scheduleApply()
         }, onError))
     }
+}
+
+/** 主文件一變（例如擁有者改了我的權限），清單上的權限也跟著更新 */
+function updateActivePerms(tripId: string, data: DocumentData | undefined) {
+    if (!data || !currentUser) return
+    const meta = useTripListStore().trips.find(t => t.id === tripId)
+    if (!meta) return
+    const p = permsOf(data, currentUser.uid)
+    meta.role = p.role
+    meta.canEdit = p.canEdit
+    meta.canExpense = p.canExpense
+    meta.memberCount = (data.memberIds || []).length || 1
 }
 
 function updateStatusFromMetadata(hasPendingWrites: boolean, fromCache: boolean) {
@@ -250,8 +303,20 @@ async function pushNow() {
     const store = useTripStore()
     if (store.id !== s.tripId) return
 
-    const local = localDocs()
-    const { set, del } = diffDocs(s.synced, local)
+    let local = localDocs()
+    let { set, del } = diffDocs(s.synced, local)
+    // 沒有權限的部分不送出，並把本機改回雲端版本（例如只能記帳的成員改到行程）
+    const perms = permsOf(s.remote[TRIP_DOC], currentUser.uid)
+    const allowed = (rel: string) => rel.startsWith('expenses/') ? perms.canExpense : perms.canEdit
+    const forbidden = [...set, ...del].filter(rel => !allowed(rel))
+    if (forbidden.length) {
+        revertToRemote(s, local, forbidden)
+        notifyNoPermission(perms)
+        local = localDocs()
+        ;({ set, del } = diffDocs(s.synced, local))
+        set = set.filter(allowed)
+        del = del.filter(allowed)
+    }
     if (!set.length && !del.length) {
         updateStatusFromMetadata(false, false)
         return
@@ -259,8 +324,14 @@ async function pushNow() {
 
     const { db } = await getFirebase()
     const now = new Date().toISOString()
-    const ops: Array<{ path: string; data?: DocumentData }> = []
+    const ops: Op[] = []
     for (const rel of set) {
+        if (rel === TRIP_DOC && s.remote[TRIP_DOC]) {
+            // 主文件只更新內容欄位，成員名單交給成員管理（避免蓋掉別人剛加入或改過的權限）
+            ops.push({ path: fullPath(s.tripId, rel), data: { ...local[rel], updatedAt: now, updatedBy: currentUser.uid }, update: true })
+            s.synced[rel] = hashDoc(local[rel])
+            continue
+        }
         const prevMeta = metaOf(s.remote[rel])
         const data: DocumentData = { ...local[rel], ...prevMeta, updatedAt: now, updatedBy: currentUser.uid }
         if (rel.startsWith('expenses/') && !prevMeta.createdBy) data.createdBy = currentUser.uid
@@ -285,12 +356,34 @@ async function pushNow() {
     }
 }
 
-async function commitOps(db: Firestore, ops: Array<{ path: string; data?: DocumentData }>) {
+type Op = { path: string; data?: DocumentData; update?: boolean }
+
+/** 把指定的文件改回雲端版本（其餘保留本機） */
+function revertToRemote(s: NonNullable<typeof session>, local: CloudDocs, rels: string[]) {
+    const docs: CloudDocs = { ...local }
+    for (const rel of rels) {
+        if (s.remote[rel]) docs[rel] = s.remote[rel]
+        else delete docs[rel]
+    }
+    const merged = mergeTrip(docs)
+    if (merged) useTripStore().applySnapshot(merged)
+}
+
+let lastPermNotice = 0
+function notifyNoPermission(perms: { canEdit: boolean; canExpense: boolean }) {
+    if (Date.now() - lastPermNotice < 3000) return
+    lastPermNotice = Date.now()
+    const msg = perms.canExpense ? '你在這個行程只能記帳，行程內容的修改已還原' : '你在這個行程沒有修改權限，修改已還原'
+    useNotificationStore().add(msg, 'warning')
+}
+
+async function commitOps(db: Firestore, ops: Op[]) {
     const { doc, writeBatch } = await import('firebase/firestore')
     for (let i = 0; i < ops.length; i += BATCH_LIMIT) {
         const batch = writeBatch(db)
         for (const op of ops.slice(i, i + BATCH_LIMIT)) {
-            if (op.data) batch.set(doc(db, op.path), op.data)
+            if (op.data && op.update) batch.update(doc(db, op.path), op.data)
+            else if (op.data) batch.set(doc(db, op.path), op.data)
             else batch.delete(doc(db, op.path))
         }
         // 離線時這個 Promise 會等到連上網路才完成，但寫入已經進了本機佇列，畫面不用等
@@ -311,8 +404,14 @@ export const cloudListState = reactive({
 
 let listUnsub: (() => void) | null = null
 
+export function permsOf(data: DocumentData | undefined, uid: string): { role: 'owner' | 'member'; canEdit: boolean; canExpense: boolean } {
+    if (!data || data.ownerId === uid) return { role: 'owner', canEdit: true, canExpense: true }
+    const m = data.members?.[uid] || {}
+    return { role: 'member', canEdit: m.canEdit === true, canExpense: m.canExpense === true }
+}
+
 function toMeta(id: string, data: DocumentData, uid: string): TripMeta {
-    const role = data.members?.[uid]?.role || (data.ownerId === uid ? 'owner' : 'viewer')
+    const { role, canEdit, canExpense } = permsOf(data, uid)
     return {
         id,
         title: data.title || '未命名行程',
@@ -321,7 +420,10 @@ function toMeta(id: string, data: DocumentData, uid: string): TripMeta {
         createdAt: data.createdAt || data.updatedAt || new Date().toISOString(),
         updatedAt: data.updatedAt || new Date().toISOString(),
         cloud: true,
-        role
+        role,
+        canEdit,
+        canExpense,
+        memberCount: (data.memberIds || []).length || 1
     }
 }
 
@@ -444,7 +546,7 @@ export async function uploadLocalTrip(localId: string): Promise<string> {
     async function uploadAs(newId: string): Promise<string> {
         const now = new Date().toISOString()
         const docs = splitTrip(snapshot)
-        const ops: Array<{ path: string; data?: DocumentData }> = []
+        const ops: Op[] = []
         // 主文件先寫（規則要先有成員名單，子文件才能寫）
         ops.push({
             path: fullPath(newId, TRIP_DOC),
@@ -496,6 +598,16 @@ export async function deleteCloudTrip(tripId: string) {
     ops.push({ path: `trips/${tripId}` })
     await commitOps(db, ops)
     localStorage.removeItem(SYNCED_KEY_PREFIX + tripId)
+    // 這個行程的邀請連結一起刪掉（刪不掉也不影響行程刪除）
+    if (currentUser) {
+        try {
+            const { query, where } = await import('firebase/firestore')
+            const inv = await getDocs(query(collection(db, 'invites'), where('createdBy', '==', currentUser.uid), where('tripId', '==', tripId)))
+            if (inv.docs.length) await commitOps(db, inv.docs.map(d => ({ path: `invites/${d.id}` })))
+        } catch (e) {
+            console.warn('刪除邀請連結失敗', e)
+        }
+    }
 }
 
 /**

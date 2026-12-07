@@ -1,0 +1,113 @@
+import { describe, it, expect, beforeEach, vi } from 'vitest'
+import { mount, flushPromises } from '@vue/test-utils'
+import { setActivePinia, createPinia } from 'pinia'
+
+const { syncState, fetchInvite, joinTrip, createInvite } = vi.hoisted(() => ({
+    syncState: { tripId: 't1', members: [] as any[] },
+    fetchInvite: vi.fn(),
+    joinTrip: vi.fn(async (_c: string) => 't1'),
+    createInvite: vi.fn(async (_t: string, _o: any) => ({ code: 'abc123', tripId: 't1', tripTitle: '京都', canEdit: false, canExpense: true, createdBy: 'u1', createdByName: 'A', createdAt: '2026-12-08', expiresAt: Date.now() + 86400000, revoked: false }))
+}))
+
+vi.mock('../../services/cloudSync', async () => { const { reactive } = await import('vue'); return { syncState: reactive(syncState), uploadLocalTrip: vi.fn() } })
+vi.mock('../../services/members', async () => {
+    const real = await vi.importActual<any>('../../services/members')
+    return {
+        ...real,
+        fetchInvite: (c: string) => fetchInvite(c),
+        joinTrip: (c: string) => joinTrip(c),
+        createInvite: (t: string, o: any) => createInvite(t, o),
+        listInvites: vi.fn(async () => []),
+        updateMemberPerms: vi.fn(), removeMember: vi.fn(), revokeInvite: vi.fn(), leaveTrip: vi.fn()
+    }
+})
+
+import SettingsMembersTab from '../settings/SettingsMembersTab.vue'
+import JoinTripModal from '../JoinTripModal.vue'
+import { SETTINGS_DIALOG_KEY } from '../settings/dialog'
+import { useConfirmModal } from '../../composables/useConfirmModal'
+import { useAuthStore } from '../../stores/auth'
+import { useTripListStore } from '../../stores/tripList'
+import { pendingInvite } from '../../services/inviteLink'
+import { syncState as liveSync } from '../../services/cloudSync'
+
+const me = { uid: 'u1', name: 'A', photoURL: '', provider: 'google.com' }
+
+beforeEach(() => {
+    localStorage.clear()
+    setActivePinia(createPinia())
+    vi.clearAllMocks()
+    const list = useTripListStore()
+    list.trips = [{ id: 't1', title: '京都', ownerId: 'u1', collaborators: [], createdAt: '', updatedAt: '', cloud: true, role: 'owner', canEdit: true, canExpense: true, memberCount: 2 }]
+    list.activeTripId = 't1'
+    liveSync.members = [
+        { uid: 'u1', name: 'A', photoURL: '', role: 'owner', canEdit: true, canExpense: true, joinedAt: '' },
+        { uid: 'u2', name: '小明', photoURL: '', role: 'member', canEdit: false, canExpense: true, joinedAt: '1' }
+    ]
+})
+
+const stubs = { 'font-awesome-icon': true }
+
+describe('成員分頁', () => {
+    it('擁有者看到成員權限，可以產生只能記帳的邀請連結', async () => {
+        const auth = useAuthStore()
+        auth.configured = true
+        auth.user = me
+        Object.defineProperty(navigator, 'clipboard', { value: { writeText: vi.fn(async () => {}) }, configurable: true })
+        const wrapper = mount(SettingsMembersTab, { global: { stubs, provide: { [SETTINGS_DIALOG_KEY as symbol]: useConfirmModal() } } })
+        await flushPromises()
+        const rows = wrapper.findAll('[data-test="member-row"]')
+        expect(rows).toHaveLength(2)
+        expect(rows[0].text()).toContain('擁有者')
+        expect(rows[1].text()).toContain('只能記帳')
+        await wrapper.find('[data-test="invite-can-edit"]').setValue(false)
+        await wrapper.find('[data-test="create-invite"]').trigger('click')
+        await flushPromises()
+        expect(createInvite).toHaveBeenCalledWith('t1', { canEdit: false, canExpense: true, days: 7 })
+        expect(wrapper.text()).toContain('已產生的連結')
+    })
+
+    it('成員看到自己的權限與退出按鈕，看不到邀請區', async () => {
+        const auth = useAuthStore()
+        auth.configured = true
+        auth.user = { ...me, uid: 'u2' }
+        const list = useTripListStore()
+        Object.assign(list.trips[0], { role: 'member', canEdit: false, canExpense: true })
+        const wrapper = mount(SettingsMembersTab, { global: { stubs, provide: { [SETTINGS_DIALOG_KEY as symbol]: useConfirmModal() } } })
+        await flushPromises()
+        expect(wrapper.text()).toContain('只能記帳')
+        expect(wrapper.text()).toContain('退出這個行程')
+        expect(wrapper.find('[data-test="create-invite"]').exists()).toBe(false)
+    })
+})
+
+describe('加入行程視窗', () => {
+    it('登入後顯示邀請內容，按加入後清掉邀請', async () => {
+        const auth = useAuthStore()
+        auth.configured = true
+        auth.ready = true
+        auth.user = { ...me, uid: 'u2' }
+        fetchInvite.mockResolvedValue({ code: 'abc123', tripId: 't1', tripTitle: '京都', canEdit: false, canExpense: true, createdBy: 'u1', createdByName: 'A', createdAt: '', expiresAt: Date.now() + 86400000, revoked: false })
+        pendingInvite.code = 'abc123'
+        const wrapper = mount(JoinTripModal, { global: { stubs } })
+        await flushPromises()
+        expect(wrapper.text()).toContain('加入「京都」')
+        await wrapper.find('[data-test="join-trip"]').trigger('click')
+        await flushPromises()
+        expect(joinTrip).toHaveBeenCalledWith('abc123')
+        expect(pendingInvite.code).toBe('')
+    })
+
+    it('過期的邀請顯示原因，不能加入', async () => {
+        const auth = useAuthStore()
+        auth.configured = true
+        auth.ready = true
+        auth.user = { ...me, uid: 'u2' }
+        fetchInvite.mockResolvedValue({ code: 'old111', tripId: 't1', tripTitle: '京都', canEdit: true, canExpense: true, createdBy: 'u1', createdByName: 'A', createdAt: '', expiresAt: Date.now() - 1000, revoked: false })
+        pendingInvite.code = 'old111'
+        const wrapper = mount(JoinTripModal, { global: { stubs } })
+        await flushPromises()
+        expect(wrapper.text()).toContain('已經過期')
+        expect(wrapper.find('[data-test="join-trip"]').exists()).toBe(false)
+    })
+})

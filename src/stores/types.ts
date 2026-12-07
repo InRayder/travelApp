@@ -192,7 +192,13 @@ export interface TripMeta {
     /** 已上傳到雲端（Firestore trips/{id}）；沒有或 false 代表只存在這台裝置 */
     cloud?: boolean;
     /** 目前登入者在這個雲端行程的角色 */
-    role?: 'owner' | 'editor' | 'accountant' | 'viewer';
+    role?: 'owner' | 'member';
+    /** 可以編輯行程內容（每天的行程、攻略、清單、票券、行程設定）；擁有者一律可以 */
+    canEdit?: boolean;
+    /** 可以新增、修改、刪除記帳；擁有者一律可以 */
+    canExpense?: boolean;
+    /** 成員人數（含自己），大於 1 代表是共用行程 */
+    memberCount?: number;
 }
 
 // ============================================
