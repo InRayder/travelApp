@@ -129,12 +129,32 @@ export async function fetchInvite(code: string): Promise<InviteInfo | null> {
 }
 
 /** 用邀請加入行程；已經是成員就直接打開。回傳行程 id */
+/** 讀得到行程主文件就代表已經是成員（行程清單可能還沒載入） */
+async function alreadyMember(tripId: string): Promise<boolean> {
+    try {
+        const { db } = await getFirebase()
+        const { doc, getDoc } = await import('firebase/firestore')
+        return (await getDoc(doc(db, 'trips', tripId))).exists()
+    } catch {
+        return false
+    }
+}
+
+/** 是否已經在這個行程裡（擁有者掃自己的 QR Code、或之前加入過） */
+export async function isAlreadyIn(inv: InviteInfo): Promise<boolean> {
+    const user = getCloudUser()
+    if (!user) return false
+    if (inv.createdBy === user.uid) return true
+    if (useTripListStore().trips.some(t => t.id === inv.tripId && t.cloud)) return true
+    return alreadyMember(inv.tripId)
+}
+
 export async function joinTrip(code: string, traveler?: TravelerChoice | null): Promise<string> {
     const user = requireUser()
     const inv = await fetchInvite(code)
     if (!inv) throw new Error('找不到這個邀請，可能已被刪除')
     const list = useTripListStore()
-    const existing = list.trips.find(t => t.id === inv.tripId && t.cloud)
+    const existing = list.trips.find(t => t.id === inv.tripId && t.cloud) || await alreadyMember(inv.tripId)
     if (!existing) {
         const state = inviteState(inv)
         if (state === 'revoked') throw new Error('這個邀請連結已經作廢，請向行程擁有者索取新的連結')

@@ -91,6 +91,11 @@ vi.mock('firebase/firestore', () => ({
     },
     getDoc: async (ref: any) => {
         const data = db.get(ref.path)
+        // 跟 firestore.rules 一樣：不是成員讀不到行程主文件
+        const uid = (await import('../cloudSync')).getCloudUser()?.uid
+        if (/^trips\/[^/]+$/.test(ref.path) && data && uid && !(data.memberIds || []).includes(uid)) {
+            throw Object.assign(new Error('Missing or insufficient permissions'), { code: 'permission-denied' })
+        }
         return { id: ref.id, exists: () => data !== undefined, data: () => clone(data) }
     },
     setDoc: async (ref: any, data: any) => { db.set(ref.path, clone(data)); notifyAll() },

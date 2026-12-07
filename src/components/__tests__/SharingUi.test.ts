@@ -2,7 +2,8 @@ import { describe, it, expect, beforeEach, vi } from 'vitest'
 import { mount, flushPromises } from '@vue/test-utils'
 import { setActivePinia, createPinia } from 'pinia'
 
-const { syncState, fetchInvite, joinTrip, createInvite, setMemberTraveler } = vi.hoisted(() => ({
+const { syncState, fetchInvite, joinTrip, createInvite, setMemberTraveler, isAlreadyIn } = vi.hoisted(() => ({
+    isAlreadyIn: vi.fn(async (_i: unknown) => false),
     setMemberTraveler: vi.fn(async (..._a: unknown[]) => {}),
     syncState: { tripId: 't1', members: [] as any[] },
     fetchInvite: vi.fn(),
@@ -20,6 +21,7 @@ vi.mock('../../services/members', async () => {
         createInvite: (t: string, o: any) => createInvite(t, o),
         listInvites: vi.fn(async () => []),
         setMemberTraveler: (...a: unknown[]) => setMemberTraveler(...a),
+        isAlreadyIn: (i: unknown) => isAlreadyIn(i),
         updateMemberPerms: vi.fn(), removeMember: vi.fn(), revokeInvite: vi.fn(), leaveTrip: vi.fn()
     }
 })
@@ -158,6 +160,41 @@ describe('加入後選旅伴', () => {
 })
 
 describe('加入行程視窗', () => {
+    const validInvite = () => ({ code: 'abc123', tripId: 't1', tripTitle: '京都', canEdit: false, canExpense: true, createdBy: 'u1', createdByName: 'A', createdAt: '', expiresAt: Date.now() + 86400000, revoked: false })
+
+    it('已經在行程裡（例如自己掃自己的 QR Code）直接打開，不顯示加入畫面', async () => {
+        const auth = useAuthStore()
+        auth.configured = true
+        auth.user = me
+        pendingInvite.code = 'abc123'
+        fetchInvite.mockResolvedValue(validInvite())
+        isAlreadyIn.mockResolvedValueOnce(true)
+        joinTrip.mockClear()
+        const wrapper = mount(JoinTripModal, { global: { stubs } })
+        await flushPromises()
+        expect(joinTrip).toHaveBeenCalledWith('abc123', undefined)
+        expect(pendingInvite.code).toBe('')
+        expect(wrapper.find('[role="dialog"]').exists()).toBe(false)
+    })
+
+    it('在加入視窗按登入，登入回來後自動加入', async () => {
+        const auth = useAuthStore()
+        auth.configured = true
+        auth.ready = true
+        auth.user = null
+        pendingInvite.code = 'abc123'
+        fetchInvite.mockResolvedValue(validInvite())
+        joinTrip.mockClear()
+        const signIn = vi.spyOn(auth, 'signInWithGoogle').mockResolvedValue(undefined)
+        const wrapper = mount(JoinTripModal, { global: { stubs } })
+        await wrapper.find('button.w-full').trigger('click')
+        expect(signIn).toHaveBeenCalled()
+        auth.user = { ...me, uid: 'u9' }
+        await flushPromises()
+        expect(joinTrip).toHaveBeenCalledWith('abc123', undefined)
+        expect(pendingInvite.code).toBe('')
+    })
+
     it('登入後顯示邀請內容，按加入後清掉邀請', async () => {
         const auth = useAuthStore()
         auth.configured = true

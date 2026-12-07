@@ -6,6 +6,8 @@ import { reactive } from 'vue'
 
 export const INVITE_PARAM = 'invite'
 const PENDING_KEY = 'easy_trip_pending_invite_v1'
+/** 在加入視窗按了登入：登入回來後直接加入，不用再按一次 */
+const AUTO_JOIN_KEY = 'easy_trip_invite_autojoin_v1'
 
 export const pendingInvite = reactive({ code: '' })
 
@@ -22,7 +24,19 @@ export function captureInviteFromUrl() {
     pendingInvite.code = localStorage.getItem(PENDING_KEY) || ''
 }
 
+export function markAutoJoin() {
+    if (pendingInvite.code) localStorage.setItem(AUTO_JOIN_KEY, pendingInvite.code)
+}
+
+/** 這個邀請碼是不是登入前就說好要加入的（讀一次就清掉） */
+export function takeAutoJoin(code: string): boolean {
+    const v = localStorage.getItem(AUTO_JOIN_KEY)
+    localStorage.removeItem(AUTO_JOIN_KEY)
+    return !!code && v === code
+}
+
 export function clearPendingInvite() {
     localStorage.removeItem(PENDING_KEY)
+    localStorage.removeItem(AUTO_JOIN_KEY)
     pendingInvite.code = ''
 }

@@ -9,13 +9,13 @@
       <!-- 還沒登入 -->
       <template v-if="!auth.user">
         <h3 id="join-trip-title" class="text-xl font-black text-jp-dark">有人邀請你加入行程</h3>
-        <p class="text-sm leading-relaxed text-gray-500">先用 Google 登入，登入後就會看到行程內容並加入。</p>
+        <p class="text-sm leading-relaxed text-gray-500">先用 Google 登入，登入後會自動加入並打開行程。</p>
         <p v-if="auth.error" class="text-sm text-[#C2363B]">{{ auth.error }}</p>
         <button
           type="button"
           class="w-full h-12 rounded-2xl border border-gray-300 bg-white font-bold text-jp-dark flex items-center justify-center gap-3 disabled:opacity-60"
           :disabled="auth.busy || !auth.ready"
-          @click="auth.signInWithGoogle()"
+          @click="signIn"
         >
           <span aria-hidden="true" class="w-6 h-6 rounded-full border border-gray-300 text-[13px] font-black text-[#4285F4] flex items-center justify-center">G</span>
           {{ auth.busy ? '登入中…' : '使用 Google 帳號繼續' }}
@@ -73,8 +73,8 @@ import { computed, ref, watch } from 'vue'
 import { useDynamicZIndex } from '../composables/useZIndex'
 import { useAuthStore } from '../stores/auth'
 import { useNotificationStore } from '../stores/notification'
-import { askTraveler, fetchInvite, inviteState, joinTrip, type InviteInfo } from '../services/members'
-import { clearPendingInvite, pendingInvite } from '../services/inviteLink'
+import { askTraveler, fetchInvite, inviteState, isAlreadyIn, joinTrip, type InviteInfo } from '../services/members'
+import { clearPendingInvite, markAutoJoin, pendingInvite, takeAutoJoin } from '../services/inviteLink'
 
 const auth = useAuthStore()
 const notify = useNotificationStore()
@@ -94,9 +94,24 @@ const load = async () => {
   try {
     invite.value = await fetchInvite(code.value)
     if (invite.value) {
-      const st = inviteState(invite.value)
+      const inv = invite.value
+      // 已經在這個行程裡（例如擁有者自己掃 QR Code）：直接打開，不再顯示加入畫面
+      if (await isAlreadyIn(inv)) {
+        takeAutoJoin(code.value)
+        await joinTrip(code.value)
+        clearPendingInvite()
+        notify.add(`已打開「${inv.tripTitle}」`, 'success')
+        return
+      }
+      const st = inviteState(inv)
       if (st === 'revoked') problem.value = '這個邀請連結已經作廢，請向行程擁有者索取新的連結。'
       if (st === 'expired') problem.value = '這個邀請連結已經過期，請向行程擁有者索取新的連結。'
+      // 在這個視窗按了登入：登入回來直接加入
+      if (!problem.value && takeAutoJoin(code.value)) {
+        loading.value = false
+        await join()
+        return
+      }
     }
   } catch (e: any) {
     problem.value = '讀取邀請失敗：' + (e?.message || e)
@@ -121,6 +136,11 @@ const join = async () => {
   } finally {
     joining.value = false
   }
+}
+
+const signIn = () => {
+  markAutoJoin()
+  void auth.signInWithGoogle()
 }
 
 const dismiss = () => clearPendingInvite()
