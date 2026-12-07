@@ -62,7 +62,7 @@
       <!-- New Trip -->
       <div class="p-3 border-t border-gray-100 shrink-0">
         <button
-          @click="isInputOpen = true"
+          @click="openCreate"
           class="w-full py-2.5 rounded-xl border-2 border-dashed border-gray-200 text-gray-500 text-sm font-bold hover:border-[#E6B422] hover:text-jp-mustard transition-colors flex items-center justify-center gap-2"
         >
           <font-awesome-icon icon="fa-solid fa-plus" />
@@ -78,7 +78,21 @@
       confirm-text="建立"
       @close="isInputOpen = false"
       @confirm="handleCreate"
-    />
+    >
+      <label
+        v-if="authStore.isSignedIn"
+        class="flex items-start gap-3 text-left mb-6 px-4 py-3 rounded-xl border cursor-pointer transition-colors"
+        :class="syncNewTrip ? 'border-[#E6B422] bg-[#F3E7CA]/40' : 'border-gray-200 bg-gray-50'"
+      >
+        <input v-model="syncNewTrip" type="checkbox" class="mt-0.5 w-4 h-4 accent-[#E6B422]" data-test="sync-new-trip" />
+        <span class="text-sm">
+          <span class="block font-bold text-gray-800">同步到雲端</span>
+          <span class="block text-xs text-gray-500 mt-0.5">
+            {{ syncNewTrip ? '登入同一帳號的其他裝置也看得到' : '只存在這台裝置，之後可以在清單上傳' }}
+          </span>
+        </span>
+      </label>
+    </InputModal>
 
     <ConfirmModal
       :isOpen="isConfirmOpen"
@@ -121,6 +135,12 @@ const notify = useNotificationStore()
 const uploadingId = ref<string | null>(null)
 
 const isInputOpen = ref(false)
+const syncNewTrip = ref(true)
+
+const openCreate = () => {
+  syncNewTrip.value = true
+  isInputOpen.value = true
+}
 const isConfirmOpen = ref(false)
 const pendingDeleteId = ref<string | null>(null)
 
@@ -143,8 +163,8 @@ const handleSwitch = (id: string) => {
 const handleCreate = async (title: string) => {
   const id = tripListStore.createTrip(title)
   store.initBlankTrip(id, title)
-  // 登入中建立的新行程直接放到雲端
-  if (authStore.isSignedIn) {
+  // 登入中且勾選「同步到雲端」才上傳，否則只留在這台裝置
+  if (authStore.isSignedIn && syncNewTrip.value) {
     try {
       await uploadLocalTrip(id)
     } catch (e) {
