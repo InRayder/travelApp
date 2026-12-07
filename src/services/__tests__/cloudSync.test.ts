@@ -246,8 +246,13 @@ describe('cloudSync', () => {
         await watchCloudTrips()
         const localId = list.createTrip('台北')
         store.initBlankTrip(localId, '台北')
+        // 上傳途中的每一刻，清單上都不能同時有本機與雲端兩筆「台北」
+        let maxSeen = 0
+        const stop = list.$subscribe(() => { maxSeen = Math.max(maxSeen, list.trips.filter(t => t.title === '台北').length) }, { flush: 'sync' })
         const newId = await uploadLocalTrip(localId)
         await flush()
+        stop()
+        expect(maxSeen).toBe(1)
         expect(list.trips.filter(t => t.id === newId).length).toBe(1)
         expect(list.trips.filter(t => t.title === '台北').length).toBe(1)
         expect([...db.keys()].filter(k => /^trips\/[^/]+$/.test(k) && db.get(k).title === '台北').length).toBe(1)

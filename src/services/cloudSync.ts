@@ -431,44 +431,53 @@ export async function uploadLocalTrip(localId: string): Promise<string> {
     const { db } = await getFirebase()
     const { doc, collection } = await import('firebase/firestore')
     const newId = doc(collection(db, 'trips')).id
-    const now = new Date().toISOString()
-    const docs = splitTrip(snapshot)
-    const ops: Array<{ path: string; data?: DocumentData }> = []
-    // 主文件先寫（規則要先有成員名單，子文件才能寫）
-    ops.push({
-        path: fullPath(newId, TRIP_DOC),
-        data: {
-            ...docs[TRIP_DOC],
-            ownerId: user.uid,
-            memberIds: [user.uid],
-            members: { [user.uid]: { role: 'owner', name: user.name, photoURL: user.photoURL, joinedAt: now } },
-            schemaVersion: 1,
-            createdAt: now,
-            updatedAt: now,
-            updatedBy: user.uid
-        }
-    })
-    await commitOps(db, ops)
-    const children = Object.keys(docs).filter(p => p !== TRIP_DOC).map(rel => ({
-        path: fullPath(newId, rel),
-        data: { ...docs[rel], updatedAt: now, updatedBy: user.uid, ...(rel.startsWith('expenses/') ? { createdBy: user.uid } : {}) }
-    }))
-    if (children.length) await commitOps(db, children)
-
-    // 本機：資料搬到新 key、清單換成雲端行程、記下已同步的版本
-    const payload = { ...snapshot, id: newId, ownerId: user.uid, collaborators: [] }
-    localStorage.setItem(getTripStorageKey(newId), JSON.stringify(payload))
-    localStorage.removeItem(getTripStorageKey(localId))
-    saveSynced(newId, hashAll(docs))
-    list.replaceWithCloudTrip(localId, {
-        ...meta, id: newId, ownerId: user.uid, collaborators: [], cloud: true, role: 'owner', updatedAt: now
-    })
-    if (store.id === localId) {
-        store.id = newId
-        store.ownerId = user.uid
-        await syncActiveTrip()
+    list.uploadingIds.push(newId)
+    try {
+        return await uploadAs(newId)
+    } finally {
+        list.uploadingIds = list.uploadingIds.filter(id => id !== newId)
     }
-    return newId
+
+    async function uploadAs(newId: string): Promise<string> {
+        const now = new Date().toISOString()
+        const docs = splitTrip(snapshot)
+        const ops: Array<{ path: string; data?: DocumentData }> = []
+        // 主文件先寫（規則要先有成員名單，子文件才能寫）
+        ops.push({
+            path: fullPath(newId, TRIP_DOC),
+            data: {
+                ...docs[TRIP_DOC],
+                ownerId: user.uid,
+                memberIds: [user.uid],
+                members: { [user.uid]: { role: 'owner', name: user.name, photoURL: user.photoURL, joinedAt: now } },
+                schemaVersion: 1,
+                createdAt: now,
+                updatedAt: now,
+                updatedBy: user.uid
+            }
+        })
+        await commitOps(db, ops)
+        const children = Object.keys(docs).filter(p => p !== TRIP_DOC).map(rel => ({
+            path: fullPath(newId, rel),
+            data: { ...docs[rel], updatedAt: now, updatedBy: user.uid, ...(rel.startsWith('expenses/') ? { createdBy: user.uid } : {}) }
+        }))
+        if (children.length) await commitOps(db, children)
+
+        // 本機：資料搬到新 key、清單換成雲端行程、記下已同步的版本
+        const payload = { ...snapshot, id: newId, ownerId: user.uid, collaborators: [] }
+        localStorage.setItem(getTripStorageKey(newId), JSON.stringify(payload))
+        localStorage.removeItem(getTripStorageKey(localId))
+        saveSynced(newId, hashAll(docs))
+        list.replaceWithCloudTrip(localId, {
+            ...meta!, id: newId, ownerId: user.uid, collaborators: [], cloud: true, role: 'owner', updatedAt: now
+        })
+        if (store.id === localId) {
+            store.id = newId
+            store.ownerId = user.uid
+            await syncActiveTrip()
+        }
+        return newId
+    }
 }
 
 /** 刪除雲端行程（只有擁有者可以）。先刪子文件再刪主文件 */

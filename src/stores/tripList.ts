@@ -47,6 +47,8 @@ export function getTripStorageKey(tripId: string): string {
 
 interface TripListState {
     trips: TripMeta[]
+    /** 正在上傳中的雲端 id：上傳完成前，雲端清單的即時監聽不要先把它加進來（避免一瞬間出現兩筆） */
+    uploadingIds: string[]
     activeTripId: string
     isLoaded: boolean
 }
@@ -54,6 +56,7 @@ interface TripListState {
 export const useTripListStore = defineStore('tripList', {
     state: (): TripListState => ({
         trips: [],
+        uploadingIds: [],
         activeTripId: LEGACY_TRIP_ID,
         isLoaded: false
     }),
@@ -198,6 +201,7 @@ export const useTripListStore = defineStore('tripList', {
             const seen = new Set<string>()
             this.trips = this.trips.filter(t => (seen.has(t.id) ? false : (seen.add(t.id), true)))
             for (const remote of list) {
+                if (this.uploadingIds.includes(remote.id)) continue
                 const existing = this.trips.find(t => t.id === remote.id)
                 if (existing) Object.assign(existing, remote)
                 else this.trips.push(remote)
