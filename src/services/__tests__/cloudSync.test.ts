@@ -238,4 +238,18 @@ describe('cloudSync', () => {
         store.saveData()
         expect(localOnlyTrips().map(t => t.id)).toEqual([list.activeTripId])
     })
+
+    it('登入中新增行程：即時監聽先收到新行程時，清單也不會出現兩筆', async () => {
+        await setupUploaded()
+        const list = useTripListStore()
+        const store = useTripStore()
+        await watchCloudTrips()
+        const localId = list.createTrip('台北')
+        store.initBlankTrip(localId, '台北')
+        const newId = await uploadLocalTrip(localId)
+        await flush()
+        expect(list.trips.filter(t => t.id === newId).length).toBe(1)
+        expect(list.trips.filter(t => t.title === '台北').length).toBe(1)
+        expect([...db.keys()].filter(k => /^trips\/[^/]+$/.test(k) && db.get(k).title === '台北').length).toBe(1)
+    })
 })

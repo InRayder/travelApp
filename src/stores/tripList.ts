@@ -69,7 +69,9 @@ export const useTripListStore = defineStore('tripList', {
             if (raw) {
                 try {
                     const parsed = JSON.parse(raw)
-                    this.trips = parsed.trips || []
+                    const seen = new Set<string>()
+                    // 修正舊版上傳時可能留下的重複項目
+                    this.trips = (parsed.trips || []).filter((t: TripMeta) => (seen.has(t.id) ? false : (seen.add(t.id), true)))
                     this.activeTripId = parsed.activeTripId || LEGACY_TRIP_ID
                 } catch (e) {
                     console.error('Trip index load failed', e)
@@ -179,6 +181,8 @@ export const useTripListStore = defineStore('tripList', {
         },
         /** 本機行程上傳到雲端後換成雲端 id（保留在清單中的位置） */
         replaceWithCloudTrip(oldId: string, meta: TripMeta) {
+            // 上傳過程中，雲端行程清單的即時監聽可能已經先把這個新 id 加進清單：先拿掉，避免同一個行程出現兩次
+            this.trips = this.trips.filter(t => t.id !== meta.id || t.id === oldId)
             const idx = this.trips.findIndex(t => t.id === oldId)
             if (idx === -1) this.trips.push(meta)
             else this.trips.splice(idx, 1, meta)
@@ -190,6 +194,9 @@ export const useTripListStore = defineStore('tripList', {
             const ids = new Set(list.map(t => t.id))
             const removed = this.trips.filter(t => t.cloud && !ids.has(t.id)).map(t => t.id)
             this.trips = this.trips.filter(t => !t.cloud || ids.has(t.id))
+            // 保險：清單裡同一個 id 只留第一筆
+            const seen = new Set<string>()
+            this.trips = this.trips.filter(t => (seen.has(t.id) ? false : (seen.add(t.id), true)))
             for (const remote of list) {
                 const existing = this.trips.find(t => t.id === remote.id)
                 if (existing) Object.assign(existing, remote)
