@@ -4,9 +4,8 @@
  * 資料：
  * - trips/{tripId}.members[uid] = { role, canEdit, canExpense, name, photoURL, joinedAt, inviteCode?, traveler? }
  *   traveler：這個帳號在行程裡是哪一位旅伴（travelers 裡的名字），記帳時用來預設「誰付錢」。
- * - invites/{code} = { tripId, tripTitle, canEdit, canExpense, createdBy, createdByName, createdAt, expiresAt, revoked,
- *   travelers, claimed }：travelers／claimed 是產生邀請當下的旅伴名單與已被認領的名字，
- *   讓還沒加入（還讀不到行程）的人可以選「我是哪一位」。
+ * - invites/{code} = { tripId, tripTitle, canEdit, canExpense, createdBy, createdByName, createdAt, expiresAt, revoked }
+ * 加入後（讀得到最新旅伴名單）再請對方選「我是哪一位旅伴」，見 askTraveler／TravelerPickModal。
  *
  * 邀請碼就是 invites 的文件 id（Firestore 自動產生的 20 碼亂數），拿到連結的人登入後才能加入。
  * 加入時自己把自己寫進 trips/{tripId}，firestore.rules 會比對邀請內容（權限、期限、是否作廢）。
@@ -14,7 +13,8 @@
  */
 import type { DocumentData } from 'firebase/firestore'
 import { getFirebase } from './firebase'
-import { getCloudUser, syncActiveTrip, syncState, watchCloudTrips } from './cloudSync'
+import { reactive } from 'vue'
+import { getCloudUser, syncActiveTrip, watchCloudTrips } from './cloudSync'
 import { useTripListStore } from '../stores/tripList'
 import { useTripStore } from '../stores/trip'
 import { INVITE_PARAM } from './inviteLink'
@@ -30,10 +30,12 @@ export interface InviteInfo {
     createdAt: string
     expiresAt: number
     revoked: boolean
-    /** 產生邀請時的旅伴名單 */
-    travelers: string[]
-    /** 產生邀請時已經有人認領的旅伴 */
-    claimed: string[]
+}
+
+/** 剛加入、要請對方選旅伴的行程（TravelerPickModal 顯示用） */
+export const travelerPrompt = reactive({ tripId: '' })
+export function askTraveler(tripId: string) {
+    travelerPrompt.tripId = tripId
 }
 
 /** 加入時選的旅伴：認領既有的名字，或用新名字加進旅伴名單 */
@@ -62,9 +64,7 @@ function toInvite(code: string, d: DocumentData): InviteInfo {
         createdByName: d.createdByName || '',
         createdAt: d.createdAt || '',
         expiresAt: typeof exp?.toMillis === 'function' ? exp.toMillis() : typeof exp?.seconds === 'number' ? exp.seconds * 1000 : Number(exp) || 0,
-        revoked: d.revoked === true,
-        travelers: Array.isArray(d.travelers) ? d.travelers.filter((t: unknown) => typeof t === 'string') : [],
-        claimed: Array.isArray(d.claimed) ? d.claimed.filter((t: unknown) => typeof t === 'string') : []
+        revoked: d.revoked === true
     }
 }
 
@@ -96,9 +96,7 @@ export async function createInvite(tripId: string, opts: { canEdit: boolean; can
         createdByName: user.name,
         createdAt: new Date().toISOString(),
         expiresAt: Timestamp.fromMillis(Date.now() + opts.days * DAY_MS),
-        revoked: false,
-        travelers: [...useTripStore().travelers],
-        claimed: syncState.members.map(m => m.traveler || '').filter(Boolean)
+        revoked: false
     }
     await setDoc(ref, data)
     return toInvite(ref.id, data)

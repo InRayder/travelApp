@@ -48,6 +48,7 @@
       <OnboardingModal :isOpen="store.isOnboardingOpen" @close="store.completeOnboarding()" />
       <CloudMigrationModal v-if="authStore.configured" />
       <JoinTripModal v-if="authStore.configured" />
+      <TravelerPickModal v-if="authStore.configured" />
     </div>
   </div>
   <SpeedInsights />
@@ -68,6 +69,7 @@ import GlobalNotification from './components/GlobalNotification.vue'
 import TabletNav from './components/tablet/TabletNav.vue'
 import CloudMigrationModal from './components/CloudMigrationModal.vue'
 import JoinTripModal from './components/JoinTripModal.vue'
+import TravelerPickModal from './components/TravelerPickModal.vue'
 import { captureInviteFromUrl, pendingInvite } from './services/inviteLink'
 import { useAuthStore } from './stores/auth'
 import { syncActiveTrip } from './services/cloudSync'

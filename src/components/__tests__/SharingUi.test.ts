@@ -115,24 +115,65 @@ describe('旅伴連動', () => {
     })
 })
 
+describe('加入後選旅伴', () => {
+    it('列出最新旅伴名單，別人選的不能選，選好後存起來', async () => {
+        const auth = useAuthStore()
+        auth.configured = true
+        auth.user = { ...me, uid: 'u2', name: '小明' }
+        const { useTripStore } = await import('../../stores/trip')
+        useTripStore().travelers = ['我', '小明', '阿華']
+        liveSync.members[0].traveler = '我'
+        const { travelerPrompt } = await import('../../services/members')
+        travelerPrompt.tripId = 't1'
+        const TravelerPickModal = (await import('../TravelerPickModal.vue')).default
+        const wrapper = mount(TravelerPickModal, { global: { stubs } })
+        await flushPromises()
+        const chips = wrapper.findAll('[data-test="traveler-pick"] button')
+        expect(chips.find(b => b.text().startsWith('我'))!.attributes('disabled')).toBeDefined()
+        // 名字剛好在名單上，預先選好
+        expect(chips.find(b => b.text() === '小明')!.attributes('aria-pressed')).toBe('true')
+        await wrapper.find('[data-test="traveler-save"]').trigger('click')
+        await flushPromises()
+        expect(setMemberTraveler).toHaveBeenLastCalledWith('t1', 'u2', '小明', false)
+        expect(travelerPrompt.tripId).toBe('')
+    })
+
+    it('用新名字加入旅伴名單', async () => {
+        const auth = useAuthStore()
+        auth.configured = true
+        auth.user = { ...me, uid: 'u2', name: '小明' }
+        const { useTripStore } = await import('../../stores/trip')
+        useTripStore().travelers = ['我']
+        const { travelerPrompt } = await import('../../services/members')
+        travelerPrompt.tripId = 't1'
+        const TravelerPickModal = (await import('../TravelerPickModal.vue')).default
+        const wrapper = mount(TravelerPickModal, { global: { stubs } })
+        await flushPromises()
+        await wrapper.find('[data-test="traveler-new"]').trigger('click')
+        await wrapper.find('input[aria-label="你的名字"]').setValue('明明')
+        await wrapper.find('[data-test="traveler-save"]').trigger('click')
+        await flushPromises()
+        expect(setMemberTraveler).toHaveBeenLastCalledWith('t1', 'u2', '明明', true)
+    })
+})
+
 describe('加入行程視窗', () => {
     it('登入後顯示邀請內容，按加入後清掉邀請', async () => {
         const auth = useAuthStore()
         auth.configured = true
         auth.ready = true
         auth.user = { ...me, uid: 'u2' }
-        fetchInvite.mockResolvedValue({ code: 'abc123', tripId: 't1', tripTitle: '京都', canEdit: false, canExpense: true, createdBy: 'u1', createdByName: 'A', createdAt: '', expiresAt: Date.now() + 86400000, revoked: false, travelers: ['我', '小明', '阿華'], claimed: ['我'] })
+        fetchInvite.mockResolvedValue({ code: 'abc123', tripId: 't1', tripTitle: '京都', canEdit: false, canExpense: true, createdBy: 'u1', createdByName: 'A', createdAt: '', expiresAt: Date.now() + 86400000, revoked: false })
         pendingInvite.code = 'abc123'
         const wrapper = mount(JoinTripModal, { global: { stubs } })
         await flushPromises()
         expect(wrapper.text()).toContain('加入「京都」')
-        // 已被認領的旅伴不能選
-        const chips = wrapper.findAll('[data-test="traveler-picker"] button')
-        expect(chips.find(b => b.text() === '我')!.attributes('disabled')).toBeDefined()
-        await chips.find(b => b.text() === '小明')!.trigger('click')
         await wrapper.find('[data-test="join-trip"]').trigger('click')
         await flushPromises()
-        expect(joinTrip).toHaveBeenCalledWith('abc123', { name: '小明', isNew: false })
+        expect(joinTrip).toHaveBeenCalledWith('abc123', undefined)
+        // 加入後請對方選旅伴
+        const { travelerPrompt } = await import('../../services/members')
+        expect(travelerPrompt.tripId).toBe('t1')
         expect(pendingInvite.code).toBe('')
     })
 
@@ -141,7 +182,7 @@ describe('加入行程視窗', () => {
         auth.configured = true
         auth.ready = true
         auth.user = { ...me, uid: 'u2' }
-        fetchInvite.mockResolvedValue({ code: 'old111', tripId: 't1', tripTitle: '京都', canEdit: true, canExpense: true, createdBy: 'u1', createdByName: 'A', createdAt: '', expiresAt: Date.now() - 1000, revoked: false, travelers: [], claimed: [] })
+        fetchInvite.mockResolvedValue({ code: 'old111', tripId: 't1', tripTitle: '京都', canEdit: true, canExpense: true, createdBy: 'u1', createdByName: 'A', createdAt: '', expiresAt: Date.now() - 1000, revoked: false })
         pendingInvite.code = 'old111'
         const wrapper = mount(JoinTripModal, { global: { stubs } })
         await flushPromises()
