@@ -18,6 +18,8 @@
           @keyup.enter="handleConfirm"
         />
 
+        <slot></slot>
+
         <!-- Buttons -->
         <div class="flex gap-3">
           <button @click="handleCancel" class="flex-1 py-2.5 px-4 rounded-xl border border-gray-200 text-gray-600 font-bold text-sm hover:bg-gray-50 transition-colors">

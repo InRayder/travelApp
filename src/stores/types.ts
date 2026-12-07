@@ -189,6 +189,10 @@ export interface TripMeta {
     collaborators: string[];
     createdAt: string;
     updatedAt: string;
+    /** 已上傳到雲端（Firestore trips/{id}）；沒有或 false 代表只存在這台裝置 */
+    cloud?: boolean;
+    /** 目前登入者在這個雲端行程的角色 */
+    role?: 'owner' | 'editor' | 'accountant' | 'viewer';
 }
 
 // ============================================

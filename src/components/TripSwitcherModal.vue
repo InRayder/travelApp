@@ -18,19 +18,49 @@
           v-for="trip in tripListStore.trips"
           :key="trip.id"
           class="rounded-xl border p-3 flex items-center gap-3 transition-colors"
-          :class="trip.id === tripListStore.activeTripId ? 'border-jp-mustard bg-jp-mustard/10' : 'border-gray-100 hover:bg-gray-50'"
+          :class="trip.id === tripListStore.activeTripId ? 'border-[#E6B422] bg-jp-mustard/10' : 'border-gray-100 hover:bg-gray-50'"
         >
           <button class="flex-1 text-left min-w-0" @click="handleSwitch(trip.id)">
             <div class="font-bold text-sm text-gray-800 truncate flex items-center gap-2">
               <font-awesome-icon v-if="trip.id === tripListStore.activeTripId" icon="fa-solid fa-check" class="text-jp-mustard text-xs" />
               <span class="truncate">{{ trip.title }}</span>
             </div>
-            <div class="text-[11px] text-gray-400 mt-0.5">
-              最後更新：{{ formatDate(trip.updatedAt) }}
+            <div class="text-[11px] text-gray-400 mt-0.5 flex items-center gap-2">
+              <span
+                v-if="authStore.configured"
+                class="px-1.5 py-0.5 rounded-full font-bold"
+                :class="trip.cloud ? 'bg-[#5B84B1]/15 text-[#2F5785]' : 'bg-gray-100 text-gray-500'"
+              >{{ trip.cloud ? '雲端' : '只在這台裝置' }}</span>
+              <span
+                v-if="!trip.cloud && tripListStore.isPristineExample(trip.id)"
+                class="px-1.5 py-0.5 rounded-full font-bold bg-[#F3E7CA] text-[#7A5B00]"
+              >範例</span>
+              <span>最後更新：{{ formatDate(trip.updatedAt) }}</span>
             </div>
           </button>
           <button
-            v-if="tripListStore.trips.length > 1"
+            v-if="authStore.isSignedIn && !trip.cloud"
+            @click="handleUpload(trip.id)"
+            :disabled="uploadingId === trip.id"
+            class="text-gray-400 hover:text-[#5B84B1] w-8 h-8 flex items-center justify-center shrink-0 disabled:opacity-50"
+            aria-label="上傳到雲端"
+            title="上傳到雲端"
+          >
+            <font-awesome-icon :icon="uploadingId === trip.id ? 'fa-solid fa-spinner' : 'fa-solid fa-cloud-arrow-up'" :spin="uploadingId === trip.id" class="text-sm" />
+          </button>
+          <button
+            v-if="authStore.isSignedIn && trip.cloud && trip.role === 'owner'"
+            @click="pendingUnsyncId = trip.id"
+            :disabled="unsyncingId === trip.id"
+            class="text-gray-400 hover:text-[#C2363B] w-8 h-8 flex items-center justify-center shrink-0 disabled:opacity-50"
+            aria-label="取消同步"
+            title="取消同步，改成只在這台裝置"
+            data-test="unsync-trip"
+          >
+            <font-awesome-icon :icon="unsyncingId === trip.id ? 'fa-solid fa-spinner' : 'fa-solid fa-cloud-arrow-down'" :spin="unsyncingId === trip.id" class="text-sm" />
+          </button>
+          <button
+            v-if="canDelete(trip)"
             @click="handleDelete(trip.id)"
             class="text-gray-300 hover:text-red-500 w-8 h-8 flex items-center justify-center shrink-0"
             aria-label="刪除行程"
@@ -43,8 +73,8 @@
       <!-- New Trip -->
       <div class="p-3 border-t border-gray-100 shrink-0">
         <button
-          @click="isInputOpen = true"
-          class="w-full py-2.5 rounded-xl border-2 border-dashed border-gray-200 text-gray-500 text-sm font-bold hover:border-jp-mustard hover:text-jp-mustard transition-colors flex items-center justify-center gap-2"
+          @click="openCreate"
+          class="w-full py-2.5 rounded-xl border-2 border-dashed border-gray-200 text-gray-500 text-sm font-bold hover:border-[#E6B422] hover:text-jp-mustard transition-colors flex items-center justify-center gap-2"
         >
           <font-awesome-icon icon="fa-solid fa-plus" />
           新增行程
@@ -59,27 +89,53 @@
       confirm-text="建立"
       @close="isInputOpen = false"
       @confirm="handleCreate"
-    />
+    >
+      <label
+        v-if="authStore.isSignedIn"
+        class="flex items-start gap-3 text-left mb-6 px-4 py-3 rounded-xl border cursor-pointer transition-colors"
+        :class="syncNewTrip ? 'border-[#E6B422] bg-[#F3E7CA]/40' : 'border-gray-200 bg-gray-50'"
+      >
+        <input v-model="syncNewTrip" type="checkbox" class="mt-0.5 w-4 h-4 accent-[#E6B422]" data-test="sync-new-trip" />
+        <span class="text-sm">
+          <span class="block font-bold text-gray-800">同步到雲端</span>
+          <span class="block text-xs text-gray-500 mt-0.5">
+            {{ syncNewTrip ? '登入同一帳號的其他裝置也看得到' : '只存在這台裝置，之後可以在清單上傳' }}
+          </span>
+        </span>
+      </label>
+    </InputModal>
 
     <ConfirmModal
       :isOpen="isConfirmOpen"
-      title="刪除行程"
-      message="確定要刪除這筆行程嗎？此動作將刪除該行程的所有資料且無法復原。"
+      :title="pendingIsCloud ? '從雲端刪除行程' : '刪除行程'"
+      :message="deleteMessage"
       type="danger"
       confirm-text="刪除"
       @close="isConfirmOpen = false"
       @confirm="confirmDelete"
     />
+
+    <ConfirmModal
+      :isOpen="!!pendingUnsyncId"
+      title="取消同步"
+      message="這個行程會改成只存在這台裝置，並從雲端移除。其他登入同一帳號的裝置會看不到它，之後可以再上傳。確定要取消同步嗎？"
+      confirm-text="取消同步"
+      @close="pendingUnsyncId = null"
+      @confirm="confirmUnsync"
+    />
   </div>
 </template>
 
 <script setup lang="ts">
-import { ref, defineProps, defineEmits, toRef } from 'vue'
+import { ref, computed, defineProps, defineEmits, toRef } from 'vue'
 import { useDynamicZIndex } from '../composables/useZIndex'
 import { useTripStore } from '../stores/trip.ts'
 import { useTripListStore } from '../stores/tripList.ts'
 import InputModal from './InputModal.vue'
 import ConfirmModal from './ConfirmModal.vue'
+import { useAuthStore } from '../stores/auth'
+import { useNotificationStore } from '../stores/notification'
+import { deleteTrip, unsyncTrip, uploadLocalTrip } from '../services/cloudSync'
 
 const props = defineProps({
   isOpen: {
@@ -94,8 +150,17 @@ const { zIndex } = useDynamicZIndex(toRef(props, 'isOpen'))
 
 const store = useTripStore()
 const tripListStore = useTripListStore()
+const authStore = useAuthStore()
+const notify = useNotificationStore()
+const uploadingId = ref<string | null>(null)
 
 const isInputOpen = ref(false)
+const syncNewTrip = ref(true)
+
+const openCreate = () => {
+  syncNewTrip.value = true
+  isInputOpen.value = true
+}
 const isConfirmOpen = ref(false)
 const pendingDeleteId = ref<string | null>(null)
 
@@ -115,9 +180,48 @@ const handleSwitch = (id: string) => {
   emit('close')
 }
 
-const handleCreate = (title: string) => {
+const handleCreate = async (title: string) => {
   const id = tripListStore.createTrip(title)
   store.initBlankTrip(id, title)
+  // 登入中且勾選「同步到雲端」才上傳，否則只留在這台裝置
+  if (authStore.isSignedIn && syncNewTrip.value) {
+    try {
+      await uploadLocalTrip(id)
+    } catch (e) {
+      console.error(e)
+      notify.add('新行程暫時只存在這台裝置，稍後可在行程清單上傳', 'warning')
+    }
+  }
+}
+
+const handleUpload = async (id: string) => {
+  uploadingId.value = id
+  try {
+    await uploadLocalTrip(id)
+    notify.add('已上傳到雲端', 'success')
+  } catch (e: any) {
+    notify.add('上傳失敗：' + (e?.message || e), 'error')
+  } finally {
+    uploadingId.value = null
+  }
+}
+
+const pendingUnsyncId = ref<string | null>(null)
+const unsyncingId = ref<string | null>(null)
+
+const confirmUnsync = async () => {
+  const id = pendingUnsyncId.value
+  pendingUnsyncId.value = null
+  if (!id) return
+  unsyncingId.value = id
+  try {
+    await unsyncTrip(id)
+    notify.add('已取消同步，這個行程現在只在這台裝置', 'success')
+  } catch (e: any) {
+    notify.add('取消同步失敗：' + (e?.message || e), 'error')
+  } finally {
+    unsyncingId.value = null
+  }
 }
 
 const handleDelete = (id: string) => {
@@ -125,14 +229,27 @@ const handleDelete = (id: string) => {
   isConfirmOpen.value = true
 }
 
-const confirmDelete = () => {
-  if (!pendingDeleteId.value) return
-  const wasActive = pendingDeleteId.value === tripListStore.activeTripId
-  tripListStore.deleteTrip(pendingDeleteId.value)
-  if (wasActive) {
-    store.loadData(tripListStore.activeTripId)
-  }
+const confirmDelete = async () => {
+  const id = pendingDeleteId.value
   pendingDeleteId.value = null
+  if (!id) return
+  const wasCloud = !!tripListStore.trips.find(t => t.id === id)?.cloud
+  try {
+    await deleteTrip(id)
+    if (wasCloud) notify.add('已從雲端刪除，所有裝置都會一併移除', 'success')
+  } catch (e: any) {
+    notify.add('刪除失敗：' + (e?.message || e), 'error')
+  }
+}
+
+const pendingIsCloud = computed(() => !!tripListStore.trips.find(t => t.id === pendingDeleteId.value)?.cloud)
+const deleteMessage = computed(() => pendingIsCloud.value
+  ? '這是雲端行程，刪除後所有登入同一帳號的裝置都會一起消失，且無法復原。確定要刪除嗎？'
+  : '確定要刪除這筆行程嗎？此動作將刪除這台裝置上該行程的所有資料且無法復原。')
+
+const canDelete = (trip: { id: string; cloud?: boolean; role?: string }) => {
+  if (trip.cloud) return trip.role === 'owner'
+  return tripListStore.trips.length > 1
 }
 </script>
 

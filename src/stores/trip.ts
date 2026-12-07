@@ -10,6 +10,9 @@ import {
 } from './tripCore/defaults'
 import { formatDayDateStr, recalculateDayStrings, sortEventsByTime } from './tripCore/dates'
 import { normalizeSavedTrip, parseImportJson, sanitizeImportedTrip } from './tripCore/migrations'
+import { loadDeviceAiSettings, resolveAiSettings, saveDeviceAiSettings, stripAiSettings } from './tripCore/deviceAi'
+import { saveHooks } from './tripCore/saveHooks'
+import type { TripSnapshot } from './tripCore/cloudDocs'
 import type {
     Guide,
     TransportPass,
@@ -79,11 +82,8 @@ export const useTripStore = defineStore('trip', {
             currency: 'JPY',
             timeFormat: '24h',
             voiceURI: '',
-            aiSettings: {
-                apiKey: '',
-                model: DEFAULT_AI_MODEL,
-                customPrompt: ''
-            }
+            // AI 設定存在裝置上（見 tripCore/deviceAi.ts），一開始就讀進來，避免載入行程前的存檔把金鑰蓋掉
+            aiSettings: loadDeviceAiSettings() || { apiKey: '', model: DEFAULT_AI_MODEL, customPrompt: '' }
         },
         travelers: ['我'],
         days: [],
@@ -177,6 +177,16 @@ export const useTripStore = defineStore('trip', {
             }
 
             if (!saved) {
+                // 雲端行程在這台裝置還沒有快取：先顯示空白，等雲端資料下載後由同步程式填入
+                if (useTripListStore().trips.find(t => t.id === id)?.cloud) {
+                    const meta = useTripListStore().trips.find(t => t.id === id)!
+                    this.applySnapshot({
+                        title: meta.title, startDate: this.startDate, settings: stripAiSettings(createDefaultSettings()),
+                        travelers: [], days: [], backups: [], expenses: [], passes: [], attractionGuides: {},
+                        checklists: [], currencies: createDefaultCurrencies()
+                    }, { persist: false })
+                    return
+                }
                 this.loadExampleData()
                 return
             }
@@ -188,7 +198,7 @@ export const useTripStore = defineStore('trip', {
                 this.collaborators = data.collaborators
                 this.title = data.title
                 this.startDate = data.startDate
-                this.settings = data.settings
+                this.settings = { ...data.settings, aiSettings: resolveAiSettings(data.settings.aiSettings) }
                 this.travelers = data.travelers
                 this.days = data.days
                 this.backups = data.backups
@@ -203,7 +213,48 @@ export const useTripStore = defineStore('trip', {
                 this.loadExampleData()
             }
         },
+        /** 目前行程的內容（不含 AI 設定），用於本機存檔與雲端同步 */
+        toSnapshot(): TripSnapshot {
+            return {
+                title: this.title,
+                startDate: this.startDate,
+                settings: stripAiSettings(this.settings),
+                travelers: this.travelers,
+                days: this.days,
+                backups: this.backups,
+                expenses: this.expenses,
+                passes: this.passes,
+                attractionGuides: this.attractionGuides,
+                checklists: this.checklists,
+                currencies: this.currencies
+            }
+        },
+        /**
+         * 套用一份行程內容（雲端同步收到別台裝置的變更時使用）。
+         * 只寫本機快取，不會再觸發上傳。
+         */
+        applySnapshot(snap: TripSnapshot, opts: { persist?: boolean } = {}) {
+            const data = JSON.parse(JSON.stringify(snap)) as TripSnapshot
+            this.title = data.title
+            this.startDate = data.startDate
+            this.settings = { ...(data.settings as Settings), aiSettings: this.settings.aiSettings }
+            this.travelers = data.travelers
+            this.days = data.days
+            this.days.forEach(day => sortEventsByTime(day.events || (day.events = [])))
+            this.backups = data.backups
+            this.expenses = data.expenses
+            this.passes = data.passes
+            this.attractionGuides = data.attractionGuides
+            this.checklists = data.checklists
+            if (data.currencies && Object.keys(data.currencies).length) this.currencies = data.currencies
+            if (opts.persist !== false) this.persistLocal()
+        },
         saveData() {
+            this.persistLocal()
+            saveHooks.afterSave?.(this.id || LEGACY_TRIP_ID)
+        },
+        /** 只寫本機 localStorage 與行程索引 */
+        persistLocal() {
             const data = {
                 id: this.id,
                 ownerId: this.ownerId,
@@ -214,12 +265,14 @@ export const useTripStore = defineStore('trip', {
                 travelers: this.travelers,
                 passes: this.passes,
                 attractionGuides: this.attractionGuides,
-                settings: this.settings,
+                // AI 設定（含金鑰）只存在裝置上，不寫進行程資料（行程會被匯出、同步、分享）
+                settings: stripAiSettings(this.settings),
                 title: this.title,
                 startDate: this.startDate,
                 currencies: this.currencies,
                 checklists: this.checklists
             }
+            saveDeviceAiSettings(this.settings.aiSettings)
             const id = this.id || LEGACY_TRIP_ID
             localStorage.setItem(getTripStorageKey(id), JSON.stringify(data))
             // 讓行程索引（列表用）的標題/更新時間跟著同步，供切換行程的 UI 顯示
@@ -259,7 +312,7 @@ export const useTripStore = defineStore('trip', {
             this.attractionGuides = clone(sourceData.attractionGuides || DEFAULT_GUIDES)
             this.settings = { ...createDefaultSettings(), ...sourceData.settings }
             if (!this.settings.currency) this.settings.currency = 'JPY'
-            if (!this.settings.aiSettings) this.settings.aiSettings = { apiKey: '', model: DEFAULT_AI_MODEL }
+            this.settings.aiSettings = resolveAiSettings(this.settings.aiSettings)
 
             this.title = sourceData.title || 'Easy Trip'
             this.startDate = sourceData.startDate || '2025-09-10'
@@ -278,6 +331,7 @@ export const useTripStore = defineStore('trip', {
             })
 
             this.saveData()
+            useTripListStore().markExample(this.id || LEGACY_TRIP_ID)
         },
         clearData() {
             // Preserve API Key
@@ -557,7 +611,8 @@ export const useTripStore = defineStore('trip', {
                 this.$patch({
                     title: parsed.title || this.title,
                     startDate: parsed.startDate || this.startDate,
-                    settings: { ...this.settings, ...parsed.settings },
+                    // 匯入的檔案若帶有舊版的 AI 金鑰，一律沿用這台裝置自己的 AI 設定
+                    settings: { ...this.settings, ...parsed.settings, aiSettings: this.settings.aiSettings },
                     travelers: parsed.travelers || this.travelers,
                     days: parsed.days || this.days,
                     backups: parsed.backups || this.backups,

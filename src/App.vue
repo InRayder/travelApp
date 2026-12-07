@@ -37,13 +37,14 @@
     <div class="no-print">
       <InstallPrompt v-if="!store.isOnboardingOpen" />
       <OnboardingModal :isOpen="store.isOnboardingOpen" @close="store.completeOnboarding()" />
+      <CloudMigrationModal v-if="authStore.configured" />
     </div>
   </div>
   <SpeedInsights />
 </template>
 
 <script setup lang="ts">
-import { onMounted, onBeforeUnmount } from 'vue'
+import { onMounted, onBeforeUnmount, watch } from 'vue'
 import { RouterView, useRoute } from 'vue-router'
 import { useTripStore } from './stores/trip.ts'
 import { useTripListStore } from './stores/tripList.ts'
@@ -55,12 +56,16 @@ import InstallPrompt from './components/InstallPrompt.vue'
 import OnboardingModal from './components/OnboardingModal.vue'
 import GlobalNotification from './components/GlobalNotification.vue'
 import TabletNav from './components/tablet/TabletNav.vue'
+import CloudMigrationModal from './components/CloudMigrationModal.vue'
+import { useAuthStore } from './stores/auth'
+import { syncActiveTrip } from './services/cloudSync'
 import { useLayoutMode } from './composables/useLayoutMode'
 
 import { SpeedInsights } from "@vercel/speed-insights/vue"
 
 const store = useTripStore()
 const tripListStore = useTripListStore()
+const authStore = useAuthStore()
 const { mode: layoutMode, isPhone } = useLayoutMode()
 const route = useRoute()
 
@@ -77,7 +82,12 @@ onMounted(() => {
   store.loadData(tripListStore.activeTripId)
   store.checkOnboarding()
   window.addEventListener('beforeinstallprompt', handleInstallPrompt)
+  // 雲端登入（沒設定 Firebase 時什麼都不做）
+  void authStore.init()
 })
+
+// 切換行程時：雲端行程開始同步，本機行程停止同步
+watch(() => tripListStore.activeTripId, () => { void syncActiveTrip() })
 
 onBeforeUnmount(() => {
   window.removeEventListener('beforeinstallprompt', handleInstallPrompt)

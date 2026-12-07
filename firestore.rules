@@ -1,0 +1,46 @@
+rules_version = '2';
+
+// Easy Trip 雲端行程的存取規則（第一階段：只有擁有者本人，跨裝置同步）。
+// 部署：firebase deploy --only firestore:rules（或貼到 Firebase Console → Firestore → 規則）。
+// 第二階段（邀請旅伴、角色權限）會擴充 members 的判斷。
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function signedIn() {
+      return request.auth != null;
+    }
+
+    function tripData(tripId) {
+      return get(/databases/$(database)/documents/trips/$(tripId)).data;
+    }
+
+    function isMember(tripId) {
+      return signedIn() && request.auth.uid in tripData(tripId).memberIds;
+    }
+
+    // 成員名單、擁有者、建立時間只能在建立時設定，之後一般編輯不能改
+    function keepsMembership() {
+      return request.resource.data.ownerId == resource.data.ownerId
+        && request.resource.data.memberIds == resource.data.memberIds
+        && request.resource.data.members == resource.data.members;
+    }
+
+    match /trips/{tripId} {
+      allow read: if signedIn() && request.auth.uid in resource.data.memberIds;
+      allow create: if signedIn()
+        && request.resource.data.ownerId == request.auth.uid
+        && request.resource.data.memberIds == [request.auth.uid]
+        && request.resource.data.members[request.auth.uid].role == 'owner';
+      allow update: if signedIn() && request.auth.uid in resource.data.memberIds && keepsMembership();
+      allow delete: if signedIn() && resource.data.ownerId == request.auth.uid;
+
+      match /{sub}/{docId} {
+        allow read, write: if sub in ['days', 'expenses', 'guides', 'checklists', 'passes'] && isMember(tripId);
+      }
+    }
+
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}
