@@ -39,6 +39,41 @@
               <font-awesome-icon :icon="invite.canExpense ? 'fa-solid fa-check' : 'fa-solid fa-xmark'" :class="invite.canExpense ? 'text-[#5E7A3E]' : ''" class="text-xs" />新增與修改記帳
             </li>
           </ul>
+
+          <fieldset v-if="!problem" class="space-y-2" data-test="traveler-picker">
+            <legend class="text-sm font-bold text-jp-dark mb-2">你是哪一位旅伴？</legend>
+            <div class="flex flex-wrap gap-2">
+              <button
+                v-for="t in invite.travelers"
+                :key="t"
+                type="button"
+                class="px-3 py-1.5 rounded-full border text-sm font-bold transition-colors disabled:opacity-40 disabled:line-through"
+                :class="choice === t ? 'bg-jp-dark text-white border-jp-dark' : 'bg-white text-jp-dark border-gray-200'"
+                :disabled="invite.claimed.includes(t)"
+                :aria-pressed="choice === t"
+                :title="invite.claimed.includes(t) ? '已經有人選了' : ''"
+                @click="choice = t"
+              >{{ t }}</button>
+              <button
+                type="button"
+                class="px-3 py-1.5 rounded-full border border-dashed text-sm font-bold"
+                :class="choice === NEW ? 'bg-jp-dark text-white border-jp-dark' : 'bg-white text-gray-600 border-gray-300'"
+                :aria-pressed="choice === NEW"
+                data-test="traveler-new"
+                @click="choice = NEW"
+              >＋ 都不是，新增我</button>
+            </div>
+            <input
+              v-if="choice === NEW"
+              v-model="newName"
+              type="text"
+              maxlength="40"
+              class="w-full p-2.5 rounded-xl bg-white border border-gray-200 text-base outline-none focus:border-jp-mustard"
+              placeholder="你的名字"
+              aria-label="你的名字"
+            />
+            <p class="text-xs text-gray-400">記帳時會預設是你付的錢。之後也可以在設定的「成員與邀請」改。</p>
+          </fieldset>
           <p v-if="problem" class="text-sm text-[#C2363B]">{{ problem }}</p>
         </template>
         <template v-else>
@@ -84,6 +119,11 @@ const loading = ref(false)
 const joining = ref(false)
 const problem = ref('')
 
+const NEW = '__new__'
+/** 選的旅伴名字；NEW 表示用新名字加入 */
+const choice = ref('')
+const newName = ref('')
+
 const load = async () => {
   invite.value = null
   problem.value = ''
@@ -92,6 +132,11 @@ const load = async () => {
   try {
     invite.value = await fetchInvite(code.value)
     if (invite.value) {
+      const open = invite.value.travelers.filter(t => !invite.value!.claimed.includes(t))
+      const mine = auth.user?.name || ''
+      // 名字剛好在名單上就幫他選好；名單是空的（舊連結）就直接用新名字
+      choice.value = open.includes(mine) ? mine : invite.value.travelers.length ? '' : NEW
+      newName.value = mine
       const st = inviteState(invite.value)
       if (st === 'revoked') problem.value = '這個邀請連結已經作廢，請向行程擁有者索取新的連結。'
       if (st === 'expired') problem.value = '這個邀請連結已經過期，請向行程擁有者索取新的連結。'
@@ -108,7 +153,10 @@ const join = async () => {
   if (!code.value) return
   joining.value = true
   try {
-    await joinTrip(code.value)
+    const traveler = choice.value === NEW
+      ? (newName.value.trim() ? { name: newName.value.trim(), isNew: !invite.value?.travelers.includes(newName.value.trim()) } : null)
+      : choice.value ? { name: choice.value, isNew: false } : null
+    await joinTrip(code.value, traveler)
     notify.add(`已加入「${invite.value?.tripTitle || '行程'}」`, 'success')
     clearPendingInvite()
   } catch (e: any) {

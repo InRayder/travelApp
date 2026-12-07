@@ -2,8 +2,11 @@
  * 共用行程：邀請連結、加入、成員權限、退出。
  *
  * 資料：
- * - trips/{tripId}.members[uid] = { role, canEdit, canExpense, name, photoURL, joinedAt, inviteCode? }
- * - invites/{code} = { tripId, tripTitle, canEdit, canExpense, createdBy, createdByName, createdAt, expiresAt, revoked }
+ * - trips/{tripId}.members[uid] = { role, canEdit, canExpense, name, photoURL, joinedAt, inviteCode?, traveler? }
+ *   traveler：這個帳號在行程裡是哪一位旅伴（travelers 裡的名字），記帳時用來預設「誰付錢」。
+ * - invites/{code} = { tripId, tripTitle, canEdit, canExpense, createdBy, createdByName, createdAt, expiresAt, revoked,
+ *   travelers, claimed }：travelers／claimed 是產生邀請當下的旅伴名單與已被認領的名字，
+ *   讓還沒加入（還讀不到行程）的人可以選「我是哪一位」。
  *
  * 邀請碼就是 invites 的文件 id（Firestore 自動產生的 20 碼亂數），拿到連結的人登入後才能加入。
  * 加入時自己把自己寫進 trips/{tripId}，firestore.rules 會比對邀請內容（權限、期限、是否作廢）。
@@ -11,7 +14,7 @@
  */
 import type { DocumentData } from 'firebase/firestore'
 import { getFirebase } from './firebase'
-import { getCloudUser, syncActiveTrip, watchCloudTrips } from './cloudSync'
+import { getCloudUser, syncActiveTrip, syncState, watchCloudTrips } from './cloudSync'
 import { useTripListStore } from '../stores/tripList'
 import { useTripStore } from '../stores/trip'
 import { INVITE_PARAM } from './inviteLink'
@@ -27,6 +30,16 @@ export interface InviteInfo {
     createdAt: string
     expiresAt: number
     revoked: boolean
+    /** 產生邀請時的旅伴名單 */
+    travelers: string[]
+    /** 產生邀請時已經有人認領的旅伴 */
+    claimed: string[]
+}
+
+/** 加入時選的旅伴：認領既有的名字，或用新名字加進旅伴名單 */
+export interface TravelerChoice {
+    name: string
+    isNew: boolean
 }
 
 const DAY_MS = 24 * 60 * 60 * 1000
@@ -49,7 +62,9 @@ function toInvite(code: string, d: DocumentData): InviteInfo {
         createdByName: d.createdByName || '',
         createdAt: d.createdAt || '',
         expiresAt: typeof exp?.toMillis === 'function' ? exp.toMillis() : typeof exp?.seconds === 'number' ? exp.seconds * 1000 : Number(exp) || 0,
-        revoked: d.revoked === true
+        revoked: d.revoked === true,
+        travelers: Array.isArray(d.travelers) ? d.travelers.filter((t: unknown) => typeof t === 'string') : [],
+        claimed: Array.isArray(d.claimed) ? d.claimed.filter((t: unknown) => typeof t === 'string') : []
     }
 }
 
@@ -81,7 +96,9 @@ export async function createInvite(tripId: string, opts: { canEdit: boolean; can
         createdByName: user.name,
         createdAt: new Date().toISOString(),
         expiresAt: Timestamp.fromMillis(Date.now() + opts.days * DAY_MS),
-        revoked: false
+        revoked: false,
+        travelers: [...useTripStore().travelers],
+        claimed: syncState.members.map(m => m.traveler || '').filter(Boolean)
     }
     await setDoc(ref, data)
     return toInvite(ref.id, data)
@@ -114,7 +131,7 @@ export async function fetchInvite(code: string): Promise<InviteInfo | null> {
 }
 
 /** 用邀請加入行程；已經是成員就直接打開。回傳行程 id */
-export async function joinTrip(code: string): Promise<string> {
+export async function joinTrip(code: string, traveler?: TravelerChoice | null): Promise<string> {
     const user = requireUser()
     const inv = await fetchInvite(code)
     if (!inv) throw new Error('找不到這個邀請，可能已被刪除')
@@ -126,18 +143,24 @@ export async function joinTrip(code: string): Promise<string> {
         if (state === 'expired') throw new Error('這個邀請連結已經過期，請向行程擁有者索取新的連結')
         const { db } = await getFirebase()
         const { doc, updateDoc, arrayUnion } = await import('firebase/firestore')
-        await updateDoc(doc(db, 'trips', inv.tripId), {
+        const name = traveler?.name.trim() || ''
+        const entry: Record<string, unknown> = {
+            role: 'member',
+            canEdit: inv.canEdit,
+            canExpense: inv.canExpense,
+            name: user.name,
+            photoURL: user.photoURL,
+            joinedAt: new Date().toISOString(),
+            inviteCode: code
+        }
+        if (name) entry.traveler = name
+        const update: Record<string, unknown> = {
             memberIds: arrayUnion(user.uid),
-            [`members.${user.uid}`]: {
-                role: 'member',
-                canEdit: inv.canEdit,
-                canExpense: inv.canExpense,
-                name: user.name,
-                photoURL: user.photoURL,
-                joinedAt: new Date().toISOString(),
-                inviteCode: code
-            }
-        })
+            [`members.${user.uid}`]: entry
+        }
+        // 新旅伴：把自己的名字加到旅伴名單最後（規則只允許在最後加這一個名字）
+        if (name && traveler?.isNew) update.travelers = arrayUnion(name)
+        await updateDoc(doc(db, 'trips', inv.tripId), update)
         await watchCloudTrips()
     }
     list.setActiveTrip(inv.tripId)
@@ -145,6 +168,22 @@ export async function joinTrip(code: string): Promise<string> {
     if (store.id !== inv.tripId) store.loadData(inv.tripId)
     await syncActiveTrip()
     return inv.tripId
+}
+
+/**
+ * 設定某個帳號是哪一位旅伴。成員只能改自己的；擁有者可以改每個人的。
+ * name 為空字串表示取消連結；addNew 會把名字加到旅伴名單最後。
+ */
+export async function setMemberTraveler(tripId: string, uid: string, name: string, addNew = false) {
+    requireUser()
+    const { db } = await getFirebase()
+    const { doc, updateDoc, arrayUnion, deleteField } = await import('firebase/firestore')
+    const clean = name.trim()
+    const update: Record<string, unknown> = {
+        [`members.${uid}.traveler`]: clean ? clean : deleteField()
+    }
+    if (clean && addNew) update.travelers = arrayUnion(clean)
+    await updateDoc(doc(db, 'trips', tripId), update)
 }
 
 /** 擁有者修改成員權限 */

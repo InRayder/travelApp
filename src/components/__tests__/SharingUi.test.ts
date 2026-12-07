@@ -2,10 +2,11 @@ import { describe, it, expect, beforeEach, vi } from 'vitest'
 import { mount, flushPromises } from '@vue/test-utils'
 import { setActivePinia, createPinia } from 'pinia'
 
-const { syncState, fetchInvite, joinTrip, createInvite } = vi.hoisted(() => ({
+const { syncState, fetchInvite, joinTrip, createInvite, setMemberTraveler } = vi.hoisted(() => ({
+    setMemberTraveler: vi.fn(async (..._a: unknown[]) => {}),
     syncState: { tripId: 't1', members: [] as any[] },
     fetchInvite: vi.fn(),
-    joinTrip: vi.fn(async (_c: string) => 't1'),
+    joinTrip: vi.fn(async (_c: string, _t?: unknown) => 't1'),
     createInvite: vi.fn(async (_t: string, _o: any) => ({ code: 'abc123', tripId: 't1', tripTitle: '京都', canEdit: false, canExpense: true, createdBy: 'u1', createdByName: 'A', createdAt: '2026-12-08', expiresAt: Date.now() + 86400000, revoked: false }))
 }))
 
@@ -15,9 +16,10 @@ vi.mock('../../services/members', async () => {
     return {
         ...real,
         fetchInvite: (c: string) => fetchInvite(c),
-        joinTrip: (c: string) => joinTrip(c),
+        joinTrip: (c: string, t?: unknown) => joinTrip(c, t),
         createInvite: (t: string, o: any) => createInvite(t, o),
         listInvites: vi.fn(async () => []),
+        setMemberTraveler: (...a: unknown[]) => setMemberTraveler(...a),
         updateMemberPerms: vi.fn(), removeMember: vi.fn(), revokeInvite: vi.fn(), leaveTrip: vi.fn()
     }
 })
@@ -41,8 +43,8 @@ beforeEach(() => {
     list.trips = [{ id: 't1', title: '京都', ownerId: 'u1', collaborators: [], createdAt: '', updatedAt: '', cloud: true, role: 'owner', canEdit: true, canExpense: true, memberCount: 2 }]
     list.activeTripId = 't1'
     liveSync.members = [
-        { uid: 'u1', name: 'A', photoURL: '', role: 'owner', canEdit: true, canExpense: true, joinedAt: '' },
-        { uid: 'u2', name: '小明', photoURL: '', role: 'member', canEdit: false, canExpense: true, joinedAt: '1' }
+        { uid: 'u1', name: 'A', photoURL: '', role: 'owner', canEdit: true, canExpense: true, joinedAt: '', traveler: '' },
+        { uid: 'u2', name: '小明', photoURL: '', role: 'member', canEdit: false, canExpense: true, joinedAt: '1', traveler: '' }
     ]
 })
 
@@ -86,20 +88,51 @@ describe('成員分頁', () => {
     })
 })
 
+describe('旅伴連動', () => {
+    it('成員可以選自己是哪位旅伴，別人選走的不能選，也能用自己的名字新增', async () => {
+        const auth = useAuthStore()
+        auth.configured = true
+        auth.user = { ...me, uid: 'u2', name: '小明' }
+        const list = useTripListStore()
+        Object.assign(list.trips[0], { role: 'member', canEdit: false, canExpense: true })
+        const { useTripStore } = await import('../../stores/trip')
+        useTripStore().travelers = ['我', '阿華']
+        liveSync.members[0].traveler = '我'
+        const wrapper = mount(SettingsMembersTab, { global: { stubs, provide: { [SETTINGS_DIALOG_KEY as symbol]: useConfirmModal() } } })
+        await flushPromises()
+        // 只能改自己的，看不到擁有者那筆的選單
+        expect(wrapper.find('[data-test="traveler-select-u1"]').exists()).toBe(false)
+        const select = wrapper.find('[data-test="traveler-select-u2"]')
+        const opts = select.findAll('option')
+        expect(opts.find(o => o.text().startsWith('我'))!.attributes('disabled')).toBeDefined()
+        expect(opts.some(o => o.text().includes('用「小明」新增'))).toBe(true)
+        await select.setValue('阿華')
+        await flushPromises()
+        expect(setMemberTraveler).toHaveBeenLastCalledWith('t1', 'u2', '阿華', false)
+        await select.setValue('__new_self__')
+        await flushPromises()
+        expect(setMemberTraveler).toHaveBeenLastCalledWith('t1', 'u2', '小明', true)
+    })
+})
+
 describe('加入行程視窗', () => {
     it('登入後顯示邀請內容，按加入後清掉邀請', async () => {
         const auth = useAuthStore()
         auth.configured = true
         auth.ready = true
         auth.user = { ...me, uid: 'u2' }
-        fetchInvite.mockResolvedValue({ code: 'abc123', tripId: 't1', tripTitle: '京都', canEdit: false, canExpense: true, createdBy: 'u1', createdByName: 'A', createdAt: '', expiresAt: Date.now() + 86400000, revoked: false })
+        fetchInvite.mockResolvedValue({ code: 'abc123', tripId: 't1', tripTitle: '京都', canEdit: false, canExpense: true, createdBy: 'u1', createdByName: 'A', createdAt: '', expiresAt: Date.now() + 86400000, revoked: false, travelers: ['我', '小明', '阿華'], claimed: ['我'] })
         pendingInvite.code = 'abc123'
         const wrapper = mount(JoinTripModal, { global: { stubs } })
         await flushPromises()
         expect(wrapper.text()).toContain('加入「京都」')
+        // 已被認領的旅伴不能選
+        const chips = wrapper.findAll('[data-test="traveler-picker"] button')
+        expect(chips.find(b => b.text() === '我')!.attributes('disabled')).toBeDefined()
+        await chips.find(b => b.text() === '小明')!.trigger('click')
         await wrapper.find('[data-test="join-trip"]').trigger('click')
         await flushPromises()
-        expect(joinTrip).toHaveBeenCalledWith('abc123')
+        expect(joinTrip).toHaveBeenCalledWith('abc123', { name: '小明', isNew: false })
         expect(pendingInvite.code).toBe('')
     })
 
@@ -108,7 +141,7 @@ describe('加入行程視窗', () => {
         auth.configured = true
         auth.ready = true
         auth.user = { ...me, uid: 'u2' }
-        fetchInvite.mockResolvedValue({ code: 'old111', tripId: 't1', tripTitle: '京都', canEdit: true, canExpense: true, createdBy: 'u1', createdByName: 'A', createdAt: '', expiresAt: Date.now() - 1000, revoked: false })
+        fetchInvite.mockResolvedValue({ code: 'old111', tripId: 't1', tripTitle: '京都', canEdit: true, canExpense: true, createdBy: 'u1', createdByName: 'A', createdAt: '', expiresAt: Date.now() - 1000, revoked: false, travelers: [], claimed: [] })
         pendingInvite.code = 'old111'
         const wrapper = mount(JoinTripModal, { global: { stubs } })
         await flushPromises()

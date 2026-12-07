@@ -11,6 +11,7 @@ async function t(name, p) { try { await p; pass++; console.log('ok  ', name) } c
 const owner = env.authenticatedContext('u1').firestore()
 const bob = env.authenticatedContext('u2').firestore()
 const eve = env.authenticatedContext('u3').firestore()
+const cat = env.authenticatedContext('u4').firestore()
 const now = new Date().toISOString()
 const tripDoc = { title: 'T', startDate: '2026-09-10', settings: { a: 1 }, travelers: ['我'], currencies: {}, backups: [], ownerId: 'u1', memberIds: ['u1'], members: { u1: { role: 'owner', name: 'A' } }, createdAt: now, updatedAt: now, updatedBy: 'u1', schemaVersion: 1 }
 
@@ -39,6 +40,19 @@ await t('bob edits trip content', assertSucceeds(updateDoc(doc(bob, 'trips/t1'),
 await t('bob writes day', assertSucceeds(setDoc(doc(bob, 'trips/t1/days/d000'), { x: 3 })))
 await t('bob editor cannot change members', assertFails(updateDoc(doc(bob, 'trips/t1'), { title: 'x', 'members.u2.role': 'owner' })))
 await t('owner content update via batch.update', assertSucceeds((async () => { const b = writeBatch(owner); b.update(doc(owner, 'trips/t1'), { title: 'O', settings: { b: 2 }, updatedAt: now, updatedBy: 'u1' }); await b.commit() })()))
+// 旅伴連動
+const catEntry = { role: 'member', canEdit: false, canExpense: true, name: 'C', photoURL: '', joinedAt: now, inviteCode: 'inv1' }
+await t('cat cannot join adding two travelers', assertFails(updateDoc(doc(cat, 'trips/t1'), { memberIds: arrayUnion('u4'), 'members.u4': { ...catEntry, traveler: '小美' }, travelers: ['我', '小美', '多的'] })))
+await t('cat cannot join adding a name other than hers', assertFails(updateDoc(doc(cat, 'trips/t1'), { memberIds: arrayUnion('u4'), 'members.u4': { ...catEntry, traveler: '小美' }, travelers: arrayUnion('別人') })))
+await t('cat joins as new traveler', assertSucceeds(updateDoc(doc(cat, 'trips/t1'), { memberIds: arrayUnion('u4'), 'members.u4': { ...catEntry, traveler: '小美' }, travelers: arrayUnion('小美') })))
+await t('bob claims existing traveler', assertSucceeds(updateDoc(doc(bob, 'trips/t1'), { 'members.u2.traveler': '我' })))
+await t('bob cannot set cat traveler', assertFails(updateDoc(doc(bob, 'trips/t1'), { 'members.u4.traveler': '我' })))
+await t('bob cannot claim and raise perms', assertFails(updateDoc(doc(bob, 'trips/t1'), { 'members.u2.traveler': '我', 'members.u2.canExpense': true, 'members.u2.role': 'owner' })))
+await t('cat (no edit) cannot remove travelers', assertFails(updateDoc(doc(cat, 'trips/t1'), { 'members.u4.traveler': '我', travelers: ['我'] })))
+await t('cat claims a new name', assertSucceeds(updateDoc(doc(cat, 'trips/t1'), { 'members.u4.traveler': '阿美', travelers: arrayUnion('阿美') })))
+await t('cat clears her traveler', assertSucceeds(updateDoc(doc(cat, 'trips/t1'), { 'members.u4.traveler': deleteField() })))
+await t('owner links cat', assertSucceeds(updateDoc(doc(owner, 'trips/t1'), { 'members.u4.traveler': '小美' })))
+await t('cat leaves', assertSucceeds(updateDoc(doc(cat, 'trips/t1'), { memberIds: arrayRemove('u4'), 'members.u4': deleteField() })))
 await t('owner revoke invite', assertSucceeds(updateDoc(doc(owner, 'invites/inv1'), { revoked: true })))
 await t('eve cannot join revoked', assertFails(updateDoc(doc(eve, 'trips/t1'), { memberIds: arrayUnion('u3'), 'members.u3': { role: 'member', canEdit: false, canExpense: true, name: 'E', inviteCode: 'inv1' } })))
 await t('owner expired invite', assertSucceeds(setDoc(doc(owner, 'invites/inv2'), { ...inv, expiresAt: Timestamp.fromMillis(Date.now() - 1000) })))

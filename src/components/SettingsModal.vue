@@ -1,44 +1,78 @@
 <template>
   <transition name="fade">
-    <div v-if="isOpen" class="fixed inset-0 flex items-center justify-center p-4" :style="{ zIndex }">
+    <div v-if="isOpen" class="fixed inset-0 flex items-stretch md:items-center justify-center md:p-6" :style="{ zIndex }">
       <div class="absolute inset-0 bg-black/60 backdrop-blur-sm" @click="emit('close')"></div>
-      <div class="bg-white w-full max-w-xs md:max-w-lg md:rounded-3xl rounded-2xl shadow-2xl overflow-hidden relative z-10 max-h-[85vh] flex flex-col">
-        
-        <!-- Header & Tabs -->
-        <div class="bg-white border-b border-gray-100 shrink-0">
-          <h3 class="text-lg font-bold text-jp-dark py-4 text-center">設定</h3>
-          
-          <div class="flex px-2">
-            <button 
-              v-for="tab in tabs" 
-              :key="tab.id"
-              @click="activeTab = tab.id"
-              class="flex-1 pb-2 text-xs font-bold border-b-2 transition-colors relative"
-              :class="activeTab === tab.id ? 'text-jp-red border-jp-red' : 'text-gray-400 border-transparent hover:text-gray-600'"
-            >
-              {{ tab.name }}
+      <div
+        role="dialog"
+        aria-label="設定"
+        class="relative z-10 w-full bg-[#FAF7EF] shadow-2xl overflow-hidden flex
+               h-full md:h-[min(86vh,720px)] md:max-w-4xl md:rounded-3xl"
+        data-test="settings-dialog"
+      >
+        <!-- 左：分組清單（手機版選了項目後隱藏） -->
+        <nav
+          class="flex-col w-full md:w-72 lg:w-80 md:shrink-0 md:border-r md:border-[#E6DDC8] md:bg-[#F6F1E4] min-h-0"
+          :class="detailOpen ? 'hidden md:flex' : 'flex'"
+          aria-label="設定項目"
+        >
+          <div class="h-14 shrink-0 flex items-center gap-1 px-2 pt-[env(safe-area-inset-top)] box-content">
+            <button type="button" class="w-11 h-11 rounded-xl text-gray-500 hover:bg-black/5 flex items-center justify-center" aria-label="關閉設定" @click="emit('close')">
+              <font-awesome-icon icon="fa-solid fa-times" class="text-lg" />
+            </button>
+            <h3 class="text-lg font-black text-jp-dark">設定</h3>
+          </div>
+          <div class="flex-1 overflow-y-auto hide-scrollbar pb-4">
+            <template v-for="group in groups" :key="group.name">
+              <div class="px-5 pt-3 pb-1.5 text-xs font-bold text-gray-500">{{ group.name }}</div>
+              <div class="mx-3 rounded-2xl bg-white border border-[#EEE7D6] overflow-hidden">
+                <button
+                  v-for="item in group.items"
+                  :key="item.id"
+                  type="button"
+                  class="w-full flex items-center gap-3 px-3.5 py-3 text-left border-b border-[#F1EBDD] last:border-b-0 transition-colors"
+                  :class="activeTab === item.id ? 'md:bg-[#FFF4D6]' : 'hover:bg-[#FFFBEF]'"
+                  :aria-current="activeTab === item.id ? 'page' : undefined"
+                  :data-test="`settings-item-${item.id}`"
+                  @click="open(item.id)"
+                >
+                  <span class="w-8 h-8 rounded-lg flex items-center justify-center shrink-0 text-sm" :style="{ background: item.bg, color: item.fg }">
+                    <font-awesome-icon :icon="item.icon" />
+                  </span>
+                  <span class="flex-1 min-w-0">
+                    <span class="block font-bold text-sm text-jp-dark">{{ item.name }}</span>
+                    <span class="block text-xs text-gray-500 truncate">{{ item.summary }}</span>
+                  </span>
+                  <font-awesome-icon icon="fa-solid fa-chevron-right" class="text-xs text-[#C9BE9F] md:hidden" />
+                </button>
+              </div>
+            </template>
+            <p class="text-center text-[11px] text-gray-400 pt-5">{{ appName }} v{{ appVersion }}</p>
+          </div>
+        </nav>
+
+        <!-- 右：內容（手機版是下一層頁面） -->
+        <section class="flex-col flex-1 min-w-0 min-h-0 bg-[#FAF7EF]" :class="detailOpen ? 'flex' : 'hidden md:flex'">
+          <div class="h-14 shrink-0 flex items-center gap-1 px-2 md:px-6 pt-[env(safe-area-inset-top)] box-content">
+            <button type="button" class="md:hidden w-11 h-11 rounded-xl text-gray-500 hover:bg-black/5 flex items-center justify-center" aria-label="回到設定清單" data-test="settings-back" @click="detailOpen = false">
+              <font-awesome-icon icon="fa-solid fa-chevron-left" class="text-lg" />
+            </button>
+            <h3 class="text-lg md:text-xl font-black text-jp-dark flex-1">{{ current.name }}</h3>
+            <button type="button" class="hidden md:flex w-11 h-11 rounded-xl text-gray-500 hover:bg-black/5 items-center justify-center" aria-label="關閉設定" @click="emit('close')">
+              <font-awesome-icon icon="fa-solid fa-times" class="text-lg" />
             </button>
           </div>
-        </div>
-        
-        <!-- Content Scrollable Area -->
-        <div class="flex-1 overflow-y-auto hide-scrollbar p-6">
-          
-          <SettingsTripTab v-if="activeTab === 'trip'" />
-          <SettingsPrefsTab v-if="activeTab === 'prefs'" />
-          <SettingsAiTab v-if="activeTab === 'ai'" />
-          <SettingsPassesTab v-if="activeTab === 'passes'" />
-          <SettingsSystemTab v-if="activeTab === 'system'" @close="emit('close')" />
-          <SettingsMembersTab v-if="activeTab === 'members'" />
-          <SettingsAccountTab v-if="activeTab === 'account'" />
-        </div>
-
-        <div class="p-4 border-t border-gray-100 text-center bg-white shrink-0">
-          <p class="text-[10px] text-gray-400">{{ appName }} v{{ appVersion }}</p>
-          <button @click="emit('close')" class="mt-2 text-gray-400 hover:text-gray-600">
-            <font-awesome-icon icon="fa-solid fa-times" class="text-xl" />
-          </button>
-        </div>
+          <div class="flex-1 overflow-y-auto hide-scrollbar px-5 md:px-6 pb-8 pt-1">
+            <div class="max-w-xl">
+              <SettingsTripTab v-if="activeTab === 'trip'" />
+              <SettingsPassesTab v-else-if="activeTab === 'passes'" />
+              <SettingsMembersTab v-else-if="activeTab === 'members'" />
+              <SettingsAccountTab v-else-if="activeTab === 'account'" />
+              <SettingsPrefsTab v-else-if="activeTab === 'prefs'" />
+              <SettingsAiTab v-else-if="activeTab === 'ai'" />
+              <SettingsSystemTab v-else-if="activeTab === 'system'" @close="emit('close')" />
+            </div>
+          </div>
+        </section>
       </div>
     </div>
   </transition>
@@ -55,8 +89,11 @@
 </template>
 
 <script setup lang="ts">
-import { ref, watch, toRef, provide } from 'vue'
+import { ref, computed, watch, toRef, provide } from 'vue'
 import { useTripStore } from '../stores/trip.ts'
+import { useTripListStore } from '../stores/tripList'
+import { useAuthStore } from '../stores/auth'
+import { syncState } from '../services/cloudSync'
 import ConfirmModal from './ConfirmModal.vue'
 import SettingsTripTab from './settings/SettingsTripTab.vue'
 import SettingsPrefsTab from './settings/SettingsPrefsTab.vue'
@@ -82,28 +119,81 @@ const { zIndex } = useDynamicZIndex(toRef(props, 'isOpen'))
 const emit = defineEmits(['close'])
 
 const store = useTripStore()
+const tripList = useTripListStore()
+const auth = useAuthStore()
 
 // 各分頁共用同一個確認/提示對話框
 const dialog = useConfirmModal()
 provide(SETTINGS_DIALOG_KEY, dialog)
 
-const activeTab = ref('trip')
-const tabs = [
-  { id: 'trip', name: '行程' },
-  { id: 'prefs', name: '偏好' },
-  { id: 'ai', name: 'AI' },
-  { id: 'passes', name: '票券' },
-  { id: 'system', name: '系統' },
-  { id: 'members', name: '成員' },
-  { id: 'account', name: '帳號' }
-]
+type ItemId = 'trip' | 'passes' | 'members' | 'account' | 'prefs' | 'ai' | 'system'
+interface Item { id: ItemId; name: string; icon: string; bg: string; fg: string; summary: string }
 
-watch(() => store.settingsTab, (newTab) => {
-  if (newTab) activeTab.value = newTab
-}, { immediate: true })
+const md = (d: string) => {
+  const [, m, day] = (d || '').split('-')
+  return m && day ? `${+m}/${+day}` : ''
+}
 
-// 開啟時切到 store 指定的分頁
-watch(() => props.isOpen, (open) => {
-  if (open) activeTab.value = store.settingsTab
+const groups = computed<{ name: string; items: Item[] }[]>(() => {
+  const trip = tripList.activeTrip
+  const members = syncState.tripId === trip?.id ? syncState.members.length : 0
+  const ai = store.settings.aiSettings
+  const start = md(store.startDate)
+  return [
+    {
+      name: '這趟行程',
+      items: [
+        { id: 'trip', name: '行程資訊', icon: 'fa-solid fa-suitcase-rolling', bg: '#F3E7CA', fg: '#8A6A00',
+          summary: [store.title || '未命名行程', start && `${start} 起`, `${store.travelers.length} 位旅伴`].filter(Boolean).join(' · ') },
+        { id: 'passes', name: '交通票券', icon: 'fa-solid fa-ticket', bg: '#F3E7CA', fg: '#8A6A00',
+          summary: store.passes.length ? `${store.passes.length} 張` : '還沒有票券' }
+      ]
+    },
+    {
+      name: '共用',
+      items: [
+        { id: 'members', name: '成員與邀請', icon: 'fa-solid fa-user-group', bg: '#E3ECD6', fg: '#3E5124',
+          summary: !trip?.cloud ? '只在這台裝置' : members > 1 ? `${members} 人共用` : '只有你，邀請旅伴一起編輯' },
+        { id: 'account', name: '帳號與同步', icon: 'fa-solid fa-cloud', bg: '#E3ECD6', fg: '#3E5124',
+          summary: auth.user ? `${auth.user.name} · 已登入` : '尚未登入' }
+      ]
+    },
+    {
+      name: 'App',
+      items: [
+        { id: 'prefs', name: '偏好', icon: 'fa-solid fa-sliders', bg: '#DFE8F2', fg: '#2F5785',
+          summary: `${store.settings.currency || 'JPY'} · ${store.settings.timeFormat === '12h' ? '12 小時制' : '24 小時制'}` },
+        { id: 'ai', name: 'AI 助手', icon: 'fa-solid fa-wand-magic-sparkles', bg: '#EAE1F2', fg: '#5B3F7A',
+          summary: ai?.apiKey ? `已設定 · ${ai.model || '預設模型'}` : '尚未設定 API Key' },
+        { id: 'system', name: '備份與資料', icon: 'fa-solid fa-box-archive', bg: '#EEEEEE', fg: '#5A5348',
+          summary: '匯出、匯入、範例行程' }
+      ]
+    }
+  ]
 })
+
+const allItems = computed(() => groups.value.flatMap(g => g.items))
+const activeTab = ref<ItemId>('trip')
+/** 手機版：true 顯示內容頁，false 顯示清單。平板／桌面兩欄同時顯示，不受影響 */
+const detailOpen = ref(false)
+const current = computed(() => allItems.value.find(i => i.id === activeTab.value) || allItems.value[0])
+
+const open = (id: ItemId) => {
+  activeTab.value = id
+  detailOpen.value = true
+}
+
+// 從別的地方指定要打開哪一項（例如 AI 助手的「設定」按鈕）
+const applyRequested = () => {
+  const tab = store.settingsTab as ItemId | ''
+  if (tab && allItems.value.some(i => i.id === tab)) {
+    activeTab.value = tab
+    detailOpen.value = true
+  } else {
+    activeTab.value = 'trip'
+    detailOpen.value = false
+  }
+}
+watch(() => store.settingsTab, applyRequested, { immediate: true })
+watch(() => props.isOpen, (isOpen) => { if (isOpen) applyRequested() })
 </script>

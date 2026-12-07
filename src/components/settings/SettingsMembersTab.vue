@@ -2,7 +2,7 @@
   <div class="space-y-5">
     <div v-if="!auth.configured || !auth.user" class="rounded-2xl bg-[#F3E7CA] p-4 text-sm leading-relaxed text-jp-dark">
       <div class="font-bold mb-1">先登入才能和旅伴共用</div>
-      到「帳號」分頁用 Google 登入，並把行程上傳到雲端後，就能產生邀請連結給旅伴。
+      到「帳號與同步」用 Google 登入，並把行程上傳到雲端後，就能產生邀請連結給旅伴。
     </div>
 
     <div v-else-if="!activeTrip?.cloud" class="rounded-2xl bg-[#F3E7CA] p-4 text-sm leading-relaxed text-jp-dark space-y-3">
@@ -50,6 +50,24 @@
               <font-awesome-icon icon="fa-solid fa-user-minus" class="text-sm" />
             </button>
           </div>
+          <label v-if="canSetTraveler(m)" class="flex items-center gap-2 text-xs text-gray-500">
+            <span class="shrink-0">{{ m.uid === auth.user.uid ? '我是旅伴' : '旅伴' }}</span>
+            <select
+              class="flex-1 min-w-0 px-2 py-1.5 rounded-lg border bg-white text-jp-dark font-bold text-xs"
+              :class="m.traveler ? 'border-gray-200' : 'border-[#E6B422]'"
+              :value="m.traveler && travelers.includes(m.traveler) ? m.traveler : ''"
+              :disabled="busy"
+              :data-test="`traveler-select-${m.uid}`"
+              @change="pickTraveler(m, ($event.target as HTMLSelectElement).value)"
+            >
+              <option value="">還沒選</option>
+              <option v-for="t in travelers" :key="t" :value="t" :disabled="!!takenBy(t, m.uid)">
+                {{ t }}{{ takenBy(t, m.uid) ? `（${takenBy(t, m.uid)}）` : '' }}
+              </option>
+              <option v-if="m.uid === auth.user.uid && !travelers.includes(m.name)" :value="NEW_SELF">＋ 用「{{ m.name }}」新增一位</option>
+            </select>
+          </label>
+          <div v-else-if="m.traveler" class="text-xs text-gray-500">旅伴：<span class="font-bold text-jp-dark">{{ m.traveler }}</span></div>
           <div v-if="isOwner && m.role !== 'owner'" class="flex gap-2">
             <label class="flex-1 flex items-center gap-2 px-3 py-2 rounded-xl text-xs font-bold cursor-pointer" :class="m.canEdit ? 'bg-[#F3E7CA] text-jp-dark' : 'bg-gray-50 text-gray-400'">
               <input type="checkbox" class="w-4 h-4 accent-[#E6B422]" :checked="m.canEdit" @change="setPerm(m, 'canEdit', ($event.target as HTMLInputElement).checked)" />
@@ -180,6 +198,8 @@ import {
   type InviteInfo
 } from '../../services/members'
 import { useNotificationStore } from '../../stores/notification'
+import { useTripStore } from '../../stores/trip'
+import { setMemberTraveler } from '../../services/members'
 import { useSettingsDialog } from './dialog'
 
 const auth = useAuthStore()
@@ -190,6 +210,24 @@ const dialog = useSettingsDialog()
 const activeTrip = computed(() => tripList.activeTrip)
 const isOwner = computed(() => activeTrip.value?.role === 'owner')
 const members = computed(() => (syncState.tripId === activeTrip.value?.id ? syncState.members : []))
+
+const tripStore = useTripStore()
+const travelers = computed(() => tripStore.travelers)
+const NEW_SELF = '__new_self__'
+
+/** 自己可以選自己是哪位旅伴；擁有者可以幫每個人選 */
+const canSetTraveler = (m: MemberInfo) => m.uid === auth.user?.uid || isOwner.value
+/** 這個旅伴名字已經被別的帳號認領時，回傳那個人的名字 */
+const takenBy = (t: string, uid: string) => members.value.find(x => x.uid !== uid && x.traveler === t)?.name || ''
+
+const pickTraveler = (m: MemberInfo, value: string) => {
+  const addNew = value === NEW_SELF
+  const name = addNew ? m.name : value
+  void run(async () => {
+    // 新名字會由雲端同步回來，不在本機另外改（沒有編輯權限的人本機改了也推不上去）
+    await setMemberTraveler(activeTrip.value!.id, m.uid, name, addNew)
+  }, '設定旅伴失敗')
+}
 
 const busy = ref(false)
 const newCanEdit = ref(true)

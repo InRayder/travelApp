@@ -7,6 +7,8 @@ rules_version = '2';
 // - 擁有者（ownerId）：全部都能改，可以邀請、改成員權限、移除成員、刪除行程。
 // - 成員：members[uid].canEdit 可以改行程內容；members[uid].canExpense 可以記帳；兩個都沒有就只能看。
 // 加入：拿到邀請連結（invites/{code}）的人，登入後把自己加進 memberIds，權限必須跟邀請一致、邀請沒過期也沒作廢。
+// 旅伴連動：members[uid].traveler 是這個帳號在行程裡的旅伴名字。成員可以改自己的（加入時或之後），
+// 選新名字時可以順便把這個名字加到 travelers 最後；擁有者可以改每個人的。
 service cloud.firestore {
   match /databases/{database}/documents {
 
@@ -45,7 +47,7 @@ service cloud.firestore {
         && request.resource.data.memberIds == [me()]
         && request.resource.data.members[me()].role == 'owner';
 
-      allow update: if ownerUpdate() || editorUpdate() || joinWithInvite() || leaveTrip();
+      allow update: if ownerUpdate() || editorUpdate() || joinWithInvite() || leaveTrip() || claimTraveler();
 
       allow delete: if signedIn() && resource.data.ownerId == me();
 
@@ -65,6 +67,14 @@ service cloud.firestore {
           && request.resource.data.diff(resource.data).affectedKeys().hasOnly(contentKeys());
       }
 
+      // travelers 只能不變，或在最後加上 name 這一個名字
+      function travelersOk(before, after, name) {
+        return after.get('travelers', []) == before.get('travelers', [])
+          || (name is string && name.size() > 0 && name.size() <= 40
+              && !(name in before.get('travelers', []))
+              && after.travelers == before.get('travelers', []).concat([name]));
+      }
+
       // 用邀請加入：只能把自己加進來，權限要跟邀請一致
       function joinWithInvite() {
         let before = resource.data;
@@ -73,7 +83,9 @@ service cloud.firestore {
         let inv = get(/databases/$(database)/documents/invites/$(entry.inviteCode)).data;
         return signedIn()
           && !(me() in before.memberIds)
-          && after.diff(before).affectedKeys().hasOnly(['memberIds', 'members'])
+          && after.diff(before).affectedKeys().hasOnly(['memberIds', 'members', 'travelers'])
+          && travelersOk(before, after, entry.get('traveler', ''))
+          && (!('traveler' in entry) || (entry.traveler is string && entry.traveler.size() <= 40))
           && after.memberIds.hasAll(before.memberIds)
           && after.memberIds.size() == before.memberIds.size() + 1
           && me() in after.memberIds
@@ -97,6 +109,20 @@ service cloud.firestore {
           && after.memberIds.toSet() == before.memberIds.toSet().difference([me()].toSet())
           && after.members.diff(before.members).affectedKeys().hasOnly([me()])
           && !(me() in after.members);
+      }
+
+      // 成員設定自己是哪一位旅伴：只能改自己那筆的 traveler（可加新名字到 travelers 最後）
+      function claimTraveler() {
+        let before = resource.data;
+        let after = request.resource.data;
+        let mine = after.members[me()];
+        return signedIn()
+          && me() in before.memberIds
+          && after.diff(before).affectedKeys().hasOnly(['members', 'travelers'])
+          && after.members.diff(before.members).affectedKeys().hasOnly([me()])
+          && mine.diff(before.members[me()]).affectedKeys().hasOnly(['traveler'])
+          && (!('traveler' in mine) || (mine.traveler is string && mine.traveler.size() <= 40))
+          && travelersOk(before, after, mine.get('traveler', ''));
       }
 
       match /{sub}/{docId} {

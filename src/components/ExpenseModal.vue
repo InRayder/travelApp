@@ -87,6 +87,7 @@
 </template>
 
 <script setup lang="ts">
+import { useTravelerLinks } from '../composables/useTravelerLinks'
 import { ref, watch, toRef } from 'vue'
 import { useTripStore } from '../stores/trip.ts'
 import type { Expense } from '../stores/trip.ts'
@@ -102,6 +103,8 @@ const { zIndex } = useDynamicZIndex(toRef(props, 'isOpen'))
 const emit = defineEmits(['close', 'save', 'delete'])
 
 const store = useTripStore()
+const { myTraveler } = useTravelerLinks()
+
 const form = ref<Expense>({
   id: '',
   title: '',
@@ -127,7 +130,8 @@ watch(() => props.isOpen, (newVal) => {
         amount: 0, 
         currency: store.settings.currency, 
         category: 'food', 
-        payer: store.travelers[0],
+        // 共用行程裡已經認領旅伴的人，預設是自己付錢
+        payer: myTraveler.value || store.travelers[0],
         splitMethod: 'average', 
         involved: [...store.travelers], 
         customShares: {},

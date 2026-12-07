@@ -46,6 +46,8 @@ export interface MemberInfo {
     canEdit: boolean
     canExpense: boolean
     joinedAt: string
+    /** 這個帳號在行程裡是哪一位旅伴 */
+    traveler: string
 }
 
 export function membersOf(data: DocumentData | undefined): MemberInfo[] {
@@ -61,7 +63,8 @@ export function membersOf(data: DocumentData | undefined): MemberInfo[] {
             role: isOwner ? 'owner' : 'member',
             canEdit: isOwner || m.canEdit === true,
             canExpense: isOwner || m.canExpense === true,
-            joinedAt: m.joinedAt || ''
+            joinedAt: m.joinedAt || '',
+            traveler: typeof m.traveler === 'string' ? m.traveler : ''
         } as MemberInfo
     }).sort((a, b) => (a.role === 'owner' ? -1 : b.role === 'owner' ? 1 : a.joinedAt.localeCompare(b.joinedAt)))
 }
