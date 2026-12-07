@@ -1,0 +1,5 @@
+{
+  "rewrites": [
+    { "source": "/__/auth/:path*", "destination": "/api/firebase-auth?path=:path*" }
+  ]
+}

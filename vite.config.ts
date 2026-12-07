@@ -14,7 +14,9 @@ export default defineConfig({
       includeAssets: ['favicon.ico', 'apple-touch-icon.png', 'masked-icon.svg'],
       workbox: {
         // @google/genai 使 index 主 chunk 略超過預設 2MB 上限，故放寬快取限制
-        maximumFileSizeToCacheInBytes: 3 * 1024 * 1024
+        maximumFileSizeToCacheInBytes: 3 * 1024 * 1024,
+        // 登入代理（/__/auth）與 API 要真的連到伺服器，不能被離線快取的首頁攔下來
+        navigateFallbackDenylist: [/^\/__\//, /^\/api\//]
       },
       manifest: {
         name: 'Easy Trip',

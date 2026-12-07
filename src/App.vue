@@ -8,6 +8,15 @@
     <div v-else class="no-print shrink-0 flex"><TabletNav :mode="layoutMode" /></div>
     <div class="view-port flex-1 min-w-0 overflow-hidden relative"> <!-- 內距由視圖處理 (Padding handled by views) -->
       <RouterView />
+      <!-- 共用行程：沒有編輯權限時提示目前的身分 -->
+      <div
+        v-if="!store.canEditTrip"
+        class="no-print pointer-events-none absolute bottom-3 left-3 z-30 px-3 py-1.5 rounded-full bg-[#F3E7CA]/95 border border-[#E6B422]/60 text-[11px] font-bold text-jp-dark shadow-sm flex items-center gap-1.5"
+        data-test="readonly-badge"
+      >
+        <font-awesome-icon :icon="store.canEditExpenses ? 'fa-solid fa-wallet' : 'fa-solid fa-eye'" class="text-[10px]" />
+        {{ store.canEditExpenses ? '共用行程：只能記帳' : '共用行程：只能檢視' }}
+      </div>
     </div>
     
     <div class="no-print"><GlobalNotification /></div>
@@ -38,6 +47,8 @@
       <InstallPrompt v-if="!store.isOnboardingOpen" />
       <OnboardingModal :isOpen="store.isOnboardingOpen" @close="store.completeOnboarding()" />
       <CloudMigrationModal v-if="authStore.configured" />
+      <JoinTripModal v-if="authStore.configured" />
+      <TravelerPickModal v-if="authStore.configured" />
     </div>
   </div>
   <SpeedInsights />
@@ -57,6 +68,9 @@ import OnboardingModal from './components/OnboardingModal.vue'
 import GlobalNotification from './components/GlobalNotification.vue'
 import TabletNav from './components/tablet/TabletNav.vue'
 import CloudMigrationModal from './components/CloudMigrationModal.vue'
+import JoinTripModal from './components/JoinTripModal.vue'
+import TravelerPickModal from './components/TravelerPickModal.vue'
+import { captureInviteFromUrl, pendingInvite } from './services/inviteLink'
 import { useAuthStore } from './stores/auth'
 import { syncActiveTrip } from './services/cloudSync'
 import { useLayoutMode } from './composables/useLayoutMode'
@@ -80,7 +94,9 @@ onMounted(() => {
   // 先讀取（或建立）多行程索引，取得目前作用中的行程 id，再載入該行程的實際資料
   tripListStore.loadIndex()
   store.loadData(tripListStore.activeTripId)
-  store.checkOnboarding()
+  // 從邀請連結打開：先處理加入行程，不跳出新手導覽
+  captureInviteFromUrl()
+  if (!pendingInvite.code) store.checkOnboarding()
   window.addEventListener('beforeinstallprompt', handleInstallPrompt)
   // 雲端登入（沒設定 Firebase 時什麼都不做）
   void authStore.init()

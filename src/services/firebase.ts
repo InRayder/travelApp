@@ -22,6 +22,19 @@ export const firebaseConfig = {
     messagingSenderId: env.VITE_FIREBASE_MESSAGING_SENDER_ID as string | undefined
 }
 
+/**
+ * 登入走 App 自己的網址（見 api/firebase-auth.js）的網域，用逗號分隔，例如 `travel-app.vercel.app`。
+ * 在這些網址上，authDomain 改成目前網址，加到主畫面的 App 整頁導向登入後才回得來。
+ * 每個網域都要在 Google Cloud 的 OAuth 用戶端加上 https://<網域>/__/auth/handler。
+ */
+const selfAuthHosts = String(env.VITE_FIREBASE_AUTH_SELF_HOSTS || '')
+    .split(',').map(h => h.trim().toLowerCase()).filter(Boolean)
+
+export function resolveAuthDomain(host = typeof window !== 'undefined' ? window.location.host : ''): string | undefined {
+    if (host && selfAuthHosts.includes(host.toLowerCase())) return host
+    return firebaseConfig.authDomain
+}
+
 export const isCloudConfigured = Boolean(
     firebaseConfig.apiKey && firebaseConfig.authDomain && firebaseConfig.projectId && firebaseConfig.appId
 )
@@ -43,7 +56,7 @@ export function getFirebase(): Promise<FirebaseServices> {
                 import('firebase/auth'),
                 import('firebase/firestore')
             ])
-            const app = initializeApp(firebaseConfig as Record<string, string>)
+            const app = initializeApp({ ...firebaseConfig, authDomain: resolveAuthDomain() } as Record<string, string>)
             const auth = authMod.initializeAuth(app, {
                 persistence: [authMod.indexedDBLocalPersistence, authMod.browserLocalPersistence],
                 popupRedirectResolver: authMod.browserPopupRedirectResolver

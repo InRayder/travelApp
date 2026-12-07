@@ -228,7 +228,7 @@ describe('行程與衝突', () => {
         const store = useTripStore()
         store.startDate = '2026-03-01'
         store.insertEvent(0, makeEvent({ id: 'b', time: '10:00' }))
-        store.insertEvent(0, makeEvent({ id: 'a', time: '09:30' }))
+        store.insertEvent(0, makeEvent({ id: 'a', time: '09:30', endTime: '10:30' }))
         store.insertEvent(0, makeEvent({ title: '無 id', time: '12:00' }))
         expect(store.days[0].events.map(e => e.id?.length ? e.time : null)).toEqual(['09:30', '10:00', '12:00'])
         expect(store.eventConflictIds).toEqual(['a', 'b'])

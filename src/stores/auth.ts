@@ -183,6 +183,9 @@ export const useAuthStore = defineStore('auth', {
                         throw e
                     }
                 }
+                // 先退出別人分享給我的行程，再刪掉我擁有的行程（含分享給別人的）
+                const { leaveAllSharedTrips } = await import('../services/members')
+                await leaveAllSharedTrips()
                 await deleteAllOwnedCloudTrips()
                 await fbUser.delete()
                 localStorage.removeItem(MIGRATION_PROMPTED_KEY)

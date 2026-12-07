@@ -23,7 +23,7 @@
               <select v-model="form.currency" class="w-1/3 bg-gray-50 p-4 rounded-2xl outline-none text-lg font-bold text-gray-600 text-center">
                 <option v-for="(_, code) in store.currencies" :key="code" :value="code">{{ code }}</option>
               </select>
-              <input v-model.number="form.amount" @focus="($event.target as HTMLInputElement).select()" type="number" class="w-2/3 bg-gray-50 p-4 rounded-2xl outline-none focus:ring-2 focus:ring-jp-accent-green text-3xl font-bold text-jp-dark font-mono text-center placeholder-gray-300" placeholder="0">
+              <input v-model.number="form.amount" @input="onAmountInput" @focus="($event.target as HTMLInputElement).select()" type="number" class="w-2/3 bg-gray-50 p-4 rounded-2xl outline-none focus:ring-2 focus:ring-jp-accent-green text-3xl font-bold text-jp-dark font-mono text-center placeholder-gray-300" placeholder="0">
             </div>
           </div>
 
@@ -55,8 +55,8 @@
           <div class="bg-gray-50 p-4 rounded-xl border border-gray-100">
             <label class="text-xs font-bold text-gray-500 block mb-2">分帳方式</label>
             <div class="flex bg-white rounded-lg p-1 border border-gray-200 mb-3">
-              <button @click="form.splitMethod = 'average'" class="flex-1 py-1.5 rounded-md text-xs font-bold transition-all" :class="form.splitMethod === 'average' ? 'bg-jp-accent-green text-white shadow-sm' : 'text-gray-400'">均分</button>
-              <button @click="form.splitMethod = 'custom'" class="flex-1 py-1.5 rounded-md text-xs font-bold transition-all" :class="form.splitMethod === 'custom' ? 'bg-jp-accent-green text-white shadow-sm' : 'text-gray-400'">自訂</button>
+              <button @click="setSplitMethod('average')" class="flex-1 py-1.5 rounded-md text-xs font-bold transition-all" :class="form.splitMethod === 'average' ? 'bg-jp-accent-green text-white shadow-sm' : 'text-gray-400'">均分</button>
+              <button @click="setSplitMethod('custom')" class="flex-1 py-1.5 rounded-md text-xs font-bold transition-all" :class="form.splitMethod === 'custom' ? 'bg-jp-accent-green text-white shadow-sm' : 'text-gray-400'">自訂</button>
             </div>
 
             <div v-if="form.splitMethod === 'average'">
@@ -71,7 +71,10 @@
             <div v-else class="space-y-2">
               <div v-for="p in store.travelers" :key="p" class="flex items-center gap-2">
                 <span class="text-sm font-bold text-gray-600 w-12">{{ p }}</span>
-                <input v-if="form.customShares" v-model.number="form.customShares[p]" @input="onShareChange(p)" type="number" class="flex-1 bg-white p-2 rounded-lg border border-gray-200 text-xs font-mono" placeholder="金額">
+                <input v-if="form.customShares" v-model.number="form.customShares[p]" @input="onShareChange(p)" type="number" class="flex-1 bg-white p-2 rounded-lg border border-gray-200 text-xs font-mono" placeholder="金額" :data-test="`share-${p}`">
+              </div>
+              <div class="text-xs" :class="shareDiff === 0 ? 'text-gray-400' : 'text-[#C2363B] font-bold'" data-test="share-total">
+                分攤合計 {{ shareTotal }} / {{ form.amount || 0 }}<span v-if="shareDiff !== 0">（差 {{ shareDiff > 0 ? '少' : '多' }} {{ Math.abs(shareDiff) }}，請調整後再儲存）</span>
               </div>
             </div>
           </div>
@@ -87,7 +90,8 @@
 </template>
 
 <script setup lang="ts">
-import { ref, watch, toRef } from 'vue'
+import { useTravelerLinks } from '../composables/useTravelerLinks'
+import { ref, watch, toRef, computed } from 'vue'
 import { useTripStore } from '../stores/trip.ts'
 import type { Expense } from '../stores/trip.ts'
 import { useDynamicZIndex } from '../composables/useZIndex'
@@ -102,6 +106,8 @@ const { zIndex } = useDynamicZIndex(toRef(props, 'isOpen'))
 const emit = defineEmits(['close', 'save', 'delete'])
 
 const store = useTripStore()
+const { myTraveler } = useTravelerLinks()
+
 const form = ref<Expense>({
   id: '',
   title: '',
@@ -118,8 +124,14 @@ const form = ref<Expense>({
 
 watch(() => props.isOpen, (newVal) => {
   if (newVal) {
+    fixedTravelers.value.clear()
     if (props.initialData) {
+      // 原封不動帶入已存的分攤，不重新計算
       form.value = JSON.parse(JSON.stringify(props.initialData))
+      if (!form.value.customShares) form.value.customShares = {}
+      store.travelers.forEach(t => { if (!(t in form.value.customShares!)) form.value.customShares![t] = 0 })
+      // 從行程預填的新記帳（還沒有 id）：付款人也預設是自己
+      if (!form.value.id && myTraveler.value) form.value.payer = myTraveler.value
     } else {
       form.value = {
         id: Date.now().toString(),
@@ -127,7 +139,8 @@ watch(() => props.isOpen, (newVal) => {
         amount: 0, 
         currency: store.settings.currency, 
         category: 'food', 
-        payer: store.travelers[0],
+        // 共用行程裡已經認領旅伴的人，預設是自己付錢
+        payer: myTraveler.value || store.travelers[0],
         splitMethod: 'average', 
         involved: [...store.travelers], 
         customShares: {},
@@ -201,27 +214,26 @@ const onShareChange = (person: string) => {
     recalculateShares()
 }
 
-watch(() => form.value.splitMethod, (val) => {
-  if (val === 'custom') {
-    // Only init if it's a fresh switch or if shares are empty/zero?
-    // User said: "When choosing custom... first split equally"
-    // So we should probably always init when switching to custom, 
-    // unless we are loading existing data? 
-    // But this watch triggers on load too if we set it.
-    // Let's check if we are just opening the modal.
-    // Actually, if we are editing an existing custom expense, we might not want to reset.
-    // But for now, let's assume switching means "I want to start custom splitting".
-    // If it was already custom (from load), this watch might not trigger if value doesn't change.
-    initCustomShares()
-  }
-})
+/**
+ * 自訂分攤只在「使用者自己操作」時重新平均：按「自訂」或改總金額。
+ * 以前是 watch splitMethod／amount，打開別人存好的自訂分攤時也會觸發，
+ * 畫面被改回平均（例如 500／700 變成 600／600），一按儲存就把正確的資料蓋掉。
+ */
+const setSplitMethod = (method: 'average' | 'custom') => {
+  if (form.value.splitMethod === method) return
+  form.value.splitMethod = method
+  if (method === 'custom') initCustomShares()
+}
 
-watch(() => form.value.amount, () => {
-    if (form.value.splitMethod === 'custom') {
-        // If amount changes, reset distribution to equal split to avoid confusion
-        initCustomShares()
-    }
-})
+const onAmountInput = () => {
+  if (form.value.splitMethod === 'custom') initCustomShares()
+}
+
+const shareTotal = computed(() => Object.entries(form.value.customShares || {})
+  .reduce((sum, [, v]) => sum + (Number(v) || 0), 0))
+/** 正數：分攤加起來比總金額少；負數：多 */
+const shareDiff = computed(() => form.value.splitMethod === 'custom'
+  ? Math.round(((Number(form.value.amount) || 0) - shareTotal.value) * 100) / 100 : 0)
 
 const toggleInvolved = (person: string) => {
   if (!form.value.involved) form.value.involved = []
@@ -232,6 +244,14 @@ const toggleInvolved = (person: string) => {
 
 const save = () => {
   if (!form.value.title || form.value.amount === undefined) return
-  emit('save', { ...form.value })
+  if (shareDiff.value !== 0) return
+  // 深拷貝：存進 store 的資料不能和這個表單共用同一個物件，否則之後表單變動會改到已存的記帳
+  const data = JSON.parse(JSON.stringify(form.value)) as Expense
+  if (data.splitMethod === 'custom') {
+    const shares: Record<string, number> = {}
+    for (const [p, v] of Object.entries(data.customShares || {})) shares[p] = Number(v) || 0
+    data.customShares = shares
+  }
+  emit('save', data)
 }
 </script>

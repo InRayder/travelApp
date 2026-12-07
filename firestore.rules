@@ -1,8 +1,14 @@
 rules_version = '2';
 
-// Easy Trip 雲端行程的存取規則（第一階段：只有擁有者本人，跨裝置同步）。
+// Easy Trip 雲端行程的存取規則
 // 部署：firebase deploy --only firestore:rules（或貼到 Firebase Console → Firestore → 規則）。
-// 第二階段（邀請旅伴、角色權限）會擴充 members 的判斷。
+//
+// 角色：
+// - 擁有者（ownerId）：全部都能改，可以邀請、改成員權限、移除成員、刪除行程。
+// - 成員：members[uid].canEdit 可以改行程內容；members[uid].canExpense 可以記帳；兩個都沒有就只能看。
+// 加入：拿到邀請連結（invites/{code}）的人，登入後把自己加進 memberIds，權限必須跟邀請一致、邀請沒過期也沒作廢。
+// 旅伴連動：members[uid].traveler 是這個帳號在行程裡的旅伴名字。成員可以改自己的（加入時或之後），
+// 選新名字時可以順便把這個名字加到 travelers 最後；擁有者可以改每個人的。
 service cloud.firestore {
   match /databases/{database}/documents {
 
@@ -10,33 +16,137 @@ service cloud.firestore {
       return request.auth != null;
     }
 
+    function me() {
+      return request.auth.uid;
+    }
+
     function tripData(tripId) {
       return get(/databases/$(database)/documents/trips/$(tripId)).data;
     }
 
-    function isMember(tripId) {
-      return signedIn() && request.auth.uid in tripData(tripId).memberIds;
+    function isMemberOf(data) {
+      return signedIn() && me() in data.memberIds;
     }
 
-    // 成員名單、擁有者、建立時間只能在建立時設定，之後一般編輯不能改
-    function keepsMembership() {
-      return request.resource.data.ownerId == resource.data.ownerId
-        && request.resource.data.memberIds == resource.data.memberIds
-        && request.resource.data.members == resource.data.members;
+    // 擁有者一律可以；成員看 members[uid] 的開關
+    function can(data, key) {
+      return signedIn() && (data.ownerId == me()
+        || (me() in data.memberIds && data.members[me()].get(key, false) == true));
+    }
+
+    // 主文件上「行程內容」的欄位（成員名單以外）
+    function contentKeys() {
+      return ['title', 'startDate', 'settings', 'travelers', 'currencies', 'backups', 'updatedAt', 'updatedBy'];
     }
 
     match /trips/{tripId} {
-      allow read: if signedIn() && request.auth.uid in resource.data.memberIds;
+      allow read: if isMemberOf(resource.data);
+
       allow create: if signedIn()
-        && request.resource.data.ownerId == request.auth.uid
-        && request.resource.data.memberIds == [request.auth.uid]
-        && request.resource.data.members[request.auth.uid].role == 'owner';
-      allow update: if signedIn() && request.auth.uid in resource.data.memberIds && keepsMembership();
-      allow delete: if signedIn() && resource.data.ownerId == request.auth.uid;
+        && request.resource.data.ownerId == me()
+        && request.resource.data.memberIds == [me()]
+        && request.resource.data.members[me()].role == 'owner';
+
+      allow update: if ownerUpdate() || editorUpdate() || joinWithInvite() || leaveTrip() || claimTraveler();
+
+      allow delete: if signedIn() && resource.data.ownerId == me();
+
+      // 擁有者：什麼都能改，但不能把擁有者換掉或把自己移出
+      function ownerUpdate() {
+        let after = request.resource.data;
+        return signedIn()
+          && resource.data.ownerId == me()
+          && after.ownerId == me()
+          && me() in after.memberIds
+          && after.members[me()].role == 'owner';
+      }
+
+      // 可編輯行程的成員：只能改內容欄位，不能動成員名單
+      function editorUpdate() {
+        return can(resource.data, 'canEdit')
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(contentKeys());
+      }
+
+      // travelers 只能不變，或在最後加上 name 這一個名字
+      function travelersOk(before, after, name) {
+        return after.get('travelers', []) == before.get('travelers', [])
+          || (name is string && name.size() > 0 && name.size() <= 40
+              && !(name in before.get('travelers', []))
+              && after.travelers == before.get('travelers', []).concat([name]));
+      }
+
+      // 用邀請加入：只能把自己加進來，權限要跟邀請一致
+      function joinWithInvite() {
+        let before = resource.data;
+        let after = request.resource.data;
+        let entry = after.members[me()];
+        let inv = get(/databases/$(database)/documents/invites/$(entry.inviteCode)).data;
+        return signedIn()
+          && !(me() in before.memberIds)
+          && after.diff(before).affectedKeys().hasOnly(['memberIds', 'members', 'travelers'])
+          && travelersOk(before, after, entry.get('traveler', ''))
+          && (!('traveler' in entry) || (entry.traveler is string && entry.traveler.size() <= 40))
+          && after.memberIds.hasAll(before.memberIds)
+          && after.memberIds.size() == before.memberIds.size() + 1
+          && me() in after.memberIds
+          && after.members.diff(before.members).affectedKeys().hasOnly([me()])
+          && entry.role == 'member'
+          && entry.canEdit == inv.canEdit
+          && entry.canExpense == inv.canExpense
+          && inv.tripId == tripId
+          && inv.revoked == false
+          && inv.expiresAt > request.time;
+      }
+
+      // 成員自己退出：只能把自己移掉（擁有者不能退出）
+      function leaveTrip() {
+        let before = resource.data;
+        let after = request.resource.data;
+        return signedIn()
+          && me() in before.memberIds
+          && before.ownerId != me()
+          && after.diff(before).affectedKeys().hasOnly(['memberIds', 'members'])
+          && after.memberIds.toSet() == before.memberIds.toSet().difference([me()].toSet())
+          && after.members.diff(before.members).affectedKeys().hasOnly([me()])
+          && !(me() in after.members);
+      }
+
+      // 成員設定自己是哪一位旅伴：只能改自己那筆的 traveler（可加新名字到 travelers 最後）
+      function claimTraveler() {
+        let before = resource.data;
+        let after = request.resource.data;
+        let mine = after.members[me()];
+        return signedIn()
+          && me() in before.memberIds
+          && after.diff(before).affectedKeys().hasOnly(['members', 'travelers'])
+          && after.members.diff(before.members).affectedKeys().hasOnly([me()])
+          && mine.diff(before.members[me()]).affectedKeys().hasOnly(['traveler'])
+          && (!('traveler' in mine) || (mine.traveler is string && mine.traveler.size() <= 40))
+          && travelersOk(before, after, mine.get('traveler', ''));
+      }
 
       match /{sub}/{docId} {
-        allow read, write: if sub in ['days', 'expenses', 'guides', 'checklists', 'passes'] && isMember(tripId);
+        allow read: if sub in ['days', 'expenses', 'guides', 'checklists', 'passes'] && isMemberOf(tripData(tripId));
+        allow write: if (sub == 'expenses' && can(tripData(tripId), 'canExpense'))
+          || (sub in ['days', 'guides', 'checklists', 'passes'] && can(tripData(tripId), 'canEdit'));
       }
+    }
+
+    // 邀請：知道邀請碼的登入者可以讀（加入前顯示行程名稱）；只有建立者能列出、作廢、刪除
+    match /invites/{code} {
+      allow get: if signedIn();
+      allow list: if signedIn() && resource.data.createdBy == me();
+      allow create: if signedIn()
+        && request.resource.data.createdBy == me()
+        && tripData(request.resource.data.tripId).ownerId == me()
+        && request.resource.data.canEdit is bool
+        && request.resource.data.canExpense is bool
+        && request.resource.data.revoked == false
+        && request.resource.data.expiresAt is timestamp;
+      allow update: if signedIn()
+        && resource.data.createdBy == me()
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['revoked']);
+      allow delete: if signedIn() && resource.data.createdBy == me();
     }
 
     match /{document=**} {

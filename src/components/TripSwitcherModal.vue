@@ -32,6 +32,10 @@
                 :class="trip.cloud ? 'bg-[#5B84B1]/15 text-[#2F5785]' : 'bg-gray-100 text-gray-500'"
               >{{ trip.cloud ? '雲端' : '只在這台裝置' }}</span>
               <span
+                v-if="trip.cloud && (trip.memberCount || 1) > 1"
+                class="px-1.5 py-0.5 rounded-full font-bold bg-[#8FA177]/20 text-[#4F6234]"
+              >{{ trip.role === 'owner' ? `共用 ${trip.memberCount} 人` : '別人分享' }}</span>
+              <span
                 v-if="!trip.cloud && tripListStore.isPristineExample(trip.id)"
                 class="px-1.5 py-0.5 rounded-full font-bold bg-[#F3E7CA] text-[#7A5B00]"
               >範例</span>
@@ -118,7 +122,7 @@
     <ConfirmModal
       :isOpen="!!pendingUnsyncId"
       title="取消同步"
-      message="這個行程會改成只存在這台裝置，並從雲端移除。其他登入同一帳號的裝置會看不到它，之後可以再上傳。確定要取消同步嗎？"
+      message="這個行程會改成只存在這台裝置，並從雲端移除。其他裝置和已加入的旅伴都會看不到它，之後可以再上傳。確定要取消同步嗎？"
       confirm-text="取消同步"
       @close="pendingUnsyncId = null"
       @confirm="confirmUnsync"
@@ -244,7 +248,9 @@ const confirmDelete = async () => {
 
 const pendingIsCloud = computed(() => !!tripListStore.trips.find(t => t.id === pendingDeleteId.value)?.cloud)
 const deleteMessage = computed(() => pendingIsCloud.value
-  ? '這是雲端行程，刪除後所有登入同一帳號的裝置都會一起消失，且無法復原。確定要刪除嗎？'
+  ? ((tripListStore.trips.find(t => t.id === pendingDeleteId.value)?.memberCount || 1) > 1
+    ? '這是共用的雲端行程，刪除後你和所有旅伴的裝置都會一起消失，且無法復原。確定要刪除嗎？'
+    : '這是雲端行程，刪除後所有登入同一帳號的裝置都會一起消失，且無法復原。確定要刪除嗎？')
   : '確定要刪除這筆行程嗎？此動作將刪除這台裝置上該行程的所有資料且無法復原。')
 
 const canDelete = (trip: { id: string; cloud?: boolean; role?: string }) => {

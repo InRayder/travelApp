@@ -12,6 +12,7 @@ import { formatDayDateStr, recalculateDayStrings, sortEventsByTime } from './tri
 import { normalizeSavedTrip, parseImportJson, sanitizeImportedTrip } from './tripCore/migrations'
 import { loadDeviceAiSettings, resolveAiSettings, saveDeviceAiSettings, stripAiSettings } from './tripCore/deviceAi'
 import { saveHooks } from './tripCore/saveHooks'
+import { useNotificationStore } from './notification'
 import type { TripSnapshot } from './tripCore/cloudDocs'
 import type {
     Guide,
@@ -23,6 +24,13 @@ import type {
     Settings,
     TripState
 } from './types'
+
+let lastReadOnlyNotice = 0
+function notifyReadOnly(msg: string) {
+    if (Date.now() - lastReadOnlyNotice < 2000) return
+    lastReadOnlyNotice = Date.now()
+    useNotificationStore().add(msg, 'warning')
+}
 
 // Re-export types for external use
 export type {
@@ -96,7 +104,8 @@ export const useTripStore = defineStore('trip', {
         isOnboardingOpen: false,
         isSettingsOpen: false,
         isAiAssistantOpen: false,
-        settingsTab: 'trip',
+        // 空字串：手機版先顯示設定清單；有值：直接打開那一項
+        settingsTab: '',
         transportConflictIds: [] as string[],
         eventConflictIds: [] as string[],
         categories: createDefaultCategories(),
@@ -106,10 +115,33 @@ export const useTripStore = defineStore('trip', {
     getters: {
         currentCurrency(): Currency {
             return this.currencies[this.settings.currency] || this.currencies['JPY']
+        },
+        /** 目前這個行程我能不能改行程內容（本機行程、自己的雲端行程一律可以） */
+        canEditTrip(): boolean {
+            const meta = useTripListStore().trips.find(t => t.id === this.id)
+            return !meta?.cloud || meta.role === 'owner' || meta.canEdit === true
+        },
+        /** 目前這個行程我能不能記帳 */
+        canEditExpenses(): boolean {
+            const meta = useTripListStore().trips.find(t => t.id === this.id)
+            return !meta?.cloud || meta.role === 'owner' || meta.canExpense === true
         }
     },
     actions: {
+        /** 沒有編輯行程權限時提示並回傳 false */
+        guardEdit(): boolean {
+            if (this.canEditTrip) return true
+            notifyReadOnly(this.canEditExpenses ? '你在這個行程只能記帳，不能修改行程內容' : '你在這個行程只能檢視，不能修改')
+            return false
+        },
+        /** 沒有記帳權限時提示並回傳 false */
+        guardExpense(): boolean {
+            if (this.canEditExpenses) return true
+            notifyReadOnly('你在這個行程沒有記帳權限')
+            return false
+        },
         addChecklistItem(categoryId: string, text: string) {
+            if (!this.guardEdit()) return
             const category = this.checklists.find(c => c.id === categoryId)
             if (category) {
                 category.items.push({
@@ -121,6 +153,7 @@ export const useTripStore = defineStore('trip', {
             }
         },
         toggleChecklistItem(categoryId: string, itemId: string) {
+            if (!this.guardEdit()) return
             const category = this.checklists.find(c => c.id === categoryId)
             if (category) {
                 const item = category.items.find(i => i.id === itemId)
@@ -131,6 +164,7 @@ export const useTripStore = defineStore('trip', {
             }
         },
         deleteChecklistItem(categoryId: string, itemId: string) {
+            if (!this.guardEdit()) return
             const category = this.checklists.find(c => c.id === categoryId)
             if (category) {
                 category.items = category.items.filter(i => i.id !== itemId)
@@ -138,6 +172,7 @@ export const useTripStore = defineStore('trip', {
             }
         },
         addChecklistCategory(name: string) {
+            if (!this.guardEdit()) return
             this.checklists.push({
                 id: crypto.randomUUID(),
                 name,
@@ -146,6 +181,7 @@ export const useTripStore = defineStore('trip', {
             this.saveData()
         },
         deleteChecklistCategory(id: string) {
+            if (!this.guardEdit()) return
             this.checklists = this.checklists.filter(c => c.id !== id)
             this.saveData()
         },
@@ -350,10 +386,12 @@ export const useTripStore = defineStore('trip', {
             this.saveData()
         },
         updateSettings(newSettings: Partial<Settings>) {
+            if (Object.keys(newSettings).some(k => k !== 'aiSettings') && !this.guardEdit()) return
             this.settings = { ...this.settings, ...newSettings }
             this.saveData()
         },
         updateTripInfo(title: string, startDate: string) {
+            if (!this.guardEdit()) return
             this.title = title
             this.startDate = startDate
 
@@ -361,6 +399,7 @@ export const useTripStore = defineStore('trip', {
             this.saveData()
         },
         addDay() {
+            if (!this.guardEdit()) return
             const newDay: Day = {
                 dateStr: formatDayDateStr(this.startDate, this.days.length),
                 events: []
@@ -374,6 +413,7 @@ export const useTripStore = defineStore('trip', {
          * @param dayIndex 要刪除的天數索引
          */
         removeDay(dayIndex: number) {
+            if (!this.guardEdit()) return
             if (dayIndex < 0 || dayIndex >= this.days.length) return
             if (this.days.length <= 1) return // 至少保留一天
 
@@ -399,10 +439,12 @@ export const useTripStore = defineStore('trip', {
             recalculateDayStrings(this.days, this.startDate)
         },
         updateTravelers(newTravelers: string[]) {
+            if (!this.guardEdit()) return
             this.travelers = newTravelers
             this.saveData()
         },
         addPass(pass: Omit<TransportPass, 'id'>) {
+            if (!this.guardEdit()) return
             const newPass: TransportPass = {
                 id: crypto.randomUUID(),
                 ...pass
@@ -411,16 +453,19 @@ export const useTripStore = defineStore('trip', {
             this.saveData()
         },
         removePass(id: string) {
+            if (!this.guardEdit()) return
             this.passes = this.passes.filter(p => p.id !== id)
             this.saveData()
         },
         addEvent(dayIndex: number, event: Event) {
+            if (!this.guardEdit()) return
             this.days[dayIndex].events.push(event)
             sortEventsByTime(this.days[dayIndex].events)
             this.validateConflicts(dayIndex)
             this.saveData()
         },
         adjustEventTime(dayIndex: number, eventId: string, newTime: string) {
+            if (!this.guardEdit()) return
             const day = this.days[dayIndex]
             if (day) {
                 const event = day.events.find(e => e.id === eventId)
@@ -439,6 +484,7 @@ export const useTripStore = defineStore('trip', {
             this.eventConflictIds = eventConflicts
         },
         updateEvent(dayIndex: number, eventId: string, updatedEvent: Partial<Event>) {
+            if (!this.guardEdit()) return
             const day = this.days[dayIndex]
             if (day) {
                 const eventIndex = day.events.findIndex(e => e.id === eventId)
@@ -454,12 +500,14 @@ export const useTripStore = defineStore('trip', {
             this.headerCollapsed = collapsed
         },
         updateCurrencyRate(code: string, rate: number) {
+            if (!this.guardEdit()) return
             if (this.currencies[code]) {
                 this.currencies[code].rate = rate
                 this.saveData()
             }
         },
         updateGuide(newTitle: string, data: Guide, oldTitle?: string) {
+            if (!this.guardEdit()) return
             if (newTitle && data) {
                 // 1. If renaming, delete old key
                 if (oldTitle && oldTitle !== newTitle && this.attractionGuides[oldTitle]) {
@@ -471,7 +519,7 @@ export const useTripStore = defineStore('trip', {
                 this.saveData()
             }
         },
-        setSettingsOpen(isOpen: boolean, tab: string = 'trip') {
+        setSettingsOpen(isOpen: boolean, tab: string = '') {
             this.isSettingsOpen = isOpen
             if (isOpen) {
                 this.settingsTab = tab
@@ -488,24 +536,28 @@ export const useTripStore = defineStore('trip', {
         // Backup CRUD Actions (封裝備案操作)
         // ============================================
         addBackup(backup: Event) {
+            if (!this.guardEdit()) return
             const newBackup = { ...backup }
             if (!newBackup.id) newBackup.id = crypto.randomUUID()
             this.backups.push(newBackup)
             this.saveData()
         },
         removeBackup(index: number) {
+            if (!this.guardEdit()) return
             if (index >= 0 && index < this.backups.length) {
                 this.backups.splice(index, 1)
                 this.saveData()
             }
         },
         updateBackup(index: number, data: Event) {
+            if (!this.guardEdit()) return
             if (index >= 0 && index < this.backups.length) {
                 this.backups[index] = { ...data }
                 this.saveData()
             }
         },
         promoteBackupToEvent(backupIndex: number, dayIndex: number, eventData: Event) {
+            if (!this.guardEdit()) return
             if (backupIndex >= 0 && backupIndex < this.backups.length) {
                 // Ensure day exists
                 while (this.days.length <= dayIndex) {
@@ -527,6 +579,7 @@ export const useTripStore = defineStore('trip', {
         // Event CRUD Actions (封裝事件操作)
         // ============================================
         insertEvent(dayIndex: number, eventData: Event, insertIndex?: number) {
+            if (!this.guardEdit()) return
             // Ensure day exists
             while (this.days.length <= dayIndex) {
                 this.addDay()
@@ -544,6 +597,7 @@ export const useTripStore = defineStore('trip', {
             this.saveData()
         },
         removeEvent(dayIndex: number, eventId: string) {
+            if (!this.guardEdit()) return
             const day = this.days[dayIndex]
             if (day) {
                 const index = day.events.findIndex(e => e.id === eventId)
@@ -555,6 +609,7 @@ export const useTripStore = defineStore('trip', {
             }
         },
         moveEventToBackup(dayIndex: number, eventId: string) {
+            if (!this.guardEdit()) return
             const day = this.days[dayIndex]
             if (day) {
                 const index = day.events.findIndex(e => e.id === eventId)
@@ -571,18 +626,43 @@ export const useTripStore = defineStore('trip', {
         // Expense CRUD Actions (封裝支出操作)
         // ============================================
         addExpenseRecord(expense: Expense) {
+            if (!this.guardExpense()) return
             const newExpense = { ...expense }
             if (!newExpense.id) newExpense.id = crypto.randomUUID()
             this.expenses.push(newExpense)
             this.saveData()
         },
+        /**
+         * 用 id 找記帳來改：共用行程裡別人新增或刪除記帳時陣列順序會變，
+         * 用打開視窗當下的索引可能改到另一筆。找不到 id 時才退回索引。
+         */
+        updateExpense(id: string | undefined, index: number, data: Expense) {
+            if (!this.guardExpense()) return
+            const i = id ? this.expenses.findIndex(e => e.id === id) : -1
+            const at = i >= 0 ? i : (id ? -1 : index)
+            if (at >= 0 && at < this.expenses.length) {
+                this.expenses[at] = { ...data, id: this.expenses[at].id || data.id }
+                this.saveData()
+            }
+        },
+        removeExpenseById(id: string | undefined, index: number) {
+            if (!this.guardExpense()) return
+            const i = id ? this.expenses.findIndex(e => e.id === id) : -1
+            const at = i >= 0 ? i : (id ? -1 : index)
+            if (at >= 0 && at < this.expenses.length) {
+                this.expenses.splice(at, 1)
+                this.saveData()
+            }
+        },
         updateExpenseAt(index: number, data: Expense) {
+            if (!this.guardExpense()) return
             if (index >= 0 && index < this.expenses.length) {
                 this.expenses[index] = { ...data }
                 this.saveData()
             }
         },
         removeExpense(index: number) {
+            if (!this.guardExpense()) return
             if (index >= 0 && index < this.expenses.length) {
                 this.expenses.splice(index, 1)
                 this.saveData()
@@ -593,6 +673,7 @@ export const useTripStore = defineStore('trip', {
         // Guide CRUD Actions (封裝導覽操作)
         // ============================================
         deleteGuide(title: string) {
+            if (!this.guardEdit()) return
             if (this.attractionGuides[title]) {
                 delete this.attractionGuides[title]
                 this.saveData()

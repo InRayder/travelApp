@@ -15,7 +15,7 @@ const mountSettings = async () => {
 }
 
 const clickTab = async (wrapper: Awaited<ReturnType<typeof mountSettings>>, name: string) => {
-    await wrapper.findAll('button').find(b => b.text() === name)!.trigger('click')
+    await wrapper.find(`[data-test="settings-item-${({ AI: 'ai', '偏好': 'prefs', '系統': 'system' } as Record<string, string>)[name] ?? name}"]`).trigger('click')
 }
 
 const clickButton = async (wrapper: Awaited<ReturnType<typeof mountSettings>>, text: string) => {
@@ -41,6 +41,22 @@ describe('SettingsModal', () => {
 
         await clickButton(wrapper, '新增旅伴')
         expect(store.travelers).toEqual(['我', '旅伴 2'])
+    })
+
+    it('分組清單：顯示摘要，點項目進入內容、返回回到清單', async () => {
+        const store = useTripStore()
+        store.title = '九州'
+        const wrapper = await mountSettings()
+        const item = wrapper.find('[data-test="settings-item-trip"]')
+        expect(item.text()).toContain('九州')
+        expect(item.text()).toContain('1 位旅伴')
+        const nav = wrapper.find('nav')
+        expect(nav.classes()).toContain('flex')
+        await wrapper.find('[data-test="settings-item-prefs"]').trigger('click')
+        expect(nav.classes()).toContain('hidden')
+        expect(wrapper.text()).toContain('時間格式')
+        await wrapper.find('[data-test="settings-back"]').trigger('click')
+        expect(nav.classes()).not.toContain('hidden')
     })
 
     it('依 store.settingsTab 開啟指定分頁', async () => {
