@@ -82,8 +82,24 @@
               </div>
             </div>
 
-            <!-- Slide 4: Install App -->
-            <div v-if="currentSlide === 4" key="4" class="absolute inset-0 p-8 flex flex-col items-center justify-center text-center space-y-6">
+            <!-- Slide 5: Cloud sync & sharing -->
+            <div v-if="currentSlide === 4" key="cloud" class="absolute inset-0 p-8 flex flex-col items-center justify-center text-center space-y-5">
+              <div class="w-24 h-24 bg-[#5B84B1]/15 rounded-full flex items-center justify-center text-4xl text-[#5B84B1] mb-1">
+                <font-awesome-icon icon="fa-solid fa-cloud" />
+              </div>
+              <h3 class="text-xl font-bold text-jp-dark">雲端同步與共用行程</h3>
+              <p class="text-gray-600 text-sm leading-relaxed px-2">
+                到「設定 → 帳號」用 Google 登入，行程就會在手機、平板、電腦之間同步，沒網路也能照常使用。
+              </p>
+              <div class="bg-[#F3E7CA]/60 p-4 rounded-xl text-xs text-left w-full space-y-2 border border-[#E6B422]/30">
+                <p><font-awesome-icon icon="fa-solid fa-cloud-arrow-up" class="text-[#5B84B1] mr-2" />新增行程時可選擇同步到雲端，或只留在這台裝置</p>
+                <p><font-awesome-icon icon="fa-solid fa-user-plus" class="text-[#5E7A3E] mr-2" />「設定 → 成員」產生邀請連結，用 LINE 傳給旅伴</p>
+                <p><font-awesome-icon icon="fa-solid fa-sliders" class="text-[#B8860B] mr-2" />每位旅伴可分別開關「可編輯行程」「可記帳」</p>
+              </div>
+            </div>
+
+            <!-- Slide 6: Install App -->
+            <div v-if="currentSlide === 5" key="4" class="absolute inset-0 p-8 flex flex-col items-center justify-center text-center space-y-6">
               <div class="w-24 h-24 bg-jp-dark rounded-full flex items-center justify-center text-4xl text-white mb-2 shadow-lg">
                 <font-awesome-icon icon="fa-solid fa-download" />
               </div>
@@ -131,7 +147,7 @@
           <!-- Dots -->
           <div class="flex gap-2">
             <div 
-              v-for="i in 5" 
+              v-for="i in totalSlides + 1" 
               :key="i"
               class="w-2 h-2 rounded-full transition-all duration-300"
               :class="currentSlide === i - 1 ? 'bg-jp-dark w-6' : 'bg-gray-300'"
@@ -186,7 +202,7 @@ const emit = defineEmits(['close'])
 const store = useTripStore()
 
 const currentSlide = ref(0)
-const totalSlides = 4 // 0, 1, 2, 3, 4 (Total 5 slides)
+const totalSlides = 5 // 0..5，共 6 頁
 
 const canInstall = computed(() => !!store.installPromptEvent)
 const isIOS = computed(() => /iphone|ipad|ipod/.test(window.navigator.userAgent.toLowerCase()))

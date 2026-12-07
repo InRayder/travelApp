@@ -130,6 +130,36 @@
         </button>
       </section>
     </template>
+
+    <!-- 說明 -->
+    <details class="rounded-2xl border border-gray-100 bg-white p-4 text-sm text-gray-600 group" data-test="sharing-help">
+      <summary class="font-bold text-jp-dark cursor-pointer list-none flex items-center gap-2">
+        <font-awesome-icon icon="fa-solid fa-circle-question" class="text-[#5B84B1]" />
+        雲端同步與共用行程怎麼運作？
+      </summary>
+      <div class="mt-3 space-y-3 leading-relaxed text-xs">
+        <div>
+          <div class="font-bold text-jp-dark">同步</div>
+          用 Google 登入後，標示「雲端」的行程會在你所有裝置同步；沒網路時照常編輯，連上後自動上傳。「只在這台裝置」的行程不會上傳，可在「我的行程」按雲朵按鈕上傳或取消同步。
+        </div>
+        <div>
+          <div class="font-bold text-jp-dark">邀請旅伴</div>
+          擁有者在這裡選好權限與期限，按「產生邀請連結」後用 LINE 傳出去。旅伴打開連結、用 Google 登入，按「加入行程」就完成了。
+        </div>
+        <div>
+          <div class="font-bold text-jp-dark">權限</div>
+          「可編輯行程」可以改每天的行程、攻略、清單、票券與行程設定；「可記帳」可以新增、修改、刪除記帳；兩個都關就是只能檢視。擁有者隨時可以調整或移除成員。
+        </div>
+        <div>
+          <div class="font-bold text-jp-dark">兩個人同時改</div>
+          改不同天、或各記各的帳不會互相影響；同時改同一天時，以最後送出的為準。
+        </div>
+        <div>
+          <div class="font-bold text-jp-dark">退出與刪除</div>
+          成員可以自己退出；擁有者刪除行程時，所有旅伴都會看不到。AI 金鑰只存在你自己的裝置，不會分享給旅伴。
+        </div>
+      </div>
+    </details>
   </div>
 </template>
 
