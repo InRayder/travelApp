@@ -105,7 +105,7 @@
              </button>
 
              <button 
-               v-if="tripStore.settings.aiSettings?.apiKey"
+               v-if="aiAvailable"
                @click="handleAiAction('scenario')" 
                :disabled="!newPhrase.chinese || isGenerating || isTranslating"
                class="text-xs bg-jp-accent-blue/10 text-jp-accent-blue px-3 py-1.5 rounded-lg font-bold hover:bg-jp-accent-blue/20 transition-colors flex items-center gap-1 disabled:opacity-50 disabled:cursor-not-allowed"
@@ -156,11 +156,13 @@ import { useConversationStore } from '../stores/conversations'
 import { useTripStore } from '../stores/trip.ts'
 import ConversationCard from '../components/ConversationCard.vue'
 import { useLayoutMode } from '../composables/useLayoutMode'
+import { useAiAvailable } from '../composables/useAiAvailable'
 import { FAST_AI_MODEL } from '../services/aiModels'
 import { generateText, toAiError } from '../services/geminiClient'
 
 const store = useConversationStore()
 const tripStore = useTripStore()
+const aiAvailable = useAiAvailable()
 const { isPhone } = useLayoutMode()
 const selectedCategory = ref(store.categories[0].id)
 
@@ -196,7 +198,7 @@ const handleAiAction = async (mode: 'translate' | 'scenario') => {
   if (mode === 'translate') isTranslating.value = true
   else isGenerating.value = true
 
-  if (!tripStore.settings.aiSettings?.apiKey) {
+  if (!aiAvailable.value) {
     // Reset loading state before alert so UI doesn't get stuck if they close it
     isTranslating.value = false
     isGenerating.value = false

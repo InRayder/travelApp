@@ -183,7 +183,7 @@
             
             <!-- AI 行程生成引導 - 僅在有設定 API Key 時顯示 -->
             <button 
-              v-if="store.settings.aiSettings?.apiKey"
+              v-if="aiAvailable"
               @click="store.isAiAssistantOpen = true"
               class="bg-gradient-to-r from-indigo-500 to-purple-600 text-white px-6 py-3 rounded-full font-bold shadow-lg hover:from-indigo-600 hover:to-purple-700 transition-all flex items-center gap-2"
             >
@@ -360,6 +360,7 @@
 <script setup lang="ts">
 import { ref, computed, onMounted, onUnmounted, nextTick, watch } from 'vue'
 import { useTripStore } from '../stores/trip.ts'
+import { useAiAvailable } from '../composables/useAiAvailable'
 import { formatTime, addMinutes, diffMinutes, parseTime, stringifyTime } from '../utils/time.ts'
 // @ts-ignore
 import L from 'leaflet'
@@ -388,6 +389,7 @@ import { useConfirmModal } from '../composables/useConfirmModal'
 import type { Event, Expense, Transport } from '../stores/trip.ts'
 
 const store = useTripStore()
+const aiAvailable = useAiAvailable()
 const notificationStore = useNotificationStore()
 const { days, attractionGuides } = storeToRefs(store)
 

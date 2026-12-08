@@ -11,7 +11,8 @@
     "test": "vitest run",
     "test:watch": "vitest",
     "check": "npm run typecheck && npm run test",
-    "test:rules": "npx -y firebase-tools@14 emulators:exec --only firestore --project demo-easytrip \"node firestore-tests/rules.check.mjs\""
+    "test:rules": "npx -y firebase-tools@14 emulators:exec --only firestore --project demo-easytrip \"node firestore-tests/rules.check.mjs\"",
+    "test:ai": "npx -y firebase-tools@14 emulators:exec --only auth,firestore --project demo-easytrip \"node --no-experimental-require-module firestore-tests/ai.check.mjs\""
   },
   "dependencies": {
     "@fortawesome/fontawesome-svg-core": "^7.1.0",
@@ -23,6 +24,8 @@
     "@vercel/speed-insights": "^1.3.0",
     "chart.js": "^4.5.1",
     "firebase": "^13.4.0",
+    "firebase-admin": "^14.5.1",
+    "jose": "^6.3.1",
     "leaflet": "^1.9.4",
     "maplibre-gl": "^5.24.1",
     "markdown-it": "^14.1.0",
@@ -55,5 +58,8 @@
     "vite": "^7.2.4",
     "vitest": "^5.1.2",
     "vue-tsc": "^3.1.5"
+  },
+  "engines": {
+    "node": "22.x"
   }
 }

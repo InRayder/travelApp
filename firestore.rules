@@ -149,6 +149,7 @@ service cloud.firestore {
       allow delete: if signedIn() && resource.data.createdBy == me();
     }
 
+    // 其他一律禁止，包含 App 提供的 AI 用的 aiInvites／aiAccess／aiUsage（只有 api/ai.js 的 Admin SDK 能讀寫）
     match /{document=**} {
       allow read, write: if false;
     }

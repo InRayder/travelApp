@@ -93,6 +93,7 @@ import { ref, computed, watch, toRef, provide } from 'vue'
 import { useTripStore } from '../stores/trip.ts'
 import { useTripListStore } from '../stores/tripList'
 import { useAuthStore } from '../stores/auth'
+import { aiAccess } from '../services/aiProxy'
 import { syncState } from '../services/cloudSync'
 import ConfirmModal from './ConfirmModal.vue'
 import SettingsTripTab from './settings/SettingsTripTab.vue'
@@ -165,7 +166,7 @@ const groups = computed<{ name: string; items: Item[] }[]>(() => {
         { id: 'prefs', name: '偏好', icon: 'fa-solid fa-sliders', bg: '#DFE8F2', fg: '#2F5785',
           summary: `${store.settings.currency || 'JPY'} · ${store.settings.timeFormat === '12h' ? '12 小時制' : '24 小時制'}` },
         { id: 'ai', name: 'AI 助手', icon: 'fa-solid fa-wand-magic-sparkles', bg: '#EAE1F2', fg: '#5B3F7A',
-          summary: ai?.apiKey ? `已設定 · ${ai.model || '預設模型'}` : '尚未設定 API Key' },
+          summary: ai?.apiKey ? `自己的 API Key · ${ai.model || '預設模型'}` : aiAccess.hasAccess ? `App 提供 · 今天 ${aiAccess.used}/${aiAccess.limit} 次` : '尚未開通' },
         { id: 'system', name: '備份與資料', icon: 'fa-solid fa-box-archive', bg: '#EEEEEE', fg: '#5A5348',
           summary: '匯出、匯入、範例行程' }
       ]

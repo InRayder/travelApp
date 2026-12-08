@@ -1,7 +1,7 @@
-import { computed } from 'vue'
 import { useTripStore } from '../../stores/trip.ts'
 import type { Event, Transport } from '../../stores/trip.ts'
 import { formatTime } from '../../utils/time.ts'
+import { useAiAvailable } from '../../composables/useAiAvailable'
 
 /** 花費摘要（由 ItineraryView 計算後傳入） */
 export interface CostSummary { day: string; total: string; dayTwd?: string; totalTwd?: string }
@@ -44,7 +44,7 @@ export function useTabletItinerary() {
   const transitSummary = (item: Event | null | undefined) =>
     item?.transports?.length ? item.transports.map(transportLabel).join(' → ') : ''
 
-  const hasAi = computed(() => !!store.settings.aiSettings?.apiKey)
+  const hasAi = useAiAvailable()
 
   return { store, categoryLabel, categoryIcon, time, costText, dayTotal, guideKey, mapLink, transitSummary, hasAi }
 }

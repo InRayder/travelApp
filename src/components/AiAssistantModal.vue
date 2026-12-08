@@ -230,7 +230,7 @@
           </div>
 
           <div v-if="!hasApiKey" class="text-center py-2 space-y-2">
-            <p class="text-xs text-gray-500">請先設定 Google AI Studio API Key 才能使用此功能。</p>
+            <p class="text-xs text-gray-500">請先登入並輸入邀請碼，或輸入自己的 Gemini API Key。</p>
             <button @click="emit('open-settings')" class="bg-jp-mustard text-white px-4 py-2 rounded-lg text-xs font-bold hover:bg-yellow-600 transition-colors">
               前往設定
             </button>
@@ -290,6 +290,7 @@ import { chat, toAiError } from '../services/geminiClient'
 import ConfirmModal from './ConfirmModal.vue'
 import MarkdownIt from 'markdown-it'
 import { useDynamicZIndex } from '../composables/useZIndex'
+import { useAiAvailable } from '../composables/useAiAvailable'
 import { useLayoutMode } from '../composables/useLayoutMode'
 import { buildDayDiffs } from '../utils/itineraryDiff'
 import type { Event } from '../stores/types'
@@ -365,7 +366,7 @@ const useSuggestion = (text: string) => {
   sendMessage()
 }
 
-const hasApiKey = computed(() => !!store.settings.aiSettings?.apiKey)
+const hasApiKey = useAiAvailable()
 
 // Auto-scroll to bottom
 const scrollToBottom = async () => {

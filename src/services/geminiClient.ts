@@ -8,9 +8,11 @@
  * - 逾時（預設 60 秒，可透過 AbortSignal 由外部取消）
  * - 結構化輸出（responseSchema），並在開啟 Google 搜尋時自動改用寬鬆 JSON 解析
  * - 錯誤：一律拋出 {@link AiError}，message 已是給使用者看的中文說明，kind 可供程式判斷
+ * - 金鑰來源：有填自己的 API Key 就直接呼叫 Gemini；沒填就走 App 提供的 AI（/api/ai，需登入＋邀請碼，見 aiProxy.ts）
  */
 import { GoogleGenAI, Type, type Content, type Schema } from '@google/genai'
 import { buildAiTools, getAiErrorMessage, resolveAiModel, toModelOptions, type AiModelOption } from './aiModels'
+import { AiProxyError, proxyGenerate } from './aiProxy'
 
 export { Type }
 export type { Schema }
@@ -71,6 +73,15 @@ export class AiError extends Error {
 /** 把任何錯誤轉成 AiError（已經是 AiError 就原樣回傳） */
 export function toAiError(error: unknown): AiError {
     if (error instanceof AiError) return error
+    if (error instanceof AiProxyError) {
+        const kind: AiErrorKind =
+            error.status === 401 || error.code === 'no_access' || error.code === 'revoked' ? 'no_key'
+            : error.status === 429 ? 'quota'
+            : error.status === 504 ? 'timeout'
+            : error.status === 400 ? 'bad_request'
+            : 'unknown'
+        return new AiError(kind, error.message, error)
+    }
     const raw = error instanceof Error ? error.message : String(error)
     if (error instanceof Error && error.name === 'AbortError') {
         return new AiError('aborted', '已取消 AI 請求', error)
@@ -120,13 +131,29 @@ function toContents(prompt: string | ChatTurn[]): string | Content[] {
     return contents
 }
 
+type CallExtra = { responseMimeType?: string; responseSchema?: Schema; tools?: ReturnType<typeof buildAiTools> }
+
+/** 送給 Gemini 的請求（直接呼叫與 App 代理共用同一份內容） */
+function buildRequest(opts: AiRequestOptions, contents: string | Content[], extra: CallExtra) {
+    return {
+        model: opts.model || resolveAiModel(opts.config?.model),
+        contents,
+        config: {
+            ...(opts.systemInstruction ? { systemInstruction: opts.systemInstruction } : {}),
+            ...(extra.tools?.length ? { tools: extra.tools } : {}),
+            ...(extra.responseMimeType ? { responseMimeType: extra.responseMimeType } : {}),
+            ...(extra.responseSchema ? { responseSchema: extra.responseSchema } : {}),
+        },
+    }
+}
+
+function emptyError(reason?: string): AiError {
+    return new AiError('empty', reason ? `AI 沒有回傳內容（${reason}），請換個說法再試一次` : 'AI 沒有回傳內容，請再試一次')
+}
+
 /** 核心呼叫：處理逾時、取消與錯誤轉換 */
-async function call(
-    opts: AiRequestOptions,
-    contents: string | Content[],
-    extra: { responseMimeType?: string; responseSchema?: Schema; tools?: ReturnType<typeof buildAiTools> }
-): Promise<string> {
-    const client = getClient(opts.config?.apiKey)
+async function call(opts: AiRequestOptions, contents: string | Content[], extra: CallExtra): Promise<string> {
+    const apiKey = opts.config?.apiKey
     const timeoutMs = opts.timeoutMs ?? DEFAULT_TIMEOUT_MS
     const controller = new AbortController()
     const onAbort = () => controller.abort()
@@ -149,23 +176,21 @@ async function call(
     })
 
     try {
-        const request = client.models.generateContent({
-            model: opts.model || resolveAiModel(opts.config?.model),
-            contents,
-            config: {
-                abortSignal: controller.signal,
-                ...(opts.systemInstruction ? { systemInstruction: opts.systemInstruction } : {}),
-                ...(extra.tools?.length ? { tools: extra.tools } : {}),
-                ...(extra.responseMimeType ? { responseMimeType: extra.responseMimeType } : {}),
-                ...(extra.responseSchema ? { responseSchema: extra.responseSchema } : {}),
-            },
+        const req = buildRequest(opts, contents, extra)
+        if (!apiKey) {
+            // 沒有自己的金鑰：走 App 提供的 AI（伺服器檢查登入、邀請碼與每日上限）
+            const res = await Promise.race([proxyGenerate(req, controller.signal), timeout, aborted])
+            const text = res.text?.trim() || ''
+            if (!text) throw emptyError(res.blockReason)
+            return text
+        }
+        const request = getClient(apiKey).models.generateContent({
+            ...req,
+            config: { ...req.config, abortSignal: controller.signal },
         })
         const res = await Promise.race([request, timeout, aborted])
         const text = res.text?.trim() || ''
-        if (!text) {
-            const reason = res.promptFeedback?.blockReason || res.candidates?.[0]?.finishReason
-            throw new AiError('empty', reason ? `AI 沒有回傳內容（${reason}），請換個說法再試一次` : 'AI 沒有回傳內容，請再試一次')
-        }
+        if (!text) throw emptyError(res.promptFeedback?.blockReason || res.candidates?.[0]?.finishReason)
         return text
     } catch (e) {
         throw toAiError(e)

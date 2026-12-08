@@ -41,7 +41,7 @@ Easy Trip 用 Firebase（Authentication＋Firestore）做 Google 登入與跨裝
 | `trips/{tripId}/passes/{id}` | 票券（圖片超過約 700 KB 不上傳） |
 | `invites/{code}` | 邀請連結：行程、權限（可編輯行程／可記帳）、期限、是否作廢 |
 
-- **只留在裝置上**：AI 金鑰與 AI 設定、會話紀錄。
+- **只留在裝置上**：自己的 AI 金鑰與 AI 設定、會話紀錄。
 - **離線**：Firestore 離線快取，沒網路也能看、能改，連上後自動上傳。
 - **衝突**：以文件為單位。兩人同時改「不同天」或「不同筆帳」不會互相蓋掉；同時改同一份文件時以後送出的為準。
 
@@ -88,6 +88,50 @@ Easy Trip 用 Firebase（Authentication＋Firestore）做 Google 登入與跨裝
   - Enable auto discovery：Yes，搜尋欄位填 `ownerId`
   - Cloud Firestore delete mode：Recursive（子文件才會一起刪）
 
-## 8. 之後的階段
+## 8. App 提供的 AI（邀請碼＋每日上限）
+
+使用者不用自己申請 Gemini 金鑰：登入後在「設定 → AI 助手」輸入你發的邀請碼就能用，每天有次數上限。金鑰只在 Vercel 伺服器（`api/ai.js`、`api/_lib/aiHandler.js`），不會出現在前端程式、Firestore 或瀏覽器。
+
+**1. 準備 Gemini 金鑰（建議另開一把專用的）**
+- [Google AI Studio](https://aistudio.google.com/app/apikey) 建立金鑰。若要超過免費額度，需要在該 Google Cloud 專案綁定帳單。
+- Google Cloud Console → APIs & Services → Credentials → 這把金鑰 → **API restrictions** 選「Restrict key」，只勾 **Generative Language API**。
+- Billing → Budgets & alerts 設一個月預算（例如 NT$300）與 50%／90%／100% 通知。
+
+**2. 準備 Firebase 服務帳戶（伺服器用來驗證登入、記錄用量）**
+- Firebase Console → 專案設定 → 服務帳戶 → 產生新的私密金鑰，下載 JSON。
+- 這個檔案等同最高權限，不要放進 git，也不要傳給別人。
+
+**3. Vercel → Project → Settings → Environment Variables**（全部**不能**用 `VITE_` 開頭，否則會被打包進前端）
+
+| 名稱 | 內容 | 必填 |
+| --- | --- | --- |
+| `GEMINI_API_KEY` | 第 1 步的金鑰 | 是 |
+| `FIREBASE_SERVICE_ACCOUNT` | 第 2 步 JSON 的完整內容（或 base64） | 是 |
+| `AI_ADMIN_EMAILS` | 管理者的 Google 信箱，逗號分隔；管理者不用邀請碼，並可在設定頁產生邀請碼 | 是 |
+| `AI_DAILY_LIMIT_PER_USER` | 每人每天次數，預設 50 | 否 |
+| `AI_DAILY_LIMIT_TOTAL` | 全站每天總次數，預設 500，保護帳單 | 否 |
+| `AI_ALLOWED_MODELS` | 允許的模型，逗號分隔，預設 `gemini-2.5-flash,gemini-2.5-flash-lite`；其他模型自動改用第一個 | 否 |
+| `AI_DEFAULT_MODEL` | 預設模型，需在允許清單內 | 否 |
+| `AI_ALLOW_SEARCH` | `0` 關閉 Google 即時搜尋（搜尋超過免費額度會另外計費），預設開啟 | 否 |
+| `AI_DISABLED` | `1` 立即暫停 App 提供的 AI（緊急停止用） | 否 |
+
+設定完重新部署（環境變數改了不會套用到已經部署好的版本）。`package.json` 的 `engines.node` 已指定 22.x，Vercel 會自動用 Node 22。
+
+**4. 發邀請碼**
+- 用 `AI_ADMIN_EMAILS` 裡的帳號登入 → 設定 → AI 助手 → 「邀請碼管理」→ 產生邀請碼 → 按「分享邀請」。手機會打開系統分享（LINE、訊息…），電腦會複製一段邀請文字。
+- 邀請文字裡的連結長這樣：`https://你的網址/?ai=ABCD-2345`。對方點開、用 Google 登入後就會自動開通，不用輸入邀請碼，也不用自己的金鑰；自動開通失敗時，設定頁會打開並預先填好邀請碼。
+- 可設定可用人數、有效天數、每人每天次數；可作廢邀請碼（已開通的人不受影響）、調整個人上限或停用某個人。
+- 每日用量在台灣時間午夜歸零；AI 呼叫失敗不扣次數。
+
+**資料**：`aiInvites`（邀請碼）、`aiAccess`（開通名單）、`aiUsage/<日期>`（每日用量），`firestore.rules` 禁止前端讀寫，只有伺服器能碰。
+
+**出錯時怎麼查**
+- 設定頁「App 提供的 AI」會直接顯示原因，例如「Vercel 沒有設定環境變數 FIREBASE_SERVICE_ACCOUNT」「服務帳戶和前端用的不是同一個 Firebase 專案」。
+- 要看完整錯誤：Vercel → 專案 → 上方 **Logs** → 右上時間選「Last 30 minutes」→ 搜尋框輸入 `/api/ai` → 點紅色那一列，右側的訊息就是原因（以 `AI endpoint error`、`AI handler failed to load` 或 `Firebase Admin init failed` 開頭）。
+- 預覽網址（PR 的 Preview）和正式網址的環境變數是分開的：新增環境變數時要勾 **Preview**，預覽站才拿得到。
+
+**測試**：`npm run test:ai` 在 Auth＋Firestore 模擬器上跑 `api/_lib/aiHandler.js`（需要 Java）。
+
+## 9. 之後的階段
 
 - LINE 登入：Vercel 函式 `/api/auth/line` 完成 LINE 授權後發 Firebase 自訂登入憑證，需要 LINE Login 頻道與 Firebase 服務帳號金鑰（只放在 Vercel 環境變數）。

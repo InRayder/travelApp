@@ -24,7 +24,7 @@
           </div>
 
           <!-- AI Suggestion -->
-          <div v-if="store.settings.aiSettings?.apiKey" class="bg-gradient-to-br from-indigo-50 to-purple-50 p-3 rounded-xl border border-indigo-100 relative overflow-hidden">
+          <div v-if="aiAvailable" class="bg-gradient-to-br from-indigo-50 to-purple-50 p-3 rounded-xl border border-indigo-100 relative overflow-hidden">
             <div class="flex items-start gap-3 relative z-10">
                 <div class="w-8 h-8 rounded-full bg-white flex items-center justify-center text-indigo-500 shadow-sm shrink-0">
                     <font-awesome-icon icon="fa-solid fa-wand-magic-sparkles" :class="{ 'animate-pulse': isAiLoading }" />
@@ -105,6 +105,7 @@ import { useTripStore } from '../stores/trip.ts'
 import { suggestItineraryPlacement } from '../services/aiService'
 import type { Guide } from '../stores/trip.ts'
 import { useDynamicZIndex } from '../composables/useZIndex'
+import { useAiAvailable } from '../composables/useAiAvailable'
 
 const props = defineProps<{
   isOpen: boolean
@@ -115,6 +116,7 @@ const { zIndex } = useDynamicZIndex(toRef(props, 'isOpen'))
 
 const emit = defineEmits(['close', 'add'])
 const store = useTripStore()
+const aiAvailable = useAiAvailable()
 
 const selectedDayIndex = ref(0)
 const selectedTime = ref('')
@@ -131,15 +133,15 @@ watch(() => props.isOpen, async (newVal) => {
     suggestedDayIndex.value = -1
     
     // AI Analysis
-    if (store.settings.aiSettings?.apiKey) {
+    if (aiAvailable.value) {
         isAiLoading.value = true
         try {
             const result = await suggestItineraryPlacement(
-                store.settings.aiSettings.apiKey,
-                store.settings.aiSettings.model || '',
+                store.settings.aiSettings?.apiKey || '',
+                store.settings.aiSettings?.model || '',
                 props.guide,
                 store.days,
-                store.settings.aiSettings.enableGoogleSearch
+                store.settings.aiSettings?.enableGoogleSearch
             )
             
             aiReason.value = result.reason

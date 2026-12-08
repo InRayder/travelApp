@@ -25,7 +25,7 @@
     <div class="no-print">
       <SettingsModal :isOpen="store.isSettingsOpen" @close="store.setSettingsOpen(false)" />
       <AiAssistantModal 
-      v-if="store.settings.aiSettings?.apiKey"
+      v-if="aiAvailable"
       :isOpen="store.isAiAssistantOpen"
       @close="store.isAiAssistantOpen = false"
       @open-settings="store.setSettingsOpen(true)"
@@ -34,7 +34,7 @@
     
     <!-- AI Assistant FAB -->
     <button
-      v-if="store.settings.aiSettings?.apiKey && (isPhone || route.path !== '/')"
+      v-if="aiAvailable && (isPhone || route.path !== '/')"
       @click="store.isAiAssistantOpen = true"
       :class="layoutMode === 'tablet-portrait' ? 'bottom-28 right-6' : 'bottom-24 right-4'"
       class="no-print fixed z-40 w-14 h-14 rounded-full bg-gradient-to-r from-indigo-500 to-purple-600 text-white shadow-lg flex items-center justify-center hover:scale-110 transition-transform cursor-pointer"
@@ -56,7 +56,7 @@
 
 <script setup lang="ts">
 import { onMounted, onBeforeUnmount, watch } from 'vue'
-import { RouterView, useRoute } from 'vue-router'
+import { RouterView, useRoute, useRouter } from 'vue-router'
 import { useTripStore } from './stores/trip.ts'
 import { useTripListStore } from './stores/tripList.ts'
 import AppHeader from './components/AppHeader.vue'
@@ -71,9 +71,13 @@ import CloudMigrationModal from './components/CloudMigrationModal.vue'
 import JoinTripModal from './components/JoinTripModal.vue'
 import TravelerPickModal from './components/TravelerPickModal.vue'
 import { captureInviteFromUrl, pendingInvite } from './services/inviteLink'
+import { captureAiInviteFromUrl, clearPendingAiInvite, pendingAiInvite } from './services/aiInviteLink'
+import { aiAccess, redeemAiInvite } from './services/aiProxy'
+import { useNotificationStore } from './stores/notification'
 import { useAuthStore } from './stores/auth'
 import { syncActiveTrip } from './services/cloudSync'
 import { useLayoutMode } from './composables/useLayoutMode'
+import { useAiAvailable } from './composables/useAiAvailable'
 
 import { SpeedInsights } from "@vercel/speed-insights/vue"
 
@@ -82,6 +86,7 @@ const tripListStore = useTripListStore()
 const authStore = useAuthStore()
 const { mode: layoutMode, isPhone } = useLayoutMode()
 const route = useRoute()
+const aiAvailable = useAiAvailable()
 
 /**
  * 手機頁首：任何頁面往下捲就縮小，捲回頂端再展開（原本只有行程、攻略、記帳各自處理）。
@@ -115,17 +120,64 @@ const handleInstallPrompt = (e: Event) => {
   store.setInstallPrompt(e)
 }
 
+const router = useRouter()
+
+function stripInviteParams() {
+  const query = { ...router.currentRoute.value.query }
+  if (!('invite' in query) && !('ai' in query)) return
+  delete query.invite
+  delete query.ai
+  void router.replace({ query, hash: router.currentRoute.value.hash })
+}
+
 onMounted(() => {
   // 先讀取（或建立）多行程索引，取得目前作用中的行程 id，再載入該行程的實際資料
   tripListStore.loadIndex()
   store.loadData(tripListStore.activeTripId)
   // 從邀請連結打開：先處理加入行程，不跳出新手導覽
   captureInviteFromUrl()
+  const aiFromLink = captureAiInviteFromUrl()
+  // 路由第一次導覽會把原本的網址（含 ?invite=／?ai=）寫回去，等它好了再換成沒參數的網址，重新整理就不會再觸發
+  void router.isReady().then(stripInviteParams)
+  // AI 邀請連結：還沒登入就先帶到「帳號與同步」登入，登入後自動開通（只在剛點連結進來時提示）
+  if (aiFromLink && pendingAiInvite.code && !pendingInvite.code) {
+    notify.add('登入後就會自動開通 App 提供的 AI', 'info', 8000)
+  }
   if (!pendingInvite.code) store.checkOnboarding()
   window.addEventListener('beforeinstallprompt', handleInstallPrompt)
   // 雲端登入（沒設定 Firebase 時什麼都不做）
   void authStore.init()
 })
+
+// AI 邀請連結：登入、讀到 AI 狀態後自動兌換（不用手動輸入邀請碼）
+const notify = useNotificationStore()
+let redeemingAiInvite = false
+let failedAiInvite = ''
+watch(
+  () => [pendingAiInvite.code, authStore.isSignedIn, aiAccess.checked] as const,
+  async ([code, signedIn, checked]) => {
+    if (!code || !signedIn || !checked || redeemingAiInvite || code === failedAiInvite) return
+    if (aiAccess.hasAccess) {
+      clearPendingAiInvite()
+      return
+    }
+    if (!aiAccess.available) return
+    redeemingAiInvite = true
+    try {
+      await redeemAiInvite(code)
+      clearPendingAiInvite()
+      notify.add('已開通 App 提供的 AI，所有 AI 功能都能用了', 'success', 6000)
+    } catch (e) {
+      // 失敗時打開設定讓使用者看到原因（邀請碼會預先填好）
+      notify.add(`AI 邀請碼開通失敗：${e instanceof Error ? e.message : String(e)}`, 'error', 8000)
+      failedAiInvite = code
+      store.setSettingsOpen(true, 'ai')
+    } finally {
+      redeemingAiInvite = false
+    }
+  },
+  { immediate: true }
+)
 
 // 切換行程時：雲端行程開始同步，本機行程停止同步
 watch(() => tripListStore.activeTripId, () => { void syncActiveTrip() })
