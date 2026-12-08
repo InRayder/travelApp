@@ -249,3 +249,18 @@ export async function leaveAllSharedTrips(): Promise<number> {
     for (const id of shared) await removeMember(id, user.uid)
     return shared.length
 }
+
+/**
+ * 共用行程的成員改自己旅伴的名字：旅伴名單裡把舊名字換成新名字，並更新自己的連結。
+ * 規則只允許改自己連結的那一位，名單長度不變。
+ */
+export async function renameMyTraveler(tripId: string, oldName: string, newName: string, travelers: string[]) {
+    const user = requireUser()
+    const { db } = await getFirebase()
+    const { doc, updateDoc } = await import('firebase/firestore')
+    const clean = newName.trim()
+    await updateDoc(doc(db, 'trips', tripId), {
+        travelers: travelers.map(n => (n === oldName ? clean : n)),
+        [`members.${user.uid}.traveler`]: clean
+    })
+}

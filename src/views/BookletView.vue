@@ -412,7 +412,7 @@ import { useLayoutMode } from '../composables/useLayoutMode'
 import { ref, reactive, computed } from 'vue'
 import { useRouter } from 'vue-router'
 import { useTripStore } from '../stores/trip.ts'
-import { calculateSettlement, expensesInCurrency } from '../utils/settlementUtil'
+import { calculateSettlement, expensesInCurrency, spendingOnly } from '../utils/settlementUtil'
 import BookletGuideCard from '../components/BookletGuideCard.vue'
 import type { Day, Event, Guide, Transport } from '../stores/trip.ts'
 
@@ -665,7 +665,9 @@ const guidesToShowInSection = computed(() => guidePlacement.value === 'per-day' 
 const guideSectionTitle = computed(() => guidePlacement.value === 'per-day' ? '景點攻略（尚未排入行程）' : '景點攻略')
 
 // --- Budget --------------------------------------------------------------
-const expensesInBase = computed(() => expensesInCurrency(store.expenses, store.settings.currency, store.currencies))
+const allExpensesInBase = computed(() => expensesInCurrency(store.expenses, store.settings.currency, store.currencies))
+/** 統計只算花費，不含結算時的「A 轉帳給 B」 */
+const expensesInBase = computed(() => spendingOnly(allExpensesInBase.value))
 const totalExpense = computed(() => expensesInBase.value.reduce((sum, e) => sum + (e.amount || 0), 0))
 const budgetByCategory = computed(() => {
   const totals: Record<string, number> = {}
@@ -675,7 +677,7 @@ const budgetByCategory = computed(() => {
     .map(([id, amount]) => ({ id, label: categoryLabel(id), amount, percent: Math.round((amount / total) * 100) }))
     .sort((a, b) => b.amount - a.amount)
 })
-const settlement = computed(() => calculateSettlement(expensesInBase.value, store.travelers))
+const settlement = computed(() => calculateSettlement(allExpensesInBase.value, store.travelers))
 
 // --- Footer / Print ------------------------------------------------------
 const generatedAt = computed(() => new Date().toLocaleDateString('zh-TW'))
