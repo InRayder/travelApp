@@ -21,7 +21,8 @@ import {
 } from '../stores/tripCore/cloudDocs'
 import { normalizeSavedTrip } from '../stores/tripCore/migrations'
 import { stripAiSettings } from '../stores/tripCore/deviceAi'
-import type { TripMeta } from '../stores/types'
+import type { TripMeta, PaymentAccount } from '../stores/types'
+import { cleanPayment } from '../utils/payment'
 import { useNotificationStore } from '../stores/notification'
 
 export type SyncStatus = 'idle' | 'loading' | 'syncing' | 'synced' | 'offline' | 'error'
@@ -48,6 +49,8 @@ export interface MemberInfo {
     joinedAt: string
     /** 這個帳號在行程裡是哪一位旅伴 */
     traveler: string
+    /** 這個帳號自己設定的收款帳號（設定 → 帳號） */
+    payment?: PaymentAccount
 }
 
 export function membersOf(data: DocumentData | undefined): MemberInfo[] {
@@ -64,7 +67,8 @@ export function membersOf(data: DocumentData | undefined): MemberInfo[] {
             canEdit: isOwner || m.canEdit === true,
             canExpense: isOwner || m.canExpense === true,
             joinedAt: m.joinedAt || '',
-            traveler: typeof m.traveler === 'string' ? m.traveler : ''
+            traveler: typeof m.traveler === 'string' ? m.traveler : '',
+            payment: cleanPayment(m.payment) || undefined
         } as MemberInfo
     }).sort((a, b) => (a.role === 'owner' ? -1 : b.role === 'owner' ? 1 : a.joinedAt.localeCompare(b.joinedAt)))
 }

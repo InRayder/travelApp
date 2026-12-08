@@ -26,6 +26,10 @@ vi.mock('../../services/cloudSync', () => ({
     watchCloudTrips: vi.fn(async () => [])
 }))
 
+vi.mock('../../services/payProfile', () => ({
+    deleteMyProfile: vi.fn(async () => { calls.push('deleteProfile') })
+}))
+
 vi.mock('../../services/members', () => ({
     leaveAllSharedTrips: vi.fn(async () => { calls.push('leaveShared'); return 1 })
 }))
@@ -45,7 +49,7 @@ describe('刪除帳號', () => {
         auth.user = { uid: 'u1', name: 'A', photoURL: '', provider: 'google.com' }
         expect(await auth.needsReauthForDelete()).toBe(false)
         expect(await auth.deleteAccount()).toBe(true)
-        expect(calls).toEqual(['leaveShared', 'deleteTrips', 'deleteUser'])
+        expect(calls).toEqual(['leaveShared', 'deleteTrips', 'deleteProfile', 'deleteUser'])
     })
 
     it('登入很久了：先重新確認身分，取消就什麼都不刪', async () => {
@@ -58,6 +62,6 @@ describe('刪除帳號', () => {
         expect(calls).toEqual([])
 
         expect(await auth.deleteAccount()).toBe(true)
-        expect(calls).toEqual(['reauth', 'leaveShared', 'deleteTrips', 'deleteUser'])
+        expect(calls).toEqual(['reauth', 'leaveShared', 'deleteTrips', 'deleteProfile', 'deleteUser'])
     })
 })

@@ -39,6 +39,24 @@ service cloud.firestore {
       return ['title', 'startDate', 'settings', 'travelers', 'currencies', 'backups', 'updatedAt', 'updatedBy'];
     }
 
+    // 收款帳號：只能有這四個字串欄位，長度有上限
+    function paymentOk(p) {
+      return p is map
+        && p.keys().hasOnly(['bank', 'account', 'payLink', 'note'])
+        && (!('bank' in p) || (p.bank is string && p.bank.size() <= 40))
+        && (!('account' in p) || (p.account is string && p.account.size() <= 40))
+        && (!('payLink' in p) || (p.payLink is string && p.payLink.size() <= 300))
+        && (!('note' in p) || (p.note is string && p.note.size() <= 80));
+    }
+
+    // 個人資料（目前只有收款帳號）：只有本人能讀寫
+    match /users/{uid} {
+      allow read, delete: if signedIn() && me() == uid;
+      allow create, update: if signedIn() && me() == uid
+        && request.resource.data.keys().hasOnly(['payment', 'updatedAt'])
+        && (request.resource.data.get('payment', null) == null || paymentOk(request.resource.data.payment));
+    }
+
     match /trips/{tripId} {
       allow read: if isMemberOf(resource.data);
 
@@ -47,7 +65,7 @@ service cloud.firestore {
         && request.resource.data.memberIds == [me()]
         && request.resource.data.members[me()].role == 'owner';
 
-      allow update: if ownerUpdate() || editorUpdate() || joinWithInvite() || leaveTrip() || claimTraveler();
+      allow update: if ownerUpdate() || editorUpdate() || joinWithInvite() || leaveTrip() || claimTraveler() || setMyPayment();
 
       allow delete: if signedIn() && resource.data.ownerId == me();
 
@@ -123,6 +141,19 @@ service cloud.firestore {
           && mine.diff(before.members[me()]).affectedKeys().hasOnly(['traveler'])
           && (!('traveler' in mine) || (mine.traveler is string && mine.traveler.size() <= 40))
           && travelersOk(before, after, mine.get('traveler', ''));
+      }
+
+      // 成員同步自己的收款帳號：只能改自己那筆的 payment
+      function setMyPayment() {
+        let before = resource.data;
+        let after = request.resource.data;
+        let mine = after.members[me()];
+        return signedIn()
+          && me() in before.memberIds
+          && after.diff(before).affectedKeys().hasOnly(['members'])
+          && after.members.diff(before.members).affectedKeys().hasOnly([me()])
+          && mine.diff(before.members[me()]).affectedKeys().hasOnly(['payment'])
+          && (!('payment' in mine) || paymentOk(mine.payment));
       }
 
       match /{sub}/{docId} {

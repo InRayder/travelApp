@@ -8,16 +8,30 @@
           <font-awesome-icon icon="fa-solid fa-xmark" />
         </button>
       </div>
-      <p class="px-5 pb-3 text-[13px] text-[#6E695F]">結算時別人要轉帳給你，就會看到這裡填的帳號，可以一鍵複製。銀行欄填 3 位數代碼（例如「822 中國信託」），就能產生行動銀行掃了自動帶入的轉帳 QR。</p>
+      <p class="px-5 pb-3 text-[13px] text-[#6E695F]">結算時要轉帳給誰，就會看到他的帳號，可以一鍵複製。已用 Google 帳號綁定的旅伴，由本人在「設定 → 帳號與同步」填寫；沒綁定的才在這裡代填。銀行欄填 3 位數代碼（例如「822 中國信託」），就能產生行動銀行掃了自動帶入的轉帳 QR。</p>
       <div class="flex-1 overflow-y-auto px-5 pb-4 flex flex-col gap-3">
         <div v-for="name in travelers" :key="name" class="rounded-2xl border border-[#EEE8D8] bg-white p-3.5 flex flex-col gap-2">
-          <div class="font-bold">{{ name }}</div>
-          <div class="grid grid-cols-[110px_1fr] gap-2">
-            <input v-model="draft[name].bank" class="h-10 px-3 rounded-xl border border-[#E5DFCE] text-sm" placeholder="銀行代碼 822" :data-test="`acc-bank-${name}`" />
-            <input v-model="draft[name].account" class="h-10 px-3 rounded-xl border border-[#E5DFCE] text-sm tabular-nums" placeholder="帳號" inputmode="numeric" :data-test="`acc-number-${name}`" />
+          <div class="flex items-center gap-2">
+            <span class="font-bold flex-1">{{ name }}</span>
+            <span v-if="linked(name)" class="text-xs text-[#6E695F]">{{ name === myTraveler ? '你自己' : '已綁定帳號' }}</span>
           </div>
-          <input v-model="draft[name].payLink" class="h-10 px-3 rounded-xl border border-[#E5DFCE] text-sm" placeholder="付款連結（LINE Pay、街口…，可不填）" />
-          <input v-model="draft[name].note" class="h-10 px-3 rounded-xl border border-[#E5DFCE] text-sm" placeholder="備註（戶名等，可不填）" />
+          <!-- 綁定帳號而且本人填過：只能看，要改請本人到設定 -->
+          <template v-if="ownPayment(name)">
+            <div class="text-sm tabular-nums" :data-test="`acc-own-${name}`">{{ [ownPayment(name)?.bank, ownPayment(name)?.account].filter(Boolean).join(' ') || '（只有付款連結）' }}</div>
+            <div v-if="ownPayment(name)?.note" class="text-xs text-[#6E695F]">{{ ownPayment(name)?.note }}</div>
+            <button v-if="name === myTraveler" type="button" class="self-start text-[13px] font-bold text-[#5B84B1]" @click="openMySettings">到設定修改</button>
+            <div v-else class="text-xs text-[#9A9488]">由 {{ name }} 本人在設定裡維護</div>
+          </template>
+          <template v-else>
+          <p v-if="name === myTraveler" class="text-xs text-[#6E695F]">建議到 <button type="button" class="font-bold text-[#5B84B1]" @click="openMySettings">設定 → 帳號與同步</button> 填你自己的收款帳號，所有行程都會用到。</p>
+          <p v-else-if="linked(name)" class="text-xs text-[#6E695F]">{{ name }} 還沒在自己的設定裡填，可以先在這裡代填。</p>
+          <div class="grid grid-cols-[110px_1fr] gap-2">
+            <input v-model="draft[name].bank" class="min-w-0 h-10 px-3 rounded-xl border border-[#E5DFCE] text-sm" placeholder="銀行代碼 822" :data-test="`acc-bank-${name}`" />
+            <input v-model="draft[name].account" class="min-w-0 h-10 px-3 rounded-xl border border-[#E5DFCE] text-sm tabular-nums" placeholder="帳號" inputmode="numeric" :data-test="`acc-number-${name}`" />
+          </div>
+          <input v-model="draft[name].payLink" class="min-w-0 h-10 px-3 rounded-xl border border-[#E5DFCE] text-sm" placeholder="付款連結（https 開頭，可不填）" />
+          <input v-model="draft[name].note" class="min-w-0 h-10 px-3 rounded-xl border border-[#E5DFCE] text-sm" placeholder="備註（戶名等，可不填）" />
+          </template>
         </div>
       </div>
       <div class="flex gap-2 px-5 pb-5 pt-2">
@@ -33,6 +47,7 @@ import { reactive, toRef, watch } from 'vue'
 import { useTripStore } from '../../stores/trip'
 import type { PaymentAccount } from '../../stores/types'
 import { useDynamicZIndex } from '../../composables/useZIndex'
+import { useTravelerLinks } from '../../composables/useTravelerLinks'
 
 const props = defineProps<{ isOpen: boolean; travelers: string[] }>()
 const emit = defineEmits<{ (e: 'close'): void }>()
@@ -40,6 +55,13 @@ const store = useTripStore()
 const { zIndex } = useDynamicZIndex(toRef(props, 'isOpen'))
 
 const draft = reactive<Record<string, PaymentAccount>>({})
+const { byTraveler, myTraveler } = useTravelerLinks()
+const linked = (name: string) => !!byTraveler.value[name]
+const ownPayment = (name: string) => byTraveler.value[name]?.payment
+function openMySettings() {
+  emit('close')
+  store.setSettingsOpen(true, 'account')
+}
 
 watch(() => props.isOpen, (open) => {
   if (!open) return

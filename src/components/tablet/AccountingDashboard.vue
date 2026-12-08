@@ -236,6 +236,7 @@ import type { Expense } from '../../stores/types'
 import { buildSettlementExpense, calculateSettlement, expensesInCurrency, isSettlement, spendingOnly, transferText, type SettlementTransfer } from '../../utils/settlementUtil'
 import { useNotificationStore } from '../../stores/notification'
 import PaymentAccountsModal from './PaymentAccountsModal.vue'
+import { useTravelerLinks } from '../../composables/useTravelerLinks'
 import TransferQrModal from './TransferQrModal.vue'
 import { canBuildTwqr } from '../../utils/twqr'
 import { convertAmount } from '../../utils/eventForm'
@@ -320,7 +321,9 @@ const accountsOpen = ref(false)
 const qrTransfer = ref<SettlementTransfer | null>(null)
 /** TWQR 只能用新台幣：預設幣別是台幣就直接用，否則用台幣匯率換算；沒有台幣匯率就不帶金額 */
 const toTwd = (n: number) => (base.value === 'TWD' ? Math.round(n) : twdRate.value ? Math.round(n * twdRate.value) : 0)
-const accountOf = (name: string) => store.settings.paymentAccounts?.[name]
+const { byTraveler } = useTravelerLinks()
+/** 綁定帳號的旅伴用本人在「設定 → 帳號」填的；沒綁定或本人沒填才用這趟行程代填的 */
+const accountOf = (name: string) => byTraveler.value[name]?.payment || store.settings.paymentAccounts?.[name]
 /** 只開 http(s) 連結，避免 javascript: 之類的網址 */
 const safeLink = (url?: string) => (url && /^https?:\/\//i.test(url.trim()) ? url.trim() : '')
 const settledRows = computed(() => expenses.value
