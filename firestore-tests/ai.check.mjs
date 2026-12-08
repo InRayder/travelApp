@@ -99,6 +99,18 @@ r = await call('admin', admin.token, { op: 'revokeInvite', code })
 r = await call('admin', admin.token, { op: 'listInvites' })
 t('作廢邀請碼', r.body.invites.find(i => i.code === code)?.revoked === true)
 
+// 刪除：開通紀錄與邀請碼一起刪掉，之後可以用新的邀請碼重新開通（即使之前被停用）
+r = await call('admin', bob.token, { op: 'deleteUser', uid: bob.uid })
+t('一般人不能刪除', r.code === 403)
+r = await call('admin', admin.token, { op: 'deleteUser', uid: bob.uid })
+t('刪除開通紀錄', r.code === 200 && r.body.deletedInvite === code, JSON.stringify(r.body))
+t('連同邀請碼刪除', !(await db.doc(`aiInvites/${code}`).get()).exists && !(await db.doc(`aiAccess/${bob.uid}`).get()).exists)
+r = await call('admin', admin.token, { op: 'createInvite', label: '新額度', maxUses: 1, expiresInDays: 0, dailyLimit: 5 })
+const code2 = r.body?.code
+r = await call('redeem', bob.token, { code: code2 })
+r = await call('status', bob.token)
+t('刪除後可用新邀請碼開通、新額度', r.body.hasAccess === true && r.body.limit === 5, JSON.stringify(r.body))
+
 r = await call('status', fakeAdmin.token)
 t('信箱沒驗證不算管理者', r.body.isAdmin === false)
 

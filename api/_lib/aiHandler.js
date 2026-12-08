@@ -252,6 +252,20 @@ async function handleAdmin(db, user, body, config) {
         await db.doc(`aiAccess/${uid}`).update(patch)
         return { ok: true }
     }
+    if (op === 'deleteUser') {
+        // 刪除開通紀錄，連同他用的邀請碼一起刪掉：之後可以重新發一組不同額度的邀請碼給他
+        const uid = String(body.uid || '')
+        if (!/^[A-Za-z0-9_-]{1,128}$/.test(uid)) throw new RequestError(400, 'bad_request', '使用者代號錯誤')
+        const accessRef = db.doc(`aiAccess/${uid}`)
+        const snap = await accessRef.get()
+        if (!snap.exists) throw new RequestError(404, 'not_found', '找不到這個人')
+        const code = normalizeInviteCode(snap.data().code)
+        const batch = db.batch()
+        batch.delete(accessRef)
+        if (code && body.deleteInvite !== false) batch.delete(db.doc(`aiInvites/${code}`))
+        await batch.commit()
+        return { ok: true, deletedInvite: code && body.deleteInvite !== false ? code : null }
+    }
     throw new RequestError(400, 'bad_request', '未知的管理操作')
 }
 

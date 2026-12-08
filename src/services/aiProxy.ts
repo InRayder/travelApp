@@ -143,4 +143,7 @@ export const aiAdmin = {
     listUsers: () => request<{ users: AiUser[]; total: number; totalLimit: number; perUserLimit: number }>('admin', { body: { op: 'listUsers' } }),
     updateUser: (uid: string, patch: { revoked?: boolean; dailyLimit?: number | null }) =>
         request('admin', { body: { op: 'updateUser', uid, ...patch } }),
+    /** 刪除開通紀錄（預設連同他用的邀請碼一起刪除） */
+    deleteUser: (uid: string, deleteInvite = true) =>
+        request<{ ok: true; deletedInvite: string | null }>('admin', { body: { op: 'deleteUser', uid, deleteInvite } }),
 }

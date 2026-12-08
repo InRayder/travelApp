@@ -93,6 +93,7 @@
         </div>
         <button type="button" class="text-purple-700 font-bold" @click="editLimit(u)">上限</button>
         <button type="button" class="font-bold text-red-600" @click="toggleUser(u)">停用</button>
+        <button type="button" class="font-bold text-gray-500" :data-test="`ai-user-delete-${u.uid}`" @click="removeUser(u)">刪除</button>
       </div>
       <!-- 已停用的人收在這裡 -->
       <template v-if="revokedUsers.length">
@@ -107,6 +108,7 @@
               <p class="text-gray-500 truncate">{{ u.email }} · {{ u.code }}</p>
             </div>
             <button type="button" class="font-bold text-green-700" @click="toggleUser(u)">恢復</button>
+            <button type="button" class="font-bold text-gray-500" @click="removeUser(u)">刪除</button>
           </div>
         </template>
       </template>
@@ -193,6 +195,19 @@ async function toggleUser(u: AiUser) {
   if (!u.revoked && !confirm(`停用 ${u.name || u.email} 的 AI 使用權？`)) return
   try {
     await aiAdmin.updateUser(u.uid, { revoked: !u.revoked })
+    await load()
+  } catch (e) {
+    error.value = message(e)
+  }
+}
+
+/** 刪除：開通紀錄和他用的邀請碼一起刪掉，之後可以重新發一組不同額度的邀請碼 */
+async function removeUser(u: AiUser) {
+  const others = users.value.filter(x => x.uid !== u.uid && x.code === u.code).length
+  const note = others ? `\n\n注意：還有 ${others} 個人也是用邀請碼 ${u.code} 開通的，他們不受影響，但這組邀請碼之後不能再用。` : ''
+  if (!confirm(`刪除 ${u.name || u.email} 的 AI 開通紀錄，並刪除邀請碼 ${u.code}？\n刪除後可以再發一組新的邀請碼給他（可設定不同額度）。${note}`)) return
+  try {
+    await aiAdmin.deleteUser(u.uid)
     await load()
   } catch (e) {
     error.value = message(e)
