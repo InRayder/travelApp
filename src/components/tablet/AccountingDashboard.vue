@@ -91,7 +91,7 @@
                   <span class="block font-bold truncate">{{ row.exp.title }}</span>
                   <span class="block text-xs text-[#6E695F] truncate">{{ shortDate(row.exp.date) }}・{{ row.exp.payer }} 付・{{ splitText(row.exp) }}</span>
                 </span>
-                <span class="shrink-0 font-bold tabular-nums">{{ yen(row.exp.amount) }}</span>
+                <span class="shrink-0 font-bold tabular-nums">{{ money(row.exp) }}</span>
               </button>
             </li>
           </ul>
@@ -123,7 +123,7 @@
                   </td>
                   <td class="px-2 py-3 whitespace-nowrap">{{ row.exp.payer }}</td>
                   <td class="px-2 py-3 text-[#6E695F]">{{ splitText(row.exp) }}</td>
-                  <td class="px-[18px] py-3 text-right font-bold tabular-nums whitespace-nowrap">{{ yen(row.exp.amount) }}</td>
+                  <td class="px-[18px] py-3 text-right font-bold tabular-nums whitespace-nowrap">{{ money(row.exp) }}</td>
                 </tr>
               </tbody>
             </table>
@@ -177,7 +177,8 @@ import { computed, ref } from 'vue'
 import { storeToRefs } from 'pinia'
 import { useTripStore } from '../../stores/trip'
 import type { Expense } from '../../stores/types'
-import { calculateSettlement } from '../../utils/settlementUtil'
+import { calculateSettlement, expensesInCurrency } from '../../utils/settlementUtil'
+import { convertAmount } from '../../utils/eventForm'
 import { categoryStyle } from './categoryStyle'
 
 withDefaults(defineProps<{ compact?: boolean }>(), { compact: false })
@@ -191,20 +192,25 @@ const emit = defineEmits<{
 const store = useTripStore()
 const { expenses, travelers } = storeToRefs(store)
 
-const yen = (n: number) => '¥' + Math.round(n || 0).toLocaleString()
+// 所有統計換算成預設幣別（原本固定當成日圓，台幣記帳會直接相加）
+const base = computed(() => (store.currencies[store.settings.currency] ? store.settings.currency : 'JPY'))
+const yen = (n: number) => (store.currencies[base.value]?.symbol || '¥') + Math.round(n || 0).toLocaleString()
+/** 單筆記帳用自己的幣別顯示 */
+const money = (e: Expense) => (store.currencies[e.currency || 'JPY']?.symbol || '') + Math.round(e.amount || 0).toLocaleString()
+const inBase = computed(() => expensesInCurrency(expenses.value, base.value, store.currencies))
 const shortDate = (d: string) => (d || '').replace(/^\d{4}[-/]/, '').replace('-', '/')
-const twdRate = computed(() => store.currencies['TWD']?.rate || 0)
+const twdRate = computed(() => (store.currencies['TWD'] && base.value !== 'TWD' ? convertAmount(1, base.value, 'TWD', store.currencies) : 0))
 const me = computed(() => travelers.value[0] || '我')
 
-const total = computed(() => expenses.value.reduce((s, e) => s + (e.amount || 0), 0))
-const paidByMe = computed(() => expenses.value.filter((e) => e.payer === me.value).reduce((s, e) => s + (e.amount || 0), 0))
+const total = computed(() => inBase.value.reduce((s, e) => s + (e.amount || 0), 0))
+const paidByMe = computed(() => inBase.value.filter((e) => e.payer === me.value).reduce((s, e) => s + (e.amount || 0), 0))
 const dayCount = computed(() => new Set(expenses.value.map((e) => e.date).filter(Boolean)).size)
 
 const categoryName = (id: string) => store.categories.find((c) => c.id === id)?.name || id || '其他'
 
 const byCategory = computed(() => {
   const sums: Record<string, number> = {}
-  expenses.value.forEach((e) => { sums[e.category] = (sums[e.category] || 0) + (e.amount || 0) })
+  inBase.value.forEach((e) => { sums[e.category] = (sums[e.category] || 0) + (e.amount || 0) })
   const t = total.value || 1
   return Object.entries(sums)
     .filter(([, v]) => v > 0)
@@ -241,5 +247,5 @@ const splitText = (e: Expense) => {
   return people.join('、')
 }
 
-const settlement = computed(() => calculateSettlement(expenses.value, travelers.value))
+const settlement = computed(() => calculateSettlement(inBase.value, travelers.value))
 </script>

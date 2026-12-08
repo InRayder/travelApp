@@ -341,13 +341,13 @@
             </div>
             <div class="flex items-baseline justify-between mb-5">
               <span class="text-sm text-gray-500">總花費</span>
-              <span class="text-2xl font-bold text-jp-accent-green font-mono">{{ store.currentCurrency.symbol }}{{ totalExpense.toLocaleString() }}</span>
+              <span class="text-2xl font-bold text-jp-accent-green font-mono">{{ store.currentCurrency.symbol }}{{ Math.round(totalExpense).toLocaleString() }}</span>
             </div>
             <div class="space-y-3 mb-6">
               <div v-for="cat in budgetByCategory" :key="cat.id">
                 <div class="flex items-baseline justify-between text-sm mb-1">
                   <span class="font-bold text-jp-dark">{{ cat.label }}</span>
-                  <span class="font-mono text-gray-500">{{ store.currentCurrency.symbol }}{{ cat.amount.toLocaleString() }} <span class="text-gray-400">· {{ cat.percent }}%</span></span>
+                  <span class="font-mono text-gray-500">{{ store.currentCurrency.symbol }}{{ Math.round(cat.amount).toLocaleString() }} <span class="text-gray-400">· {{ cat.percent }}%</span></span>
                 </div>
                 <div class="h-2.5 bg-gray-100 rounded-full overflow-hidden">
                   <div class="h-full booklet-accent-bg rounded-full" :style="{ width: cat.percent + '%' }"></div>
@@ -358,7 +358,7 @@
             <div v-if="settlement.transfers.length" class="space-y-2">
               <div v-for="(t, i) in settlement.transfers" :key="i" class="flex items-center justify-between text-sm bg-gray-50 rounded-lg p-3">
                 <span><span class="font-bold">{{ t.from }}</span> → <span class="font-bold">{{ t.to }}</span></span>
-                <span class="font-mono font-bold">{{ store.currentCurrency.symbol }}{{ t.amount.toLocaleString() }}</span>
+                <span class="font-mono font-bold">{{ store.currentCurrency.symbol }}{{ Math.round(t.amount).toLocaleString() }}</span>
               </div>
             </div>
             <div v-else class="text-sm text-gray-400">目前沒有需要結算的款項</div>
@@ -412,7 +412,7 @@ import { useLayoutMode } from '../composables/useLayoutMode'
 import { ref, reactive, computed } from 'vue'
 import { useRouter } from 'vue-router'
 import { useTripStore } from '../stores/trip.ts'
-import { calculateSettlement } from '../utils/settlementUtil'
+import { calculateSettlement, expensesInCurrency } from '../utils/settlementUtil'
 import BookletGuideCard from '../components/BookletGuideCard.vue'
 import type { Day, Event, Guide, Transport } from '../stores/trip.ts'
 
@@ -665,16 +665,17 @@ const guidesToShowInSection = computed(() => guidePlacement.value === 'per-day' 
 const guideSectionTitle = computed(() => guidePlacement.value === 'per-day' ? '景點攻略（尚未排入行程）' : '景點攻略')
 
 // --- Budget --------------------------------------------------------------
-const totalExpense = computed(() => store.expenses.reduce((sum, e) => sum + (e.amount || 0), 0))
+const expensesInBase = computed(() => expensesInCurrency(store.expenses, store.settings.currency, store.currencies))
+const totalExpense = computed(() => expensesInBase.value.reduce((sum, e) => sum + (e.amount || 0), 0))
 const budgetByCategory = computed(() => {
   const totals: Record<string, number> = {}
-  store.expenses.forEach(e => { totals[e.category] = (totals[e.category] || 0) + e.amount })
+  expensesInBase.value.forEach(e => { totals[e.category] = (totals[e.category] || 0) + e.amount })
   const total = totalExpense.value || 1
   return Object.entries(totals)
     .map(([id, amount]) => ({ id, label: categoryLabel(id), amount, percent: Math.round((amount / total) * 100) }))
     .sort((a, b) => b.amount - a.amount)
 })
-const settlement = computed(() => calculateSettlement(store.expenses, store.travelers))
+const settlement = computed(() => calculateSettlement(expensesInBase.value, store.travelers))
 
 // --- Footer / Print ------------------------------------------------------
 const generatedAt = computed(() => new Date().toLocaleDateString('zh-TW'))
