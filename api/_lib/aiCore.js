@@ -6,8 +6,8 @@
  */
 
 /** 沒有在 Vercel 設定 AI_ALLOWED_MODELS 時允許的模型（跟 src/services/aiModels.ts 的穩定版一致） */
-export const DEFAULT_ALLOWED_MODELS = ['gemini-2.5-flash', 'gemini-2.5-flash-lite']
-export const DEFAULT_MODEL = 'gemini-2.5-flash'
+export const DEFAULT_ALLOWED_MODELS = ['gemini-3.8-flash', 'gemini-3.5-flash-lite']
+export const DEFAULT_MODEL = 'gemini-3.8-flash'
 
 export const LIMITS = {
     /** 所有文字加起來的字數上限（行程 JSON 很長，放寬一點） */
