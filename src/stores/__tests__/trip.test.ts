@@ -445,3 +445,36 @@ describe('改版前的舊範例（日本九州自由行）', () => {
         expect(list.isPristineExample(LEGACY_TRIP_ID)).toBe(false)
     })
 })
+
+describe('renameTraveler', () => {
+    const setup = () => {
+        const store = useTripStore()
+        store.travelers = ['小明', '阿華']
+        store.expenses = [
+            { id: 'e1', title: '拉麵', amount: 1000, currency: 'JPY', category: 'food', date: '1/4', payer: '小明', split: ['小明', '阿華'], involved: ['小明', '阿華'], splitMethod: 'custom', customShares: { 小明: 400, 阿華: 600 } },
+            { id: 'e2', title: '還款', amount: 600, currency: 'JPY', category: 'settlement', date: '1/5', payer: '阿華', split: ['小明'], customShares: { 小明: 600 }, kind: 'settlement' }
+        ]
+        store.settings.paymentAccounts = { 小明: [{ bank: '822', account: '123' }] }
+        return store
+    }
+
+    it('記帳的付款人、分攤對象、自訂金額與收款帳號一起改名', () => {
+        const store = setup()
+        expect(store.renameTraveler('小明', '明明')).toBe(true)
+        expect(store.travelers).toEqual(['明明', '阿華'])
+        expect(store.expenses[0].payer).toBe('明明')
+        expect(store.expenses[0].split).toEqual(['明明', '阿華'])
+        expect(store.expenses[0].involved).toEqual(['明明', '阿華'])
+        expect(store.expenses[0].customShares).toEqual({ 明明: 400, 阿華: 600 })
+        expect(store.expenses[1].split).toEqual(['明明'])
+        expect(store.expenses[1].customShares).toEqual({ 明明: 600 })
+        expect(store.settings.paymentAccounts).toEqual({ 明明: [{ bank: '822', account: '123' }] })
+    })
+
+    it('跟其他旅伴重名時不改', () => {
+        const store = setup()
+        expect(store.renameTraveler('小明', '阿華')).toBe(false)
+        expect(store.travelers).toEqual(['小明', '阿華'])
+        expect(store.expenses[0].payer).toBe('小明')
+    })
+})

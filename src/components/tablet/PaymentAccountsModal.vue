@@ -16,21 +16,31 @@
             <span v-if="linked(name)" class="text-xs text-[#6E695F]">{{ name === myTraveler ? '你自己' : '已綁定帳號' }}</span>
           </div>
           <!-- 綁定帳號而且本人填過：只能看，要改請本人到設定 -->
-          <template v-if="ownPayment(name)">
-            <div class="text-sm tabular-nums" :data-test="`acc-own-${name}`">{{ [ownPayment(name)?.bank, ownPayment(name)?.account].filter(Boolean).join(' ') || '（只有付款連結）' }}</div>
-            <div v-if="ownPayment(name)?.note" class="text-xs text-[#6E695F]">{{ ownPayment(name)?.note }}</div>
+          <template v-if="ownList(name).length">
+            <div v-for="(acc, k) in ownList(name)" :key="k" class="text-sm tabular-nums" :data-test="`acc-own-${name}-${k}`">
+              {{ [acc.bank, acc.account].filter(Boolean).join(' ') || '（只有付款連結）' }}<span v-if="acc.note" class="text-xs text-[#6E695F]">・{{ acc.note }}</span>
+            </div>
             <button v-if="name === myTraveler" type="button" class="self-start text-[13px] font-bold text-[#5B84B1]" @click="openMySettings">到設定修改</button>
             <div v-else class="text-xs text-[#9A9488]">由 {{ name }} 本人在設定裡維護</div>
           </template>
           <template v-else>
-          <p v-if="name === myTraveler" class="text-xs text-[#6E695F]">建議到 <button type="button" class="font-bold text-[#5B84B1]" @click="openMySettings">設定 → 帳號與同步</button> 填你自己的收款帳號，所有行程都會用到。</p>
-          <p v-else-if="linked(name)" class="text-xs text-[#6E695F]">{{ name }} 還沒在自己的設定裡填，可以先在這裡代填。</p>
-          <div class="grid grid-cols-[110px_1fr] gap-2">
-            <input v-model="draft[name].bank" class="min-w-0 h-10 px-3 rounded-xl border border-[#E5DFCE] text-sm" placeholder="銀行代碼 822" :data-test="`acc-bank-${name}`" />
-            <input v-model="draft[name].account" class="min-w-0 h-10 px-3 rounded-xl border border-[#E5DFCE] text-sm tabular-nums" placeholder="帳號" inputmode="numeric" :data-test="`acc-number-${name}`" />
-          </div>
-          <input v-model="draft[name].payLink" class="min-w-0 h-10 px-3 rounded-xl border border-[#E5DFCE] text-sm" placeholder="付款連結（https 開頭，可不填）" />
-          <input v-model="draft[name].note" class="min-w-0 h-10 px-3 rounded-xl border border-[#E5DFCE] text-sm" placeholder="備註（戶名等，可不填）" />
+            <p v-if="name === myTraveler" class="text-xs text-[#6E695F]">建議到 <button type="button" class="font-bold text-[#5B84B1]" @click="openMySettings">設定 → 帳號與同步</button> 填你自己的收款帳號，所有行程都會用到。</p>
+            <p v-else-if="linked(name)" class="text-xs text-[#6E695F]">{{ name }} 還沒在自己的設定裡填，可以先在這裡代填。</p>
+            <div v-for="(acc, k) in draft[name]" :key="k" class="flex flex-col gap-2" :class="k > 0 ? 'pt-2 border-t border-[#F1EDE2]' : ''">
+              <div v-if="draft[name].length > 1" class="flex items-center">
+                <span class="flex-1 text-xs text-[#9A9488]">第 {{ k + 1 }} 組</span>
+                <button type="button" class="text-xs text-[#9A9488] hover:text-[#C2363B]" @click="draft[name].splice(k, 1)">移除</button>
+              </div>
+              <div class="grid grid-cols-[110px_1fr] gap-2">
+                <input v-model="acc.bank" class="min-w-0 h-10 px-3 rounded-xl border border-[#E5DFCE] text-sm" placeholder="銀行代碼 822" :data-test="`acc-bank-${name}-${k}`" />
+                <input v-model="acc.account" class="min-w-0 h-10 px-3 rounded-xl border border-[#E5DFCE] text-sm tabular-nums" placeholder="帳號" inputmode="numeric" :data-test="`acc-number-${name}-${k}`" />
+              </div>
+              <input v-model="acc.payLink" class="min-w-0 h-10 px-3 rounded-xl border border-[#E5DFCE] text-sm" placeholder="付款連結（https 開頭，可不填）" />
+              <input v-model="acc.note" class="min-w-0 h-10 px-3 rounded-xl border border-[#E5DFCE] text-sm" placeholder="備註（戶名等，可不填）" />
+            </div>
+            <button v-if="draft[name].length < MAX_ACCOUNTS" type="button" class="self-start text-[13px] font-bold text-[#5B84B1]" :data-test="`acc-add-${name}`" @click="draft[name].push(blank())">
+              <font-awesome-icon icon="fa-solid fa-plus" class="mr-1" />再加一組帳號
+            </button>
           </template>
         </div>
       </div>
@@ -48,16 +58,18 @@ import { useTripStore } from '../../stores/trip'
 import type { PaymentAccount } from '../../stores/types'
 import { useDynamicZIndex } from '../../composables/useZIndex'
 import { useTravelerLinks } from '../../composables/useTravelerLinks'
+import { MAX_ACCOUNTS, toAccountList } from '../../utils/payment'
 
 const props = defineProps<{ isOpen: boolean; travelers: string[] }>()
 const emit = defineEmits<{ (e: 'close'): void }>()
 const store = useTripStore()
 const { zIndex } = useDynamicZIndex(toRef(props, 'isOpen'))
 
-const draft = reactive<Record<string, PaymentAccount>>({})
+const draft = reactive<Record<string, PaymentAccount[]>>({})
+const blank = (): PaymentAccount => ({ bank: '', account: '', payLink: '', note: '' })
 const { byTraveler, myTraveler } = useTravelerLinks()
 const linked = (name: string) => !!byTraveler.value[name]
-const ownPayment = (name: string) => byTraveler.value[name]?.payment
+const ownList = (name: string) => byTraveler.value[name]?.payments || []
 function openMySettings() {
   emit('close')
   store.setSettingsOpen(true, 'account')
@@ -67,24 +79,18 @@ watch(() => props.isOpen, (open) => {
   if (!open) return
   const saved = store.settings.paymentAccounts || {}
   for (const k of Object.keys(draft)) delete draft[k]
-  props.travelers.forEach((n) => { draft[n] = { bank: '', account: '', payLink: '', note: '', ...saved[n] } })
+  props.travelers.forEach((n) => {
+    const list = toAccountList(saved[n])
+    draft[n] = list.length ? list.map(a => ({ ...blank(), ...a })) : [blank()]
+  })
 }, { immediate: true })
-
-function clean(a: PaymentAccount): PaymentAccount | null {
-  const out: PaymentAccount = {}
-  for (const key of ['bank', 'account', 'payLink', 'note'] as const) {
-    const v = (a[key] || '').trim()
-    if (v) out[key] = v
-  }
-  return Object.keys(out).length ? out : null
-}
 
 function save() {
   // 保留不在目前旅伴名單裡的舊資料（改名前的），其餘用新填的
-  const next: Record<string, PaymentAccount> = { ...(store.settings.paymentAccounts || {}) }
+  const next: Record<string, PaymentAccount | PaymentAccount[]> = { ...(store.settings.paymentAccounts || {}) }
   props.travelers.forEach((n) => {
-    const c = clean(draft[n])
-    if (c) next[n] = c
+    const list = toAccountList(draft[n])
+    if (list.length) next[n] = list
     else delete next[n]
   })
   store.updateSettings({ paymentAccounts: next })

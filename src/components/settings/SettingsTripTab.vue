@@ -47,7 +47,7 @@
 
       <label class="block text-xs font-bold text-gray-500">旅伴設定</label>
       <p v-if="isShared" class="text-[11px] leading-relaxed text-gray-500">
-        先把同行的人都加進來，旅伴用邀請連結加入時可以選「我是哪一位」，記帳就會預設是他付的錢。
+        先把同行的人都加進來，旅伴用邀請連結加入時可以選「我是哪一位」，記帳就會預設是他付的錢。旅伴綁定帳號後，名字只有本人能改；還沒綁定的由行程擁有者改。改名時記帳會一起更新。
       </p>
       <div class="space-y-2">
         <div v-for="(_, index) in localTravelers" :key="index" class="flex gap-2 items-center" data-test="traveler-row">
@@ -57,6 +57,7 @@
               v-model="localTravelers[index]"
               @change="renameTraveler(index)"
               :readonly="isLocked(index)"
+              :title="lockReason(index)"
               class="w-full p-2 rounded-lg bg-gray-50 border border-gray-200 text-sm outline-none focus:border-jp-mustard read-only:text-gray-500"
               :class="linkOf(index) ? 'pr-28' : ''"
               placeholder="輸入旅伴姓名"
@@ -71,7 +72,7 @@
             </span>
           </div>
           <button
-            v-if="localTravelers.length > 1"
+            v-if="localTravelers.length > 1 && canManageTravelers"
             @click="removeTraveler(index)"
             class="text-gray-400 hover:text-red-500 px-2 disabled:opacity-30 disabled:hover:text-gray-400"
             :disabled="!!linkOf(index)"
@@ -81,7 +82,7 @@
             <font-awesome-icon icon="fa-solid fa-trash" />
           </button>
         </div>
-        <button @click="addTraveler" class="text-xs text-jp-dark font-bold hover:underline flex items-center gap-1">
+        <button v-if="canManageTravelers" @click="addTraveler" class="text-xs text-jp-dark font-bold hover:underline flex items-center gap-1">
           <font-awesome-icon icon="fa-solid fa-plus" /> 新增旅伴
         </button>
       </div>
@@ -95,12 +96,14 @@ import { useTripStore } from '../../stores/trip'
 import { useTripListStore } from '../../stores/tripList'
 import { useAuthStore } from '../../stores/auth'
 import { useTravelerLinks } from '../../composables/useTravelerLinks'
-import { setMemberTraveler } from '../../services/members'
+import { setMemberTraveler, renameMyTraveler } from '../../services/members'
+import { useNotificationStore } from '../../stores/notification'
 import { DESTINATION_PRESETS } from '../../data/destinations'
 
 const store = useTripStore()
 const tripList = useTripListStore()
 const auth = useAuthStore()
+const notify = useNotificationStore()
 const { members, byTraveler } = useTravelerLinks()
 const isShared = computed(() => members.value.length > 0)
 const isOwner = computed(() => tripList.activeTrip?.role === 'owner')
@@ -131,14 +134,55 @@ const saveDestination = () => {
 /** 輸入框改名前的名字（用來找出連結的帳號） */
 const savedTravelers = ref<string[]>([...store.travelers])
 const linkOf = (index: number) => byTraveler.value[savedTravelers.value[index] ?? '']
-/** 已連結帳號的旅伴只有擁有者能改名（改名時一起更新連結） */
-const isLocked = (index: number) => !!linkOf(index) && !isOwner.value
+/**
+ * 共用行程的改名權限：擁有者改還沒綁定的旅伴和自己；成員只能改自己綁定的那一位。
+ * 別人綁定的旅伴只有本人能改。
+ */
+const isMine = (index: number) => !!linkOf(index) && linkOf(index)!.uid === auth.user?.uid
+const isLocked = (index: number) => {
+  if (!isShared.value) return false
+  if (isMine(index)) return false
+  return isOwner.value ? !!linkOf(index) : true
+}
+const lockReason = (index: number) => !isShared.value || !isLocked(index) ? ''
+  : linkOf(index) ? `已連結 ${linkOf(index)!.name} 的帳號，只有本人能改名` : '只有行程擁有者能改旅伴名稱'
+/** 共用行程只有擁有者能新增、刪除旅伴 */
+const canManageTravelers = computed(() => !isShared.value || isOwner.value)
 
 const renameTraveler = async (index: number) => {
   const linked = linkOf(index)
+  const prev = savedTravelers.value[index] ?? ''
   const next = localTravelers.value[index].trim()
-  saveTripInfo()
-  if (linked && next && tripList.activeTrip?.cloud) {
+  if (isLocked(index)) {
+    localTravelers.value[index] = prev
+    return
+  }
+  // 共用行程的成員改自己的名字：直接改雲端的旅伴名單與自己的連結，再把記帳換成新名字
+  if (isShared.value && !isOwner.value && prev && next && prev !== next) {
+    if (!store.canRenameTraveler(prev, next)) { localTravelers.value[index] = prev; return }
+    try {
+      await renameMyTraveler(tripList.activeTrip!.id, prev, next, store.travelers)
+      store.renameTravelerRefs(prev, next)
+      savedTravelers.value = [...localTravelers.value]
+    } catch (e) {
+      console.warn('改名失敗', e)
+      localTravelers.value[index] = prev
+      notify.add('改名失敗，請稍後再試', 'error', 3000)
+    }
+    return
+  }
+  if (prev && next && prev !== next && store.travelers.includes(prev)) {
+    // 改名：記帳、收款帳號一起改成新名字；不能改（重名、沒權限）就還原
+    if (!store.renameTraveler(prev, next)) {
+      localTravelers.value[index] = prev
+      return
+    }
+    localTravelers.value = [...store.travelers]
+    savedTravelers.value = [...store.travelers]
+  } else {
+    saveTripInfo()
+  }
+  if (linked && next && next !== prev && tripList.activeTrip?.cloud) {
     try {
       await setMemberTraveler(tripList.activeTrip.id, linked.uid, next)
     } catch (e) {

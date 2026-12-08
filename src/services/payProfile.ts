@@ -2,16 +2,15 @@ import { reactive } from 'vue'
 import type { PaymentAccount } from '../stores/types'
 import { getFirebase } from './firebase'
 import { getCloudUser } from './cloudSync'
-import { cleanPayment, samePayment } from '../utils/payment'
-export { cleanPayment, samePayment } from '../utils/payment'
+import { toAccountList, sameAccountList } from '../utils/payment'
 
 /**
  * 個人收款帳號：登入的人在「設定 → 帳號」填一次，存在 users/{uid}，
- * 並同步到自己加入的雲端行程的 members[uid].payment，讓旅伴結算時看得到。
+ * 並同步到自己加入的雲端行程的 members[uid].payments，讓旅伴結算時看得到。可以有多組（最多 5 組）。
  * 沒登入或沒綁定帳號的旅伴，仍在記帳頁的「收款帳號」由別人代填（settings.paymentAccounts）。
  */
-export const payProfile = reactive<{ uid: string; account: PaymentAccount | null; loaded: boolean }>({
-    uid: '', account: null, loaded: false
+export const payProfile = reactive<{ uid: string; accounts: PaymentAccount[]; loaded: boolean }>({
+    uid: '', accounts: [], loaded: false
 })
 
 const cacheKey = (uid: string) => `easytrip.myPayment.${uid}`
@@ -20,16 +19,16 @@ const cacheKey = (uid: string) => `easytrip.myPayment.${uid}`
 export async function loadPayProfile(uid: string | null) {
     payProfile.uid = uid || ''
     payProfile.loaded = false
-    payProfile.account = null
+    payProfile.accounts = []
     if (!uid) return
-    try { payProfile.account = cleanPayment(JSON.parse(localStorage.getItem(cacheKey(uid)) || 'null')) } catch { /* 快取壞掉就略過 */ }
+    try { payProfile.accounts = toAccountList(JSON.parse(localStorage.getItem(cacheKey(uid)) || 'null')) } catch { /* 快取壞掉就略過 */ }
     try {
         const { db } = await getFirebase()
         const { doc, getDoc } = await import('firebase/firestore')
         const snap = await getDoc(doc(db, 'users', uid))
         if (payProfile.uid !== uid) return
-        payProfile.account = cleanPayment(snap.data()?.payment)
-        localStorage.setItem(cacheKey(uid), JSON.stringify(payProfile.account))
+        payProfile.accounts = toAccountList(snap.data()?.payments)
+        localStorage.setItem(cacheKey(uid), JSON.stringify(payProfile.accounts))
     } catch (e) {
         console.warn('[payProfile] 讀取個人收款帳號失敗', e)
     } finally {
@@ -38,25 +37,25 @@ export async function loadPayProfile(uid: string | null) {
 }
 
 /** 儲存自己的收款帳號（雲端個人資料） */
-export async function saveMyPayment(acc: PaymentAccount | null) {
+export async function saveMyPayments(list: PaymentAccount[]) {
     const user = getCloudUser()
     if (!user) throw new Error('請先登入')
-    const clean = cleanPayment(acc)
+    const clean = toAccountList(list)
     const { db } = await getFirebase()
     const { doc, setDoc, serverTimestamp } = await import('firebase/firestore')
-    await setDoc(doc(db, 'users', user.uid), { payment: clean, updatedAt: serverTimestamp() }, { merge: true })
-    payProfile.account = clean
+    await setDoc(doc(db, 'users', user.uid), { payments: clean, updatedAt: serverTimestamp() }, { merge: true })
+    payProfile.accounts = clean
     localStorage.setItem(cacheKey(user.uid), JSON.stringify(clean))
 }
 
-/** 把自己的收款帳號寫到某個雲端行程的成員資料（只改自己那筆的 payment） */
-export async function publishMyPayment(tripId: string, acc: PaymentAccount | null) {
+/** 把自己的收款帳號寫到某個雲端行程的成員資料（只改自己那筆的 payments） */
+export async function publishMyPayments(tripId: string, list: PaymentAccount[]) {
     const user = getCloudUser()
     if (!user) return
-    const clean = cleanPayment(acc)
+    const clean = toAccountList(list)
     const { db } = await getFirebase()
     const { doc, updateDoc, deleteField } = await import('firebase/firestore')
-    await updateDoc(doc(db, 'trips', tripId), { [`members.${user.uid}.payment`]: clean ? clean : deleteField() })
+    await updateDoc(doc(db, 'trips', tripId), { [`members.${user.uid}.payments`]: clean.length ? clean : deleteField() })
 }
 
 /** 刪除帳號時清掉個人資料 */
@@ -80,17 +79,17 @@ export async function installPayProfileSync() {
     const auth = useAuthStore()
     watch(() => auth.user?.uid || null, uid => { published.clear(); void loadPayProfile(uid) }, { immediate: true })
     watch(
-        () => [payProfile.loaded, payProfile.account, syncState.tripId, syncState.members] as const,
+        () => [payProfile.loaded, payProfile.accounts, syncState.tripId, syncState.members] as const,
         () => {
             const uid = auth.user?.uid
             const tripId = syncState.tripId
             if (!uid || !tripId || !payProfile.loaded) return
             const me = syncState.members.find(m => m.uid === uid)
-            if (!me || samePayment(me.payment, payProfile.account)) return
-            const key = `${tripId}:${JSON.stringify(cleanPayment(payProfile.account))}`
+            if (!me || sameAccountList(me.payments, payProfile.accounts)) return
+            const key = `${tripId}:${JSON.stringify(toAccountList(payProfile.accounts))}`
             if (published.has(key)) return
             published.add(key)
-            publishMyPayment(tripId, payProfile.account).catch(e => console.warn('[payProfile] 同步收款帳號到行程失敗', e))
+            publishMyPayments(tripId, payProfile.accounts).catch(e => console.warn('[payProfile] 同步收款帳號到行程失敗', e))
         },
         { deep: true }
     )

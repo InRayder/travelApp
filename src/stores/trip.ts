@@ -61,6 +61,10 @@ import { EXAMPLE_TRIP } from '../data/exampleTrip'
 const clone = <T>(value: T): T => JSON.parse(JSON.stringify(value))
 
 
+/** 這筆記帳有沒有用到某位旅伴的名字 */
+const usesTraveler = (e: Expense, name: string) => e.payer === name || !!e.split?.includes(name)
+    || !!e.involved?.includes(name) || !!(e.customShares && name in e.customShares)
+
 export const useTripStore = defineStore('trip', {
     state: (): TripState => ({
         id: LEGACY_TRIP_ID,
@@ -449,6 +453,52 @@ export const useTripStore = defineStore('trip', {
         updateTravelers(newTravelers: string[]) {
             if (!this.guardEdit()) return
             this.travelers = newTravelers
+            this.saveData()
+        },
+        /**
+         * 旅伴改名：記帳（付款人、分攤對象、自訂金額）與代填的收款帳號一起改成新名字，對應才不會失效。
+         * 有記帳用到這個名字時需要記帳權限。成功回傳 true。
+         */
+        renameTraveler(oldName: string, newName: string): boolean {
+            if (!this.guardEdit()) return false
+            const next = newName.trim()
+            if (!this.canRenameTraveler(oldName, next)) return false
+            this.travelers = this.travelers.map(n => (n === oldName ? next : n))
+            this.renameTravelerRefs(oldName, next)
+            this.saveData()
+            return true
+        },
+        /** 改名前檢查：新名字不能空白或重複；有記帳用到舊名字時要有記帳權限（會提示原因） */
+        canRenameTraveler(oldName: string, next: string): boolean {
+            if (!next || next === oldName || !this.travelers.includes(oldName)) return false
+            const notify = useNotificationStore()
+            if (this.travelers.includes(next)) {
+                notify.add(`已經有叫「${next}」的旅伴了`, 'error', 3000)
+                return false
+            }
+            if (this.expenses.some(e => usesTraveler(e, oldName)) && !this.canEditExpenses) {
+                notify.add('這個旅伴已有記帳，改名需要記帳權限', 'error', 3000)
+                return false
+            }
+            return true
+        },
+        /** 把記帳與代填收款帳號裡的舊名字換成新名字（不動旅伴名單；共用行程成員改自己名字時用） */
+        renameTravelerRefs(oldName: string, next: string) {
+            const swap = (n: string) => (n === oldName ? next : n)
+            if (this.canEditExpenses && this.expenses.some(e => usesTraveler(e, oldName))) {
+                this.expenses = this.expenses.map(e => {
+                    if (!usesTraveler(e, oldName)) return e
+                    const out: Expense = { ...e, payer: swap(e.payer), split: (e.split || []).map(swap) }
+                    if (e.involved) out.involved = e.involved.map(swap)
+                    if (e.customShares) out.customShares = Object.fromEntries(Object.entries(e.customShares).map(([k, v]) => [swap(k), v]))
+                    return out
+                })
+            }
+            const accounts = this.settings.paymentAccounts
+            if (this.canEditTrip && accounts && oldName in accounts) {
+                const { [oldName]: acc, ...rest } = accounts
+                this.settings.paymentAccounts = { ...rest, [next]: acc }
+            }
             this.saveData()
         },
         addPass(pass: Omit<TransportPass, 'id'>) {

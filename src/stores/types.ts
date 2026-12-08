@@ -171,7 +171,8 @@ export interface Settings {
     /** 地圖底圖樣式（見 utils/mapTiles.ts），未設定時用預設樣式 */
     mapStyle?: MapStyleId;
     /** 每位旅伴的收款帳號（key 是旅伴名字） */
-    paymentAccounts?: Record<string, PaymentAccount>;
+    /** 旅伴的收款帳號（代填）；舊資料是單一帳號，新資料是清單 */
+    paymentAccounts?: Record<string, PaymentAccount | PaymentAccount[]>;
     aiSettings?: {
         apiKey: string;
         model: string;
