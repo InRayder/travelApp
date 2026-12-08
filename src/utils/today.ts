@@ -7,6 +7,7 @@
 import type { Currency, Day, Event, Expense, Transport } from '../stores/types'
 import { parseTime } from './time'
 import { expensesInCurrency } from './settlementUtil'
+import { convertAmount } from './eventForm'
 
 export type TripPhase =
     | { phase: 'empty' }
@@ -91,7 +92,8 @@ export function tonightStay(days: Day[], isoDate: string): Event | null {
 
 /** 今天的花費（換算成 base 幣別）；記帳的 date 是 `1/5` 這種格式 */
 export function spendOn(expenses: Expense[], dateKey: string, base: string, currencies: Record<string, Currency>) {
-    const list = expenses.filter(e => e.date === dateKey)
+    // 結算時的「A 轉帳給 B」不是花費
+    const list = expenses.filter(e => e.date === dateKey && e.category !== 'settlement')
     const total = expensesInCurrency(list, base, currencies).reduce((s, e) => s + (Number(e.amount) || 0), 0)
     return { count: list.length, total: Math.round(total) }
 }
@@ -114,4 +116,31 @@ export function leaveText(minutes: number | null): string {
     const h = Math.floor(minutes / 60)
     const m = minutes % 60
     return m ? `${h} 小時 ${m} 分後出門` : `${h} 小時後出門`
+}
+
+/** 今天行程表上預估要花的錢（換算成 base 幣別；行程沒標幣別視為日圓） */
+export function plannedSpend(events: Event[], base: string, currencies: Record<string, Currency>): number {
+    return Math.round(events.reduce((s, e) => s + convertAmount(Number(e.cost) || 0, e.currency || 'JPY', base, currencies), 0))
+}
+
+export interface TomorrowSummary {
+    first: Event | null
+    count: number
+    /** 明天要換住宿（明晚住的地方跟今晚不同） */
+    newStay: Event | null
+    /** 第一站在 9 點前（提醒早睡） */
+    early: boolean
+}
+
+/** 明天預告：第一站、幾站、要不要換住宿 */
+export function tomorrowSummary(days: Day[], index: number, startDate: string): TomorrowSummary | null {
+    const d = days[index + 1]
+    if (!d) return null
+    const sorted = [...d.events].sort((a, b) => a.time.localeCompare(b.time))
+    const first = sorted[0] || null
+    const tonight = tonightStay(days, dayIsoDate(startDate, index))
+    const tomorrowNight = tonightStay(days, dayIsoDate(startDate, index + 1))
+    const newStay = tomorrowNight && tomorrowNight.title !== tonight?.title ? tomorrowNight : null
+    const early = !!first && parseTime(first.time) < 9 * 60
+    return { first, count: d.events.length, newStay, early }
 }

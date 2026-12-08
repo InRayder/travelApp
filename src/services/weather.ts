@@ -9,6 +9,15 @@ export interface DayWeather {
     rain: number | null
     label: string
     icon: string
+    /** 逐 3 小時（6–21 點）；沒有逐時資料時是空陣列 */
+    hours: HourWeather[]
+}
+
+export interface HourWeather {
+    hour: number
+    temp: number
+    rain: number | null
+    icon: string
 }
 
 /** WMO 天氣代碼 → 中文與圖示 */
@@ -24,6 +33,22 @@ export function describeWeather(code: number): { label: string; icon: string } {
     return { label: '多雲', icon: 'fa-solid fa-cloud' }
 }
 
+function parseHours(h: { time?: string[]; temperature_2m?: number[]; precipitation_probability?: (number | null)[]; weather_code?: number[] } | undefined): HourWeather[] {
+    if (!h?.time?.length || !h.temperature_2m) return []
+    const out: HourWeather[] = []
+    h.time.forEach((t, i) => {
+        const hour = Number(t.slice(11, 13))
+        if (hour < 6 || hour > 21 || hour % 3 !== 0 || h.temperature_2m?.[i] == null) return
+        out.push({
+            hour,
+            temp: Math.round(h.temperature_2m[i]),
+            rain: h.precipitation_probability?.[i] ?? null,
+            icon: describeWeather(Number(h.weather_code?.[i] ?? 3)).icon,
+        })
+    })
+    return out
+}
+
 const cache = new Map<string, { at: number; value: DayWeather | null }>()
 
 export async function fetchDayWeather(lat: number, lng: number, isoDate: string, fetcher: typeof fetch = fetch): Promise<DayWeather | null> {
@@ -32,6 +57,7 @@ export async function fetchDayWeather(lat: number, lng: number, isoDate: string,
     if (hit && Date.now() - hit.at < 3600_000) return hit.value
     const url = `https://api.open-meteo.com/v1/forecast?latitude=${lat}&longitude=${lng}`
         + `&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max`
+        + `&hourly=temperature_2m,precipitation_probability,weather_code`
         + `&timezone=auto&start_date=${isoDate}&end_date=${isoDate}`
     try {
         const res = await fetcher(url)
@@ -46,6 +72,7 @@ export async function fetchDayWeather(lat: number, lng: number, isoDate: string,
             min: Math.round(d.temperature_2m_min[0]),
             rain: d.precipitation_probability_max?.[0] ?? null,
             ...describeWeather(code),
+            hours: parseHours(data?.hourly),
         }
         cache.set(key, { at: Date.now(), value })
         return value

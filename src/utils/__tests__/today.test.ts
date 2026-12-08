@@ -68,3 +68,33 @@ describe('今晚住哪、今天花費、導航', () => {
         expect(directionsUrl({ title: 'C' } as Event)).toContain('travelmode=transit')
     })
 })
+
+describe('今天頁加強', () => {
+    const currencies = { JPY: { name: '日圓', symbol: '¥', rate: 1 }, TWD: { name: '台幣', symbol: 'NT$', rate: 0.2 } }
+    it('預估花費換算成預設幣別', async () => {
+        const { plannedSpend } = await import('../today')
+        const events = [{ title: 'a', time: '09:00', cost: 1000 }, { title: 'b', time: '10:00', cost: 100, currency: 'TWD' }] as never
+        expect(plannedSpend(events, 'JPY', currencies)).toBe(1500)
+    })
+    it('今天花費不算結算轉帳', async () => {
+        const { spendOn } = await import('../today')
+        const exps = [
+            { id: '1', title: '午餐', amount: 1000, currency: 'JPY', category: 'food', date: '1/5', payer: '我', split: [] },
+            { id: '2', title: 'A 轉帳給 B', amount: 500, currency: 'JPY', category: 'settlement', date: '1/5', payer: 'A', split: [] },
+        ]
+        expect(spendOn(exps, '1/5', 'JPY', currencies)).toEqual({ count: 1, total: 1000 })
+    })
+    it('明天預告：早出發、換住宿', async () => {
+        const { tomorrowSummary } = await import('../today')
+        const stay = (title: string, s: string, e: string) => ({ title, time: '15:00', category: 'stay', stayInfo: { startDate: s, endDate: e } })
+        const days = [
+            { dateStr: '1/4 (Mon)', events: [stay('飯店 A', '2027-01-04', '2027-01-05')] },
+            { dateStr: '1/5 (Tue)', events: [{ title: '早班車', time: '07:30' }, stay('旅館 B', '2027-01-05', '2027-01-06')] },
+        ] as never
+        const t = tomorrowSummary(days, 0, '2027-01-04')
+        expect(t?.first?.title).toBe('早班車')
+        expect(t?.early).toBe(true)
+        expect(t?.newStay?.title).toBe('旅館 B')
+        expect(tomorrowSummary(days, 1, '2027-01-04')).toBeNull()
+    })
+})
