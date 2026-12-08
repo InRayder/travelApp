@@ -11,6 +11,9 @@
   - 仍可填自己的 API Key，填了就優先用自己的。
   - 設定方式見 `docs/cloud-setup.md` 第 8 節；需要在 Vercel 新增環境變數並重新發布 `firestore.rules`。
 
+### 修正 (Fixes)
+- **AI 模型更新**：Google 已不開放新使用者用 Gemini 2.5 系列（會出現 404「no longer available to new users」）。預設改成 `gemini-3.8-flash`，即時翻譯改用 `gemini-3.5-flash-lite`；設定裡存的是舊模型時自動換成新的。App 提供的 AI 預設允許模型也一起更新。
+
 ### 移除 (Removed)
 - **移除 Vlog Studio 與 AI 相機**：兩個功能使用率低，之後會改成「拍收據自動記帳、拍菜單翻譯」和回國後自動產生的「旅程回顧」。「更多」選單與 iPad／電腦側欄不再出現這兩項，舊網址會回到行程頁；裝置上留下的 Vlog 資料（專案與速記縮圖）會在開啟 App 時自動清掉。
 - 移除 `three`、`@types/three`、`@mediapipe/tasks-vision` 套件，安裝與建置更快。

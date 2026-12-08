@@ -136,7 +136,7 @@ type CallExtra = { responseMimeType?: string; responseSchema?: Schema; tools?: R
 /** 送給 Gemini 的請求（直接呼叫與 App 代理共用同一份內容） */
 function buildRequest(opts: AiRequestOptions, contents: string | Content[], extra: CallExtra) {
     return {
-        model: opts.model || resolveAiModel(opts.config?.model),
+        model: resolveAiModel(opts.model || opts.config?.model),
         contents,
         config: {
             ...(opts.systemInstruction ? { systemInstruction: opts.systemInstruction } : {}),
