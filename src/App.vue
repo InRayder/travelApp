@@ -56,7 +56,8 @@
 
 <script setup lang="ts">
 import { onMounted, onBeforeUnmount, watch } from 'vue'
-import { RouterView, useRoute } from 'vue-router'
+import { RouterView, useRoute, useRouter } from 'vue-router'
+import { tripPhase } from './utils/today'
 import { useTripStore } from './stores/trip.ts'
 import { useTripListStore } from './stores/tripList.ts'
 import AppHeader from './components/AppHeader.vue'
@@ -83,6 +84,7 @@ const tripListStore = useTripListStore()
 const authStore = useAuthStore()
 const { mode: layoutMode, isPhone } = useLayoutMode()
 const route = useRoute()
+const router = useRouter()
 const aiAvailable = useAiAvailable()
 
 /**
@@ -121,6 +123,11 @@ onMounted(() => {
   // 先讀取（或建立）多行程索引，取得目前作用中的行程 id，再載入該行程的實際資料
   tripListStore.loadIndex()
   store.loadData(tripListStore.activeTripId)
+  // 旅途中打開 App：首頁直接換成「今天」
+  void router.isReady().then(() => {
+    if (route.path === '/' && !Object.keys(route.query).length
+      && tripPhase(store.startDate, store.days.length, new Date()).phase === 'during') router.replace('/today')
+  })
   // 從邀請連結打開：先處理加入行程，不跳出新手導覽
   captureInviteFromUrl()
   if (!pendingInvite.code) store.checkOnboarding()

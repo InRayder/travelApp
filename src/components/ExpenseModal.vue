@@ -207,6 +207,7 @@ import { useTripStore } from '../stores/trip.ts'
 import type { Expense } from '../stores/trip.ts'
 import { useDynamicZIndex } from '../composables/useZIndex'
 import { useLayoutMode } from '../composables/useLayoutMode'
+import { tripPhase } from '../utils/today'
 
 const props = defineProps<{
   isOpen: boolean
@@ -219,6 +220,13 @@ const { isPhone } = useLayoutMode()
 const emit = defineEmits(['close', 'save', 'delete'])
 
 const store = useTripStore()
+
+/** 新記帳的日期：旅途中預設今天，其他時候預設第一天 */
+const defaultExpenseDate = () => {
+  const p = tripPhase(store.startDate, store.days.length, new Date())
+  const day = store.days[p.phase === 'during' ? p.dayIndex : 0]
+  return day ? day.dateStr.split(' ')[0] : ''
+}
 const { myTraveler } = useTravelerLinks()
 
 const form = ref<Expense>({
@@ -257,7 +265,7 @@ watch(() => props.isOpen, (newVal) => {
         splitMethod: 'average', 
         involved: [...store.travelers], 
         customShares: {},
-        date: store.days[0].dateStr.split(' ')[0],
+        date: defaultExpenseDate(),
         split: []
       }
       // 初始化自訂分攤 (Init custom shares)
