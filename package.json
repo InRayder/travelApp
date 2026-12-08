@@ -37,7 +37,8 @@
     "vite-plugin-pwa": "^1.2.0",
     "vue": "^3.5.24",
     "vue-chartjs": "^5.3.3",
-    "vue-router": "^4.6.3"
+    "vue-router": "^4.6.3",
+    "web-push": "^4.0.0"
   },
   "devDependencies": {
     "@firebase/rules-unit-testing": "^6.0.0",
