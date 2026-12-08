@@ -20,6 +20,7 @@ import type {
     TransportPass,
     Event,
     Day,
+    DayHighlight,
     Expense,
     Currency,
     Settings,
@@ -381,6 +382,15 @@ export const useTripStore = defineStore('trip', {
             this.startDate = startDate
 
             recalculateDayStrings(this.days, startDate)
+            this.saveData()
+        },
+        /** 「今天」頁的回顧：記下這天最喜歡的一站（null 清掉） */
+        setDayHighlight(dayIndex: number, highlight: DayHighlight | null) {
+            if (!this.guardEdit()) return
+            const day = this.days[dayIndex]
+            if (!day) return
+            if (highlight && highlight.title.trim()) day.highlight = { title: highlight.title.trim(), ...(highlight.note?.trim() ? { note: highlight.note.trim() } : {}) }
+            else delete day.highlight
             this.saveData()
         },
         addDay() {
