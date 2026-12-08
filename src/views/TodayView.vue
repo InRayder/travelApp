@@ -23,7 +23,7 @@
           <div class="text-[40px] leading-tight font-black tabular-nums">D-{{ phase.daysUntil }}</div>
           <div class="text-[13px] text-[#D7D2C6]">{{ startLabel }} 出發・共 {{ store.days.length }} 天</div>
           <RouterLink v-if="todoCount > 0" to="/checklist" class="mt-3 inline-flex items-center gap-1.5 text-[13px] text-[#F3D06B]">
-            <font-awesome-icon icon="fa-solid fa-list-check" />還有 {{ todoCount }} 件行前準備沒勾<font-awesome-icon icon="fa-solid fa-chevron-right" class="text-[10px]" />
+            <font-awesome-icon icon="fa-solid fa-list-check" />清單還有 {{ todoCount }} 件行前準備沒勾<font-awesome-icon icon="fa-solid fa-chevron-right" class="text-[10px]" />
           </RouterLink>
         </template>
         <template v-else-if="phase.phase === 'after'">
@@ -47,6 +47,28 @@
             >Day {{ i }}</button>
           </div>
         </div>
+      </section>
+
+      <!-- 出發倒數：這個時間點該做的事（勾了會寫進清單的「行前準備」） -->
+      <section v-if="!activeDay && countdownTasks.length" class="rounded-[18px] bg-white border border-[#EDE6D3] px-4 py-3" data-test="today-countdown-tasks">
+        <div class="flex items-center text-xs text-[#6E695F] mb-1">
+          <span class="flex-1">出發前該做的事</span>
+          <span class="tabular-nums">{{ countdownDone }} / {{ countdownTasks.length }}</span>
+        </div>
+        <ul>
+          <li v-for="t in countdownTasks" :key="t.id" class="flex items-center gap-3 py-2 border-b border-[#F4F0E4] last:border-0">
+            <button type="button" role="checkbox" :aria-checked="isTaskDone(t.text)" :disabled="!store.canEditTrip"
+              class="w-6 h-6 rounded-md border-2 flex items-center justify-center shrink-0"
+              :class="isTaskDone(t.text) ? 'bg-[#2E2C29] border-[#2E2C29] text-white' : 'border-[#D8D2C2]'"
+              :data-test="`countdown-task-${t.id}`"
+              @click="store.setPreTripTask(t.text, !isTaskDone(t.text))">
+              <font-awesome-icon v-if="isTaskDone(t.text)" icon="fa-solid fa-check" class="text-xs" />
+            </button>
+            <span class="flex-1 min-w-0 text-[15px]" :class="isTaskDone(t.text) ? 'line-through text-[#A39E92]' : ''">{{ t.text }}</span>
+            <span v-if="t.from <= 1 && !isTaskDone(t.text)" class="text-[11px] font-bold text-red-500 shrink-0">今天</span>
+            <a v-if="t.link" :href="t.link.url" target="_blank" rel="noopener" class="text-xs font-bold text-[#C99A12] shrink-0">{{ t.link.label }}</a>
+          </li>
+        </ul>
       </section>
 
       <template v-if="activeDay">
@@ -165,6 +187,7 @@ import { getDayLight, lightHint } from '../utils/sunTimes'
 import { fetchDayWeather, type DayWeather } from '../services/weather'
 import { expensesInCurrency } from '../utils/settlementUtil'
 import { openAiSnap } from '../composables/useAiSnap'
+import { tasksFor } from '../data/countdownTasks'
 import { useAiAvailable } from '../composables/useAiAvailable'
 
 const store = useTripStore()
@@ -209,6 +232,10 @@ const spend = computed(() => {
 })
 const tripSpend = computed(() =>
   expensesInCurrency(store.expenses, base.value, store.currencies).reduce((s, e) => s + (Number(e.amount) || 0), 0))
+const countdownTasks = computed(() => phase.value.phase === 'before' ? tasksFor(phase.value.daysUntil, store.destination.id) : [])
+const preTripItems = computed(() => store.checklists.find(c => c.id === 'pre-trip')?.items || [])
+const isTaskDone = (text: string) => preTripItems.value.some(i => i.text === text && i.checked)
+const countdownDone = computed(() => countdownTasks.value.filter(t => isTaskDone(t.text)).length)
 const todoCount = computed(() => (store.checklists.find(c => c.id === 'pre-trip')?.items || []).filter(i => !i.checked).length)
 
 // 天氣：用今天第一個有座標的地點（沒有就用今晚住宿）

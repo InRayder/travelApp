@@ -148,6 +148,19 @@ export const useTripStore = defineStore('trip', {
                 }
             }
         },
+        /** 出發倒數任務打勾／取消：寫進「行前準備」清單（沒有就新增那一項） */
+        setPreTripTask(text: string, checked: boolean) {
+            if (!this.guardEdit()) return
+            let category = this.checklists.find(c => c.id === 'pre-trip')
+            if (!category) {
+                category = { id: 'pre-trip', name: '行前準備', items: [] }
+                this.checklists.unshift(category)
+            }
+            const item = category.items.find(i => i.text === text)
+            if (item) item.checked = checked
+            else category.items.push({ id: crypto.randomUUID(), text, checked })
+            this.saveData()
+        },
         deleteChecklistItem(categoryId: string, itemId: string) {
             if (!this.guardEdit()) return
             const category = this.checklists.find(c => c.id === categoryId)
