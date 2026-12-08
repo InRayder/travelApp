@@ -1,0 +1,36 @@
+/**
+ * 出發倒數的行前任務（藍圖 P8）：依距離出發的天數，提醒那個時間點該做的事。
+ * 勾選後會寫進清單的「行前準備」，在清單頁也看得到。
+ */
+export interface CountdownTask {
+    id: string
+    text: string
+    /** 從出發前第幾天開始提醒（含） */
+    from: number
+    /** 只對這些目的地顯示（目的地 id），不填代表全部 */
+    only?: string[]
+    link?: { label: string; url: string }
+}
+
+export const COUNTDOWN_TASKS: CountdownTask[] = [
+    { id: 'passport', text: '檢查護照有效期（6 個月以上）', from: 60 },
+    { id: 'booking', text: '訂好機票與住宿', from: 60 },
+    { id: 'insurance', text: '買旅遊保險', from: 30 },
+    { id: 'rail', text: '確認要不要買周遊券、先劃位', from: 30, only: ['jp'] },
+    { id: 'kr-etas', text: '確認 K-ETA 規定', from: 30, only: ['kr'], link: { label: 'K-ETA', url: 'https://www.k-eta.go.kr/' } },
+    { id: 'sim', text: '買網卡或 eSIM', from: 14 },
+    { id: 'cash', text: '換外幣、開通海外刷卡與提款', from: 14 },
+    { id: 'vjw', text: '填 Visit Japan Web（入境與海關）', from: 14, only: ['jp'], link: { label: 'Visit Japan Web', url: 'https://www.vjw.digital.go.jp/' } },
+    { id: 'weather', text: '看當地天氣，決定要帶的衣服', from: 7 },
+    { id: 'reserve', text: '確認餐廳、門票的預約時間', from: 7 },
+    { id: 'offline', text: '下載離線地圖、存好訂房確認信', from: 3 },
+    { id: 'checkin', text: '航班線上報到、選位', from: 1 },
+    { id: 'charge', text: '行動電源充飽、行李秤重', from: 1 },
+]
+
+/** 現在（距離出發 daysUntil 天）要顯示的任務，最急的在前面 */
+export function tasksFor(daysUntil: number, destinationId: string): CountdownTask[] {
+    return COUNTDOWN_TASKS
+        .filter(t => daysUntil <= t.from && (!t.only || t.only.includes(destinationId)))
+        .sort((a, b) => a.from - b.from)
+}

@@ -66,6 +66,7 @@ import BottomNav from './components/BottomNav.vue'
 import SettingsModal from './components/SettingsModal.vue'
 import AiAssistantModal from './components/AiAssistantModal.vue'
 import AiSnapModal from './components/AiSnapModal.vue'
+import { openAiSnap } from './composables/useAiSnap'
 import InstallPrompt from './components/InstallPrompt.vue'
 import OnboardingModal from './components/OnboardingModal.vue'
 import GlobalNotification from './components/GlobalNotification.vue'
@@ -139,6 +140,13 @@ onMounted(() => {
   store.loadData(tripListStore.activeTripId)
   // 旅途中打開 App：首頁直接換成「今天」
   void router.isReady().then(() => {
+    // Android 捷徑：/today?snap=receipt|menu 直接打開 AI 拍拍
+    const snap = route.query.snap
+    if (snap === 'receipt' || snap === 'menu') {
+      if (aiAvailable.value) openAiSnap(snap)
+      router.replace({ path: route.path })
+      return
+    }
     if (route.path === '/' && !Object.keys(route.query).length
       && tripPhase(store.startDate, store.days.length, new Date()).phase === 'during') router.replace('/today')
   })

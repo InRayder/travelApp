@@ -36,6 +36,13 @@ export default defineConfig({
             url: 'url'
           }
         },
+        // Android 長按 App 圖示的捷徑（iOS 不支援）
+        shortcuts: [
+          { name: '今天', short_name: '今天', url: '/today', icons: [{ src: 'pwa-192x192.png', sizes: '192x192' }] },
+          { name: '拍收據記帳', short_name: '拍收據', url: '/today?snap=receipt', icons: [{ src: 'pwa-192x192.png', sizes: '192x192' }] },
+          { name: '拍菜單翻譯', short_name: '拍菜單', url: '/today?snap=menu', icons: [{ src: 'pwa-192x192.png', sizes: '192x192' }] },
+          { name: '記一筆', short_name: '記一筆', url: '/accounting?add=1', icons: [{ src: 'pwa-192x192.png', sizes: '192x192' }] }
+        ],
         icons: [
           {
             src: 'pwa-192x192.png',
