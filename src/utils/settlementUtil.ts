@@ -1,4 +1,4 @@
-import type { Currency, Expense } from '../stores/types'
+import type { Currency, Expense, PaymentAccount } from '../stores/types'
 import { convertAmount } from './eventForm'
 
 /**
@@ -89,4 +89,43 @@ export function calculateSettlement(expenses: Expense[], travelers: string[]): S
     }
 
     return { balances, transfers }
+}
+
+/** 結算時的還款紀錄（A 已轉帳給 B），不算進花費統計 */
+export function isSettlement(e: Pick<Expense, 'kind' | 'category'>): boolean {
+    return e.kind === 'settlement' || e.category === 'settlement'
+}
+
+/** 只留真正的花費（統計、預算、分類用） */
+export function spendingOnly<T extends Pick<Expense, 'kind' | 'category'>>(expenses: T[]): T[] {
+    return expenses.filter(e => !isSettlement(e))
+}
+
+/**
+ * 把一筆「A 轉帳給 B」記成記帳：A 付款、全部算在 B 身上，
+ * 這樣 calculateSettlement 不用改就會把兩人的差額抵銷。
+ */
+export function buildSettlementExpense(t: SettlementTransfer, currency: string, date: string): Expense {
+    return {
+        id: crypto.randomUUID(),
+        title: `${t.from} 轉帳給 ${t.to}`,
+        amount: t.amount,
+        currency,
+        category: 'settlement',
+        kind: 'settlement',
+        date,
+        payer: t.from,
+        split: [t.to],
+        splitMethod: 'custom',
+        customShares: { [t.to]: t.amount },
+    }
+}
+
+/** 轉帳時要給對方看的文字：帳號、金額 */
+export function transferText(t: SettlementTransfer, amountText: string, acc?: PaymentAccount): string {
+    const lines = [`${t.from} → ${t.to}：${amountText}`]
+    if (acc?.bank) lines.push(`銀行：${acc.bank}`)
+    if (acc?.account) lines.push(`帳號：${acc.account}`)
+    if (acc?.note) lines.push(acc.note)
+    return lines.join('\n')
 }

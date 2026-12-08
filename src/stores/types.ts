@@ -128,6 +128,18 @@ export interface Expense {
     splitMethod?: 'equal' | 'exact' | 'percent' | 'shares' | 'adjustment' | 'average' | 'custom';
     involved?: string[];
     customShares?: Record<string, number>;
+    /** 'settlement'：結算時「A 已轉帳給 B」的還款紀錄，不算進花費統計 */
+    kind?: 'settlement';
+}
+
+/** 旅伴的收款帳號（結算時給別人轉帳用） */
+export interface PaymentAccount {
+    /** 銀行名稱或代碼，例如「822 中國信託」 */
+    bank?: string;
+    account?: string;
+    /** 付款連結（LINE Pay、街口等），有填的話可以一鍵打開 */
+    payLink?: string;
+    note?: string;
 }
 
 export interface Currency {
@@ -158,6 +170,9 @@ export interface Settings {
     voiceURI?: string;
     /** 地圖底圖樣式（見 utils/mapTiles.ts），未設定時用預設樣式 */
     mapStyle?: MapStyleId;
+    /** 每位旅伴的收款帳號（key 是旅伴名字） */
+    /** 旅伴的收款帳號（代填）；舊資料是單一帳號，新資料是清單 */
+    paymentAccounts?: Record<string, PaymentAccount | PaymentAccount[]>;
     aiSettings?: {
         apiKey: string;
         model: string;

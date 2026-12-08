@@ -189,6 +189,9 @@ export const useAuthStore = defineStore('auth', {
                 const { leaveAllSharedTrips } = await import('../services/members')
                 await leaveAllSharedTrips()
                 await deleteAllOwnedCloudTrips()
+                const { deleteMyProfile } = await import('../services/payProfile')
+                // 個人資料清不掉（例如規則還沒更新）不擋刪除帳號
+                await deleteMyProfile(fbUser.uid).catch(e => console.warn('[auth] 刪除個人資料失敗', e))
                 await fbUser.delete()
                 localStorage.removeItem(MIGRATION_PROMPTED_KEY)
                 localStorage.removeItem(CLOUD_OPENED_KEY)

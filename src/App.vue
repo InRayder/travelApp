@@ -57,6 +57,7 @@
 
 <script setup lang="ts">
 import { onMounted, onBeforeUnmount, watch } from 'vue'
+import { installPayProfileSync } from './services/payProfile'
 import { RouterView, useRoute, useRouter } from 'vue-router'
 import { tripPhase } from './utils/today'
 import { useTripStore } from './stores/trip.ts'
@@ -138,6 +139,8 @@ onMounted(() => {
   // 先讀取（或建立）多行程索引，取得目前作用中的行程 id，再載入該行程的實際資料
   tripListStore.loadIndex()
   store.loadData(tripListStore.activeTripId)
+  // 個人收款帳號：登入後讀取，並同步到開著的雲端行程
+  void installPayProfileSync()
   // 旅途中打開 App：首頁直接換成「今天」
   void router.isReady().then(() => {
     // Android 捷徑：/today?snap=receipt|menu 直接打開 AI 拍拍

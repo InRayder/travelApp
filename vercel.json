@@ -3,6 +3,10 @@
     {
       "source": "/__/auth/:path*",
       "destination": "/api/firebase-auth?path=:path*"
+    },
+    {
+      "source": "/((?!api/|__/).*)",
+      "destination": "/index.html"
     }
   ],
   "functions": {

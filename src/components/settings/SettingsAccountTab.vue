@@ -49,6 +49,8 @@
         </div>
       </div>
 
+      <SettingsMyPayment />
+
       <div class="rounded-2xl border border-gray-100 bg-gray-50 p-4 space-y-2">
         <div class="text-xs font-bold text-gray-500">目前行程</div>
         <div class="flex items-center gap-2 text-sm">
@@ -134,6 +136,7 @@
 </template>
 
 <script setup lang="ts">
+import SettingsMyPayment from './SettingsMyPayment.vue'
 import { computed, inject, ref } from 'vue'
 import { useAuthStore } from '../../stores/auth'
 import { useTripListStore } from '../../stores/tripList'
