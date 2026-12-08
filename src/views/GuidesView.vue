@@ -20,7 +20,6 @@
 
     <div 
       class="flex-1 overflow-y-auto px-6 pb-24"
-      @scroll="handleScroll"
     >
       <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
         <div v-for="(guide, key) in attractionGuides" :key="key" 
@@ -239,14 +238,6 @@ const handleGuideSave = (newTitle: string, data: any, oldTitle?: string) => {
   guideModalOpen.value = false
 }
 
-const handleScroll = (e: Event) => {
-  const target = e.target as HTMLElement
-  if (target.scrollTop > 50) {
-    if (!store.headerCollapsed) store.setHeaderCollapsed(true)
-  } else {
-    if (store.headerCollapsed) store.setHeaderCollapsed(false)
-  }
-}
 
 const openImportModal = () => {
   importInitialData.value = {}

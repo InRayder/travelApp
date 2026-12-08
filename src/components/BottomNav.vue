@@ -1,37 +1,18 @@
 <template>
-  <nav 
-    class="fixed bottom-0 left-0 right-0 glass border-t border-gray-200/50 pb-safe pt-2 px-6 flex justify-between items-center z-50 shadow-[0_-5px_20px_rgba(0,0,0,0.03)] transition-transform duration-300 ease-out"
-    :class="isHidden ? 'translate-y-full' : 'translate-y-0'"
+  <!-- 手機底部導覽：參考 iPad 直向的深色浮動膠囊，維持 3 個主項目＋更多 -->
+  <nav
+    aria-label="主選單"
+    class="fixed left-3 right-3 bottom-[max(10px,env(safe-area-inset-bottom))] z-50 flex gap-1 p-1.5 rounded-[22px] bg-[#2E2C29]/95 backdrop-blur shadow-[0_10px_30px_rgba(0,0,0,0.25)] transition-transform duration-300 ease-out"
+    :class="isHidden ? 'translate-y-[200%]' : 'translate-y-0'"
+    :style="layer(1)"
   >
-    <RouterLink to="/" custom v-slot="{ navigate, isActive }">
-      <button @click="navigate" class="flex flex-col items-center gap-1 transition-colors" :class="isActive ? 'text-jp-mustard' : 'text-gray-400 hover:text-gray-600'">
-        <font-awesome-icon icon="fa-solid fa-suitcase-rolling" class="text-2xl" />
-        <span class="text-[10px] font-bold">行程</span>
+    <RouterLink v-for="item in items" :key="item.to" :to="item.to" custom v-slot="{ navigate, isExactActive }">
+      <button type="button" class="tab-item" :class="isExactActive && !store.isSettingsOpen ? 'is-active' : ''" :aria-current="isExactActive ? 'page' : undefined" @click="go(navigate)">
+        <font-awesome-icon :icon="item.icon" class="text-lg" />{{ item.label }}
       </button>
     </RouterLink>
-
-    <RouterLink to="/guides" custom v-slot="{ navigate, isActive }">
-      <button @click="navigate" class="flex flex-col items-center gap-1 transition-colors" :class="isActive ? 'text-jp-red' : 'text-gray-400 hover:text-gray-600'">
-        <font-awesome-icon icon="fa-solid fa-book-open" class="text-2xl" />
-        <span class="text-[10px] font-bold">攻略</span>
-      </button>
-    </RouterLink>
-
-    <RouterLink to="/accounting" custom v-slot="{ navigate, isActive }">
-      <button @click="navigate" class="flex flex-col items-center gap-1 transition-colors" :class="isActive ? 'text-jp-accent-green' : 'text-gray-400 hover:text-gray-600'">
-        <font-awesome-icon icon="fa-solid fa-calculator" class="text-2xl" />
-        <span class="text-[10px] font-bold">記帳</span>
-      </button>
-    </RouterLink>
-
-    <!-- 更多按鈕 -->
-    <button 
-      @click="toggleMoreMenu" 
-      class="flex flex-col items-center gap-1 transition-colors"
-      :class="isMoreActive ? 'text-jp-indigo' : 'text-gray-400 hover:text-gray-600'"
-    >
-      <font-awesome-icon icon="fa-solid fa-ellipsis" class="text-2xl" />
-      <span class="text-[10px] font-bold">更多</span>
+    <button type="button" class="tab-item" :class="isMoreActive || isMoreMenuOpen || store.isSettingsOpen ? 'is-active' : ''" :aria-expanded="isMoreMenuOpen" @click="toggleMoreMenu">
+      <font-awesome-icon icon="fa-solid fa-ellipsis" class="text-lg" />更多
     </button>
   </nav>
 
@@ -40,6 +21,7 @@
     <div 
       v-if="isMoreMenuOpen" 
       class="fixed inset-0 bg-black/30 z-[60] backdrop-blur-sm"
+      :style="layer(2)"
       @click="closeMoreMenu"
     ></div>
   </Transition>
@@ -49,6 +31,7 @@
     <div 
       v-if="isMoreMenuOpen" 
       class="fixed bottom-0 left-0 right-0 z-[70] bg-white rounded-t-3xl shadow-2xl pb-safe overflow-hidden"
+      :style="layer(3)"
     >
       <!-- 拉動條指示器 -->
       <div class="flex justify-center pt-3 pb-2">
@@ -161,11 +144,18 @@
 import { ref, computed } from 'vue'
 import { RouterLink, useRoute } from 'vue-router'
 import { useTripStore } from '../stores/trip.ts'
+import { settingsLayer } from '../composables/useZIndex'
 
 const route = useRoute()
 const store = useTripStore()
 
 const isMoreMenuOpen = ref(false)
+
+const items = [
+  { to: '/', label: '行程', icon: 'fa-solid fa-suitcase-rolling' },
+  { to: '/guides', label: '攻略', icon: 'fa-solid fa-book-open' },
+  { to: '/accounting', label: '記帳', icon: 'fa-solid fa-calculator' }
+]
 
 // 判斷是否隱藏導覽列（AI 相機頁面時隱藏）
 const isHidden = computed(() => {
@@ -188,7 +178,17 @@ const closeMoreMenu = () => {
 const navigateAndClose = (navigate: () => void) => {
   navigate()
   closeMoreMenu()
+  if (store.isSettingsOpen) store.setSettingsOpen(false)
 }
+
+/** 設定開著時點導覽：先關設定再切頁 */
+const go = (navigate: () => void) => {
+  if (store.isSettingsOpen) store.setSettingsOpen(false)
+  navigate()
+}
+
+/** 設定開著時，導覽列與「更多」選單疊在設定之上 */
+const layer = (offset: number) => settingsLayer.value ? { zIndex: settingsLayer.value + offset } : undefined
 
 const openSettings = () => {
   closeMoreMenu()
@@ -197,6 +197,13 @@ const openSettings = () => {
 </script>
 
 <style scoped>
+.tab-item {
+  flex: 1; height: 54px; border-radius: 16px; color: #D7D2C6;
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; font-size: 11px;
+  transition: background .15s, color .15s;
+}
+.tab-item.is-active { background: #E6B422; color: #2E2C29; font-weight: 700; }
+
 .pb-safe {
   /* 使用 safe-area-inset-bottom 處理有圓角或 home indicator 的手機 */
   /* 額外增加基本 padding 確保即使在一般手機上也有足夠空間 */

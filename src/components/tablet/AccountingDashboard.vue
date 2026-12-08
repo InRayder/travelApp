@@ -1,18 +1,56 @@
 <template>
-  <!-- iPad／桌面：記帳儀表板（POC「記帳 平板版」） -->
+  <!-- 記帳儀表板（POC「記帳 平板版」）；compact＝手機：只顯示總支出，其他統計點「更多」才展開 -->
   <div class="h-full overflow-y-auto bg-[#FDFCF6] text-[#33312D]">
-    <div class="max-w-[1240px] mx-auto px-8 pt-[max(28px,env(safe-area-inset-top))] pb-32 flex flex-col gap-5">
+    <div
+      class="max-w-[1240px] mx-auto flex flex-col"
+      :class="compact ? 'px-4 pt-5 pb-[calc(120px+env(safe-area-inset-bottom))] gap-4' : 'px-8 pt-[max(28px,env(safe-area-inset-top))] pb-32 gap-5'"
+    >
       <header class="flex flex-wrap items-end gap-3.5">
-        <div class="flex-1 min-w-[240px]">
-          <div class="text-sm text-[#6E695F]">{{ store.title || '我的旅程' }}・{{ travelers.length }} 人分帳</div>
-          <h1 class="mt-0.5 text-[30px] font-black">記帳分帳</h1>
+        <div class="flex-1" :class="compact ? 'min-w-0' : 'min-w-[240px]'">
+          <div class="text-[#6E695F]" :class="compact ? 'text-xs' : 'text-sm'">{{ store.title || '我的旅程' }}・{{ travelers.length }} 人分帳</div>
+          <h1 class="mt-0.5 font-black" :class="compact ? 'text-2xl' : 'text-[30px]'">記帳分帳</h1>
         </div>
         <button type="button" class="h-11 px-[18px] rounded-xl bg-[#2E2C29] text-white text-[15px] font-bold flex items-center gap-2" @click="emit('add')">
           <font-awesome-icon icon="fa-solid fa-plus" />記一筆
         </button>
       </header>
 
-      <div class="grid grid-cols-2 lg:grid-cols-4 gap-3.5">
+      <!-- 手機：總支出卡＋「更多」展開其餘統計 -->
+      <div v-if="compact" class="rounded-[18px] bg-[#2E2C29] text-white px-[18px] py-4">
+        <div class="flex items-end gap-3">
+          <div class="flex-1 min-w-0">
+            <div class="text-[13px] text-[#E8D9A8]">總支出</div>
+            <div class="text-[30px] leading-tight font-black tabular-nums">{{ yen(total) }}</div>
+            <div v-if="twdRate" class="text-[13px] text-[#D7D2C6]">≈ NT$ {{ Math.round(total * twdRate).toLocaleString() }}</div>
+          </div>
+          <button
+            type="button"
+            class="h-9 px-3 rounded-full bg-white/10 text-[13px] text-[#F3D06B] flex items-center gap-1.5 shrink-0"
+            :aria-expanded="statsOpen"
+            data-test="acc-stats-toggle"
+            @click="statsOpen = !statsOpen"
+          >
+            {{ statsOpen ? '收合' : '更多' }}<font-awesome-icon :icon="statsOpen ? 'fa-solid fa-chevron-up' : 'fa-solid fa-chevron-down'" class="text-[10px]" />
+          </button>
+        </div>
+        <div v-if="statsOpen" class="grid grid-cols-3 gap-2 mt-3.5 pt-3.5 border-t border-white/10" data-test="acc-stats-more">
+          <div class="min-w-0">
+            <div class="text-xs text-[#BDB8AD]">每人平均</div>
+            <div class="text-base font-bold tabular-nums truncate">{{ yen(total / Math.max(1, travelers.length)) }}</div>
+          </div>
+          <div class="min-w-0">
+            <div class="text-xs text-[#BDB8AD] truncate">{{ me }}先付了</div>
+            <div class="text-base font-bold tabular-nums truncate">{{ yen(paidByMe) }}</div>
+          </div>
+          <div class="min-w-0">
+            <div class="text-xs text-[#BDB8AD]">每日平均</div>
+            <div class="text-base font-bold tabular-nums truncate">{{ yen(total / Math.max(1, dayCount)) }}</div>
+            <div class="text-[11px] text-[#BDB8AD]">{{ expenses.length }} 筆・{{ dayCount }} 天</div>
+          </div>
+        </div>
+      </div>
+
+      <div v-else class="grid grid-cols-2 lg:grid-cols-4 gap-3.5">
         <div class="rounded-[18px] bg-[#2E2C29] text-white px-[18px] py-4">
           <div class="text-[13px] text-[#E8D9A8]">總支出</div>
           <div class="text-[28px] font-black tabular-nums">{{ yen(total) }}</div>
@@ -35,18 +73,30 @@
 
       <div class="grid gap-5 items-start lg:grid-cols-[minmax(0,1.6fr)_minmax(300px,1fr)]">
         <section class="rounded-[20px] bg-white border border-[#EEE8D8] overflow-hidden">
-          <div class="flex flex-wrap items-center gap-2 px-[18px] py-3.5 border-b border-[#F0EBDD]">
-            <h2 class="mr-3 text-[17px] font-bold">支出明細</h2>
+          <div class="flex items-center gap-2 py-3.5 border-b border-[#F0EBDD]" :class="compact ? 'px-4 overflow-x-auto hide-scrollbar' : 'flex-wrap px-[18px]'">
+            <h2 class="mr-3 text-[17px] font-bold shrink-0">支出明細</h2>
             <button
               v-for="c in chips" :key="c.id" type="button"
-              class="h-[34px] px-3 rounded-full text-[13px]"
+              class="h-[34px] px-3 rounded-full text-[13px] shrink-0 whitespace-nowrap"
               :class="filter === c.id ? 'bg-[#2E2C29] text-white' : 'bg-white border border-[#E5DFCE]'"
               :aria-pressed="filter === c.id"
               @click="filter = c.id"
             >{{ c.name }}</button>
           </div>
-          <div class="overflow-x-auto">
-            <table class="w-full border-collapse text-[15px]">
+          <ul v-if="compact && rows.length" class="divide-y divide-[#F4F0E6]">
+            <li v-for="row in rows" :key="row.exp.id || row.idx">
+              <button type="button" class="w-full flex items-center gap-3 px-4 py-3 text-left hover:bg-[#FBF8EF]" @click="emit('edit', row.exp, row.idx)">
+                <span class="shrink-0 w-2.5 h-2.5 rounded-full" :style="{ background: categoryStyle(row.exp.category).pin }"></span>
+                <span class="flex-1 min-w-0">
+                  <span class="block font-bold truncate">{{ row.exp.title }}</span>
+                  <span class="block text-xs text-[#6E695F] truncate">{{ shortDate(row.exp.date) }}・{{ row.exp.payer }} 付・{{ splitText(row.exp) }}</span>
+                </span>
+                <span class="shrink-0 font-bold tabular-nums">{{ yen(row.exp.amount) }}</span>
+              </button>
+            </li>
+          </ul>
+          <div :class="compact && rows.length ? 'hidden' : 'overflow-x-auto'">
+            <table v-if="!compact" class="w-full border-collapse text-[15px]">
               <thead>
                 <tr class="text-left text-[13px] text-[#6E695F]">
                   <th class="px-[18px] py-2.5 font-medium">日期</th>
@@ -129,6 +179,9 @@ import { useTripStore } from '../../stores/trip'
 import type { Expense } from '../../stores/types'
 import { calculateSettlement } from '../../utils/settlementUtil'
 import { categoryStyle } from './categoryStyle'
+
+withDefaults(defineProps<{ compact?: boolean }>(), { compact: false })
+const statsOpen = ref(false)
 
 const emit = defineEmits<{
   (e: 'add'): void
