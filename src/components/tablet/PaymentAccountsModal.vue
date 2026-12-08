@@ -8,12 +8,12 @@
           <font-awesome-icon icon="fa-solid fa-xmark" />
         </button>
       </div>
-      <p class="px-5 pb-3 text-[13px] text-[#6E695F]">結算時別人要轉帳給你，就會看到這裡填的帳號，可以一鍵複製。</p>
+      <p class="px-5 pb-3 text-[13px] text-[#6E695F]">結算時別人要轉帳給你，就會看到這裡填的帳號，可以一鍵複製。銀行欄填 3 位數代碼（例如「822 中國信託」），就能產生行動銀行掃了自動帶入的轉帳 QR。</p>
       <div class="flex-1 overflow-y-auto px-5 pb-4 flex flex-col gap-3">
         <div v-for="name in travelers" :key="name" class="rounded-2xl border border-[#EEE8D8] bg-white p-3.5 flex flex-col gap-2">
           <div class="font-bold">{{ name }}</div>
           <div class="grid grid-cols-[110px_1fr] gap-2">
-            <input v-model="draft[name].bank" class="h-10 px-3 rounded-xl border border-[#E5DFCE] text-sm" placeholder="銀行代碼" :data-test="`acc-bank-${name}`" />
+            <input v-model="draft[name].bank" class="h-10 px-3 rounded-xl border border-[#E5DFCE] text-sm" placeholder="銀行代碼 822" :data-test="`acc-bank-${name}`" />
             <input v-model="draft[name].account" class="h-10 px-3 rounded-xl border border-[#E5DFCE] text-sm tabular-nums" placeholder="帳號" inputmode="numeric" :data-test="`acc-number-${name}`" />
           </div>
           <input v-model="draft[name].payLink" class="h-10 px-3 rounded-xl border border-[#E5DFCE] text-sm" placeholder="付款連結（LINE Pay、街口…，可不填）" />

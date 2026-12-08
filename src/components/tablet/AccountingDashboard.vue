@@ -183,6 +183,9 @@
                   <button type="button" class="h-9 px-3 rounded-full bg-white/15 text-[13px] font-bold hover:bg-white/25" @click="copy(String(t.amount), '金額')">
                     <font-awesome-icon icon="fa-regular fa-copy" class="mr-1" />複製金額
                   </button>
+                  <button v-if="canBuildTwqr(accountOf(t.to)?.bank, accountOf(t.to)?.account)" type="button" class="h-9 px-3 rounded-full bg-white text-[#2E2C29] text-[13px] font-bold" :data-test="`transfer-qr-${i}`" @click="qrTransfer = t">
+                    <font-awesome-icon icon="fa-solid fa-qrcode" class="mr-1" />轉帳 QR
+                  </button>
                   <button type="button" class="h-9 px-3 rounded-full bg-white/15 text-[13px] font-bold hover:bg-white/25" :data-test="`transfer-go-${i}`" @click="quickTransfer(t)">
                     <font-awesome-icon icon="fa-solid fa-paper-plane" class="mr-1" />{{ safeLink(accountOf(t.to)?.payLink) ? '開啟付款' : '傳給對方' }}
                   </button>
@@ -208,6 +211,15 @@
       </div>
     </div>
     <PaymentAccountsModal :isOpen="accountsOpen" :travelers="travelers" @close="accountsOpen = false" />
+    <TransferQrModal
+      :isOpen="!!qrTransfer"
+      :to="qrTransfer?.to || ''"
+      :bank="qrTransfer ? accountOf(qrTransfer.to)?.bank : ''"
+      :account="qrTransfer ? accountOf(qrTransfer.to)?.account : ''"
+      :amountTwd="qrTransfer ? toTwd(qrTransfer.amount) : 0"
+      @close="qrTransfer = null"
+      @done="qrTransfer && markSettled(qrTransfer); qrTransfer = null"
+    />
   </div>
 </template>
 
@@ -219,6 +231,8 @@ import type { Expense } from '../../stores/types'
 import { buildSettlementExpense, calculateSettlement, expensesInCurrency, isSettlement, spendingOnly, transferText, type SettlementTransfer } from '../../utils/settlementUtil'
 import { useNotificationStore } from '../../stores/notification'
 import PaymentAccountsModal from './PaymentAccountsModal.vue'
+import TransferQrModal from './TransferQrModal.vue'
+import { canBuildTwqr } from '../../utils/twqr'
 import { convertAmount } from '../../utils/eventForm'
 import { categoryStyle } from './categoryStyle'
 
@@ -297,6 +311,9 @@ const settlement = computed(() => calculateSettlement(allInBase.value, travelers
 // --- 收款帳號、快速轉帳、標記已轉帳 ---
 const notify = useNotificationStore()
 const accountsOpen = ref(false)
+const qrTransfer = ref<SettlementTransfer | null>(null)
+/** TWQR 只能用新台幣：預設幣別是台幣就直接用，否則用台幣匯率換算；沒有台幣匯率就不帶金額 */
+const toTwd = (n: number) => (base.value === 'TWD' ? Math.round(n) : twdRate.value ? Math.round(n * twdRate.value) : 0)
 const accountOf = (name: string) => store.settings.paymentAccounts?.[name]
 /** 只開 http(s) 連結，避免 javascript: 之類的網址 */
 const safeLink = (url?: string) => (url && /^https?:\/\//i.test(url.trim()) ? url.trim() : '')
