@@ -1,6 +1,6 @@
 <template>
   <div class="h-full flex flex-col bg-jp-cream">
-    <AccountingDashboard class="flex-1 min-h-0" :compact="isPhone" @add="openAddExpense" @edit="openEditExpense" @scroll="handleScroll" />
+    <AccountingDashboard class="flex-1 min-h-0" :compact="isPhone" @add="openAddExpense" @edit="openEditExpense" />
 
     <ExpenseModal
       :isOpen="expenseModalOpen"
@@ -78,14 +78,6 @@ const deleteExpense = () => {
   })
 }
 
-const handleScroll = (e: Event) => {
-  const target = e.target as HTMLElement
-  if (target.scrollTop > 50) {
-    if (!store.headerCollapsed) store.setHeaderCollapsed(true)
-  } else {
-    if (store.headerCollapsed) store.setHeaderCollapsed(false)
-  }
-}
 
 onUnmounted(() => {
   store.setHeaderCollapsed(false)

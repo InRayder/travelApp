@@ -81,7 +81,6 @@
         v-show="viewMode === 'list'"
         class="flex-1 overflow-y-auto relative bg-jp-cream scroll-smooth" 
         id="main-scroll"
-        @scroll="handleScroll"
         @touchstart="handleTouchStart"
         @touchend="handleTouchEnd"
       >
@@ -687,14 +686,6 @@ const selectDay = (index: number) => {
   })
 }
 
-const handleScroll = (e: any) => {
-  const target = e.target as HTMLElement
-  if (target.scrollTop > 50) {
-    if (!store.headerCollapsed) store.setHeaderCollapsed(true)
-  } else {
-    if (store.headerCollapsed) store.setHeaderCollapsed(false)
-  }
-}
 
 onMounted(() => {
   store.loadData()

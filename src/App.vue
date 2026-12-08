@@ -6,7 +6,7 @@
     <!-- 手機維持原本的頂部標題與底部導覽；iPad／桌面改用 TabletNav -->
     <div v-if="isPhone" class="no-print"><AppHeader /></div>
     <div v-else class="no-print shrink-0 flex"><TabletNav :mode="layoutMode" /></div>
-    <div class="view-port flex-1 min-w-0 overflow-hidden relative"> <!-- 內距由視圖處理 (Padding handled by views) -->
+    <div class="view-port flex-1 min-w-0 overflow-hidden relative" @scroll.capture="onViewScroll"> <!-- 內距由視圖處理 (Padding handled by views) -->
       <RouterView />
       <!-- 共用行程：沒有編輯權限時提示目前的身分 -->
       <div
@@ -82,6 +82,22 @@ const tripListStore = useTripListStore()
 const authStore = useAuthStore()
 const { mode: layoutMode, isPhone } = useLayoutMode()
 const route = useRoute()
+
+/**
+ * 手機頁首：任何頁面往下捲就縮小，捲回頂端再展開（原本只有行程、攻略、記帳各自處理）。
+ * 捲動事件不會冒泡，所以在外層用 capture 統一接；用兩個門檻避免頁首高度改變時來回跳動。
+ */
+const onViewScroll = (e: Event) => {
+  if (!isPhone.value) return
+  const el = e.target as HTMLElement
+  if (!el || typeof el.scrollTop !== 'number' || el.scrollHeight <= el.clientHeight) return
+  if (el.scrollTop > 60) {
+    if (!store.headerCollapsed) store.setHeaderCollapsed(true)
+  } else if (el.scrollTop <= 8) {
+    if (store.headerCollapsed) store.setHeaderCollapsed(false)
+  }
+}
+watch(() => route.path, () => { store.setHeaderCollapsed(false) })
 
 const handleInstallPrompt = (e: Event) => {
   // Prevent the mini-infobar from appearing on mobile
