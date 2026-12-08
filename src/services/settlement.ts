@@ -1,0 +1,94 @@
+/**
+ * 結算鎖定：
+ * - 平常結算區只是預覽。按「結算」把當下的轉帳清單存起來，記帳就鎖住（不能新增、修改、刪除）。
+ * - 鎖定後才能逐筆標記「已轉帳」；要改帳先「取消結算」。
+ * - 有記帳權限的人都能結算、取消結算、標記已轉帳。
+ * 雲端行程直接寫主文件的 settlement 欄位（不跟著行程內容同步）；本機行程存在 store。
+ */
+import { useTripStore } from '../stores/trip'
+import { useTripListStore } from '../stores/tripList'
+import type { SettlementLock, SettlementTransferLock } from '../stores/types'
+import { getCloudUser } from './cloudSync'
+import { getFirebase } from './firebase'
+
+function cloudTripId(): string {
+    const list = useTripListStore()
+    const store = useTripStore()
+    const meta = list.trips.find(t => t.id === store.id)
+    return meta?.cloud && getCloudUser() ? store.id : ''
+}
+
+async function writeCloud(tripId: string, update: Record<string, unknown>) {
+    const { db } = await getFirebase()
+    const { doc, updateDoc } = await import('firebase/firestore')
+    await updateDoc(doc(db, 'trips', tripId), update)
+}
+
+function canSettle(): boolean {
+    const store = useTripStore()
+    return store.canEditExpenses
+}
+
+export async function lockSettlement(transfers: SettlementTransferLock[], currency: string): Promise<boolean> {
+    if (!canSettle()) return false
+    const store = useTripStore()
+    const lock: SettlementLock = {
+        lockedAt: new Date().toISOString(),
+        currency,
+        transfers: transfers.map(t => ({ from: t.from, to: t.to, amount: Math.round(t.amount) })),
+        paid: {}
+    }
+    const user = getCloudUser()
+    if (user) lock.lockedBy = user.uid
+    const tripId = cloudTripId()
+    if (!tripId) { store.setLocalSettlement(lock); return true }
+    const prev = store.settlement
+    store.settlement = lock
+    try {
+        await writeCloud(tripId, { settlement: lock })
+        return true
+    } catch (e) {
+        store.settlement = prev
+        throw e
+    }
+}
+
+export async function unlockSettlement(): Promise<boolean> {
+    if (!canSettle()) return false
+    const store = useTripStore()
+    const tripId = cloudTripId()
+    if (!tripId) { store.setLocalSettlement(null); return true }
+    const prev = store.settlement
+    store.settlement = null
+    try {
+        const { deleteField } = await import('firebase/firestore')
+        await writeCloud(tripId, { settlement: deleteField() })
+        return true
+    } catch (e) {
+        store.settlement = prev
+        throw e
+    }
+}
+
+export async function setTransferPaid(index: number, paid: boolean): Promise<boolean> {
+    const store = useTripStore()
+    const lock = store.settlement
+    if (!canSettle() || !lock || !lock.transfers[index]) return false
+    const key = String(index)
+    const mark = { at: new Date().toISOString(), ...(getCloudUser() ? { by: getCloudUser()!.uid } : {}) }
+    const nextPaid = { ...(lock.paid || {}) }
+    if (paid) nextPaid[key] = mark
+    else delete nextPaid[key]
+    const next: SettlementLock = { ...lock, paid: nextPaid }
+    const tripId = cloudTripId()
+    if (!tripId) { store.setLocalSettlement(next); return true }
+    store.settlement = next
+    try {
+        const { deleteField } = await import('firebase/firestore')
+        await writeCloud(tripId, { [`settlement.paid.${key}`]: paid ? mark : deleteField() })
+        return true
+    } catch (e) {
+        store.settlement = lock
+        throw e
+    }
+}

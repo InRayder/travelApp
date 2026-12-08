@@ -134,6 +134,22 @@ await t('big: cat renames herself', assertSucceeds(updateDoc(doc(cat, 'trips/t10
 await t('big: bob adds himself', assertSucceeds(updateDoc(doc(bob, 'trips/t10'), { travelers: arrayUnion('bz'), 'travelerNames.bz': '阿B', 'members.u2.travelerId': 'bz' })))
 await t('big: cat sets payments', assertSucceeds(updateDoc(doc(cat, 'trips/t10'), { 'members.u4.payments': [{ bank: '812', account: '3' }] })))
 await t('big: bob edits content', assertSucceeds(updateDoc(doc(bob, 'trips/t10'), { title: 'Y', updatedAt: now })))
+
+// 結算鎖定：有記帳權限的人可以結算；鎖定期間不能記帳
+const lockTrip = { ...tripDoc, memberIds: ['u1', 'u2', 'u4'], members: { u1: { role: 'owner', name: 'A' }, u2: { role: 'member', canEdit: false, canExpense: true, name: 'B' }, u4: { role: 'member', canEdit: false, canExpense: false, name: 'C' } } }
+await env.withSecurityRulesDisabled(async (c) => { await setDoc(doc(c.firestore(), 'trips/t11'), lockTrip) })
+const lock = { lockedAt: now, lockedBy: 'u2', currency: 'JPY', transfers: [{ from: 'a', to: 'b', amount: 100 }], paid: {} }
+await t('lock: viewer cannot settle', assertFails(updateDoc(doc(cat, 'trips/t11'), { settlement: lock })))
+await t('lock: expense member writes expense before lock', assertSucceeds(setDoc(doc(bob, 'trips/t11/expenses/e1'), { amount: 1 })))
+await t('lock: expense member settles', assertSucceeds(updateDoc(doc(bob, 'trips/t11'), { settlement: lock })))
+await t('lock: cannot sneak other fields', assertFails(updateDoc(doc(bob, 'trips/t11'), { settlement: lock, title: 'x' })))
+await t('lock: bad shape rejected', assertFails(updateDoc(doc(bob, 'trips/t11'), { settlement: { ...lock, evil: 1 } })))
+await t('lock: expense write blocked while locked', assertFails(setDoc(doc(bob, 'trips/t11/expenses/e2'), { amount: 1 })))
+await t('lock: owner expense write blocked too', assertFails(deleteDoc(doc(owner, 'trips/t11/expenses/e1'))))
+await t('lock: mark paid', assertSucceeds(updateDoc(doc(bob, 'trips/t11'), { 'settlement.paid.0': { at: now, by: 'u2' } })))
+await t('lock: viewer cannot mark paid', assertFails(updateDoc(doc(cat, 'trips/t11'), { 'settlement.paid.0': deleteField() })))
+await t('lock: unlock', assertSucceeds(updateDoc(doc(bob, 'trips/t11'), { settlement: deleteField() })))
+await t('lock: expense write ok after unlock', assertSucceeds(setDoc(doc(bob, 'trips/t11/expenses/e2'), { amount: 2 })))
 console.log(`\n${pass} passed, ${fail} failed`)
 await env.cleanup()
 process.exit(fail ? 1 : 0)

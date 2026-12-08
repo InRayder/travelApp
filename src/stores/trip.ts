@@ -26,7 +26,8 @@ import type {
     Currency,
     Settings,
     Destination,
-    TripState
+    TripState,
+    SettlementLock
 } from './types'
 
 let lastReadOnlyNotice = 0
@@ -79,6 +80,8 @@ export const useTripStore = defineStore('trip', {
         travelers: ['我'],
         /** 旅伴 ID → 顯示名稱；空的表示舊資料（travelers 直接是名字） */
         travelerNames: {} as Record<string, string>,
+        /** 結算鎖定（雲端行程由 cloudSync 從主文件帶入，不跟著內容同步上傳） */
+        settlement: null as SettlementLock | null,
         days: [],
         checklists: [],
         backups: [],
@@ -135,9 +138,21 @@ export const useTripStore = defineStore('trip', {
         },
         /** 沒有記帳權限時提示並回傳 false */
         guardExpense(): boolean {
-            if (this.canEditExpenses) return true
-            notifyReadOnly('你在這個行程沒有記帳權限')
-            return false
+            if (!this.canEditExpenses) {
+                notifyReadOnly('你在這個行程沒有記帳權限')
+                return false
+            }
+            if (this.settlement) {
+                useNotificationStore().add('已經結算，記帳鎖住了；要修改請先到記帳頁「取消結算」', 'warning', 3500)
+                return false
+            }
+            return true
+        },
+        /** 本機行程的結算鎖定（雲端行程改由 services/settlement 寫到主文件） */
+        setLocalSettlement(lock: SettlementLock | null) {
+            if (!this.canEditExpenses) return
+            this.settlement = lock
+            this.persistLocal()
         },
         addChecklistItem(categoryId: string, text: string) {
             if (!this.guardEdit()) return
@@ -249,6 +264,7 @@ export const useTripStore = defineStore('trip', {
                 this.settings = { ...data.settings, aiSettings: resolveAiSettings(data.settings.aiSettings) }
                 this.travelers = data.travelers
                 this.travelerNames = data.travelerNames || {}
+                this.settlement = data.settlement || null
                 this.days = data.days
                 this.backups = data.backups
                 this.expenses = data.expenses
@@ -321,6 +337,7 @@ export const useTripStore = defineStore('trip', {
                 expenses: this.expenses,
                 travelers: this.travelers,
                 travelerNames: this.travelerNames,
+                settlement: this.settlement,
                 passes: this.passes,
                 attractionGuides: this.attractionGuides,
                 // AI 設定（含金鑰）只存在裝置上，不寫進行程資料（行程會被匯出、同步、分享）
@@ -349,6 +366,7 @@ export const useTripStore = defineStore('trip', {
             this.days = []
             this.backups = []
             this.expenses = []
+            this.settlement = null
             this.setFreshTravelers()
             this.passes = []
             this.attractionGuides = {}
@@ -365,6 +383,7 @@ export const useTripStore = defineStore('trip', {
             this.days = clone(sourceData.days || [])
             this.backups = clone(sourceData.backups || [])
             this.expenses = clone(sourceData.expenses || [])
+            this.settlement = null
             this.travelers = clone(sourceData.travelers || ['我'])
             this.travelerNames = {}
             this.passes = clone(sourceData.passes || [])
@@ -400,6 +419,7 @@ export const useTripStore = defineStore('trip', {
             this.days = []
             this.backups = []
             this.expenses = []
+            this.settlement = null
             this.setFreshTravelers()
             this.passes = []
             this.attractionGuides = {}

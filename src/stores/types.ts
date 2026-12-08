@@ -239,6 +239,18 @@ export interface TripMeta {
 // Store 狀態類型 (Store State Type)
 // ============================================
 
+/** 結算鎖定：按「結算」時存下的轉帳清單，鎖定期間記帳不能新增、修改、刪除 */
+export interface SettlementTransferLock { from: string; to: string; amount: number }
+export interface SettlementLock {
+    lockedAt: string;
+    lockedBy?: string;
+    /** 轉帳金額的幣別（結算當下的預設幣別） */
+    currency: string;
+    transfers: SettlementTransferLock[];
+    /** 已轉帳的筆數：key 是 transfers 的索引 */
+    paid?: Record<string, { at: string; by?: string }>;
+}
+
 export interface TripState {
     id: string;
     ownerId: string;
@@ -248,6 +260,7 @@ export interface TripState {
     settings: Settings;
     travelers: string[];
     travelerNames: Record<string, string>;
+    settlement: SettlementLock | null;
     days: Day[];
     backups: Event[];
     expenses: Expense[];

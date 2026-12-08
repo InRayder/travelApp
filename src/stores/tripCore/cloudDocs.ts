@@ -41,7 +41,8 @@ export type SubcollectionName = typeof SUBCOLLECTIONS[number]
  * 不屬於行程內容、由雲端管理的欄位（成員、權限、建立者、時間戳記）。
  * 比對「有沒有改過」時會忽略，寫回時從雲端現有的文件原樣帶回去。
  */
-export const META_KEYS = ['ownerId', 'memberIds', 'members', 'createdAt', 'createdBy', 'updatedAt', 'updatedBy', 'schemaVersion'] as const
+// settlement（結算鎖定）由有記帳權限的人直接寫主文件，不跟著行程內容比對、上傳
+export const META_KEYS = ['ownerId', 'memberIds', 'members', 'createdAt', 'createdBy', 'updatedAt', 'updatedBy', 'schemaVersion', 'settlement'] as const
 
 /** 文件超過這個大小（字元數）就不上傳圖片；Firestore 單一文件上限 1 MiB */
 export const MAX_INLINE_IMAGE_CHARS = 700_000

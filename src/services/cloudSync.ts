@@ -279,6 +279,13 @@ function applyRemote(remoteWins = false) {
     if (merged && hashAllEqual(docs, local) === false) {
         store.applySnapshot(merged)
     }
+    // 結算鎖定跟著雲端主文件
+    const lock = s.remote[TRIP_DOC]?.settlement
+    const nextLock = lock && Array.isArray(lock.transfers) ? lock : null
+    if (JSON.stringify(nextLock) !== JSON.stringify(store.settlement)) {
+        store.settlement = nextLock
+        store.persistLocal()
+    }
     // 舊資料（旅伴記名字）由擁有者轉成 ID 格式：擁有者一定有權限改行程與記帳，轉完照一般流程上傳
     if (currentUser && s.remote[TRIP_DOC] && permsOf(s.remote[TRIP_DOC], currentUser.uid).role === 'owner') {
         const migrated = store.migrateTravelerIds()
@@ -351,11 +358,15 @@ async function pushNow() {
     let { set, del } = diffDocs(s.synced, local)
     // 沒有權限的部分不送出，並把本機改回雲端版本（例如只能記帳的成員改到行程）
     const perms = permsOf(s.remote[TRIP_DOC], currentUser.uid)
-    const allowed = (rel: string) => rel.startsWith('expenses/') ? perms.canExpense : perms.canEdit
+    // 結算鎖定期間記帳不能改（別人剛按結算、這台還有沒送出的記帳時會走到這裡）
+    const locked = !!store.settlement
+    const allowed = (rel: string) => rel.startsWith('expenses/') ? perms.canExpense && !locked : perms.canEdit
     const forbidden = [...set, ...del].filter(rel => !allowed(rel))
     if (forbidden.length) {
         revertToRemote(s, local, forbidden)
-        notifyNoPermission(perms)
+        if (locked && forbidden.every(rel => rel.startsWith('expenses/')) && perms.canExpense) {
+            useNotificationStore().add('已經結算，記帳的修改已還原', 'warning')
+        } else notifyNoPermission(perms)
         local = localDocs()
         ;({ set, del } = diffDocs(s.synced, local))
         set = set.filter(allowed)
