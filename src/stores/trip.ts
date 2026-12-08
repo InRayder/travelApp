@@ -13,6 +13,7 @@ import { normalizeSavedTrip, parseImportJson, sanitizeImportedTrip } from './tri
 import { loadDeviceAiSettings, resolveAiSettings, saveDeviceAiSettings, stripAiSettings } from './tripCore/deviceAi'
 import { saveHooks } from './tripCore/saveHooks'
 import { useNotificationStore } from './notification'
+import { findPreset, resolveDestination, type ResolvedDestination } from '../data/destinations'
 import type { TripSnapshot } from './tripCore/cloudDocs'
 import type {
     Guide,
@@ -22,6 +23,7 @@ import type {
     Expense,
     Currency,
     Settings,
+    Destination,
     TripState
 } from './types'
 
@@ -92,6 +94,10 @@ export const useTripStore = defineStore('trip', {
         installPromptEvent: null as any // Store the beforeinstallprompt event
     }),
     getters: {
+        /** 目前行程的目的地（沒設定時視為日本） */
+        destination(): ResolvedDestination {
+            return resolveDestination(this.settings.destination)
+        },
         currentCurrency(): Currency {
             return this.currencies[this.settings.currency] || this.currencies['JPY']
         },
@@ -477,6 +483,21 @@ export const useTripStore = defineStore('trip', {
         },
         setHeaderCollapsed(collapsed: boolean) {
             this.headerCollapsed = collapsed
+        },
+        /** 設定目的地；預設清單的國家會順便把幣別加進來並設成預設幣別 */
+        setDestination(dest: Destination) {
+            if (!this.guardEdit()) return
+            const preset = findPreset(dest.id)
+            const destination: Destination = preset
+                ? { id: preset.id, country: preset.country, city: (dest.city || '').trim(), language: preset.language, languageName: preset.languageName }
+                : { id: 'custom', country: dest.country.trim(), city: (dest.city || '').trim(), language: dest.language || 'en-US', languageName: dest.languageName || '英語' }
+            const settings: Settings = { ...this.settings, destination }
+            if (preset) {
+                if (!this.currencies[preset.currency]) this.currencies[preset.currency] = { ...preset.currencyInfo }
+                settings.currency = preset.currency
+            }
+            this.settings = settings
+            this.saveData()
         },
         updateCurrencyRate(code: string, rate: number) {
             if (!this.guardEdit()) return

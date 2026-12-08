@@ -16,7 +16,7 @@
               </div>
               <h2 class="text-2xl font-bold text-jp-dark">歡迎使用 Easy Trip</h2>
               <p class="text-gray-600 leading-relaxed">
-                這是一款專為日本自由行設計的行程規劃工具。<br>
+                這是一款專為自由行設計的行程規劃工具，日本、韓國、泰國、歐美都能用。<br>
                 輕鬆管理您的行程、交通、預算與旅伴。
               </p>
             </div>
@@ -38,12 +38,12 @@
                 </div>
                 <div class="bg-purple-50 p-4 rounded-xl flex flex-col items-center gap-2">
                   <font-awesome-icon icon="fa-solid fa-language" class="text-2xl text-purple-500" />
-                  <span class="text-xs font-bold text-gray-600">日語對話</span>
+                  <span class="text-xs font-bold text-gray-600">當地會話</span>
                 </div>
               </div>
               <h3 class="text-xl font-bold text-jp-dark">全方位的功能</h3>
               <p class="text-sm text-gray-500">
-                從每日行程安排、交通票券管理，到旅途中的記帳與日語溝通，我們都幫您準備好了。
+                從每日行程安排、交通票券管理，到旅途中的記帳與當地語言溝通，我們都幫您準備好了。
               </p>
             </div>
 

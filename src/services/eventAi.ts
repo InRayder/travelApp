@@ -39,7 +39,7 @@ export const transportSchema: Schema = {
                 properties: {
                     type: { type: Type.STRING, enum: ['walk', 'public', 'express', 'ferry', 'taxi', 'drive', 'flight'] },
                     duration: { type: Type.INTEGER, description: 'minutes' },
-                    cost: { type: Type.INTEGER, description: 'yen' },
+                    cost: { type: Type.INTEGER, description: 'fare in the local currency' },
                     line: { type: Type.STRING, description: 'Line name (if public)' },
                     trainNumber: { type: Type.STRING, description: 'Train name (if express)' },
                     company: { type: Type.STRING, description: 'Company name (if applicable)' },
@@ -57,9 +57,9 @@ export const transportSchema: Schema = {
 }
 
 /** 依行程標題與地點產生景點導覽；AI 沒回傳內容時回傳 null */
-export async function generateEventGuide(settings: AiSettings, title: string, location?: string): Promise<GeneratedGuide | null> {
+export async function generateEventGuide(settings: AiSettings, title: string, location?: string, place?: string): Promise<GeneratedGuide | null> {
     const prompt = `
-      Generate a travel guide for "${title}" ${location ? `located at "${location}"` : ''}.${userPreference(settings)}
+      Generate a travel guide for "${title}" ${location ? `located at "${location}"` : ''}${place ? ` (trip destination: ${place})` : ''}.${userPreference(settings)}
       All text fields must be written in Traditional Chinese.
     `
     const data = await generateJson<any>({ config: settings, prompt, schema: guideSchema })
@@ -86,12 +86,14 @@ export interface TransportRequest {
     fromTime: string
     toLocation: string
     toTime: string
+    /** 目的地，例如 "Fukuoka, Japan"；沒給時視為日本 */
+    place?: string
 }
 
 /** 推薦兩地之間的交通方式（可能包含多段轉乘）；AI 沒回傳內容時回傳 null */
 export async function suggestEventTransport(settings: AiSettings, req: TransportRequest): Promise<AiTransportSuggestion | null> {
     const prompt = `
-      Suggest the best transport method from "${req.fromLocation}" (${req.fromTime}) to "${req.toLocation}" (${req.toTime}) in Japan.${userPreference(settings)}
+      Suggest the best transport method from "${req.fromLocation}" (${req.fromTime}) to "${req.toLocation}" (${req.toTime}) in ${req.place || 'Japan'}.${userPreference(settings)}
       If transfers are needed, provide multiple segments.
     `
     const data = await generateJson<AiTransportSuggestion>({ config: settings, prompt, schema: transportSchema })

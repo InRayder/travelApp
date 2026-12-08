@@ -347,7 +347,7 @@ const generateGuide = async () => {
 
   isGuideGenerating.value = true
   try {
-    const guide: GeneratedGuide | null = await generateEventGuide(aiSettings, form.value.title, form.value.location)
+    const guide: GeneratedGuide | null = await generateEventGuide(aiSettings, form.value.title, form.value.location, store.destination.placeEn)
     if (guide) {
       generatedGuideData.value = { title: form.value.title, data: guide }
       showGuideReview.value = true
@@ -400,7 +400,8 @@ const suggestTransport = async (transportIndex: number) => {
       fromLocation: prev.location,
       fromTime: prev.time,
       toLocation: form.value.location,
-      toTime: form.value.time
+      toTime: form.value.time,
+      place: store.destination.placeEn
     })
     if (data) {
       if (!form.value.transports) form.value.transports = []

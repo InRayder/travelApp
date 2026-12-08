@@ -1,7 +1,7 @@
 <template>
   <div class="space-y-4">
     <div class="space-y-3">
-      <label class="block text-xs font-bold text-gray-500">預設幣別 / 旅遊國家</label>
+      <label class="block text-xs font-bold text-gray-500">預設幣別</label>
       <select :value="store.settings.currency" @change="updateCurrency" class="w-full p-2 rounded-lg bg-gray-50 border border-gray-200 text-sm outline-none focus:border-jp-mustard">
         <option v-for="(info, code) in store.currencies" :key="code" :value="code">
           {{ info.name }} ({{ info.symbol }})
@@ -9,13 +9,13 @@
       </select>
 
       <div class="space-y-2 bg-gray-50 p-3 rounded-xl border border-gray-200 mt-2">
-        <div class="flex items-center justify-between" v-if="store.currencies['TWD']">
-          <div class="text-xs font-bold text-gray-600">匯率設定 (1 JPY = ? TWD)</div>
+        <div class="flex items-center justify-between" v-if="store.currencies['TWD'] && rateBase !== 'TWD'">
+          <div class="text-xs font-bold text-gray-600">匯率設定 (1 {{ rateBase }} = ? TWD)</div>
           <div class="flex items-center gap-2">
             <input 
               type="number" 
-              :value="store.currencies['TWD'].rate" 
-              @input="(e) => updateRate('TWD', e)"
+              :value="twdPerBase" 
+              @input="updateTwdRate"
               step="0.0001"
               class="w-20 p-1.5 rounded bg-white border border-gray-200 text-xs text-right font-mono outline-none focus:border-jp-mustard"
             >
@@ -41,7 +41,7 @@
         </button>
       </div>
 
-      <label class="block text-xs font-bold text-gray-500">日語語音設定</label>
+      <label class="block text-xs font-bold text-gray-500">{{ store.destination.languageName }}語音設定</label>
       <div class="flex gap-2">
         <div class="relative flex-1">
           <select 
@@ -110,9 +110,16 @@ const updateCurrency = (e: Event) => {
   store.updateSettings({ currency: (e.target as HTMLSelectElement).value })
 }
 
-const updateRate = (code: string, e: Event) => {
+// 匯率內部以日圓為基準（1 JPY = rate），畫面改用預設幣別表示：1 預設幣別 = ? TWD
+const rateBase = computed(() => (store.currencies[store.settings.currency] ? store.settings.currency : 'JPY'))
+const twdPerBase = computed(() => {
+  const base = store.currencies[rateBase.value]?.rate || 1
+  return Number(((store.currencies['TWD']?.rate || 0) / base).toPrecision(4))
+})
+const updateTwdRate = (e: Event) => {
   const val = parseFloat((e.target as HTMLInputElement).value)
-  if (!isNaN(val) && val > 0) store.updateCurrencyRate(code, val)
+  const base = store.currencies[rateBase.value]?.rate || 1
+  if (!isNaN(val) && val > 0) store.updateCurrencyRate('TWD', val * base)
 }
 
 const updateVoice = (e: Event) => {
@@ -126,9 +133,10 @@ const synth = typeof window !== 'undefined' ? window.speechSynthesis : undefined
 const loadVoices = () => {
   if (!synth) return
   const voices = synth.getVoices()
-  // 優先列出日語語音；找不到時列出全部
-  const jpVoices = voices.filter(v => v.lang.includes('ja') || v.lang.includes('JP'))
-  availableVoices.value = jpVoices.length > 0 ? jpVoices : voices
+  // 優先列出目的地語言的語音；找不到時列出全部
+  const lang = store.destination.lang
+  const localVoices = voices.filter(v => v.lang.toLowerCase().replace('_', '-').split('-')[0] === lang)
+  availableVoices.value = localVoices.length > 0 ? localVoices : voices
 }
 
 onMounted(() => {
@@ -139,8 +147,8 @@ onBeforeUnmount(() => synth?.removeEventListener('voiceschanged', loadVoices))
 
 const previewVoice = () => {
   if (!synth) return
-  const utterance = new SpeechSynthesisUtterance('こんにちは、これはテストです。') // "Hello, this is a test."
-  utterance.lang = 'ja-JP'
+  const utterance = new SpeechSynthesisUtterance(store.destination.sample)
+  utterance.lang = store.destination.language
   utterance.rate = 0.9
 
   if (store.settings.voiceURI) {

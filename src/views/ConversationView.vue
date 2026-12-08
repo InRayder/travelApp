@@ -2,7 +2,7 @@
   <div class="h-full flex" :class="isPhone ? 'flex-col bg-gray-50' : 'flex-row bg-[#FDFCF6] text-[#33312D]'">
     <!-- iPad／桌面：左側情境分類（POC「會話 平板版」） -->
     <aside v-if="!isPhone" aria-label="情境分類" class="w-[240px] lg:w-[280px] shrink-0 flex flex-col gap-1 px-4 pt-[max(28px,env(safe-area-inset-top))] pb-28 border-r border-[#ECE6D6] bg-[#F7F4EA] overflow-y-auto">
-      <h1 class="mx-2 mb-4 text-[26px] font-black leading-tight">實用日語對話</h1>
+      <h1 class="mx-2 mb-4 text-[26px] font-black leading-tight">實用{{ dest.languageName }}對話</h1>
       <button
         v-for="category in store.categories" :key="category.id" type="button"
         class="flex items-center gap-3 min-h-12 px-3 rounded-xl text-[15px] text-left transition-colors"
@@ -17,7 +17,7 @@
     </aside>
     <!-- Header -->
     <div v-if="isPhone" class="bg-white px-6 pt-6 pb-4 shadow-sm z-10">
-      <h1 class="text-2xl font-bold text-gray-800 mb-4">實用日語對話</h1>
+      <h1 class="text-2xl font-bold text-gray-800 mb-4">實用{{ dest.languageName }}對話</h1>
       
       <!-- Category Tabs -->
       <div class="flex gap-3 overflow-x-auto pb-2 no-scrollbar -mx-6 px-6">
@@ -39,6 +39,20 @@
     <!-- Content Area -->
     <div class="flex-1 min-w-0 overflow-y-auto p-6 pb-24" :class="{ 'px-8 pt-[max(28px,env(safe-area-inset-top))] pb-32': !isPhone }">
       <div class="grid gap-4">
+        <div v-if="!store.hasDefaultsForLang" class="max-w-[1100px] w-full mx-auto rounded-2xl border border-dashed border-jp-mustard/60 bg-white p-5 text-center space-y-3" data-test="generate-defaults">
+          <p class="text-sm text-gray-700">這趟去{{ dest.country }}，還沒有{{ dest.languageName }}的常用句。</p>
+          <button
+            v-if="aiAvailable"
+            type="button"
+            class="bg-jp-mustard text-white px-4 py-2 rounded-full text-sm font-bold disabled:opacity-50"
+            :disabled="isGeneratingDefaults"
+            @click="generateDefaults"
+          >
+            <font-awesome-icon :icon="isGeneratingDefaults ? 'fa-solid fa-spinner' : 'fa-solid fa-wand-magic-sparkles'" :class="{ 'animate-spin': isGeneratingDefaults }" />
+            {{ isGeneratingDefaults ? `產生中…` : `用 AI 產生 ${dest.languageName}常用句` }}
+          </button>
+          <p v-else class="text-xs text-gray-500">開通 AI 後可以一鍵產生；也可以在「我的對話」自己新增。</p>
+        </div>
         <div v-if="currentCategory" :class="isPhone ? 'space-y-4' : 'grid grid-cols-1 lg:grid-cols-2 gap-4 items-start max-w-[1100px] w-full mx-auto'">
           <div class="col-span-full flex items-center justify-between mb-2 px-1">
             <div class="flex items-center gap-2 text-gray-500 text-sm">
@@ -56,7 +70,7 @@
             </button>
           </div>
           
-          <div v-if="currentCategory.phrases.length === 0" class="col-span-full text-center py-10 text-gray-400 bg-white rounded-xl border border-dashed border-gray-200">
+          <div v-if="currentCategory.phrases.length === 0 && (selectedCategory === 'custom' || store.hasDefaultsForLang)" class="col-span-full text-center py-10 text-gray-400 bg-white rounded-xl border border-dashed border-gray-200">
             <font-awesome-icon icon="fa-solid fa-pen-to-square" class="text-2xl mb-2 opacity-50" />
             <p class="text-sm">還沒有自訂對話</p>
             <button @click="openAddModal" class="mt-3 text-jp-mustard font-bold text-sm hover:underline">立即新增</button>
@@ -117,10 +131,10 @@
 
           <div>
             <div class="flex justify-between items-center mb-1">
-              <label class="block text-xs font-bold text-gray-500">日文翻譯</label>
+              <label class="block text-xs font-bold text-gray-500">{{ dest.languageName }}翻譯</label>
               <button 
                 v-if="newPhrase.japanese"
-                @click="speakJapanese"
+                @click="speakLocal"
                 class="text-xs text-jp-dark hover:text-jp-red transition-colors flex items-center gap-1"
               >
                 <font-awesome-icon icon="fa-solid fa-volume-high" /> 播放
@@ -151,20 +165,61 @@
 </template>
 
 <script setup lang="ts">
-import { ref, computed } from 'vue'
+import { ref, computed, watch } from 'vue'
 import { useConversationStore } from '../stores/conversations'
 import { useTripStore } from '../stores/trip.ts'
 import ConversationCard from '../components/ConversationCard.vue'
 import { useLayoutMode } from '../composables/useLayoutMode'
 import { useAiAvailable } from '../composables/useAiAvailable'
 import { FAST_AI_MODEL } from '../services/aiModels'
-import { generateText, toAiError } from '../services/geminiClient'
+import { generateJson, generateText, toAiError, Type } from '../services/geminiClient'
+import { speak } from '../utils/speech'
 
 const store = useConversationStore()
 const tripStore = useTripStore()
 const aiAvailable = useAiAvailable()
 const { isPhone } = useLayoutMode()
-const selectedCategory = ref(store.categories[0].id)
+const dest = computed(() => tripStore.destination)
+// 會話語言跟著行程目的地
+watch(() => dest.value.lang, (lang) => store.setLang(lang), { immediate: true })
+const selectedCategory = ref(store.categories[0]?.id || 'custom')
+watch(() => store.categories.map(c => c.id).join(','), () => {
+  if (!store.categories.some(c => c.id === selectedCategory.value)) selectedCategory.value = store.categories[0]?.id || 'custom'
+})
+
+// 內建句子翻成目的地語言（一次翻完，存在這台裝置）
+const isGeneratingDefaults = ref(false)
+const generateDefaults = async () => {
+  if (isGeneratingDefaults.value) return
+  isGeneratingDefaults.value = true
+  const targetLang = dest.value.lang
+  try {
+    const sources = store.defaultPhraseSources()
+    const data = await generateJson<{ items: { id: string; text: string }[] }>({
+      config: tripStore.settings.aiSettings,
+      model: FAST_AI_MODEL,
+      useSearch: false,
+      timeoutMs: 60_000,
+      prompt: `You are helping a Taiwanese traveler in ${dest.value.placeEn}. Translate each Traditional Chinese phrase into natural, polite ${dest.value.languageName} (${dest.value.language}) that a traveler would actually say. Adapt local details (e.g. replace Japanese place or card names with local equivalents). Return every id exactly once.\n\n${JSON.stringify(sources)}`,
+      schema: {
+        type: Type.OBJECT,
+        properties: {
+          items: { type: Type.ARRAY, items: { type: Type.OBJECT, properties: { id: { type: Type.STRING }, text: { type: Type.STRING } }, required: ['id', 'text'] } }
+        },
+        required: ['items']
+      }
+    })
+    const valid = new Set(sources.map(s => s.id))
+    const map: Record<string, string> = {}
+    for (const item of data.items || []) if (valid.has(item.id) && item.text?.trim()) map[item.id] = item.text.trim()
+    if (!Object.keys(map).length) throw new Error('AI 沒有產生任何句子，請再試一次')
+    store.setTranslatedDefaults(targetLang, map)
+  } catch (e) {
+    alert(toAiError(e).message)
+  } finally {
+    isGeneratingDefaults.value = false
+  }
+}
 
 const currentCategory = computed(() => 
   store.categories.find(c => c.id === selectedCategory.value)
@@ -205,9 +260,9 @@ const handleAiAction = async (mode: 'translate' | 'scenario') => {
 
     if (mode === 'translate') {
       const text = encodeURIComponent(newPhrase.value.chinese)
-      window.open(`https://translate.google.com/?sl=zh-TW&tl=ja&text=${text}&op=translate`, '_blank')
+      window.open(`https://translate.google.com/?sl=zh-TW&tl=${dest.value.lang}&text=${text}&op=translate`, '_blank')
     } else {
-      alert('請先在設定中輸入 Google AI Studio API Key')
+      alert('請先登入並輸入邀請碼，或在「設定 → AI 助手」輸入自己的 Gemini API Key')
     }
     return
   }
@@ -219,18 +274,18 @@ const handleAiAction = async (mode: 'translate' | 'scenario') => {
     let prompt = ''
     if (mode === 'translate') {
       prompt = `
-        Translate the following Chinese text into Japanese.
+        Translate the following Chinese text into ${dest.value.languageName} (${dest.value.language}).
         Input: "${newPhrase.value.chinese}"
         
-        Output ONLY the Japanese translation. No explanations.
+        Output ONLY the translation. No explanations.
       `
     } else {
       prompt = `
-        Generate a natural, polite Japanese phrase that a traveler would say in this situation:
+        Generate a natural, polite ${dest.value.languageName} (${dest.value.language}) phrase that a traveler in ${dest.value.placeEn} would say in this situation:
         Input: "${newPhrase.value.chinese}"
         
-        If the input is already a specific sentence, polish it into natural polite Japanese.
-        Output ONLY the Japanese phrase. No explanations.
+        If the input is already a specific sentence, polish it into natural polite ${dest.value.languageName}.
+        Output ONLY the phrase. No explanations.
       `
     }
 
@@ -250,29 +305,8 @@ const handleAiAction = async (mode: 'translate' | 'scenario') => {
   }
 }
 
-const speakJapanese = () => {
-  if (!newPhrase.value.japanese) return
-  
-  const utterance = new SpeechSynthesisUtterance(newPhrase.value.japanese)
-  utterance.lang = 'ja-JP'
-  utterance.rate = 0.9
-  
-  const voices = window.speechSynthesis.getVoices()
-  let selectedVoice = null
-
-  // 1. Try to use the user's preferred voice from settings
-  if (tripStore.settings.voiceURI) {
-    selectedVoice = voices.find(v => v.voiceURI === tripStore.settings.voiceURI)
-  }
-
-  // 2. Fallback to any Japanese voice if preferred one is not found
-  if (!selectedVoice) {
-    selectedVoice = voices.find(v => v.lang.includes('ja') || v.lang.includes('JP'))
-  }
-
-  if (selectedVoice) utterance.voice = selectedVoice
-  
-  window.speechSynthesis.speak(utterance)
+const speakLocal = () => {
+  speak(newPhrase.value.japanese, dest.value.language, tripStore.settings.voiceURI)
 }
 
 const savePhrase = () => {

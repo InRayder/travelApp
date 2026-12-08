@@ -46,6 +46,7 @@ import { ref } from 'vue'
 import type { ConversationPhrase } from '../stores/conversations'
 import { useTripStore } from '../stores/trip'
 import { useConversationStore } from '../stores/conversations'
+import { speak } from '../utils/speech'
 
 const store = useTripStore()
 const conversationStore = useConversationStore()
@@ -62,34 +63,12 @@ const isPlaying = ref(false)
 const playAudio = () => {
   if (isPlaying.value) return
 
-  const utterance = new SpeechSynthesisUtterance(props.phrase.japanese)
-  utterance.lang = 'ja-JP'
-  utterance.lang = 'ja-JP'
-  utterance.rate = 0.9 // Slightly slower for better clarity
-  
-  // Apply selected voice if available
-  if (store.settings.voiceURI) {
-    const voices = window.speechSynthesis.getVoices()
-    const selectedVoice = voices.find(v => v.voiceURI === store.settings.voiceURI)
-    if (selectedVoice) {
-      utterance.voice = selectedVoice
-    }
-  }
-  
-  utterance.onstart = () => {
-    isPlaying.value = true
-  }
-  
-  utterance.onend = () => {
-    isPlaying.value = false
-  }
-  
-  utterance.onerror = () => {
-    isPlaying.value = false
-    console.error('Speech synthesis error')
-  }
-
-  window.speechSynthesis.speak(utterance)
+  const dest = store.destination
+  const language = (props.phrase.lang || 'ja') === dest.lang ? dest.language : (props.phrase.lang || 'ja-JP')
+  speak(props.phrase.japanese, language, store.settings.voiceURI, {
+    onstart: () => { isPlaying.value = true },
+    onend: () => { isPlaying.value = false },
+  })
 }
 </script>
 
