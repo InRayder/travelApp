@@ -274,3 +274,23 @@ export async function listAvailableModels(apiKey: string, timeoutMs = 15_000): P
         clearTimeout(timer)
     }
 }
+
+/** 一張圖片（base64，不含 data: 前綴） */
+export interface AiImage {
+    mimeType: string
+    data: string
+}
+
+/** data URL → AiImage */
+export function dataUrlToAiImage(dataUrl: string): AiImage {
+    const m = /^data:([^;]+);base64,(.*)$/.exec(dataUrl)
+    if (!m) throw new AiError('bad_request', '圖片格式不正確')
+    return { mimeType: m[1], data: m[2] }
+}
+
+/** 看圖回答並輸出結構化 JSON（拍收據、拍菜單）；看圖不搭配 Google 搜尋 */
+export async function generateJsonFromImage<T = unknown>(opts: AiRequestOptions & { prompt: string; image: AiImage; schema: Schema }): Promise<T> {
+    const contents: Content[] = [{ role: 'user', parts: [{ inlineData: opts.image }, { text: opts.prompt }] }]
+    const text = await call(opts, contents, { responseMimeType: 'application/json', responseSchema: opts.schema })
+    return parseJsonLoose<T>(text)
+}

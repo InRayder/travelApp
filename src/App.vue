@@ -24,6 +24,7 @@
     <div v-if="isPhone" class="no-print"><BottomNav /></div>
     <div class="no-print">
       <SettingsModal :isOpen="store.isSettingsOpen" @close="store.setSettingsOpen(false)" />
+      <AiSnapModal v-if="aiAvailable" />
       <AiAssistantModal 
       v-if="aiAvailable"
       :isOpen="store.isAiAssistantOpen"
@@ -64,6 +65,7 @@ import AppHeader from './components/AppHeader.vue'
 import BottomNav from './components/BottomNav.vue'
 import SettingsModal from './components/SettingsModal.vue'
 import AiAssistantModal from './components/AiAssistantModal.vue'
+import AiSnapModal from './components/AiSnapModal.vue'
 import InstallPrompt from './components/InstallPrompt.vue'
 import OnboardingModal from './components/OnboardingModal.vue'
 import GlobalNotification from './components/GlobalNotification.vue'
