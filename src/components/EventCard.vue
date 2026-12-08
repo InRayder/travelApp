@@ -43,6 +43,11 @@
         <font-awesome-icon icon="fa-solid fa-tags" class="text-sm" />
       </button>
       
+      <!-- 拍菜單翻譯（美食卡片） -->
+      <button v-if="item.category === 'food'" @click="openAiSnap('menu')" class="w-9 h-9 flex items-center justify-center rounded-full bg-gray-50 text-jp-gray hover:bg-amber-50 hover:text-amber-600 transition-colors" title="拍菜單翻譯" aria-label="拍菜單翻譯" data-test="event-snap-menu">
+        <font-awesome-icon icon="fa-solid fa-language" class="text-sm" />
+      </button>
+
       <!-- 記帳按鈕 (EXPENSE BUTTON) -->
       <button @click="emit('open-expense', item)" class="w-9 h-9 flex items-center justify-center rounded-full bg-gray-50 text-jp-gray hover:bg-green-50 hover:text-jp-accent-green transition-colors" title="記帳">
         <font-awesome-icon icon="fa-solid fa-calculator" class="text-sm" />
@@ -90,6 +95,7 @@ import { computed } from 'vue'
 import { useTripStore } from '../stores/trip.ts'
 import type { Event } from '../stores/trip.ts'
 import { formatTime } from '../utils/time.ts'
+import { openAiSnap } from '../composables/useAiSnap'
 
 const props = defineProps<{
   item: Event

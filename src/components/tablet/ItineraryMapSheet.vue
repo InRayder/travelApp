@@ -60,6 +60,7 @@
           </span>
           <span class="flex gap-2">
             <button type="button" class="dark-btn" aria-label="記帳" @click="emit('open-expense', selected)"><font-awesome-icon icon="fa-solid fa-calculator" /></button>
+            <button v-if="selected.category === 'food'" type="button" class="dark-btn" aria-label="拍菜單翻譯" title="拍菜單翻譯" @click="openAiSnap('menu')"><font-awesome-icon icon="fa-solid fa-language" /></button>
             <button v-if="guideKey(selected)" type="button" class="dark-btn" aria-label="攻略" @click="emit('open-guide', selected)"><font-awesome-icon icon="fa-solid fa-book-open" /></button>
             <button v-if="selected.discounts?.length" type="button" class="dark-btn" aria-label="優惠" @click="emit('open-discount', selected)"><font-awesome-icon icon="fa-solid fa-tags" /></button>
             <button type="button" class="dark-btn" aria-label="在後面插入" @click="emit('insert', selectedIndex)"><font-awesome-icon icon="fa-solid fa-plus" /></button>
@@ -121,6 +122,7 @@
 import { ref, computed } from 'vue'
 import type { Day, Event } from '../../stores/trip.ts'
 import TripMap from './TripMap.vue'
+import { openAiSnap } from '../../composables/useAiSnap'
 import { categoryStyle } from './categoryStyle'
 import { useTabletItinerary, type CostSummary } from './useTabletItinerary'
 import TabletDayExtras from './TabletDayExtras.vue'
