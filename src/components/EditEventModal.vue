@@ -81,7 +81,7 @@
                 <option v-for="(_, k) in store.attractionGuides" :key="k" :value="k">{{ k }}</option>
               </select>
               <button 
-                v-if="store.settings.aiSettings?.apiKey"
+                v-if="aiAvailable"
                 @click="generateGuide" 
                 :disabled="isGuideGenerating || !form.title"
                 class="bg-gradient-to-r from-purple-500 to-blue-500 text-white px-3 rounded-xl text-xs font-bold hover:shadow-md transition-all flex items-center gap-1 disabled:opacity-50 disabled:cursor-not-allowed"
@@ -150,7 +150,7 @@
               :transport="t"
               :index="index"
               :total="form.transports?.length || 0"
-              :can-suggest="!!store.settings.aiSettings?.apiKey"
+              :can-suggest="aiAvailable"
               :ai-loading="isAiLoading"
               :reasoning="aiReasoning?.index === index ? aiReasoning.text : null"
               @suggest="suggestTransport(index)"
@@ -204,7 +204,7 @@
               :transport="t"
               :index="index"
               :total="form.transports?.length || 0"
-              :can-suggest="!!store.settings.aiSettings?.apiKey"
+              :can-suggest="aiAvailable"
               :ai-loading="isAiLoading"
               :reasoning="aiReasoning?.index === index ? aiReasoning.text : null"
               @suggest="suggestTransport(index)"
@@ -268,8 +268,10 @@ import StayInfoFields from './event-edit/StayInfoFields.vue'
 import TransportSegmentEditor from './event-edit/TransportSegmentEditor.vue'
 import EventLocationFields from './event-edit/EventLocationFields.vue'
 import { useDynamicZIndex } from '../composables/useZIndex'
+import { useAiAvailable } from '../composables/useAiAvailable'
 
 const store = useTripStore()
+const aiAvailable = useAiAvailable()
 
 const props = defineProps<{
   isOpen: boolean
@@ -334,8 +336,8 @@ watch(() => props.isOpen, (newVal) => {
 // ============================================
 const generateGuide = async () => {
   const aiSettings = store.settings.aiSettings
-  if (!aiSettings?.apiKey) {
-    alert('請先在設定中輸入 Google AI Studio API Key')
+  if (!aiSettings || !aiAvailable.value) {
+    alert('請先登入並輸入邀請碼，或在「設定 → AI 助手」輸入自己的 Gemini API Key')
     return
   }
   if (!form.value.title) {
@@ -371,8 +373,8 @@ const handleGuideSave = (title: string, data: any, oldTitle?: string) => {
 
 const suggestTransport = async (transportIndex: number) => {
   const aiSettings = store.settings.aiSettings
-  if (!aiSettings?.apiKey) {
-    alert('請先在設定中輸入 Google AI Studio API Key')
+  if (!aiSettings || !aiAvailable.value) {
+    alert('請先登入並輸入邀請碼，或在「設定 → AI 助手」輸入自己的 Gemini API Key')
     return
   }
   if (!form.value.location) {

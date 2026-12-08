@@ -1,0 +1,98 @@
+// App 提供的 AI（api/ai.js）整合測試：在 Auth＋Firestore 模擬器上跑真正的 handler。
+// 執行：npm run test:ai（需要 Java）。Gemini 用假金鑰，所以「呼叫成功」的路徑不測，改測失敗時會退回額度。
+process.env.GEMINI_API_KEY = 'fake-key-for-emulator-test'
+process.env.AI_ADMIN_EMAILS = 'admin@example.com'
+process.env.AI_DAILY_LIMIT_PER_USER = '2'
+process.env.FIRESTORE_EMULATOR_HOST ||= '127.0.0.1:8080'
+process.env.FIREBASE_AUTH_EMULATOR_HOST ||= '127.0.0.1:9099'
+process.env.GCLOUD_PROJECT ||= 'demo-easytrip'
+
+const { default: handler } = await import('../api/ai.js')
+const { getAdmin } = await import('../api/_lib/firebaseAdmin.js')
+const { taipeiDayKey } = await import('../api/_lib/aiCore.js')
+const { auth, db } = getAdmin()
+
+let pass = 0, fail = 0
+function t(name, ok, detail = '') { if (ok) { pass++; console.log('ok  ', name) } else { fail++; console.log('FAIL', name, detail) } }
+
+async function tokenFor(email, emailVerified) {
+  const user = await auth.createUser({ email, password: 'secret123', emailVerified })
+  const r = await fetch(`http://${process.env.FIREBASE_AUTH_EMULATOR_HOST}/identitytoolkit.googleapis.com/v1/accounts:signInWithPassword?key=fake`, {
+    method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ email, password: 'secret123', returnSecureToken: true })
+  })
+  return { uid: user.uid, token: (await r.json()).idToken }
+}
+
+async function call(action, token, body, method = action === 'status' ? 'GET' : 'POST') {
+  const res = { headers: {}, code: 0, body: null, setHeader(k, v) { this.headers[k] = v }, status(c) { this.code = c; return this }, json(b) { this.body = b; return this } }
+  await handler({ query: { action }, method, headers: token ? { authorization: `Bearer ${token}` } : {}, body }, res)
+  return res
+}
+
+const admin = await tokenFor('admin@example.com', true)
+const bob = await tokenFor('bob@example.com', true)
+const eve = await tokenFor('eve@example.com', true)
+const fakeAdmin = await tokenFor('ADMIN2@example.com', false)
+
+let r = await call('status', null)
+t('沒登入 401', r.code === 401, JSON.stringify(r.body))
+r = await call('status', 'garbage')
+t('假憑證 401', r.code === 401)
+
+r = await call('status', admin.token)
+t('管理者不用邀請碼就開通', r.code === 200 && r.body.isAdmin && r.body.hasAccess, JSON.stringify(r.body))
+t('status 不含金鑰', !JSON.stringify(r.body).includes('fake-key'))
+
+r = await call('status', bob.token)
+t('一般人沒開通', r.code === 200 && !r.body.isAdmin && !r.body.hasAccess)
+r = await call('admin', bob.token, { op: 'listInvites' })
+t('一般人不能管理', r.code === 403)
+r = await call('generate', bob.token, { contents: 'hi' })
+t('沒開通不能呼叫 AI', r.code === 403 && r.body.error === 'no_access', JSON.stringify(r.body))
+
+r = await call('admin', admin.token, { op: 'createInvite', label: '九州', maxUses: 1, expiresInDays: 7, dailyLimit: null })
+const code = r.body?.code
+t('管理者產生邀請碼', r.code === 200 && /^[A-Z2-9]{4}-[A-Z2-9]{4}$/.test(code || ''), JSON.stringify(r.body))
+
+r = await call('redeem', bob.token, { code: 'ZZZZ-ZZZZ' })
+t('不存在的邀請碼', r.code === 400 && r.body.message === '邀請碼不存在')
+r = await call('redeem', bob.token, { code: code.toLowerCase().replace('-', ' ') })
+t('兌換成功（容忍小寫空白）', r.code === 200, JSON.stringify(r.body))
+r = await call('redeem', bob.token, { code })
+t('重複兌換不扣次數', r.code === 200)
+r = await call('redeem', eve.token, { code })
+t('邀請碼用完了', r.code === 400 && r.body.message.includes('用完'), JSON.stringify(r.body))
+
+r = await call('status', bob.token)
+t('兌換後開通、上限 2 次', r.body.hasAccess && r.body.limit === 2, JSON.stringify(r.body))
+
+r = await call('generate', bob.token, { contents: 'hi', model: 'evil-model', config: { tools: [{ codeExecution: {} }] } })
+t('不允許的工具 400', r.code === 400)
+
+r = await call('generate', bob.token, { contents: 'hi' })
+t('金鑰無效回 503 設定有誤、不洩漏金鑰', r.code === 503 && r.body.error === 'misconfigured' && !JSON.stringify(r.body).includes('fake-key'), JSON.stringify(r.body))
+let usage = (await db.doc(`aiUsage/${taipeiDayKey()}`).get()).data()
+t('失敗時退回額度', (usage?.users?.[bob.uid] || 0) === 0, JSON.stringify(usage))
+
+// 模擬今天已用完
+await db.doc(`aiUsage/${taipeiDayKey()}`).set({ total: 2, users: { [bob.uid]: 2 } }, { merge: true })
+r = await call('generate', bob.token, { contents: 'hi' })
+t('用完每日上限 429', r.code === 429 && r.body.error === 'quota', JSON.stringify(r.body))
+
+r = await call('admin', admin.token, { op: 'listUsers' })
+t('管理者看到 bob 與今天用量', r.code === 200 && r.body.users.some(u => u.uid === bob.uid && u.usedToday === 2), JSON.stringify(r.body))
+r = await call('admin', admin.token, { op: 'updateUser', uid: bob.uid, revoked: true })
+r = await call('status', bob.token)
+t('停用後沒有開通', r.body.hasAccess === false)
+r = await call('generate', bob.token, { contents: 'hi' })
+t('停用後不能呼叫', r.code === 403)
+
+r = await call('admin', admin.token, { op: 'revokeInvite', code })
+r = await call('admin', admin.token, { op: 'listInvites' })
+t('作廢邀請碼', r.body.invites.find(i => i.code === code)?.revoked === true)
+
+r = await call('status', fakeAdmin.token)
+t('信箱沒驗證不算管理者', r.body.isAdmin === false)
+
+console.log(`\n${pass} passed, ${fail} failed`)
+process.exit(fail ? 1 : 0)

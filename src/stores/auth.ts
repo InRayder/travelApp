@@ -6,6 +6,7 @@ import {
 import { useTripListStore } from './tripList'
 import { useTripStore } from './trip'
 import { useNotificationStore } from './notification'
+import { refreshAiAccess } from '../services/aiProxy'
 
 /** 使用者看過「要不要上傳本機行程」的提示後就不再自動跳出（每個帳號記一次） */
 const MIGRATION_PROMPTED_KEY = 'easy_trip_migration_prompted_v1'
@@ -76,6 +77,7 @@ export const useAuthStore = defineStore('auth', {
             this.user = user
             setCloudUser(user)
             this.ready = true
+            void refreshAiAccess(!!user)
             if (!user) {
                 if (wasSignedIn) this.cleanupAfterSignOut()
                 return

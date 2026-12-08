@@ -1,7 +1,40 @@
 <template>
   <div class="space-y-4">
+    <!-- App 提供的 AI（邀請碼制） -->
+    <section v-if="auth.configured" class="rounded-xl border border-purple-100 bg-purple-50/60 p-3 space-y-2">
+      <div class="flex items-center justify-between gap-2">
+        <p class="text-xs font-bold text-purple-800">App 提供的 AI</p>
+        <span v-if="appAiReady" class="text-[11px] font-bold text-purple-700">今天已用 {{ aiAccess.used }} / {{ aiAccess.limit }} 次</span>
+      </div>
+      <p v-if="!auth.isSignedIn" class="text-[11px] text-purple-700">
+        登入後輸入邀請碼，不用自己申請金鑰就能用 AI。請到「帳號與同步」登入。
+      </p>
+      <template v-else-if="!aiAccess.checked">
+        <p class="text-[11px] text-purple-700">讀取中…</p>
+      </template>
+      <template v-else-if="aiAccess.error">
+        <p class="text-[11px] text-red-600">{{ aiAccess.error }}</p>
+        <button type="button" class="text-[11px] font-bold text-purple-700 underline" @click="reload">再試一次</button>
+      </template>
+      <template v-else-if="!aiAccess.available">
+        <p class="text-[11px] text-purple-700">App 提供的 AI 目前暫停使用，可以先用自己的 API Key。</p>
+      </template>
+      <template v-else-if="!aiAccess.hasAccess">
+        <p class="text-[11px] text-purple-700">輸入邀請碼開通（每天有使用次數上限，台灣時間午夜重置）。</p>
+        <form class="flex gap-2" @submit.prevent="redeem">
+          <input v-model="inviteCode" class="flex-1 min-w-0 p-2 rounded-lg bg-white border border-purple-200 text-sm uppercase tracking-widest outline-none focus:border-purple-400" placeholder="ABCD-2345" autocomplete="off" maxlength="12">
+          <button type="submit" class="px-3 rounded-lg bg-purple-600 text-white text-xs font-bold disabled:opacity-50" :disabled="redeeming || !inviteCode.trim()">{{ redeeming ? '開通中…' : '開通' }}</button>
+        </form>
+        <p v-if="redeemError" class="text-[11px] text-red-600">{{ redeemError }}</p>
+      </template>
+      <p v-else class="text-[11px] text-purple-700">
+        {{ store.settings.aiSettings?.apiKey ? '已開通。下面填了自己的 API Key，會優先用你自己的；清空就改用 App 提供的 AI。' : '已開通，所有 AI 功能都會使用 App 提供的 AI。' }}
+      </p>
+      <SettingsAiAdmin v-if="aiAccess.isAdmin" />
+    </section>
+
     <div class="space-y-3">
-      <label class="block text-xs font-bold text-gray-500">Google AI Studio API Key</label>
+      <label class="block text-xs font-bold text-gray-500">{{ auth.configured ? '或使用自己的 Google AI Studio API Key（選填）' : 'Google AI Studio API Key' }}</label>
       <div class="relative">
         <input 
           type="password" 
@@ -104,9 +137,35 @@ import { ref, computed, watch } from 'vue'
 import { useTripStore } from '../../stores/trip'
 import { AI_MODEL_OPTIONS, DEFAULT_AI_MODEL, loadCachedModelOptions, saveCachedModelOptions, type CachedModelOptions } from '../../services/aiModels'
 import { listAvailableModels } from '../../services/geminiClient'
+import { aiAccess, redeemAiInvite, refreshAiAccess } from '../../services/aiProxy'
+import { useAuthStore } from '../../stores/auth'
+import SettingsAiAdmin from './SettingsAiAdmin.vue'
 
 const store = useTripStore()
+const auth = useAuthStore()
 const showApiKeyGuide = ref(false)
+
+// ===== App 提供的 AI =====
+const appAiReady = computed(() => auth.isSignedIn && aiAccess.available && aiAccess.hasAccess)
+const inviteCode = ref('')
+const redeeming = ref(false)
+const redeemError = ref('')
+const reload = () => refreshAiAccess(auth.isSignedIn)
+const redeem = async () => {
+  if (redeeming.value) return
+  redeeming.value = true
+  redeemError.value = ''
+  try {
+    await redeemAiInvite(inviteCode.value)
+    inviteCode.value = ''
+  } catch (e) {
+    redeemError.value = e instanceof Error ? e.message : String(e)
+  } finally {
+    redeeming.value = false
+  }
+}
+// 打開設定時更新今天的用量
+if (auth.isSignedIn) void reload()
 
 type AiSettingKey = 'apiKey' | 'model' | 'customPrompt' | 'enableGoogleSearch'
 

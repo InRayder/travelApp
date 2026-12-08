@@ -188,6 +188,7 @@ import { useTripStore } from '../stores/trip.ts'
 import { generateGuideFromContent } from '../services/aiService'
 import type { Guide } from '../stores/trip.ts'
 import { useDynamicZIndex } from '../composables/useZIndex'
+import { useAiAvailable } from '../composables/useAiAvailable'
 
 const PRESET_COLORS = [
   'from-pink-500 to-red-600',
@@ -224,6 +225,7 @@ const { zIndex } = useDynamicZIndex(toRef(props, 'isOpen'))
 const emit = defineEmits(['close', 'save'])
 
 const store = useTripStore()
+const aiAvailable = useAiAvailable()
 const isLoading = ref(false)
 const error = ref('')
 const analyzedData = ref<(Guide & { title?: string }) | null>(null)
@@ -285,9 +287,9 @@ watch(analyzedData, (newData) => {
 const analyze = async () => {
   if (!form.url && !form.text) return
   
-  const apiKey = store.settings.aiSettings?.apiKey
-  if (!apiKey) {
-    error.value = '請先設定 Google AI Studio API Key 才能使用此功能。'
+  const apiKey = store.settings.aiSettings?.apiKey || ''
+  if (!aiAvailable.value) {
+    error.value = '請先登入並輸入邀請碼，或在「設定 → AI 助手」輸入自己的 Gemini API Key。'
     return
   }
 

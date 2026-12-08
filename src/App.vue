@@ -25,7 +25,7 @@
     <div class="no-print">
       <SettingsModal :isOpen="store.isSettingsOpen" @close="store.setSettingsOpen(false)" />
       <AiAssistantModal 
-      v-if="store.settings.aiSettings?.apiKey"
+      v-if="aiAvailable"
       :isOpen="store.isAiAssistantOpen"
       @close="store.isAiAssistantOpen = false"
       @open-settings="store.setSettingsOpen(true)"
@@ -34,7 +34,7 @@
     
     <!-- AI Assistant FAB -->
     <button
-      v-if="store.settings.aiSettings?.apiKey && (isPhone || route.path !== '/')"
+      v-if="aiAvailable && (isPhone || route.path !== '/')"
       @click="store.isAiAssistantOpen = true"
       :class="layoutMode === 'tablet-portrait' ? 'bottom-28 right-6' : 'bottom-24 right-4'"
       class="no-print fixed z-40 w-14 h-14 rounded-full bg-gradient-to-r from-indigo-500 to-purple-600 text-white shadow-lg flex items-center justify-center hover:scale-110 transition-transform cursor-pointer"
@@ -74,6 +74,7 @@ import { captureInviteFromUrl, pendingInvite } from './services/inviteLink'
 import { useAuthStore } from './stores/auth'
 import { syncActiveTrip } from './services/cloudSync'
 import { useLayoutMode } from './composables/useLayoutMode'
+import { useAiAvailable } from './composables/useAiAvailable'
 
 import { SpeedInsights } from "@vercel/speed-insights/vue"
 
@@ -82,6 +83,7 @@ const tripListStore = useTripListStore()
 const authStore = useAuthStore()
 const { mode: layoutMode, isPhone } = useLayoutMode()
 const route = useRoute()
+const aiAvailable = useAiAvailable()
 
 /**
  * 手機頁首：任何頁面往下捲就縮小，捲回頂端再展開（原本只有行程、攻略、記帳各自處理）。

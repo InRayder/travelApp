@@ -66,6 +66,12 @@ await t('bob no longer reads', assertFails(getDoc(doc(bob, 'trips/t1'))))
 await t('owner cannot leave own trip by removing self', assertFails(updateDoc(doc(owner, 'trips/t1'), { memberIds: arrayRemove('u1'), 'members.u1': deleteField() })))
 await t('owner deletes invite', assertSucceeds(deleteDoc(doc(owner, 'invites/inv1'))))
 await t('owner deletes day & trip', assertSucceeds((async () => { await deleteDoc(doc(owner, 'trips/t1/days/d000')); await deleteDoc(doc(owner, 'trips/t1')) })()))
+// App 提供的 AI：邀請碼、開通名單、用量只有伺服器（Admin SDK）能碰
+for (const path of ['aiInvites/ABCD-2345', 'aiAccess/u2', 'aiUsage/2026-12-08']) {
+  await t(`client cannot read ${path}`, assertFails(getDoc(doc(bob, path))))
+  await t(`client cannot write ${path}`, assertFails(setDoc(doc(bob, path), { uses: 0, revoked: false, total: 0 })))
+}
+await t('client cannot grant self AI access', assertFails(setDoc(doc(bob, 'aiAccess/u2'), { revoked: false, dailyLimit: 9999 })))
 console.log(`\n${pass} passed, ${fail} failed`)
 await env.cleanup()
 process.exit(fail ? 1 : 0)

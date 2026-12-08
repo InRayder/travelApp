@@ -1,5 +1,13 @@
 {
   "rewrites": [
-    { "source": "/__/auth/:path*", "destination": "/api/firebase-auth?path=:path*" }
-  ]
+    {
+      "source": "/__/auth/:path*",
+      "destination": "/api/firebase-auth?path=:path*"
+    }
+  ],
+  "functions": {
+    "api/ai.js": {
+      "maxDuration": 60
+    }
+  }
 }
