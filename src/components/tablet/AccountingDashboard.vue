@@ -176,16 +176,19 @@
                     <span v-if="twdRate" class="block text-xs text-[#D7D2C6] tabular-nums">≈ NT$ {{ Math.round(t.amount * twdRate).toLocaleString() }}</span>
                   </span>
                 </div>
-                <!-- 收款人有多組帳號：可以選；預設用跟付款人同一家銀行的 -->
-                <div v-if="accountsOf(t.to).length > 1" class="mt-2.5 flex flex-wrap gap-1.5" role="radiogroup" :aria-label="`${t.to} 的收款帳號`">
-                  <button
-                    v-for="(acc, k) in accountsOf(t.to)" :key="k" type="button" role="radio" :aria-checked="chosenIndex(t) === k"
-                    class="h-8 px-3 rounded-full text-[12px] font-bold border"
-                    :class="chosenIndex(t) === k ? 'bg-white text-[#2E2C29] border-white' : 'bg-transparent text-[#D7D2C6] border-white/25 hover:border-white/50'"
-                    :data-test="`transfer-acc-${i}-${k}`"
-                    @click="chosen[transferKey(t)] = k"
-                  >{{ accountLabel(acc) }}<span v-if="sameBankIndex(t) === k" class="ml-1 text-[#8BC34A]">同銀行</span></button>
-                </div>
+                <!-- 收款人有多組帳號：下拉選；預設用跟付款人同一家銀行的 -->
+                <label v-if="accountsOf(t.to).length > 1" class="mt-2.5 flex items-center gap-2 text-[13px] text-[#D7D2C6]">
+                  <span class="shrink-0">轉到</span>
+                  <select
+                    :value="chosenIndex(t)"
+                    class="flex-1 min-w-0 h-9 px-2.5 rounded-xl bg-white/10 border border-white/20 text-white text-[13px] font-bold"
+                    :aria-label="`${t.to} 的收款帳號`"
+                    :data-test="`transfer-acc-${i}`"
+                    @change="chosen[transferKey(t)] = Number(($event.target as HTMLSelectElement).value)"
+                  >
+                    <option v-for="(acc, k) in accountsOf(t.to)" :key="k" :value="k" class="text-[#2E2C29]">{{ accountLabel(acc) }}{{ sameBankIndex(t) === k ? '（同銀行）' : '' }}</option>
+                  </select>
+                </label>
                 <div v-if="accFor(t)" class="mt-2 text-[13px] text-[#D7D2C6] tabular-nums truncate" :data-test="`transfer-account-${i}`">
                   {{ [accFor(t)?.bank, accFor(t)?.account].filter(Boolean).join(' ') }}<span v-if="accFor(t)?.note">・{{ accFor(t)?.note }}</span>
                 </div>

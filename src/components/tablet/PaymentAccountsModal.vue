@@ -8,7 +8,7 @@
           <font-awesome-icon icon="fa-solid fa-xmark" />
         </button>
       </div>
-      <p class="px-5 pb-3 text-[13px] text-[#6E695F]">結算時要轉帳給誰，就會看到他的帳號，可以一鍵複製。已用 Google 帳號綁定的旅伴，由本人在「設定 → 帳號與同步」填寫；沒綁定的才在這裡代填。銀行欄填 3 位數代碼（例如「822 中國信託」），就能產生行動銀行掃了自動帶入的轉帳 QR。</p>
+      <p class="px-5 pb-3 text-[13px] text-[#6E695F]">結算時要轉帳給誰，就會看到他的帳號，可以一鍵複製。已用 Google 帳號綁定的旅伴，由本人在「設定 → 帳號與同步」填寫；沒綁定的才在這裡代填。銀行從清單選（可打中文或代碼篩選），就能產生行動銀行掃了自動帶入的轉帳 QR。</p>
       <div class="flex-1 overflow-y-auto px-5 pb-4 flex flex-col gap-3">
         <div v-for="name in travelers" :key="name" class="rounded-2xl border border-[#EEE8D8] bg-white p-3.5 flex flex-col gap-2">
           <div class="flex items-center gap-2">
@@ -31,8 +31,8 @@
                 <span class="flex-1 text-xs text-[#9A9488]">第 {{ k + 1 }} 組</span>
                 <button type="button" class="text-xs text-[#9A9488] hover:text-[#C2363B]" @click="draft[name].splice(k, 1)">移除</button>
               </div>
-              <div class="grid grid-cols-[110px_1fr] gap-2">
-                <input v-model="acc.bank" class="min-w-0 h-10 px-3 rounded-xl border border-[#E5DFCE] text-sm" placeholder="銀行代碼 822" :data-test="`acc-bank-${name}-${k}`" />
+              <div class="flex flex-col gap-2">
+                <BankPicker v-model="acc.bank" :data-test="`acc-bank-${name}-${k}`" />
                 <input v-model="acc.account" class="min-w-0 h-10 px-3 rounded-xl border border-[#E5DFCE] text-sm tabular-nums" placeholder="帳號" inputmode="numeric" :data-test="`acc-number-${name}-${k}`" />
               </div>
               <input v-model="acc.payLink" class="min-w-0 h-10 px-3 rounded-xl border border-[#E5DFCE] text-sm" placeholder="付款連結（https 開頭，可不填）" />
@@ -59,6 +59,7 @@ import type { PaymentAccount } from '../../stores/types'
 import { useDynamicZIndex } from '../../composables/useZIndex'
 import { useTravelerLinks } from '../../composables/useTravelerLinks'
 import { MAX_ACCOUNTS, toAccountList } from '../../utils/payment'
+import BankPicker from '../BankPicker.vue'
 
 const props = defineProps<{ isOpen: boolean; travelers: string[] }>()
 const emit = defineEmits<{ (e: 'close'): void }>()

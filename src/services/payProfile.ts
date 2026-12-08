@@ -43,7 +43,8 @@ export async function saveMyPayments(list: PaymentAccount[]) {
     const clean = toAccountList(list)
     const { db } = await getFirebase()
     const { doc, setDoc, serverTimestamp } = await import('firebase/firestore')
-    await setDoc(doc(db, 'users', user.uid), { payments: clean, updatedAt: serverTimestamp() }, { merge: true })
+    // 整份覆寫（不用 merge）：舊版存過的欄位（例如單一帳號的 payment）一起清掉，規則才會通過
+    await setDoc(doc(db, 'users', user.uid), { payments: clean, updatedAt: serverTimestamp() })
     payProfile.accounts = clean
     localStorage.setItem(cacheKey(user.uid), JSON.stringify(clean))
 }
