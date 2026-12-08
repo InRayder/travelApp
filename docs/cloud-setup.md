@@ -41,7 +41,7 @@ Easy Trip 用 Firebase（Authentication＋Firestore）做 Google 登入與跨裝
 | `trips/{tripId}/passes/{id}` | 票券（圖片超過約 700 KB 不上傳） |
 | `invites/{code}` | 邀請連結：行程、權限（可編輯行程／可記帳）、期限、是否作廢 |
 
-- **只留在裝置上**：AI 金鑰與 AI 設定、Vlog 專案、會話紀錄。
+- **只留在裝置上**：AI 金鑰與 AI 設定、會話紀錄。
 - **離線**：Firestore 離線快取，沒網路也能看、能改，連上後自動上傳。
 - **衝突**：以文件為單位。兩人同時改「不同天」或「不同筆帳」不會互相蓋掉；同時改同一份文件時以後送出的為準。
 

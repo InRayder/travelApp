@@ -3,7 +3,6 @@
   <nav
     aria-label="主選單"
     class="fixed left-3 right-3 bottom-[max(10px,env(safe-area-inset-bottom))] z-50 flex gap-1 p-1.5 rounded-[22px] bg-[#2E2C29]/95 backdrop-blur shadow-[0_10px_30px_rgba(0,0,0,0.25)] transition-transform duration-300 ease-out"
-    :class="isHidden ? 'translate-y-[200%]' : 'translate-y-0'"
     :style="layer(1)"
   >
     <RouterLink v-for="item in items" :key="item.to" :to="item.to" custom v-slot="{ navigate, isExactActive }">
@@ -73,34 +72,6 @@
           </button>
         </RouterLink>
 
-        <!-- Vlog 腳本 -->
-        <RouterLink to="/vlog-script" custom v-slot="{ navigate, isActive }">
-          <button 
-            @click="navigateAndClose(navigate)" 
-            class="flex flex-col items-center gap-2 p-3 rounded-2xl transition-all"
-            :class="isActive ? 'bg-rose-50 text-rose-500' : 'text-gray-600 hover:bg-gray-50'"
-          >
-            <div class="w-12 h-12 rounded-xl flex items-center justify-center" :class="isActive ? 'bg-rose-100' : 'bg-gray-100'">
-              <font-awesome-icon icon="fa-solid fa-clapperboard" class="text-xl" />
-            </div>
-            <span class="text-xs font-medium">Vlog</span>
-          </button>
-        </RouterLink>
-
-        <!-- AI 相機 -->
-        <RouterLink to="/ai-camera" custom v-slot="{ navigate, isActive }">
-          <button 
-            @click="navigateAndClose(navigate)" 
-            class="flex flex-col items-center gap-2 p-3 rounded-2xl transition-all"
-            :class="isActive ? 'bg-purple-50 text-purple-500' : 'text-gray-600 hover:bg-gray-50'"
-          >
-            <div class="w-12 h-12 rounded-xl flex items-center justify-center" :class="isActive ? 'bg-purple-100' : 'bg-gray-100'">
-              <font-awesome-icon icon="fa-solid fa-camera-retro" class="text-xl" />
-            </div>
-            <span class="text-xs font-medium">AI 相機</span>
-          </button>
-        </RouterLink>
-
         <!-- 旅遊小冊 -->
         <RouterLink to="/booklet" custom v-slot="{ navigate, isActive }">
           <button 
@@ -157,14 +128,9 @@ const items = [
   { to: '/accounting', label: '記帳', icon: 'fa-solid fa-calculator' }
 ]
 
-// 判斷是否隱藏導覽列（AI 相機頁面時隱藏）
-const isHidden = computed(() => {
-  return route.path === '/ai-camera'
-})
-
 // 判斷是否有「更多」選單內的頁面處於活動狀態
 const isMoreActive = computed(() => {
-  return ['/checklist', '/conversation', '/vlog-script', '/ai-camera', '/booklet'].includes(route.path)
+  return ['/checklist', '/conversation', '/booklet'].includes(route.path)
 })
 
 const toggleMoreMenu = () => {

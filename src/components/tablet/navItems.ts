@@ -7,7 +7,5 @@ export const PRIMARY_NAV = [
 ]
 export const SECONDARY_NAV = [
   { to: '/conversation', label: '會話', icon: 'fa-solid fa-comments' },
-  { to: '/vlog-script', label: 'Vlog', icon: 'fa-solid fa-video' },
-  { to: '/ai-camera', label: 'AI 相機', icon: 'fa-solid fa-camera' },
   { to: '/booklet', label: '旅遊小冊', icon: 'fa-solid fa-book' }
 ]

@@ -57,8 +57,6 @@
       <a class="sidebar-link" href="#accounting">💰 記帳分帳</a>
       <a class="sidebar-link" href="#conversation">💬 日語對話</a>
       <a class="sidebar-link" href="#checklist">✅ 準備清單</a>
-      <a class="sidebar-link" href="#vlog-script">🎬 Vlog 腳本</a>
-      <a class="sidebar-link" href="#ai-camera">📸 AI 相機</a>
       <p class="px-3 text-xs font-bold text-slate-400 uppercase tracking-wider mt-4 mb-1">附錄</p>
       <a class="sidebar-link" href="#data-model">資料模型</a>
       <a class="sidebar-link" href="#links">相關文件連結</a>
@@ -75,7 +73,7 @@
         <h1 class="text-3xl md:text-5xl font-black glow">Easy Trip 旅遊規劃 PWA</h1>
         <p class="mt-4 text-teal-50/95 text-base md:text-lg leading-relaxed">
           以 <b>Vue 3 + TypeScript + Vite</b> 打造的無後端旅遊規劃應用，全部狀態存於瀏覽器 <code class="bg-white/20 px-1.5 py-0.5 rounded">localStorage</code>。
-          整合地圖、AI 生成、記帳分帳、姿勢辨識相機等 7 大功能模組，是一份給開發人員快速上手的視覺化架構導覽。
+          整合地圖、AI 生成、記帳分帳、會話與旅遊小冊等功能模組，是一份給開發人員快速上手的視覺化架構導覽。
         </p>
         <div class="mt-6 flex flex-wrap gap-2">
           <span class="badge bg-white/15 text-white border-white/30">Vue 3.5</span>
@@ -84,7 +82,7 @@
           <span class="badge bg-white/15 text-white border-white/30">Google Gemini API</span>
           <span class="badge bg-white/15 text-white border-white/30">Leaflet</span>
           <span class="badge bg-white/15 text-white border-white/30">Chart.js</span>
-          <span class="badge bg-white/15 text-white border-white/30">MediaPipe Pose</span>
+          
           <span class="badge bg-white/15 text-white border-white/30">Tailwind CSS 4</span>
         </div>
       </div>
@@ -103,7 +101,7 @@
         <div class="card p-5">
           <p class="text-3xl mb-2">🤖</p>
           <h3 class="font-bold text-slate-900 mb-1">AI 深度整合</h3>
-          <p class="text-sm text-slate-600">使用 Google Gemini（模型與設定統一由 <code>src/services/aiModels.ts</code> 管理，可於設定中切換），生成攻略、行程、對話與 Vlog 腳本，API Key 由使用者於設定中輸入，不使用環境變數。</p>
+          <p class="text-sm text-slate-600">使用 Google Gemini（模型與設定統一由 <code>src/services/aiModels.ts</code> 管理，可於設定中切換），生成攻略、行程與對話，API Key 由使用者於設定中輸入，不使用環境變數。</p>
         </div>
         <div class="card p-5">
           <p class="text-3xl mb-2">📱</p>
@@ -116,7 +114,7 @@
     <!-- ARCHITECTURE -->
     <section id="architecture" class="feature-anchor space-y-4">
       <h2 class="section-title">🏗️ 系統架構圖</h2>
-      <p class="text-slate-600 text-sm">7 個路由畫面共用兩個 Pinia Store，並透過 <code>aiService.ts</code> 統一與 Google Gemini 溝通；AI 相機模組則直接串接裝置硬體感測器。</p>
+      <p class="text-slate-600 text-sm">路由畫面共用兩個 Pinia Store，並透過 <code>aiService.ts</code> 統一與 Google Gemini 溝通。</p>
       <div class="mermaid">
 graph TD
   U["👤 使用者瀏覽器 / PWA"] --> R["Vue Router<br/>src/router/index.ts"]
@@ -125,14 +123,11 @@ graph TD
   R --> V3["AccountingView /accounting"]
   R --> V4["ConversationView /conversation"]
   R --> V5["ChecklistView /checklist"]
-  R --> V6["VlogScriptView /vlog-script"]
-  R --> V7["AiCameraView /ai-camera"]
 
   V1 --> ST["🗃️ useTripStore<br/>src/stores/trip.ts"]
   V2 --> ST
   V3 --> ST
   V5 --> ST
-  V6 --> ST
   V4 --> ST2["🗃️ useConversationStore<br/>src/stores/conversations.ts"]
 
   ST -- "persistedstate" --> LS[("💾 localStorage<br/>easy_trip_data_v7")]
@@ -140,17 +135,14 @@ graph TD
   ST --> AI["🤖 aiService.ts"]
   ST2 --> AI
   V2 --> AI
-  V6 --> AI
   AI --> GEMINI[("☁️ Google Gemini API")]
-
-  V7 --> HW["📷 getUserMedia +<br/>MediaPipe Pose +<br/>DeviceOrientationEvent"]
 
   classDef store fill:#ccfbf1,stroke:#0d9488,color:#0f766e,font-weight:bold;
   classDef view fill:#eff6ff,stroke:#3b82f6,color:#1e3a8a;
   classDef ext fill:#fef9c3,stroke:#ca8a04,color:#713f12;
   class ST,ST2 store;
-  class V1,V2,V3,V4,V5,V6,V7 view;
-  class GEMINI,LS,HW ext;
+  class V1,V2,V3,V4,V5 view;
+  class GEMINI,LS ext;
       </div>
     </section>
 
@@ -175,14 +167,8 @@ graph TD
   ├─ 💬 <a href="#conversation" class="text-teal-700 hover:underline">日語對話</a> /conversation
   │    ├─ 情境短句庫 + AI 生成／翻譯
   │    └─ Web Speech API 語音朗讀
-  ├─ ✅ <a href="#checklist" class="text-teal-700 hover:underline">準備清單</a> /checklist
-  │    └─ 分類待辦 + 視覺化進度條
-  ├─ 🎬 <a href="#vlog-script" class="text-teal-700 hover:underline">Vlog 拍攝腳本</a> /vlog-script
-  │    └─ AI 分鏡腳本生成 + 連結相機練習
-  └─ 📸 <a href="#ai-camera" class="text-teal-700 hover:underline">AI 智慧相機</a> /ai-camera
-       ├─ 人像模式（MediaPipe Pose 舉手拍照）
-       ├─ 風景模式（陀螺儀水平儀）
-       └─ 運鏡練習模式（幽靈框引導）
+  └─ ✅ <a href="#checklist" class="text-teal-700 hover:underline">準備清單</a> /checklist
+       └─ 分類待辦 + 視覺化進度條
         </li>
         </ul>
       </div>
@@ -194,16 +180,15 @@ graph TD
       <div class="grid sm:grid-cols-2 md:grid-cols-3 gap-4">
         <div class="card p-4"><p class="font-bold text-slate-900 mb-1">核心框架</p><p class="text-sm text-slate-600">Vue 3.5（Composition API）、TypeScript、Vite 7</p></div>
         <div class="card p-4"><p class="font-bold text-slate-900 mb-1">狀態管理</p><p class="text-sm text-slate-600">Pinia 3 + pinia-plugin-persistedstate</p></div>
-        <div class="card p-4"><p class="font-bold text-slate-900 mb-1">路由</p><p class="text-sm text-slate-600">Vue Router 4，7 個頁面，4 個 lazy-loaded</p></div>
+        <div class="card p-4"><p class="font-bold text-slate-900 mb-1">路由</p><p class="text-sm text-slate-600">Vue Router 4，6 個頁面，3 個 lazy-loaded</p></div>
         <div class="card p-4"><p class="font-bold text-slate-900 mb-1">樣式</p><p class="text-sm text-slate-600">Tailwind CSS 4 + Sass</p></div>
         <div class="card p-4"><p class="font-bold text-slate-900 mb-1">地圖</p><p class="text-sm text-slate-600">Leaflet（動線繪製、Marker、自動 fitBounds）</p></div>
         <div class="card p-4"><p class="font-bold text-slate-900 mb-1">圖表</p><p class="text-sm text-slate-600">Chart.js + vue-chartjs（甜甜圈圖）</p></div>
         <div class="card p-4"><p class="font-bold text-slate-900 mb-1">拖曳排序</p><p class="text-sm text-slate-600">SortableJS</p></div>
         <div class="card p-4"><p class="font-bold text-slate-900 mb-1">AI</p><p class="text-sm text-slate-600">@google/genai（Gemini，模型清單集中於 aiModels.ts，googleSearch 工具可於設定中開關）</p></div>
-        <div class="card p-4"><p class="font-bold text-slate-900 mb-1">電腦視覺</p><p class="text-sm text-slate-600">@mediapipe/tasks-vision（PoseLandmarker，GPU delegate）</p></div>
         <div class="card p-4"><p class="font-bold text-slate-900 mb-1">PWA</p><p class="text-sm text-slate-600">vite-plugin-pwa（安裝提示、Web Share Target）</p></div>
         <div class="card p-4"><p class="font-bold text-slate-900 mb-1">圖示</p><p class="text-sm text-slate-600">FontAwesome（vue-fontawesome）</p></div>
-        <div class="card p-4"><p class="font-bold text-slate-900 mb-1">裝置感測</p><p class="text-sm text-slate-600">getUserMedia、DeviceOrientationEvent、Web Speech API</p></div>
+        <div class="card p-4"><p class="font-bold text-slate-900 mb-1">裝置感測</p><p class="text-sm text-slate-600">Web Speech API、Geolocation</p></div>
       </div>
     </section>
 
@@ -431,86 +416,6 @@ graph TD
           </div>
           <p class="text-xs text-slate-500">實作重點：<code>&lt;transition-group name="list"&gt;</code> 做淡化位移效果；<code>watch</code> 深層監聽避免刪除中的分類造成白畫面。</p>
         </div>
-      </div>
-    </section>
-
-    <!-- ============ VLOG SCRIPT ============ -->
-    <section id="vlog-script" class="feature-anchor space-y-5">
-      <div class="flex items-center justify-between flex-wrap gap-3">
-        <h2 class="section-title">🎬 Vlog 拍攝腳本</h2>
-        <span class="badge badge-brand">路徑 /vlog-script</span>
-      </div>
-      <div class="grid md:grid-cols-2 gap-6 items-start">
-        <img src="screenshots/vlog-script.png" alt="Vlog 拍攝腳本" class="rounded-2xl border border-slate-200 shadow-sm w-full object-cover max-h-96" />
-        <div class="card p-5 space-y-3">
-          <p class="text-sm text-slate-700">依據使用者行程，由 AI 打造專業分鏡腳本，並連結相機練習運鏡。</p>
-          <ul class="text-sm text-slate-600 list-disc list-inside space-y-1">
-            <li><b>天數篩選</b>：單日或全部行程</li>
-            <li><b>AI 分鏡</b>：場景、主體動作、運鏡手法（Pan / Tilt / Static / Tracking）、秒數</li>
-            <li><b>連結實機訓練</b>：點擊「練習此運鏡」跳轉 AiCameraView 對應模式</li>
-          </ul>
-          <div class="pt-1 flex flex-wrap gap-1.5">
-            <span class="badge">VlogScriptView.vue</span>
-            <span class="badge">cameraToMoveMap</span>
-          </div>
-        </div>
-      </div>
-      <div class="mermaid">
-graph TD
-  A["store.days.events"] --> B["降維簡化 simplifiedItinerary<br/>(時間/標題/地點/分類)"]
-  B --> C["Gemini：Professional Travel Vlog Director Prompt"]
-  C --> D["輸出 JSON 陣列（禁止 Markdown）"]
-  D --> E["Regex /\\[[\\s\\S]*\\]/ 強制擷取合法 JSON"]
-  E --> F["渲染分鏡卡片"]
-  F --> G{"運鏡手法受支援?<br/>cameraToMoveMap"}
-  G -- 是 --> H["顯示「練習此運鏡」按鈕"]
-  H --> I["router push /ai-camera?mode=vlog&move=pan-right"]
-  G -- 否 --> F
-      </div>
-    </section>
-
-    <!-- ============ AI CAMERA ============ -->
-    <section id="ai-camera" class="feature-anchor space-y-5">
-      <div class="flex items-center justify-between flex-wrap gap-3">
-        <h2 class="section-title">📸 AI 智慧相機</h2>
-        <span class="badge badge-brand">路徑 /ai-camera</span>
-      </div>
-      <div class="grid md:grid-cols-2 gap-6 items-start">
-        <img src="screenshots/ai-camera.png" alt="AI 相機" class="rounded-2xl border border-slate-200 shadow-sm w-full object-cover max-h-96 order-1 md:order-2" />
-        <div class="card p-5 space-y-3 order-2 md:order-1">
-          <p class="text-sm text-slate-700">利用裝置硬體與 Web AI 模型解決「沒人拍照」「風景歪斜」「運鏡手震」三大痛點。</p>
-          <ul class="text-sm text-slate-600 list-disc list-inside space-y-1">
-            <li><b>人像模式</b>：MediaPipe Pose 偵測雙手舉高頭部 → 3 秒倒數自動拍照</li>
-            <li><b>風景模式</b>：<code>DeviceOrientationEvent</code> Gamma 角度 &lt; 1° 判定水平完美</li>
-            <li><b>運鏡練習模式</b>：幽靈框引導 + 速度過快紅色警告</li>
-          </ul>
-          <div class="pt-1 flex flex-wrap gap-1.5">
-            <span class="badge">AiCameraView.vue</span>
-            <span class="badge">@mediapipe/tasks-vision</span>
-            <span class="badge">getUserMedia</span>
-          </div>
-        </div>
-      </div>
-      <p class="text-sm font-semibold text-slate-800">三大模式決策流程</p>
-      <div class="mermaid">
-graph TD
-  A["開啟相機 getUserMedia"] --> B{"選擇模式"}
-  B -->|"人像 Portrait"| C["PoseLandmarker 每幀推論<br/>取得 nose/leftWrist/rightWrist"]
-  C --> D{"leftWrist.y < nose.y<br/>&& rightWrist.y < nose.y ?"}
-  D -- 是 --> E["3 秒倒數 → canvas 截圖 PNG"]
-  D -- 否 --> C
-  B -->|"風景 Landscape"| F["監聽 Gamma 角度"]
-  F --> G{"Gamma < 1° ?"}
-  G -- 是 --> H["水平儀變綠加粗"]
-  G -- 否 --> F
-  B -->|"運鏡練習 Vlog"| I["顯示幽靈框 Ghost Box"]
-  I --> J["比對 Alpha/Beta 累積轉動量"]
-  J --> K{"轉動速度是否過快?"}
-  K -- 是 --> L["顯示紅色警告：太快了"]
-  K -- 否 --> M["進度條推進 #vlogProgress"]
-      </div>
-      <div class="card p-4 text-xs text-slate-500 bg-amber-50 border-amber-200">
-        ⚠️ <b>資源釋放注意</b>：切換模式與 <code>onUnmounted</code> 必須執行 <code>cancelAnimationFrame</code>、<code>track.stop()</code>，避免記憶體洩漏與鏡頭常亮發熱。
       </div>
     </section>
 
