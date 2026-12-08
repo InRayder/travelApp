@@ -21,7 +21,8 @@
 </template>
 
 <script setup lang="ts">
-import { ref, onUnmounted } from 'vue'
+import { ref, onMounted, onUnmounted } from 'vue'
+import { useRoute, useRouter } from 'vue-router'
 import { useTripStore } from '../stores/trip.ts'
 import ExpenseModal from '../components/ExpenseModal.vue'
 import ConfirmModal from '../components/ConfirmModal.vue'
@@ -56,6 +57,16 @@ const openAddExpense = () => {
 /** 面板收起的動畫時間（style.css 的 slide-left 是 0.3 秒） */
 const SWITCH_DELAY = 300
 let switchTimer: ReturnType<typeof setTimeout> | undefined
+
+// Android 捷徑「記一筆」：/accounting?add=1
+const route = useRoute()
+const router = useRouter()
+onMounted(() => {
+  if (route.query.add === '1') {
+    openAddExpense()
+    router.replace({ path: route.path })
+  }
+})
 
 const openEditExpense = (exp: Expense, idx: number) => {
   clearTimeout(switchTimer)
