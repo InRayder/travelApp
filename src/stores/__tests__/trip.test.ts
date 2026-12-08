@@ -24,11 +24,11 @@ describe('loadData', () => {
     it('沒有存檔時載入範例行程並寫回 localStorage', () => {
         const store = useTripStore()
         store.loadData()
-        expect(store.title).toBe('日本九州自由行')
+        expect(store.title).toBe('九州冬季 5 天')
         expect(store.days.length).toBeGreaterThan(0)
         expect(store.days.every(d => d.events.every(e => e.id && e.currency === 'JPY'))).toBe(true)
-        expect(store.checklists.map(c => c.id)).toEqual(['pre-trip', 'checkout'])
-        expect(saved().title).toBe('日本九州自由行')
+        expect(store.checklists.map(c => c.id)).toEqual(['pre-trip', 'luggage', 'checkout'])
+        expect(saved().title).toBe('九州冬季 5 天')
     })
 
     it('舊版單一行程 key 會被讀入', () => {
@@ -42,7 +42,7 @@ describe('loadData', () => {
         localStorage.setItem(getTripStorageKey(LEGACY_TRIP_ID), '{bad json')
         const store = useTripStore()
         store.loadData()
-        expect(store.title).toBe('日本九州自由行')
+        expect(store.title).toBe('九州冬季 5 天')
     })
 
     it('舊格式資料會被遷移成目前的結構', () => {
@@ -428,6 +428,20 @@ describe('舊版範例行程（沒有標記）', () => {
         expect(list.isPristineExample(LEGACY_TRIP_ID)).toBe(true)
         store.title = '改名'
         store.saveData()
+        expect(list.isPristineExample(LEGACY_TRIP_ID)).toBe(false)
+    })
+})
+
+describe('改版前的舊範例（日本九州自由行）', () => {
+    it('裝置上沒動過的舊範例仍視為範例，改過就不算', async () => {
+        const legacyDays = (await import('../../data/__tests__/fixtures/legacyExampleDays.json')).default
+        const list = useTripListStore()
+        list.loadIndex()
+        const raw = { title: '日本九州自由行', startDate: '2025-09-10', days: legacyDays, expenses: [], travelers: ['我'] }
+        localStorage.setItem('easy_trip_data_v7', JSON.stringify(raw))
+        localStorage.removeItem('easy_trip_example_v1:' + LEGACY_TRIP_ID)
+        expect(list.isPristineExample(LEGACY_TRIP_ID)).toBe(true)
+        localStorage.setItem('easy_trip_data_v7', JSON.stringify({ ...raw, expenses: [{ id: 'x' }] }))
         expect(list.isPristineExample(LEGACY_TRIP_ID)).toBe(false)
     })
 })

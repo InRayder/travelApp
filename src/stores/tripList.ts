@@ -1,7 +1,7 @@
 import { defineStore } from 'pinia'
 import type { TripMeta } from './types'
 import { hashString } from './tripCore/cloudDocs'
-import { EXAMPLE_TRIP } from '../data/exampleTrip'
+import { EXAMPLE_TRIP, LEGACY_EXAMPLE_FINGERPRINTS } from '../data/exampleTrip'
 
 const eventFingerprint = (days: any[] | undefined) =>
     JSON.stringify((days || []).map(d => (d.events || []).map((e: any) => [e.title, e.time, e.cost])))
@@ -9,9 +9,13 @@ const eventFingerprint = (days: any[] | undefined) =>
 function looksLikeUntouchedExample(raw: string): boolean {
     try {
         const data = JSON.parse(raw)
-        return data.title === EXAMPLE_TRIP.title
+        const expenses = (data.expenses || []).length
+        if (data.title === EXAMPLE_TRIP.title
             && eventFingerprint(data.days) === eventFingerprint(EXAMPLE_TRIP.days)
-            && (data.expenses || []).length === (EXAMPLE_TRIP.expenses || []).length
+            && expenses === (EXAMPLE_TRIP.expenses || []).length) return true
+        // 舊版範例（改版前存在裝置上、沒動過的）也算範例
+        const hash = hashString(eventFingerprint(data.days))
+        return LEGACY_EXAMPLE_FINGERPRINTS.some(f => f.title === data.title && f.eventsHash === hash && f.expenses === expenses)
     } catch {
         return false
     }
