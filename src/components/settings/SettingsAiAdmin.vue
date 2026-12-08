@@ -40,38 +40,70 @@
     </div>
     <p v-if="newCode" class="text-[11px] text-purple-700">分享的訊息裡有連結，對方點開、用 Google 登入就會自動開通，不用輸入邀請碼。</p>
 
-    <div v-if="invites.length" class="space-y-1">
-      <p class="text-[11px] font-bold text-purple-700">邀請碼</p>
-      <div v-for="i in invites" :key="i.code" class="rounded-lg bg-white border border-purple-100 p-2 text-[11px] flex items-center gap-2" :class="{ 'opacity-50': i.revoked }">
+    <div v-if="activeInvites.length" class="space-y-1">
+      <p class="text-[11px] font-bold text-purple-700">可用的邀請碼</p>
+      <div v-for="i in activeInvites" :key="i.code" class="rounded-lg bg-white border border-purple-100 p-2 text-[11px] flex items-center gap-2">
         <div class="flex-1 min-w-0">
           <p class="font-mono font-bold text-purple-800">{{ i.code }} <span class="font-sans font-normal text-gray-500">{{ i.label }}</span></p>
           <p class="text-gray-500">
             已用 {{ i.uses }}{{ i.maxUses ? ` / ${i.maxUses}` : '' }} 人
-            · {{ i.revoked ? '已作廢' : i.expiresAt ? `到 ${fmtDate(i.expiresAt)}` : '不過期' }}
+            · {{ i.expiresAt ? `到 ${fmtDate(i.expiresAt)}` : '不過期' }}
             · 每天 {{ i.dailyLimit ?? perUserLimit }} 次
           </p>
         </div>
-        <button v-if="!i.revoked" type="button" class="text-purple-700 font-bold" :data-test="`ai-invite-share-${i.code}`" @click="share(i.code)">{{ shared === i.code ? sharedLabel : '分享' }}</button>
-        <button v-if="!i.revoked" type="button" class="text-red-600 font-bold" @click="revoke(i.code)">作廢</button>
+        <button type="button" class="text-purple-700 font-bold" :data-test="`ai-invite-share-${i.code}`" @click="share(i.code)">{{ shared === i.code ? sharedLabel : '分享' }}</button>
+        <button type="button" class="text-red-600 font-bold" @click="revoke(i.code)">作廢</button>
       </div>
+    </div>
+    <!-- 已作廢、已用完、已過期的邀請碼收在這裡 -->
+    <div v-if="inactiveInvites.length" class="space-y-1">
+      <button type="button" class="text-[11px] font-bold text-gray-500 flex items-center gap-1" :aria-expanded="showInactiveInvites" data-test="ai-invites-inactive-toggle" @click="showInactiveInvites = !showInactiveInvites">
+        <font-awesome-icon :icon="showInactiveInvites ? 'fa-solid fa-chevron-down' : 'fa-solid fa-chevron-right'" class="text-[9px]" />
+        已失效的邀請碼（{{ inactiveInvites.length }}）
+      </button>
+      <template v-if="showInactiveInvites">
+        <div v-for="i in inactiveInvites" :key="i.code" class="rounded-lg bg-white border border-gray-100 p-2 text-[11px] flex items-center gap-2 opacity-60">
+          <div class="flex-1 min-w-0">
+            <p class="font-mono font-bold text-gray-600">{{ i.code }} <span class="font-sans font-normal text-gray-500">{{ i.label }}</span></p>
+            <p class="text-gray-500">{{ inviteState(i) }} · 已用 {{ i.uses }}{{ i.maxUses ? ` / ${i.maxUses}` : '' }} 人</p>
+          </div>
+          <button v-if="!i.revoked" type="button" class="text-red-600 font-bold" @click="revoke(i.code)">作廢</button>
+        </div>
+      </template>
     </div>
 
     <div v-if="users.length" class="space-y-1">
       <p class="text-[11px] font-bold text-purple-700">已開通的人 · 今天全站 {{ total }} / {{ totalLimit }} 次</p>
-      <div v-for="u in users" :key="u.uid" class="rounded-lg bg-white border border-purple-100 p-2 text-[11px] flex items-center gap-2" :class="{ 'opacity-50': u.revoked }">
+      <div v-for="u in activeUsers" :key="u.uid" class="rounded-lg bg-white border border-purple-100 p-2 text-[11px] flex items-center gap-2">
         <div class="flex-1 min-w-0">
           <p class="font-bold text-gray-700 truncate">{{ u.name || u.email || u.uid }}</p>
           <p class="text-gray-500 truncate">{{ u.email }} · 今天 {{ u.usedToday }} / {{ u.dailyLimit ?? perUserLimit }} 次 · {{ u.code }}</p>
         </div>
         <button type="button" class="text-purple-700 font-bold" @click="editLimit(u)">上限</button>
-        <button type="button" class="font-bold" :class="u.revoked ? 'text-green-700' : 'text-red-600'" @click="toggleUser(u)">{{ u.revoked ? '恢復' : '停用' }}</button>
+        <button type="button" class="font-bold text-red-600" @click="toggleUser(u)">停用</button>
       </div>
+      <!-- 已停用的人收在這裡 -->
+      <template v-if="revokedUsers.length">
+        <button type="button" class="text-[11px] font-bold text-gray-500 flex items-center gap-1" :aria-expanded="showRevokedUsers" data-test="ai-users-revoked-toggle" @click="showRevokedUsers = !showRevokedUsers">
+          <font-awesome-icon :icon="showRevokedUsers ? 'fa-solid fa-chevron-down' : 'fa-solid fa-chevron-right'" class="text-[9px]" />
+          已停用（{{ revokedUsers.length }}）
+        </button>
+        <template v-if="showRevokedUsers">
+          <div v-for="u in revokedUsers" :key="u.uid" class="rounded-lg bg-white border border-gray-100 p-2 text-[11px] flex items-center gap-2 opacity-60">
+            <div class="flex-1 min-w-0">
+              <p class="font-bold text-gray-700 truncate">{{ u.name || u.email || u.uid }}</p>
+              <p class="text-gray-500 truncate">{{ u.email }} · {{ u.code }}</p>
+            </div>
+            <button type="button" class="font-bold text-green-700" @click="toggleUser(u)">恢復</button>
+          </div>
+        </template>
+      </template>
     </div>
   </div>
 </template>
 
 <script setup lang="ts">
-import { onMounted, reactive, ref } from 'vue'
+import { computed, onMounted, reactive, ref } from 'vue'
 import { aiAdmin, type AiInvite, type AiUser } from '../../services/aiProxy'
 import { buildAiInviteLink, buildAiInviteMessage, shareText } from '../../services/aiInviteLink'
 
@@ -154,6 +186,20 @@ async function toggleUser(u: AiUser) {
     error.value = message(e)
   }
 }
+
+/** 邀請碼是否已失效：作廢、人數用完、過期 */
+function inviteState(i: AiInvite): string {
+  if (i.revoked) return '已作廢'
+  if (i.maxUses && i.uses >= i.maxUses) return '已用完'
+  if (i.expiresAt && new Date(i.expiresAt).getTime() < Date.now()) return `已過期（${fmtDate(i.expiresAt)}）`
+  return ''
+}
+const activeInvites = computed(() => invites.value.filter(i => !inviteState(i)))
+const inactiveInvites = computed(() => invites.value.filter(i => inviteState(i)))
+const activeUsers = computed(() => users.value.filter(u => !u.revoked))
+const revokedUsers = computed(() => users.value.filter(u => u.revoked))
+const showInactiveInvites = ref(false)
+const showRevokedUsers = ref(false)
 
 const shared = ref('')
 const sharedLabel = ref('')
