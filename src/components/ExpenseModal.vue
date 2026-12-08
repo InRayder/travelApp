@@ -8,10 +8,10 @@
         <div class="flex justify-between items-center mb-6 shrink-0">
           <h3 class="font-bold text-lg flex items-center gap-2">
             <span class="w-8 h-8 rounded-full bg-jp-accent-green text-white flex items-center justify-center"><font-awesome-icon icon="fa-solid fa-yen-sign" /></span>
-            {{ initialData ? '編輯支出' : '新增支出' }}
+            {{ initialData?.id ? '編輯支出' : '新增支出' }}
           </h3>
           <div class="flex gap-2">
-            <button v-if="initialData" @click="emit('delete')" class="text-gray-400 hover:text-red-500"><font-awesome-icon icon="fa-solid fa-trash" /></button>
+            <button v-if="initialData?.id" @click="emit('delete')" class="text-gray-400 hover:text-red-500"><font-awesome-icon icon="fa-solid fa-trash" /></button>
             <button @click="emit('close')" class="text-gray-400 hover:text-gray-600"><font-awesome-icon icon="fa-solid fa-times" /></button>
           </div>
         </div>
@@ -101,7 +101,7 @@
       <div class="relative z-50 w-[min(600px,100%)] h-full bg-[#FDFCF6] text-[#33312D] rounded-l-[28px] shadow-2xl pointer-events-auto flex flex-col" data-test="expense-panel">
         <header class="shrink-0 flex items-center gap-2 px-8 pt-[max(24px,env(safe-area-inset-top))] pb-4">
           <span class="w-11 h-11 rounded-2xl bg-jp-accent-green text-white flex items-center justify-center shrink-0"><font-awesome-icon icon="fa-solid fa-yen-sign" /></span>
-          <h3 class="flex-1 min-w-0 text-[24px] font-black truncate">{{ initialData ? '編輯支出' : '新增支出' }}</h3>
+          <h3 class="flex-1 min-w-0 text-[24px] font-black truncate">{{ initialData?.id ? '編輯支出' : '新增支出' }}</h3>
           <button v-if="initialData" type="button" class="h-10 px-3.5 rounded-xl border border-[#E5DFCE] bg-white text-sm text-[#55504A] flex items-center gap-1.5 hover:border-red-300 hover:text-red-600" @click="emit('delete')">
             <font-awesome-icon icon="fa-solid fa-trash" />刪除
           </button>

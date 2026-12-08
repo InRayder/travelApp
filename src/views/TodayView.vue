@@ -23,7 +23,7 @@
           <div class="text-[40px] leading-tight font-black tabular-nums">D-{{ phase.daysUntil }}</div>
           <div class="text-[13px] text-[#D7D2C6]">{{ startLabel }} 出發・共 {{ store.days.length }} 天</div>
           <RouterLink v-if="todoCount > 0" to="/checklist" class="mt-3 inline-flex items-center gap-1.5 text-[13px] text-[#F3D06B]">
-            <font-awesome-icon icon="fa-solid fa-list-check" />還有 {{ todoCount }} 件行前準備沒勾<font-awesome-icon icon="fa-solid fa-chevron-right" class="text-[10px]" />
+            <font-awesome-icon icon="fa-solid fa-list-check" />清單還有 {{ todoCount }} 件行前準備沒勾<font-awesome-icon icon="fa-solid fa-chevron-right" class="text-[10px]" />
           </RouterLink>
         </template>
         <template v-else-if="phase.phase === 'after'">
@@ -51,6 +51,28 @@
             >Day {{ i }}</button>
           </div>
         </div>
+      </section>
+
+      <!-- 出發倒數：這個時間點該做的事（勾了會寫進清單的「行前準備」） -->
+      <section v-if="!activeDay && countdownTasks.length" class="rounded-[18px] bg-white border border-[#EDE6D3] px-4 py-3" data-test="today-countdown-tasks">
+        <div class="flex items-center text-xs text-[#6E695F] mb-1">
+          <span class="flex-1">出發前該做的事</span>
+          <span class="tabular-nums">{{ countdownDone }} / {{ countdownTasks.length }}</span>
+        </div>
+        <ul>
+          <li v-for="t in countdownTasks" :key="t.id" class="flex items-center gap-3 py-2 border-b border-[#F4F0E4] last:border-0">
+            <button type="button" role="checkbox" :aria-checked="isTaskDone(t.text)" :disabled="!store.canEditTrip"
+              class="w-6 h-6 rounded-md border-2 flex items-center justify-center shrink-0"
+              :class="isTaskDone(t.text) ? 'bg-[#2E2C29] border-[#2E2C29] text-white' : 'border-[#D8D2C2]'"
+              :data-test="`countdown-task-${t.id}`"
+              @click="store.setPreTripTask(t.text, !isTaskDone(t.text))">
+              <font-awesome-icon v-if="isTaskDone(t.text)" icon="fa-solid fa-check" class="text-xs" />
+            </button>
+            <span class="flex-1 min-w-0 text-[15px]" :class="isTaskDone(t.text) ? 'line-through text-[#A39E92]' : ''">{{ t.text }}</span>
+            <span v-if="t.from <= 1 && !isTaskDone(t.text)" class="text-[11px] font-bold text-red-500 shrink-0">今天</span>
+            <a v-if="t.link" :href="t.link.url" target="_blank" rel="noopener" class="text-xs font-bold text-[#C99A12] shrink-0">{{ t.link.label }}</a>
+          </li>
+        </ul>
       </section>
 
       <template v-if="activeDay">
@@ -109,6 +131,9 @@
                 <font-awesome-icon icon="fa-solid fa-suitcase-rolling" />整天行程
               </RouterLink>
             </div>
+            <button v-if="aiAvailable && isFoodStop" type="button" class="mt-2 w-full h-10 rounded-xl bg-white/10 text-sm font-bold flex items-center justify-center gap-2" data-test="today-snap-menu" @click="openAiSnap('menu')">
+              <font-awesome-icon icon="fa-solid fa-language" />看不懂菜單？拍下來翻譯
+            </button>
             <div v-if="photoTip" class="mt-3 text-[12px] text-[#D7D2C6]" data-test="today-photo-tip"><font-awesome-icon icon="fa-solid fa-camera" class="text-[11px]" /> 拍照：{{ photoTip }}</div>
           </template>
           <template v-else-if="nowNext.current">
@@ -163,6 +188,9 @@
             </div>
             <div v-if="planned && spend.total > planned" class="mt-1 text-[11px] text-rose-500">比預估多花 {{ money(spend.total - planned) }}</div>
           </RouterLink>
+          <button v-if="store.canEditExpenses && aiAvailable" type="button" class="h-10 w-10 rounded-xl bg-[#F4F0E4] flex items-center justify-center shrink-0" aria-label="拍收據記帳" data-test="today-snap-receipt" @click="openAiSnap('receipt')">
+            <font-awesome-icon icon="fa-solid fa-camera" />
+          </button>
           <button v-if="store.canEditExpenses" type="button" class="h-10 px-4 rounded-xl bg-[#2E2C29] text-white text-sm font-bold flex items-center gap-1.5 shrink-0" data-test="today-add-expense" @click="expenseOpen = true">
             <font-awesome-icon icon="fa-solid fa-plus" />記一筆
           </button>
@@ -241,8 +269,12 @@ import { getTransportIcon, getTransportTitle, legArrival } from '../utils/transp
 import { getDayLight, lightHint } from '../utils/sunTimes'
 import { fetchDayWeather, type DayWeather } from '../services/weather'
 import { expensesInCurrency } from '../utils/settlementUtil'
+import { openAiSnap } from '../composables/useAiSnap'
+import { tasksFor } from '../data/countdownTasks'
+import { useAiAvailable } from '../composables/useAiAvailable'
 
 const store = useTripStore()
+const aiAvailable = useAiAvailable()
 
 // 每 30 秒更新一次現在時間（倒數會跟著變）
 const now = ref(new Date())
@@ -325,6 +357,10 @@ const tripSpend = computed(() =>
 const highlights = computed(() => store.days
   .map((d, i) => d.highlight ? { day: i + 1, ...d.highlight } : null)
   .filter((h): h is { day: number; title: string; note?: string } => !!h))
+const countdownTasks = computed(() => phase.value.phase === 'before' ? tasksFor(phase.value.daysUntil, store.destination.id) : [])
+const preTripItems = computed(() => store.checklists.find(c => c.id === 'pre-trip')?.items || [])
+const isTaskDone = (text: string) => preTripItems.value.some(i => i.text === text && i.checked)
+const countdownDone = computed(() => countdownTasks.value.filter(t => isTaskDone(t.text)).length)
 const todoCount = computed(() => (store.checklists.find(c => c.id === 'pre-trip')?.items || []).filter(i => !i.checked).length)
 
 // 天氣：用今天第一個有座標的地點（沒有就用今晚住宿）
@@ -347,6 +383,9 @@ const photoTip = computed(() => {
   const [y, m, d] = isoDate.value.split('-').map(Number)
   return lightHint(e.time, getDayLight(new Date(y, m - 1, d), e.lat, e.lng)).text
 })
+
+// 下一站或現在是吃飯的地方：提供拍菜單翻譯
+const isFoodStop = computed(() => [nowNext.value.next, nowNext.value.current].some(e => e?.category === 'food'))
 
 // 交通段標題：有路線名稱就用路線名稱（例如「特急 由布院之森 1 號」），比車次號好懂
 const legTitle = (t: Transport) => (['public', 'express', 'ferry'].includes(t.type) && t.line) ? t.line : getTransportTitle(t)

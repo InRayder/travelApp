@@ -173,10 +173,11 @@ button {
     cursor: pointer;
 }
 
-/* Header 設定按鈕修正 */
+/* Header 按鈕修正：只需要高於 header 內的其他元素；
+   不能設太高，否則會蓋過「更多」選單、彈窗等遮罩 */
 header button {
     position: relative;
-    z-index: 100;
+    z-index: 1;
     touch-action: manipulation;
 }
 
