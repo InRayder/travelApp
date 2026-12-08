@@ -140,3 +140,22 @@ describe('calculateSettlement', () => {
         expect(result.transfers.length).toBeLessThanOrEqual(people.length - 1)
     })
 })
+
+describe('expensesInCurrency', () => {
+    const currencies = { JPY: { symbol: '¥', rate: 1, name: '日圓' }, TWD: { symbol: 'NT$', rate: 0.2, name: '台幣' } }
+    it('台幣記帳換算成日圓後再結算，自訂分攤也一起換算', async () => {
+        const { expensesInCurrency, calculateSettlement } = await import('./settlementUtil')
+        const expenses = [
+            { id: '1', title: '機票', amount: 10000, currency: 'TWD', category: 'flight', date: '', payer: 'A', split: [], splitMethod: 'average' as const, involved: ['A', 'B'] },
+            { id: '2', title: '拉麵', amount: 2000, currency: 'JPY', category: 'food', date: '', payer: 'B', split: [], splitMethod: 'custom' as const, customShares: { A: 1000, B: 1000 } },
+            { id: '3', title: '伴手禮', amount: 200, currency: 'TWD', category: 'shop', date: '', payer: 'B', split: [], splitMethod: 'custom' as const, customShares: { A: 200, B: 0 } },
+        ]
+        const inJpy = expensesInCurrency(expenses, 'JPY', currencies)
+        expect(inJpy[0].amount).toBe(50000)
+        expect(inJpy[1]).toBe(expenses[1])
+        expect(inJpy[2].customShares).toEqual({ A: 1000, B: 0 })
+        // A 付 50000、應付 25000+1000+1000 → B 要給 A 23000
+        expect(calculateSettlement(inJpy, ['A', 'B']).transfers).toEqual([{ from: 'B', to: 'A', amount: 23000 }])
+        expect(expenses[0].amount).toBe(10000)
+    })
+})

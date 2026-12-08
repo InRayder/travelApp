@@ -1,4 +1,23 @@
-import type { Expense } from '../stores/types'
+import type { Currency, Expense } from '../stores/types'
+import { convertAmount } from './eventForm'
+
+/**
+ * 把每筆記帳（含自訂分攤金額）換算成同一個幣別，結算前一定要先換算，
+ * 否則台幣和日圓的數字會直接相加。沒有標幣別的舊資料視為日圓。
+ */
+export function expensesInCurrency(expenses: Expense[], target: string, currencies: Record<string, Currency>): Expense[] {
+    return expenses.map(e => {
+        const from = e.currency || 'JPY'
+        if (from === target) return e
+        const conv = (n: number) => convertAmount(n, from, target, currencies)
+        return {
+            ...e,
+            currency: target,
+            amount: conv(e.amount),
+            ...(e.customShares ? { customShares: Object.fromEntries(Object.entries(e.customShares).map(([k, v]) => [k, conv(v)])) } : {}),
+        }
+    })
+}
 
 export interface SettlementTransfer {
     from: string

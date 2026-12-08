@@ -426,7 +426,7 @@ const getSystemInstruction = () => {
   }
   
   let instruction = `
-    You are a helpful travel assistant for a trip to Japan.
+    You are a helpful travel assistant for a trip to ${store.destination.placeEn}.
     Here is the user's current itinerary JSON data:
     ${JSON.stringify(tripData)}
     
@@ -435,7 +435,7 @@ const getSystemInstruction = () => {
     You can perform the following actions if the user asks:
     1. Add an event to the itinerary.
     2. Create a travel guide card.
-    3. Add a Japanese conversation phrase.
+    3. Add a ${store.destination.languageName} (${store.destination.language}) conversation phrase.
   `
 
   if (isAllPowerfulMode.value) {
@@ -482,8 +482,8 @@ const getSystemInstruction = () => {
       "categoryId": "dining" | "transport" | "shopping" | "hotel" | "general",
       "phrase": {
         "chinese": "Chinese",
-        "japanese": "Japanese",
-        "romaji": "Romaji"
+        "japanese": "The phrase in ${store.destination.languageName} (this key name is kept for compatibility)",
+        "romaji": "Pronunciation guide in Latin letters (optional)"
       }
     }
   `
@@ -641,7 +641,8 @@ const confirmAction = (msgIndex: number) => {
     // 使用封裝的 action 新增 Guide
     store.updateGuide(data.name, data.guide)
   } else if (data.action === 'add_conversation') {
-    conversationStore.addPhrase(data.categoryId, data.phrase)
+    // 一律存到「我的對話」，標上目的地語言
+    conversationStore.addCustomPhrase({ ...data.phrase, lang: store.destination.lang })
   } else if (data.action === 'modify_days') {
       applyModifyDays(msg)
   }

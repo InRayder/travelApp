@@ -135,7 +135,7 @@
 <script setup lang="ts">
 import { ref, computed, watch } from 'vue'
 import { useTripStore } from '../../stores/trip'
-import { AI_MODEL_OPTIONS, DEFAULT_AI_MODEL, loadCachedModelOptions, saveCachedModelOptions, type CachedModelOptions } from '../../services/aiModels'
+import { AI_MODEL_OPTIONS, DEFAULT_AI_MODEL, resolveAiModel, loadCachedModelOptions, saveCachedModelOptions, type CachedModelOptions } from '../../services/aiModels'
 import { listAvailableModels } from '../../services/geminiClient'
 import { aiAccess, redeemAiInvite, refreshAiAccess } from '../../services/aiProxy'
 import { useAuthStore } from '../../stores/auth'
@@ -189,7 +189,7 @@ watch(() => store.settings.aiSettings?.apiKey, (key) => {
   modelListError.value = ''
 })
 
-const selectedModel = computed(() => store.settings.aiSettings?.model || DEFAULT_AI_MODEL)
+const selectedModel = computed(() => resolveAiModel(store.settings.aiSettings?.model))
 
 const modelOptions = computed(() => {
   const options = cachedModels.value?.options || AI_MODEL_OPTIONS

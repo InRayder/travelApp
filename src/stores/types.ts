@@ -133,8 +133,20 @@ export interface Currency {
 // 設定相關類型 (Settings Types)
 // ============================================
 
+/** 旅遊目的地（見 data/destinations.ts）；沒設定的舊行程視為日本 */
+export interface Destination {
+    /** 預設清單的代號（jp、kr…），自訂為 'custom' */
+    id: string;
+    country: string;
+    city?: string;
+    /** 會話與語音的語言（BCP 47，例如 ja-JP） */
+    language: string;
+    languageName: string;
+}
+
 export interface Settings {
     currency: string;
+    destination?: Destination;
     timeFormat: '12h' | '24h';
     voiceURI?: string;
     /** 地圖底圖樣式（見 utils/mapTiles.ts），未設定時用預設樣式 */

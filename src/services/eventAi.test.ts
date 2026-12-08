@@ -30,7 +30,10 @@ describe('eventAi', () => {
         const data = await suggestEventTransport(settings, { fromLocation: 'A', fromTime: '09:00', toLocation: 'B', toTime: '10:00' })
         const call = vi.mocked(generateJson).mock.calls[vi.mocked(generateJson).mock.calls.length - 1][0]
         expect(call.schema).toBe(transportSchema)
-        expect(call.prompt).toContain('from "A" (09:00) to "B" (10:00)')
+        expect(call.prompt).toContain('from "A" (09:00) to "B" (10:00) in Japan')
+        await suggestEventTransport(settings, { fromLocation: 'A', fromTime: '09:00', toLocation: 'B', toTime: '10:00', place: 'Seoul, South Korea' })
+        const calls = vi.mocked(generateJson).mock.calls
+        expect(calls[calls.length - 1][0].prompt).toContain('in Seoul, South Korea')
         expect(data).toBe(result)
     })
 

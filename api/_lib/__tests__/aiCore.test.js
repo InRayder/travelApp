@@ -10,8 +10,8 @@ describe('readConfig', () => {
     it('預設每人 50 次、全站 500 次、只允許穩定版模型', () => {
         expect(config.perUserLimit).toBe(50)
         expect(config.totalLimit).toBe(500)
-        expect(config.models).toEqual(['gemini-2.5-flash', 'gemini-2.5-flash-lite'])
-        expect(config.defaultModel).toBe('gemini-2.5-flash')
+        expect(config.models).toEqual(['gemini-3.8-flash', 'gemini-3.5-flash-lite'])
+        expect(config.defaultModel).toBe('gemini-3.8-flash')
         expect(config.adminEmails).toEqual(['me@example.com'])
         expect(config.allowSearch).toBe(true)
         expect(config.hasKey).toBe(true)
@@ -71,7 +71,7 @@ describe('sanitizeGenerateRequest', () => {
             contents: [{ role: 'user', parts: [{ text: 'hi' }] }],
             config: { systemInstruction: 'sys', tools: [{ googleSearch: {} }], maxOutputTokens: 999999, apiKey: 'leak', safetySettings: [] },
         }, config)
-        expect(r.model).toBe('gemini-2.5-flash')
+        expect(r.model).toBe('gemini-3.8-flash')
         expect(r.config).toEqual({ systemInstruction: 'sys', tools: [{ googleSearch: {} }], maxOutputTokens: LIMITS.maxOutputTokens })
     })
     it('關閉搜尋時拿掉搜尋工具', () => {

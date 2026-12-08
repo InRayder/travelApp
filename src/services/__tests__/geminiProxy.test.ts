@@ -13,11 +13,11 @@ describe('沒有自己的 API Key 時走 App 提供的 AI', () => {
     beforeEach(() => proxyGenerate.mockReset())
 
     it('把模型、內容、搜尋工具送給代理，不帶任何金鑰', async () => {
-        proxyGenerate.mockResolvedValue({ text: ' 你好 ', model: 'gemini-2.5-flash', used: 1, limit: 50 })
-        const text = await generateText({ config: { apiKey: '', model: 'gemini-2.5-flash', enableGoogleSearch: true }, prompt: 'hi', systemInstruction: 'sys' })
+        proxyGenerate.mockResolvedValue({ text: ' 你好 ', model: 'gemini-3.8-flash', used: 1, limit: 50 })
+        const text = await generateText({ config: { apiKey: '', model: 'gemini-3.8-flash', enableGoogleSearch: true }, prompt: 'hi', systemInstruction: 'sys' })
         expect(text).toBe('你好')
         const [payload] = proxyGenerate.mock.calls[0]
-        expect(payload).toEqual({ model: 'gemini-2.5-flash', contents: 'hi', config: { systemInstruction: 'sys', tools: [{ googleSearch: {} }] } })
+        expect(payload).toEqual({ model: 'gemini-3.8-flash', contents: 'hi', config: { systemInstruction: 'sys', tools: [{ googleSearch: {} }] } })
         expect(JSON.stringify(payload)).not.toContain('apiKey')
     })
 

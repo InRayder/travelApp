@@ -1,11 +1,15 @@
 import { defineStore } from 'pinia'
 import { ref, computed } from 'vue'
+import { LEGACY_PHRASE_LANG } from '../data/destinations'
 
 export interface ConversationPhrase {
     id: string
     chinese: string
+    /** 當地語言的句子（欄位名稱沿用舊版，日語以外的語言也放這裡） */
     japanese: string
     romaji?: string
+    /** 語言代碼主要部分（ja、ko…）；舊資料沒有，視為日語 */
+    lang?: string
     isFavorite?: boolean
 }
 
@@ -99,17 +103,42 @@ const DEFAULT_CATEGORIES: ConversationCategory[] = [
 export const useConversationStore = defineStore('conversations', () => {
     const customPhrases = ref<ConversationPhrase[]>([])
     const favoriteIds = ref<string[]>([])
+    /** 目前顯示的語言（跟著行程目的地，由畫面設定） */
+    const lang = ref(LEGACY_PHRASE_LANG)
+    /** 內建句子的其他語言翻譯：{ ko: { d1: '...' } }，用 AI 產生後存在裝置上 */
+    const translatedDefaults = ref<Record<string, Record<string, string>>>({})
+
+    const setLang = (value: string) => { lang.value = value || LEGACY_PHRASE_LANG }
+    const phraseLang = (p: ConversationPhrase) => p.lang || LEGACY_PHRASE_LANG
+
+    /** 內建情境：日語用原本的句子，其他語言用翻譯過的（還沒翻譯就是空的） */
+    const defaultCategoriesForLang = computed<ConversationCategory[]>(() => {
+        if (lang.value === LEGACY_PHRASE_LANG) return DEFAULT_CATEGORIES
+        const map = translatedDefaults.value[lang.value] || {}
+        return DEFAULT_CATEGORIES.map(cat => ({
+            ...cat,
+            phrases: cat.phrases.filter(p => map[p.id]).map(p => ({ ...p, japanese: map[p.id], romaji: undefined, lang: lang.value }))
+        }))
+    })
+    const hasDefaultsForLang = computed(() => lang.value === LEGACY_PHRASE_LANG || Object.keys(translatedDefaults.value[lang.value] || {}).length > 0)
+
+    /** 要翻譯的內建句子（給 AI 一次翻完） */
+    const defaultPhraseSources = () => DEFAULT_CATEGORIES.flatMap(cat => cat.phrases.map(p => ({ id: p.id, chinese: p.chinese })))
+    const setTranslatedDefaults = (targetLang: string, map: Record<string, string>) => {
+        translatedDefaults.value = { ...translatedDefaults.value, [targetLang]: map }
+    }
 
     // Computed categories to include Favorites and Custom
     const categories = computed(() => {
-        const allCategories = [...DEFAULT_CATEGORIES]
+        const allCategories = [...defaultCategoriesForLang.value]
+        const visibleCustom = customPhrases.value.filter(p => phraseLang(p) === lang.value)
 
         // 1. Add Custom Category
         const customCategory: ConversationCategory = {
             id: 'custom',
             name: '我的對話',
             icon: 'fa-pen-to-square',
-            phrases: customPhrases.value.map(p => ({
+            phrases: visibleCustom.map(p => ({
                 ...p,
                 isFavorite: favoriteIds.value.includes(p.id)
             }))
@@ -121,7 +150,7 @@ export const useConversationStore = defineStore('conversations', () => {
             const favoritePhrases: ConversationPhrase[] = []
 
             // Collect from default categories
-            DEFAULT_CATEGORIES.forEach(cat => {
+            defaultCategoriesForLang.value.forEach(cat => {
                 cat.phrases.forEach(p => {
                     if (favoriteIds.value.includes(p.id)) {
                         favoritePhrases.push({ ...p, isFavorite: true })
@@ -130,7 +159,7 @@ export const useConversationStore = defineStore('conversations', () => {
             })
 
             // Collect from custom phrases
-            customPhrases.value.forEach(p => {
+            visibleCustom.forEach(p => {
                 if (favoriteIds.value.includes(p.id)) {
                     // Avoid duplicates if already added (though IDs should be unique)
                     if (!favoritePhrases.find(fp => fp.id === p.id)) {
@@ -147,7 +176,7 @@ export const useConversationStore = defineStore('conversations', () => {
             }
 
             // Insert Favorites at the beginning
-            allCategories.unshift(favoritesCategory)
+            if (favoritePhrases.length > 0) allCategories.unshift(favoritesCategory)
         }
 
         // 3. Map isFavorite to all phrases in other categories
@@ -174,8 +203,9 @@ export const useConversationStore = defineStore('conversations', () => {
 
     const addCustomPhrase = (phrase: Omit<ConversationPhrase, 'id'>) => {
         customPhrases.value.push({
+            ...phrase,
             id: crypto.randomUUID(),
-            ...phrase
+            lang: phrase.lang || lang.value
         })
     }
 
@@ -210,6 +240,12 @@ export const useConversationStore = defineStore('conversations', () => {
 
     return {
         categories,
+        lang,
+        translatedDefaults,
+        hasDefaultsForLang,
+        setLang,
+        defaultPhraseSources,
+        setTranslatedDefaults,
         customPhrases,
         favoriteIds,
         toggleFavorite,

@@ -88,7 +88,7 @@ describe('EditEventModal', () => {
 
         expect(suggestEventTransport).toHaveBeenCalledWith(
             expect.objectContaining({ apiKey: 'k' }),
-            { fromLocation: '博多駅', fromTime: '09:30', toLocation: '福岡機場', toTime: '' }
+            { fromLocation: '博多駅', fromTime: '09:30', toLocation: '福岡機場', toTime: '', place: 'Japan' }
         )
         expect(wrapper.text()).toContain('最快')
         await wrapper.findAll('button').find(b => b.text().startsWith('儲存'))!.trigger('click')

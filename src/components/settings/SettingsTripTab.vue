@@ -10,6 +10,33 @@
         placeholder="輸入旅遊標題"
       >
 
+      <label class="block text-xs font-bold text-gray-500">目的地</label>
+      <div class="flex gap-2">
+        <select
+          v-model="destId"
+          @change="saveDestination"
+          class="flex-1 min-w-0 p-2 rounded-lg bg-gray-50 border border-gray-200 text-sm outline-none focus:border-jp-mustard"
+          data-test="destination-select"
+        >
+          <option v-for="p in DESTINATION_PRESETS" :key="p.id" :value="p.id">{{ p.country }}</option>
+          <option value="custom">其他國家…</option>
+        </select>
+        <input
+          v-model="destCity"
+          @change="saveDestination"
+          class="flex-1 min-w-0 p-2 rounded-lg bg-gray-50 border border-gray-200 text-sm outline-none focus:border-jp-mustard"
+          placeholder="城市（例如 福岡）"
+          data-test="destination-city"
+        >
+      </div>
+      <div v-if="destId === 'custom'" class="flex gap-2">
+        <input v-model="destCountry" @change="saveDestination" class="flex-1 min-w-0 p-2 rounded-lg bg-gray-50 border border-gray-200 text-sm outline-none focus:border-jp-mustard" placeholder="國家（例如 捷克）">
+        <select v-model="destLanguage" @change="saveDestination" class="flex-1 min-w-0 p-2 rounded-lg bg-gray-50 border border-gray-200 text-sm outline-none focus:border-jp-mustard">
+          <option v-for="l in languageOptions" :key="l.language" :value="l.language">{{ l.languageName }}（{{ l.language }}）</option>
+        </select>
+      </div>
+      <p class="text-[11px] text-gray-400 -mt-1">AI 建議、會話語言與發音、預設幣別會跟著目的地。</p>
+
       <label class="block text-xs font-bold text-gray-500">開始日期</label>
       <input 
         type="date" 
@@ -69,6 +96,7 @@ import { useTripListStore } from '../../stores/tripList'
 import { useAuthStore } from '../../stores/auth'
 import { useTravelerLinks } from '../../composables/useTravelerLinks'
 import { setMemberTraveler } from '../../services/members'
+import { DESTINATION_PRESETS } from '../../data/destinations'
 
 const store = useTripStore()
 const tripList = useTripListStore()
@@ -81,6 +109,24 @@ const isOwner = computed(() => tripList.activeTrip?.role === 'owner')
 const localTitle = ref(store.title)
 const localStartDate = ref(store.startDate)
 const localTravelers = ref<string[]>([...store.travelers])
+
+// 目的地
+const destId = ref(store.destination.id)
+const destCity = ref(store.destination.city)
+const destCountry = ref(store.destination.id === 'custom' ? store.destination.country : '')
+const destLanguage = ref(store.destination.id === 'custom' ? store.destination.language : 'en-US')
+/** 自訂國家可選的語言：預設清單裡出現過的語言（不重複） */
+const languageOptions = DESTINATION_PRESETS.filter((p, i, all) => all.findIndex(q => q.language === p.language) === i)
+  .map(p => ({ language: p.language, languageName: p.languageName }))
+const saveDestination = () => {
+  if (destId.value === 'custom') {
+    if (!destCountry.value.trim()) return
+    const lang = languageOptions.find(l => l.language === destLanguage.value)
+    store.setDestination({ id: 'custom', country: destCountry.value, city: destCity.value, language: destLanguage.value, languageName: lang?.languageName || destLanguage.value })
+  } else {
+    store.setDestination({ id: destId.value, country: '', city: destCity.value, language: '', languageName: '' })
+  }
+}
 
 /** 輸入框改名前的名字（用來找出連結的帳號） */
 const savedTravelers = ref<string[]>([...store.travelers])
