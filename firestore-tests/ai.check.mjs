@@ -110,6 +110,7 @@ const code2 = r.body?.code
 r = await call('redeem', bob.token, { code: code2 })
 r = await call('status', bob.token)
 t('刪除後可用新邀請碼開通、新額度', r.body.hasAccess === true && r.body.limit === 5, JSON.stringify(r.body))
+t('刪除後今天用量歸零', r.body.used === 0, JSON.stringify(r.body))
 
 r = await call('status', fakeAdmin.token)
 t('信箱沒驗證不算管理者', r.body.isAdmin === false)

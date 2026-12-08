@@ -10,8 +10,9 @@ const CODE_RE = /^[A-Za-z0-9]{4}-?[A-Za-z0-9]{4}$/
 
 export const pendingAiInvite = reactive({ code: '' })
 
-export function captureAiInviteFromUrl() {
-    if (typeof window === 'undefined') return
+/** 回傳這次是不是從網址帶進來的（重新整理時不會再是 true） */
+export function captureAiInviteFromUrl(): boolean {
+    if (typeof window === 'undefined') return false
     const url = new URL(window.location.href)
     const fromUrl = (url.searchParams.get(AI_INVITE_PARAM) || '').trim()
     if (fromUrl) {
@@ -20,6 +21,7 @@ export function captureAiInviteFromUrl() {
         window.history.replaceState(window.history.state, '', url.pathname + url.search + url.hash)
     }
     pendingAiInvite.code = localStorage.getItem(PENDING_KEY) || ''
+    return Boolean(fromUrl)
 }
 
 export function clearPendingAiInvite() {

@@ -205,7 +205,7 @@ async function toggleUser(u: AiUser) {
 async function removeUser(u: AiUser) {
   const others = users.value.filter(x => x.uid !== u.uid && x.code === u.code).length
   const note = others ? `\n\n注意：還有 ${others} 個人也是用邀請碼 ${u.code} 開通的，他們不受影響，但這組邀請碼之後不能再用。` : ''
-  if (!confirm(`刪除 ${u.name || u.email} 的 AI 開通紀錄，並刪除邀請碼 ${u.code}？\n刪除後可以再發一組新的邀請碼給他（可設定不同額度）。${note}`)) return
+  if (!confirm(`刪除 ${u.name || u.email} 的 AI 開通紀錄，並刪除邀請碼 ${u.code}？\n今天的用量會歸零，之後可以再發一組新的邀請碼給他（可設定不同額度）。${note}`)) return
   try {
     await aiAdmin.deleteUser(u.uid)
     await load()

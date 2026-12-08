@@ -253,7 +253,7 @@ async function handleAdmin(db, user, body, config) {
         return { ok: true }
     }
     if (op === 'deleteUser') {
-        // 刪除開通紀錄，連同他用的邀請碼一起刪掉：之後可以重新發一組不同額度的邀請碼給他
+        // 刪除開通紀錄，連同他用的邀請碼一起刪掉、今天用量歸零：之後可以重新發一組不同額度的邀請碼給他
         const uid = String(body.uid || '')
         if (!/^[A-Za-z0-9_-]{1,128}$/.test(uid)) throw new RequestError(400, 'bad_request', '使用者代號錯誤')
         const accessRef = db.doc(`aiAccess/${uid}`)
@@ -263,6 +263,8 @@ async function handleAdmin(db, user, body, config) {
         const batch = db.batch()
         batch.delete(accessRef)
         if (code && body.deleteInvite !== false) batch.delete(db.doc(`aiInvites/${code}`))
+        // 今天的個人用量歸零：重新開通後從 0 開始算（全站總量 total 照實保留，避免超出整體上限）
+        batch.set(db.doc(`aiUsage/${taipeiDayKey()}`), { users: { [uid]: FieldValue.delete() } }, { merge: true })
         await batch.commit()
         return { ok: true, deletedInvite: code && body.deleteInvite !== false ? code : null }
     }

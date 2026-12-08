@@ -56,7 +56,7 @@
 
 <script setup lang="ts">
 import { onMounted, onBeforeUnmount, watch } from 'vue'
-import { RouterView, useRoute } from 'vue-router'
+import { RouterView, useRoute, useRouter } from 'vue-router'
 import { useTripStore } from './stores/trip.ts'
 import { useTripListStore } from './stores/tripList.ts'
 import AppHeader from './components/AppHeader.vue'
@@ -120,15 +120,27 @@ const handleInstallPrompt = (e: Event) => {
   store.setInstallPrompt(e)
 }
 
+const router = useRouter()
+
+function stripInviteParams() {
+  const query = { ...router.currentRoute.value.query }
+  if (!('invite' in query) && !('ai' in query)) return
+  delete query.invite
+  delete query.ai
+  void router.replace({ query, hash: router.currentRoute.value.hash })
+}
+
 onMounted(() => {
   // 先讀取（或建立）多行程索引，取得目前作用中的行程 id，再載入該行程的實際資料
   tripListStore.loadIndex()
   store.loadData(tripListStore.activeTripId)
   // 從邀請連結打開：先處理加入行程，不跳出新手導覽
   captureInviteFromUrl()
-  captureAiInviteFromUrl()
-  // AI 邀請連結：還沒登入就先帶到「帳號與同步」登入，登入後自動開通
-  if (pendingAiInvite.code && !pendingInvite.code) {
+  const aiFromLink = captureAiInviteFromUrl()
+  // 路由第一次導覽會把原本的網址（含 ?invite=／?ai=）寫回去，等它好了再換成沒參數的網址，重新整理就不會再觸發
+  void router.isReady().then(stripInviteParams)
+  // AI 邀請連結：還沒登入就先帶到「帳號與同步」登入，登入後自動開通（只在剛點連結進來時提示）
+  if (aiFromLink && pendingAiInvite.code && !pendingInvite.code) {
     notify.add('登入後就會自動開通 App 提供的 AI', 'info', 8000)
   }
   if (!pendingInvite.code) store.checkOnboarding()
