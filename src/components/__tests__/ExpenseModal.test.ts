@@ -80,3 +80,24 @@ describe('記帳用 id 更新', () => {
         expect(store.expenses.map(e => e.id)).toEqual(['e0', 'e1'])
     })
 })
+
+describe('ExpenseModal 日期', () => {
+    it('可以選擇行程中的某一天，儲存時帶上該日期', async () => {
+        const store = useTripStore()
+        const w = mount(ExpenseModal, { props: { isOpen: false, initialData: null }, global: { stubs } })
+        await w.setProps({ isOpen: true })
+        const second = store.days[1].dateStr.split(' ')[0]
+        await w.find('[data-test="expense-date"]').setValue(second)
+        await w.find('input[type="number"]').setValue(500)
+        await w.find('input[placeholder="e.g. 拉麵"]').setValue('咖啡')
+        await w.findAll('button').find(b => b.text() === '儲存支出')!.trigger('click')
+        expect((w.emitted('save')![0][0] as Expense).date).toBe(second)
+    })
+
+    it('舊資料的日期不在行程內時仍保留為選項', async () => {
+        const w = mount(ExpenseModal, { props: { isOpen: false, initialData: customExpense() }, global: { stubs } })
+        await w.setProps({ isOpen: true })
+        const sel = w.find('[data-test="expense-date"]').element as HTMLSelectElement
+        expect(sel.value).toBe('2026-09-10')
+    })
+})
