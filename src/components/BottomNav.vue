@@ -123,6 +123,7 @@ const store = useTripStore()
 const isMoreMenuOpen = ref(false)
 
 const items = [
+  { to: '/today', label: '今天', icon: 'fa-solid fa-sun' },
   { to: '/', label: '行程', icon: 'fa-solid fa-suitcase-rolling' },
   { to: '/guides', label: '攻略', icon: 'fa-solid fa-book-open' },
   { to: '/accounting', label: '記帳', icon: 'fa-solid fa-calculator' }

@@ -386,6 +386,8 @@ import ItineraryThreePane from '../components/tablet/ItineraryThreePane.vue'
 import ItineraryMapSheet from '../components/tablet/ItineraryMapSheet.vue'
 import { useLayoutMode } from '../composables/useLayoutMode'
 import { useConfirmModal } from '../composables/useConfirmModal'
+import { useRoute } from 'vue-router'
+import { tripPhase } from '../utils/today'
 import type { Event, Expense, Transport } from '../stores/trip.ts'
 
 const store = useTripStore()
@@ -394,6 +396,7 @@ const notificationStore = useNotificationStore()
 const { days, attractionGuides } = storeToRefs(store)
 
 const currentDayIndex = ref(0)
+const route = useRoute()
 // iPad／桌面版目前選取的行程（手機版不使用）
 const selectedEventIndex = ref(0)
 const { mode: layoutMode, isPhone } = useLayoutMode()
@@ -693,6 +696,11 @@ const selectDay = (index: number) => {
 
 onMounted(() => {
   store.loadData()
+  // 從「今天」點進來帶 ?day=N；旅途中直接打開時跳到今天那一天
+  const q = Number(route.query.day)
+  const phase = tripPhase(store.startDate, store.days.length, new Date())
+  if (Number.isInteger(q) && q >= 0 && q < store.days.length) currentDayIndex.value = q
+  else if (phase.phase === 'during') currentDayIndex.value = phase.dayIndex
   nextTick(() => initMap())
 })
 
