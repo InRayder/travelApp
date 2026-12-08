@@ -121,6 +121,7 @@
         </div>
         <div class="flex flex-wrap gap-2">
           <button type="button" class="pill" @click="emit('insert', selectedIndex)"><font-awesome-icon icon="fa-solid fa-plus" />在後面插入</button>
+          <button v-if="selected.category === 'food'" type="button" class="pill" data-test="event-snap-menu" @click="openAiSnap('menu')"><font-awesome-icon icon="fa-solid fa-language" />拍菜單翻譯</button>
           <button v-if="selected.discounts?.length" type="button" class="pill" @click="emit('open-discount', selected)"><font-awesome-icon icon="fa-solid fa-tags" />優惠 {{ selected.discounts.length }}</button>
           <a v-if="selected.bookingLink" :href="selected.bookingLink" target="_blank" rel="noopener" class="pill"><font-awesome-icon icon="fa-solid fa-calendar-check" />訂房</a>
           <a v-if="selected.ticketLink" :href="selected.ticketLink" target="_blank" rel="noopener" class="pill"><font-awesome-icon icon="fa-solid fa-ticket" />票券</a>
@@ -143,6 +144,7 @@ import TabletTransport from './TabletTransport.vue'
 import { categoryStyle } from './categoryStyle'
 import { useTabletItinerary, type CostSummary } from './useTabletItinerary'
 import { useSortableList } from './useSortableList'
+import { openAiSnap } from '../../composables/useAiSnap'
 
 const props = defineProps<{
   days: Day[]
