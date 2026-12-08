@@ -69,3 +69,20 @@ describe('結算鎖定', () => {
         expect(again.settlement?.transfers.length).toBe(1)
     })
 })
+
+import ExpenseModal from '../ExpenseModal.vue'
+describe('結算後的記帳畫面', () => {
+    it('記一筆按鈕顯示鎖頭，點了會提示；打開舊記帳只能看', async () => {
+        const { store, w } = setup()
+        store.setLocalSettlement({ lockedAt: '2026-01-02T00:00:00Z', currency: 'JPY', transfers: [], paid: {} })
+        await flushPromises()
+        expect(w.find('[data-test="acc-add"]').classes()).toContain('opacity-50')
+        const { useNotificationStore } = await import('../../stores/notification')
+        const n = useNotificationStore()
+        expect(store.guardExpense()).toBe(false)
+        expect(n.notifications.some((x: any) => x.message.includes('已經結算'))).toBe(true)
+        const m = mount(ExpenseModal, { props: { isOpen: true, initialData: store.expenses[0] }, global: { stubs: { 'font-awesome-icon': true } } })
+        expect(m.find('[data-test="expense-locked"]').exists()).toBe(true)
+        expect(m.text()).not.toContain('儲存支出')
+    })
+})

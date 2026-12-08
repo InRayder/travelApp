@@ -49,6 +49,8 @@ const {
 } = useConfirmModal()
 // --- Actions ---
 const openAddExpense = () => {
+  // 已結算或沒有記帳權限：提示後不開視窗
+  if (!store.guardExpense()) return
   editingExpense.value = null
   editingIndex.value = -1
   expenseModalOpen.value = true

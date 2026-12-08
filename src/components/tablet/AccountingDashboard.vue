@@ -10,11 +10,11 @@
           <div class="text-[#6E695F]" :class="compact ? 'text-xs' : 'text-sm'">{{ store.title || '我的旅程' }}・{{ travelers.length }} 人分帳</div>
           <h1 class="mt-0.5 font-black" :class="compact ? 'text-2xl' : 'text-[30px]'">記帳分帳</h1>
         </div>
-        <button v-if="aiAvailable && store.canEditExpenses" type="button" class="h-11 px-3.5 rounded-xl bg-white border border-[#E5DFCE] text-[15px] font-bold flex items-center gap-2" data-test="acc-snap-receipt" @click="openAiSnap('receipt')">
-          <font-awesome-icon icon="fa-solid fa-camera" />拍收據
+        <button v-if="aiAvailable && store.canEditExpenses" type="button" class="h-11 px-3.5 rounded-xl bg-white border border-[#E5DFCE] text-[15px] font-bold flex items-center gap-2" data-test="acc-snap-receipt" :class="locked ? 'opacity-50' : ''" @click="store.guardExpense() && openAiSnap('receipt')">
+          <font-awesome-icon :icon="locked ? 'fa-solid fa-lock' : 'fa-solid fa-camera'" />拍收據
         </button>
-        <button type="button" class="h-11 px-[18px] rounded-xl bg-[#2E2C29] text-white text-[15px] font-bold flex items-center gap-2" @click="emit('add')">
-          <font-awesome-icon icon="fa-solid fa-plus" />記一筆
+        <button type="button" class="h-11 px-[18px] rounded-xl bg-[#2E2C29] text-white text-[15px] font-bold flex items-center gap-2" :class="locked ? 'opacity-50' : ''" data-test="acc-add" :title="locked ? '已結算，記帳鎖住了' : ''" @click="emit('add')">
+          <font-awesome-icon :icon="locked ? 'fa-solid fa-lock' : 'fa-solid fa-plus'" />記一筆
         </button>
       </header>
 

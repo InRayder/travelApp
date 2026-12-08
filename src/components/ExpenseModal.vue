@@ -81,9 +81,10 @@
           </div>
         </div>
 
+        <p v-if="locked" class="shrink-0 mb-3 rounded-xl bg-[#FFF6DB] text-[#7A5B00] text-sm px-3 py-2 flex items-center gap-2" data-test="expense-locked"><font-awesome-icon icon="fa-solid fa-lock" />已經結算，記帳鎖住了，只能查看。要修改請先到結算區「取消結算」。</p>
         <div class="pt-4 border-t border-gray-100 flex gap-3 shrink-0">
-          <button @click="emit('close')" class="flex-1 py-3 rounded-xl bg-gray-100 text-gray-600 font-bold">取消</button>
-          <button @click="save" class="flex-[2] py-3 rounded-xl bg-jp-accent-green text-white font-bold shadow-lg shadow-green-500/30">儲存支出</button>
+          <button @click="emit('close')" class="flex-1 py-3 rounded-xl bg-gray-100 text-gray-600 font-bold">{{ locked ? '關閉' : '取消' }}</button>
+          <button v-if="!locked" @click="save" class="flex-[2] py-3 rounded-xl bg-jp-accent-green text-white font-bold shadow-lg shadow-green-500/30">儲存支出</button>
         </div>
       </div>
     </div>
@@ -94,7 +95,7 @@
         <header class="shrink-0 flex items-center gap-2 px-8 pt-[max(24px,env(safe-area-inset-top))] pb-4">
           <span class="w-11 h-11 rounded-2xl bg-jp-accent-green text-white flex items-center justify-center shrink-0"><font-awesome-icon icon="fa-solid fa-yen-sign" /></span>
           <h3 class="flex-1 min-w-0 text-[24px] font-black truncate">{{ initialData?.id ? '編輯支出' : '新增支出' }}</h3>
-          <button v-if="initialData" type="button" class="h-10 px-3.5 rounded-xl border border-[#E5DFCE] bg-white text-sm text-[#55504A] flex items-center gap-1.5 hover:border-red-300 hover:text-red-600" @click="emit('delete')">
+          <button v-if="initialData && !locked" type="button" class="h-10 px-3.5 rounded-xl border border-[#E5DFCE] bg-white text-sm text-[#55504A] flex items-center gap-1.5 hover:border-red-300 hover:text-red-600" @click="emit('delete')">
             <font-awesome-icon icon="fa-solid fa-trash" />刪除
           </button>
           <button type="button" class="w-10 h-10 rounded-xl text-[#6E695F] hover:bg-[#F6F3EA] flex items-center justify-center" aria-label="關閉" @click="emit('close')">
@@ -191,9 +192,10 @@
           </div>
         </div>
 
+        <p v-if="locked" class="shrink-0 mx-8 mb-3 rounded-xl bg-[#FFF6DB] text-[#7A5B00] text-sm px-3 py-2 flex items-center gap-2" data-test="expense-locked"><font-awesome-icon icon="fa-solid fa-lock" />已經結算，記帳鎖住了，只能查看。要修改請先到結算區「取消結算」。</p>
         <footer class="shrink-0 flex justify-end gap-3 px-8 pt-4 pb-[max(20px,env(safe-area-inset-bottom))] border-t border-[#ECE6D6]">
-          <button type="button" class="h-12 px-8 rounded-xl bg-[#F1EDE2] text-[#55504A] font-bold" @click="emit('close')">取消</button>
-          <button type="button" class="h-12 px-10 rounded-xl bg-jp-accent-green text-white font-bold shadow-lg shadow-green-500/30" @click="save">儲存支出</button>
+          <button type="button" class="h-12 px-8 rounded-xl bg-[#F1EDE2] text-[#55504A] font-bold" @click="emit('close')">{{ locked ? '關閉' : '取消' }}</button>
+          <button v-if="!locked" type="button" class="h-12 px-10 rounded-xl bg-jp-accent-green text-white font-bold shadow-lg shadow-green-500/30" @click="save">儲存支出</button>
         </footer>
       </div>
     </div>
@@ -378,6 +380,9 @@ const toggleInvolved = (person: string) => {
   if (idx > -1) form.value.involved.splice(idx, 1)
   else form.value.involved.push(person)
 }
+
+/** 已結算：記帳鎖住，只能看 */
+const locked = computed(() => !!store.settlement)
 
 const save = () => {
   if (!form.value.title || form.value.amount === undefined) return
