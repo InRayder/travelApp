@@ -1,8 +1,9 @@
 <template>
-  <transition name="slide-up">
-    <div v-if="isOpen" class="fixed inset-0 flex items-end justify-center pointer-events-none md:items-center md:p-6" :style="{ zIndex }">
+  <!-- 手機：底部抽屜（維持原樣）；iPad／桌面：右側面板，付款人與分攤並排 -->
+  <transition :name="isPhone ? 'slide-up' : 'slide-left'">
+    <div v-if="isOpen && isPhone" class="fixed inset-0 flex items-end justify-center pointer-events-none" :style="{ zIndex }">
       <div class="absolute inset-0 bg-black/30 pointer-events-auto transition-opacity" @click="emit('close')"></div>
-      <div class="bg-white w-full max-w-md rounded-t-3xl p-6 md:max-w-xl md:rounded-3xl md:p-8 pointer-events-auto shadow-2xl modal-body flex flex-col relative z-50">
+      <div class="bg-white w-full max-w-md rounded-t-3xl p-6 pointer-events-auto shadow-2xl modal-body flex flex-col relative z-50">
         
         <div class="flex justify-between items-center mb-6 shrink-0">
           <h3 class="font-bold text-lg flex items-center gap-2">
@@ -86,6 +87,116 @@
         </div>
       </div>
     </div>
+    <!-- iPad／桌面：右側記帳面板 -->
+    <div v-else-if="isOpen" class="fixed inset-0 flex items-stretch justify-end pointer-events-none" :style="{ zIndex }">
+      <div class="absolute inset-0 bg-black/20 pointer-events-auto" @click="emit('close')"></div>
+      <div class="relative z-50 w-[min(600px,100%)] h-full bg-[#FDFCF6] text-[#33312D] rounded-l-[28px] shadow-2xl pointer-events-auto flex flex-col" data-test="expense-panel">
+        <header class="shrink-0 flex items-center gap-2 px-8 pt-[max(24px,env(safe-area-inset-top))] pb-4">
+          <span class="w-11 h-11 rounded-2xl bg-jp-accent-green text-white flex items-center justify-center shrink-0"><font-awesome-icon icon="fa-solid fa-yen-sign" /></span>
+          <h3 class="flex-1 min-w-0 text-[24px] font-black truncate">{{ initialData ? '編輯支出' : '新增支出' }}</h3>
+          <button v-if="initialData" type="button" class="h-10 px-3.5 rounded-xl border border-[#E5DFCE] bg-white text-sm text-[#55504A] flex items-center gap-1.5 hover:border-red-300 hover:text-red-600" @click="emit('delete')">
+            <font-awesome-icon icon="fa-solid fa-trash" />刪除
+          </button>
+          <button type="button" class="w-10 h-10 rounded-xl text-[#6E695F] hover:bg-[#F6F3EA] flex items-center justify-center" aria-label="關閉" @click="emit('close')">
+            <font-awesome-icon icon="fa-solid fa-xmark" class="text-lg" />
+          </button>
+        </header>
+
+        <div class="flex-1 min-h-0 overflow-y-auto px-8 pb-6 flex flex-col gap-5">
+          <!-- 金額：大字置中，幣別用切換鈕 -->
+          <section class="rounded-[20px] bg-white border border-[#EEE8D8] px-6 py-5">
+            <div class="flex items-center gap-2">
+              <span class="text-[13px] text-[#6E695F] flex-1">金額</span>
+              <div class="flex gap-1 rounded-full bg-[#F6F3EA] p-1" role="radiogroup" aria-label="幣別">
+                <button
+                  v-for="(_, code) in store.currencies" :key="code" type="button" role="radio" :aria-checked="form.currency === code"
+                  class="h-8 px-3 rounded-full text-[13px] font-bold"
+                  :class="form.currency === code ? 'bg-[#2E2C29] text-white' : 'text-[#6E695F]'"
+                  @click="form.currency = code as string"
+                >{{ code }}</button>
+              </div>
+            </div>
+            <input
+              v-model.number="form.amount" type="number" inputmode="decimal" placeholder="0" aria-label="金額"
+              class="mt-2 w-full bg-transparent outline-none text-[48px] leading-tight font-black tabular-nums text-center placeholder-[#D7D2C6]"
+              @input="onAmountInput" @focus="($event.target as HTMLInputElement).select()"
+            >
+          </section>
+
+          <!-- 項目與類別 -->
+          <section class="flex flex-col gap-3">
+            <label class="text-[13px] text-[#6E695F]">項目名稱
+              <input v-model="form.title" class="mt-1.5 w-full h-12 px-4 rounded-xl bg-white border border-[#E5DFCE] outline-none focus:border-jp-accent-green text-base" placeholder="e.g. 拉麵">
+            </label>
+            <div class="flex flex-wrap gap-2" role="radiogroup" aria-label="類別">
+              <button
+                v-for="cat in store.categories" :key="cat.id" type="button" role="radio" :aria-checked="form.category === cat.id"
+                class="h-10 px-4 rounded-full border text-sm flex items-center gap-2"
+                :class="form.category === cat.id ? 'bg-[#2E2C29] text-white border-[#2E2C29] font-bold' : 'bg-white border-[#E5DFCE] text-[#55504A] hover:border-jp-accent-green'"
+                @click="form.category = cat.id"
+              >
+                <font-awesome-icon :icon="cat.icon" class="text-xs" />{{ cat.name }}
+              </button>
+            </div>
+          </section>
+
+          <!-- 誰付錢／分給誰 並排 -->
+          <div class="grid grid-cols-2 gap-4 items-start">
+            <section class="rounded-[20px] bg-white border border-[#EEE8D8] p-4">
+              <h4 class="text-[15px] font-bold mb-3">誰付錢？</h4>
+              <div class="flex flex-col gap-2" role="radiogroup" aria-label="付款人">
+                <button
+                  v-for="p in store.travelers" :key="p" type="button" role="radio" :aria-checked="form.payer === p"
+                  class="h-11 px-3 rounded-xl border flex items-center gap-2.5 text-left"
+                  :class="form.payer === p ? 'border-jp-accent-green bg-green-50 font-bold' : 'border-[#EEE8D8]'"
+                  @click="form.payer = p"
+                >
+                  <span class="w-7 h-7 rounded-full text-xs font-black flex items-center justify-center" :class="form.payer === p ? 'bg-jp-accent-green text-white' : 'bg-[#F6F3EA] text-[#6E695F]'">{{ p.slice(0, 1) }}</span>
+                  <span class="flex-1 truncate">{{ p }}</span>
+                  <font-awesome-icon v-if="form.payer === p" icon="fa-solid fa-check" class="text-jp-accent-green" />
+                </button>
+              </div>
+            </section>
+
+            <section class="rounded-[20px] bg-white border border-[#EEE8D8] p-4">
+              <div class="flex items-center gap-2 mb-3">
+                <h4 class="flex-1 text-[15px] font-bold">分給誰</h4>
+                <div class="flex rounded-full bg-[#F6F3EA] p-1">
+                  <button type="button" class="h-7 px-3 rounded-full text-xs font-bold" :class="form.splitMethod === 'average' ? 'bg-jp-accent-green text-white' : 'text-[#6E695F]'" @click="setSplitMethod('average')">均分</button>
+                  <button type="button" class="h-7 px-3 rounded-full text-xs font-bold" :class="form.splitMethod === 'custom' ? 'bg-jp-accent-green text-white' : 'text-[#6E695F]'" @click="setSplitMethod('custom')">自訂</button>
+                </div>
+              </div>
+              <div v-if="form.splitMethod === 'average'" class="flex flex-col gap-2">
+                <button
+                  v-for="p in store.travelers" :key="p" type="button" role="checkbox" :aria-checked="(form.involved || []).includes(p)"
+                  class="h-11 px-3 rounded-xl border flex items-center gap-2.5 text-left"
+                  :class="(form.involved || []).includes(p) ? 'border-jp-accent-green bg-green-50' : 'border-[#EEE8D8] text-[#B5AE9C]'"
+                  @click="toggleInvolved(p)"
+                >
+                  <font-awesome-icon :icon="(form.involved || []).includes(p) ? 'fa-solid fa-square-check' : 'fa-regular fa-square'" :class="(form.involved || []).includes(p) ? 'text-jp-accent-green' : ''" />
+                  <span class="flex-1 truncate font-bold">{{ p }}</span>
+                  <span v-if="(form.involved || []).includes(p)" class="text-sm tabular-nums text-[#55504A]">{{ perPerson }}</span>
+                </button>
+              </div>
+              <div v-else class="flex flex-col gap-2">
+                <label v-for="p in store.travelers" :key="p" class="h-11 px-3 rounded-xl border border-[#EEE8D8] flex items-center gap-2.5">
+                  <span class="flex-1 truncate font-bold">{{ p }}</span>
+                  <input v-if="form.customShares" v-model.number="form.customShares[p]" type="number" class="w-28 h-8 px-2 rounded-lg bg-[#F6F3EA] text-right tabular-nums outline-none focus:ring-2 focus:ring-jp-accent-green" placeholder="金額" :data-test="`share-${p}`" @input="onShareChange(p)">
+                </label>
+                <div class="text-xs" :class="shareDiff === 0 ? 'text-[#8C877D]' : 'text-[#C2363B] font-bold'" data-test="share-total">
+                  分攤合計 {{ shareTotal }} / {{ form.amount || 0 }}<span v-if="shareDiff !== 0">（差 {{ shareDiff > 0 ? '少' : '多' }} {{ Math.abs(shareDiff) }}，請調整後再儲存）</span>
+                </div>
+              </div>
+            </section>
+          </div>
+        </div>
+
+        <footer class="shrink-0 flex justify-end gap-3 px-8 pt-4 pb-[max(20px,env(safe-area-inset-bottom))] border-t border-[#ECE6D6]">
+          <button type="button" class="h-12 px-8 rounded-xl bg-[#F1EDE2] text-[#55504A] font-bold" @click="emit('close')">取消</button>
+          <button type="button" class="h-12 px-10 rounded-xl bg-jp-accent-green text-white font-bold shadow-lg shadow-green-500/30" @click="save">儲存支出</button>
+        </footer>
+      </div>
+    </div>
   </transition>
 </template>
 
@@ -95,6 +206,7 @@ import { ref, watch, toRef, computed } from 'vue'
 import { useTripStore } from '../stores/trip.ts'
 import type { Expense } from '../stores/trip.ts'
 import { useDynamicZIndex } from '../composables/useZIndex'
+import { useLayoutMode } from '../composables/useLayoutMode'
 
 const props = defineProps<{
   isOpen: boolean
@@ -102,6 +214,7 @@ const props = defineProps<{
 }>()
 
 const { zIndex } = useDynamicZIndex(toRef(props, 'isOpen'))
+const { isPhone } = useLayoutMode()
 
 const emit = defineEmits(['close', 'save', 'delete'])
 
@@ -234,6 +347,14 @@ const shareTotal = computed(() => Object.entries(form.value.customShares || {})
 /** 正數：分攤加起來比總金額少；負數：多 */
 const shareDiff = computed(() => form.value.splitMethod === 'custom'
   ? Math.round(((Number(form.value.amount) || 0) - shareTotal.value) * 100) / 100 : 0)
+
+/** 均分時每人要付多少（顯示用） */
+const perPerson = computed(() => {
+  const n = (form.value.involved || []).length
+  if (!n) return ''
+  const v = Math.round(((Number(form.value.amount) || 0) / n) * 100) / 100
+  return `${form.value.currency} ${v.toLocaleString()}`
+})
 
 const toggleInvolved = (person: string) => {
   if (!form.value.involved) form.value.involved = []

@@ -15,9 +15,15 @@
       </div>
     </div>
 
-    <div class="flex-1 overflow-y-auto pb-24">
+    <!-- 手機：設定與預覽上下排列；iPad／桌面：左側設定、右側即時預覽各自捲動 -->
+    <div class="print-scroll flex-1 min-h-0" :class="isPhone ? 'overflow-y-auto pb-24' : 'flex'">
       <!-- Customize Panel -->
-      <div class="no-print bg-white border-b border-gray-100 px-6 py-5 space-y-5" :style="accentStyleVars">
+      <div
+        class="no-print bg-white border-gray-100 px-6 py-5 space-y-5"
+        :class="isPhone ? 'border-b' : 'w-[380px] xl:w-[420px] shrink-0 overflow-y-auto border-r border-[#ECE6D6] pb-32'"
+        :style="accentStyleVars"
+        data-test="booklet-options"
+      >
         <!-- Theme / Layout Picker -->
         <div>
           <label class="block text-xs font-bold text-gray-500 mb-2">小冊版型（下方預覽區即時套用，可先預覽再列印）</label>
@@ -166,6 +172,10 @@
       </div>
 
       <!-- Preview / Print Area -->
+      <div class="print-scroll" :class="isPhone ? '' : 'flex-1 min-w-0 overflow-y-auto px-8 pb-32 bg-[#F1EEE6]'" data-test="booklet-preview">
+      <div v-if="!isPhone" class="no-print max-w-[820px] mx-auto pt-6 -mb-2 flex items-center gap-2 text-sm text-[#6E695F]">
+        <font-awesome-icon icon="fa-solid fa-eye" />即時預覽<span class="text-xs">（左邊的設定會立刻套用）</span>
+      </div>
       <div class="print-area max-w-[820px] mx-auto my-6 shadow-sm rounded-xl overflow-hidden text-jp-dark text-[15px] leading-relaxed" :class="`theme-${theme}`">
         <div v-if="!tripHasAnyData" class="bg-white p-10 text-center text-gray-400 text-base">
           <font-awesome-icon icon="fa-solid fa-book-open" class="text-3xl mb-3 block" />
@@ -392,11 +402,13 @@
           </footer>
         </template>
       </div>
+      </div>
     </div>
   </div>
 </template>
 
 <script setup lang="ts">
+import { useLayoutMode } from '../composables/useLayoutMode'
 import { ref, reactive, computed } from 'vue'
 import { useRouter } from 'vue-router'
 import { useTripStore } from '../stores/trip.ts'
@@ -405,6 +417,7 @@ import BookletGuideCard from '../components/BookletGuideCard.vue'
 import type { Day, Event, Guide, Transport } from '../stores/trip.ts'
 
 const store = useTripStore()
+const { isPhone } = useLayoutMode()
 const router = useRouter()
 
 const goBack = () => {

@@ -1,11 +1,16 @@
 <template>
-  <transition name="slide-up">
-    <div v-if="isOpen" class="fixed inset-0 flex items-end justify-center pointer-events-none md:items-center md:p-6" :style="{ zIndex }">
-      <div class="absolute inset-0 bg-black/30 pointer-events-auto transition-opacity" @click="emit('close')"></div>
-      <div class="bg-white w-full max-w-md rounded-t-3xl p-6 md:max-w-2xl md:rounded-3xl md:p-8 pointer-events-auto shadow-2xl modal-body flex flex-col relative z-50">
-        
-        <div class="flex justify-between items-center mb-4 shrink-0">
-          <h3 class="font-bold text-lg">{{ isBackup ? (isAdding ? '新增備案' : '編輯備案') : (isAdding ? '新增行程' : '編輯行程') }}</h3>
+  <!-- 手機：底部抽屜（維持原樣）；iPad／桌面：右側編輯面板，左欄基本資料、右欄交通 -->
+  <transition :name="isPhone ? 'slide-up' : 'slide-left'">
+    <div v-if="isOpen" class="fixed inset-0 flex items-end justify-center pointer-events-none md:items-stretch md:justify-end" :style="{ zIndex }">
+      <div class="absolute inset-0 bg-black/30 md:bg-black/20 pointer-events-auto transition-opacity" @click="emit('close')"></div>
+      <div
+        class="bg-white w-full max-w-md rounded-t-3xl p-6 pointer-events-auto shadow-2xl modal-body flex flex-col relative z-50 md:max-w-none md:w-[min(960px,100%)] md:h-full md:max-h-none! md:rounded-none md:rounded-l-[28px] md:p-0 md:bg-[#FDFCF6] md:text-[#33312D]"
+        data-test="edit-event-panel"
+      >
+
+        <!-- 手機標題列 -->
+        <div v-if="isPhone" class="flex justify-between items-center mb-4 shrink-0">
+          <h3 class="font-bold text-lg">{{ heading }}</h3>
           <div class="flex gap-2">
             <button v-if="!isBackup && !isAdding" @click="emit('move-to-backup')" class="text-gray-400 hover:text-orange-500" title="移至備案">
               <font-awesome-icon icon="fa-solid fa-arrow-down-long" />
@@ -19,9 +24,39 @@
           </div>
         </div>
 
-        <div class="space-y-5 overflow-y-auto flex-1 pb-6 px-1 hide-scrollbar">
-          <!-- 類別 (Category) -->
-          <div>
+        <!-- iPad／桌面標題列：大標題＋類別膠囊＋文字操作鈕 -->
+        <header v-else class="shrink-0 px-8 pt-[max(24px,env(safe-area-inset-top))] pb-4 border-b border-[#ECE6D6]">
+          <div class="flex items-center gap-2">
+            <div class="flex-1 min-w-0">
+              <div class="text-[13px] text-[#6E695F]">{{ isBackup ? '備案' : '行程' }}</div>
+              <h3 class="text-[26px] leading-tight font-black truncate">{{ form.title || heading }}</h3>
+            </div>
+            <button v-if="!isBackup && !isAdding" type="button" class="h-10 px-3.5 rounded-xl border border-[#E5DFCE] bg-white text-sm text-[#55504A] flex items-center gap-1.5 hover:border-orange-300 hover:text-orange-600" @click="emit('move-to-backup')">
+              <font-awesome-icon icon="fa-solid fa-arrow-down-long" />移至備案
+            </button>
+            <button v-if="!isAdding" type="button" class="h-10 px-3.5 rounded-xl border border-[#E5DFCE] bg-white text-sm text-[#55504A] flex items-center gap-1.5 hover:border-red-300 hover:text-red-600" @click="emit('delete')">
+              <font-awesome-icon icon="fa-solid fa-trash" />刪除
+            </button>
+            <button type="button" class="w-10 h-10 rounded-xl text-[#6E695F] hover:bg-[#F6F3EA] flex items-center justify-center" aria-label="關閉" @click="emit('close')">
+              <font-awesome-icon icon="fa-solid fa-xmark" class="text-lg" />
+            </button>
+          </div>
+          <div class="flex flex-wrap gap-2 mt-4" role="radiogroup" aria-label="類別">
+            <button
+              v-for="cat in store.categories" :key="cat.id" type="button" role="radio" :aria-checked="form.category === cat.id"
+              class="h-10 px-4 rounded-full border text-sm flex items-center gap-2 transition-colors"
+              :class="form.category === cat.id ? 'bg-[#2E2C29] text-white border-[#2E2C29] font-bold' : 'bg-white border-[#E5DFCE] text-[#55504A] hover:border-[#E6B422]'"
+              @click="form.category = cat.id as any"
+            >
+              <font-awesome-icon :icon="cat.icon" class="text-xs" />{{ cat.name }}
+            </button>
+          </div>
+        </header>
+
+        <div class="overflow-y-auto flex-1 hide-scrollbar" :class="isPhone ? 'space-y-5 pb-6 px-1' : 'grid grid-cols-2 gap-6 px-8 py-6 items-start'">
+        <div class="space-y-5" :class="isPhone ? 'contents' : ''">
+          <!-- 類別 (Category)：手機版 -->
+          <div v-if="isPhone">
             <label class="text-xs font-bold text-gray-500 block mb-2">類別</label>
             <div class="grid grid-cols-6 gap-2">
               <button v-for="cat in store.categories" :key="cat.id" @click="form.category = cat.id as any" class="flex flex-col items-center justify-center p-2 rounded-xl border transition-all" :class="form.category === cat.id ? 'bg-jp-dark text-white border-jp-dark' : 'bg-gray-50 text-gray-400 border-transparent'">
@@ -108,7 +143,7 @@
           </div>
 
           <!-- 交通 (Transport) -->
-          <div v-if="!isBackup" class="space-y-4" ref="transportSection">
+          <div v-if="!isBackup && isPhone" class="space-y-4" ref="transportSection">
             <TransportSegmentEditor
               v-for="(t, index) in form.transports"
               :key="index"
@@ -155,13 +190,40 @@
 
           <div>
             <label class="text-xs font-bold text-gray-500 block mb-1">備註</label>
-            <textarea v-model="form.notes" rows="2" class="w-full bg-gray-50 p-3 rounded-xl outline-none focus:ring-2 focus:ring-jp-mustard resize-none"></textarea>
+            <textarea v-model="form.notes" :rows="isPhone ? 2 : 4" class="w-full bg-gray-50 p-3 rounded-xl outline-none focus:ring-2 focus:ring-jp-mustard resize-none"></textarea>
           </div>
         </div>
+          <!-- 交通 (Transport)：iPad／桌面右欄 -->
+          <section v-if="!isPhone" class="space-y-4 rounded-[20px] bg-white border border-[#EEE8D8] p-5" ref="transportSection" aria-label="交通">
+            <h4 class="text-[17px] font-bold flex items-center gap-2"><font-awesome-icon icon="fa-solid fa-route" class="text-[#8C877D]" />怎麼到這裡</h4>
+            <p v-if="isBackup" class="text-sm text-[#6E695F]">備案不需要設定交通，加入行程後再設定。</p>
+            <template v-else>
+            <TransportSegmentEditor
+              v-for="(t, index) in form.transports"
+              :key="index"
+              :transport="t"
+              :index="index"
+              :total="form.transports?.length || 0"
+              :can-suggest="!!store.settings.aiSettings?.apiKey"
+              :ai-loading="isAiLoading"
+              :reasoning="aiReasoning?.index === index ? aiReasoning.text : null"
+              @suggest="suggestTransport(index)"
+              @remove="removeTransportSegment(index)"
+              @dismiss-reasoning="aiReasoning = null"
+            />
 
-        <div class="pt-4 border-t border-gray-100 flex gap-3 shrink-0">
-          <button @click="emit('close')" class="flex-1 py-3 rounded-xl bg-gray-100 text-gray-600 font-bold">取消</button>
-          <button @click="save" class="flex-[2] py-3 rounded-xl bg-jp-mustard text-white font-bold shadow-lg shadow-jp-mustard/30">儲存{{ isBackup ? '備案' : '變更' }}</button>
+            <!-- Add Segment Button -->
+            <button @click="addTransportSegment" class="w-full py-2 rounded-xl border border-dashed border-blue-300 text-blue-500 text-xs font-bold hover:bg-blue-50 transition-colors">
+              <font-awesome-icon icon="fa-solid fa-plus" /> {{ form.transports && form.transports.length > 0 ? '新增轉乘段 (Add Segment)' : '新增前往目的地交通方式' }}
+            </button>
+          </template>
+          </section>
+
+        </div>
+
+        <div class="pt-4 border-t border-gray-100 flex gap-3 shrink-0" :class="isPhone ? '' : 'md:px-8 md:pb-[max(20px,env(safe-area-inset-bottom))] md:border-[#ECE6D6] md:justify-end'">
+          <button @click="emit('close')" class="flex-1 py-3 rounded-xl bg-gray-100 text-gray-600 font-bold" :class="isPhone ? '' : 'md:flex-none md:px-8'">取消</button>
+          <button @click="save" class="flex-[2] py-3 rounded-xl bg-jp-mustard text-white font-bold shadow-lg shadow-jp-mustard/30" :class="isPhone ? '' : 'md:flex-none md:px-10'">儲存{{ isBackup ? '備案' : '變更' }}</button>
         </div>
       </div>
     </div>
@@ -198,6 +260,7 @@ import {
   sumTransportCost
 } from '../utils/eventForm'
 import { useCostInput } from '../composables/useCostInput'
+import { useLayoutMode } from '../composables/useLayoutMode'
 import LoadingAnimation from './LoadingAnimation.vue'
 import GuideModal from './GuideModal.vue'
 import TimeInput from './common/TimeInput.vue'
@@ -219,6 +282,8 @@ const props = defineProps<{
 }>()
 
 const { zIndex } = useDynamicZIndex(toRef(props, 'isOpen'))
+const { isPhone } = useLayoutMode()
+const heading = computed(() => props.isBackup ? (props.isAdding ? '新增備案' : '編輯備案') : (props.isAdding ? '新增行程' : '編輯行程'))
 
 const emit = defineEmits(['close', 'save', 'delete', 'move-to-backup'])
 

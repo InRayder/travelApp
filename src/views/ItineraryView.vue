@@ -212,7 +212,7 @@
 
     <!-- 頁尾 (Footer) -->
     <div v-show="viewMode === 'list'" class="bg-white border-t border-gray-100 z-30 shadow-[0_-5px_20px_rgba(0,0,0,0.03)] shrink-0 transition-all duration-300 ease-in-out" 
-         :class="isFooterExpanded ? 'pb-[calc(110px+env(safe-area-inset-bottom))]' : 'pb-[calc(50px+env(safe-area-inset-bottom))]'">
+         :class="isFooterExpanded ? 'pb-[calc(110px+env(safe-area-inset-bottom))]' : 'pb-[calc(76px+env(safe-area-inset-bottom))]'">
       <div class="p-4">
 
         <div class="flex justify-between items-center cursor-pointer" @click="isFooterExpanded = !isFooterExpanded">

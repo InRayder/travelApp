@@ -204,6 +204,15 @@ header button {
         overflow: visible !important;
     }
 
+    /* 旅遊小冊的捲動容器（手機單欄、平板左右分欄）列印時也要解除裁切 */
+    .print-scroll {
+        display: block !important;
+        height: auto !important;
+        overflow: visible !important;
+        padding: 0 !important;
+        background: #fff !important;
+    }
+
     .print-area {
         position: static !important;
         overflow: visible !important;
@@ -348,4 +357,16 @@ header button {
 /* iPad 橫向／桌面左側有 80px 導覽列，Vlog 的快速速記按鈕往右移，避免蓋住導覽列 */
 .layout-tablet-landscape .vlog-fab {
   left: 104px;
+}
+
+/* iPad／桌面：右側編輯面板滑入 */
+.slide-left-enter-active,
+.slide-left-leave-active {
+    transition: transform 0.3s cubic-bezier(0.16, 1, 0.3, 1), opacity 0.3s;
+}
+
+.slide-left-enter-from,
+.slide-left-leave-to {
+    transform: translateX(100%);
+    opacity: 0;
 }
