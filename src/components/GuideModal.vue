@@ -2,7 +2,7 @@
   <transition name="slide-up">
     <div v-if="isOpen && guide" class="fixed inset-0 flex items-end justify-center pointer-events-none md:items-center md:p-6" :style="{ zIndex }">
       <div class="absolute inset-0 bg-black/40 pointer-events-auto transition-opacity backdrop-blur-sm" @click="closeModal"></div>
-      <div class="bg-white w-full max-w-md h-[92vh] rounded-t-3xl md:max-w-2xl md:h-[88vh] md:rounded-3xl pointer-events-auto shadow-2xl flex flex-col relative z-[100] overflow-hidden">
+      <div class="bg-white w-full max-w-md h-[min(92dvh,calc(100dvh-env(safe-area-inset-top)-12px))] rounded-t-3xl md:max-w-2xl md:h-[88vh] md:rounded-3xl pointer-events-auto shadow-2xl flex flex-col relative z-[100] overflow-hidden">
         
         <!-- 主視覺區塊 (Hero Section) -->
         <div class="h-48 relative shrink-0 overflow-hidden group">
