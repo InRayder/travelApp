@@ -15,6 +15,10 @@ library.add(fas, far)
 import './style.css'
 
 import { createPersistedState } from 'pinia-plugin-persistedstate'
+import { removeLegacyVlogData } from './utils/legacyCleanup'
+
+// v0.6 移除 Vlog Studio：清掉裝置上留下的舊資料
+removeLegacyVlogData()
 
 const app = createApp(App)
 

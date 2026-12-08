@@ -32,19 +32,14 @@ const router = createRouter({
             component: () => import('../views/ChecklistView.vue')
         },
         {
-            path: '/vlog-script',
-            name: 'vlog-script',
-            component: () => import('../views/VlogScriptView.vue')
-        },
-        {
-            path: '/ai-camera',
-            name: 'ai-camera',
-            component: () => import('../views/AiCameraView.vue')
-        },
-        {
             path: '/booklet',
             name: 'booklet',
             component: () => import('../views/BookletView.vue')
+        },
+        {
+            // 已移除的頁面（例如舊的 /vlog-script、/ai-camera）與打錯的網址回到行程
+            path: '/:pathMatch(.*)*',
+            redirect: '/'
         }
     ]
 })

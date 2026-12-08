@@ -47,28 +47,7 @@ export type {
     ChecklistItem,
     ChecklistCategory,
     TripState,
-    TripMeta,
-    VlogStyle,
-    VlogRatio,
-    VlogLength,
-    VlogGear,
-    VlogArc,
-    VlogShotType,
-    VlogShotSize,
-    VlogAngle,
-    VlogMove,
-    VlogMotive,
-    VlogShotStatus,
-    VlogFeel,
-    VlogWho,
-    VlogMood,
-    VlogSource,
-    VlogShot,
-    VlogScene,
-    VlogChapter,
-    VlogNote,
-    VlogStory,
-    VlogProject
+    TripMeta
 } from './types'
 export { useTripListStore, getTripStorageKey, LEGACY_TRIP_ID } from './tripList'
 

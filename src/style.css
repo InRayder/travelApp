@@ -354,11 +354,6 @@ header button {
   filter: grayscale(0.85) brightness(1.08) contrast(0.85);
 }
 
-/* iPad 橫向／桌面左側有 80px 導覽列，Vlog 的快速速記按鈕往右移，避免蓋住導覽列 */
-.layout-tablet-landscape .vlog-fab {
-  left: 104px;
-}
-
 /* iPad／桌面：右側編輯面板滑入 */
 .slide-left-enter-active,
 .slide-left-leave-active {
