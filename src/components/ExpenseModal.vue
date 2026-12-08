@@ -89,7 +89,7 @@
     </div>
     <!-- iPad／桌面：右側記帳面板 -->
     <div v-else-if="isOpen" class="fixed inset-0 flex items-stretch justify-end pointer-events-none" :style="{ zIndex }">
-      <div class="absolute inset-0 bg-black/20 pointer-events-auto" @click="emit('close')"></div>
+      <div class="absolute inset-0 bg-black/20 pointer-events-auto" data-test="expense-backdrop" @click="onBackdropClick"></div>
       <div class="relative z-50 w-[min(600px,100%)] h-full bg-[#FDFCF6] text-[#33312D] rounded-l-[28px] shadow-2xl pointer-events-auto flex flex-col" data-test="expense-panel">
         <header class="shrink-0 flex items-center gap-2 px-8 pt-[max(24px,env(safe-area-inset-top))] pb-4">
           <span class="w-11 h-11 rounded-2xl bg-jp-accent-green text-white flex items-center justify-center shrink-0"><font-awesome-icon icon="fa-solid fa-yen-sign" /></span>
@@ -214,6 +214,14 @@ const props = defineProps<{
 }>()
 
 const { zIndex } = useDynamicZIndex(toRef(props, 'isOpen'))
+
+/** 桌面版：點到遮罩下面的另一筆明細就直接切換（由列表處理），點空白處才關閉 */
+function onBackdropClick(e: MouseEvent) {
+  const under = typeof document.elementsFromPoint === 'function' ? document.elementsFromPoint(e.clientX, e.clientY) : []
+  const row = under.map(el => el.closest('[data-expense-row]')).find(Boolean) as HTMLElement | undefined
+  if (row) row.click()
+  else emit('close')
+}
 const { isPhone } = useLayoutMode()
 
 const emit = defineEmits(['close', 'save', 'delete'])

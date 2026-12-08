@@ -53,7 +53,24 @@ const openAddExpense = () => {
   expenseModalOpen.value = true
 }
 
+/** 面板收起的動畫時間（style.css 的 slide-left 是 0.3 秒） */
+const SWITCH_DELAY = 300
+let switchTimer: ReturnType<typeof setTimeout> | undefined
+
 const openEditExpense = (exp: Expense, idx: number) => {
+  clearTimeout(switchTimer)
+  if (expenseModalOpen.value && !isPhone.value) {
+    // 桌面版：再點同一筆就關閉；點另一筆先收起再滑出新的那筆
+    const same = editingExpense.value === exp || (!!exp.id && editingExpense.value?.id === exp.id)
+    expenseModalOpen.value = false
+    if (same) return
+    switchTimer = setTimeout(() => {
+      editingExpense.value = exp
+      editingIndex.value = idx
+      expenseModalOpen.value = true
+    }, SWITCH_DELAY)
+    return
+  }
   editingExpense.value = exp
   editingIndex.value = idx
   expenseModalOpen.value = true
@@ -80,6 +97,7 @@ const deleteExpense = () => {
 
 
 onUnmounted(() => {
+  clearTimeout(switchTimer)
   store.setHeaderCollapsed(false)
 })
 </script>

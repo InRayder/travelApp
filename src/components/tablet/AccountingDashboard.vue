@@ -85,7 +85,7 @@
           </div>
           <ul v-if="compact && rows.length" class="divide-y divide-[#F4F0E6]">
             <li v-for="row in rows" :key="row.exp.id || row.idx">
-              <button type="button" class="w-full flex items-center gap-3 px-4 py-3 text-left hover:bg-[#FBF8EF]" @click="emit('edit', row.exp, row.idx)">
+              <button type="button" data-expense-row class="w-full flex items-center gap-3 px-4 py-3 text-left hover:bg-[#FBF8EF]" @click="emit('edit', row.exp, row.idx)">
                 <span class="shrink-0 w-2.5 h-2.5 rounded-full" :style="{ background: categoryStyle(row.exp.category).pin }"></span>
                 <span class="flex-1 min-w-0">
                   <span class="block font-bold truncate">{{ row.exp.title }}</span>
@@ -109,6 +109,7 @@
               <tbody>
                 <tr
                   v-for="row in rows" :key="row.exp.id || row.idx"
+                  data-expense-row
                   class="border-t border-[#F4F0E6] cursor-pointer hover:bg-[#FBF8EF]"
                   tabindex="0"
                   @click="emit('edit', row.exp, row.idx)"
