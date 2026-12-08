@@ -159,3 +159,21 @@ describe('expensesInCurrency', () => {
         expect(expenses[0].amount).toBe(10000)
     })
 })
+
+describe('結算還款紀錄', () => {
+    it('標記已轉帳後兩人差額抵銷', async () => {
+        const { buildSettlementExpense, calculateSettlement, spendingOnly, isSettlement } = await import('./settlementUtil')
+        const exps = [{ id: 'a', title: '晚餐', amount: 1000, currency: 'JPY', category: 'food', date: '2027-01-04', payer: '我', split: [], splitMethod: 'average' as const, involved: ['我', '小明'] }]
+        const before = calculateSettlement(exps, ['我', '小明'])
+        expect(before.transfers).toEqual([{ from: '小明', to: '我', amount: 500 }])
+        const paid = buildSettlementExpense(before.transfers[0], 'JPY', '2027-01-05')
+        expect(isSettlement(paid)).toBe(true)
+        const after = calculateSettlement([...exps, paid], ['我', '小明'])
+        expect(after.transfers).toEqual([])
+        expect(spendingOnly([...exps, paid])).toHaveLength(1)
+    })
+    it('轉帳文字包含帳號', async () => {
+        const { transferText } = await import('./settlementUtil')
+        expect(transferText({ from: 'A', to: 'B', amount: 100 }, '¥100', { bank: '822', account: '123' })).toBe('A → B：¥100\n銀行：822\n帳號：123')
+    })
+})

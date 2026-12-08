@@ -156,20 +156,58 @@
             </div>
           </section>
 
-          <section class="rounded-[20px] bg-[#2E2C29] text-white px-5 py-[18px]">
-            <h2 class="mb-3 text-[17px] font-bold flex items-center gap-2"><font-awesome-icon icon="fa-solid fa-hand-holding-dollar" />結算建議</h2>
+          <section class="rounded-[20px] bg-[#2E2C29] text-white px-5 py-[18px]" data-test="settlement">
+            <div class="mb-3 flex items-center gap-2">
+              <h2 class="flex-1 text-[17px] font-bold flex items-center gap-2"><font-awesome-icon icon="fa-solid fa-hand-holding-dollar" />結算建議</h2>
+              <button type="button" class="h-8 px-3 rounded-full bg-white/10 text-[13px] font-bold hover:bg-white/20" data-test="open-accounts" @click="accountsOpen = true">
+                <font-awesome-icon icon="fa-solid fa-building-columns" class="mr-1" />收款帳號
+              </button>
+            </div>
             <div v-if="settlement.transfers.length" class="flex flex-col gap-2">
-              <div v-for="(t, i) in settlement.transfers" :key="i" class="flex items-center gap-3 rounded-[14px] bg-white/10 p-3.5">
-                <span class="w-10 h-10 rounded-full bg-[#E6B422] text-[#2E2C29] font-black flex items-center justify-center">{{ t.from.slice(0, 1) }}</span>
-                <span class="flex-1 min-w-0 text-[15px] truncate">{{ t.from }} → {{ t.to }}</span>
-                <span class="text-xl font-black tabular-nums">{{ yen(t.amount) }}</span>
+              <div v-for="(t, i) in settlement.transfers" :key="`${t.from}-${t.to}-${i}`" class="rounded-[14px] bg-white/10 p-3.5" :data-test="`transfer-${i}`">
+                <div class="flex items-center gap-3">
+                  <span class="w-10 h-10 shrink-0 rounded-full bg-[#E6B422] text-[#2E2C29] font-black flex items-center justify-center">{{ t.from.slice(0, 1) }}</span>
+                  <span class="flex-1 min-w-0 text-[15px] truncate">{{ t.from }} → {{ t.to }}</span>
+                  <span class="text-right">
+                    <span class="block text-xl font-black tabular-nums">{{ yen(t.amount) }}</span>
+                    <span v-if="twdRate" class="block text-xs text-[#D7D2C6] tabular-nums">≈ NT$ {{ Math.round(t.amount * twdRate).toLocaleString() }}</span>
+                  </span>
+                </div>
+                <div v-if="accountOf(t.to)" class="mt-2 text-[13px] text-[#D7D2C6] tabular-nums truncate">
+                  {{ [accountOf(t.to)?.bank, accountOf(t.to)?.account].filter(Boolean).join(' ') }}<span v-if="accountOf(t.to)?.note">・{{ accountOf(t.to)?.note }}</span>
+                </div>
+                <div class="mt-2.5 flex flex-wrap gap-2">
+                  <button v-if="accountOf(t.to)?.account" type="button" class="h-9 px-3 rounded-full bg-white/15 text-[13px] font-bold hover:bg-white/25" @click="copy(accountOf(t.to)?.account || '', '帳號')">
+                    <font-awesome-icon icon="fa-regular fa-copy" class="mr-1" />複製帳號
+                  </button>
+                  <button type="button" class="h-9 px-3 rounded-full bg-white/15 text-[13px] font-bold hover:bg-white/25" @click="copy(String(t.amount), '金額')">
+                    <font-awesome-icon icon="fa-regular fa-copy" class="mr-1" />複製金額
+                  </button>
+                  <button type="button" class="h-9 px-3 rounded-full bg-white/15 text-[13px] font-bold hover:bg-white/25" :data-test="`transfer-go-${i}`" @click="quickTransfer(t)">
+                    <font-awesome-icon icon="fa-solid fa-paper-plane" class="mr-1" />{{ safeLink(accountOf(t.to)?.payLink) ? '開啟付款' : '傳給對方' }}
+                  </button>
+                  <button type="button" class="h-9 px-3 rounded-full bg-[#E6B422] text-[#2E2C29] text-[13px] font-bold" :data-test="`transfer-done-${i}`" @click="markSettled(t)">
+                    <font-awesome-icon icon="fa-solid fa-check" class="mr-1" />已轉帳
+                  </button>
+                </div>
+                <p v-if="!accountOf(t.to)" class="mt-2 text-xs text-[#D7D2C6]">{{ t.to }} 還沒填收款帳號，點右上角「收款帳號」就能加。</p>
               </div>
             </div>
-            <p v-else class="text-sm text-[#D7D2C6] py-1">目前沒有需要結算的款項</p>
+            <p v-else class="text-sm text-[#D7D2C6] py-1">{{ settledRows.length ? '都結清了 🎉' : '目前沒有需要結算的款項' }}</p>
+            <div v-if="settledRows.length" class="mt-3 border-t border-white/10 pt-3">
+              <div class="mb-1.5 text-[13px] text-[#D7D2C6]">已轉帳</div>
+              <div v-for="row in settledRows" :key="row.exp.id" class="flex items-center gap-2 py-1 text-sm" :data-test="`settled-${row.exp.id}`">
+                <font-awesome-icon icon="fa-solid fa-circle-check" class="text-[#8BC34A]" />
+                <span class="flex-1 min-w-0 truncate">{{ row.exp.payer }} → {{ row.exp.split[0] }}・{{ shortDate(row.exp.date) }}</span>
+                <span class="tabular-nums">{{ money(row.exp) }}</span>
+                <button type="button" class="ml-1 text-xs text-[#D7D2C6] underline" @click="undoSettled(row.exp)">復原</button>
+              </div>
+            </div>
           </section>
         </div>
       </div>
     </div>
+    <PaymentAccountsModal :isOpen="accountsOpen" :travelers="travelers" @close="accountsOpen = false" />
   </div>
 </template>
 
@@ -178,7 +216,9 @@ import { computed, ref } from 'vue'
 import { storeToRefs } from 'pinia'
 import { useTripStore } from '../../stores/trip'
 import type { Expense } from '../../stores/types'
-import { calculateSettlement, expensesInCurrency } from '../../utils/settlementUtil'
+import { buildSettlementExpense, calculateSettlement, expensesInCurrency, isSettlement, spendingOnly, transferText, type SettlementTransfer } from '../../utils/settlementUtil'
+import { useNotificationStore } from '../../stores/notification'
+import PaymentAccountsModal from './PaymentAccountsModal.vue'
 import { convertAmount } from '../../utils/eventForm'
 import { categoryStyle } from './categoryStyle'
 
@@ -198,14 +238,17 @@ const base = computed(() => (store.currencies[store.settings.currency] ? store.s
 const yen = (n: number) => (store.currencies[base.value]?.symbol || '¥') + Math.round(n || 0).toLocaleString()
 /** 單筆記帳用自己的幣別顯示 */
 const money = (e: Expense) => (store.currencies[e.currency || 'JPY']?.symbol || '') + Math.round(e.amount || 0).toLocaleString()
-const inBase = computed(() => expensesInCurrency(expenses.value, base.value, store.currencies))
+/** 換算成預設幣別（含還款紀錄，結算用） */
+const allInBase = computed(() => expensesInCurrency(expenses.value, base.value, store.currencies))
+/** 只算真正的花費（統計用，不含「A 轉帳給 B」） */
+const inBase = computed(() => spendingOnly(allInBase.value))
 const shortDate = (d: string) => (d || '').replace(/^\d{4}[-/]/, '').replace('-', '/')
 const twdRate = computed(() => (store.currencies['TWD'] && base.value !== 'TWD' ? convertAmount(1, base.value, 'TWD', store.currencies) : 0))
 const me = computed(() => travelers.value[0] || '我')
 
 const total = computed(() => inBase.value.reduce((s, e) => s + (e.amount || 0), 0))
 const paidByMe = computed(() => inBase.value.filter((e) => e.payer === me.value).reduce((s, e) => s + (e.amount || 0), 0))
-const dayCount = computed(() => new Set(expenses.value.map((e) => e.date).filter(Boolean)).size)
+const dayCount = computed(() => new Set(spendingOnly(expenses.value).map((e) => e.date).filter(Boolean)).size)
 
 const categoryName = (id: string) => store.categories.find((c) => c.id === id)?.name || id || '其他'
 
@@ -238,6 +281,7 @@ const chips = computed(() => [
 
 const rows = computed(() => expenses.value
   .map((exp, idx) => ({ exp, idx }))
+  .filter(({ exp }) => !isSettlement(exp))
   .filter(({ exp }) => filter.value === 'all' || exp.category === filter.value))
 
 const splitText = (e: Expense) => {
@@ -248,5 +292,57 @@ const splitText = (e: Expense) => {
   return people.join('、')
 }
 
-const settlement = computed(() => calculateSettlement(inBase.value, travelers.value))
+const settlement = computed(() => calculateSettlement(allInBase.value, travelers.value))
+
+// --- 收款帳號、快速轉帳、標記已轉帳 ---
+const notify = useNotificationStore()
+const accountsOpen = ref(false)
+const accountOf = (name: string) => store.settings.paymentAccounts?.[name]
+/** 只開 http(s) 連結，避免 javascript: 之類的網址 */
+const safeLink = (url?: string) => (url && /^https?:\/\//i.test(url.trim()) ? url.trim() : '')
+const settledRows = computed(() => expenses.value
+  .map((exp, idx) => ({ exp, idx }))
+  .filter(({ exp }) => isSettlement(exp))
+  .reverse())
+
+async function copy(text: string, what: string) {
+  try {
+    await navigator.clipboard.writeText(text)
+    notify.add(`已複製${what}`, 'success', 2000)
+  } catch {
+    notify.add('無法複製，請手動選取', 'error', 3000)
+  }
+}
+
+/** 有付款連結就打開；沒有就用系統分享（手機可直接傳 LINE），不支援時複製文字 */
+async function quickTransfer(t: SettlementTransfer) {
+  const acc = accountOf(t.to)
+  const link = safeLink(acc?.payLink)
+  if (link) {
+    if (acc?.account) await navigator.clipboard?.writeText(acc.account).catch(() => {})
+    window.open(link, '_blank', 'noopener')
+    return
+  }
+  const text = transferText(t, yen(t.amount), acc)
+  if (typeof navigator.share === 'function') {
+    try { await navigator.share({ title: '旅費結算', text }); return } catch (e) {
+      if ((e as Error)?.name === 'AbortError') return
+    }
+  }
+  await copy(text, '轉帳資訊')
+}
+
+function today() {
+  const d = new Date()
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
+}
+
+function markSettled(t: SettlementTransfer) {
+  store.addExpenseRecord(buildSettlementExpense(t, base.value, today()))
+  notify.add(`已記錄 ${t.from} 轉帳給 ${t.to} ${yen(t.amount)}`, 'success', 3000)
+}
+
+function undoSettled(exp: Expense) {
+  store.removeExpenseById(exp.id, expenses.value.indexOf(exp))
+}
 </script>
