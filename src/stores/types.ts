@@ -103,6 +103,13 @@ export interface Day {
     temp?: number;
     events: Event[];
     backups?: Event[]; // Legacy support
+    /** 這天的亮點（「今天」頁晚上的回顧：最喜歡哪一站、一句話） */
+    highlight?: DayHighlight;
+}
+
+export interface DayHighlight {
+    title: string;
+    note?: string;
 }
 
 // ============================================

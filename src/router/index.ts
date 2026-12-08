@@ -12,6 +12,11 @@ const router = createRouter({
             component: ItineraryView
         },
         {
+            path: '/today',
+            name: 'today',
+            component: () => import('../views/TodayView.vue')
+        },
+        {
             path: '/guides',
             name: 'guides',
             component: GuidesView
