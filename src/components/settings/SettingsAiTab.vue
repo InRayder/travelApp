@@ -140,6 +140,7 @@ import { listAvailableModels } from '../../services/geminiClient'
 import { aiAccess, redeemAiInvite, refreshAiAccess } from '../../services/aiProxy'
 import { useAuthStore } from '../../stores/auth'
 import SettingsAiAdmin from './SettingsAiAdmin.vue'
+import { clearPendingAiInvite, pendingAiInvite } from '../../services/aiInviteLink'
 
 const store = useTripStore()
 const auth = useAuthStore()
@@ -147,7 +148,8 @@ const showApiKeyGuide = ref(false)
 
 // ===== App 提供的 AI =====
 const appAiReady = computed(() => auth.isSignedIn && aiAccess.available && aiAccess.hasAccess)
-const inviteCode = ref('')
+// 從邀請連結打開、但自動開通失敗時，邀請碼先幫忙填好
+const inviteCode = ref(pendingAiInvite.code)
 const redeeming = ref(false)
 const redeemError = ref('')
 const reload = () => refreshAiAccess(auth.isSignedIn)
@@ -158,6 +160,7 @@ const redeem = async () => {
   try {
     await redeemAiInvite(inviteCode.value)
     inviteCode.value = ''
+    clearPendingAiInvite()
   } catch (e) {
     redeemError.value = e instanceof Error ? e.message : String(e)
   } finally {

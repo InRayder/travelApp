@@ -32,8 +32,13 @@
     </form>
     <div v-if="newCode" class="rounded-lg bg-white border border-purple-300 p-2 flex items-center justify-between gap-2">
       <span class="font-mono text-base font-bold tracking-widest text-purple-800">{{ newCode }}</span>
-      <button type="button" class="text-[11px] font-bold text-purple-700" @click="copy(newCode)">{{ copied === newCode ? '已複製' : '複製' }}</button>
+      <div class="flex items-center gap-2">
+        <button type="button" class="h-8 px-3 rounded-lg bg-purple-600 text-white text-[11px] font-bold flex items-center gap-1" data-test="ai-invite-share-new" @click="share(newCode)">
+          <font-awesome-icon icon="fa-solid fa-share-nodes" />{{ shared === newCode ? sharedLabel : '分享邀請' }}
+        </button>
+      </div>
     </div>
+    <p v-if="newCode" class="text-[11px] text-purple-700">分享的訊息裡有連結，對方點開、用 Google 登入就會自動開通，不用輸入邀請碼。</p>
 
     <div v-if="invites.length" class="space-y-1">
       <p class="text-[11px] font-bold text-purple-700">邀請碼</p>
@@ -46,7 +51,7 @@
             · 每天 {{ i.dailyLimit ?? perUserLimit }} 次
           </p>
         </div>
-        <button v-if="!i.revoked" type="button" class="text-purple-700 font-bold" @click="copy(i.code)">{{ copied === i.code ? '已複製' : '複製' }}</button>
+        <button v-if="!i.revoked" type="button" class="text-purple-700 font-bold" :data-test="`ai-invite-share-${i.code}`" @click="share(i.code)">{{ shared === i.code ? sharedLabel : '分享' }}</button>
         <button v-if="!i.revoked" type="button" class="text-red-600 font-bold" @click="revoke(i.code)">作廢</button>
       </div>
     </div>
@@ -68,6 +73,7 @@
 <script setup lang="ts">
 import { onMounted, reactive, ref } from 'vue'
 import { aiAdmin, type AiInvite, type AiUser } from '../../services/aiProxy'
+import { buildAiInviteLink, buildAiInviteMessage, shareText } from '../../services/aiInviteLink'
 
 const loading = ref(false)
 const creating = ref(false)
@@ -78,7 +84,6 @@ const total = ref(0)
 const totalLimit = ref(0)
 const perUserLimit = ref(50)
 const newCode = ref('')
-const copied = ref('')
 const form = reactive({ label: '', maxUses: 1, expiresInDays: 30, dailyLimit: '' as string | number })
 
 const fmtDate = (iso: string) => new Date(iso).toLocaleDateString('zh-TW', { month: 'numeric', day: 'numeric' })
@@ -150,13 +155,25 @@ async function toggleUser(u: AiUser) {
   }
 }
 
-async function copy(code: string) {
+const shared = ref('')
+const sharedLabel = ref('')
+
+/** 系統分享（手機的 LINE、訊息…）一段說明＋自動開通連結；不支援時複製整段文字 */
+async function share(code: string) {
+  const inv = invites.value.find(i => i.code === code)
+  const text = buildAiInviteMessage(code, {
+    link: buildAiInviteLink(code),
+    dailyLimit: inv ? (inv.dailyLimit ?? perUserLimit.value) : perUserLimit.value,
+    expiresAt: inv?.expiresAt ?? null,
+  })
   try {
-    await navigator.clipboard.writeText(code)
-    copied.value = code
-    setTimeout(() => { if (copied.value === code) copied.value = '' }, 1500)
+    const result = await shareText('Easy Trip AI 邀請', text)
+    if (result === 'cancelled') return
+    shared.value = code
+    sharedLabel.value = result === 'shared' ? '已分享' : '已複製邀請文字'
+    setTimeout(() => { if (shared.value === code) shared.value = '' }, 2000)
   } catch {
-    // 不支援剪貼簿時忽略，邀請碼已顯示在畫面上
+    error.value = '無法分享或複製，請手動複製邀請碼'
   }
 }
 
