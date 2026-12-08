@@ -21,7 +21,7 @@
             </button>
             <h3 class="text-lg font-black text-jp-dark">設定</h3>
           </div>
-          <div class="flex-1 overflow-y-auto hide-scrollbar pb-4">
+          <div class="flex-1 overflow-y-auto hide-scrollbar pb-[calc(96px+env(safe-area-inset-bottom))] md:pb-4">
             <template v-for="group in groups" :key="group.name">
               <div class="px-5 pt-3 pb-1.5 text-xs font-bold text-gray-500">{{ group.name }}</div>
               <div class="mx-3 rounded-2xl bg-white border border-[#EEE7D6] overflow-hidden">
@@ -61,7 +61,7 @@
               <font-awesome-icon icon="fa-solid fa-times" class="text-lg" />
             </button>
           </div>
-          <div class="flex-1 overflow-y-auto hide-scrollbar px-5 md:px-6 pb-8 pt-1">
+          <div class="flex-1 overflow-y-auto hide-scrollbar px-5 md:px-6 pb-[calc(96px+env(safe-area-inset-bottom))] md:pb-8 pt-1">
             <div class="max-w-xl">
               <SettingsTripTab v-if="activeTab === 'trip'" />
               <SettingsPassesTab v-else-if="activeTab === 'passes'" />
@@ -102,7 +102,7 @@ import SettingsAccountTab from './settings/SettingsAccountTab.vue'
 import SettingsMembersTab from './settings/SettingsMembersTab.vue'
 import SettingsPassesTab from './settings/SettingsPassesTab.vue'
 import SettingsSystemTab from './settings/SettingsSystemTab.vue'
-import { useDynamicZIndex } from '../composables/useZIndex'
+import { useDynamicZIndex, settingsLayer } from '../composables/useZIndex'
 import { useConfirmModal } from '../composables/useConfirmModal'
 import { SETTINGS_DIALOG_KEY } from './settings/dialog'
 import pkg from '../../package.json'
@@ -115,6 +115,7 @@ const props = defineProps<{
 }>()
 
 const { zIndex } = useDynamicZIndex(toRef(props, 'isOpen'))
+watch([() => props.isOpen, zIndex], ([open, z]) => { settingsLayer.value = open ? z : 0 }, { immediate: true })
 
 const emit = defineEmits(['close'])
 
