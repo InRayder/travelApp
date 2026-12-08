@@ -1,4 +1,5 @@
 // App 提供的 AI（api/ai.js）整合測試：在 Auth＋Firestore 模擬器上跑真正的 handler。
+// 以 --no-experimental-require-module 執行，模擬 Vercel 不支援 require(ESM) 的環境。
 // 執行：npm run test:ai（需要 Java）。Gemini 用假金鑰，所以「呼叫成功」的路徑不測，改測失敗時會退回額度。
 process.env.GEMINI_API_KEY = 'fake-key-for-emulator-test'
 process.env.AI_ADMIN_EMAILS = 'admin@example.com'
@@ -10,17 +11,24 @@ process.env.GCLOUD_PROJECT ||= 'demo-easytrip'
 const { default: handler } = await import('../api/ai.js')
 const { getAdmin } = await import('../api/_lib/firebaseAdmin.js')
 const { taipeiDayKey } = await import('../api/_lib/aiCore.js')
-const { auth, db } = getAdmin()
+const { db } = getAdmin()
 
 let pass = 0, fail = 0
 function t(name, ok, detail = '') { if (ok) { pass++; console.log('ok  ', name) } else { fail++; console.log('FAIL', name, detail) } }
 
+// 用 Auth 模擬器的 REST API 建帳號（不用 firebase-admin/auth，讓整個測試能在不支援 require(esm) 的 Node 上跑）
+const AUTH = `http://${process.env.FIREBASE_AUTH_EMULATOR_HOST}/identitytoolkit.googleapis.com/v1`
+async function post(url, body, headers = {}) {
+  const r = await fetch(url, { method: 'POST', headers: { 'content-type': 'application/json', ...headers }, body: JSON.stringify(body) })
+  return r.json()
+}
 async function tokenFor(email, emailVerified) {
-  const user = await auth.createUser({ email, password: 'secret123', emailVerified })
-  const r = await fetch(`http://${process.env.FIREBASE_AUTH_EMULATOR_HOST}/identitytoolkit.googleapis.com/v1/accounts:signInWithPassword?key=fake`, {
-    method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ email, password: 'secret123', returnSecureToken: true })
-  })
-  return { uid: user.uid, token: (await r.json()).idToken }
+  const up = await post(`${AUTH}/accounts:signUp?key=fake`, { email, password: 'secret123', returnSecureToken: true })
+  if (emailVerified) {
+    await post(`${AUTH}/projects/${process.env.GCLOUD_PROJECT}/accounts:update`, { localId: up.localId, emailVerified: true }, { authorization: 'Bearer owner' })
+  }
+  const r = await post(`${AUTH}/accounts:signInWithPassword?key=fake`, { email, password: 'secret123', returnSecureToken: true })
+  return { uid: up.localId, token: r.idToken }
 }
 
 async function call(action, token, body, method = action === 'status' ? 'GET' : 'POST') {
@@ -90,6 +98,19 @@ t('停用後不能呼叫', r.code === 403)
 r = await call('admin', admin.token, { op: 'revokeInvite', code })
 r = await call('admin', admin.token, { op: 'listInvites' })
 t('作廢邀請碼', r.body.invites.find(i => i.code === code)?.revoked === true)
+
+// 刪除：開通紀錄與邀請碼一起刪掉，之後可以用新的邀請碼重新開通（即使之前被停用）
+r = await call('admin', bob.token, { op: 'deleteUser', uid: bob.uid })
+t('一般人不能刪除', r.code === 403)
+r = await call('admin', admin.token, { op: 'deleteUser', uid: bob.uid })
+t('刪除開通紀錄', r.code === 200 && r.body.deletedInvite === code, JSON.stringify(r.body))
+t('連同邀請碼刪除', !(await db.doc(`aiInvites/${code}`).get()).exists && !(await db.doc(`aiAccess/${bob.uid}`).get()).exists)
+r = await call('admin', admin.token, { op: 'createInvite', label: '新額度', maxUses: 1, expiresInDays: 0, dailyLimit: 5 })
+const code2 = r.body?.code
+r = await call('redeem', bob.token, { code: code2 })
+r = await call('status', bob.token)
+t('刪除後可用新邀請碼開通、新額度', r.body.hasAccess === true && r.body.limit === 5, JSON.stringify(r.body))
+t('刪除後今天用量歸零', r.body.used === 0, JSON.stringify(r.body))
 
 r = await call('status', fakeAdmin.token)
 t('信箱沒驗證不算管理者', r.body.isAdmin === false)

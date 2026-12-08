@@ -241,15 +241,15 @@
                 <div>
                   <p class="text-[10px] text-gray-400 font-bold mb-1">當日預估花費</p>
                   <div class="flex items-baseline gap-2">
-                    <span class="text-xl font-bold text-jp-dark font-mono">{{ store.currentCurrency.symbol }}{{ Math.round(dailyTotal * store.currentCurrency.rate).toLocaleString() }}</span>
-                    <span v-if="store.settings.currency !== 'TWD'" class="text-[10px] text-gray-400 font-bold">≈ NT$ {{ Math.round(dailyTotal * 0.22).toLocaleString() }}</span>
+                    <span class="text-xl font-bold text-jp-dark font-mono">{{ store.currentCurrency.symbol }}{{ Math.round(dailyTotal).toLocaleString() }}</span>
+                    <span v-if="store.settings.currency !== 'TWD'" class="text-[10px] text-gray-400 font-bold">≈ NT$ {{ toTwd(dailyTotal).toLocaleString() }}</span>
                   </div>
                 </div>
                 <div>
                   <p class="text-[10px] text-gray-400 font-bold mb-1">總共預估花費</p>
                   <div class="flex items-baseline gap-2">
-                    <span class="text-xl font-bold text-jp-dark font-mono">{{ store.currentCurrency.symbol }}{{ Math.round(totalEstimatedCost * store.currentCurrency.rate).toLocaleString() }}</span>
-                    <span v-if="store.settings.currency !== 'TWD'" class="text-[10px] text-gray-400 font-bold">≈ NT$ {{ Math.round(totalEstimatedCost * 0.22).toLocaleString() }}</span>
+                    <span class="text-xl font-bold text-jp-dark font-mono">{{ store.currentCurrency.symbol }}{{ Math.round(totalEstimatedCost).toLocaleString() }}</span>
+                    <span v-if="store.settings.currency !== 'TWD'" class="text-[10px] text-gray-400 font-bold">≈ NT$ {{ toTwd(totalEstimatedCost).toLocaleString() }}</span>
                   </div>
                 </div>
               </div>
@@ -402,9 +402,11 @@ const selectedEventIndex = ref(0)
 const { mode: layoutMode, isPhone } = useLayoutMode()
 
 // --- iPad／桌面版專用 ---
+/** dailyTotal／totalEstimatedCost 已經是預設幣別的金額；匯率都是「1 日圓 = ? 該幣別」，換台幣要先除回日圓 */
+const toTwd = (n: number) => Math.round(n / (store.currentCurrency.rate || 1) * (store.currencies.TWD?.rate || 0.22))
 const costSummary = computed(() => {
-  const fmt = (n: number) => `${store.currentCurrency.symbol}${Math.round(n * store.currentCurrency.rate).toLocaleString()}`
-  const twd = (n: number) => `NT$ ${Math.round(n * 0.22).toLocaleString()}`
+  const fmt = (n: number) => `${store.currentCurrency.symbol}${Math.round(n).toLocaleString()}`
+  const twd = (n: number) => `NT$ ${toTwd(n).toLocaleString()}`
   const showTwd = store.settings.currency !== 'TWD'
   return {
     day: fmt(dailyTotal.value),

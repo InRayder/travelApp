@@ -2,7 +2,7 @@
  * Gemini AI 模型統一管理
  *
  * 目的：所有可供選擇的 Gemini 模型版本、預設值與快速模型都集中於此檔案維護，
- * 避免同樣的模型字串（如 'gemini-2.5-flash'）散落在各個元件與服務中。
+ * 避免同樣的模型字串（如 'gemini-3.8-flash'）散落在各個元件與服務中。
  *
  * 新增、更新或下架 Gemini 模型版本時，只需修改本檔案，
  * SettingsModal 下拉選單與所有 AI 呼叫點都會自動同步。
@@ -20,28 +20,42 @@ export interface AiModelOption {
  *  未綁定 Google Cloud 帳單的 API Key 使用 Preview 模型很容易遇到 429 配額錯誤，故加上提示標籤。
  */
 export const AI_MODEL_OPTIONS: AiModelOption[] = [
-    { value: 'gemini-2.5-flash', label: 'Gemini 2.5 Flash (推薦・穩定版)' },
-    { value: 'gemini-2.5-flash-lite', label: 'Gemini 2.5 Flash-Lite (最快速・穩定版)' },
-    { value: 'gemini-2.5-pro', label: 'Gemini 2.5 Pro (進階思考・穩定版)' },
-    { value: 'gemini-3.7-flash', label: 'Gemini 3.7 Flash (最新旗艦・Preview，免費額度有限)' },
+    { value: 'gemini-3.8-flash', label: 'Gemini 3.8 Flash (推薦・穩定版)' },
+    { value: 'gemini-3.6-flash', label: 'Gemini 3.6 Flash (穩定版)' },
+    { value: 'gemini-3.5-flash-lite', label: 'Gemini 3.5 Flash-Lite (最快速・穩定版)' },
     { value: 'gemini-3.1-pro-preview', label: 'Gemini 3.1 Pro Preview (深度推理・Preview，免費額度有限)' },
 ]
 
 /** 使用者尚未於設定中選擇模型時的預設值，也是新使用者/重置資料後的初始設定值 */
-export const DEFAULT_AI_MODEL = 'gemini-2.5-flash'
+export const DEFAULT_AI_MODEL = 'gemini-3.8-flash'
 
 /** 固定用於輕量、即時任務（例如即時翻譯）的模型，不受使用者設定影響 */
-export const FAST_AI_MODEL = 'gemini-2.5-flash-lite'
+export const FAST_AI_MODEL = 'gemini-3.5-flash-lite'
+
+/** Google 已不開放給新使用者的舊模型：設定裡存的是這些就自動換成新的，避免 404 */
+export const RETIRED_AI_MODELS: Record<string, string> = {
+    'gemini-2.5-flash': DEFAULT_AI_MODEL,
+    'gemini-2.5-flash-lite': FAST_AI_MODEL,
+    'gemini-2.5-pro': DEFAULT_AI_MODEL,
+    'gemini-3.7-flash': DEFAULT_AI_MODEL,
+    'gemini-2.0-flash': DEFAULT_AI_MODEL,
+    'gemini-2.0-flash-lite': FAST_AI_MODEL,
+    'gemini-1.5-flash': DEFAULT_AI_MODEL,
+    'gemini-1.5-pro': DEFAULT_AI_MODEL,
+}
 
 /** 使用者尚未於設定中設定「Google 即時搜尋」開關時的預設值（維持既有行為：預設開啟） */
 export const DEFAULT_ENABLE_GOOGLE_SEARCH = true
 
 /**
  * 解析實際要使用的模型名稱：
- * 優先使用傳入的模型（例如使用者於設定中選擇的值），若為空則回退至 {@link DEFAULT_AI_MODEL}。
+ * 優先使用傳入的模型（例如使用者於設定中選擇的值），若為空則回退至 {@link DEFAULT_AI_MODEL}；
+ * 已下架的舊模型自動換成對應的新模型。
  */
 export function resolveAiModel(model?: string | null): string {
-    return model || DEFAULT_AI_MODEL
+    const m = (model || '').replace(/^models\//, '')
+    if (!m) return DEFAULT_AI_MODEL
+    return RETIRED_AI_MODELS[m] || m
 }
 
 /**
@@ -81,7 +95,7 @@ export function getAiErrorMessage(error: unknown): string {
     }
 
     if (code === 429 || status === 'RESOURCE_EXHAUSTED') {
-        return '已超過 Gemini API 使用配額（429 Quota Exceeded）。常見原因：① 此 API Key 尚未在 Google Cloud 綁定帳單，較新的 Preview 模型（如 Gemini 3 系列）在免費額度下配額非常有限，很容易被用完；② 短時間內請求過於頻繁。建議：改用「設定」中標示「穩定版」的 Gemini 2.5 系列模型，或至 Google AI Studio 綁定帳單以提高配額。'
+        return '已超過 Gemini API 使用配額（429 Quota Exceeded）。常見原因：① 此 API Key 尚未在 Google Cloud 綁定帳單，較新的 Preview 模型（如 Gemini 3 系列）在免費額度下配額非常有限，很容易被用完；② 短時間內請求過於頻繁。建議：改用「設定」中標示「穩定版」的模型，或至 Google AI Studio 綁定帳單以提高配額。'
     }
     if (code === 401 || code === 403 || status === 'PERMISSION_DENIED' || status === 'UNAUTHENTICATED') {
         return 'API Key 無效或權限不足，請至「設定」重新確認 Gemini API Key 是否正確、是否已啟用。'

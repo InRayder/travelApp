@@ -90,7 +90,7 @@ Easy Trip 用 Firebase（Authentication＋Firestore）做 Google 登入與跨裝
 
 ## 8. App 提供的 AI（邀請碼＋每日上限）
 
-使用者不用自己申請 Gemini 金鑰：登入後在「設定 → AI 助手」輸入你發的邀請碼就能用，每天有次數上限。金鑰只在 Vercel 伺服器（`api/ai.js`），不會出現在前端程式、Firestore 或瀏覽器。
+使用者不用自己申請 Gemini 金鑰：登入後在「設定 → AI 助手」輸入你發的邀請碼就能用，每天有次數上限。金鑰只在 Vercel 伺服器（`api/ai.js`、`api/_lib/aiHandler.js`），不會出現在前端程式、Firestore 或瀏覽器。
 
 **1. 準備 Gemini 金鑰（建議另開一把專用的）**
 - [Google AI Studio](https://aistudio.google.com/app/apikey) 建立金鑰。若要超過免費額度，需要在該 Google Cloud 專案綁定帳單。
@@ -110,21 +110,27 @@ Easy Trip 用 Firebase（Authentication＋Firestore）做 Google 登入與跨裝
 | `AI_ADMIN_EMAILS` | 管理者的 Google 信箱，逗號分隔；管理者不用邀請碼，並可在設定頁產生邀請碼 | 是 |
 | `AI_DAILY_LIMIT_PER_USER` | 每人每天次數，預設 50 | 否 |
 | `AI_DAILY_LIMIT_TOTAL` | 全站每天總次數，預設 500，保護帳單 | 否 |
-| `AI_ALLOWED_MODELS` | 允許的模型，逗號分隔，預設 `gemini-2.5-flash,gemini-2.5-flash-lite`；其他模型自動改用第一個 | 否 |
+| `AI_ALLOWED_MODELS` | 允許的模型，逗號分隔，預設 `gemini-3.8-flash,gemini-3.5-flash-lite`；其他模型自動改用第一個 | 否 |
 | `AI_DEFAULT_MODEL` | 預設模型，需在允許清單內 | 否 |
 | `AI_ALLOW_SEARCH` | `0` 關閉 Google 即時搜尋（搜尋超過免費額度會另外計費），預設開啟 | 否 |
 | `AI_DISABLED` | `1` 立即暫停 App 提供的 AI（緊急停止用） | 否 |
 
-設定完重新部署。Vercel 的 Node.js 版本需為 22 以上（Project → Settings → General）。
+設定完重新部署（環境變數改了不會套用到已經部署好的版本）。`package.json` 的 `engines.node` 已指定 22.x，Vercel 會自動用 Node 22。
 
 **4. 發邀請碼**
-- 用 `AI_ADMIN_EMAILS` 裡的帳號登入 → 設定 → AI 助手 → 「邀請碼管理」→ 產生邀請碼，複製給旅伴。
+- 用 `AI_ADMIN_EMAILS` 裡的帳號登入 → 設定 → AI 助手 → 「邀請碼管理」→ 產生邀請碼 → 按「分享邀請」。手機會打開系統分享（LINE、訊息…），電腦會複製一段邀請文字。
+- 邀請文字裡的連結長這樣：`https://你的網址/?ai=ABCD-2345`。對方點開、用 Google 登入後就會自動開通，不用輸入邀請碼，也不用自己的金鑰；自動開通失敗時，設定頁會打開並預先填好邀請碼。
 - 可設定可用人數、有效天數、每人每天次數；可作廢邀請碼（已開通的人不受影響）、調整個人上限或停用某個人。
 - 每日用量在台灣時間午夜歸零；AI 呼叫失敗不扣次數。
 
 **資料**：`aiInvites`（邀請碼）、`aiAccess`（開通名單）、`aiUsage/<日期>`（每日用量），`firestore.rules` 禁止前端讀寫，只有伺服器能碰。
 
-**測試**：`npm run test:ai` 在 Auth＋Firestore 模擬器上跑 `api/ai.js`（需要 Java）。
+**出錯時怎麼查**
+- 設定頁「App 提供的 AI」會直接顯示原因，例如「Vercel 沒有設定環境變數 FIREBASE_SERVICE_ACCOUNT」「服務帳戶和前端用的不是同一個 Firebase 專案」。
+- 要看完整錯誤：Vercel → 專案 → 上方 **Logs** → 右上時間選「Last 30 minutes」→ 搜尋框輸入 `/api/ai` → 點紅色那一列，右側的訊息就是原因（以 `AI endpoint error`、`AI handler failed to load` 或 `Firebase Admin init failed` 開頭）。
+- 預覽網址（PR 的 Preview）和正式網址的環境變數是分開的：新增環境變數時要勾 **Preview**，預覽站才拿得到。
+
+**測試**：`npm run test:ai` 在 Auth＋Firestore 模擬器上跑 `api/_lib/aiHandler.js`（需要 Java）。
 
 ## 9. 之後的階段
 
