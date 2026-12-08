@@ -87,14 +87,23 @@ const route = useRoute()
  * 手機頁首：任何頁面往下捲就縮小，捲回頂端再展開（原本只有行程、攻略、記帳各自處理）。
  * 捲動事件不會冒泡，所以在外層用 capture 統一接；用兩個門檻避免頁首高度改變時來回跳動。
  */
+let headerLockUntil = 0
 const onViewScroll = (e: Event) => {
   if (!isPhone.value) return
   const el = e.target as HTMLElement
-  if (!el || typeof el.scrollTop !== 'number' || el.scrollHeight <= el.clientHeight) return
-  if (el.scrollTop > 60) {
-    if (!store.headerCollapsed) store.setHeaderCollapsed(true)
+  if (!el || typeof el.scrollTop !== 'number') return
+  // 頁首縮放動畫（約 300ms）期間容器高度一直在變，這段時間的捲動事件不理會
+  if (Date.now() < headerLockUntil) return
+  const room = el.scrollHeight - el.clientHeight
+  if (!store.headerCollapsed) {
+    // 內容要夠長：縮小後多出約 60px 高度，可捲距離會變短；不夠長就不縮，避免縮了又被彈回頂端而一直抽動
+    if (el.scrollTop > 60 && room > 160) {
+      store.setHeaderCollapsed(true)
+      headerLockUntil = Date.now() + 400
+    }
   } else if (el.scrollTop <= 8) {
-    if (store.headerCollapsed) store.setHeaderCollapsed(false)
+    store.setHeaderCollapsed(false)
+    headerLockUntil = Date.now() + 400
   }
 }
 watch(() => route.path, () => { store.setHeaderCollapsed(false) })
