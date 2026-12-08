@@ -10,6 +10,9 @@
           <div class="text-[#6E695F]" :class="compact ? 'text-xs' : 'text-sm'">{{ store.title || '我的旅程' }}・{{ travelers.length }} 人分帳</div>
           <h1 class="mt-0.5 font-black" :class="compact ? 'text-2xl' : 'text-[30px]'">記帳分帳</h1>
         </div>
+        <button v-if="aiAvailable && store.canEditExpenses" type="button" class="h-11 px-3.5 rounded-xl bg-white border border-[#E5DFCE] text-[15px] font-bold flex items-center gap-2" data-test="acc-snap-receipt" @click="openAiSnap('receipt')">
+          <font-awesome-icon icon="fa-solid fa-camera" />拍收據
+        </button>
         <button type="button" class="h-11 px-[18px] rounded-xl bg-[#2E2C29] text-white text-[15px] font-bold flex items-center gap-2" @click="emit('add')">
           <font-awesome-icon icon="fa-solid fa-plus" />記一筆
         </button>
@@ -173,6 +176,8 @@
 </template>
 
 <script setup lang="ts">
+import { openAiSnap } from '../../composables/useAiSnap'
+import { useAiAvailable } from '../../composables/useAiAvailable'
 import { computed, ref } from 'vue'
 import { storeToRefs } from 'pinia'
 import { useTripStore } from '../../stores/trip'
@@ -190,6 +195,7 @@ const emit = defineEmits<{
 }>()
 
 const store = useTripStore()
+const aiAvailable = useAiAvailable()
 const { expenses, travelers } = storeToRefs(store)
 
 // 所有統計換算成預設幣別（原本固定當成日圓，台幣記帳會直接相加）

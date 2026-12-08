@@ -86,6 +86,19 @@
           </button>
         </RouterLink>
 
+        <!-- AI 拍拍 -->
+        <button
+          v-if="aiAvailable"
+          @click="closeMoreMenu(); openAiSnap('menu')"
+          class="flex flex-col items-center gap-2 p-3 rounded-2xl transition-all text-gray-600 hover:bg-gray-50"
+          data-test="more-ai-snap"
+        >
+          <div class="w-12 h-12 rounded-xl bg-gray-100 flex items-center justify-center">
+            <font-awesome-icon icon="fa-solid fa-camera" class="text-xl" />
+          </div>
+          <span class="text-xs font-medium">AI 拍拍</span>
+        </button>
+
         <!-- 設定 -->
         <button 
           @click="openSettings" 
@@ -116,9 +129,12 @@ import { ref, computed } from 'vue'
 import { RouterLink, useRoute } from 'vue-router'
 import { useTripStore } from '../stores/trip.ts'
 import { settingsLayer } from '../composables/useZIndex'
+import { openAiSnap } from '../composables/useAiSnap'
+import { useAiAvailable } from '../composables/useAiAvailable'
 
 const route = useRoute()
 const store = useTripStore()
+const aiAvailable = useAiAvailable()
 
 const isMoreMenuOpen = ref(false)
 
