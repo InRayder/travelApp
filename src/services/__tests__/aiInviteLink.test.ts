@@ -1,4 +1,4 @@
-import { describe, it, expect, beforeEach } from 'vitest'
+import { describe, it, expect, beforeEach, vi } from 'vitest'
 import { buildAiInviteLink, buildAiInviteMessage, captureAiInviteFromUrl, clearPendingAiInvite, pendingAiInvite } from '../aiInviteLink'
 
 describe('AI 邀請連結', () => {
@@ -30,5 +30,17 @@ describe('AI 邀請連結', () => {
         expect(msg).toContain('ABCD-2345')
         expect(msg).toContain('每天可以用 30 次')
         expect(msg).toContain('2027/01/31')
+    })
+})
+
+describe('系統分享帶連結', () => {
+    it('連結放在 url（AirDrop 用），文字裡不重複', async () => {
+        const { shareText } = await import('../aiInviteLink')
+        const share = vi.fn(async () => {})
+        Object.defineProperty(navigator, 'share', { value: share, configurable: true })
+        const r = await shareText('t', '第一行\nhttps://x/?ai=A\n最後', 'https://x/?ai=A')
+        expect(r).toBe('shared')
+        expect(share).toHaveBeenCalledWith({ title: 't', text: '第一行\n最後', url: 'https://x/?ai=A' })
+        Object.defineProperty(navigator, 'share', { value: undefined, configurable: true })
     })
 })

@@ -36,7 +36,14 @@
         <button type="button" class="h-8 px-3 rounded-lg bg-purple-600 text-white text-[11px] font-bold flex items-center gap-1" data-test="ai-invite-share-new" @click="share(newCode)">
           <font-awesome-icon icon="fa-solid fa-share-nodes" />{{ shared === newCode ? sharedLabel : '分享邀請' }}
         </button>
+        <button type="button" class="h-8 w-8 rounded-lg border border-purple-200 text-purple-700" aria-label="顯示 QR Code" :aria-pressed="qrFor === newCode" data-test="ai-invite-qr-new" @click="toggleQr(newCode)">
+          <font-awesome-icon icon="fa-solid fa-qrcode" />
+        </button>
       </div>
+    </div>
+    <div v-if="newCode && qrFor === newCode && qrDataUrl" class="flex flex-col items-center gap-1" data-test="ai-invite-qr">
+      <img :src="qrDataUrl" alt="AI 邀請連結 QR Code" class="w-44 h-44 rounded-xl border border-purple-100 bg-white p-2" />
+      <span class="text-[11px] text-purple-700">用手機相機掃描，登入後自動開通</span>
     </div>
     <p v-if="newCode" class="text-[11px] text-purple-700">分享的訊息裡有連結，對方點開、用 Google 登入就會自動開通，不用輸入邀請碼。</p>
 
@@ -52,7 +59,12 @@
           </p>
         </div>
         <button type="button" class="text-purple-700 font-bold" :data-test="`ai-invite-share-${i.code}`" @click="share(i.code)">{{ shared === i.code ? sharedLabel : '分享' }}</button>
+        <button type="button" class="text-purple-700" aria-label="顯示 QR Code" :aria-pressed="qrFor === i.code" :data-test="`ai-invite-qr-${i.code}`" @click="toggleQr(i.code)"><font-awesome-icon icon="fa-solid fa-qrcode" /></button>
         <button type="button" class="text-red-600 font-bold" @click="revoke(i.code)">作廢</button>
+      </div>
+      <div v-for="i in activeInvites.filter(x => x.code === qrFor && x.code !== newCode && qrDataUrl)" :key="`qr-${i.code}`" class="flex flex-col items-center gap-1 py-1" data-test="ai-invite-qr">
+        <img :src="qrDataUrl" :alt="`${i.code} 的邀請連結 QR Code`" class="w-44 h-44 rounded-xl border border-purple-100 bg-white p-2" />
+        <span class="text-[11px] text-purple-700">{{ i.code }}・用手機相機掃描，登入後自動開通</span>
       </div>
     </div>
     <!-- 已作廢、已用完、已過期的邀請碼收在這裡 -->
@@ -201,6 +213,23 @@ const revokedUsers = computed(() => users.value.filter(u => u.revoked))
 const showInactiveInvites = ref(false)
 const showRevokedUsers = ref(false)
 
+// QR Code：當面邀請時給對方掃
+const qrFor = ref('')
+const qrDataUrl = ref('')
+async function toggleQr(code: string) {
+  if (qrFor.value === code) { qrFor.value = ''; return }
+  qrFor.value = code
+  qrDataUrl.value = ''
+  try {
+    const QRCode = await import('qrcode')
+    const svg = await QRCode.toString(buildAiInviteLink(code), { type: 'svg', margin: 1, color: { dark: '#2B2B2B', light: '#FFFFFF' } })
+    if (qrFor.value === code) qrDataUrl.value = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg)
+  } catch (e) {
+    console.warn('產生 QR Code 失敗', e)
+    qrFor.value = ''
+  }
+}
+
 const shared = ref('')
 const sharedLabel = ref('')
 
@@ -213,7 +242,7 @@ async function share(code: string) {
     expiresAt: inv?.expiresAt ?? null,
   })
   try {
-    const result = await shareText('Easy Trip AI 邀請', text)
+    const result = await shareText('Easy Trip AI 邀請', text, buildAiInviteLink(code))
     if (result === 'cancelled') return
     shared.value = code
     sharedLabel.value = result === 'shared' ? '已分享' : '已複製邀請文字'

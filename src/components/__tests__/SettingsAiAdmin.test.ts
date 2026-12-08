@@ -39,3 +39,15 @@ describe('邀請碼管理', () => {
         expect(text()).toContain('阿凱')
     })
 })
+
+describe('邀請碼 QR Code', () => {
+    it('按 QR 按鈕顯示含自動開通連結的 QR Code', async () => {
+        const w = mount(SettingsAiAdmin, { global: { stubs: { 'font-awesome-icon': true } } })
+        await flushPromises()
+        await w.get('[data-test="ai-invite-qr-AAAA-1111"]').trigger('click')
+        await flushPromises()
+        await new Promise(r => setTimeout(r, 50))
+        const img = w.get('[data-test=ai-invite-qr] img')
+        expect(img.attributes('src')).toMatch(/^data:image\/svg\+xml/)
+    })
+})

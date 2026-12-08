@@ -48,11 +48,13 @@ export function buildAiInviteMessage(code: string, opts: { link: string; dailyLi
     ].join('\n')
 }
 
-/** 用系統分享（手機的 LINE、訊息…），不支援時複製到剪貼簿 */
-export async function shareText(title: string, text: string): Promise<'shared' | 'copied' | 'cancelled'> {
+/** 用系統分享（LINE、訊息、AirDrop…），不支援時複製到剪貼簿 */
+export async function shareText(title: string, text: string, url?: string): Promise<'shared' | 'copied' | 'cancelled'> {
     if (typeof navigator !== 'undefined' && typeof navigator.share === 'function') {
         try {
-            await navigator.share({ title, text })
+            // 連結另外放在 url：AirDrop 會直接傳連結（對方點了就打開），LINE 等 App 會把文字和連結一起帶過去
+            const body = url ? text.split('\n').filter(line => line.trim() !== url).join('\n') : text
+            await navigator.share(url ? { title, text: body, url } : { title, text })
             return 'shared'
         } catch (e) {
             if (e instanceof Error && e.name === 'AbortError') return 'cancelled'
