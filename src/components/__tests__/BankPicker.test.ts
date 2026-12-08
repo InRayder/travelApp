@@ -20,7 +20,8 @@ describe('銀行選單', () => {
         await input.setValue('中信')
         expect(w.findAll('[role="option"]').map(o => o.text())).toEqual(['822中國信託'])
         await w.find('[data-test="bank-option-822"]').trigger('mousedown')
-        expect(w.emitted('update:modelValue')!.at(-1)).toEqual(['822 中國信託'])
+        const ev = w.emitted('update:modelValue')!
+        expect(ev[ev.length - 1]).toEqual(['822 中國信託'])
         expect(w.find('[role="listbox"]').exists()).toBe(false)
     })
 })
