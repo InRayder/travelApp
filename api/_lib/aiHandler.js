@@ -49,13 +49,14 @@ function send(res, status, body, extraHeaders = {}) {
     res.status(status).json(body)
 }
 
-async function authenticate(req, auth) {
+async function authenticate(req, admin) {
     const header = String(req.headers.authorization || '')
     const token = header.startsWith('Bearer ') ? header.slice(7) : ''
     if (!token) throw new RequestError(401, 'unauthenticated', '請先登入')
     try {
-        return await auth.verifyIdToken(token)
-    } catch {
+        return await admin.verifyIdToken(token)
+    } catch (e) {
+        console.warn('ID token rejected:', e?.code || e?.message)
         throw new RequestError(401, 'unauthenticated', '登入已過期，請重新登入')
     }
 }
@@ -268,7 +269,7 @@ export default async function handler(req, res) {
             console.error('Firebase Admin init failed:', e?.message)
             throw new RequestError(503, 'not_configured', `App 提供的 AI 尚未設定完成：${adminSetupProblem(e)}`)
         }
-        const user = await authenticate(req, admin.auth)
+        const user = await authenticate(req, admin)
         const body = typeof req.body === 'string' ? JSON.parse(req.body || '{}') : (req.body || {})
         if (action === 'status') return send(res, 200, await handleStatus(admin.db, user, config))
         if (action === 'redeem') return send(res, 200, await handleRedeem(admin.db, user, body))
