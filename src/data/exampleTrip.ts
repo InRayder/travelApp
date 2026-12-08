@@ -124,8 +124,8 @@ export const EXAMPLE_TRIP: Partial<TripState> = {
     checklists: CHECKLISTS,
     attractionGuides: { ...DEFAULT_GUIDES, ...EXTRA_GUIDES },
     passes: [
-        { id: 'pass_jr_kyushu', name: 'JR 九州鐵路周遊券（北九州 3 日）', imageUrl: 'https://www.jrkyushu.co.jp/english/railpass/img/railpass_img_01.jpg' },
-        { id: 'pass_subway', name: '福岡市地鐵一日券', imageUrl: '' }
+        { id: 'pass_jr_kyushu', name: 'JR 九州鐵路周遊券（北九州 3 日）', imageUrl: '/example/pass-jr-kyushu.svg' },
+        { id: 'pass_subway', name: '福岡市地鐵一日券', imageUrl: '/example/pass-fukuoka-subway.svg' }
     ],
     backups: [
         { title: 'teamLab 森林', location: '福岡 BOSS E・ZO', category: 'fun', time: '14:00', notes: '下雨或太冷時的室內備案', cost: 2400, lat: 33.5952, lng: 130.3617, ticketLink: 'https://www.teamlab.art/e/forest/' },
