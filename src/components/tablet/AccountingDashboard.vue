@@ -42,7 +42,7 @@
             <div class="text-base font-bold tabular-nums truncate">{{ yen(total / Math.max(1, travelers.length)) }}</div>
           </div>
           <div class="min-w-0">
-            <div class="text-xs text-[#BDB8AD] truncate">{{ me }}先付了</div>
+            <div class="text-xs text-[#BDB8AD] truncate">{{ nm(me) }}先付了</div>
             <div class="text-base font-bold tabular-nums truncate">{{ yen(paidByMe) }}</div>
           </div>
           <div class="min-w-0">
@@ -64,7 +64,7 @@
           <div class="text-[28px] font-black tabular-nums">{{ yen(total / Math.max(1, travelers.length)) }}</div>
         </div>
         <div class="rounded-[18px] bg-white border border-[#EEE8D8] px-[18px] py-4">
-          <div class="text-[13px] text-[#6E695F]">{{ me }}先付了</div>
+          <div class="text-[13px] text-[#6E695F]">{{ nm(me) }}先付了</div>
           <div class="text-[28px] font-black tabular-nums">{{ yen(paidByMe) }}</div>
         </div>
         <div class="rounded-[18px] bg-white border border-[#EEE8D8] px-[18px] py-4">
@@ -92,7 +92,7 @@
                 <span class="shrink-0 w-2.5 h-2.5 rounded-full" :style="{ background: categoryStyle(row.exp.category).pin }"></span>
                 <span class="flex-1 min-w-0">
                   <span class="block font-bold truncate">{{ row.exp.title }}</span>
-                  <span class="block text-xs text-[#6E695F] truncate">{{ shortDate(row.exp.date) }}・{{ row.exp.payer }} 付・{{ splitText(row.exp) }}</span>
+                  <span class="block text-xs text-[#6E695F] truncate">{{ shortDate(row.exp.date) }}・{{ nm(row.exp.payer) }} 付・{{ splitText(row.exp) }}</span>
                 </span>
                 <span class="shrink-0 font-bold tabular-nums">{{ money(row.exp) }}</span>
               </button>
@@ -125,7 +125,7 @@
                       <span class="font-bold">{{ row.exp.title }}</span>
                     </span>
                   </td>
-                  <td class="px-2 py-3 whitespace-nowrap">{{ row.exp.payer }}</td>
+                  <td class="px-2 py-3 whitespace-nowrap">{{ nm(row.exp.payer) }}</td>
                   <td class="px-2 py-3 text-[#6E695F]">{{ splitText(row.exp) }}</td>
                   <td class="px-[18px] py-3 text-right font-bold tabular-nums whitespace-nowrap">{{ money(row.exp) }}</td>
                 </tr>
@@ -169,8 +169,8 @@
             <div v-if="settlement.transfers.length" class="flex flex-col gap-2">
               <div v-for="(t, i) in settlement.transfers" :key="`${t.from}-${t.to}-${i}`" class="rounded-[14px] bg-white/10 p-3.5" :data-test="`transfer-${i}`">
                 <div class="flex items-center gap-3">
-                  <span class="w-10 h-10 shrink-0 rounded-full bg-[#E6B422] text-[#2E2C29] font-black flex items-center justify-center">{{ t.from.slice(0, 1) }}</span>
-                  <span class="flex-1 min-w-0 text-[15px] truncate">{{ t.from }} → {{ t.to }}</span>
+                  <span class="w-10 h-10 shrink-0 rounded-full bg-[#E6B422] text-[#2E2C29] font-black flex items-center justify-center">{{ nm(t.from).slice(0, 1) }}</span>
+                  <span class="flex-1 min-w-0 text-[15px] truncate">{{ nm(t.from) }} → {{ nm(t.to) }}</span>
                   <span class="text-right">
                     <span class="block text-xl font-black tabular-nums">{{ yen(t.amount) }}</span>
                     <span v-if="twdRate" class="block text-xs text-[#D7D2C6] tabular-nums">≈ NT$ {{ Math.round(t.amount * twdRate).toLocaleString() }}</span>
@@ -182,7 +182,7 @@
                   <select
                     :value="chosenIndex(t)"
                     class="flex-1 min-w-0 h-9 px-2.5 rounded-xl bg-white/10 border border-white/20 text-white text-[13px] font-bold"
-                    :aria-label="`${t.to} 的收款帳號`"
+                    :aria-label="`${nm(t.to)} 的收款帳號`"
                     :data-test="`transfer-acc-${i}`"
                     @change="chosen[transferKey(t)] = Number(($event.target as HTMLSelectElement).value)"
                   >
@@ -209,7 +209,7 @@
                     <font-awesome-icon icon="fa-solid fa-check" class="mr-1" />已轉帳
                   </button>
                 </div>
-                <p v-if="!accFor(t)" class="mt-2 text-xs text-[#D7D2C6]">{{ t.to }} 還沒填收款帳號，點右上角「收款帳號」就能加。</p>
+                <p v-if="!accFor(t)" class="mt-2 text-xs text-[#D7D2C6]">{{ nm(t.to) }} 還沒填收款帳號，點右上角「收款帳號」就能加。</p>
               </div>
             </div>
             <p v-else class="text-sm text-[#D7D2C6] py-1">{{ settledRows.length ? '都結清了 🎉' : '目前沒有需要結算的款項' }}</p>
@@ -217,7 +217,7 @@
               <div class="mb-1.5 text-[13px] text-[#D7D2C6]">已轉帳</div>
               <div v-for="row in settledRows" :key="row.exp.id" class="flex items-center gap-2 py-1 text-sm" :data-test="`settled-${row.exp.id}`">
                 <font-awesome-icon icon="fa-solid fa-circle-check" class="text-[#8BC34A]" />
-                <span class="flex-1 min-w-0 truncate">{{ row.exp.payer }} → {{ row.exp.split[0] }}・{{ shortDate(row.exp.date) }}</span>
+                <span class="flex-1 min-w-0 truncate">{{ nm(row.exp.payer) }} → {{ nm(row.exp.split[0]) }}・{{ shortDate(row.exp.date) }}</span>
                 <span class="tabular-nums">{{ money(row.exp) }}</span>
                 <button type="button" class="ml-1 text-xs text-[#D7D2C6] underline" @click="undoSettled(row.exp)">復原</button>
               </div>
@@ -279,7 +279,10 @@ const allInBase = computed(() => expensesInCurrency(expenses.value, base.value, 
 const inBase = computed(() => spendingOnly(allInBase.value))
 const shortDate = (d: string) => (d || '').replace(/^\d{4}[-/]/, '').replace('-', '/')
 const twdRate = computed(() => (store.currencies['TWD'] && base.value !== 'TWD' ? convertAmount(1, base.value, 'TWD', store.currencies) : 0))
-const me = computed(() => travelers.value[0] || '我')
+/** 旅伴 ID → 顯示名稱 */
+const { byTraveler, myTraveler } = useTravelerLinks()
+const nm = (id: string) => store.nameOf(id)
+const me = computed(() => myTraveler.value || travelers.value[0] || '我')
 
 const total = computed(() => inBase.value.reduce((s, e) => s + (e.amount || 0), 0))
 const paidByMe = computed(() => inBase.value.filter((e) => e.payer === me.value).reduce((s, e) => s + (e.amount || 0), 0))
@@ -322,9 +325,9 @@ const rows = computed(() => expenses.value
 const splitText = (e: Expense) => {
   const people = e.splitMethod === 'average' ? (e.involved || []) : Object.keys(e.customShares || {})
   if (!people.length) return '—'
-  if (people.length === 1) return people[0] === e.payer ? `只算${people[0]}` : people[0]
+  if (people.length === 1) return people[0] === e.payer ? `只算${nm(people[0])}` : nm(people[0])
   if (people.length === travelers.value.length) return e.splitMethod === 'average' ? `${people.length} 人平分` : `${people.length} 人分攤`
-  return people.join('、')
+  return people.map(nm).join('、')
 }
 
 const settlement = computed(() => calculateSettlement(allInBase.value, travelers.value))
@@ -335,7 +338,6 @@ const accountsOpen = ref(false)
 const qrTransfer = ref<SettlementTransfer | null>(null)
 /** TWQR 只能用新台幣：預設幣別是台幣就直接用，否則用台幣匯率換算；沒有台幣匯率就不帶金額 */
 const toTwd = (n: number) => (base.value === 'TWD' ? Math.round(n) : twdRate.value ? Math.round(n * twdRate.value) : 0)
-const { byTraveler } = useTravelerLinks()
 /** 綁定帳號的旅伴用本人在「設定 → 帳號」填的；沒綁定或本人沒填才用這趟行程代填的 */
 const accountsOf = (name: string): PaymentAccount[] => {
   const own = byTraveler.value[name]?.payments || []
@@ -379,7 +381,7 @@ async function quickTransfer(t: SettlementTransfer) {
     window.open(link, '_blank', 'noopener')
     return
   }
-  const text = transferText(t, yen(t.amount), acc)
+  const text = transferText(t, yen(t.amount), acc, nm)
   if (typeof navigator.share === 'function') {
     try { await navigator.share({ title: '旅費結算', text }); return } catch (e) {
       if ((e as Error)?.name === 'AbortError') return
@@ -394,8 +396,8 @@ function today() {
 }
 
 function markSettled(t: SettlementTransfer) {
-  store.addExpenseRecord(buildSettlementExpense(t, base.value, today()))
-  notify.add(`已記錄 ${t.from} 轉帳給 ${t.to} ${yen(t.amount)}`, 'success', 3000)
+  store.addExpenseRecord(buildSettlementExpense(t, base.value, today(), nm))
+  notify.add(`已記錄 ${nm(t.from)} 轉帳給 ${nm(t.to)} ${yen(t.amount)}`, 'success', 3000)
 }
 
 function undoSettled(exp: Expense) {

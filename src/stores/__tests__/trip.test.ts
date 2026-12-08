@@ -1,3 +1,4 @@
+import { travelerIdFor } from '../../utils/travelers'
 import { describe, it, expect, beforeEach } from 'vitest'
 import { setActivePinia, createPinia } from 'pinia'
 import { useTripStore } from '../trip'
@@ -184,7 +185,7 @@ describe('saveData / initBlankTrip / clearData', () => {
         store.clearData()
         expect(store.title).toBe('我的行程')
         expect(store.days).toEqual([])
-        expect(store.travelers).toEqual(['我'])
+        expect(store.travelerList.map(t => t.name)).toEqual(['我'])
         expect(store.settings.aiSettings?.apiKey).toBe('KEY')
     })
 })
@@ -446,10 +447,11 @@ describe('改版前的舊範例（日本九州自由行）', () => {
     })
 })
 
-describe('renameTraveler', () => {
+describe('旅伴 ID', () => {
     const setup = () => {
         const store = useTripStore()
         store.travelers = ['小明', '阿華']
+        store.travelerNames = {}
         store.expenses = [
             { id: 'e1', title: '拉麵', amount: 1000, currency: 'JPY', category: 'food', date: '1/4', payer: '小明', split: ['小明', '阿華'], involved: ['小明', '阿華'], splitMethod: 'custom', customShares: { 小明: 400, 阿華: 600 } },
             { id: 'e2', title: '還款', amount: 600, currency: 'JPY', category: 'settlement', date: '1/5', payer: '阿華', split: ['小明'], customShares: { 小明: 600 }, kind: 'settlement' }
@@ -458,23 +460,55 @@ describe('renameTraveler', () => {
         return store
     }
 
-    it('記帳的付款人、分攤對象、自訂金額與收款帳號一起改名', () => {
+    it('舊資料（記名字）轉成固定 ID，記帳與收款帳號一起換', () => {
         const store = setup()
-        expect(store.renameTraveler('小明', '明明')).toBe(true)
-        expect(store.travelers).toEqual(['明明', '阿華'])
-        expect(store.expenses[0].payer).toBe('明明')
-        expect(store.expenses[0].split).toEqual(['明明', '阿華'])
-        expect(store.expenses[0].involved).toEqual(['明明', '阿華'])
-        expect(store.expenses[0].customShares).toEqual({ 明明: 400, 阿華: 600 })
-        expect(store.expenses[1].split).toEqual(['明明'])
-        expect(store.expenses[1].customShares).toEqual({ 明明: 600 })
-        expect(store.settings.paymentAccounts).toEqual({ 明明: [{ bank: '822', account: '123' }] })
+        expect(store.migrateTravelerIds(false)).toBe(true)
+        const ming = travelerIdFor('小明')
+        const hua = travelerIdFor('阿華')
+        expect(store.travelers).toEqual([ming, hua])
+        expect(store.travelerNames).toEqual({ [ming]: '小明', [hua]: '阿華' })
+        expect(store.expenses[0].payer).toBe(ming)
+        expect(store.expenses[0].split).toEqual([ming, hua])
+        expect(store.expenses[0].involved).toEqual([ming, hua])
+        expect(store.expenses[0].customShares).toEqual({ [ming]: 400, [hua]: 600 })
+        expect(store.expenses[1].customShares).toEqual({ [ming]: 600 })
+        expect(store.settings.paymentAccounts).toEqual({ [ming]: [{ bank: '822', account: '123' }] })
+        // 已經轉過就不再動
+        expect(store.migrateTravelerIds(false)).toBe(false)
+    })
+
+    it('改名只改顯示名稱，記帳仍對得上', () => {
+        const store = setup()
+        store.migrateTravelerIds(false)
+        const ming = travelerIdFor('小明')
+        expect(store.renameTraveler(ming, '明明')).toBe(true)
+        expect(store.nameOf(ming)).toBe('明明')
+        expect(store.expenses[0].payer).toBe(ming)
+        expect(store.travelerList.map(t => t.name)).toEqual(['明明', '阿華'])
+        // 舊名字寫進來的值也能對回同一位
+        expect(store.nameOf('小明')).toBe('明明')
     })
 
     it('跟其他旅伴重名時不改', () => {
         const store = setup()
-        expect(store.renameTraveler('小明', '阿華')).toBe(false)
-        expect(store.travelers).toEqual(['小明', '阿華'])
-        expect(store.expenses[0].payer).toBe('小明')
+        store.migrateTravelerIds(false)
+        expect(store.renameTraveler(travelerIdFor('小明'), '阿華')).toBe(false)
+        expect(store.nameOf(travelerIdFor('小明'))).toBe('小明')
+    })
+
+    it('新增與刪除旅伴', () => {
+        const store = setup()
+        const id = store.addTraveler('小美')
+        expect(id).toMatch(/^t[0-9a-f]{8}$/)
+        expect(store.travelerList.map(t => t.name)).toEqual(['小明', '阿華', '小美'])
+        expect(store.addTraveler('小美')).toBe('')
+        store.removeTraveler(id)
+        expect(store.travelerList.map(t => t.name)).toEqual(['小明', '阿華'])
+    })
+
+    it('舊資料還沒轉換時，名字就是 ID，照常顯示', () => {
+        const store = setup()
+        expect(store.nameOf('小明')).toBe('小明')
+        expect(store.travelerList).toEqual([{ id: '小明', name: '小明' }, { id: '阿華', name: '阿華' }])
     })
 })

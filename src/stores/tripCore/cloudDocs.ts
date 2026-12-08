@@ -19,6 +19,8 @@ export interface TripSnapshot {
     startDate: string
     settings: Omit<Settings, 'aiSettings'>
     travelers: string[]
+    /** 旅伴 ID → 名稱；舊資料沒有（travelers 直接是名字） */
+    travelerNames?: Record<string, string>
     days: Day[]
     backups: Event[]
     expenses: Expense[]
@@ -117,6 +119,8 @@ export function splitTrip(snap: TripSnapshot, orders: Record<string, number> = {
         startDate: snap.startDate,
         settings: snap.settings,
         travelers: snap.travelers,
+        // 舊資料沒有這個欄位：空的就不寫，避免只是讀取就被當成有修改
+        ...(snap.travelerNames && Object.keys(snap.travelerNames).length ? { travelerNames: snap.travelerNames } : {}),
         currencies: snap.currencies,
         backups: snap.backups
     })
@@ -197,6 +201,7 @@ export function mergeTrip(docs: CloudDocs): TripSnapshot | null {
         startDate: main.startDate || '',
         settings: main.settings || { currency: 'JPY', timeFormat: '24h' },
         travelers: main.travelers || [],
+        ...(main.travelerNames && Object.keys(main.travelerNames).length ? { travelerNames: main.travelerNames } : {}),
         currencies: main.currencies || {},
         backups: main.backups || [],
         days: sortedChildren(docs, 'days', DAY_INDEX).map(d => strip<Day>(d, DAY_INDEX)),

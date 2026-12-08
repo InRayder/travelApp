@@ -5,7 +5,7 @@ import { useTripStore } from '../stores/trip'
 import { useAuthStore } from '../stores/auth'
 
 /**
- * 旅伴名字和登入帳號的對應（members[uid].traveler）。
+ * 旅伴（ID）和登入帳號的對應（members[uid].travelerId；舊資料是 members[uid].traveler 名字）。
  * 只有雲端行程、而且是目前開啟的行程才有資料。
  */
 export function useTravelerLinks() {
@@ -16,7 +16,7 @@ export function useTravelerLinks() {
     const members = computed<MemberInfo[]>(() =>
         tripList.activeTrip?.cloud && syncState.tripId === tripList.activeTrip.id ? syncState.members : [])
 
-    /** 旅伴名字 → 連結的成員 */
+    /** 旅伴 ID → 連結的成員 */
     const byTraveler = computed(() => {
         const map: Record<string, MemberInfo> = {}
         for (const m of members.value) if (m.traveler) map[m.traveler] = m
@@ -24,15 +24,15 @@ export function useTravelerLinks() {
     })
 
     /**
-     * 我自己是哪一位旅伴：優先用連結的旅伴；還沒連結時，旅伴名單上有跟帳號同名的就用那位
-     * （名字要還在旅伴名單裡）
+     * 我自己是哪一位旅伴（回傳旅伴 ID）：優先用連結的旅伴；還沒連結時，旅伴名單上有跟帳號同名的就用那位
      */
     const myTraveler = computed(() => {
         const me = members.value.find(m => m.uid === auth.user?.uid)
         if (me?.traveler && store.travelers.includes(me.traveler)) return me.traveler
         const name = (auth.user?.name || '').trim()
-        if (members.value.length && name && store.travelers.includes(name)
-            && !members.value.some(m => m.uid !== auth.user?.uid && m.traveler === name)) return name
+        const sameName = store.travelerList.find(t => t.name === name)?.id
+        if (members.value.length && name && sameName
+            && !members.value.some(m => m.uid !== auth.user?.uid && m.traveler === sameName)) return sameName
         return ''
     })
 

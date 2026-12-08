@@ -40,7 +40,7 @@ describe('SettingsModal', () => {
         expect(store.title).toBe('新標題')
 
         await clickButton(wrapper, '新增旅伴')
-        expect(store.travelers).toEqual(['我', '旅伴 2'])
+        expect(store.travelerList.map(t => t.name)).toEqual(['我', '旅伴 2'])
     })
 
     it('分組清單：顯示摘要，點項目進入內容、返回回到清單', async () => {

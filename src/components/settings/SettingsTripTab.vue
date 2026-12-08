@@ -47,36 +47,36 @@
 
       <label class="block text-xs font-bold text-gray-500">旅伴設定</label>
       <p v-if="isShared" class="text-[11px] leading-relaxed text-gray-500">
-        先把同行的人都加進來，旅伴用邀請連結加入時可以選「我是哪一位」，記帳就會預設是他付的錢。旅伴綁定帳號後，名字只有本人能改；還沒綁定的由行程擁有者改。改名時記帳會一起更新。
+        先把同行的人都加進來，旅伴用邀請連結加入時可以選「我是哪一位」，記帳就會預設是他付的錢。旅伴綁定帳號後，名字只有本人能改；還沒綁定的由行程擁有者改。記帳是跟著旅伴本人，不是跟著名字，改名不影響記帳。
       </p>
       <div class="space-y-2">
-        <div v-for="(_, index) in localTravelers" :key="index" class="flex gap-2 items-center" data-test="traveler-row">
+        <div v-for="t in store.travelerList" :key="t.id" class="flex gap-2 items-center" data-test="traveler-row">
           <div class="flex-1 min-w-0 relative">
             <input 
               type="text" 
-              v-model="localTravelers[index]"
-              @change="renameTraveler(index)"
-              :readonly="isLocked(index)"
-              :title="lockReason(index)"
+              v-model="localNames[t.id]"
+              @change="renameTraveler(t.id)"
+              :readonly="isLocked(t.id)"
+              :title="lockReason(t.id)"
               class="w-full p-2 rounded-lg bg-gray-50 border border-gray-200 text-sm outline-none focus:border-jp-mustard read-only:text-gray-500"
-              :class="linkOf(index) ? 'pr-28' : ''"
+              :class="linkOf(t.id) ? 'pr-28' : ''"
               placeholder="輸入旅伴姓名"
             >
             <span
-              v-if="linkOf(index)"
+              v-if="linkOf(t.id)"
               class="absolute right-2 top-1/2 -translate-y-1/2 max-w-[6.5rem] truncate text-[11px] font-bold px-2 py-0.5 rounded-full bg-[#E3ECD6] text-[#3E5124]"
-              :title="`已連結 ${linkOf(index)!.name} 的帳號`"
+              :title="`已連結 ${linkOf(t.id)!.name} 的帳號`"
               data-test="traveler-linked"
             >
-              <font-awesome-icon icon="fa-solid fa-link" class="mr-1" />{{ linkOf(index)!.uid === auth.user?.uid ? '你' : linkOf(index)!.name }}
+              <font-awesome-icon icon="fa-solid fa-link" class="mr-1" />{{ linkOf(t.id)!.uid === auth.user?.uid ? '你' : linkOf(t.id)!.name }}
             </span>
           </div>
           <button
-            v-if="localTravelers.length > 1 && canManageTravelers"
-            @click="removeTraveler(index)"
+            v-if="store.travelers.length > 1 && canManageTravelers"
+            @click="removeTraveler(t.id)"
             class="text-gray-400 hover:text-red-500 px-2 disabled:opacity-30 disabled:hover:text-gray-400"
-            :disabled="!!linkOf(index)"
-            :title="linkOf(index) ? '這位旅伴已連結帳號，請先在「成員與邀請」取消連結' : '刪除旅伴'"
+            :disabled="!!linkOf(t.id)"
+            :title="linkOf(t.id) ? '這位旅伴已連結帳號，請先在「成員與邀請」取消連結' : '刪除旅伴'"
             aria-label="刪除旅伴"
           >
             <font-awesome-icon icon="fa-solid fa-trash" />
@@ -91,12 +91,13 @@
 </template>
 
 <script setup lang="ts">
-import { computed, ref } from 'vue'
+import { computed, reactive, ref, watch } from 'vue'
 import { useTripStore } from '../../stores/trip'
 import { useTripListStore } from '../../stores/tripList'
 import { useAuthStore } from '../../stores/auth'
 import { useTravelerLinks } from '../../composables/useTravelerLinks'
-import { setMemberTraveler, renameMyTraveler } from '../../services/members'
+import { renameMyTraveler } from '../../services/members'
+import { isLegacyTravelers } from '../../utils/travelers'
 import { useNotificationStore } from '../../stores/notification'
 import { DESTINATION_PRESETS } from '../../data/destinations'
 
@@ -111,7 +112,6 @@ const isOwner = computed(() => tripList.activeTrip?.role === 'owner')
 // 本地編輯狀態：每次開啟設定（分頁重新掛載）時從 store 帶入
 const localTitle = ref(store.title)
 const localStartDate = ref(store.startDate)
-const localTravelers = ref<string[]>([...store.travelers])
 
 // 目的地
 const destId = ref(store.destination.id)
@@ -131,79 +131,67 @@ const saveDestination = () => {
   }
 }
 
-/** 輸入框改名前的名字（用來找出連結的帳號） */
-const savedTravelers = ref<string[]>([...store.travelers])
-const linkOf = (index: number) => byTraveler.value[savedTravelers.value[index] ?? '']
+const linkOf = (id: string) => byTraveler.value[id]
+/** 舊格式（還沒轉成 ID）的共用行程：要等擁有者打開一次才能改名，成員先鎖住 */
+const legacyShared = computed(() => isShared.value && !isOwner.value && isLegacyTravelers(store.travelerNames))
 /**
  * 共用行程的改名權限：擁有者改還沒綁定的旅伴和自己；成員只能改自己綁定的那一位。
  * 別人綁定的旅伴只有本人能改。
  */
-const isMine = (index: number) => !!linkOf(index) && linkOf(index)!.uid === auth.user?.uid
-const isLocked = (index: number) => {
+const isMine = (id: string) => !!linkOf(id) && linkOf(id)!.uid === auth.user?.uid
+const isLocked = (id: string) => {
   if (!isShared.value) return false
-  if (isMine(index)) return false
-  return isOwner.value ? !!linkOf(index) : true
+  if (legacyShared.value) return true
+  if (isMine(id)) return false
+  return isOwner.value ? !!linkOf(id) : true
 }
-const lockReason = (index: number) => !isShared.value || !isLocked(index) ? ''
-  : linkOf(index) ? `已連結 ${linkOf(index)!.name} 的帳號，只有本人能改名` : '只有行程擁有者能改旅伴名稱'
+const lockReason = (id: string) => !isShared.value || !isLocked(id) ? ''
+  : legacyShared.value ? '請行程擁有者先打開這趟行程一次，之後就能改名'
+  : linkOf(id) ? `已連結 ${linkOf(id)!.name} 的帳號，只有本人能改名` : '只有行程擁有者能改旅伴名稱'
 /** 共用行程只有擁有者能新增、刪除旅伴 */
 const canManageTravelers = computed(() => !isShared.value || isOwner.value)
 
-const renameTraveler = async (index: number) => {
-  const linked = linkOf(index)
-  const prev = savedTravelers.value[index] ?? ''
-  const next = localTravelers.value[index].trim()
-  if (isLocked(index)) {
-    localTravelers.value[index] = prev
+/** 輸入框的名字：ID → 名字；雲端同步回來時跟著更新（正在打字的那一格不動） */
+const localNames = reactive<Record<string, string>>({})
+watch(() => store.travelerList, (list) => {
+  for (const t of list) localNames[t.id] = t.name
+  for (const id of Object.keys(localNames)) if (!store.travelers.includes(id)) delete localNames[id]
+}, { immediate: true, deep: true })
+
+const renameTraveler = async (id: string) => {
+  const prev = store.nameOf(id)
+  const next = (localNames[id] || '').trim()
+  if (isLocked(id) || !next || next === prev) { localNames[id] = prev; return }
+  if (store.travelerList.some(t => t.id !== id && t.name === next)) {
+    notify.add(`已經有叫「${next}」的旅伴了`, 'error', 3000)
+    localNames[id] = prev
     return
   }
-  // 共用行程的成員改自己的名字：直接改雲端的旅伴名單與自己的連結，再把記帳換成新名字
-  if (isShared.value && !isOwner.value && prev && next && prev !== next) {
-    if (!store.canRenameTraveler(prev, next)) { localTravelers.value[index] = prev; return }
+  // 共用行程的成員改自己的名字：只改雲端 travelerNames 裡自己那一位，等同步回來
+  if (isShared.value && !isOwner.value) {
     try {
-      await renameMyTraveler(tripList.activeTrip!.id, prev, next, store.travelers)
-      store.renameTravelerRefs(prev, next)
-      savedTravelers.value = [...localTravelers.value]
+      await renameMyTraveler(tripList.activeTrip!.id, id, next)
     } catch (e) {
       console.warn('改名失敗', e)
-      localTravelers.value[index] = prev
+      localNames[id] = prev
       notify.add('改名失敗，請稍後再試', 'error', 3000)
     }
     return
   }
-  if (prev && next && prev !== next && store.travelers.includes(prev)) {
-    // 改名：記帳、收款帳號一起改成新名字；不能改（重名、沒權限）就還原
-    if (!store.renameTraveler(prev, next)) {
-      localTravelers.value[index] = prev
-      return
-    }
-    localTravelers.value = [...store.travelers]
-    savedTravelers.value = [...store.travelers]
-  } else {
-    saveTripInfo()
-  }
-  if (linked && next && next !== prev && tripList.activeTrip?.cloud) {
-    try {
-      await setMemberTraveler(tripList.activeTrip.id, linked.uid, next)
-    } catch (e) {
-      console.warn('更新旅伴連結失敗', e)
-    }
-  }
+  if (!store.renameTraveler(id, next)) localNames[id] = prev
 }
 
 const saveTripInfo = () => {
   store.updateTripInfo(localTitle.value, localStartDate.value)
-  store.updateTravelers(localTravelers.value.filter(t => t.trim() !== ''))
-  savedTravelers.value = [...localTravelers.value]
 }
 
 const addTraveler = () => {
-  localTravelers.value.push(`旅伴 ${localTravelers.value.length + 1}`)
-  saveTripInfo()
+  let n = store.travelers.length + 1
+  while (store.travelerList.some(t => t.name === `旅伴 ${n}`)) n++
+  store.addTraveler(`旅伴 ${n}`)
 }
 
-const removeTraveler = (index: number) => {
-  localTravelers.value.splice(index, 1)
-  saveTripInfo()
+const removeTraveler = (id: string) => {
+  store.removeTraveler(id)
 }
 </script>

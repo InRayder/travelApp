@@ -110,10 +110,10 @@ describe('旅伴連動', () => {
         expect(opts.some(o => o.text().includes('用「小明」新增'))).toBe(true)
         await select.setValue('阿華')
         await flushPromises()
-        expect(setMemberTraveler).toHaveBeenLastCalledWith('t1', 'u2', '阿華', false)
+        expect(setMemberTraveler).toHaveBeenLastCalledWith('t1', 'u2', { travelerId: '阿華' })
         await select.setValue('__new_self__')
         await flushPromises()
-        expect(setMemberTraveler).toHaveBeenLastCalledWith('t1', 'u2', '小明', true)
+        expect(setMemberTraveler).toHaveBeenLastCalledWith('t1', 'u2', { newName: '小明' })
     })
 })
 
@@ -136,7 +136,7 @@ describe('加入後選旅伴', () => {
         expect(chips.find(b => b.text() === '小明')!.attributes('aria-pressed')).toBe('true')
         await wrapper.find('[data-test="traveler-save"]').trigger('click')
         await flushPromises()
-        expect(setMemberTraveler).toHaveBeenLastCalledWith('t1', 'u2', '小明', false)
+        expect(setMemberTraveler).toHaveBeenLastCalledWith('t1', 'u2', { travelerId: '小明' })
         expect(travelerPrompt.tripId).toBe('')
     })
 
@@ -155,7 +155,7 @@ describe('加入後選旅伴', () => {
         await wrapper.find('input[aria-label="你的名字"]').setValue('明明')
         await wrapper.find('[data-test="traveler-save"]').trigger('click')
         await flushPromises()
-        expect(setMemberTraveler).toHaveBeenLastCalledWith('t1', 'u2', '明明', true)
+        expect(setMemberTraveler).toHaveBeenLastCalledWith('t1', 'u2', { newName: '明明' })
     })
 })
 

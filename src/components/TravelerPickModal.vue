@@ -9,16 +9,16 @@
       <template v-else>
         <div class="flex flex-wrap gap-2">
           <button
-            v-for="t in store.travelers"
-            :key="t"
+            v-for="r in store.travelerList"
+            :key="r.id"
             type="button"
             class="px-3 py-1.5 rounded-full border text-sm font-bold transition-colors disabled:opacity-40"
-            :class="choice === t ? 'bg-jp-dark text-white border-jp-dark' : 'bg-white text-jp-dark border-gray-200'"
-            :disabled="!!takenBy(t)"
-            :aria-pressed="choice === t"
-            :title="takenBy(t) ? `${takenBy(t)} 已經選了` : ''"
-            @click="choice = t"
-          >{{ t }}<span v-if="takenBy(t)" class="font-normal">（{{ takenBy(t) }}）</span></button>
+            :class="choice === r.id ? 'bg-jp-dark text-white border-jp-dark' : 'bg-white text-jp-dark border-gray-200'"
+            :disabled="!!takenBy(r.id)"
+            :aria-pressed="choice === r.id"
+            :title="takenBy(r.id) ? `${takenBy(r.id)} 已經選了` : ''"
+            @click="choice = r.id"
+          >{{ r.name }}<span v-if="takenBy(r.id)" class="font-normal">（{{ takenBy(r.id) }}）</span></button>
           <button
             type="button"
             class="px-3 py-1.5 rounded-full border border-dashed text-sm font-bold"
@@ -88,8 +88,9 @@ watch(loaded, (ok) => {
   const current = syncState.members.find(m => m.uid === auth.user?.uid)?.traveler || ''
   newName.value = mine
   // 已經選過就帶入；名字剛好在名單上就幫他選好
+  const sameName = store.travelerList.find(t => t.name === mine)?.id || ''
   choice.value = current && store.travelers.includes(current) ? current
-    : store.travelers.includes(mine) && !takenBy(mine) ? mine : ''
+    : sameName && !takenBy(sameName) ? sameName : ''
 }, { immediate: true })
 
 const canSave = computed(() => (choice.value === NEW ? !!newName.value.trim() : !!choice.value))
@@ -98,12 +99,15 @@ const later = () => { travelerPrompt.tripId = '' }
 
 const save = async () => {
   if (!auth.user || !canSave.value) return
-  const name = choice.value === NEW ? newName.value.trim() : choice.value
+  const isNew = choice.value === NEW
+  const name = isNew ? newName.value.trim() : store.nameOf(choice.value)
+  // 新增時名字跟現有旅伴一樣，就當成選那一位
+  const existing = isNew ? store.travelerList.find(t => t.name === name)?.id || '' : choice.value
   error.value = ''
-  if (takenBy(name)) { error.value = `「${name}」已經是 ${takenBy(name)}，請換一個名字`; return }
+  if (existing && takenBy(existing)) { error.value = `「${name}」已經是 ${takenBy(existing)}，請換一個名字`; return }
   saving.value = true
   try {
-    await setMemberTraveler(travelerPrompt.tripId, auth.user.uid, name, !store.travelers.includes(name))
+    await setMemberTraveler(travelerPrompt.tripId, auth.user.uid, existing ? { travelerId: existing } : { newName: name })
     notify.add(`你在這趟行程是「${name}」`, 'success')
     travelerPrompt.tripId = ''
   } catch (e: any) {

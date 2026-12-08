@@ -51,7 +51,8 @@ await t('bob cannot claim and raise perms', assertFails(updateDoc(doc(bob, 'trip
 await t('cat (no edit) cannot remove travelers', assertFails(updateDoc(doc(cat, 'trips/t1'), { 'members.u4.traveler': '我', travelers: ['我'] })))
 await t('cat claims a new name', assertSucceeds(updateDoc(doc(cat, 'trips/t1'), { 'members.u4.traveler': '阿美', travelers: arrayUnion('阿美') })))
 // 旅伴改名：成員只能改自己綁定的那一位；可編輯的成員也不能直接改旅伴名單
-await t('cat renames herself', assertSucceeds(updateDoc(doc(cat, 'trips/t1'), { 'members.u4.traveler': '美美', travelers: ['我', '小美', '美美'] })))
+await t('legacy trip: member cannot rename by swapping names', assertFails(updateDoc(doc(cat, 'trips/t1'), { 'members.u4.traveler': '美美', travelers: ['我', '小美', '美美'] })))
+await t('owner migrates to traveler ids', assertSucceeds(updateDoc(doc(owner, 'trips/t1'), { travelers: ['我', '小美', '美美'] })))
 await t('cat cannot rename to an existing name', assertFails(updateDoc(doc(cat, 'trips/t1'), { 'members.u4.traveler': '我', travelers: ['我', '小美', '我'] })))
 await t('cat cannot rename someone else', assertFails(updateDoc(doc(cat, 'trips/t1'), { 'members.u4.traveler': '阿明', travelers: ['阿明', '小美', '美美'] })))
 await t('cat cannot drop a traveler while renaming', assertFails(updateDoc(doc(cat, 'trips/t1'), { 'members.u4.traveler': '美', travelers: ['我', '美'] })))
@@ -102,6 +103,37 @@ await t('legacy profile field blocks merge write', assertFails(setDoc(doc(bob, '
 await t('overwrite clears legacy profile field', assertSucceeds(setDoc(doc(bob, 'users/u2'), { payments: [{ bank: '822' }, { bank: '700' }] })))
 await t('bob deletes own profile', assertSucceeds(deleteDoc(doc(bob, 'users/u2'))))
 await t('bob cannot add other profile fields', assertFails(setDoc(doc(bob, 'users/u2'), { isAdmin: true })))
+
+// 旅伴 ID 格式：travelers 是 ID，travelerNames 是名字
+const idTrip = { ...tripDoc, travelers: ['ta', 'tb', 'tc'], travelerNames: { ta: '我', tb: '小美', tc: '阿明' }, memberIds: ['u1', 'u2', 'u4'],
+  members: { u1: { role: 'owner', name: 'A', travelerId: 'ta' }, u2: { role: 'member', canEdit: true, canExpense: true, name: 'B' }, u4: { role: 'member', canEdit: false, canExpense: true, name: 'C', travelerId: 'tb' } } }
+await env.withSecurityRulesDisabled(async (c) => { await setDoc(doc(c.firestore(), 'trips/t9'), idTrip) })
+await t('id: cat renames her own traveler', assertSucceeds(updateDoc(doc(cat, 'trips/t9'), { 'travelerNames.tb': '美美', 'members.u4.travelerId': 'tb' })))
+await t('id: cat cannot rename someone else', assertFails(updateDoc(doc(cat, 'trips/t9'), { 'travelerNames.tc': '明明', 'members.u4.travelerId': 'tb' })))
+await t('id: cat cannot take a used name', assertFails(updateDoc(doc(cat, 'trips/t9'), { 'travelerNames.tb': '阿明', 'members.u4.travelerId': 'tb' })))
+await t('id: cat cannot relink to rename another', assertFails(updateDoc(doc(cat, 'trips/t9'), { 'travelerNames.tc': '明明', 'members.u4.travelerId': 'tc' })))
+await t('id: cat cannot rename and remove one', assertFails(updateDoc(doc(cat, 'trips/t9'), { 'travelerNames.tb': '小美美', 'travelerNames.tc': deleteField(), 'members.u4.travelerId': 'tb' })))
+await t('id: cat cannot use empty name', assertFails(updateDoc(doc(cat, 'trips/t9'), { 'travelerNames.tb': '', 'members.u4.travelerId': 'tb' })))
+await t('id: bob (editor) cannot rename via content update', assertFails(updateDoc(doc(bob, 'trips/t9'), { 'travelerNames.tc': '明明', updatedAt: now })))
+await t('id: bob (unlinked) cannot rename', assertFails(updateDoc(doc(bob, 'trips/t9'), { 'travelerNames.tc': '明明', 'members.u2.travelerId': 'tc' })))
+await t('id: bob claims existing traveler', assertSucceeds(updateDoc(doc(bob, 'trips/t9'), { 'members.u2.travelerId': 'tc' })))
+await t('id: bob unlinks', assertSucceeds(updateDoc(doc(bob, 'trips/t9'), { 'members.u2.travelerId': deleteField() })))
+await t('id: bob adds himself as new traveler', assertSucceeds(updateDoc(doc(bob, 'trips/t9'), { travelers: arrayUnion('td'), 'travelerNames.td': '阿B', 'members.u2.travelerId': 'td' })))
+await t('id: bob cannot add with a used name', assertFails(updateDoc(doc(bob, 'trips/t9'), { travelers: arrayUnion('te'), 'travelerNames.te': '我', 'members.u2.travelerId': 'te' })))
+await t('id: bob cannot add without a name', assertFails(updateDoc(doc(bob, 'trips/t9'), { travelers: arrayUnion('te'), 'members.u2.travelerId': 'te' })))
+await t('id: bob cannot add and rename another', assertFails(updateDoc(doc(bob, 'trips/t9'), { travelers: arrayUnion('te'), 'travelerNames.te': '新', 'travelerNames.ta': '改', 'members.u2.travelerId': 'te' })))
+await t('id: bob edits content with names unchanged', assertSucceeds(updateDoc(doc(bob, 'trips/t9'), { title: 'X', updatedAt: now })))
+await t('id: owner renames anyone', assertSucceeds(updateDoc(doc(owner, 'trips/t9'), { 'travelerNames.tc': '明明' })))
+
+// 人多的行程（12 位旅伴、8 位成員）也不會超過規則的運算上限
+const bigIds = Array.from({ length: 12 }, (_, i) => 'b' + i)
+const bigMembers = { u1: { role: 'owner', name: 'A', travelerId: 'b0', payments: [{ bank: '822', account: '1' }] }, u4: { role: 'member', canEdit: false, canExpense: true, name: 'C', travelerId: 'b1', payments: [{ bank: '822', account: '1' }, { bank: '700', account: '2' }] }, u2: { role: 'member', canEdit: true, canExpense: true, name: 'B' } }
+for (let i = 5; i < 10; i++) bigMembers['x' + i] = { role: 'member', canEdit: false, canExpense: true, name: 'X' + i, travelerId: 'b' + i }
+await env.withSecurityRulesDisabled(async (c) => { await setDoc(doc(c.firestore(), 'trips/t10'), { ...tripDoc, travelers: bigIds, travelerNames: Object.fromEntries(bigIds.map((id, i) => [id, '旅伴' + i])), memberIds: Object.keys(bigMembers), members: bigMembers }) })
+await t('big: cat renames herself', assertSucceeds(updateDoc(doc(cat, 'trips/t10'), { 'travelerNames.b1': '美美', 'members.u4.travelerId': 'b1' })))
+await t('big: bob adds himself', assertSucceeds(updateDoc(doc(bob, 'trips/t10'), { travelers: arrayUnion('bz'), 'travelerNames.bz': '阿B', 'members.u2.travelerId': 'bz' })))
+await t('big: cat sets payments', assertSucceeds(updateDoc(doc(cat, 'trips/t10'), { 'members.u4.payments': [{ bank: '812', account: '3' }] })))
+await t('big: bob edits content', assertSucceeds(updateDoc(doc(bob, 'trips/t10'), { title: 'Y', updatedAt: now })))
 console.log(`\n${pass} passed, ${fail} failed`)
 await env.cleanup()
 process.exit(fail ? 1 : 0)

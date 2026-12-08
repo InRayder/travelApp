@@ -23,6 +23,7 @@ import { normalizeSavedTrip } from '../stores/tripCore/migrations'
 import { stripAiSettings } from '../stores/tripCore/deviceAi'
 import type { TripMeta, PaymentAccount } from '../stores/types'
 import { toAccountList } from '../utils/payment'
+import { resolveTravelerId } from '../utils/travelers'
 import { useNotificationStore } from '../stores/notification'
 
 export type SyncStatus = 'idle' | 'loading' | 'syncing' | 'synced' | 'offline' | 'error'
@@ -47,7 +48,7 @@ export interface MemberInfo {
     canEdit: boolean
     canExpense: boolean
     joinedAt: string
-    /** 這個帳號在行程裡是哪一位旅伴 */
+    /** 這個帳號在行程裡是哪一位旅伴（旅伴 ID；舊資料記名字的會對應回 ID） */
     traveler: string
     /** 這個帳號自己設定的收款帳號（設定 → 帳號），可以有多組 */
     payments?: PaymentAccount[]
@@ -67,7 +68,8 @@ export function membersOf(data: DocumentData | undefined): MemberInfo[] {
             canEdit: isOwner || m.canEdit === true,
             canExpense: isOwner || m.canExpense === true,
             joinedAt: m.joinedAt || '',
-            traveler: typeof m.traveler === 'string' ? m.traveler : '',
+            traveler: typeof m.travelerId === 'string' && m.travelerId ? m.travelerId
+                : typeof m.traveler === 'string' && m.traveler ? resolveTravelerId(m.traveler, data.travelers || [], data.travelerNames) : '',
             payments: toAccountList(m.payments)
         } as MemberInfo
     }).sort((a, b) => (a.role === 'owner' ? -1 : b.role === 'owner' ? 1 : a.joinedAt.localeCompare(b.joinedAt)))
@@ -277,7 +279,42 @@ function applyRemote(remoteWins = false) {
     if (merged && hashAllEqual(docs, local) === false) {
         store.applySnapshot(merged)
     }
+    // 舊資料（旅伴記名字）由擁有者轉成 ID 格式：擁有者一定有權限改行程與記帳，轉完照一般流程上傳
+    if (currentUser && s.remote[TRIP_DOC] && permsOf(s.remote[TRIP_DOC], currentUser.uid).role === 'owner') {
+        const migrated = store.migrateTravelerIds()
+        void linkMembersById(s.tripId, s.remote[TRIP_DOC])
+        if (migrated) return
+    }
     if (dirty) schedulePush()
+}
+
+/**
+ * 擁有者把成員舊的旅伴連結（traveler 記名字）換成 travelerId，之後改名就不會對不上。
+ * 只在行程已經是 ID 格式、而且還有舊連結時寫一次。
+ */
+const linkingMembers = new Set<string>()
+async function linkMembersById(tripId: string, data: DocumentData) {
+    const store = useTripStore()
+    if (store.id !== tripId || !Object.keys(store.travelerNames).length) return
+    const update: Record<string, unknown> = {}
+    const { deleteField } = await import('firebase/firestore')
+    for (const [uid, m] of Object.entries((data.members || {}) as Record<string, any>)) {
+        if (typeof m?.traveler !== 'string') continue
+        const id = m.travelerId || resolveTravelerId(m.traveler, store.travelers, store.travelerNames)
+        if (store.travelers.includes(id)) update[`members.${uid}.travelerId`] = id
+        update[`members.${uid}.traveler`] = deleteField()
+    }
+    if (!Object.keys(update).length || linkingMembers.has(tripId)) return
+    linkingMembers.add(tripId)
+    try {
+        const { db } = await getFirebase()
+        const { doc, updateDoc } = await import('firebase/firestore')
+        await updateDoc(doc(db, 'trips', tripId), update)
+    } catch (e) {
+        console.warn('更新成員的旅伴連結失敗', e)
+    } finally {
+        linkingMembers.delete(tripId)
+    }
 }
 
 function hashAllEqual(a: CloudDocs, b: CloudDocs): boolean {

@@ -12,7 +12,7 @@
       <div class="flex-1 overflow-y-auto px-5 pb-4 flex flex-col gap-3">
         <div v-for="name in travelers" :key="name" class="rounded-2xl border border-[#EEE8D8] bg-white p-3.5 flex flex-col gap-2">
           <div class="flex items-center gap-2">
-            <span class="font-bold flex-1">{{ name }}</span>
+            <span class="font-bold flex-1">{{ store.nameOf(name) }}</span>
             <span v-if="linked(name)" class="text-xs text-[#6E695F]">{{ name === myTraveler ? '你自己' : '已綁定帳號' }}</span>
           </div>
           <!-- 綁定帳號而且本人填過：只能看，要改請本人到設定 -->
@@ -21,11 +21,11 @@
               {{ [acc.bank, acc.account].filter(Boolean).join(' ') || '（只有付款連結）' }}<span v-if="acc.note" class="text-xs text-[#6E695F]">・{{ acc.note }}</span>
             </div>
             <button v-if="name === myTraveler" type="button" class="self-start text-[13px] font-bold text-[#5B84B1]" @click="openMySettings">到設定修改</button>
-            <div v-else class="text-xs text-[#9A9488]">由 {{ name }} 本人在設定裡維護</div>
+            <div v-else class="text-xs text-[#9A9488]">由 {{ store.nameOf(name) }} 本人在設定裡維護</div>
           </template>
           <template v-else>
             <p v-if="name === myTraveler" class="text-xs text-[#6E695F]">建議到 <button type="button" class="font-bold text-[#5B84B1]" @click="openMySettings">設定 → 帳號與同步</button> 填你自己的收款帳號，所有行程都會用到。</p>
-            <p v-else-if="linked(name)" class="text-xs text-[#6E695F]">{{ name }} 還沒在自己的設定裡填，可以先在這裡代填。</p>
+            <p v-else-if="linked(name)" class="text-xs text-[#6E695F]">{{ store.nameOf(name) }} 還沒在自己的設定裡填，可以先在這裡代填。</p>
             <div v-for="(acc, k) in draft[name]" :key="k" class="flex flex-col gap-2" :class="k > 0 ? 'pt-2 border-t border-[#F1EDE2]' : ''">
               <div v-if="draft[name].length > 1" class="flex items-center">
                 <span class="flex-1 text-xs text-[#9A9488]">第 {{ k + 1 }} 組</span>

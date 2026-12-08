@@ -13,6 +13,7 @@ import { normalizeSavedTrip, parseImportJson, sanitizeImportedTrip } from './tri
 import { loadDeviceAiSettings, resolveAiSettings, saveDeviceAiSettings, stripAiSettings } from './tripCore/deviceAi'
 import { saveHooks } from './tripCore/saveHooks'
 import { useNotificationStore } from './notification'
+import { migrateTravelers, newTravelerId, resolveTravelerId, travelerList, type TravelerRef } from '../utils/travelers'
 import { findPreset, resolveDestination, type ResolvedDestination } from '../data/destinations'
 import type { TripSnapshot } from './tripCore/cloudDocs'
 import type {
@@ -61,10 +62,6 @@ import { EXAMPLE_TRIP } from '../data/exampleTrip'
 const clone = <T>(value: T): T => JSON.parse(JSON.stringify(value))
 
 
-/** 這筆記帳有沒有用到某位旅伴的名字 */
-const usesTraveler = (e: Expense, name: string) => e.payer === name || !!e.split?.includes(name)
-    || !!e.involved?.includes(name) || !!(e.customShares && name in e.customShares)
-
 export const useTripStore = defineStore('trip', {
     state: (): TripState => ({
         id: LEGACY_TRIP_ID,
@@ -80,6 +77,8 @@ export const useTripStore = defineStore('trip', {
             aiSettings: loadDeviceAiSettings() || { apiKey: '', model: DEFAULT_AI_MODEL, customPrompt: '' }
         },
         travelers: ['我'],
+        /** 旅伴 ID → 顯示名稱；空的表示舊資料（travelers 直接是名字） */
+        travelerNames: {} as Record<string, string>,
         days: [],
         checklists: [],
         backups: [],
@@ -115,6 +114,16 @@ export const useTripStore = defineStore('trip', {
         canEditExpenses(): boolean {
             const meta = useTripListStore().trips.find(t => t.id === this.id)
             return !meta?.cloud || meta.role === 'owner' || meta.canExpense === true
+        },
+        /** 旅伴清單（ID＋名稱）；舊資料的 ID 就是名字 */
+        travelerList(): TravelerRef[] {
+            return travelerList(this.travelers, this.travelerNames)
+        },
+        /** 旅伴 ID → 顯示名稱（舊資料或找不到時顯示原值） */
+        nameOf(): (id: string) => string {
+            const names = this.travelerNames
+            const ids = this.travelers
+            return (id: string) => names[resolveTravelerId(id, ids, names)] ?? id
         }
     },
     actions: {
@@ -239,6 +248,7 @@ export const useTripStore = defineStore('trip', {
                 this.startDate = data.startDate
                 this.settings = { ...data.settings, aiSettings: resolveAiSettings(data.settings.aiSettings) }
                 this.travelers = data.travelers
+                this.travelerNames = data.travelerNames || {}
                 this.days = data.days
                 this.backups = data.backups
                 this.expenses = data.expenses
@@ -247,6 +257,12 @@ export const useTripStore = defineStore('trip', {
                 this.checklists = data.checklists
                 // 沒存幣別時沿用目前的值
                 if (data.currencies) this.currencies = data.currencies
+                // 本機行程：舊資料（旅伴記名字）直接轉成 ID。雲端行程由擁有者打開時轉（見 cloudSync）
+                const list = useTripListStore()
+                if (!list.trips.find(t => t.id === id)?.cloud) {
+                    const pristine = list.isPristineExample(id)
+                    if (this.migrateTravelerIds() && pristine) list.markExample(id)
+                }
             } catch (e) {
                 console.error("Data load failed", e)
                 this.loadExampleData()
@@ -259,6 +275,7 @@ export const useTripStore = defineStore('trip', {
                 startDate: this.startDate,
                 settings: stripAiSettings(this.settings),
                 travelers: this.travelers,
+                travelerNames: this.travelerNames,
                 days: this.days,
                 backups: this.backups,
                 expenses: this.expenses,
@@ -278,6 +295,7 @@ export const useTripStore = defineStore('trip', {
             this.startDate = data.startDate
             this.settings = { ...(data.settings as Settings), aiSettings: this.settings.aiSettings }
             this.travelers = data.travelers
+            this.travelerNames = data.travelerNames || {}
             this.days = data.days
             this.days.forEach(day => sortEventsByTime(day.events || (day.events = [])))
             this.backups = data.backups
@@ -302,6 +320,7 @@ export const useTripStore = defineStore('trip', {
                 backups: this.backups,
                 expenses: this.expenses,
                 travelers: this.travelers,
+                travelerNames: this.travelerNames,
                 passes: this.passes,
                 attractionGuides: this.attractionGuides,
                 // AI 設定（含金鑰）只存在裝置上，不寫進行程資料（行程會被匯出、同步、分享）
@@ -330,7 +349,7 @@ export const useTripStore = defineStore('trip', {
             this.days = []
             this.backups = []
             this.expenses = []
-            this.travelers = ['我']
+            this.setFreshTravelers()
             this.passes = []
             this.attractionGuides = {}
             this.checklists = []
@@ -347,6 +366,7 @@ export const useTripStore = defineStore('trip', {
             this.backups = clone(sourceData.backups || [])
             this.expenses = clone(sourceData.expenses || [])
             this.travelers = clone(sourceData.travelers || ['我'])
+            this.travelerNames = {}
             this.passes = clone(sourceData.passes || [])
             this.attractionGuides = clone(sourceData.attractionGuides || DEFAULT_GUIDES)
             this.settings = { ...createDefaultSettings(), ...sourceData.settings }
@@ -369,6 +389,7 @@ export const useTripStore = defineStore('trip', {
                 if (!backup.id) backup.id = crypto.randomUUID()
             })
 
+            this.migrateTravelerIds(false)
             this.saveData()
             useTripListStore().markExample(this.id || LEGACY_TRIP_ID)
         },
@@ -379,7 +400,7 @@ export const useTripStore = defineStore('trip', {
             this.days = []
             this.backups = []
             this.expenses = []
-            this.travelers = ['我']
+            this.setFreshTravelers()
             this.passes = []
             this.attractionGuides = {}
             this.settings = createDefaultSettings(currentApiKey)
@@ -450,55 +471,60 @@ export const useTripStore = defineStore('trip', {
         recalculateDayStrings() {
             recalculateDayStrings(this.days, this.startDate)
         },
-        updateTravelers(newTravelers: string[]) {
-            if (!this.guardEdit()) return
-            this.travelers = newTravelers
-            this.saveData()
+        /** 新行程：一位叫「我」的旅伴 */
+        setFreshTravelers() {
+            const id = newTravelerId()
+            this.travelers = [id]
+            this.travelerNames = { [id]: '我' }
         },
         /**
-         * 旅伴改名：記帳（付款人、分攤對象、自訂金額）與代填的收款帳號一起改成新名字，對應才不會失效。
-         * 有記帳用到這個名字時需要記帳權限。成功回傳 true。
+         * 舊資料（旅伴記名字）轉成 ID 格式，記帳與代填收款帳號一起換成 ID。
+         * 已經是 ID 格式時只把殘留的名字（例如舊版 App 寫進來的）對應回 ID。回傳有沒有改。
          */
-        renameTraveler(oldName: string, newName: string): boolean {
-            if (!this.guardEdit()) return false
+        migrateTravelerIds(save = true): boolean {
+            const r = migrateTravelers({
+                travelers: this.travelers, travelerNames: this.travelerNames,
+                expenses: this.expenses, paymentAccounts: this.settings.paymentAccounts
+            })
+            if (!r.changed) return false
+            this.travelers = r.travelers
+            this.travelerNames = r.travelerNames || {}
+            this.expenses = r.expenses
+            if (r.paymentAccounts) this.settings.paymentAccounts = r.paymentAccounts
+            if (save) this.saveData()
+            return true
+        },
+        /** 新增旅伴，回傳新的 ID；名字重複或空白時回傳空字串 */
+        addTraveler(name: string): string {
+            if (!this.guardEdit()) return ''
+            const clean = name.trim()
+            if (!clean || this.travelerList.some(t => t.name === clean)) return ''
+            this.migrateTravelerIds(false)
+            const id = newTravelerId(this.travelers)
+            this.travelers = [...this.travelers, id]
+            this.travelerNames = { ...this.travelerNames, [id]: clean }
+            this.saveData()
+            return id
+        },
+        /** 改旅伴名稱：只改顯示名稱，記帳與綁定都記 ID 不受影響 */
+        renameTraveler(id: string, newName: string, opts: { skipGuard?: boolean } = {}): boolean {
+            if (!opts.skipGuard && !this.guardEdit()) return false
             const next = newName.trim()
-            if (!this.canRenameTraveler(oldName, next)) return false
-            this.travelers = this.travelers.map(n => (n === oldName ? next : n))
-            this.renameTravelerRefs(oldName, next)
+            if (!next || !this.travelers.includes(id) || this.nameOf(id) === next) return false
+            if (this.travelerList.some(t => t.id !== id && t.name === next)) {
+                useNotificationStore().add(`已經有叫「${next}」的旅伴了`, 'error', 3000)
+                return false
+            }
+            this.travelerNames = { ...this.travelerNames, [id]: next }
             this.saveData()
             return true
         },
-        /** 改名前檢查：新名字不能空白或重複；有記帳用到舊名字時要有記帳權限（會提示原因） */
-        canRenameTraveler(oldName: string, next: string): boolean {
-            if (!next || next === oldName || !this.travelers.includes(oldName)) return false
-            const notify = useNotificationStore()
-            if (this.travelers.includes(next)) {
-                notify.add(`已經有叫「${next}」的旅伴了`, 'error', 3000)
-                return false
-            }
-            if (this.expenses.some(e => usesTraveler(e, oldName)) && !this.canEditExpenses) {
-                notify.add('這個旅伴已有記帳，改名需要記帳權限', 'error', 3000)
-                return false
-            }
-            return true
-        },
-        /** 把記帳與代填收款帳號裡的舊名字換成新名字（不動旅伴名單；共用行程成員改自己名字時用） */
-        renameTravelerRefs(oldName: string, next: string) {
-            const swap = (n: string) => (n === oldName ? next : n)
-            if (this.canEditExpenses && this.expenses.some(e => usesTraveler(e, oldName))) {
-                this.expenses = this.expenses.map(e => {
-                    if (!usesTraveler(e, oldName)) return e
-                    const out: Expense = { ...e, payer: swap(e.payer), split: (e.split || []).map(swap) }
-                    if (e.involved) out.involved = e.involved.map(swap)
-                    if (e.customShares) out.customShares = Object.fromEntries(Object.entries(e.customShares).map(([k, v]) => [swap(k), v]))
-                    return out
-                })
-            }
-            const accounts = this.settings.paymentAccounts
-            if (this.canEditTrip && accounts && oldName in accounts) {
-                const { [oldName]: acc, ...rest } = accounts
-                this.settings.paymentAccounts = { ...rest, [next]: acc }
-            }
+        removeTraveler(id: string) {
+            if (!this.guardEdit()) return
+            if (this.travelers.length <= 1) return
+            this.travelers = this.travelers.filter(t => t !== id)
+            const { [id]: _removed, ...rest } = this.travelerNames
+            this.travelerNames = rest
             this.saveData()
         },
         addPass(pass: Omit<TransportPass, 'id'>) {
@@ -775,6 +801,11 @@ export const useTripStore = defineStore('trip', {
                     attractionGuides: parsed.attractionGuides || this.attractionGuides,
                     checklists: parsed.checklists || this.checklists
                 })
+                // 旅伴對照表要整份換掉（$patch 會合併物件）；舊格式的檔案沒有，就轉成 ID
+                if (parsed.travelers) {
+                    this.travelerNames = parsed.travelerNames && typeof parsed.travelerNames === 'object' ? { ...parsed.travelerNames } : {}
+                }
+                this.migrateTravelerIds(false)
 
                 this.saveData()
                 return { success: true }
