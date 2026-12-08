@@ -338,7 +338,7 @@ export const useTripStore = defineStore('trip', {
             this.title = sourceData.title || 'Easy Trip'
             this.startDate = sourceData.startDate || '2025-09-10'
             this.currencies = createDefaultCurrencies()
-            this.checklists = createDefaultChecklists()
+            this.checklists = sourceData.checklists ? clone(sourceData.checklists) : createDefaultChecklists()
 
             // Initialize default data with default currency and IDs
             this.days.forEach(day => {
