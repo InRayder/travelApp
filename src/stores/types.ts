@@ -163,7 +163,17 @@ export interface Destination {
     languageName: string;
 }
 
+/** 行前預算：金額以 currency 計（設定當下的預設幣別） */
+export interface TripBudget {
+    currency: string;
+    /** 整趟總預算（全員合計）；沒填就用各類別加總 */
+    total?: number;
+    /** 類別 id → 預算 */
+    categories?: Record<string, number>;
+}
+
 export interface Settings {
+    budget?: TripBudget;
     currency: string;
     destination?: Destination;
     timeFormat: '12h' | '24h';
