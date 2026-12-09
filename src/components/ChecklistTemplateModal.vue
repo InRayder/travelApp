@@ -28,6 +28,23 @@
         </div>
 
         <div class="flex-1 overflow-y-auto px-5 py-4 flex flex-col gap-4">
+          <!-- AI 再補充：依這趟的景點補規則想不到的東西 -->
+          <div v-if="aiAvailable" class="rounded-2xl bg-white border border-[#EDE6D3] px-4 py-3 flex items-center gap-3" data-test="tpl-ai">
+            <font-awesome-icon icon="fa-solid fa-wand-magic-sparkles" class="text-[#C99A12]" />
+            <div class="flex-1 min-w-0 text-sm">
+              <div class="font-bold">AI 再補充</div>
+              <div class="text-xs text-[#8A8478]">
+                <template v-if="ai.loading">看行程裡的景點中，大約 15 秒…</template>
+                <template v-else-if="ai.error"><span class="text-[#B4533A]">{{ ai.error }}</span></template>
+                <template v-else-if="ai.done">補了 {{ aiItems.length }} 項，標「AI」的就是</template>
+                <template v-else>依這趟的景點補上規則想不到的（用 1 次 AI）</template>
+              </div>
+            </div>
+            <button type="button" class="h-9 px-3 rounded-full bg-[#2E2C29] text-white text-xs font-bold shrink-0 disabled:opacity-50" :disabled="ai.loading" data-test="tpl-ai-run" @click="askAi">
+              <font-awesome-icon v-if="ai.loading" icon="fa-solid fa-spinner" spin />{{ ai.loading ? '' : ai.done ? '再補一次' : '補充' }}
+            </button>
+          </div>
+
           <section v-for="g in groups" :key="g.name" class="flex flex-col gap-1" :data-test="`tpl-group-${g.name}`">
             <h4 class="text-sm font-black text-[#55504A] flex items-center gap-2">
               {{ g.name }}
@@ -37,6 +54,7 @@
               <input type="checkbox" class="mt-0.5 w-4 h-4 accent-[#E6B422]" :checked="it.exists || picked.has(it.text)" :disabled="it.exists" @change="toggle(it.text)" />
               <span class="flex-1 min-w-0 text-[15px] leading-snug">
                 {{ it.text }}
+                <span v-if="it.ai" class="ml-1 px-1.5 rounded bg-[#2E2C29] text-[#F3D06B] text-[10px] font-bold align-middle">AI</span>
                 <span v-if="it.exists" class="ml-1 text-xs text-[#8A8478]">已在清單</span>
                 <span v-else-if="it.why" class="ml-1 text-xs text-[#B88A0A]">{{ it.why }}</span>
               </span>
@@ -59,7 +77,10 @@ import { computed, reactive, ref, toRef, watch } from 'vue'
 import { useDynamicZIndex } from '../composables/useZIndex'
 import { useTripStore } from '../stores/trip'
 import { useNotificationStore } from '../stores/notification'
-import { CATEGORY_IDS, CATEGORY_ORDER, buildTemplate, detectCtx, norm, seasonLabel, type Season, type TemplateCtx } from '../data/checklistTemplates'
+import { CATEGORY_IDS, CATEGORY_ORDER, buildTemplate, detectCtx, norm, seasonLabel, type Season, type TemplateCtx, type TemplateItem } from '../data/checklistTemplates'
+import { stopsOf, suggestChecklist } from '../services/checklistAi'
+import { toAiError } from '../services/geminiClient'
+import { useAiAvailable } from '../composables/useAiAvailable'
 
 const props = defineProps<{ isOpen: boolean }>()
 const emit = defineEmits<{ (e: 'close'): void; (e: 'added', n: number): void }>()
@@ -82,17 +103,57 @@ const ctx = reactive<TemplateCtx>(detect())
 const picked = ref(new Set<string>())
 
 const existing = computed(() => new Set(store.checklists.flatMap(c => c.items.map(i => norm(i.text)))))
-const items = computed(() => buildTemplate({ ...ctx }).map(i => ({ ...i, exists: existing.value.has(norm(i.text)) })))
+const baseItems = computed(() => buildTemplate({ ...ctx }).map(i => ({ ...i, ai: false, exists: existing.value.has(norm(i.text)) })))
+const aiItems = ref<TemplateItem[]>([])
+const items = computed(() => {
+  const seen = new Set(baseItems.value.map(i => norm(i.text)))
+  const extra = aiItems.value.filter(i => !seen.has(norm(i.text))).map(i => ({ ...i, ai: true, exists: existing.value.has(norm(i.text)) }))
+  return [...baseItems.value, ...extra]
+})
+
+const aiAvailable = useAiAvailable()
+const ai = reactive({ loading: false, done: false, error: '' })
+let aiCtl: AbortController | null = null
+async function askAi() {
+  aiCtl?.abort()
+  aiCtl = new AbortController()
+  ai.loading = true
+  ai.error = ''
+  try {
+    const got = await suggestChecklist({
+      place: store.destination.placeZh || store.destination.country,
+      ctx: { ...ctx },
+      stops: stopsOf(store.days),
+      existing: [...store.checklists.flatMap(c => c.items.map(i => i.text)), ...items.value.map(i => i.text)],
+    }, { config: store.settings.aiSettings || null, signal: aiCtl.signal })
+    if (!got.length) throw new Error('AI 這次沒想到要補的，換個情境再試試')
+    aiItems.value = [...aiItems.value, ...got]
+    const s = new Set(picked.value)
+    got.forEach(i => s.add(i.text))
+    picked.value = s
+    ai.done = true
+  } catch (e) {
+    const err = toAiError(e)
+    if (err.kind !== 'aborted') ai.error = err.message
+  } finally {
+    ai.loading = false
+  }
+}
 const groups = computed(() => CATEGORY_ORDER
   .map(name => ({ name, items: items.value.filter(i => i.category === name) }))
   .filter(g => g.items.length))
 
 watch(() => props.isOpen, open => {
-  if (!open) return
+  if (!open) { aiCtl?.abort(); return }
   Object.assign(ctx, detect())
+  aiItems.value = []
+  Object.assign(ai, { loading: false, done: false, error: '' })
 })
-// 情境一改就重新全選（已在清單的除外）
-watch(items, list => { picked.value = new Set(list.filter(i => !i.exists).map(i => i.text)) }, { immediate: true })
+// 情境一改就重新全選（已在清單的除外；AI 補的保留勾選）
+watch(baseItems, list => {
+  const keepAi = aiItems.value.map(i => i.text).filter(t => picked.value.has(t))
+  picked.value = new Set([...list.filter(i => !i.exists).map(i => i.text), ...keepAi])
+}, { immediate: true })
 
 const pickedCount = computed(() => items.value.filter(i => !i.exists && picked.value.has(i.text)).length)
 const toggle = (t: string) => {
