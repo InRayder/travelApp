@@ -11,18 +11,22 @@
       @add-to-itinerary="openAddToItinerary"
       @set-status="setStatus"
       @save-notes="saveNotes"
+      @plan-pool="poolPlanOpen = true"
     />
     <template v-else>
     <div class="px-6 pt-8 pb-4">
       <h1 class="text-2xl font-black text-jp-dark mb-1">深度導覽</h1>
       <p class="text-xs text-gray-500">Travel Guides & Tips</p>
+      <button v-if="wantCount" type="button" class="mt-4 w-full h-11 rounded-xl bg-[#2E2C29] text-white text-sm font-bold flex items-center justify-center gap-2" data-test="open-pool-plan" @click="poolPlanOpen = true">
+        <font-awesome-icon icon="fa-solid fa-wand-magic-sparkles" class="text-[#F3D06B]" />{{ poolVisible ? '依票數排進行程' : '把想去的排進行程' }}（想去 {{ wantCount }}）
+      </button>
     </div>
 
     <div 
       class="flex-1 overflow-y-auto px-6 pb-24"
     >
       <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
-        <div v-for="(guide, key) in attractionGuides" :key="key" 
+        <div v-for="{ key, guide } in rankedGuides" :key="key" 
              @click="openGuide(key)"
              class="bg-white rounded-2xl overflow-hidden shadow-card group cursor-pointer hover:shadow-lg transition-all transform hover:-translate-y-1 flex flex-col">
           
@@ -78,6 +82,10 @@
                     {{ guide.highlights[0] }}
                 </p>
             </div>
+          </div>
+
+          <div v-if="poolVisible" class="px-4 pb-3" @click.stop>
+            <GuideVotes :pool-id="poolIdOf(key, guide)" compact />
           </div>
 
           <!-- 4. Actions -->
@@ -142,6 +150,8 @@
       @save="handleImportSave"
     />
 
+    <PoolPlanModal v-if="aiAvailable" :isOpen="poolPlanOpen" @close="poolPlanOpen = false" />
+
     <AddToItineraryModal
       :isOpen="addToItineraryModalOpen"
       :guide="guideToAdd"
@@ -152,7 +162,7 @@
 </template>
 
 <script setup lang="ts">
-import { ref, onUnmounted } from 'vue'
+import { computed, ref, onUnmounted } from 'vue'
 import { useTripStore } from '../stores/trip.ts'
 import { storeToRefs } from 'pinia'
 import { useRoute, useRouter } from 'vue-router'
@@ -162,12 +172,22 @@ import AddToItineraryModal from '../components/AddToItineraryModal.vue'
 import type { Guide } from '../stores/trip.ts'
 import GuidesSplit from '../components/tablet/GuidesSplit.vue'
 import { useLayoutMode } from '../composables/useLayoutMode'
+import { useGuideImageAutofill } from '../composables/useGuideImageAutofill'
+import GuideVotes from '../components/pool/GuideVotes.vue'
+import PoolPlanModal from '../components/pool/PoolPlanModal.vue'
+import { poolIdOf, poolVisible, rankPool } from '../services/ideaPool'
+import { useAiAvailable } from '../composables/useAiAvailable'
 
 const { isPhone } = useLayoutMode()
+useGuideImageAutofill()
 const splitRef = ref<InstanceType<typeof GuidesSplit> | null>(null)
 
 const store = useTripStore()
 const { attractionGuides } = storeToRefs(store)
+const aiAvailable = useAiAvailable()
+const poolPlanOpen = ref(false)
+const rankedGuides = computed(() => rankPool(Object.entries(attractionGuides.value || {}).map(([key, guide]) => ({ key, guide }))))
+const wantCount = computed(() => rankedGuides.value.filter(g => g.guide.status === 'want_to_go').length)
 
 const route = useRoute()
 const router = useRouter()
