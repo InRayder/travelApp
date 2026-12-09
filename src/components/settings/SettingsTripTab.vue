@@ -51,17 +51,24 @@
       </p>
       <div class="space-y-2">
         <div v-for="t in store.travelerList" :key="t.id" class="flex gap-2 items-center" data-test="traveler-row">
-          <div class="flex-1 min-w-0 relative">
+          <div class="flex-1 min-w-0 relative" :title="lockReason(t.id)">
             <input 
               type="text" 
               v-model="localNames[t.id]"
               @change="renameTraveler(t.id)"
-              :readonly="isLocked(t.id)"
-              :title="lockReason(t.id)"
-              class="w-full p-2 rounded-lg bg-gray-50 border border-gray-200 text-sm outline-none focus:border-jp-mustard read-only:text-gray-500"
-              :class="linkOf(t.id) ? 'pr-28' : ''"
+              :disabled="isLocked(t.id)"
+              :aria-label="isLocked(t.id) ? `${localNames[t.id]}（${lockReason(t.id)}）` : '旅伴姓名'"
+              data-test="traveler-name"
+              class="w-full p-2 rounded-lg bg-gray-50 border border-gray-200 text-sm outline-none focus:border-jp-mustard disabled:bg-gray-100 disabled:border-dashed disabled:text-gray-500 disabled:cursor-not-allowed"
+              :class="linkOf(t.id) ? 'pr-28' : isLocked(t.id) ? 'pr-8' : ''"
               placeholder="輸入旅伴姓名"
             >
+            <font-awesome-icon
+              v-if="isLocked(t.id) && !linkOf(t.id)"
+              icon="fa-solid fa-lock"
+              class="absolute right-3 top-1/2 -translate-y-1/2 text-xs text-gray-400 pointer-events-none"
+              data-test="traveler-locked"
+            />
             <span
               v-if="linkOf(t.id)"
               class="absolute right-2 top-1/2 -translate-y-1/2 max-w-[6.5rem] truncate text-[11px] font-bold px-2 py-0.5 rounded-full bg-[#E3ECD6] text-[#3E5124]"
@@ -174,7 +181,8 @@ const renameTraveler = async (id: string) => {
     } catch (e) {
       console.warn('改名失敗', e)
       localNames[id] = prev
-      notify.add('改名失敗，請稍後再試', 'error', 3000)
+      const denied = (e as { code?: string })?.code === 'permission-denied'
+      notify.add(denied ? '改名被雲端拒絕：Firestore 規則可能還沒更新到新版，請行程擁有者重新發布 firestore.rules' : '改名失敗，請稍後再試', 'error', denied ? 6000 : 3000)
     }
     return
   }
