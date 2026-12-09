@@ -651,6 +651,13 @@ export async function deleteCloudTrip(tripId: string) {
         const snap = await getDocs(collection(db, 'trips', tripId, name))
         snap.docs.forEach(d => ops.push({ path: `trips/${tripId}/${name}/${d.id}` }))
     }
+    // 一分鐘日記：先刪 Storage 上的照片，再刪日記文件
+    const diarySnap = await getDocs(collection(db, 'trips', tripId, 'diary'))
+    if (diarySnap.docs.length) {
+        const { deleteDiaryPhotosOf } = await import('./diary')
+        await deleteDiaryPhotosOf(tripId, diarySnap.docs.map(d => d.data())).catch(e => console.warn('刪除日記照片失敗', e))
+        diarySnap.docs.forEach(d => ops.push({ path: `trips/${tripId}/diary/${d.id}` }))
+    }
     ops.push({ path: `trips/${tripId}` })
     await commitOps(db, ops)
     localStorage.removeItem(SYNCED_KEY_PREFIX + tripId)

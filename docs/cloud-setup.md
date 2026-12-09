@@ -163,6 +163,22 @@ Easy Trip 用 Firebase（Authentication＋Firestore）做 Google 登入與跨裝
 
 提醒是開啟的那台裝置依行程算好、送到伺服器排隊的；改行程、換行程後 App 會自動重新排。超過 30 分鐘還沒送出的提醒會直接丟掉，不會一次跳出一堆。
 
-## 10. 之後的階段
+## 10. 一分鐘日記的照片（Firebase Storage）
+
+日記的文字、心情、讚／雷存在 Firestore（`trips/{id}/diary/{日期}_{uid}`），照片存在 Firebase Storage（`trips/{id}/diary/{uid}/…jpg`，長邊 1600px，一張約 200–400 KB）。Firebase Storage 需要 **Blaze（隨用隨付）方案**，但有免費額度（[Firebase 說明](https://firebase.google.com/docs/storage/faqs-storage-changes-announced-sept-2024)）。
+
+1. Firebase Console →「升級」改成 Blaze，順便到 Google Cloud Billing 設**預算警示**（例如每月 US$5）。
+2. Firebase Console → Build → **Storage** →「開始使用」，地區選 `asia-east1`（台灣），先用「正式版模式」。
+3. 複製 Storage 頁面上方的 bucket 名稱（例如 `你的專案.firebasestorage.app`），到 Vercel 新增環境變數 `VITE_FIREBASE_STORAGE_BUCKET`（Production、Preview 都勾），重新部署。
+4. 發布規則：
+   ```bash
+   firebase deploy --only firestore:rules,storage
+   ```
+   或把 `storage.rules` 的內容貼到 Firebase Console → Storage → 規則。第一次發布時 Console 可能會問要不要讓 Storage 規則讀取 Firestore（規則用 `firestore.get` 確認是不是行程成員），按允許。
+5. 測試規則：`npm run test:rules:diary`（模擬器，需要 Java）。
+
+還沒設定好之前，日記照樣可以寫文字，只是不能放照片（畫面會提示）。本機行程（沒上傳雲端）的照片縮成長邊 800px 存在這台裝置。
+
+## 11. 之後的階段
 
 - LINE 登入：Vercel 函式 `/api/auth/line` 完成 LINE 授權後發 Firebase 自訂登入憑證，需要 LINE Login 頻道與 Firebase 服務帳號金鑰（只放在 Vercel 環境變數）。
