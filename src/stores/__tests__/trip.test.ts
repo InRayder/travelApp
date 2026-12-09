@@ -28,7 +28,11 @@ describe('loadData', () => {
         expect(store.title).toBe('九州冬季 5 天')
         expect(store.days.length).toBeGreaterThan(0)
         expect(store.days.every(d => d.events.every(e => e.id && e.currency === 'JPY'))).toBe(true)
-        expect(store.checklists.map(c => c.id)).toEqual(['pre-trip', 'luggage', 'checkout'])
+        expect(store.checklists.map(c => c.id)).toEqual(['pre-trip', 'luggage', 'shared', 'checkout'])
+        // 共用物品的「誰帶」換成旅伴 ID
+        const shared = store.checklists.find(c => c.id === 'shared')!
+        expect(shared.items.filter(i => i.owner).every(i => store.travelers.includes(i.owner!))).toBe(true)
+        expect(store.nameOf(shared.items[1].owner!)).toBe('阿凱')
         expect(saved().title).toBe('九州冬季 5 天')
     })
 
