@@ -20,6 +20,12 @@
     </div>
     
     <div class="no-print"><GlobalNotification /></div>
+    <!-- 預覽版標記：裝到手機時跟正式版分得出來 -->
+    <div
+      v-if="previewText"
+      class="no-print pointer-events-none fixed top-[max(4px,env(safe-area-inset-top))] left-1/2 -translate-x-1/2 z-[60] px-2.5 py-0.5 rounded-full bg-[#DC2626] text-white text-[11px] font-bold shadow"
+      data-test="preview-badge"
+    >{{ previewText }}</div>
     
     <div v-if="isPhone" class="no-print"><BottomNav /></div>
     <div class="no-print">
@@ -70,6 +76,8 @@ import AiSnapModal from './components/AiSnapModal.vue'
 import { openAiSnap } from './composables/useAiSnap'
 import InstallPrompt from './components/InstallPrompt.vue'
 import OnboardingModal from './components/OnboardingModal.vue'
+import { previewLabel } from './utils/buildInfo'
+const previewText = previewLabel()
 import GlobalNotification from './components/GlobalNotification.vue'
 import TabletNav from './components/tablet/TabletNav.vue'
 import CloudMigrationModal from './components/CloudMigrationModal.vue'

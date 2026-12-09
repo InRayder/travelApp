@@ -128,7 +128,15 @@ const reset = () => {
 }
 const close = () => { reset(); aiSnap.open = false }
 const switchMode = (m: SnapMode) => { if (aiSnap.mode !== m) { reset(); aiSnap.mode = m } }
-watch(() => aiSnap.open, open => { if (!open) reset() })
+watch(() => aiSnap.open, open => {
+  if (!open) { reset(); return }
+  // 分享進來的圖片：直接分析
+  if (aiSnap.preset) {
+    const preset = aiSnap.preset
+    aiSnap.preset = ''
+    void shrinkImageDataUrl(preset, 1600, 0.82, 0).catch(() => preset).then(p => { photo.value = p; void analyze() })
+  }
+}, { immediate: true })
 
 const readFile = (file: File) => new Promise<string>((resolve, reject) => {
   const r = new FileReader()

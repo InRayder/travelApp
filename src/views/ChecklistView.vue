@@ -44,6 +44,9 @@
               </span>
               <span class="text-[15px]" :class="item.checked ? 'text-[#8C877D] line-through' : ''">{{ item.text }}</span>
             </button>
+            <a v-if="item.link" :href="item.link" target="_blank" rel="noopener" class="shrink-0 w-9 h-9 rounded-lg text-[#8A6A00] hover:bg-[#F3ECD9] flex items-center justify-center" aria-label="打開連結" data-test="item-link">
+              <font-awesome-icon icon="fa-solid fa-arrow-up-right-from-square" class="text-xs" />
+            </a>
             <OwnerChip v-if="ownerFor(category.name, item.owner)" :owner="item.owner" :label="item.text" @set="o => store.setChecklistOwner(category.id, item.id, o)" />
             <button type="button" class="shrink-0 w-9 h-9 rounded-lg text-[#C9BF9F] hover:text-red-500 opacity-0 group-hover:opacity-100 focus:opacity-100 [@media(hover:none)]:opacity-100" :aria-label="`刪除 ${item.text}`" @click="deleteItem(item.id, category.id)">
               <font-awesome-icon icon="fa-solid fa-xmark" />
@@ -154,6 +157,9 @@
             >
               {{ item.text }}
             </span>
+            <a v-if="item.link" :href="item.link" target="_blank" rel="noopener" class="w-8 h-8 flex items-center justify-center text-jp-mustard" aria-label="打開連結" data-test="item-link">
+              <font-awesome-icon icon="fa-solid fa-arrow-up-right-from-square" class="text-xs" />
+            </a>
             <OwnerChip v-if="ownerFor(activeCategory!.name, item.owner)" :owner="item.owner" :label="item.text" @set="o => store.setChecklistOwner(activeCategory!.id, item.id, o)" />
 
             <button 
@@ -229,11 +235,14 @@ import InputModal from '../components/InputModal.vue'
 import ChecklistTemplateModal from '../components/ChecklistTemplateModal.vue'
 import OwnerChip from '../components/checklist/OwnerChip.vue'
 import { useLayoutMode } from '../composables/useLayoutMode'
+import { useRoute } from 'vue-router'
 
 const { isPhone } = useLayoutMode()
 
 const store = useTripStore()
-const activeTab = ref('pre-trip')
+const route = useRoute()
+// /checklist?cat=<分類 id>：直接打開那個分類（例如分享進購物清單後）
+const activeTab = ref(typeof route?.query?.cat === 'string' ? route.query.cat : 'pre-trip')
 const newItemText = ref('')
 const templateOpen = ref(false)
 // 「誰帶」：有旅伴時，共用物品清單（或已經指定過的項目）才顯示，個人用品不用

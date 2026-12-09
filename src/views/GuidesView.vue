@@ -156,7 +156,7 @@
       :isOpen="addToItineraryModalOpen"
       :guide="guideToAdd"
       @close="addToItineraryModalOpen = false"
-      @confirm="handleAddToItineraryConfirm"
+      @add="handleAddToItineraryConfirm"
     />
   </div>
 </template>
@@ -169,6 +169,7 @@ import { useRoute, useRouter } from 'vue-router'
 import GuideModal from '../components/GuideModal.vue'
 import ImportGuideModal from '../components/ImportGuideModal.vue'
 import AddToItineraryModal from '../components/AddToItineraryModal.vue'
+import { useNotificationStore } from '../stores/notification'
 import type { Guide } from '../stores/trip.ts'
 import GuidesSplit from '../components/tablet/GuidesSplit.vue'
 import { useLayoutMode } from '../composables/useLayoutMode'
@@ -301,8 +302,7 @@ const handleAddToItineraryConfirm = ({ dayIndex, time }: { dayIndex: number, tim
   addToItineraryModalOpen.value = false
   guideToAdd.value = null
   
-  // Optional: Show success feedback
-  alert('已加入行程！')
+  useNotificationStore().add(`已加入第 ${dayIndex + 1} 天的行程`, 'success')
 }
 
 const toggleStatus = (key: string, guide: Guide) => {

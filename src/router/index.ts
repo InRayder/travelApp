@@ -42,6 +42,11 @@ const router = createRouter({
             component: () => import('../views/BookletView.vue')
         },
         {
+            path: '/share',
+            name: 'share',
+            component: () => import('../views/ShareView.vue')
+        },
+        {
             path: '/help',
             name: 'help',
             component: () => import('../views/HelpView.vue')
@@ -58,8 +63,9 @@ router.beforeEach((to, _from, next) => {
     // Check if we have share target params
     if (to.path === '/' && (to.query.title || to.query.text || to.query.url)) {
         console.log('Share target params detected:', to.query)
+        // 舊版安裝的分享（GET）也改到分享頁，讓使用者選要放哪裡
         next({
-            name: 'guides',
+            name: 'share',
             query: to.query
         })
     } else {
