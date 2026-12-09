@@ -147,6 +147,21 @@
           </template>
         </section>
 
+        <!-- 計畫有變：AI 現場重排今天剩下的 -->
+        <section v-if="aiAvailable && store.canEditTrip && remainingCount" class="rounded-[18px] bg-white border border-[#EDE6D3] px-4 py-3" data-test="today-replan">
+          <div class="flex items-center text-xs text-[#6E695F] mb-2">
+            <span class="flex-1">計畫有變？AI 幫你重排今天剩下的 {{ remainingCount }} 站</span>
+            <button v-if="lastReplan && lastReplan.dayIndex === dayIndex" type="button" class="font-bold text-[#C99A12]" data-test="today-replan-undo" @click="undoReplan">復原剛剛的重排</button>
+          </div>
+          <div class="flex gap-2 overflow-x-auto no-scrollbar">
+            <button v-for="r in REPLAN_REASONS" :key="r.id" type="button"
+              class="shrink-0 h-10 px-3 rounded-xl bg-[#F4F0E4] text-sm font-bold flex items-center gap-1.5"
+              :data-test="`today-replan-${r.id}`" @click="openReplan(r.id)">
+              <font-awesome-icon :icon="r.icon" class="text-[#C99A12]" />{{ r.label }}
+            </button>
+          </div>
+        </section>
+
         <!-- 逐小時天氣 -->
         <section v-if="weather?.hours.length" class="rounded-[18px] bg-white border border-[#EDE6D3] px-4 py-3" data-test="today-hourly">
           <div class="flex items-center gap-2 text-xs text-[#6E695F]">
@@ -237,6 +252,34 @@
           </template>
         </section>
 
+        <!-- 一分鐘日記：每人每天一篇，旅伴的也看得到 -->
+        <section v-if="showDiary" class="rounded-[18px] bg-white border border-[#EDE6D3] px-4 py-4" data-test="today-diary">
+          <div class="flex items-center gap-2">
+            <div class="flex-1 min-w-0">
+              <div class="font-bold">一分鐘日記</div>
+              <div class="text-xs text-[#6E695F]">{{ diaryStreak > 1 ? `已經連續 ${diaryStreak} 天` : diaryNudge ? '今天過得如何？選張照片、寫一句話' : '隨時都能寫，晚上再補也可以' }}</div>
+            </div>
+            <button type="button" class="h-10 px-4 rounded-xl text-sm font-bold shrink-0"
+              :class="diaryNudge ? 'bg-[#2E2C29] text-white' : 'bg-[#F4F0E4]'" data-test="today-diary-write" @click="diaryOpen = true">
+              <font-awesome-icon :icon="myDiary ? 'fa-solid fa-pen' : 'fa-solid fa-feather'" class="mr-1.5" />{{ myDiary ? '改一下' : '寫今天' }}
+            </button>
+          </div>
+          <div v-for="e in dayDiaries" :key="e.uid" class="mt-3 pt-3 border-t border-[#F4F0E4]" data-test="today-diary-entry">
+            <div class="text-xs text-[#6E695F] flex items-center gap-1.5">
+              <span class="font-bold text-[#33312D]">{{ e.uid === diary.myId ? '我' : diaryName(e.uid, e.name) }}</span>
+              <span v-if="moodOf(e.mood)" class="text-base leading-none">{{ moodOf(e.mood)!.emoji }}</span>
+              <span v-if="ratingCount(e).up" class="text-[#3E5A28]"><font-awesome-icon icon="fa-solid fa-thumbs-up" /> {{ ratingCount(e).up }}</span>
+              <span v-if="ratingCount(e).down" class="text-[#B4533A]"><font-awesome-icon icon="fa-solid fa-thumbs-down" /> {{ ratingCount(e).down }}</span>
+            </div>
+            <p v-if="e.text" class="text-[15px] mt-0.5">「{{ e.text }}」</p>
+            <div v-if="e.photos.length" class="mt-2 grid grid-cols-3 gap-1.5">
+              <a v-for="p in e.photos" :key="p.url" :href="p.url" target="_blank" rel="noopener" class="aspect-square rounded-lg overflow-hidden bg-black/5">
+                <img :src="p.url" alt="日記照片" class="w-full h-full object-cover" loading="lazy" />
+              </a>
+            </div>
+          </div>
+        </section>
+
         <!-- 明天預告 -->
         <section v-if="tomorrow" class="rounded-[18px] bg-white border border-[#EDE6D3] px-4 py-4" data-test="today-tomorrow">
           <div class="flex items-center gap-2">
@@ -252,6 +295,9 @@
       </template>
     </div>
 
+    <DiaryModal v-if="activeDay" :isOpen="diaryOpen" :dayIndex="dayIndex" :date="isoDate" @close="diaryOpen = false" />
+    <ReplanModal v-if="activeDay" :isOpen="replanOpen" :dayIndex="dayIndex" :nowMin="nowMinutes(now)" :weather="weatherText" :stay="stay"
+      :initialReason="replanReason" @close="replanOpen = false" @applied="lastReplan = $event" />
     <ExpenseModal :isOpen="expenseOpen" :initialData="null" @close="expenseOpen = false" @save="saveExpense" />
   </div>
 </template>
@@ -262,6 +308,10 @@ import { RouterLink } from 'vue-router'
 import { useTripStore } from '../stores/trip.ts'
 import type { Event, Expense, Transport } from '../stores/types'
 import ExpenseModal from '../components/ExpenseModal.vue'
+import DiaryModal from '../components/DiaryModal.vue'
+import { diary, diaryName, entriesOn, MOODS, myEntry, streak, type DiaryEntry } from '../services/diary'
+import ReplanModal from '../components/ReplanModal.vue'
+import { REPLAN_REASONS, remainingEvents, type ReplanReason } from '../services/replan'
 import {
   dayIsoDate, departureTime, directionsUrl, findNowNext, leaveText, nowMinutes, plannedSpend, spendOn, tomorrowSummary, tonightStay, tripPhase
 } from '../utils/today'
@@ -389,6 +439,37 @@ const isFoodStop = computed(() => [nowNext.value.next, nowNext.value.current].so
 
 // 交通段標題：有路線名稱就用路線名稱（例如「特急 由布院之森 1 號」），比車次號好懂
 const legTitle = (t: Transport) => (['public', 'express', 'ferry'].includes(t.type) && t.line) ? t.line : getTransportTitle(t)
+
+// 一分鐘日記：晚上的回顧時段，或今天已經有人寫了
+const diaryOpen = ref(false)
+const dayDiaries = computed(() => isoDate.value ? entriesOn(isoDate.value) : [])
+const myDiary = computed(() => isoDate.value ? myEntry(isoDate.value) : null)
+// 日記隨時都能寫、能改；傍晚以後或今天行程走完才用醒目的樣式提醒
+const showDiary = computed(() => !!activeDay.value)
+const diaryNudge = computed(() => !myDiary.value && (now.value.getHours() >= 17 || (!nowNext.value.next && !nowNext.value.current)))
+const diaryStreak = computed(() => streak(store.days.map((_, i) => dayIsoDate(store.startDate, i)), isoDate.value))
+const moodOf = (id: string) => MOODS.find(m => m.id === id)
+const ratingCount = (e: DiaryEntry) => {
+  const v = Object.values(e.ratings || {})
+  return { up: v.filter(r => r === 'up').length, down: v.filter(r => r === 'down').length }
+}
+// AI 現場重排
+const replanOpen = ref(false)
+const replanReason = ref<ReplanReason>('late')
+const lastReplan = ref<{ dayIndex: number; snapshot: { events: Event[]; backups: Event[] } } | null>(null)
+const remainingCount = computed(() => remainingEvents(activeDay.value?.events || [], nowMinutes(now.value)).length)
+const openReplan = (r: ReplanReason) => { replanReason.value = r; replanOpen.value = true }
+const undoReplan = () => {
+  if (!lastReplan.value) return
+  store.undoReplan(lastReplan.value.dayIndex, lastReplan.value.snapshot)
+  lastReplan.value = null
+}
+const weatherText = computed(() => {
+  const w = weather.value
+  if (!w) return ''
+  const rainy = w.hours.filter(h => h.rain !== null && h.rain >= 50).map(h => `${h.hour} 點`)
+  return `${w.label}，${w.min}–${w.max}°C${rainy.length ? `，${rainy.join('、')}可能下雨` : ''}`
+})
 
 const expenseOpen = ref(false)
 const saveExpense = (data: Expense) => {

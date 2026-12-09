@@ -12,7 +12,8 @@
     "test:watch": "vitest",
     "check": "npm run typecheck && npm run test",
     "test:rules": "npx -y firebase-tools@14 emulators:exec --only firestore --project demo-easytrip \"node firestore-tests/rules.check.mjs\"",
-    "test:ai": "npx -y firebase-tools@14 emulators:exec --only auth,firestore --project demo-easytrip \"node --no-experimental-require-module firestore-tests/ai.check.mjs\""
+    "test:ai": "npx -y firebase-tools@14 emulators:exec --only auth,firestore --project demo-easytrip \"node --no-experimental-require-module firestore-tests/ai.check.mjs\"",
+    "test:rules:diary": "npx -y firebase-tools@14 emulators:exec --only firestore,storage --project demo-easytrip \"node firestore-tests/diary.check.mjs\""
   },
   "dependencies": {
     "@fortawesome/fontawesome-svg-core": "^7.1.0",

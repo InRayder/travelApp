@@ -140,6 +140,8 @@
         </section>
 
         <div class="flex flex-col gap-4">
+          <BudgetCard v-if="store.canEditTrip || hasBudget(store.settings.budget)" />
+
           <section v-if="byCategory.length" class="rounded-[20px] bg-white border border-[#EEE8D8] px-5 py-[18px]">
             <h2 class="mb-3.5 text-[17px] font-bold">分類占比</h2>
             <div class="flex gap-[18px] items-center">
@@ -311,6 +313,8 @@ import { lockSettlement, setTransferPaid, unlockSettlement } from '../../service
 import { canBuildTwqr } from '../../utils/twqr'
 import { convertAmount } from '../../utils/eventForm'
 import { categoryStyle } from './categoryStyle'
+import BudgetCard from '../budget/BudgetCard.vue'
+import { hasBudget } from '../../utils/budget'
 
 withDefaults(defineProps<{ compact?: boolean }>(), { compact: false })
 const statsOpen = ref(false)

@@ -646,9 +646,17 @@ export async function deleteCloudTrip(tripId: string) {
     const { collection, getDocs } = await import('firebase/firestore')
     if (session?.tripId === tripId) stopTripSync()
     const ops: Array<{ path: string }> = []
-    for (const name of SUBCOLLECTIONS) {
+    // 想去池的投票與留言不屬於行程內容，但刪除行程時一起刪
+    for (const name of [...SUBCOLLECTIONS, 'votes', 'comments']) {
         const snap = await getDocs(collection(db, 'trips', tripId, name))
         snap.docs.forEach(d => ops.push({ path: `trips/${tripId}/${name}/${d.id}` }))
+    }
+    // 一分鐘日記：先刪 Storage 上的照片，再刪日記文件
+    const diarySnap = await getDocs(collection(db, 'trips', tripId, 'diary'))
+    if (diarySnap.docs.length) {
+        const { deleteDiaryPhotosOf } = await import('./diary')
+        await deleteDiaryPhotosOf(tripId, diarySnap.docs.map(d => d.data())).catch(e => console.warn('刪除日記照片失敗', e))
+        diarySnap.docs.forEach(d => ops.push({ path: `trips/${tripId}/diary/${d.id}` }))
     }
     ops.push({ path: `trips/${tripId}` })
     await commitOps(db, ops)

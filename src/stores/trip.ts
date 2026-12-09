@@ -13,6 +13,7 @@ import { normalizeSavedTrip, parseImportJson, sanitizeImportedTrip } from './tri
 import { loadDeviceAiSettings, resolveAiSettings, saveDeviceAiSettings, stripAiSettings } from './tripCore/deviceAi'
 import { saveHooks } from './tripCore/saveHooks'
 import { useNotificationStore } from './notification'
+import { budgetStatus, crossedBudget } from '../utils/budget'
 import { migrateTravelers, newTravelerId, resolveTravelerId, travelerList, type TravelerRef } from '../utils/travelers'
 import { findPreset, resolveDestination, type ResolvedDestination } from '../data/destinations'
 import type { TripSnapshot } from './tripCore/cloudDocs'
@@ -406,6 +407,24 @@ export const useTripStore = defineStore('trip', {
             this.currencies = createDefaultCurrencies()
             this.saveData()
         },
+        /**
+         * AI 開新行程精靈：把採用的內容寫進剛建立的空白行程。
+         * days 長度就是天數，沒採用的那天傳空陣列（留一天空白自己排）。
+         */
+        applyPlannedTrip(plan: { startDate: string; destination?: Destination; days: Event[][]; guides: Record<string, Guide>; travelerCount?: number }) {
+            this.startDate = plan.startDate
+            if (plan.destination) this.setDestination(plan.destination)
+            this.days = plan.days.map((events, i) => ({ dateStr: formatDayDateStr(plan.startDate, i), events: clone(events) }))
+            this.days.forEach(day => sortEventsByTime(day.events))
+            this.attractionGuides = { ...this.attractionGuides, ...clone(plan.guides) }
+            const extra = Math.min(Math.max((plan.travelerCount || 1) - this.travelers.length, 0), 9)
+            for (let i = 0; i < extra; i++) {
+                const id = newTravelerId()
+                this.travelers.push(id)
+                this.travelerNames[id] = `旅伴${this.travelers.length}`
+            }
+            this.saveData()
+        },
         loadExampleData() {
             const sourceData = EXAMPLE_TRIP
 
@@ -665,6 +684,20 @@ export const useTripStore = defineStore('trip', {
                 this.saveData()
             }
         },
+        /** 自動找到的封面圖：一次寫入多篇（只補還沒有圖的） */
+        setGuideImages(images: Record<string, { url: string; credit: string; page: string }>) {
+            if (!this.canEditTrip) return
+            let changed = false
+            for (const [key, img] of Object.entries(images)) {
+                const g = this.attractionGuides[key]
+                if (!g || g.thumbnail_url) continue
+                g.thumbnail_url = img.url
+                g.thumbnail_credit = img.credit
+                g.thumbnail_page = img.page
+                changed = true
+            }
+            if (changed) this.saveData()
+        },
         updateGuide(newTitle: string, data: Guide, oldTitle?: string) {
             if (!this.guardEdit()) return
             if (newTitle && data) {
@@ -767,6 +800,33 @@ export const useTripStore = defineStore('trip', {
                 }
             }
         },
+        /**
+         * AI 現場重排：換掉這天的部分行程（replacedIds），拿掉的放進備案。
+         * 回傳套用前的快照，給「復原」用。
+         */
+        applyReplan(dayIndex: number, replacedIds: string[], events: Event[], removed: Event[]): { events: Event[]; backups: Event[] } | null {
+            if (!this.guardEdit()) return null
+            const day = this.days[dayIndex]
+            if (!day) return null
+            const before = { events: clone(day.events), backups: clone(this.backups) }
+            const ids = new Set(replacedIds)
+            day.events = [...day.events.filter(e => !ids.has(e.id || '')), ...clone(events)]
+            sortEventsByTime(day.events)
+            this.backups.push(...clone(removed))
+            this.validateConflicts(dayIndex)
+            this.saveData()
+            return before
+        },
+        /** 復原 applyReplan */
+        undoReplan(dayIndex: number, snapshot: { events: Event[]; backups: Event[] }) {
+            if (!this.guardEdit()) return
+            const day = this.days[dayIndex]
+            if (!day) return
+            day.events = clone(snapshot.events)
+            this.backups = clone(snapshot.backups)
+            this.validateConflicts(dayIndex)
+            this.saveData()
+        },
         moveEventToBackup(dayIndex: number, eventId: string) {
             if (!this.guardEdit()) return
             const day = this.days[dayIndex]
@@ -788,8 +848,17 @@ export const useTripStore = defineStore('trip', {
             if (!this.guardExpense()) return
             const newExpense = { ...expense }
             if (!newExpense.id) newExpense.id = crypto.randomUUID()
+            const base = this.currencies[this.settings.currency] ? this.settings.currency : 'JPY'
+            const before = budgetStatus(this.settings.budget, this.expenses, base, this.currencies)
             this.expenses.push(newExpense)
             this.saveData()
+            // 行前預算：這筆讓類別或總預算超支時提示
+            const crossed = crossedBudget(before, budgetStatus(this.settings.budget, this.expenses, base, this.currencies), newExpense.category)
+            if (crossed) {
+                const name = crossed.id === 'total' ? '總預算' : `${this.categories.find(c => c.id === crossed.id)?.name || crossed.id}預算`
+                const sym = this.currencies[base]?.symbol || ''
+                useNotificationStore().add(`${name}超支了 ${sym}${Math.round(crossed.over).toLocaleString()}`, 'warning', 7000)
+            }
         },
         /**
          * 用 id 找記帳來改：共用行程裡別人新增或刪除記帳時陣列順序會變，

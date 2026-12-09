@@ -1,0 +1,32 @@
+rules_version = '2';
+
+// Firebase Storage 規則：一分鐘日記的照片
+// 部署：firebase deploy --only storage（或貼到 Firebase Console → Storage → 規則）
+// 路徑：trips/{tripId}/diary/{uid}/{檔名}.jpg
+// - 讀：行程成員
+// - 上傳：本人、是行程成員、JPEG／PNG／WebP 圖片、2 MB 以內
+// - 刪除：本人或行程擁有者
+service firebase.storage {
+  match /b/{bucket}/o {
+    function trip(tripId) {
+      return firestore.get(/databases/(default)/documents/trips/$(tripId)).data;
+    }
+    function isMember(tripId) {
+      return request.auth != null && request.auth.uid in trip(tripId).memberIds;
+    }
+
+    match /trips/{tripId}/diary/{uid}/{file} {
+      allow read: if isMember(tripId);
+      allow create, update: if isMember(tripId)
+        && request.auth.uid == uid
+        && request.resource.size < 2 * 1024 * 1024
+        && request.resource.contentType.matches('image/(jpeg|png|webp)');
+      allow delete: if request.auth != null
+        && (request.auth.uid == uid || trip(tripId).ownerId == request.auth.uid);
+    }
+
+    match /{allPaths=**} {
+      allow read, write: if false;
+    }
+  }
+}

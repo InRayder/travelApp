@@ -18,6 +18,9 @@ export interface Guide {
     tips: string;       // 參觀小撇步
     original_url?: string; // 原始連結 (was link)
     thumbnail_url?: string; // 封面圖片連結 (was image)
+    /** 封面圖的出處（自動從維基百科／Commons 找的圖要標示） */
+    thumbnail_credit?: string;
+    thumbnail_page?: string;
     media_type?: 'instagram' | 'youtube' | 'web'; // 媒體類型
     location: {         // 地理位置
         name: string;
@@ -163,7 +166,17 @@ export interface Destination {
     languageName: string;
 }
 
+/** 行前預算：金額以 currency 計（設定當下的預設幣別） */
+export interface TripBudget {
+    currency: string;
+    /** 整趟總預算（全員合計）；沒填就用各類別加總 */
+    total?: number;
+    /** 類別 id → 預算 */
+    categories?: Record<string, number>;
+}
+
 export interface Settings {
+    budget?: TripBudget;
     currency: string;
     destination?: Destination;
     timeFormat: '12h' | '24h';
