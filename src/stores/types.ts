@@ -211,6 +211,8 @@ export interface ChecklistItem {
     id: string;
     text: string;
     checked: boolean;
+    /** 誰負責帶（旅伴 ID） */
+    owner?: string;
 }
 
 export interface ChecklistCategory {

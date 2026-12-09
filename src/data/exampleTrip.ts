@@ -7,8 +7,10 @@
  *   多段轉乘、班次表、周遊券、住宿資訊、訂房／門票連結、優惠券、景點導覽連結、備案
  * - 攻略：想去／已排程／已去過三種狀態
  * - 記帳：日圓與台幣、均分與自訂分攤、三位旅伴（會產生結算建議）
- * - 清單：冬季行李與行前待辦，部分已勾選
+ * - 清單：冬季行李與行前待辦，部分已勾選；共用物品指定誰帶（一項還沒指定）
  * - 目的地：日本・福岡（會話、AI、幣別跟著目的地）
+ * - 行前預算：總預算＋各類別（交通超支、餐飲快用完）
+ * - 想去池：旅伴的想去／一定要與留言（data/examplePool.ts，第一次打開範例才放）
  * - 一分鐘日記：前三天各有自己與旅伴的示範（data/exampleDiary.ts，第一次打開範例才放）
  *
  * 範例行程本身不能有時間衝突（TimeAdjustmentUtil.test.ts 會檢查）。
@@ -101,6 +103,17 @@ const CHECKLISTS: ChecklistCategory[] = [
         ]
     },
     {
+        id: 'shared',
+        name: '共用物品（誰帶）',
+        items: [
+            { id: 's1', text: '萬用轉接頭（日本 A 型插頭）', checked: true, owner: '我' },
+            { id: 's2', text: '延長線', checked: false, owner: '阿凱' },
+            { id: 's3', text: '行動 Wi-Fi 分享器', checked: false, owner: '小美' },
+            { id: 's4', text: '常備藥（感冒、腸胃、OK 繃）', checked: false, owner: '小美' },
+            { id: 's5', text: '摺疊傘', checked: false },
+        ]
+    },
+    {
         id: 'checkout',
         name: '退房前準備',
         items: [
@@ -120,6 +133,8 @@ export const EXAMPLE_TRIP: Partial<TripState> = {
         currency: 'JPY',
         timeFormat: '24h',
         destination: { id: 'jp', country: '日本', city: '福岡', language: 'ja-JP', languageName: '日語' },
+        // 行前預算：交通已經超支、餐飲快用完，示範記帳頁的提醒
+        budget: { currency: 'JPY', total: 300000, categories: { flight: 140000, transport: 45000, food: 23000, fun: 15000, shop: 15000 } },
     },
     expenses: EXPENSES,
     checklists: CHECKLISTS,
