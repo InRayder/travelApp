@@ -85,6 +85,7 @@ import { syncActiveTrip } from './services/cloudSync'
 import { startIdeaPool } from './services/ideaPool'
 import { useLayoutMode } from './composables/useLayoutMode'
 import { useAiAvailable } from './composables/useAiAvailable'
+import { startDiary } from './services/diary'
 
 import { SpeedInsights } from "@vercel/speed-insights/vue"
 
@@ -140,6 +141,7 @@ onMounted(() => {
   // 先讀取（或建立）多行程索引，取得目前作用中的行程 id，再載入該行程的實際資料
   tripListStore.loadIndex()
   store.loadData(tripListStore.activeTripId)
+  startDiary()
   // 個人收款帳號：登入後讀取，並同步到開著的雲端行程
   void installPayProfileSync()
   startIdeaPool()
