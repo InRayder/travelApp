@@ -19,7 +19,7 @@
           <font-awesome-icon icon="fa-solid fa-plus" />
         </button>
       </div>
-      <div class="flex gap-2 mt-3 overflow-x-auto hide-scrollbar" role="tablist" aria-label="選擇天數">
+      <ScrollRow wrap-class="mt-3" row-class="flex gap-2" :active-key="currentDayIndex" role="tablist" aria-label="選擇天數">
         <button
           v-for="(day, i) in days" :key="i" type="button" role="tab" :aria-selected="i === currentDayIndex"
           class="shrink-0 h-11 px-4 rounded-xl border text-sm whitespace-nowrap"
@@ -29,7 +29,7 @@
         <button type="button" class="shrink-0 w-11 h-11 rounded-xl border border-dashed border-[#C9BF9F] text-[#6E695F]" aria-label="新增一天" @click="store.addDay()">
           <font-awesome-icon icon="fa-solid fa-plus" />
         </button>
-      </div>
+      </ScrollRow>
     </header>
 
     <div class="absolute right-5 top-[190px] z-10 flex flex-col gap-2.5">
@@ -123,6 +123,7 @@
 </template>
 
 <script setup lang="ts">
+import ScrollRow from '../ScrollRow.vue'
 import { ref, computed } from 'vue'
 import type { Day, Event } from '../../stores/trip.ts'
 import TripMap from './TripMap.vue'

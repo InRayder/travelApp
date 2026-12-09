@@ -75,7 +75,15 @@
       </div>
 
       <!-- New Trip -->
-      <div class="p-3 border-t border-gray-100 shrink-0">
+      <div class="p-3 border-t border-gray-100 shrink-0 flex flex-col gap-2">
+        <button
+          @click="isWizardOpen = true"
+          class="w-full py-2.5 rounded-xl bg-[#2E2C29] text-white text-sm font-bold flex items-center justify-center gap-2"
+          data-test="open-trip-wizard"
+        >
+          <font-awesome-icon icon="fa-solid fa-wand-magic-sparkles" class="text-[#F3D06B]" />
+          AI 幫我排一趟
+        </button>
         <button
           @click="openCreate"
           class="w-full py-2.5 rounded-xl border-2 border-dashed border-gray-200 text-gray-500 text-sm font-bold hover:border-[#E6B422] hover:text-jp-mustard transition-colors flex items-center justify-center gap-2"
@@ -109,6 +117,8 @@
       </label>
     </InputModal>
 
+    <TripWizardModal :isOpen="isWizardOpen" @close="isWizardOpen = false" @created="emit('close')" />
+
     <ConfirmModal
       :isOpen="isConfirmOpen"
       :title="pendingIsCloud ? '從雲端刪除行程' : '刪除行程'"
@@ -137,6 +147,7 @@ import { useTripStore } from '../stores/trip.ts'
 import { useTripListStore } from '../stores/tripList.ts'
 import InputModal from './InputModal.vue'
 import ConfirmModal from './ConfirmModal.vue'
+import TripWizardModal from './TripWizardModal.vue'
 import { useAuthStore } from '../stores/auth'
 import { useNotificationStore } from '../stores/notification'
 import { deleteTrip, unsyncTrip, uploadLocalTrip } from '../services/cloudSync'
@@ -159,6 +170,7 @@ const notify = useNotificationStore()
 const uploadingId = ref<string | null>(null)
 
 const isInputOpen = ref(false)
+const isWizardOpen = ref(false)
 const syncNewTrip = ref(true)
 
 const openCreate = () => {
