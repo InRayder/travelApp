@@ -76,6 +76,7 @@ import CloudMigrationModal from './components/CloudMigrationModal.vue'
 import JoinTripModal from './components/JoinTripModal.vue'
 import TravelerPickModal from './components/TravelerPickModal.vue'
 import { captureInviteFromUrl, pendingInvite } from './services/inviteLink'
+import { pushState, syncReminders } from './services/pushReminders'
 import { captureAiInviteFromUrl, clearPendingAiInvite, pendingAiInvite } from './services/aiInviteLink'
 import { aiAccess, redeemAiInvite } from './services/aiProxy'
 import { useNotificationStore } from './stores/notification'
@@ -166,6 +167,21 @@ onMounted(() => {
   // 雲端登入（沒設定 Firebase 時什麼都不做）
   void authStore.init()
 })
+
+// 旅途提醒：行程有改（或剛登入）就把提醒重新排好，5 秒內的連續修改只送一次
+let pushSyncTimer: ReturnType<typeof setTimeout> | undefined
+watch(
+  () => [authStore.isSignedIn, pushState.enabled, store.startDate, store.settings.destination?.id, JSON.stringify(store.days.map(d => d.events.map(e => [e.time, e.title, e.transports?.[0]?.dep])))],
+  ([signedIn, enabled]) => {
+    clearTimeout(pushSyncTimer)
+    if (!signedIn || !enabled) return
+    pushSyncTimer = setTimeout(() => {
+      syncReminders({ days: store.days, startDate: store.startDate, destinationId: store.settings.destination?.id || 'jp' })
+        .catch(e => console.warn('旅途提醒同步失敗', e))
+    }, 5000)
+  },
+  { immediate: true }
+)
 
 // AI 邀請連結：登入、讀到 AI 狀態後自動兌換（不用手動輸入邀請碼）
 const notify = useNotificationStore()

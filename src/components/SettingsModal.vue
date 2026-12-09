@@ -69,6 +69,7 @@
               <SettingsAccountTab v-else-if="activeTab === 'account'" />
               <SettingsPrefsTab v-else-if="activeTab === 'prefs'" />
               <SettingsAiTab v-else-if="activeTab === 'ai'" />
+              <SettingsNotifyTab v-else-if="activeTab === 'notify'" />
               <SettingsSystemTab v-else-if="activeTab === 'system'" @close="emit('close')" />
             </div>
           </div>
@@ -99,6 +100,8 @@ import ConfirmModal from './ConfirmModal.vue'
 import SettingsTripTab from './settings/SettingsTripTab.vue'
 import SettingsPrefsTab from './settings/SettingsPrefsTab.vue'
 import SettingsAiTab from './settings/SettingsAiTab.vue'
+import SettingsNotifyTab from './settings/SettingsNotifyTab.vue'
+import { pushState } from '../services/pushReminders'
 import SettingsAccountTab from './settings/SettingsAccountTab.vue'
 import SettingsMembersTab from './settings/SettingsMembersTab.vue'
 import SettingsPassesTab from './settings/SettingsPassesTab.vue'
@@ -128,7 +131,7 @@ const auth = useAuthStore()
 const dialog = useConfirmModal()
 provide(SETTINGS_DIALOG_KEY, dialog)
 
-type ItemId = 'trip' | 'passes' | 'members' | 'account' | 'prefs' | 'ai' | 'system'
+type ItemId = 'trip' | 'passes' | 'members' | 'account' | 'prefs' | 'notify' | 'ai' | 'system'
 interface Item { id: ItemId; name: string; icon: string; bg: string; fg: string; summary: string }
 
 const md = (d: string) => {
@@ -165,6 +168,8 @@ const groups = computed<{ name: string; items: Item[] }[]>(() => {
       items: [
         { id: 'prefs', name: '偏好', icon: 'fa-solid fa-sliders', bg: '#DFE8F2', fg: '#2F5785',
           summary: `${store.settings.currency || 'JPY'} · ${store.settings.timeFormat === '12h' ? '12 小時制' : '24 小時制'}` },
+        { id: 'notify', name: '旅途提醒', icon: 'fa-solid fa-bell', bg: '#F6E3D6', fg: '#8A4B1E',
+          summary: pushState.enabled ? (pushState.count ? `已開啟 · ${pushState.count} 則提醒` : '已開啟') : '出門、天氣、記帳提醒' },
         { id: 'ai', name: 'AI 助手', icon: 'fa-solid fa-wand-magic-sparkles', bg: '#EAE1F2', fg: '#5B3F7A',
           summary: ai?.apiKey ? `自己的 API Key · ${ai.model || '預設模型'}` : aiAccess.hasAccess ? `App 提供 · 今天 ${aiAccess.used}/${aiAccess.limit} 次` : '尚未開通' },
         { id: 'system', name: '備份與資料', icon: 'fa-solid fa-box-archive', bg: '#EEEEEE', fg: '#5A5348',
