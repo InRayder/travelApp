@@ -147,6 +147,21 @@
           </template>
         </section>
 
+        <!-- 計畫有變：AI 現場重排今天剩下的 -->
+        <section v-if="aiAvailable && store.canEditTrip && remainingCount" class="rounded-[18px] bg-white border border-[#EDE6D3] px-4 py-3" data-test="today-replan">
+          <div class="flex items-center text-xs text-[#6E695F] mb-2">
+            <span class="flex-1">計畫有變？AI 幫你重排今天剩下的 {{ remainingCount }} 站</span>
+            <button v-if="lastReplan && lastReplan.dayIndex === dayIndex" type="button" class="font-bold text-[#C99A12]" data-test="today-replan-undo" @click="undoReplan">復原剛剛的重排</button>
+          </div>
+          <div class="flex gap-2 overflow-x-auto no-scrollbar">
+            <button v-for="r in REPLAN_REASONS" :key="r.id" type="button"
+              class="shrink-0 h-10 px-3 rounded-xl bg-[#F4F0E4] text-sm font-bold flex items-center gap-1.5"
+              :data-test="`today-replan-${r.id}`" @click="openReplan(r.id)">
+              <font-awesome-icon :icon="r.icon" class="text-[#C99A12]" />{{ r.label }}
+            </button>
+          </div>
+        </section>
+
         <!-- 逐小時天氣 -->
         <section v-if="weather?.hours.length" class="rounded-[18px] bg-white border border-[#EDE6D3] px-4 py-3" data-test="today-hourly">
           <div class="flex items-center gap-2 text-xs text-[#6E695F]">
@@ -252,6 +267,8 @@
       </template>
     </div>
 
+    <ReplanModal v-if="activeDay" :isOpen="replanOpen" :dayIndex="dayIndex" :nowMin="nowMinutes(now)" :weather="weatherText" :stay="stay"
+      :initialReason="replanReason" @close="replanOpen = false" @applied="lastReplan = $event" />
     <ExpenseModal :isOpen="expenseOpen" :initialData="null" @close="expenseOpen = false" @save="saveExpense" />
   </div>
 </template>
@@ -262,6 +279,8 @@ import { RouterLink } from 'vue-router'
 import { useTripStore } from '../stores/trip.ts'
 import type { Event, Expense, Transport } from '../stores/types'
 import ExpenseModal from '../components/ExpenseModal.vue'
+import ReplanModal from '../components/ReplanModal.vue'
+import { REPLAN_REASONS, remainingEvents, type ReplanReason } from '../services/replan'
 import {
   dayIsoDate, departureTime, directionsUrl, findNowNext, leaveText, nowMinutes, plannedSpend, spendOn, tomorrowSummary, tonightStay, tripPhase
 } from '../utils/today'
@@ -389,6 +408,24 @@ const isFoodStop = computed(() => [nowNext.value.next, nowNext.value.current].so
 
 // 交通段標題：有路線名稱就用路線名稱（例如「特急 由布院之森 1 號」），比車次號好懂
 const legTitle = (t: Transport) => (['public', 'express', 'ferry'].includes(t.type) && t.line) ? t.line : getTransportTitle(t)
+
+// AI 現場重排
+const replanOpen = ref(false)
+const replanReason = ref<ReplanReason>('late')
+const lastReplan = ref<{ dayIndex: number; snapshot: { events: Event[]; backups: Event[] } } | null>(null)
+const remainingCount = computed(() => remainingEvents(activeDay.value?.events || [], nowMinutes(now.value)).length)
+const openReplan = (r: ReplanReason) => { replanReason.value = r; replanOpen.value = true }
+const undoReplan = () => {
+  if (!lastReplan.value) return
+  store.undoReplan(lastReplan.value.dayIndex, lastReplan.value.snapshot)
+  lastReplan.value = null
+}
+const weatherText = computed(() => {
+  const w = weather.value
+  if (!w) return ''
+  const rainy = w.hours.filter(h => h.rain !== null && h.rain >= 50).map(h => `${h.hour} 點`)
+  return `${w.label}，${w.min}–${w.max}°C${rainy.length ? `，${rainy.join('、')}可能下雨` : ''}`
+})
 
 const expenseOpen = ref(false)
 const saveExpense = (data: Expense) => {
