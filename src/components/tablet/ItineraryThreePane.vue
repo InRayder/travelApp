@@ -7,7 +7,7 @@
           <span class="block text-[13px] text-[#6E695F]">{{ days.length }} 天・{{ eventCount }} 個行程・預估 {{ cost.total }}</span>
           <span class="flex items-center gap-2 text-[28px] leading-tight font-black tracking-tight"><span class="truncate">{{ store.title || '我的旅程' }}</span><font-awesome-icon icon="fa-solid fa-chevron-down" class="text-sm text-[#8C877D] shrink-0" /></span>
         </button>
-        <div class="flex gap-2 mt-4 overflow-x-auto hide-scrollbar" role="tablist" aria-label="選擇天數">
+        <ScrollRow wrap-class="mt-4" row-class="flex gap-2" :active-key="currentDayIndex" role="tablist" aria-label="選擇天數">
           <button
             v-for="(day, i) in days" :key="i" type="button" role="tab" :aria-selected="i === currentDayIndex"
             class="shrink-0 w-[76px] h-14 rounded-[14px] border transition-colors"
@@ -20,7 +20,7 @@
           <button type="button" class="shrink-0 w-14 h-14 rounded-[14px] border border-dashed border-[#C9BF9F] text-[#6E695F] hover:text-[#2E2C29]" aria-label="新增一天" @click="store.addDay()">
             <font-awesome-icon icon="fa-solid fa-plus" />
           </button>
-        </div>
+        </ScrollRow>
       </header>
 
       <div class="flex items-center gap-2 px-6 pb-3">
@@ -134,6 +134,7 @@
 </template>
 
 <script setup lang="ts">
+import ScrollRow from '../ScrollRow.vue'
 import { ref, computed, watch } from 'vue'
 import type { Day, Event } from '../../stores/trip.ts'
 import TripSwitcherModal from '../TripSwitcherModal.vue'
