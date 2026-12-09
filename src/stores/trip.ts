@@ -190,6 +190,37 @@ export const useTripStore = defineStore('trip', {
             else category.items.push({ id: crypto.randomUUID(), text, checked })
             this.saveData()
         },
+        /** 智慧範本：一次加入多項，分類用名字找（沒有就新增），同名項目不重複 */
+        addChecklistTemplate(groups: { id?: string; name: string; items: string[] }[]): number {
+            if (!this.guardEdit()) return 0
+            const key = (t: string) => t.replace(/\s/g, '')
+            let added = 0
+            for (const g of groups) {
+                if (!g.items.length) continue
+                let category = this.checklists.find(c => (g.id && c.id === g.id) || c.name === g.name)
+                if (!category) {
+                    category = { id: g.id || crypto.randomUUID(), name: g.name, items: [] }
+                    if (g.id === 'pre-trip') this.checklists.unshift(category)
+                    else this.checklists.push(category)
+                }
+                for (const text of g.items) {
+                    if (category.items.some(i => key(i.text) === key(text))) continue
+                    category.items.push({ id: crypto.randomUUID(), text, checked: false })
+                    added++
+                }
+            }
+            if (added) this.saveData()
+            return added
+        },
+        /** 指定誰帶（null 取消） */
+        setChecklistOwner(categoryId: string, itemId: string, owner: string | null) {
+            if (!this.guardEdit()) return
+            const item = this.checklists.find(c => c.id === categoryId)?.items.find(i => i.id === itemId)
+            if (!item) return
+            if (owner) item.owner = owner
+            else delete item.owner
+            this.saveData()
+        },
         deleteChecklistItem(categoryId: string, itemId: string) {
             if (!this.guardEdit()) return
             const category = this.checklists.find(c => c.id === categoryId)
