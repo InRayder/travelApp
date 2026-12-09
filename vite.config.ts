@@ -16,9 +16,9 @@ export default defineConfig({
         // @google/genai 使 index 主 chunk 略超過預設 2MB 上限，故放寬快取限制
         maximumFileSizeToCacheInBytes: 3 * 1024 * 1024,
         // 登入代理（/__/auth）與 API 要真的連到伺服器，不能被離線快取的首頁攔下來
-        navigateFallbackDenylist: [/^\/__\//, /^\/api\//],
-        // 旅途提醒：收到推播時顯示通知、點通知打開 App（public/push-sw.js）
-        importScripts: ['push-sw.js']
+        navigateFallbackDenylist: [/^\/__\//, /^\/api\//, /^\/share-target/],
+        // 旅途提醒：收到推播時顯示通知、點通知打開 App（public/push-sw.js）；分享進 App（public/share-sw.js）
+        importScripts: ['push-sw.js', 'share-sw.js']
       },
       manifest: {
         name: 'Easy Trip',
@@ -26,14 +26,16 @@ export default defineConfig({
         lang: 'zh-TW',
         description: 'Easy Trip Itinerary',
         theme_color: '#ffffff',
+        // 分享進 App：網址、文字、圖片都收（public/share-sw.js 暫存後打開 /share）
         share_target: {
-          action: '/',
-          method: 'GET',
-          enctype: 'application/x-www-form-urlencoded',
+          action: '/share-target',
+          method: 'POST',
+          enctype: 'multipart/form-data',
           params: {
             title: 'title',
             text: 'text',
-            url: 'url'
+            url: 'url',
+            files: [{ name: 'files', accept: ['image/*'] }]
           }
         },
         // Android 長按 App 圖示的捷徑（iOS 不支援）

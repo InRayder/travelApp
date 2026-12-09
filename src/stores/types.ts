@@ -211,6 +211,8 @@ export interface ChecklistItem {
     id: string;
     text: string;
     checked: boolean;
+    /** 商品頁、貼文連結（分享進購物清單時帶入） */
+    link?: string;
 }
 
 export interface ChecklistCategory {

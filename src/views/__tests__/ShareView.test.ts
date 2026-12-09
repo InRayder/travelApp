@@ -1,0 +1,75 @@
+import { describe, it, expect, vi, beforeEach } from 'vitest'
+import { mount, flushPromises, enableAutoUnmount } from '@vue/test-utils'
+import { afterEach } from 'vitest'
+import { setActivePinia, createPinia } from 'pinia'
+import { ref } from 'vue'
+import { useTripStore } from '../../stores/trip'
+
+const route = { query: {} as Record<string, string>, path: '/share' }
+const push = vi.fn()
+vi.mock('vue-router', () => ({ useRoute: () => route, useRouter: () => ({ push, replace: vi.fn() }) }))
+const aiOn = ref(false)
+vi.mock('../../composables/useAiAvailable', () => ({ useAiAvailable: () => aiOn }))
+const classifyShare = vi.fn()
+vi.mock('../../services/shareInbox', async (orig) => ({ ...(await orig() as any), classifyShare: (...a: any[]) => classifyShare(...a) }))
+import ShareView from '../ShareView.vue'
+
+enableAutoUnmount(afterEach)
+
+const stubs = { 'font-awesome-icon': true, AddToItineraryModal: true }
+
+beforeEach(() => {
+    localStorage.clear()
+    setActivePinia(createPinia())
+    route.query = {}
+    push.mockReset()
+    classifyShare.mockReset()
+    aiOn.value = false
+})
+
+describe('分享進來頁', () => {
+    it('沒有內容時可以貼上；商品網址預選購物清單，加到「購物清單」並附連結', async () => {
+        const store = useTripStore()
+        const w = mount(ShareView, { global: { stubs } })
+        await w.find('[data-test="share-paste-text"]').setValue('博多通りもん https://item.rakuten.co.jp/meigetsudo/1')
+        await w.find('[data-test="share-paste-go"]').trigger('click')
+        await flushPromises()
+        expect(w.find('[data-test="share-kind-shopping"]').attributes('aria-checked')).toBe('true')
+        expect(w.find('[data-test="share-kind-expense"]').exists()).toBe(false)
+        await w.find('[data-test="share-shop-item-0"]').setValue('博多通りもん（明月堂）')
+        await w.find('[data-test="share-save-shopping"]').trigger('click')
+        const cat = store.checklists.find(c => c.name === '購物清單')!
+        expect(cat.items.map(i => i.text)).toEqual(['博多通りもん（明月堂）'])
+        expect(cat.items[0].link).toBe('https://item.rakuten.co.jp/meigetsudo/1')
+        expect(push).toHaveBeenCalledWith({ path: '/checklist', query: { cat: cat.id } })
+    })
+
+    it('GET 分享進來，AI 判斷是攻略；可以改選，加到攻略想去', async () => {
+        aiOn.value = true
+        classifyShare.mockResolvedValue({ kind: 'guide', reason: '是一家拉麵店', place: { title: '一蘭 中洲店', location: '福岡・中洲', desc: '24 小時拉麵', tags: [], highlights: [], tips: '' }, shopping: [{ name: '一蘭泡麵', price: 2000, currency: 'JPY' }], byAi: true })
+        route.query = { text: '一蘭好好吃 https://www.instagram.com/p/abc' }
+        const store = useTripStore()
+        const w = mount(ShareView, { global: { stubs } })
+        await flushPromises()
+        expect(classifyShare).toHaveBeenCalledOnce()
+        expect(w.find('[data-test="share-reason"]').text()).toContain('是一家拉麵店')
+        expect(w.find('[data-test="share-kind-guide"]').attributes('aria-checked')).toBe('true')
+        // 改選購物清單看得到 AI 抓的商品
+        await w.find('[data-test="share-kind-shopping"]').trigger('click')
+        expect((w.find('[data-test="share-shop-item-0"]').element as HTMLInputElement).value).toBe('一蘭泡麵（¥2,000）')
+        await w.find('[data-test="share-kind-guide"]').trigger('click')
+        expect((w.find('[data-test="share-place-title"]').element as HTMLInputElement).value).toBe('一蘭 中洲店')
+        await w.find('[data-test="share-save-place"]').trigger('click')
+        const g = store.attractionGuides['一蘭 中洲店']
+        expect(g.media_type).toBe('instagram')
+        expect(g.status).toBe('want_to_go')
+        expect(push).toHaveBeenCalledWith('/guides')
+    })
+
+    it('購物清單同樣的字不重複加', () => {
+        const store = useTripStore()
+        expect(store.addShoppingItems([{ text: 'A' }, { text: 'A ' }, { text: 'B' }])).toBe(2)
+        expect(store.addShoppingItems([{ text: 'A' }])).toBe(0)
+        expect(store.checklists.filter(c => c.name === '購物清單')).toHaveLength(1)
+    })
+})

@@ -99,6 +99,21 @@
           <span class="text-xs font-medium">AI 拍拍</span>
         </button>
 
+        <!-- 貼上分享（iPhone 不能從其他 App 分享進來，改在這裡貼） -->
+        <RouterLink to="/share" custom v-slot="{ navigate, isActive }">
+          <button
+            @click="navigateAndClose(navigate)"
+            class="flex flex-col items-center gap-2 p-3 rounded-2xl transition-all"
+            :class="isActive ? 'bg-amber-50 text-jp-mustard' : 'text-gray-600 hover:bg-gray-50'"
+            data-test="more-share"
+          >
+            <div class="w-12 h-12 rounded-xl flex items-center justify-center" :class="isActive ? 'bg-amber-100' : 'bg-gray-100'">
+              <font-awesome-icon icon="fa-solid fa-share-from-square" class="text-xl" />
+            </div>
+            <span class="text-xs font-medium">貼上分享</span>
+          </button>
+        </RouterLink>
+
         <!-- 使用說明 -->
         <RouterLink to="/help" custom v-slot="{ navigate, isActive }">
           <button
@@ -162,7 +177,7 @@ const items = [
 
 // 判斷是否有「更多」選單內的頁面處於活動狀態
 const isMoreActive = computed(() => {
-  return ['/checklist', '/conversation', '/booklet', '/help'].includes(route.path)
+  return ['/checklist', '/conversation', '/booklet', '/help', '/share'].includes(route.path)
 })
 
 const toggleMoreMenu = () => {

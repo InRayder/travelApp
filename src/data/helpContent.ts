@@ -80,7 +80,7 @@ export const HELP_SECTIONS: HelpSection[] = [
         id: 'layout',
         title: '畫面與導覽',
         where: '整個 App',
-        what: '手機底部是「今天、行程、攻略、記帳、更多」；更多裡有清單、對話、旅遊小冊、AI 拍拍、設定、使用說明。iPad 橫放與電腦是左側深色導覽列，iPad 直放是底部浮動分頁列。',
+        what: '手機底部是「今天、行程、攻略、記帳、更多」；更多裡有清單、對話、旅遊小冊、AI 拍拍、貼上分享、使用說明、設定。iPad 橫放與電腦是左側深色導覽列，iPad 直放是底部浮動分頁列。',
         notes: [
           '寬度 768px 以上自動換成平板版面：行程變成時間軸＋大地圖，攻略、記帳、清單都改成並排。',
           '手機往下捲時上面的大標題會縮小，捲回頂端再展開。'
@@ -95,7 +95,7 @@ export const HELP_SECTIONS: HelpSection[] = [
         notes: [
           'Android 長按 App 圖示可以直接打開「今天」「拍收據」「拍菜單」「記一筆」（要重新加到主畫面才會出現）。',
           'iPhone 要加到主畫面才能收旅途提醒（iOS 16.4 以上）。',
-          '在其他 App 按「分享」選 Easy Trip，可以把貼文或連結直接丟進攻略的 AI 匯入。'
+          '在其他 App 按「分享」選 Easy Trip，可以把連結、圖片丟進來，自動判斷放攻略、行程或購物清單（見「分享進 App」）。'
         ],
         keywords: ['PWA', '安裝', '離線', '捷徑', '分享']
       },
@@ -326,11 +326,11 @@ export const HELP_SECTIONS: HelpSection[] = [
       {
         id: 'guide-import',
         title: 'AI 智能匯入',
-        where: '攻略頁「AI 智能匯入」；或在其他 App 分享到 Easy Trip',
+        where: '攻略頁「AI 智能匯入」',
         what: '貼上貼文連結或內容，AI 整理成攻略卡（景點資訊、必看重點、參觀撇步），文字裡混著的網址會自動抓出來。',
         ai: '每次 1 次',
         tags: ['ai', 'edit'],
-        keywords: ['匯入', 'Instagram', 'Facebook', '貼文', '分享']
+        keywords: ['匯入', 'Instagram', 'Facebook', '貼文']
       },
       {
         id: 'guide-add',
@@ -372,6 +372,36 @@ export const HELP_SECTIONS: HelpSection[] = [
         ai: '每次 1 次',
         tags: ['ai', 'edit'],
         keywords: ['排進行程', '票數', '想去']
+      }
+    ]
+  },
+  {
+    id: 'share',
+    title: '分享進 App',
+    icon: 'fa-solid fa-share-from-square',
+    route: '/share',
+    intro: '在 IG、YouTube、瀏覽器、相簿看到想去的地方或想買的東西，分享進來就自動幫你放好。',
+    features: [
+      {
+        id: 'share-in',
+        title: '分享網站、IG、YouTube、圖片進來',
+        where: 'Android／電腦：其他 App 的「分享」選 Easy Trip；iPhone：複製連結後到「更多 → 貼上分享」貼上或選圖片',
+        what: '先判斷最適合放哪裡（攻略、行程、購物清單、記帳、翻譯）並預先選好，標示「建議」和原因；不對的話自己點別的。',
+        steps: [
+          '分享進來（或貼上連結、選圖片按「下一步」）。',
+          '看「要放哪裡？」選好的建議，要改就點別的。',
+          '攻略、行程：確認名稱和地點，按「加到攻略」或「選一天加入行程」。',
+          '購物清單：勾要的商品（可以改字、再加一項），按「加到購物清單」。',
+          '收據截圖選「記一筆」、外文圖片選「翻譯」，交給 AI 拍拍處理。'
+        ],
+        notes: [
+          '要先把網站加到主畫面（安裝成 App），分享選單才會出現 Easy Trip；iPhone 不支援從其他 App 分享到網頁 App。',
+          '沒開通 AI 時依網址和關鍵字簡單判斷，「記一筆」「翻譯」不會出現。',
+          '購物清單是清單頁裡的一個分類，第一次加會自動建立；每項會附上分享的連結，點右邊的箭頭打開。'
+        ],
+        ai: '判斷 1 次；選「記一筆」「翻譯」再 1 次',
+        tags: ['ai', 'edit'],
+        keywords: ['分享', 'share', '購物清單', '必買', 'IG', 'YouTube', '截圖', '貼上']
       }
     ]
   },
@@ -456,7 +486,7 @@ export const HELP_SECTIONS: HelpSection[] = [
         title: '分類與項目',
         where: '更多 →「清單」；iPad／電腦左側「清單」',
         what: '每個分類一個頁籤（iPad／電腦並排），可以新增分類、新增或刪除項目，上面顯示完成度。',
-        notes: ['今天頁的出發倒數任務勾了會同步到「行前準備」。'],
+        notes: ['今天頁的出發倒數任務勾了會同步到「行前準備」。', '分享進來的商品會放在「購物清單」分類，有連結的項目右邊有箭頭可以打開。'],
         tags: ['edit'],
         keywords: ['清單', '行李', '待辦', '勾選']
       },

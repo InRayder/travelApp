@@ -1,0 +1,315 @@
+<template>
+  <div class="h-full overflow-y-auto bg-[#FDFCF6] text-[#33312D]" data-test="share-view">
+    <div class="max-w-[640px] mx-auto px-5 pt-6 md:pt-[max(28px,env(safe-area-inset-top))] pb-36">
+      <header>
+        <div class="text-sm text-[#6E695F]">網站、IG、YouTube、截圖都可以</div>
+        <h1 class="mt-0.5 text-2xl md:text-[28px] font-black">分享進來</h1>
+      </header>
+
+      <!-- 沒有分享內容：自己貼上或選圖片（iPhone 用這個） -->
+      <section v-if="!content" class="mt-4 rounded-2xl bg-white border border-[#EEE8D8] p-4" data-test="share-paste">
+        <p class="text-sm text-[#6E695F]">Android 或電腦安裝成 App 後，在其他 App 按「分享」選 Easy Trip 就會到這裡。iPhone 可以複製連結後貼在下面。</p>
+        <textarea
+          v-model="pasteText"
+          rows="4"
+          placeholder="貼上連結或文字，例如 IG 貼文、YouTube 影片、商品頁"
+          class="mt-3 w-full p-3 rounded-xl bg-[#FBF8EF] border border-[#EEE8D8] text-[15px] outline-none focus:border-[#E6B422]"
+          data-test="share-paste-text"
+        ></textarea>
+        <div class="mt-2 flex items-center gap-2">
+          <label class="h-11 px-4 rounded-xl bg-[#F3ECD9] text-sm font-bold flex items-center gap-2 cursor-pointer">
+            <font-awesome-icon icon="fa-solid fa-image" />{{ pasteImage ? '換一張圖片' : '選圖片' }}
+            <input type="file" accept="image/*" class="hidden" data-test="share-paste-file" @change="onPickImage" />
+          </label>
+          <img v-if="pasteImage" :src="pasteImage" alt="" class="w-11 h-11 rounded-lg object-cover border border-[#EEE8D8]" />
+          <div class="flex-1"></div>
+          <button
+            type="button"
+            class="h-11 px-5 rounded-xl bg-[#2E2C29] text-white text-sm font-bold disabled:opacity-40"
+            :disabled="!pasteText.trim() && !pasteImage"
+            data-test="share-paste-go"
+            @click="usePaste"
+          >下一步</button>
+        </div>
+      </section>
+
+      <template v-else>
+        <!-- 分享的內容 -->
+        <section class="mt-4 rounded-2xl bg-white border border-[#EEE8D8] p-3 flex gap-3" data-test="share-content">
+          <img v-if="content.image" :src="content.image" alt="分享的圖片" class="w-20 h-20 rounded-xl object-cover shrink-0" />
+          <div v-else class="w-12 h-12 rounded-xl bg-[#F3ECD9] text-[#8A6A00] flex items-center justify-center shrink-0">
+            <font-awesome-icon :icon="sourceIcon" class="text-xl" />
+          </div>
+          <div class="flex-1 min-w-0 text-sm">
+            <div class="font-bold truncate">{{ content.title || firstLine || '分享的內容' }}</div>
+            <div v-if="link" class="text-xs text-[#8A6A00] truncate">{{ host }}</div>
+            <p v-if="bodyText" class="mt-1 text-xs text-[#6E695F] line-clamp-2">{{ bodyText }}</p>
+          </div>
+          <button type="button" class="self-start w-9 h-9 rounded-lg text-[#B5A77F] hover:bg-[#F6F3EA] shrink-0" aria-label="重新貼上" @click="restart">
+            <font-awesome-icon icon="fa-solid fa-xmark" />
+          </button>
+        </section>
+
+        <!-- 要放哪裡 -->
+        <div class="mt-5 flex items-center gap-2">
+          <h2 class="font-black flex-1">要放哪裡？</h2>
+          <span v-if="analyzing" class="text-xs text-[#5B3F7A] flex items-center gap-1.5" data-test="share-analyzing">
+            <font-awesome-icon icon="fa-solid fa-spinner" class="animate-spin" />AI 判斷中…
+          </span>
+          <span v-else-if="guess" class="text-xs text-[#6E695F]" data-test="share-reason">
+            <font-awesome-icon v-if="guess.byAi" icon="fa-solid fa-wand-magic-sparkles" class="mr-1 text-[#5B3F7A]" />建議：{{ SHARE_KINDS[guess.kind].label }}（{{ guess.reason }}）
+          </span>
+        </div>
+        <p v-if="aiError" class="mt-1 text-xs text-[#A05A2C]">{{ aiError }}，先用簡單判斷，你也可以自己選。</p>
+        <div class="mt-2 grid grid-cols-2 sm:grid-cols-3 gap-2" role="radiogroup" aria-label="要放哪裡">
+          <button
+            v-for="k in kinds"
+            :key="k"
+            type="button"
+            role="radio"
+            :aria-checked="kind === k"
+            class="relative rounded-2xl border p-3 text-left transition-colors"
+            :class="kind === k ? 'bg-[#2E2C29] text-white border-[#2E2C29]' : 'bg-white border-[#EEE8D8] hover:bg-[#FFFBEF]'"
+            :data-test="`share-kind-${k}`"
+            @click="kind = k"
+          >
+            <span v-if="guess?.kind === k" class="absolute top-2 right-2 h-5 px-1.5 rounded-full bg-[#E6B422] text-[#2E2C29] text-[10px] font-black flex items-center">建議</span>
+            <font-awesome-icon :icon="SHARE_KINDS[k].icon" :class="kind === k ? 'text-[#E6B422]' : 'text-[#8A6A00]'" />
+            <div class="mt-1 font-bold text-sm">{{ SHARE_KINDS[k].label }}</div>
+            <div class="text-[11px] leading-snug" :class="kind === k ? 'text-white/70' : 'text-[#8A8375]'">{{ SHARE_KINDS[k].desc }}</div>
+          </button>
+        </div>
+
+        <!-- 攻略／行程 -->
+        <section v-if="kind === 'guide' || kind === 'itinerary'" class="mt-4 rounded-2xl bg-white border border-[#EEE8D8] p-4 flex flex-col gap-3" data-test="share-panel-place">
+          <label class="text-xs font-bold text-[#8A8375]">名稱
+            <input v-model="placeTitle" class="mt-1 w-full h-11 px-3 rounded-xl bg-[#FBF8EF] border border-[#EEE8D8] text-[15px] text-[#33312D] outline-none focus:border-[#E6B422]" data-test="share-place-title" />
+          </label>
+          <label class="text-xs font-bold text-[#8A8375]">地點
+            <input v-model="placeLocation" placeholder="例如：福岡・天神" class="mt-1 w-full h-11 px-3 rounded-xl bg-[#FBF8EF] border border-[#EEE8D8] text-[15px] text-[#33312D] outline-none focus:border-[#E6B422]" />
+          </label>
+          <p v-if="guess?.place.desc" class="text-sm text-[#5A5348]">{{ guess.place.desc }}</p>
+          <button
+            type="button"
+            class="h-12 rounded-xl bg-[#E6B422] text-[#2E2C29] font-black disabled:opacity-40"
+            :disabled="!placeTitle.trim() || analyzing"
+            data-test="share-save-place"
+            @click="savePlace"
+          >{{ kind === 'guide' ? '加到攻略「想去」' : '選一天加入行程' }}</button>
+        </section>
+
+        <!-- 購物清單 -->
+        <section v-else-if="kind === 'shopping'" class="mt-4 rounded-2xl bg-white border border-[#EEE8D8] p-4" data-test="share-panel-shopping">
+          <p class="text-xs text-[#8A8375]">會加到清單的「{{ SHOPPING_CATEGORY }}」（沒有會自動建立），附上分享的連結。</p>
+          <div v-for="(it, i) in shopItems" :key="i" class="mt-2 flex items-center gap-2">
+            <button type="button" role="checkbox" :aria-checked="it.pick" class="w-[22px] h-[22px] rounded-md border-2 flex items-center justify-center text-xs shrink-0" :class="it.pick ? 'bg-[#E6B422] border-[#E6B422] text-white' : 'border-[#C9BF9F] text-transparent'" @click="it.pick = !it.pick">
+              <font-awesome-icon icon="fa-solid fa-check" />
+            </button>
+            <input v-model="it.text" class="flex-1 min-w-0 h-10 px-3 rounded-lg bg-[#FBF8EF] border border-[#EEE8D8] text-sm outline-none focus:border-[#E6B422]" :data-test="`share-shop-item-${i}`" />
+          </div>
+          <button type="button" class="mt-2 h-9 px-2 text-sm font-bold text-[#8A6A00]" data-test="share-shop-add" @click="shopItems.push({ text: '', pick: true })">
+            <font-awesome-icon icon="fa-solid fa-plus" class="mr-1 text-xs" />再加一項
+          </button>
+          <button
+            type="button"
+            class="mt-2 w-full h-12 rounded-xl bg-[#E6B422] text-[#2E2C29] font-black disabled:opacity-40"
+            :disabled="!pickedShop.length || analyzing"
+            data-test="share-save-shopping"
+            @click="saveShopping"
+          >加到購物清單（{{ pickedShop.length }} 項）</button>
+        </section>
+
+        <!-- 記帳／翻譯：交給 AI 拍拍 -->
+        <section v-else class="mt-4 rounded-2xl bg-white border border-[#EEE8D8] p-4" data-test="share-panel-snap">
+          <p class="text-sm text-[#5A5348]">{{ kind === 'expense' ? 'AI 讀出店名、金額、幣別與類別，確認後存進記帳。' : 'AI 把圖片上的外文翻成中文，附價格與注意事項。' }}</p>
+          <button
+            type="button"
+            class="mt-3 w-full h-12 rounded-xl bg-[#E6B422] text-[#2E2C29] font-black flex items-center justify-center gap-2"
+            data-test="share-save-snap"
+            @click="toSnap"
+          >
+            <font-awesome-icon icon="fa-solid fa-wand-magic-sparkles" />{{ kind === 'expense' ? '讀收據記帳' : '翻譯這張圖' }}
+          </button>
+        </section>
+      </template>
+    </div>
+
+    <AddToItineraryModal :isOpen="!!guideToAdd" :guide="guideToAdd" @close="guideToAdd = null" @add="addToDay" />
+  </div>
+</template>
+
+<script setup lang="ts">
+import { computed, onMounted, ref, watch } from 'vue'
+import { useRoute, useRouter } from 'vue-router'
+import AddToItineraryModal from '../components/AddToItineraryModal.vue'
+import { useTripStore } from '../stores/trip'
+import { useNotificationStore } from '../stores/notification'
+import { useAiAvailable } from '../composables/useAiAvailable'
+import { openAiSnap } from '../composables/useAiSnap'
+import { shrinkImageDataUrl } from '../utils/imageResize'
+import { toAiError } from '../services/geminiClient'
+import type { Guide } from '../stores/types'
+import {
+  SHARE_KINDS, SHOPPING_CATEGORY, classifyShare, extractUrl, guessShareLocal, guideFromShare,
+  shoppingText, sharedFromQuery, takeShareInbox, type ShareGuess, type ShareKind, type SharedContent
+} from '../services/shareInbox'
+
+const route = useRoute()
+const router = useRouter()
+const store = useTripStore()
+const notify = useNotificationStore()
+const aiAvailable = useAiAvailable()
+
+const content = ref<SharedContent | null>(null)
+const guess = ref<ShareGuess | null>(null)
+const kind = ref<ShareKind>('guide')
+const analyzing = ref(false)
+const aiError = ref('')
+const placeTitle = ref('')
+const placeLocation = ref('')
+const shopItems = ref<Array<{ text: string; pick: boolean }>>([])
+const guideToAdd = ref<(Guide & { title: string }) | null>(null)
+const pasteText = ref('')
+const pasteImage = ref('')
+let controller: AbortController | null = null
+
+const link = computed(() => (content.value ? extractUrl(content.value) : ''))
+const host = computed(() => { try { return new URL(link.value).hostname.replace(/^www\./, '') } catch { return link.value } })
+const bodyText = computed(() => (content.value?.text || '').replace(/https?:\/\/\S+/g, '').trim())
+const firstLine = computed(() => bodyText.value.split('\n')[0]?.slice(0, 40) || '')
+const sourceIcon = computed(() => {
+  if (/instagram/i.test(link.value)) return 'fa-brands fa-instagram'
+  if (/youtu/i.test(link.value)) return 'fa-brands fa-youtube'
+  return link.value ? 'fa-solid fa-link' : 'fa-solid fa-align-left'
+})
+// 收據、翻譯要有圖片和 AI 才能選
+const kinds = computed(() => (Object.keys(SHARE_KINDS) as ShareKind[])
+  .filter(k => !SHARE_KINDS[k].needsImage || (!!content.value?.image && aiAvailable.value)))
+const pickedShop = computed(() => shopItems.value.filter(i => i.pick && i.text.trim()))
+
+function applyGuess(g: ShareGuess) {
+  guess.value = g
+  kind.value = kinds.value.includes(g.kind) ? g.kind : 'guide'
+  placeTitle.value = g.place.title
+  placeLocation.value = g.place.location
+  shopItems.value = g.shopping.length
+    ? g.shopping.map(s => ({ text: shoppingText(s), pick: true }))
+    : [{ text: g.place.title, pick: !!g.place.title }]
+}
+
+async function analyze() {
+  if (!content.value) return
+  aiError.value = ''
+  applyGuess(guessShareLocal(content.value))
+  if (!aiAvailable.value) return
+  controller?.abort()
+  controller = new AbortController()
+  analyzing.value = true
+  try {
+    const g = await classifyShare(content.value, { config: store.settings.aiSettings || null, place: store.destination.placeEn || store.destination.country, signal: controller.signal })
+    applyGuess(g)
+  } catch (e) {
+    const err = toAiError(e)
+    if (err.kind !== 'aborted') aiError.value = err.message
+  } finally {
+    analyzing.value = false
+  }
+}
+
+function restart() {
+  controller?.abort()
+  content.value = null
+  guess.value = null
+  pasteText.value = ''
+  pasteImage.value = ''
+}
+
+async function setContent(c: SharedContent) {
+  if (c.image) c = { ...c, image: await shrinkImageDataUrl(c.image, 1600, 0.82, 0).catch(() => c.image) }
+  content.value = c
+  void analyze()
+}
+
+const readFile = (file: File) => new Promise<string>((resolve, reject) => {
+  const r = new FileReader()
+  r.onload = () => resolve(String(r.result))
+  r.onerror = () => reject(r.error)
+  r.readAsDataURL(file)
+})
+async function onPickImage(e: globalThis.Event) {
+  const input = e.target as HTMLInputElement
+  const file = input.files?.[0]
+  input.value = ''
+  if (file) pasteImage.value = await readFile(file)
+}
+function usePaste() {
+  const text = pasteText.value.trim()
+  void setContent({ title: '', text, url: '', image: pasteImage.value })
+}
+
+function uniqueGuideTitle(title: string) {
+  let t = title.trim()
+  let n = 2
+  while (store.attractionGuides[t]) t = `${title.trim()}（${n++}）`
+  return t
+}
+
+function savePlace() {
+  if (!content.value || !guess.value) return
+  if (!store.guardEdit()) return
+  const g = guideFromShare(content.value, { ...guess.value, place: { ...guess.value.place, location: placeLocation.value.trim() } })
+  const title = uniqueGuideTitle(placeTitle.value)
+  store.updateGuide(title, g)
+  if (kind.value === 'guide') {
+    notify.add(`已加到攻略「想去」：${title}`, 'success')
+    void router.push('/guides')
+  } else {
+    guideToAdd.value = { ...g, title }
+  }
+}
+
+function addToDay({ dayIndex, time }: { dayIndex: number; time: string }) {
+  const g = guideToAdd.value
+  if (!g) return
+  store.addEvent(dayIndex, {
+    id: crypto.randomUUID(),
+    title: g.title,
+    location: g.location.name,
+    category: 'fun',
+    time: time || '09:00',
+    cost: 0,
+    notes: g.desc,
+    linkedGuide: g.title
+  } as any)
+  const { title, ...guide } = g
+  store.updateGuide(title, { ...guide, status: 'planned' })
+  guideToAdd.value = null
+  notify.add(`已加入第 ${dayIndex + 1} 天的行程`, 'success')
+  void router.push('/')
+}
+
+function saveShopping() {
+  const added = store.addShoppingItems(pickedShop.value.map(i => ({ text: i.text, link: link.value || undefined })), SHOPPING_CATEGORY)
+  if (!added && !store.canEditTrip) return
+  notify.add(added ? `已加到購物清單 ${added} 項` : '這些都已經在購物清單裡了', added ? 'success' : 'info')
+  const cat = store.checklists.find(c => c.name === SHOPPING_CATEGORY)
+  void router.push(cat ? { path: '/checklist', query: { cat: cat.id } } : '/checklist')
+}
+
+function toSnap() {
+  if (!content.value?.image) return
+  if (kind.value === 'expense' && !store.guardExpense()) return
+  openAiSnap(kind.value === 'expense' ? 'receipt' : 'menu', content.value.image)
+}
+
+onMounted(async () => {
+  let c: SharedContent | null = null
+  if (route.query.inbox) c = await takeShareInbox().catch(() => null)
+  if (!c) c = sharedFromQuery(route.query as Record<string, unknown>)
+  if (route.query.inbox || route.query.title || route.query.text || route.query.url) void router.replace({ query: {} })
+  if (c) await setContent(c)
+})
+
+// AI 晚一點才開通（登入狀態載入完）時補判斷一次
+watch(aiAvailable, ok => { if (ok && content.value && !guess.value?.byAi && !analyzing.value) void analyze() })
+</script>

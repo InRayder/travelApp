@@ -208,6 +208,26 @@ export const useTripStore = defineStore('trip', {
             })
             this.saveData()
         },
+        /** 加到「購物清單」分類（沒有就建一個），回傳加了幾項 */
+        addShoppingItems(items: Array<{ text: string; link?: string }>, categoryName = '購物清單'): number {
+            if (!this.guardEdit()) return 0
+            let category = this.checklists.find(c => c.name === categoryName)
+            if (!category) {
+                category = { id: crypto.randomUUID(), name: categoryName, items: [] }
+                this.checklists.push(category)
+            }
+            const have = new Set(category.items.map(i => i.text.trim()))
+            let added = 0
+            for (const it of items) {
+                const text = it.text.trim()
+                if (!text || have.has(text)) continue
+                have.add(text)
+                category.items.push({ id: crypto.randomUUID(), text, checked: false, ...(it.link ? { link: it.link } : {}) })
+                added++
+            }
+            this.saveData()
+            return added
+        },
         deleteChecklistCategory(id: string) {
             if (!this.guardEdit()) return
             this.checklists = this.checklists.filter(c => c.id !== id)
