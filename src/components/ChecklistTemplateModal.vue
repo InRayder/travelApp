@@ -47,8 +47,12 @@
 
           <section v-for="g in groups" :key="g.name" class="flex flex-col gap-1" :data-test="`tpl-group-${g.name}`">
             <h4 class="text-sm font-black text-[#55504A] flex items-center gap-2">
-              {{ g.name }}
-              <span v-if="g.name.startsWith('共用')" class="text-xs font-normal text-[#8A8478]">一組帶一份，加進清單後可以指定誰帶</span>
+              <span class="flex-1 min-w-0">
+                {{ g.name }}
+                <span v-if="g.name.startsWith('共用')" class="block text-xs font-normal text-[#8A8478]">一組帶一份，加進清單後點每項右邊的「誰帶」指定</span>
+              </span>
+              <button v-if="g.selectable" type="button" class="shrink-0 h-7 px-2.5 rounded-full border border-[#EDE6D3] bg-white text-xs font-bold text-[#55504A]"
+                :data-test="`tpl-group-toggle-${g.name}`" @click="toggleGroup(g)">{{ g.allPicked ? '取消全選' : '全選' }}</button>
             </h4>
             <label v-for="it in g.items" :key="it.text" class="flex items-start gap-3 py-1.5 cursor-pointer" :class="it.exists ? 'opacity-50' : ''">
               <input type="checkbox" class="mt-0.5 w-4 h-4 accent-[#E6B422]" :checked="it.exists || picked.has(it.text)" :disabled="it.exists" @change="toggle(it.text)" />
@@ -140,8 +144,18 @@ async function askAi() {
   }
 }
 const groups = computed(() => CATEGORY_ORDER
-  .map(name => ({ name, items: items.value.filter(i => i.category === name) }))
+  .map(name => {
+    const list = items.value.filter(i => i.category === name)
+    const open = list.filter(i => !i.exists)
+    return { name, items: list, selectable: open.length > 0, allPicked: open.length > 0 && open.every(i => picked.value.has(i.text)), open }
+  })
   .filter(g => g.items.length))
+/** 群組全選／取消全選（已在清單的不動） */
+const toggleGroup = (g: { allPicked: boolean; open: { text: string }[] }) => {
+  const s = new Set(picked.value)
+  g.open.forEach(i => (g.allPicked ? s.delete(i.text) : s.add(i.text)))
+  picked.value = s
+}
 
 watch(() => props.isOpen, open => {
   if (!open) { aiCtl?.abort(); return }

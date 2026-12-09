@@ -128,6 +128,9 @@
             ></div>
           </div>
         </div>
+        <p v-if="ownerFor(activeCategory?.name || '', '')" class="-mt-4 mb-4 text-xs text-[#8A8478]" data-test="owner-hint">
+          <font-awesome-icon icon="fa-solid fa-hand" class="mr-1" />共用的東西一組帶一份：點每項右邊的「誰帶」選旅伴
+        </p>
 
         <!-- Items -->
         <transition-group name="list" tag="div" class="space-y-3">
