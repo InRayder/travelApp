@@ -77,6 +77,13 @@ export default defineConfig({
             src: `${iconDir}pwa-512x512.png`,
             sizes: '512x512',
             type: 'image/png'
+          },
+          {
+            // Android 會把圖示裁成圓形或其他形狀，這張的圖案縮在中間安全區
+            src: `${iconDir}pwa-maskable-512x512.png`,
+            sizes: '512x512',
+            type: 'image/png',
+            purpose: 'maskable'
           }
         ]
       }
