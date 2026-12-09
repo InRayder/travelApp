@@ -12,6 +12,7 @@ import { syncState } from './cloudSync'
 import { useTripListStore } from '../stores/tripList'
 import { useTripStore } from '../stores/trip'
 import { useAuthStore } from '../stores/auth'
+import { buildExampleDiary } from '../data/exampleDiary'
 
 export type Rating = 'up' | 'down'
 
@@ -59,7 +60,14 @@ let unsub: (() => void) | null = null
 
 function loadLocal(tripId: string) {
     try {
-        const raw = JSON.parse(localStorage.getItem(LOCAL_KEY + tripId) || '{}')
+        const stored = localStorage.getItem(LOCAL_KEY + tripId)
+        // 範例行程第一次打開：放幾篇示範日記（之後就存在這台裝置上，可以改可以刪）
+        if (stored === null && useTripListStore().isPristineExample(tripId)) {
+            diary.entries = buildExampleDiary(useTripStore().days)
+            saveLocal()
+            return
+        }
+        const raw = JSON.parse(stored || '{}')
         diary.entries = raw && typeof raw === 'object' ? raw : {}
     } catch {
         diary.entries = {}

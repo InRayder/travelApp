@@ -47,9 +47,21 @@
 
           <!-- 一句話 -->
           <section>
-            <h4 class="text-sm font-bold mb-2">一句話</h4>
+            <div class="flex items-center mb-2">
+              <h4 class="flex-1 text-sm font-bold">一句話</h4>
+              <button v-if="aiAvailable" type="button" class="h-8 px-3 rounded-full bg-[#2E2C29] text-[#F3D06B] text-xs font-bold disabled:opacity-50"
+                :disabled="ai.loading" data-test="diary-ai" @click="askAi">
+                <font-awesome-icon :icon="ai.loading ? 'fa-solid fa-spinner' : 'fa-solid fa-wand-magic-sparkles'" :spin="ai.loading" class="mr-1" />{{ ai.loading ? '想一下…' : ai.drafts.length ? '再想幾句' : 'AI 幫我寫一句' }}
+              </button>
+            </div>
             <textarea v-model="text" rows="2" :maxlength="MAX_TEXT" placeholder="例如：屋台的煮物好暖、天滿宮的梅花開了"
               class="w-full px-3 py-2 rounded-xl border border-[#EDE6D3] bg-white text-sm" data-test="diary-text"></textarea>
+            <div v-if="ai.drafts.length" class="mt-2 flex flex-col gap-1.5" data-test="diary-ai-drafts">
+              <p class="text-xs text-[#8A8478]">點一個放進去，再自己改改：</p>
+              <button v-for="(d, i) in ai.drafts" :key="i" type="button" class="text-left text-sm px-3 py-2 rounded-xl border bg-white"
+                :class="text === d ? 'border-[#E6B422] bg-[#FFF9E6]' : 'border-[#EDE6D3] hover:border-[#E6B422]'" :data-test="`diary-ai-draft-${i}`" @click="text = d">{{ d }}</button>
+            </div>
+            <p v-if="ai.error" class="mt-1.5 text-xs text-[#B4533A]">{{ ai.error }}</p>
           </section>
 
           <!-- 每站讚／雷 -->
@@ -84,13 +96,16 @@
 </template>
 
 <script setup lang="ts">
-import { computed, ref, toRef, watch } from 'vue'
+import { computed, reactive, ref, toRef, watch } from 'vue'
 import { useDynamicZIndex } from '../composables/useZIndex'
 import { useTripStore } from '../stores/trip'
 import { useNotificationStore } from '../stores/notification'
 import { shrinkImageDataUrl } from '../utils/imageResize'
 import { diary, MAX_PHOTOS, MAX_TEXT, MOODS, myEntry, saveDiary, diaryName, storageReady, type DiaryPhoto, type Rating } from '../services/diary'
 import { getCloudUser } from '../services/cloudSync'
+import { suggestDiary } from '../services/diaryAi'
+import { toAiError } from '../services/geminiClient'
+import { useAiAvailable } from '../composables/useAiAvailable'
 
 const props = defineProps<{ isOpen: boolean; dayIndex: number; date: string }>()
 const emit = defineEmits<{ (e: 'close'): void; (e: 'saved'): void }>()
@@ -108,6 +123,9 @@ const saving = ref(false)
 const error = ref('')
 
 const day = computed(() => store.days[props.dayIndex])
+const aiAvailable = useAiAvailable()
+const ai = reactive({ loading: false, drafts: [] as string[], error: '' })
+let aiCtl: AbortController | null = null
 const events = computed(() => [...(day.value?.events || [])].filter(e => e.id && e.category !== 'flight' && e.category !== 'transport').sort((a, b) => a.time.localeCompare(b.time)))
 const shownPhotos = computed(() => [...keep.value, ...newPhotos.value.map(url => ({ url }))])
 const empty = computed(() => !text.value.trim() && !mood.value && !shownPhotos.value.length && !Object.keys(ratings.value).length)
@@ -122,7 +140,34 @@ watch(() => props.isOpen, open => {
   keep.value = [...(e?.photos || [])]
   newPhotos.value = []
   error.value = ''
+  aiCtl?.abort()
+  Object.assign(ai, { loading: false, drafts: [], error: '' })
 })
+
+async function askAi() {
+  aiCtl?.abort()
+  aiCtl = new AbortController()
+  ai.loading = true
+  ai.error = ''
+  try {
+    const drafts = await suggestDiary({
+      place: store.settings.destination?.city || store.title,
+      dateStr: day.value?.dateStr,
+      stops: events.value.map(e => ({ id: e.id, time: e.time, title: e.title })),
+      ratings: ratings.value,
+      mood: mood.value,
+      text: ai.drafts.includes(text.value) ? '' : text.value,
+      photo: newPhotos.value[0],
+    }, { config: store.settings.aiSettings || null, signal: aiCtl.signal })
+    if (!drafts.length) throw new Error('AI 這次沒寫出來，再按一次試試')
+    ai.drafts = drafts
+  } catch (e) {
+    const err = toAiError(e)
+    if (err.kind !== 'aborted') ai.error = err.message
+  } finally {
+    ai.loading = false
+  }
+}
 
 const readFile = (f: File) => new Promise<string>((resolve, reject) => {
   const r = new FileReader()
@@ -184,5 +229,5 @@ async function save() {
   }
 }
 
-const close = () => { if (!saving.value) emit('close') }
+const close = () => { if (!saving.value) { aiCtl?.abort(); emit('close') } }
 </script>
