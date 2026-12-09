@@ -115,5 +115,49 @@ t('刪除後今天用量歸零', r.body.used === 0, JSON.stringify(r.body))
 r = await call('status', fakeAdmin.token)
 t('信箱沒驗證不算管理者', r.body.isAdmin === false)
 
+// ---- 旅途提醒（api/push.js）----
+{
+  const webpush = await import('web-push')
+  const keys = webpush.generateVAPIDKeys()
+  process.env.VAPID_PUBLIC_KEY = keys.publicKey
+  process.env.VAPID_PRIVATE_KEY = keys.privateKey
+  process.env.CRON_SECRET = 'cron-secret-test'
+  const { default: push } = await import('../api/push.js')
+  async function pcall(action, token, body, method = 'POST') {
+    const res = { headers: {}, code: 0, body: null, setHeader(k, v) { this.headers[k] = v }, status(c) { this.code = c; return this }, json(b) { this.body = b; return this } }
+    await push({ query: { action }, method, headers: token ? { authorization: `Bearer ${token}` } : {}, body }, res)
+    return res
+  }
+  // 假的推播端點（送出會失敗，但不影響排程邏輯）
+  const subscription = { endpoint: 'https://push.invalid/fake-endpoint-123456', keys: { p256dh: 'B' + 'A'.repeat(86), auth: 'a'.repeat(22) } }
+  const now = Date.now()
+  r = await pcall('config', null, undefined, 'GET')
+  t('推播：取得公鑰', r.code === 200 && r.body.publicKey === keys.publicKey)
+  r = await pcall('subscribe', null, { subscription, reminders: [] })
+  t('推播：沒登入不能訂閱', r.code === 401)
+  r = await pcall('subscribe', bob.token, { subscription, reminders: [
+    { id: 'due', kind: 'leave', at: now + 500, title: '出門', body: 'x', url: '/today' },
+    { id: 'later', kind: 'evening', at: now + 3600_000, title: '晚上', body: 'y', url: '/today' },
+  ] })
+  t('推播：訂閱並排好提醒', r.code === 200 && r.body.reminders === 2, JSON.stringify(r.body))
+  r = await pcall('tick', null, undefined, 'GET')
+  t('推播：排程要密鑰', r.code === 401)
+  await new Promise(ok => setTimeout(ok, 800))
+  // 帶正確密鑰呼叫排程
+  const tick = async () => {
+    const res = { headers: {}, code: 0, body: null, setHeader(k, v) { this.headers[k] = v }, status(c) { this.code = c; return this }, json(b) { this.body = b; return this } }
+    await push({ query: { action: 'tick' }, method: 'GET', headers: { authorization: 'Bearer cron-secret-test' } }, res)
+    return res
+  }
+  r = await tick()
+  t('推播：排程送出到時間的提醒', r.code === 200 && r.body.due === 1, JSON.stringify(r.body))
+  const left = await db.collection('pushReminders').where('uid', '==', bob.uid).get()
+  t('推播：送過的刪掉、之後的留著', left.size === 1 && left.docs[0].data().kind === 'evening')
+  r = await pcall('subscribe', bob.token, { subscription, reminders: [] })
+  t('推播：重新同步會換掉舊提醒', (await db.collection('pushReminders').where('uid', '==', bob.uid).get()).size === 0)
+  r = await pcall('unsubscribe', bob.token, { subscription })
+  t('推播：取消訂閱', r.code === 200 && (await db.collection('pushSubs').where('uid', '==', bob.uid).get()).empty)
+}
+
 console.log(`\n${pass} passed, ${fail} failed`)
 process.exit(fail ? 1 : 0)

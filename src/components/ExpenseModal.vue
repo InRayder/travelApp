@@ -28,13 +28,21 @@
             </div>
           </div>
 
-          <!-- Title & Category -->
+          <!-- 項目、日期、類別 -->
           <div class="flex gap-3">
             <div class="flex-1">
               <label class="text-xs font-bold text-gray-500 block mb-1">項目名稱</label>
               <input v-model="form.title" class="w-full bg-gray-50 p-3 rounded-xl outline-none focus:ring-2 focus:ring-jp-accent-green" placeholder="e.g. 拉麵">
             </div>
-            <div class="w-1/3">
+          </div>
+          <div class="flex gap-3">
+            <div class="flex-1">
+              <label class="text-xs font-bold text-gray-500 block mb-1">日期</label>
+              <select v-model="form.date" class="w-full bg-gray-50 p-3 rounded-xl outline-none focus:ring-2 focus:ring-jp-accent-green text-sm" aria-label="日期" data-test="expense-date">
+                <option v-for="o in dateOptions" :key="o.value" :value="o.value">{{ o.label }}</option>
+              </select>
+            </div>
+            <div class="flex-1">
               <label class="text-xs font-bold text-gray-500 block mb-1">類別</label>
               <select v-model="form.category" class="w-full bg-gray-50 p-3 rounded-xl outline-none focus:ring-2 focus:ring-jp-accent-green text-sm">
                 <option v-for="cat in store.categories" :key="cat.id" :value="cat.id">{{ cat.name }}</option>
@@ -127,6 +135,11 @@
           <section class="flex flex-col gap-3">
             <label class="text-[13px] text-[#6E695F]">項目名稱
               <input v-model="form.title" class="mt-1.5 w-full h-12 px-4 rounded-xl bg-white border border-[#E5DFCE] outline-none focus:border-jp-accent-green text-base" placeholder="e.g. 拉麵">
+            </label>
+            <label class="text-[13px] text-[#6E695F]">日期
+              <select v-model="form.date" class="mt-1.5 w-full h-12 px-4 rounded-xl bg-white border border-[#E5DFCE] outline-none focus:border-jp-accent-green text-base" data-test="expense-date">
+                <option v-for="o in dateOptions" :key="o.value" :value="o.value">{{ o.label }}</option>
+              </select>
             </label>
             <div class="flex flex-wrap gap-2" role="radiogroup" aria-label="類別">
               <button
@@ -235,6 +248,14 @@ const defaultExpenseDate = () => {
   const day = store.days[p.phase === 'during' ? p.dayIndex : 0]
   return day ? day.dateStr.split(' ')[0] : ''
 }
+/** 日期選項：行程每一天；舊資料的日期不在行程內時也保留 */
+const dateOptions = computed(() => {
+  const opts = store.days.map((d, i) => ({ value: d.dateStr.split(' ')[0], label: `Day ${i + 1} · ${d.dateStr}` }))
+  const cur = form.value.date
+  if (cur && !opts.some(o => o.value === cur)) opts.unshift({ value: cur, label: cur })
+  opts.push({ value: '', label: '未指定日期' })
+  return opts
+})
 const { myTraveler } = useTravelerLinks()
 
 const form = ref<Expense>({
@@ -261,6 +282,7 @@ watch(() => props.isOpen, (newVal) => {
       store.travelers.forEach(t => { if (!(t in form.value.customShares!)) form.value.customShares![t] = 0 })
       // 從行程預填的新記帳（還沒有 id）：付款人也預設是自己
       if (!form.value.id && myTraveler.value) form.value.payer = myTraveler.value
+      if (!form.value.id && !form.value.date) form.value.date = defaultExpenseDate()
     } else {
       form.value = {
         id: Date.now().toString(),

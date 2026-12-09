@@ -135,6 +135,33 @@ Easy Trip 用 Firebase（Authentication＋Firestore）做 Google 登入與跨裝
 
 **測試**：`npm run test:ai` 在 Auth＋Firestore 模擬器上跑 `api/_lib/aiHandler.js`（需要 Java）。
 
-## 9. 之後的階段
+## 9. 旅途提醒（推播通知）
+
+旅途中的早安天氣、出門、晚上記帳提醒。使用者在「設定 → 旅途提醒」開啟；iPhone 要先「加入主畫面」（iOS 16.4 以上）。
+
+1. 產生一組 VAPID 金鑰（只要做一次）：
+   ```bash
+   npx web-push generate-vapid-keys
+   ```
+2. 在 Vercel → Settings → Environment Variables 新增（Production 和 Preview 都勾）：
+
+   | 名稱 | 內容 |
+   | --- | --- |
+   | `VAPID_PUBLIC_KEY` | 上一步的 Public Key |
+   | `VAPID_PRIVATE_KEY` | 上一步的 Private Key（不要用 `VITE_` 開頭） |
+   | `VAPID_SUBJECT` | `mailto:你的信箱` |
+   | `CRON_SECRET` | 自己產生的一長串亂碼，例如 `openssl rand -hex 24` |
+
+   也需要第 8 節的 `FIREBASE_SERVICE_ACCOUNT`（訂閱和提醒存在 Firestore 的 `pushSubs`、`pushReminders`，前端讀不到）。
+3. 排程：Vercel 免費方案的 Cron 一天只能跑一次，所以用 GitHub Actions 每 5 分鐘呼叫一次（`.github/workflows/push-tick.yml`）。到 GitHub → Settings → Secrets and variables → Actions 新增：
+   - `APP_URL`：正式網址，例如 `https://xxx.vercel.app`
+   - `CRON_SECRET`：跟 Vercel 的一樣
+   
+   設定好後可以在 Actions →「旅途提醒排程」按 Run workflow 試一次。GitHub 的排程偶爾會晚幾分鐘。
+4. 重新部署 Vercel。
+
+提醒是開啟的那台裝置依行程算好、送到伺服器排隊的；改行程、換行程後 App 會自動重新排。超過 30 分鐘還沒送出的提醒會直接丟掉，不會一次跳出一堆。
+
+## 10. 之後的階段
 
 - LINE 登入：Vercel 函式 `/api/auth/line` 完成 LINE 授權後發 Firebase 自訂登入憑證，需要 LINE Login 頻道與 Firebase 服務帳號金鑰（只放在 Vercel 環境變數）。
