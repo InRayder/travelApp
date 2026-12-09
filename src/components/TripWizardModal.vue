@@ -290,6 +290,9 @@
             <label v-if="authStore.isSignedIn" class="flex items-center gap-2 text-sm">
               <input v-model="sync" type="checkbox" class="w-4 h-4 accent-[#E6B422]" />同步到雲端（可以邀請旅伴）
             </label>
+            <label class="flex items-center gap-2 text-sm" data-test="wizard-checklist">
+              <input v-model="withChecklist" type="checkbox" class="w-4 h-4 accent-[#E6B422]" />一併建立行前清單{{ aiAvailable ? '（AI 再依景點補充）' : '' }}
+            </label>
             <p v-if="unadoptedDays.length" class="text-xs text-[#B4533A]" data-test="wizard-unadopted-hint">
               <font-awesome-icon icon="fa-solid fa-triangle-exclamation" class="mr-1" />{{ adoptedCount ? `${unadoptedLabel} 還沒採用，建立後會是空白的一天` : '還沒有採用任何一天' }}
             </p>
@@ -321,6 +324,8 @@ import { uploadLocalTrip } from '../services/cloudSync'
 import { dataUrlToAiImage, toAiError, type AiImage } from '../services/geminiClient'
 import { addDaysIso, emptyBooked, emptyFlight, emptyStay, hasBooked, mergeParsed, parseBookings, stayFilled, stayOnNight } from '../services/bookings'
 import { shrinkImageDataUrl } from '../utils/imageResize'
+import { CATEGORY_IDS, CATEGORY_ORDER, buildTemplate, detectCtx, type TemplateItem } from '../data/checklistTemplates'
+import { stopsOf, suggestChecklist } from '../services/checklistAi'
 import {
   COMPANIONS, INTERESTS, PACES, askFollowUps, planDay, planOutline, toGuide,
   type Companion, type FollowUpQuestion, type Pace, type PlannerAnswers, type TripOutline,
@@ -370,6 +375,7 @@ const dayStates = ref<DayState[]>([])
 const guidePicked = ref<boolean[]>([])
 const title = ref('')
 const sync = ref(true)
+const withChecklist = ref(true)
 const creating = ref(false)
 let controller: AbortController | null = null
 
@@ -380,6 +386,7 @@ watch(() => props.isOpen, open => {
   outlineError.value = ''
   dayStates.value = []
   sync.value = true
+  withChecklist.value = true
   Object.assign(fu, { status: 'idle', questions: [], picks: [], other: [], error: '', key: '' })
 })
 
@@ -630,6 +637,8 @@ async function create() {
       guides,
       travelerCount: answers.value.travelerCount,
     })
+    const ctx = withChecklist.value ? detectCtx({ dest: store.settings.destination?.id || 'custom', startDate: store.startDate, days: store.days, people: store.travelers.length }) : null
+    if (ctx) addChecklistItems(buildTemplate(ctx))
     if (authStore.isSignedIn && sync.value) {
       try {
         await uploadLocalTrip(id)
@@ -639,10 +648,32 @@ async function create() {
       }
     }
     notify.add(`已建立「${name}」`, 'success')
+    if (ctx && aiAvailable.value) supplementChecklist(store.id || id, ctx)
     emit('created', id)
     emit('close')
   } finally {
     creating.value = false
+  }
+}
+
+const addChecklistItems = (items: TemplateItem[]) => store.addChecklistTemplate(CATEGORY_ORDER.map(name => ({
+  id: CATEGORY_IDS[name], name, items: items.filter(i => i.category === name).map(i => i.text),
+})))
+
+/** 建立後在背景請 AI 依景點補幾項清單；使用者已經換到別的行程就不加 */
+async function supplementChecklist(tripId: string, ctx: ReturnType<typeof detectCtx>) {
+  try {
+    const items = await suggestChecklist({
+      place: store.destination.placeZh || store.destination.country,
+      ctx,
+      stops: stopsOf(store.days),
+      existing: store.checklists.flatMap(c => c.items.map(i => i.text)),
+    }, { config: aiConfig() })
+    if ((store.id || '') !== tripId || !items.length) return
+    const n = addChecklistItems(items)
+    if (n) notify.add(`AI 依行程在清單補了 ${n} 項`, 'success')
+  } catch (e) {
+    console.warn('AI 補充清單失敗', e)
   }
 }
 

@@ -213,6 +213,8 @@ export interface ChecklistItem {
     checked: boolean;
     /** 商品頁、貼文連結（分享進購物清單時帶入） */
     link?: string;
+    /** 誰負責帶（旅伴 ID） */
+    owner?: string;
 }
 
 export interface ChecklistCategory {

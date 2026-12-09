@@ -17,6 +17,9 @@
             <div class="text-lg font-bold">{{ overall.done }} / {{ overall.total }} 項</div>
           </div>
         </div>
+        <button type="button" class="h-11 px-4 rounded-xl bg-[#E6B422] text-[#2E2C29] text-[15px] font-bold flex items-center gap-2" data-test="open-checklist-template" @click="templateOpen = true">
+          <font-awesome-icon icon="fa-solid fa-list-check" />智慧清單
+        </button>
         <button type="button" class="h-11 px-4 rounded-xl bg-[#2E2C29] text-white text-[15px] font-bold flex items-center gap-2" @click="addCategory">
           <font-awesome-icon icon="fa-solid fa-plus" />新增分類
         </button>
@@ -44,6 +47,7 @@
             <a v-if="item.link" :href="item.link" target="_blank" rel="noopener" class="shrink-0 w-9 h-9 rounded-lg text-[#8A6A00] hover:bg-[#F3ECD9] flex items-center justify-center" aria-label="打開連結" data-test="item-link">
               <font-awesome-icon icon="fa-solid fa-arrow-up-right-from-square" class="text-xs" />
             </a>
+            <OwnerChip v-if="ownerFor(category.name, item.owner)" :owner="item.owner" :label="item.text" @set="o => store.setChecklistOwner(category.id, item.id, o)" />
             <button type="button" class="shrink-0 w-9 h-9 rounded-lg text-[#C9BF9F] hover:text-red-500 opacity-0 group-hover:opacity-100 focus:opacity-100 [@media(hover:none)]:opacity-100" :aria-label="`刪除 ${item.text}`" @click="deleteItem(item.id, category.id)">
               <font-awesome-icon icon="fa-solid fa-xmark" />
             </button>
@@ -66,8 +70,15 @@
   <div v-else class="h-full flex flex-col bg-gray-50">
     <!-- Header -->
     <div class="bg-white px-6 pt-6 pb-4 shadow-sm z-10">
-      <h1 class="text-2xl font-bold text-jp-dark mb-1">準備清單</h1>
-      <p class="text-xs text-gray-400">做好萬全準備，享受無憂旅程</p>
+      <div class="flex items-start gap-3">
+        <div class="flex-1">
+          <h1 class="text-2xl font-bold text-jp-dark mb-1">準備清單</h1>
+          <p class="text-xs text-gray-400">做好萬全準備，享受無憂旅程</p>
+        </div>
+        <button type="button" class="h-9 px-3 rounded-full bg-[#E6B422] text-[#2E2C29] text-xs font-bold flex items-center gap-1.5" data-test="open-checklist-template" @click="templateOpen = true">
+          <font-awesome-icon icon="fa-solid fa-list-check" />智慧清單
+        </button>
+      </div>
     </div>
 
     <!-- Tabs -->
@@ -120,6 +131,9 @@
             ></div>
           </div>
         </div>
+        <p v-if="ownerFor(activeCategory?.name || '', '')" class="-mt-4 mb-4 text-xs text-[#8A8478]" data-test="owner-hint">
+          <font-awesome-icon icon="fa-solid fa-hand" class="mr-1" />共用的東西一組帶一份：點每項右邊的「誰帶」選旅伴
+        </p>
 
         <!-- Items -->
         <transition-group name="list" tag="div" class="space-y-3">
@@ -146,6 +160,7 @@
             <a v-if="item.link" :href="item.link" target="_blank" rel="noopener" class="w-8 h-8 flex items-center justify-center text-jp-mustard" aria-label="打開連結" data-test="item-link">
               <font-awesome-icon icon="fa-solid fa-arrow-up-right-from-square" class="text-xs" />
             </a>
+            <OwnerChip v-if="ownerFor(activeCategory!.name, item.owner)" :owner="item.owner" :label="item.text" @set="o => store.setChecklistOwner(activeCategory!.id, item.id, o)" />
 
             <button 
               @click="deleteItem(item.id)"
@@ -181,6 +196,7 @@
     </div>
   </div>
     <!-- Modals -->
+    <ChecklistTemplateModal :isOpen="templateOpen" @close="templateOpen = false" @added="onTemplateAdded" />
     <InputModal
       :isOpen="showAddCategoryModal"
       title="新增清單分類"
@@ -216,6 +232,8 @@ import { ref, computed, watch } from 'vue'
 import { useTripStore } from '../stores/trip.ts'
 import ConfirmModal from '../components/ConfirmModal.vue'
 import InputModal from '../components/InputModal.vue'
+import ChecklistTemplateModal from '../components/ChecklistTemplateModal.vue'
+import OwnerChip from '../components/checklist/OwnerChip.vue'
 import { useLayoutMode } from '../composables/useLayoutMode'
 import { useRoute } from 'vue-router'
 
@@ -226,6 +244,12 @@ const route = useRoute()
 // /checklist?cat=<分類 id>：直接打開那個分類（例如分享進購物清單後）
 const activeTab = ref(typeof route?.query?.cat === 'string' ? route.query.cat : 'pre-trip')
 const newItemText = ref('')
+const templateOpen = ref(false)
+// 「誰帶」：有旅伴時，共用物品清單（或已經指定過的項目）才顯示，個人用品不用
+const ownerFor = (categoryName: string, owner?: string) => store.travelers.length > 1 && (!!owner || /共用/.test(categoryName))
+const onTemplateAdded = () => {
+  if (!activeCategory.value?.items.length) activeTab.value = store.checklists.find(c => c.items.length)?.id || activeTab.value
+}
 
 // Modal states
 const showAddCategoryModal = ref(false)
