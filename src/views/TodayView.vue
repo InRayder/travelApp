@@ -257,10 +257,10 @@
           <div class="flex items-center gap-2">
             <div class="flex-1 min-w-0">
               <div class="font-bold">一分鐘日記</div>
-              <div class="text-xs text-[#6E695F]">{{ diaryStreak > 1 ? `已經連續 ${diaryStreak} 天` : '選張照片、寫一句話，回國後整理成回顧' }}</div>
+              <div class="text-xs text-[#6E695F]">{{ diaryStreak > 1 ? `已經連續 ${diaryStreak} 天` : diaryNudge ? '今天過得如何？選張照片、寫一句話' : '隨時都能寫，晚上再補也可以' }}</div>
             </div>
             <button type="button" class="h-10 px-4 rounded-xl text-sm font-bold shrink-0"
-              :class="myDiary ? 'bg-[#F4F0E4]' : 'bg-[#2E2C29] text-white'" data-test="today-diary-write" @click="diaryOpen = true">
+              :class="diaryNudge ? 'bg-[#2E2C29] text-white' : 'bg-[#F4F0E4]'" data-test="today-diary-write" @click="diaryOpen = true">
               <font-awesome-icon :icon="myDiary ? 'fa-solid fa-pen' : 'fa-solid fa-feather'" class="mr-1.5" />{{ myDiary ? '改一下' : '寫今天' }}
             </button>
           </div>
@@ -444,7 +444,9 @@ const legTitle = (t: Transport) => (['public', 'express', 'ferry'].includes(t.ty
 const diaryOpen = ref(false)
 const dayDiaries = computed(() => isoDate.value ? entriesOn(isoDate.value) : [])
 const myDiary = computed(() => isoDate.value ? myEntry(isoDate.value) : null)
-const showDiary = computed(() => !!activeDay.value && (dayDiaries.value.length > 0 || now.value.getHours() >= 17 || (!nowNext.value.next && !nowNext.value.current)))
+// 日記隨時都能寫、能改；傍晚以後或今天行程走完才用醒目的樣式提醒
+const showDiary = computed(() => !!activeDay.value)
+const diaryNudge = computed(() => !myDiary.value && (now.value.getHours() >= 17 || (!nowNext.value.next && !nowNext.value.current)))
 const diaryStreak = computed(() => streak(store.days.map((_, i) => dayIsoDate(store.startDate, i)), isoDate.value))
 const moodOf = (id: string) => MOODS.find(m => m.id === id)
 const ratingCount = (e: DiaryEntry) => {
