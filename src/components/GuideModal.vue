@@ -42,6 +42,7 @@
 
         <!-- 內容 (Content) - View Mode -->
         <div v-if="!isEditing" class="flex-1 overflow-y-auto p-6 bg-white relative">
+          <div v-if="guide && !isNew && poolVisible" class="mb-6"><GuideVotes :pool-id="poolIdOf(guide.title, guide.data)" /></div>
           <div class="prose prose-sm max-w-none text-gray-600 mb-8 leading-relaxed whitespace-pre-wrap">{{ displayData.desc }}</div>
 
            <!-- User Notes -->
@@ -77,6 +78,7 @@
           <a v-if="displayData.original_url" :href="displayData.original_url" target="_blank" class="block w-full py-4 bg-gray-900 text-white text-center rounded-xl font-bold shadow-lg shadow-gray-200 hover:bg-gray-800 transition-colors">
             <font-awesome-icon icon="fa-solid fa-globe" class="mr-2" /> 訪問官方網站 / 更多資訊
           </a>
+          <GuideComments v-if="guide && !isNew && poolVisible" class="mt-8" :pool-id="poolIdOf(guide.title, guide.data)" />
           <div class="h-8"></div>
         </div>
 
@@ -203,6 +205,9 @@ import type { Guide } from '../stores/trip.ts'
 import { useDynamicZIndex } from '../composables/useZIndex'
 import { useTripStore } from '../stores/trip'
 import { findGuideImages, type ImageCandidate } from '../services/guideImages'
+import GuideVotes from './pool/GuideVotes.vue'
+import GuideComments from './pool/GuideComments.vue'
+import { poolIdOf, poolVisible } from '../services/ideaPool'
 
 const props = defineProps<{
   isOpen: boolean
@@ -214,6 +219,9 @@ const { zIndex } = useDynamicZIndex(toRef(props, 'isOpen'))
 
 const emit = defineEmits(['close', 'save'])
 const tripStore = useTripStore()
+
+// 還沒存進行程的新攻略不能投票、留言
+const isNew = computed(() => !props.guide || !tripStore.attractionGuides[props.guide.title])
 
 const PRESET_COLORS = [
   'from-pink-500 to-red-600',

@@ -150,6 +150,23 @@ await t('lock: mark paid', assertSucceeds(updateDoc(doc(bob, 'trips/t11'), { 'se
 await t('lock: viewer cannot mark paid', assertFails(updateDoc(doc(cat, 'trips/t11'), { 'settlement.paid.0': deleteField() })))
 await t('lock: unlock', assertSucceeds(updateDoc(doc(bob, 'trips/t11'), { settlement: deleteField() })))
 await t('lock: expense write ok after unlock', assertSucceeds(setDoc(doc(bob, 'trips/t11/expenses/e2'), { amount: 2 })))
+
+// 想去池：只能看的成員（cat）也能投票、留言；只能寫自己的；陌生人不行
+await t('pool: viewer votes', assertSucceeds(setDoc(doc(cat, 'trips/t11/votes/u4'), { picks: { g1: 'must' }, updatedAt: now })))
+await t('pool: cannot vote for others', assertFails(setDoc(doc(cat, 'trips/t11/votes/u2'), { picks: { g1: 'love' } })))
+await t('pool: vote bad keys rejected', assertFails(setDoc(doc(cat, 'trips/t11/votes/u4'), { picks: {}, evil: 1 })))
+await t('pool: stranger cannot vote', assertFails(setDoc(doc(eve, 'trips/t11/votes/u3'), { picks: {} })))
+await t('pool: member reads votes', assertSucceeds(getDocs(collection(bob, 'trips/t11/votes'))))
+await t('pool: stranger cannot read votes', assertFails(getDocs(collection(eve, 'trips/t11/votes'))))
+const cm = { guideId: 'g1', uid: 'u4', name: 'C', text: '想去！', createdAt: now }
+await t('pool: viewer comments', assertSucceeds(setDoc(doc(cat, 'trips/t11/comments/c1'), cm)))
+await t('pool: cannot comment as someone else', assertFails(setDoc(doc(cat, 'trips/t11/comments/c2'), { ...cm, uid: 'u2' })))
+await t('pool: empty comment rejected', assertFails(setDoc(doc(cat, 'trips/t11/comments/c3'), { ...cm, text: '' })))
+await t('pool: long comment rejected', assertFails(setDoc(doc(cat, 'trips/t11/comments/c4'), { ...cm, text: 'x'.repeat(301) })))
+await t('pool: cannot edit comment', assertFails(updateDoc(doc(cat, 'trips/t11/comments/c1'), { text: '改' })))
+await t('pool: others cannot delete comment', assertFails(deleteDoc(doc(bob, 'trips/t11/comments/c1'))))
+await t('pool: owner deletes comment', assertSucceeds(deleteDoc(doc(owner, 'trips/t11/comments/c1'))))
+await t('pool: owner deletes votes (trip delete)', assertSucceeds(deleteDoc(doc(owner, 'trips/t11/votes/u4'))))
 console.log(`\n${pass} passed, ${fail} failed`)
 await env.cleanup()
 process.exit(fail ? 1 : 0)

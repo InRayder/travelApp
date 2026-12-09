@@ -12,6 +12,9 @@
             <font-awesome-icon icon="fa-solid fa-plus" />
           </button>
         </div>
+        <button v-if="wantCount" type="button" class="mt-3 w-full h-11 rounded-xl bg-[#2E2C29] text-white text-sm font-bold flex items-center justify-center gap-2" data-test="open-pool-plan" @click="emit('plan-pool')">
+          <font-awesome-icon icon="fa-solid fa-wand-magic-sparkles" class="text-[#F3D06B]" />{{ poolVisible ? '依票數排進行程' : '把想去的排進行程' }}（想去 {{ wantCount }}）
+        </button>
         <label class="flex items-center gap-2 h-11 mt-3.5 px-3.5 rounded-xl border border-[#E5DFCE] bg-white text-[#6E695F]">
           <font-awesome-icon icon="fa-solid fa-magnifying-glass" class="text-sm" />
           <input v-model="query" aria-label="搜尋攻略" placeholder="搜尋景點、地點、標籤" class="flex-1 min-w-0 bg-transparent outline-none text-base text-[#33312D]" />
@@ -41,7 +44,14 @@
           <span class="flex-1 min-w-0 flex flex-col gap-1">
             <span class="text-base font-bold truncate">{{ g.key }}</span>
             <span class="text-[13px] text-[#6E695F] truncate">{{ g.guide.location?.name || '未設定地點' }}<template v-if="g.guide.tags?.length">・{{ g.guide.tags.slice(0, 2).join('、') }}</template></span>
-            <span class="self-start text-xs font-bold px-2 py-0.5 rounded-full" :class="STATUS[g.guide.status]?.chip">{{ STATUS[g.guide.status]?.label }}</span>
+            <span class="flex items-center gap-2 text-xs">
+              <span class="font-bold px-2 py-0.5 rounded-full" :class="STATUS[g.guide.status]?.chip">{{ STATUS[g.guide.status]?.label }}</span>
+              <template v-for="t in (poolVisible ? [tallyOf(poolIdOf(g.key, g.guide))] : [])" :key="'t'">
+                <span v-if="t.must" class="text-[#7A5B00]"><font-awesome-icon icon="fa-solid fa-star" class="text-[#E6B422]" /> {{ t.must }}</span>
+                <span v-if="t.love" class="text-[#C0394B]"><font-awesome-icon :icon="t.mine === 'love' ? 'fa-solid fa-heart' : 'fa-regular fa-heart'" /> {{ t.love }}</span>
+                <span v-if="t.comments" class="text-[#8A8478]"><font-awesome-icon icon="fa-regular fa-comment" /> {{ t.comments }}</span>
+              </template>
+            </span>
           </span>
         </button>
         <div v-if="!list.length" class="py-12 text-center text-[#6E695F]">
@@ -96,6 +106,8 @@
             </div>
           </div>
 
+          <GuideVotes v-if="poolVisible" :pool-id="poolIdOf(current.key, current.guide)" />
+
           <p v-if="current.guide.desc" class="text-[17px] leading-relaxed whitespace-pre-line">{{ current.guide.desc }}</p>
 
           <div v-if="current.guide.highlights?.length || current.guide.tips" class="grid gap-4" :class="current.guide.highlights?.length && current.guide.tips ? 'lg:grid-cols-2' : ''">
@@ -126,6 +138,8 @@
           <div v-if="current.guide.tags?.length" class="flex gap-2 flex-wrap">
             <span v-for="t in current.guide.tags" :key="t" class="text-[13px] px-2.5 py-1 rounded-full bg-[#F1EDE2] text-[#55504A]">#{{ t }}</span>
           </div>
+
+          <GuideComments v-if="poolVisible" :pool-id="poolIdOf(current.key, current.guide)" />
         </div>
       </template>
       <div v-else class="h-full flex flex-col items-center justify-center gap-3 text-[#6E695F]">
@@ -139,6 +153,9 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
 import type { Guide } from '../../stores/types'
+import GuideVotes from '../pool/GuideVotes.vue'
+import GuideComments from '../pool/GuideComments.vue'
+import { poolIdOf, poolVisible, rankPool, tallyOf } from '../../services/ideaPool'
 
 const props = defineProps<{ guides: Record<string, Guide> }>()
 const emit = defineEmits<{
@@ -148,6 +165,7 @@ const emit = defineEmits<{
   (e: 'add-to-itinerary', key: string, guide: Guide): void
   (e: 'set-status', key: string, status: Guide['status']): void
   (e: 'save-notes', key: string, notes: string): void
+  (e: 'plan-pool'): void
 }>()
 
 type Status = Guide['status']
@@ -170,9 +188,12 @@ const filters = computed(() => [
   ...STATUS_ORDER.map((k) => ({ key: k, label: STATUS[k].label, count: entries.value.filter((e) => e.guide.status === k).length })),
 ])
 
+const wantCount = computed(() => entries.value.filter(e => e.guide.status === 'want_to_go').length)
+
+// 想去池：依票數排（一定要＞想去＞原順序）
 const list = computed(() => {
   const q = query.value.trim().toLowerCase()
-  return entries.value.filter(({ key, guide }) => {
+  return rankPool(entries.value).filter(({ key, guide }) => {
     if (filter.value !== 'all' && guide.status !== filter.value) return false
     if (!q) return true
     return [key, guide.location?.name, ...(guide.tags || [])].some((s) => s?.toLowerCase().includes(q))
