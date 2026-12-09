@@ -82,6 +82,7 @@ import { aiAccess, redeemAiInvite } from './services/aiProxy'
 import { useNotificationStore } from './stores/notification'
 import { useAuthStore } from './stores/auth'
 import { syncActiveTrip } from './services/cloudSync'
+import { startIdeaPool } from './services/ideaPool'
 import { useLayoutMode } from './composables/useLayoutMode'
 import { useAiAvailable } from './composables/useAiAvailable'
 import { startDiary } from './services/diary'
@@ -143,6 +144,7 @@ onMounted(() => {
   startDiary()
   // 個人收款帳號：登入後讀取，並同步到開著的雲端行程
   void installPayProfileSync()
+  startIdeaPool()
   // 旅途中打開 App：首頁直接換成「今天」
   void router.isReady().then(() => {
     // Android 捷徑：/today?snap=receipt|menu 直接打開 AI 拍拍

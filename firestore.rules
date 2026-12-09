@@ -225,6 +225,27 @@ service cloud.firestore {
           && (!('payments' in mine) || paymentsOk(mine.payments));
       }
 
+      // 想去池（攻略投票）：每位成員一份，只能寫自己的；擁有者刪除行程時可以一起刪
+      match /votes/{uid} {
+        allow read: if isMemberOf(tripData(tripId));
+        allow create, update: if signedIn() && me() == uid && isMemberOf(tripData(tripId))
+          && request.resource.data.keys().hasOnly(['picks', 'updatedAt'])
+          && request.resource.data.picks is map && request.resource.data.picks.size() <= 300;
+        allow delete: if signedIn() && (me() == uid || tripData(tripId).ownerId == me());
+      }
+
+      // 攻略留言：成員都能留言，只能刪自己的（擁有者可以刪全部）
+      match /comments/{commentId} {
+        allow read: if isMemberOf(tripData(tripId));
+        allow create: if isMemberOf(tripData(tripId))
+          && request.resource.data.keys().hasOnly(['guideId', 'uid', 'name', 'text', 'createdAt'])
+          && request.resource.data.uid == me()
+          && request.resource.data.guideId is string && request.resource.data.guideId.size() <= 80
+          && request.resource.data.name is string && request.resource.data.name.size() <= 40
+          && request.resource.data.text is string && request.resource.data.text.size() > 0 && request.resource.data.text.size() <= 300;
+        allow delete: if signedIn() && (resource.data.uid == me() || tripData(tripId).ownerId == me());
+      }
+
       match /{sub}/{docId} {
         allow read: if sub in ['days', 'expenses', 'guides', 'checklists', 'passes'] && isMemberOf(tripData(tripId));
         // 結算鎖定期間記帳不能改

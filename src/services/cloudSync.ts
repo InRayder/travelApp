@@ -646,7 +646,8 @@ export async function deleteCloudTrip(tripId: string) {
     const { collection, getDocs } = await import('firebase/firestore')
     if (session?.tripId === tripId) stopTripSync()
     const ops: Array<{ path: string }> = []
-    for (const name of SUBCOLLECTIONS) {
+    // 想去池的投票與留言不屬於行程內容，但刪除行程時一起刪
+    for (const name of [...SUBCOLLECTIONS, 'votes', 'comments']) {
         const snap = await getDocs(collection(db, 'trips', tripId, name))
         snap.docs.forEach(d => ops.push({ path: `trips/${tripId}/${name}/${d.id}` }))
     }

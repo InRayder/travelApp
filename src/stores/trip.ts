@@ -375,6 +375,24 @@ export const useTripStore = defineStore('trip', {
             this.currencies = createDefaultCurrencies()
             this.saveData()
         },
+        /**
+         * AI 開新行程精靈：把採用的內容寫進剛建立的空白行程。
+         * days 長度就是天數，沒採用的那天傳空陣列（留一天空白自己排）。
+         */
+        applyPlannedTrip(plan: { startDate: string; destination?: Destination; days: Event[][]; guides: Record<string, Guide>; travelerCount?: number }) {
+            this.startDate = plan.startDate
+            if (plan.destination) this.setDestination(plan.destination)
+            this.days = plan.days.map((events, i) => ({ dateStr: formatDayDateStr(plan.startDate, i), events: clone(events) }))
+            this.days.forEach(day => sortEventsByTime(day.events))
+            this.attractionGuides = { ...this.attractionGuides, ...clone(plan.guides) }
+            const extra = Math.min(Math.max((plan.travelerCount || 1) - this.travelers.length, 0), 9)
+            for (let i = 0; i < extra; i++) {
+                const id = newTravelerId()
+                this.travelers.push(id)
+                this.travelerNames[id] = `旅伴${this.travelers.length}`
+            }
+            this.saveData()
+        },
         loadExampleData() {
             const sourceData = EXAMPLE_TRIP
 
@@ -726,6 +744,33 @@ export const useTripStore = defineStore('trip', {
                     this.saveData()
                 }
             }
+        },
+        /**
+         * AI 現場重排：換掉這天的部分行程（replacedIds），拿掉的放進備案。
+         * 回傳套用前的快照，給「復原」用。
+         */
+        applyReplan(dayIndex: number, replacedIds: string[], events: Event[], removed: Event[]): { events: Event[]; backups: Event[] } | null {
+            if (!this.guardEdit()) return null
+            const day = this.days[dayIndex]
+            if (!day) return null
+            const before = { events: clone(day.events), backups: clone(this.backups) }
+            const ids = new Set(replacedIds)
+            day.events = [...day.events.filter(e => !ids.has(e.id || '')), ...clone(events)]
+            sortEventsByTime(day.events)
+            this.backups.push(...clone(removed))
+            this.validateConflicts(dayIndex)
+            this.saveData()
+            return before
+        },
+        /** 復原 applyReplan */
+        undoReplan(dayIndex: number, snapshot: { events: Event[]; backups: Event[] }) {
+            if (!this.guardEdit()) return
+            const day = this.days[dayIndex]
+            if (!day) return
+            day.events = clone(snapshot.events)
+            this.backups = clone(snapshot.backups)
+            this.validateConflicts(dayIndex)
+            this.saveData()
         },
         moveEventToBackup(dayIndex: number, eventId: string) {
             if (!this.guardEdit()) return
