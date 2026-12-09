@@ -10,11 +10,11 @@
           <div class="text-[#6E695F]" :class="compact ? 'text-xs' : 'text-sm'">{{ store.title || '我的旅程' }}・{{ travelers.length }} 人分帳</div>
           <h1 class="mt-0.5 font-black" :class="compact ? 'text-2xl' : 'text-[30px]'">記帳分帳</h1>
         </div>
-        <button v-if="aiAvailable && store.canEditExpenses" type="button" class="h-11 px-3.5 rounded-xl bg-white border border-[#E5DFCE] text-[15px] font-bold flex items-center gap-2" data-test="acc-snap-receipt" @click="openAiSnap('receipt')">
-          <font-awesome-icon icon="fa-solid fa-camera" />拍收據
+        <button v-if="aiAvailable && store.canEditExpenses" type="button" class="h-11 px-3.5 rounded-xl bg-white border border-[#E5DFCE] text-[15px] font-bold flex items-center gap-2" data-test="acc-snap-receipt" :class="locked ? 'opacity-50' : ''" @click="store.guardExpense() && openAiSnap('receipt')">
+          <font-awesome-icon :icon="locked ? 'fa-solid fa-lock' : 'fa-solid fa-camera'" />拍收據
         </button>
-        <button type="button" class="h-11 px-[18px] rounded-xl bg-[#2E2C29] text-white text-[15px] font-bold flex items-center gap-2" @click="emit('add')">
-          <font-awesome-icon icon="fa-solid fa-plus" />記一筆
+        <button type="button" class="h-11 px-[18px] rounded-xl bg-[#2E2C29] text-white text-[15px] font-bold flex items-center gap-2" :class="locked ? 'opacity-50' : ''" data-test="acc-add" :title="locked ? '已結算，記帳鎖住了' : ''" @click="emit('add')">
+          <font-awesome-icon :icon="locked ? 'fa-solid fa-lock' : 'fa-solid fa-plus'" />記一筆
         </button>
       </header>
 
@@ -161,67 +161,122 @@
 
           <section class="rounded-[20px] bg-[#2E2C29] text-white px-5 py-[18px]" data-test="settlement">
             <div class="mb-3 flex items-center gap-2">
-              <h2 class="flex-1 text-[17px] font-bold flex items-center gap-2"><font-awesome-icon icon="fa-solid fa-hand-holding-dollar" />結算建議</h2>
+              <h2 class="flex-1 text-[17px] font-bold flex items-center gap-2">
+                <font-awesome-icon :icon="locked ? 'fa-solid fa-lock' : 'fa-solid fa-hand-holding-dollar'" />{{ locked ? '結算' : '結算預覽' }}
+              </h2>
               <button type="button" class="h-8 px-3 rounded-full bg-white/10 text-[13px] font-bold hover:bg-white/20" data-test="open-accounts" @click="accountsOpen = true">
                 <font-awesome-icon icon="fa-solid fa-building-columns" class="mr-1" />收款帳號
               </button>
             </div>
-            <div v-if="settlement.transfers.length" class="flex flex-col gap-2">
-              <div v-for="(t, i) in settlement.transfers" :key="`${t.from}-${t.to}-${i}`" class="rounded-[14px] bg-white/10 p-3.5" :data-test="`transfer-${i}`">
-                <div class="flex items-center gap-3">
-                  <span class="w-10 h-10 shrink-0 rounded-full bg-[#E6B422] text-[#2E2C29] font-black flex items-center justify-center">{{ nm(t.from).slice(0, 1) }}</span>
+
+            <!-- 已結算：記帳鎖住，逐筆轉帳、標記已轉帳 -->
+            <template v-if="lock">
+              <div class="mb-3 rounded-[14px] bg-white/5 px-3.5 py-2.5 text-[13px] text-[#D7D2C6] flex items-center gap-2" data-test="settle-locked">
+                <span class="flex-1 min-w-0">{{ lockedText }}，記帳已鎖住。</span>
+                <template v-if="store.canEditExpenses">
+                  <template v-if="confirming === 'unlock'">
+                    <button type="button" class="h-8 px-3 rounded-full bg-white/15 font-bold" @click="confirming = ''">不用</button>
+                    <button type="button" class="h-8 px-3 rounded-full bg-[#E6B422] text-[#2E2C29] font-bold" data-test="settle-unlock-confirm" @click="doUnlock">確定取消</button>
+                  </template>
+                  <button v-else type="button" class="h-8 px-3 rounded-full bg-white/10 font-bold hover:bg-white/20 shrink-0" data-test="settle-unlock" @click="confirming = 'unlock'">取消結算</button>
+                </template>
+              </div>
+              <p v-if="confirming === 'unlock'" class="-mt-1 mb-3 text-xs text-[#D7D2C6]">取消後可以再改記帳，已轉帳的勾選會清掉，改完再按一次「結算」。</p>
+              <div v-if="lockTransfers.length" class="flex flex-col gap-2">
+                <div v-for="(t, i) in lockTransfers" :key="i" class="rounded-[14px] p-3.5" :class="isPaid(i) ? 'bg-white/5' : 'bg-white/10'" :data-test="`transfer-${i}`">
+                  <div class="flex items-center gap-3">
+                    <span class="w-10 h-10 shrink-0 rounded-full font-black flex items-center justify-center" :class="isPaid(i) ? 'bg-[#8BC34A] text-white' : 'bg-[#E6B422] text-[#2E2C29]'">
+                      <font-awesome-icon v-if="isPaid(i)" icon="fa-solid fa-check" />
+                      <template v-else>{{ nm(t.from).slice(0, 1) }}</template>
+                    </span>
+                    <span class="flex-1 min-w-0 text-[15px] truncate" :class="isPaid(i) ? 'text-[#D7D2C6]' : ''">{{ nm(t.from) }} → {{ nm(t.to) }}</span>
+                    <span class="text-right">
+                      <span class="block text-xl font-black tabular-nums" :class="isPaid(i) ? 'text-[#D7D2C6] line-through decoration-1' : ''">{{ lockMoney(t.amount) }}</span>
+                      <span v-if="lockTwdRate && !isPaid(i)" class="block text-xs text-[#D7D2C6] tabular-nums">≈ NT$ {{ Math.round(t.amount * lockTwdRate).toLocaleString() }}</span>
+                    </span>
+                  </div>
+                  <div v-if="isPaid(i)" class="mt-2 flex items-center gap-2 text-[13px] text-[#D7D2C6]" :data-test="`transfer-paid-${i}`">
+                    <span class="flex-1">已轉帳・{{ paidDate(i) }}</span>
+                    <button v-if="store.canEditExpenses" type="button" class="underline" :data-test="`transfer-unpaid-${i}`" @click="togglePaid(i, false)">復原</button>
+                  </div>
+                  <template v-else>
+                    <!-- 收款人有多組帳號：下拉選；預設用跟付款人同一家銀行的 -->
+                    <label v-if="accountsOf(t.to).length > 1" class="mt-2.5 flex items-center gap-2 text-[13px] text-[#D7D2C6]">
+                      <span class="shrink-0">轉到</span>
+                      <select
+                        :value="chosenIndex(t)"
+                        class="flex-1 min-w-0 h-9 px-2.5 rounded-xl bg-white/10 border border-white/20 text-white text-[13px] font-bold"
+                        :aria-label="`${nm(t.to)} 的收款帳號`"
+                        :data-test="`transfer-acc-${i}`"
+                        @change="chosen[transferKey(t)] = Number(($event.target as HTMLSelectElement).value)"
+                      >
+                        <option v-for="(acc, k) in accountsOf(t.to)" :key="k" :value="k" class="text-[#2E2C29]">{{ accountLabel(acc) }}{{ sameBankIndex(t) === k ? '（同銀行）' : '' }}</option>
+                      </select>
+                    </label>
+                    <div v-if="accFor(t)" class="mt-2 text-[13px] text-[#D7D2C6] tabular-nums truncate" :data-test="`transfer-account-${i}`">
+                      {{ [accFor(t)?.bank, accFor(t)?.account].filter(Boolean).join(' ') }}<span v-if="accFor(t)?.note">・{{ accFor(t)?.note }}</span>
+                    </div>
+                    <div class="mt-2.5 flex flex-wrap gap-2">
+                      <button v-if="accFor(t)?.account" type="button" class="h-9 px-3 rounded-full bg-white/15 text-[13px] font-bold hover:bg-white/25" @click="copy(accFor(t)?.account || '', '帳號')">
+                        <font-awesome-icon icon="fa-regular fa-copy" class="mr-1" />複製帳號
+                      </button>
+                      <button type="button" class="h-9 px-3 rounded-full bg-white/15 text-[13px] font-bold hover:bg-white/25" @click="copy(String(t.amount), '金額')">
+                        <font-awesome-icon icon="fa-regular fa-copy" class="mr-1" />複製金額
+                      </button>
+                      <button v-if="canBuildTwqr(accFor(t)?.bank, accFor(t)?.account)" type="button" class="h-9 px-3 rounded-full bg-white text-[#2E2C29] text-[13px] font-bold" :data-test="`transfer-qr-${i}`" @click="qrIndex = i">
+                        <font-awesome-icon icon="fa-solid fa-qrcode" class="mr-1" />轉帳 QR
+                      </button>
+                      <button type="button" class="h-9 px-3 rounded-full bg-white/15 text-[13px] font-bold hover:bg-white/25" :data-test="`transfer-go-${i}`" @click="quickTransfer(t)">
+                        <font-awesome-icon icon="fa-solid fa-paper-plane" class="mr-1" />{{ safeLink(accFor(t)?.payLink) ? '開啟付款' : '傳給對方' }}
+                      </button>
+                      <button v-if="store.canEditExpenses" type="button" class="h-9 px-3 rounded-full bg-[#E6B422] text-[#2E2C29] text-[13px] font-bold" :data-test="`transfer-done-${i}`" @click="togglePaid(i, true)">
+                        <font-awesome-icon icon="fa-solid fa-check" class="mr-1" />已轉帳
+                      </button>
+                    </div>
+                    <p v-if="!accFor(t)" class="mt-2 text-xs text-[#D7D2C6]">{{ nm(t.to) }} 還沒填收款帳號，點右上角「收款帳號」就能加。</p>
+                  </template>
+                </div>
+              </div>
+              <p v-if="allPaid" class="mt-3 text-sm text-[#D7D2C6]" data-test="settle-all-paid">{{ lockTransfers.length ? '都轉完了，結清了 🎉' : '沒有需要轉帳的款項 🎉' }}</p>
+            </template>
+
+            <!-- 還沒結算：只是預覽 -->
+            <template v-else>
+              <div v-if="settlement.transfers.length" class="flex flex-col gap-2">
+                <div v-for="(t, i) in settlement.transfers" :key="`${t.from}-${t.to}-${i}`" class="rounded-[14px] bg-white/10 px-3.5 py-3 flex items-center gap-3" :data-test="`preview-${i}`">
+                  <span class="w-9 h-9 shrink-0 rounded-full bg-white/15 font-black flex items-center justify-center">{{ nm(t.from).slice(0, 1) }}</span>
                   <span class="flex-1 min-w-0 text-[15px] truncate">{{ nm(t.from) }} → {{ nm(t.to) }}</span>
                   <span class="text-right">
-                    <span class="block text-xl font-black tabular-nums">{{ yen(t.amount) }}</span>
+                    <span class="block text-lg font-black tabular-nums">{{ yen(t.amount) }}</span>
                     <span v-if="twdRate" class="block text-xs text-[#D7D2C6] tabular-nums">≈ NT$ {{ Math.round(t.amount * twdRate).toLocaleString() }}</span>
                   </span>
                 </div>
-                <!-- 收款人有多組帳號：下拉選；預設用跟付款人同一家銀行的 -->
-                <label v-if="accountsOf(t.to).length > 1" class="mt-2.5 flex items-center gap-2 text-[13px] text-[#D7D2C6]">
-                  <span class="shrink-0">轉到</span>
-                  <select
-                    :value="chosenIndex(t)"
-                    class="flex-1 min-w-0 h-9 px-2.5 rounded-xl bg-white/10 border border-white/20 text-white text-[13px] font-bold"
-                    :aria-label="`${nm(t.to)} 的收款帳號`"
-                    :data-test="`transfer-acc-${i}`"
-                    @change="chosen[transferKey(t)] = Number(($event.target as HTMLSelectElement).value)"
-                  >
-                    <option v-for="(acc, k) in accountsOf(t.to)" :key="k" :value="k" class="text-[#2E2C29]">{{ accountLabel(acc) }}{{ sameBankIndex(t) === k ? '（同銀行）' : '' }}</option>
-                  </select>
-                </label>
-                <div v-if="accFor(t)" class="mt-2 text-[13px] text-[#D7D2C6] tabular-nums truncate" :data-test="`transfer-account-${i}`">
-                  {{ [accFor(t)?.bank, accFor(t)?.account].filter(Boolean).join(' ') }}<span v-if="accFor(t)?.note">・{{ accFor(t)?.note }}</span>
-                </div>
-                <div class="mt-2.5 flex flex-wrap gap-2">
-                  <button v-if="accFor(t)?.account" type="button" class="h-9 px-3 rounded-full bg-white/15 text-[13px] font-bold hover:bg-white/25" @click="copy(accFor(t)?.account || '', '帳號')">
-                    <font-awesome-icon icon="fa-regular fa-copy" class="mr-1" />複製帳號
-                  </button>
-                  <button type="button" class="h-9 px-3 rounded-full bg-white/15 text-[13px] font-bold hover:bg-white/25" @click="copy(String(t.amount), '金額')">
-                    <font-awesome-icon icon="fa-regular fa-copy" class="mr-1" />複製金額
-                  </button>
-                  <button v-if="canBuildTwqr(accFor(t)?.bank, accFor(t)?.account)" type="button" class="h-9 px-3 rounded-full bg-white text-[#2E2C29] text-[13px] font-bold" :data-test="`transfer-qr-${i}`" @click="qrTransfer = t">
-                    <font-awesome-icon icon="fa-solid fa-qrcode" class="mr-1" />轉帳 QR
-                  </button>
-                  <button type="button" class="h-9 px-3 rounded-full bg-white/15 text-[13px] font-bold hover:bg-white/25" :data-test="`transfer-go-${i}`" @click="quickTransfer(t)">
-                    <font-awesome-icon icon="fa-solid fa-paper-plane" class="mr-1" />{{ safeLink(accFor(t)?.payLink) ? '開啟付款' : '傳給對方' }}
-                  </button>
-                  <button type="button" class="h-9 px-3 rounded-full bg-[#E6B422] text-[#2E2C29] text-[13px] font-bold" :data-test="`transfer-done-${i}`" @click="markSettled(t)">
-                    <font-awesome-icon icon="fa-solid fa-check" class="mr-1" />已轉帳
-                  </button>
-                </div>
-                <p v-if="!accFor(t)" class="mt-2 text-xs text-[#D7D2C6]">{{ nm(t.to) }} 還沒填收款帳號，點右上角「收款帳號」就能加。</p>
               </div>
-            </div>
-            <p v-else class="text-sm text-[#D7D2C6] py-1">{{ settledRows.length ? '都結清了 🎉' : '目前沒有需要結算的款項' }}</p>
-            <div v-if="settledRows.length" class="mt-3 border-t border-white/10 pt-3">
-              <div class="mb-1.5 text-[13px] text-[#D7D2C6]">已轉帳</div>
-              <div v-for="row in settledRows" :key="row.exp.id" class="flex items-center gap-2 py-1 text-sm" :data-test="`settled-${row.exp.id}`">
-                <font-awesome-icon icon="fa-solid fa-circle-check" class="text-[#8BC34A]" />
-                <span class="flex-1 min-w-0 truncate">{{ nm(row.exp.payer) }} → {{ nm(row.exp.split[0]) }}・{{ shortDate(row.exp.date) }}</span>
-                <span class="tabular-nums">{{ money(row.exp) }}</span>
-                <button type="button" class="ml-1 text-xs text-[#D7D2C6] underline" @click="undoSettled(row.exp)">復原</button>
+              <p v-else class="text-sm text-[#D7D2C6] py-1">{{ settledRows.length ? '都結清了 🎉' : '目前沒有需要結算的款項' }}</p>
+              <div v-if="settlement.transfers.length" class="mt-3">
+                <p class="text-xs leading-relaxed text-[#D7D2C6]">這是依目前記帳算出的預覽。大家都記完後按「結算」，記帳會鎖住，才能開始轉帳、標記已轉帳。</p>
+                <template v-if="store.canEditExpenses">
+                  <div v-if="confirming === 'lock'" class="mt-2.5 flex items-center gap-2">
+                    <span class="flex-1 text-[13px] font-bold">結算後記帳會鎖住，確定？</span>
+                    <button type="button" class="h-9 px-3 rounded-full bg-white/15 text-[13px] font-bold" @click="confirming = ''">再等等</button>
+                    <button type="button" class="h-9 px-4 rounded-full bg-[#E6B422] text-[#2E2C29] text-[13px] font-bold" data-test="settle-lock-confirm" @click="doLock">確定結算</button>
+                  </div>
+                  <button v-else type="button" class="mt-2.5 w-full h-10 rounded-full bg-[#E6B422] text-[#2E2C29] text-sm font-bold" data-test="settle-lock" @click="confirming = 'lock'">
+                    <font-awesome-icon icon="fa-solid fa-lock" class="mr-1" />結算
+                  </button>
+                </template>
               </div>
-            </div>
+              <!-- 舊版「已轉帳」會記成一筆還款紀錄；保留顯示與復原 -->
+              <div v-if="settledRows.length" class="mt-3 border-t border-white/10 pt-3">
+                <div class="mb-1.5 text-[13px] text-[#D7D2C6]">已轉帳</div>
+                <div v-for="row in settledRows" :key="row.exp.id" class="flex items-center gap-2 py-1 text-sm" :data-test="`settled-${row.exp.id}`">
+                  <font-awesome-icon icon="fa-solid fa-circle-check" class="text-[#8BC34A]" />
+                  <span class="flex-1 min-w-0 truncate">{{ nm(row.exp.payer) }} → {{ nm(row.exp.split[0]) }}・{{ shortDate(row.exp.date) }}</span>
+                  <span class="tabular-nums">{{ money(row.exp) }}</span>
+                  <button type="button" class="ml-1 text-xs text-[#D7D2C6] underline" @click="undoSettled(row.exp)">復原</button>
+                </div>
+              </div>
+            </template>
           </section>
         </div>
       </div>
@@ -229,12 +284,12 @@
     <PaymentAccountsModal :isOpen="accountsOpen" :travelers="travelers" @close="accountsOpen = false" />
     <TransferQrModal
       :isOpen="!!qrTransfer"
-      :to="qrTransfer?.to || ''"
+      :to="qrTransfer ? nm(qrTransfer.to) : ''"
       :bank="qrTransfer ? accFor(qrTransfer)?.bank : ''"
       :account="qrTransfer ? accFor(qrTransfer)?.account : ''"
-      :amountTwd="qrTransfer ? toTwd(qrTransfer.amount) : 0"
-      @close="qrTransfer = null"
-      @done="qrTransfer && markSettled(qrTransfer); qrTransfer = null"
+      :amountTwd="qrTransfer ? lockToTwd(qrTransfer.amount) : 0"
+      @close="qrIndex = -1"
+      @done="togglePaid(qrIndex, true); qrIndex = -1"
     />
   </div>
 </template>
@@ -246,12 +301,13 @@ import { computed, reactive, ref } from 'vue'
 import { storeToRefs } from 'pinia'
 import { useTripStore } from '../../stores/trip'
 import type { Expense, PaymentAccount } from '../../stores/types'
-import { buildSettlementExpense, calculateSettlement, expensesInCurrency, isSettlement, spendingOnly, transferText, type SettlementTransfer } from '../../utils/settlementUtil'
+import { calculateSettlement, expensesInCurrency, isSettlement, spendingOnly, transferText, type SettlementTransfer } from '../../utils/settlementUtil'
 import { useNotificationStore } from '../../stores/notification'
 import PaymentAccountsModal from './PaymentAccountsModal.vue'
 import { useTravelerLinks } from '../../composables/useTravelerLinks'
 import { toAccountList, pickAccount, accountLabel } from '../../utils/payment'
 import TransferQrModal from './TransferQrModal.vue'
+import { lockSettlement, setTransferPaid, unlockSettlement } from '../../services/settlement'
 import { canBuildTwqr } from '../../utils/twqr'
 import { convertAmount } from '../../utils/eventForm'
 import { categoryStyle } from './categoryStyle'
@@ -335,9 +391,6 @@ const settlement = computed(() => calculateSettlement(allInBase.value, travelers
 // --- 收款帳號、快速轉帳、標記已轉帳 ---
 const notify = useNotificationStore()
 const accountsOpen = ref(false)
-const qrTransfer = ref<SettlementTransfer | null>(null)
-/** TWQR 只能用新台幣：預設幣別是台幣就直接用，否則用台幣匯率換算；沒有台幣匯率就不帶金額 */
-const toTwd = (n: number) => (base.value === 'TWD' ? Math.round(n) : twdRate.value ? Math.round(n * twdRate.value) : 0)
 /** 綁定帳號的旅伴用本人在「設定 → 帳號」填的；沒綁定或本人沒填才用這趟行程代填的 */
 const accountsOf = (name: string): PaymentAccount[] => {
   const own = byTraveler.value[name]?.payments || []
@@ -381,7 +434,7 @@ async function quickTransfer(t: SettlementTransfer) {
     window.open(link, '_blank', 'noopener')
     return
   }
-  const text = transferText(t, yen(t.amount), acc, nm)
+  const text = transferText(t, lockMoney(t.amount), acc, nm)
   if (typeof navigator.share === 'function') {
     try { await navigator.share({ title: '旅費結算', text }); return } catch (e) {
       if ((e as Error)?.name === 'AbortError') return
@@ -390,14 +443,55 @@ async function quickTransfer(t: SettlementTransfer) {
   await copy(text, '轉帳資訊')
 }
 
-function today() {
-  const d = new Date()
-  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
-}
 
-function markSettled(t: SettlementTransfer) {
-  store.addExpenseRecord(buildSettlementExpense(t, base.value, today(), nm))
-  notify.add(`已記錄 ${nm(t.from)} 轉帳給 ${nm(t.to)} ${yen(t.amount)}`, 'success', 3000)
+// --- 結算鎖定 ---
+const lock = computed(() => store.settlement)
+const locked = computed(() => !!lock.value)
+const lockTransfers = computed<SettlementTransfer[]>(() => (lock.value?.transfers || []).map(t => ({ from: t.from, to: t.to, amount: t.amount })))
+const lockCurrency = computed(() => lock.value?.currency || base.value)
+const lockMoney = (n: number) => (store.currencies[lockCurrency.value]?.symbol || '') + Math.round(n || 0).toLocaleString()
+const lockTwdRate = computed(() => (store.currencies['TWD'] && lockCurrency.value !== 'TWD' ? convertAmount(1, lockCurrency.value, 'TWD', store.currencies) : 0))
+const lockToTwd = (n: number) => (lockCurrency.value === 'TWD' ? Math.round(n) : lockTwdRate.value ? Math.round(n * lockTwdRate.value) : 0)
+const isPaid = (i: number) => !!lock.value?.paid?.[String(i)]
+const allPaid = computed(() => locked.value && lockTransfers.value.every((_, i) => isPaid(i)))
+const fmtDate = (iso?: string) => {
+  if (!iso) return ''
+  const d = new Date(iso)
+  return `${d.getMonth() + 1}/${d.getDate()} ${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`
+}
+const paidDate = (i: number) => fmtDate(lock.value?.paid?.[String(i)]?.at)
+const lockedText = computed(() => `已於 ${fmtDate(lock.value?.lockedAt)} 結算`)
+const confirming = ref<'' | 'lock' | 'unlock'>('')
+const qrIndex = ref(-1)
+const qrTransfer = computed(() => lockTransfers.value[qrIndex.value] || null)
+
+async function doLock() {
+  confirming.value = ''
+  try {
+    if (await lockSettlement(settlement.value.transfers, base.value)) notify.add('已結算，記帳已鎖住', 'success', 2500)
+  } catch (e) {
+    console.warn('結算失敗', e)
+    notify.add('結算失敗，請稍後再試', 'error', 3000)
+  }
+}
+async function doUnlock() {
+  confirming.value = ''
+  try {
+    if (await unlockSettlement()) notify.add('已取消結算，可以再改記帳', 'success', 2500)
+  } catch (e) {
+    console.warn('取消結算失敗', e)
+    notify.add('取消結算失敗，請稍後再試', 'error', 3000)
+  }
+}
+async function togglePaid(i: number, paid: boolean) {
+  if (i < 0) return
+  const t = lockTransfers.value[i]
+  try {
+    if (await setTransferPaid(i, paid) && paid && t) notify.add(`已記錄 ${nm(t.from)} 轉帳給 ${nm(t.to)} ${lockMoney(t.amount)}`, 'success', 3000)
+  } catch (e) {
+    console.warn('標記已轉帳失敗', e)
+    notify.add('儲存失敗，請稍後再試', 'error', 3000)
+  }
 }
 
 function undoSettled(exp: Expense) {

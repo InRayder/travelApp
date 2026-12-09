@@ -49,14 +49,12 @@ const {
 } = useConfirmModal()
 // --- Actions ---
 const openAddExpense = () => {
+  // 已結算或沒有記帳權限：提示後不開視窗
+  if (!store.guardExpense()) return
   editingExpense.value = null
   editingIndex.value = -1
   expenseModalOpen.value = true
 }
-
-/** 面板收起的動畫時間（style.css 的 slide-left 是 0.3 秒） */
-const SWITCH_DELAY = 300
-let switchTimer: ReturnType<typeof setTimeout> | undefined
 
 // Android 捷徑「記一筆」：/accounting?add=1
 const route = useRoute()
@@ -69,18 +67,10 @@ onMounted(() => {
 })
 
 const openEditExpense = (exp: Expense, idx: number) => {
-  clearTimeout(switchTimer)
   if (expenseModalOpen.value && !isPhone.value) {
-    // 桌面版：再點同一筆就關閉；點另一筆先收起再滑出新的那筆
+    // 桌面版：再點同一筆就關閉；點另一筆直接換成那一筆，面板不收起
     const same = editingExpense.value === exp || (!!exp.id && editingExpense.value?.id === exp.id)
-    expenseModalOpen.value = false
-    if (same) return
-    switchTimer = setTimeout(() => {
-      editingExpense.value = exp
-      editingIndex.value = idx
-      expenseModalOpen.value = true
-    }, SWITCH_DELAY)
-    return
+    if (same) { expenseModalOpen.value = false; return }
   }
   editingExpense.value = exp
   editingIndex.value = idx
@@ -108,7 +98,6 @@ const deleteExpense = () => {
 
 
 onUnmounted(() => {
-  clearTimeout(switchTimer)
   store.setHeaderCollapsed(false)
 })
 </script>

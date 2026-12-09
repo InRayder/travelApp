@@ -188,10 +188,10 @@
             </div>
             <div v-if="planned && spend.total > planned" class="mt-1 text-[11px] text-rose-500">比預估多花 {{ money(spend.total - planned) }}</div>
           </RouterLink>
-          <button v-if="store.canEditExpenses && aiAvailable" type="button" class="h-10 w-10 rounded-xl bg-[#F4F0E4] flex items-center justify-center shrink-0" aria-label="拍收據記帳" data-test="today-snap-receipt" @click="openAiSnap('receipt')">
+          <button v-if="store.canEditExpenses && aiAvailable" type="button" class="h-10 w-10 rounded-xl bg-[#F4F0E4] flex items-center justify-center shrink-0" aria-label="拍收據記帳" data-test="today-snap-receipt" @click="store.guardExpense() && openAiSnap('receipt')">
             <font-awesome-icon icon="fa-solid fa-camera" />
           </button>
-          <button v-if="store.canEditExpenses" type="button" class="h-10 px-4 rounded-xl bg-[#2E2C29] text-white text-sm font-bold flex items-center gap-1.5 shrink-0" data-test="today-add-expense" @click="expenseOpen = true">
+          <button v-if="store.canEditExpenses" type="button" class="h-10 px-4 rounded-xl bg-[#2E2C29] text-white text-sm font-bold flex items-center gap-1.5 shrink-0" data-test="today-add-expense" @click="store.guardExpense() && (expenseOpen = true)">
             <font-awesome-icon icon="fa-solid fa-plus" />記一筆
           </button>
         </section>

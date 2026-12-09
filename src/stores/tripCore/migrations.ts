@@ -5,6 +5,7 @@
 import { DEFAULT_AI_MODEL } from '../../services/aiModels'
 import { DEFAULT_GUIDES } from '../../data/defaultGuides'
 import { EXAMPLE_TRIP } from '../../data/exampleTrip'
+import type { SettlementLock } from '../types'
 import type { ChecklistCategory, Currency, Day, Event, Expense, Guide, Settings, TransportPass } from '../types'
 import { createDefaultChecklists } from './defaults'
 import { sortEventsByTime } from './dates'
@@ -20,6 +21,7 @@ export interface LoadedTripData {
     settings: Settings
     travelers: string[]
     travelerNames?: Record<string, string>
+    settlement?: SettlementLock | null
     days: Day[]
     backups: Event[]
     expenses: Expense[]
@@ -140,6 +142,7 @@ export function normalizeSavedTrip(parsed: any): LoadedTripData {
         settings,
         travelers: parsed.travelers || clone(EXAMPLE_TRIP.travelers || []),
         travelerNames: parsed.travelerNames || {},
+        settlement: parsed.settlement && Array.isArray(parsed.settlement.transfers) ? parsed.settlement : null,
         days,
         backups,
         expenses,

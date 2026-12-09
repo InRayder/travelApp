@@ -24,6 +24,7 @@
         </div>
 
         <div class="flex-1 overflow-y-auto px-5 py-4 flex flex-col gap-4">
+          <p v-if="aiSnap.mode === 'receipt' && store.settlement" class="rounded-xl bg-[#FFF6DB] text-[#7A5B00] text-sm px-3 py-2" data-test="snap-locked">已經結算，記帳鎖住了，拍收據也存不進去。要記帳請先到記帳頁「取消結算」。</p>
           <!-- 拍照／選照片 -->
           <div v-if="!photo" class="flex flex-col gap-3">
             <p class="text-sm text-[#6E695F]">{{ aiSnap.mode === 'receipt' ? '拍收據，AI 讀出店名、金額、幣別與類別，確認後存進記帳。' : '拍菜單、看板或商品說明，AI 翻成中文，並告訴你要注意什麼。' }}</p>

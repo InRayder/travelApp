@@ -77,7 +77,7 @@ service cloud.firestore {
         && request.resource.data.memberIds == [me()]
         && request.resource.data.members[me()].role == 'owner';
 
-      allow update: if ownerUpdate() || editorUpdate() || joinWithInvite() || leaveTrip() || claimTraveler() || setMyPayment() || renameMyTraveler();
+      allow update: if ownerUpdate() || editorUpdate() || joinWithInvite() || leaveTrip() || claimTraveler() || setMyPayment() || renameMyTraveler() || setSettlement();
 
       allow delete: if signedIn() && resource.data.ownerId == me();
 
@@ -198,6 +198,20 @@ service cloud.firestore {
           && travelersOk(before, after, mine.get('traveler', ''), mine.get('travelerId', ''));
       }
 
+      // 結算鎖定：有記帳權限的人可以結算、取消結算、標記已轉帳（只動 settlement 這個欄位）
+      function settlementOk(x) {
+        return x is map
+          && x.keys().hasOnly(['lockedAt', 'lockedBy', 'currency', 'transfers', 'paid'])
+          && x.transfers is list && x.transfers.size() <= 50
+          && (!('paid' in x) || (x.paid is map && x.paid.size() <= 50));
+      }
+      function setSettlement() {
+        let after = request.resource.data;
+        return can(resource.data, 'canExpense')
+          && after.diff(resource.data).affectedKeys().hasOnly(['settlement'])
+          && (!('settlement' in after) || settlementOk(after.settlement));
+      }
+
       // 成員同步自己的收款帳號：只能改自己那筆的 payments
       function setMyPayment() {
         let before = resource.data;
@@ -213,7 +227,8 @@ service cloud.firestore {
 
       match /{sub}/{docId} {
         allow read: if sub in ['days', 'expenses', 'guides', 'checklists', 'passes'] && isMemberOf(tripData(tripId));
-        allow write: if (sub == 'expenses' && can(tripData(tripId), 'canExpense'))
+        // 結算鎖定期間記帳不能改
+        allow write: if (sub == 'expenses' && can(tripData(tripId), 'canExpense') && tripData(tripId).get('settlement', null) == null)
           || (sub in ['days', 'guides', 'checklists', 'passes'] && can(tripData(tripId), 'canEdit'));
       }
     }

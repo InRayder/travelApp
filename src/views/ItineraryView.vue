@@ -982,6 +982,7 @@ const openGuide = (item: Event | string) => {
 }
 
 const openExpense = (item: Event) => {
+  if (!store.guardExpense()) return
   // 預填支出視窗資料 (Pre-fill expense modal)
   const expenseData = {
     title: item.title,

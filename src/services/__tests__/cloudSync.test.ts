@@ -446,3 +446,34 @@ describe('共用行程：邀請與權限', () => {
         expect(db.get(`trips/${id}`).memberIds).toEqual(['u1', 'u2'])
     })
 })
+
+// 放在最後：這個測試會跳出提醒，提醒的計時器會在之後才觸發
+describe('結算鎖定', () => {
+    // 前面測試的提醒會在 5 秒後自動關閉，關閉時 pinia 會切回舊的 store；等它們都結束再開始
+    beforeEach(async () => {
+        await new Promise(r => setTimeout(r, 5100))
+        setActivePinia(createPinia())
+    }, 10000)
+
+    it('結算鎖定跟著雲端主文件；鎖定時本機記帳的修改會還原，不會一直上傳失敗', async () => {
+        const { store, id } = await setupUploaded()
+        const lock = { lockedAt: '2026-09-15T00:00:00Z', currency: 'JPY', transfers: [{ from: '我', to: '小美', amount: 100 }], paid: {} }
+        remoteWrite(`trips/${id}`, { ...db.get(`trips/${id}`), settlement: lock })
+        await flush(100)
+        expect(store.settlement).toEqual(lock)
+        // 別人剛結算，這台在收到之前改了記帳（直接改 state 模擬還沒送出的修改）
+        store.expenses.push({ id: 'late', title: '晚到', amount: 1, currency: 'JPY', category: 'food', date: '', payer: '我', split: ['我'] } as any)
+        store.saveData()
+        await flush(1000)
+        expect(db.get(`trips/${id}/expenses/late`)).toBeUndefined()
+        expect(store.expenses.some(e => e.id === 'late')).toBe(false)
+        // 主文件的內容同步不會蓋掉 settlement
+        store.title = '改標題'
+        store.saveData()
+        await flush(1000)
+        expect(db.get(`trips/${id}`).settlement).toEqual(lock)
+        remoteWrite(`trips/${id}`, (({ settlement, ...rest }) => rest)(db.get(`trips/${id}`)))
+        await flush(100)
+        expect(store.settlement).toBeNull()
+    }, 15000)
+})
