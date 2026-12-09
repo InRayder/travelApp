@@ -7,7 +7,7 @@
  *   多段轉乘、班次表、周遊券、住宿資訊、訂房／門票連結、優惠券、景點導覽連結、備案
  * - 攻略：想去／已排程／已去過三種狀態
  * - 記帳：日圓與台幣、均分與自訂分攤、三位旅伴（會產生結算建議）
- * - 清單：冬季行李與行前待辦，部分已勾選
+ * - 清單：冬季行李與行前待辦，部分已勾選；共用物品指定誰帶（一項還沒指定）
  * - 目的地：日本・福岡（會話、AI、幣別跟著目的地）
  *
  * 範例行程本身不能有時間衝突（TimeAdjustmentUtil.test.ts 會檢查）。
@@ -97,6 +97,17 @@ const CHECKLISTS: ChecklistCategory[] = [
             { id: 'l3', text: '暖暖包', checked: false },
             { id: 'l4', text: '護唇膏、乳液（很乾）', checked: false },
             { id: 'l5', text: '泡湯用小毛巾', checked: false },
+        ]
+    },
+    {
+        id: 'shared',
+        name: '共用物品（誰帶）',
+        items: [
+            { id: 's1', text: '萬用轉接頭（日本 A 型插頭）', checked: true, owner: '我' },
+            { id: 's2', text: '延長線', checked: false, owner: '阿凱' },
+            { id: 's3', text: '行動 Wi-Fi 分享器', checked: false, owner: '小美' },
+            { id: 's4', text: '常備藥（感冒、腸胃、OK 繃）', checked: false, owner: '小美' },
+            { id: 's5', text: '摺疊傘', checked: false },
         ]
     },
     {

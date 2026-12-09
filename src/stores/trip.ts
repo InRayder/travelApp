@@ -537,11 +537,20 @@ export const useTripStore = defineStore('trip', {
                 travelers: this.travelers, travelerNames: this.travelerNames,
                 expenses: this.expenses, paymentAccounts: this.settings.paymentAccounts
             })
-            if (!r.changed) return false
-            this.travelers = r.travelers
-            this.travelerNames = r.travelerNames || {}
-            this.expenses = r.expenses
-            if (r.paymentAccounts) this.settings.paymentAccounts = r.paymentAccounts
+            if (r.changed) {
+                this.travelers = r.travelers
+                this.travelerNames = r.travelerNames || {}
+                this.expenses = r.expenses
+                if (r.paymentAccounts) this.settings.paymentAccounts = r.paymentAccounts
+            }
+            // 清單「誰帶」記的是旅伴 ID；範例或舊資料寫名字的也換成 ID
+            let owners = false
+            this.checklists.forEach(c => c.items.forEach(i => {
+                if (!i.owner) return
+                const id = resolveTravelerId(i.owner, this.travelers, this.travelerNames)
+                if (id !== i.owner) { i.owner = id; owners = true }
+            }))
+            if (!r.changed && !owners) return false
             if (save) this.saveData()
             return true
         },
