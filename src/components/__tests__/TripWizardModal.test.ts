@@ -14,6 +14,11 @@ vi.mock('../../services/bookings', async (importOriginal) => {
     const actual = await importOriginal<typeof import('../../services/bookings')>()
     return { ...actual, parseBookings: (...a: unknown[]) => parseBookings(...a) }
 })
+const suggestChecklist = vi.fn()
+vi.mock('../../services/checklistAi', async (importOriginal) => {
+    const actual = await importOriginal<typeof import('../../services/checklistAi')>()
+    return { ...actual, suggestChecklist: (...a: unknown[]) => suggestChecklist(...a) }
+})
 vi.mock('../../services/cloudSync', () => ({ uploadLocalTrip: vi.fn(async () => 'cloud-id') }))
 
 import TripWizardModal from '../TripWizardModal.vue'
@@ -30,6 +35,8 @@ beforeEach(() => {
     planOutline.mockReset()
     planDay.mockReset()
     askFollowUps.mockReset()
+    suggestChecklist.mockReset()
+    suggestChecklist.mockResolvedValue([{ text: '天滿宮梅枝餅要現金', category: '行前準備', why: '太宰府' }])
     Object.assign(aiAccess, { available: true, hasAccess: true })
 })
 
@@ -117,6 +124,12 @@ describe('AI 開新行程精靈', () => {
         expect(store.travelers).toHaveLength(2)
         expect(store.settings.destination?.id).toBe('jp')
         expect(w.emitted('created')).toBeTruthy()
+        // 一併建立行前清單：規則清單＋AI 依景點補充
+        const texts = store.checklists.flatMap(c => c.items.map(i => i.text))
+        expect(texts.length).toBeGreaterThan(5)
+        expect(suggestChecklist).toHaveBeenCalledTimes(1)
+        expect(suggestChecklist.mock.calls[0][0].stops).toContain('天滿宮')
+        expect(texts).toContain('天滿宮梅枝餅要現金')
     })
 
     it('第二輪追問：回答會帶進排程，沒回答的題目不送', async () => {

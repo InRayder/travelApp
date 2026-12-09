@@ -191,6 +191,37 @@ export const useTripStore = defineStore('trip', {
             else category.items.push({ id: crypto.randomUUID(), text, checked })
             this.saveData()
         },
+        /** 智慧範本：一次加入多項，分類用名字找（沒有就新增），同名項目不重複 */
+        addChecklistTemplate(groups: { id?: string; name: string; items: string[] }[]): number {
+            if (!this.guardEdit()) return 0
+            const key = (t: string) => t.replace(/\s/g, '')
+            let added = 0
+            for (const g of groups) {
+                if (!g.items.length) continue
+                let category = this.checklists.find(c => (g.id && c.id === g.id) || c.name === g.name)
+                if (!category) {
+                    category = { id: g.id || crypto.randomUUID(), name: g.name, items: [] }
+                    if (g.id === 'pre-trip') this.checklists.unshift(category)
+                    else this.checklists.push(category)
+                }
+                for (const text of g.items) {
+                    if (category.items.some(i => key(i.text) === key(text))) continue
+                    category.items.push({ id: crypto.randomUUID(), text, checked: false })
+                    added++
+                }
+            }
+            if (added) this.saveData()
+            return added
+        },
+        /** 指定誰帶（null 取消） */
+        setChecklistOwner(categoryId: string, itemId: string, owner: string | null) {
+            if (!this.guardEdit()) return
+            const item = this.checklists.find(c => c.id === categoryId)?.items.find(i => i.id === itemId)
+            if (!item) return
+            if (owner) item.owner = owner
+            else delete item.owner
+            this.saveData()
+        },
         deleteChecklistItem(categoryId: string, itemId: string) {
             if (!this.guardEdit()) return
             const category = this.checklists.find(c => c.id === categoryId)
@@ -525,11 +556,20 @@ export const useTripStore = defineStore('trip', {
                 travelers: this.travelers, travelerNames: this.travelerNames,
                 expenses: this.expenses, paymentAccounts: this.settings.paymentAccounts
             })
-            if (!r.changed) return false
-            this.travelers = r.travelers
-            this.travelerNames = r.travelerNames || {}
-            this.expenses = r.expenses
-            if (r.paymentAccounts) this.settings.paymentAccounts = r.paymentAccounts
+            if (r.changed) {
+                this.travelers = r.travelers
+                this.travelerNames = r.travelerNames || {}
+                this.expenses = r.expenses
+                if (r.paymentAccounts) this.settings.paymentAccounts = r.paymentAccounts
+            }
+            // 清單「誰帶」記的是旅伴 ID；範例或舊資料寫名字的也換成 ID
+            let owners = false
+            this.checklists.forEach(c => c.items.forEach(i => {
+                if (!i.owner) return
+                const id = resolveTravelerId(i.owner, this.travelers, this.travelerNames)
+                if (id !== i.owner) { i.owner = id; owners = true }
+            }))
+            if (!r.changed && !owners) return false
             if (save) this.saveData()
             return true
         },

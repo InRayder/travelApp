@@ -8,7 +8,7 @@
     <div class="flex gap-2 mb-2">
       <input v-model="mapUrl" class="flex-1 bg-white p-2 rounded-lg outline-none text-xs text-blue-600" placeholder="Google Maps 連結 (e.g. https://maps.app.goo.gl/...)">
       <button @click="parseMapUrl" class="bg-blue-100 text-blue-600 px-3 rounded-lg text-xs font-bold hover:bg-blue-200 transition-colors" title="從連結解析經緯度">
-        <font-awesome-icon icon="fa-solid fa-magic" />
+        <font-awesome-icon icon="fa-solid fa-location-crosshairs" />
       </button>
     </div>
     <div class="flex gap-2">
