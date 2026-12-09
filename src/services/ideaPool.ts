@@ -14,6 +14,7 @@ import { getCloudUser, syncState } from './cloudSync'
 import { useTripListStore } from '../stores/tripList'
 import { useTripStore } from '../stores/trip'
 import { useAuthStore } from '../stores/auth'
+import { EXAMPLE_POOL, EXAMPLE_POOL_NAMES } from '../data/examplePool'
 
 export type Pick = 'love' | 'must'
 
@@ -37,6 +38,8 @@ export const ideaPool = reactive({
     myId: LOCAL_VOTER,
     votes: {} as Record<string, Record<string, Pick>>,
     comments: [] as PoolComment[],
+    /** 本機行程裡其他人的名字（範例行程的示範旅伴） */
+    names: {} as Record<string, string>,
 })
 
 const SHARED_KEY = 'easy_trip_pool_shared_v1:'
@@ -74,17 +77,28 @@ function stop() {
 
 function loadLocal(tripId: string) {
     try {
-        const raw = JSON.parse(localStorage.getItem(LOCAL_KEY + tripId) || '{}')
+        const stored = localStorage.getItem(LOCAL_KEY + tripId)
+        // 範例行程第一次打開：放旅伴的示範投票與留言（之後存在這台裝置上）
+        if (stored === null && useTripListStore().isPristineExample(tripId)) {
+            ideaPool.votes = JSON.parse(JSON.stringify(EXAMPLE_POOL.votes))
+            ideaPool.comments = EXAMPLE_POOL.comments.map(c => ({ ...c }))
+            ideaPool.names = { ...EXAMPLE_POOL_NAMES }
+            saveLocal()
+            return
+        }
+        const raw = JSON.parse(stored || '{}')
         ideaPool.votes = raw.votes && typeof raw.votes === 'object' ? raw.votes : {}
         ideaPool.comments = Array.isArray(raw.comments) ? raw.comments : []
+        ideaPool.names = raw.names && typeof raw.names === 'object' ? raw.names : {}
     } catch {
         ideaPool.votes = {}
         ideaPool.comments = []
+        ideaPool.names = {}
     }
 }
 
 function saveLocal() {
-    localStorage.setItem(LOCAL_KEY + ideaPool.tripId, JSON.stringify({ votes: ideaPool.votes, comments: ideaPool.comments }))
+    localStorage.setItem(LOCAL_KEY + ideaPool.tripId, JSON.stringify({ votes: ideaPool.votes, comments: ideaPool.comments, names: ideaPool.names }))
 }
 
 async function watchCloud(tripId: string) {
@@ -116,6 +130,7 @@ export function startIdeaPool() {
             ideaPool.myId = ideaPool.cloud ? uid : LOCAL_VOTER
             ideaPool.votes = {}
             ideaPool.comments = []
+            ideaPool.names = {}
             loadShared(tripId)
             if (ideaPool.cloud) watchCloud(tripId).catch(e => console.warn(e))
             else loadLocal(tripId)
@@ -174,7 +189,7 @@ export interface Tally {
 export function voterName(id: string): string {
     if (id === LOCAL_VOTER) return '我'
     const m = syncState.members.find(x => x.uid === id)
-    if (!m) return '旅伴'
+    if (!m) return ideaPool.names[id] || '旅伴'
     const store = useTripStore()
     return (m.traveler && store.travelerNames[m.traveler]) || m.name || '旅伴'
 }
