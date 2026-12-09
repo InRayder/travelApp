@@ -18,7 +18,7 @@
           </div>
         </div>
         <button type="button" class="h-11 px-4 rounded-xl bg-[#E6B422] text-[#2E2C29] text-[15px] font-bold flex items-center gap-2" data-test="open-checklist-template" @click="templateOpen = true">
-          <font-awesome-icon icon="fa-solid fa-wand-magic-sparkles" />智慧清單
+          <font-awesome-icon icon="fa-solid fa-list-check" />智慧清單
         </button>
         <button type="button" class="h-11 px-4 rounded-xl bg-[#2E2C29] text-white text-[15px] font-bold flex items-center gap-2" @click="addCategory">
           <font-awesome-icon icon="fa-solid fa-plus" />新增分類
@@ -73,7 +73,7 @@
           <p class="text-xs text-gray-400">做好萬全準備，享受無憂旅程</p>
         </div>
         <button type="button" class="h-9 px-3 rounded-full bg-[#E6B422] text-[#2E2C29] text-xs font-bold flex items-center gap-1.5" data-test="open-checklist-template" @click="templateOpen = true">
-          <font-awesome-icon icon="fa-solid fa-wand-magic-sparkles" />智慧清單
+          <font-awesome-icon icon="fa-solid fa-list-check" />智慧清單
         </button>
       </div>
     </div>
