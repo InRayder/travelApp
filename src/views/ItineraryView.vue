@@ -10,6 +10,8 @@
       :backups="store.backups"
       :cost="costSummary"
       :checkoutHotel="checkoutHotel"
+      :checkCount="checkWarnCount"
+      @check="checkOpen = true"
       @reorder="handleTabletReorder"
       @insert="openInsertModal"
       @delete-day="confirmTabletDeleteDay"
@@ -36,6 +38,8 @@
       :backups="store.backups"
       :cost="costSummary"
       :checkoutHotel="checkoutHotel"
+      :checkCount="checkWarnCount"
+      @check="checkOpen = true"
       @reorder="handleTabletReorder"
       @insert="openInsertModal"
       @delete-day="confirmTabletDeleteDay"
@@ -58,6 +62,10 @@
 
     <!-- View Toggle -->
     <div class="px-4 py-2 bg-white border-b border-gray-100 flex justify-center shrink-0 z-10 relative">
+      <button type="button" class="absolute right-3 top-1/2 -translate-y-1/2 h-8 px-2.5 rounded-full border border-gray-200 text-xs font-bold text-gray-600 flex items-center gap-1" data-test="open-trip-check" aria-label="行程體檢" @click="checkOpen = true">
+        <font-awesome-icon icon="fa-solid fa-stethoscope" />體檢
+        <span v-if="checkWarnCount" class="min-w-[16px] h-4 px-1 rounded-full bg-[#B4533A] text-white text-[10px] flex items-center justify-center">{{ checkWarnCount }}</span>
+      </button>
       <div class="bg-gray-100 p-1 rounded-lg flex gap-1">
         <button 
           @click="setViewMode('list')" 
@@ -309,6 +317,8 @@
       @move-to-backup="moveToBackup"
     />
 
+    <TripCheckModal :isOpen="checkOpen" @close="checkOpen = false" @go="goToIssue" />
+
     <InsertSelectionModal
       :isOpen="insertModalOpen"
       :backups="store.backups"
@@ -377,6 +387,8 @@ import EventCard from '../components/EventCard.vue'
 import TransportConnector from '../components/TransportConnector.vue'
 import EditEventModal from '../components/EditEventModal.vue'
 import InsertSelectionModal from '../components/InsertSelectionModal.vue'
+import TripCheckModal from '../components/TripCheckModal.vue'
+import { localChecks } from '../services/tripCheck'
 import GuideModal from '../components/GuideModal.vue'
 import ExpenseModal from '../components/ExpenseModal.vue'
 import TransportModal from '../components/TransportModal.vue'
@@ -680,6 +692,15 @@ const initSortable = () => {
       onEnd: handleDragEnd
     })
   }
+}
+
+// 行程體檢
+const checkOpen = ref(false)
+const checkWarnCount = computed(() => localChecks(store.days).filter(i => i.level === 'warn').length)
+const goToIssue = (dayIndex: number, eventId?: string) => {
+  selectDay(dayIndex)
+  const i = eventId ? (store.days[dayIndex]?.events || []).findIndex(e => e.id === eventId) : -1
+  if (i >= 0) nextTick(() => { selectedEventIndex.value = i })
 }
 
 const selectDay = (index: number) => {
