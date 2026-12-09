@@ -1,0 +1,183 @@
+import { describe, it, expect, beforeEach, vi } from 'vitest'
+import { mount, flushPromises } from '@vue/test-utils'
+import { setActivePinia, createPinia } from 'pinia'
+
+const planOutline = vi.fn()
+const planDay = vi.fn()
+const askFollowUps = vi.fn()
+vi.mock('../../services/tripPlanner', async (importOriginal) => {
+    const actual = await importOriginal<typeof import('../../services/tripPlanner')>()
+    return { ...actual, planOutline: (...a: unknown[]) => planOutline(...a), planDay: (...a: unknown[]) => planDay(...a), askFollowUps: (...a: unknown[]) => askFollowUps(...a) }
+})
+const parseBookings = vi.fn()
+vi.mock('../../services/bookings', async (importOriginal) => {
+    const actual = await importOriginal<typeof import('../../services/bookings')>()
+    return { ...actual, parseBookings: (...a: unknown[]) => parseBookings(...a) }
+})
+vi.mock('../../services/cloudSync', () => ({ uploadLocalTrip: vi.fn(async () => 'cloud-id') }))
+
+import TripWizardModal from '../TripWizardModal.vue'
+import { AiError } from '../../services/geminiClient'
+import { aiAccess } from '../../services/aiProxy'
+import { useTripStore } from '../../stores/trip'
+import { useTripListStore } from '../../stores/tripList'
+
+const ev = (title: string, time: string) => ({ id: title, title, time, location: title, category: 'fun', cost: 0, currency: 'JPY', notes: '' })
+
+beforeEach(() => {
+    localStorage.clear()
+    setActivePinia(createPinia())
+    planOutline.mockReset()
+    planDay.mockReset()
+    askFollowUps.mockReset()
+    Object.assign(aiAccess, { available: true, hasAccess: true })
+})
+
+const mountWizard = async () => {
+    const w = mount(TripWizardModal, { props: { isOpen: false }, global: { stubs: { 'font-awesome-icon': true, transition: false } } })
+    await w.setProps({ isOpen: true })
+    return w
+}
+
+describe('AI 開新行程精靈', () => {
+    it('某天逾時會自動改精簡版重排一次', async () => {
+        planOutline.mockResolvedValue({ title: 'T', summary: '', days: [{ theme: 'a', area: '博多', spots: [] }], guides: [] })
+        planDay.mockRejectedValueOnce(new AiError('timeout', 'AI 回應逾時（超過 55 秒），請稍後再試'))
+        planDay.mockResolvedValueOnce({ events: [ev('屋台', '19:00')] })
+        const w = await mountWizard()
+        await w.find('[data-test="wizard-city"]').setValue('福岡')
+        await w.find('[data-test="wizard-start"]').setValue('2027-01-04')
+        for (let k = 0; k < 4; k++) await w.find('[aria-label="少一天"]').trigger('click')
+        await w.find('[data-test="wizard-next"]').trigger('click')
+        await w.find('[data-test="wizard-next"]').trigger('click')
+        await w.find('[data-test="wizard-companion-couple"]').trigger('click')
+        await w.find('[data-test="wizard-next"]').trigger('click')
+        await w.find('[data-test="wizard-next"]').trigger('click')
+        await w.find('[data-test="wizard-start-plan"]').trigger('click')
+        await flushPromises()
+        expect(planDay).toHaveBeenCalledTimes(2)
+        expect(planDay.mock.calls[0][3].slim).toBeFalsy()
+        expect(planDay.mock.calls[1][3].slim).toBe(true)
+        expect(w.find('[data-test="wizard-day-0"]').text()).toContain('屋台')
+    })
+
+    it('問完 4 題排出草稿，採用的天才寫進新行程', async () => {
+        planOutline.mockResolvedValue({
+            title: '福岡 2 天', summary: '博多出發',
+            days: [{ theme: '博多', area: '博多', spots: [] }, { theme: '太宰府', area: '太宰府', spots: [] }],
+            guides: [{ title: '太宰府天滿宮', desc: 'x', tags: [], highlights: [], tips: '', location: '太宰府', icon: 'fa-solid fa-torii-gate' }],
+        })
+        planDay.mockImplementation(async (_a: unknown, _o: unknown, i: number) => ({ events: i === 0 ? [ev('屋台', '19:00')] : [ev('天滿宮', '10:00')] }))
+
+        const w = await mountWizard()
+        await w.find('[data-test="wizard-city"]').setValue('福岡')
+        await w.find('[data-test="wizard-start"]').setValue('2027-01-04')
+        await w.find('[aria-label="少一天"]').trigger('click')
+        await w.find('[aria-label="少一天"]').trigger('click')
+        await w.find('[aria-label="少一天"]').trigger('click')
+        expect(w.find('[data-test="wizard-days"]').text()).toBe('2 天')
+        await w.find('[data-test="wizard-next"]').trigger('click')
+        await w.find('[data-test="wizard-next"]').trigger('click') // 已訂好的：略過
+        await w.find('[data-test="wizard-companion-couple"]').trigger('click')
+        await w.find('[data-test="wizard-next"]').trigger('click')
+        await w.find('[data-test="wizard-next"]').trigger('click')
+        await w.find('[data-test="wizard-pace-relaxed"]').trigger('click')
+        await w.find('[data-test="wizard-start-plan"]').trigger('click')
+        await flushPromises()
+
+        const answers = planOutline.mock.calls[0][0]
+        expect(answers.booked).toBeUndefined()
+        expect(answers).toMatchObject({ days: 2, companion: 'couple', travelerCount: 2, pace: 'relaxed', currency: 'JPY', startDate: '2027-01-04' })
+        expect(answers.place).toContain('福岡')
+        expect(planDay).toHaveBeenCalledTimes(2)
+
+        // 只採用第 2 天
+        await w.find('[data-test="wizard-adopt-1"]').trigger('click')
+        // 第 1 天換一個：會帶上已經看過的景點
+        planDay.mockResolvedValueOnce({ events: [ev('中洲', '18:00')] })
+        await w.find('[data-test="wizard-reroll-0"]').trigger('click')
+        await flushPromises()
+        expect(planDay.mock.calls[2][3].avoid).toContain('屋台')
+        expect(w.find('[data-test="wizard-day-0"]').text()).toContain('中洲')
+
+        // 第 1 天沒採用：先提醒，確認後才建立
+        expect(w.find('[data-test="wizard-unadopted-hint"]').text()).toContain('Day 1')
+        await w.find('[data-test="wizard-create"]').trigger('click')
+        await flushPromises()
+        expect(w.emitted('created')).toBeFalsy()
+        await w.findAll('button').find(b => b.text() === '照樣建立')!.trigger('click')
+        await flushPromises()
+
+        const store = useTripStore()
+        expect(useTripListStore().activeTripId).toBe(store.id)
+        expect(store.title).toBe('福岡 2 天')
+        expect(store.startDate).toBe('2027-01-04')
+        expect(store.days.map(d => d.events.map(e => e.title))).toEqual([[], ['天滿宮']])
+        expect(store.attractionGuides['太宰府天滿宮'].status).toBe('want_to_go')
+        expect(store.travelers).toHaveLength(2)
+        expect(store.settings.destination?.id).toBe('jp')
+        expect(w.emitted('created')).toBeTruthy()
+    })
+
+    it('第二輪追問：回答會帶進排程，沒回答的題目不送', async () => {
+        askFollowUps.mockResolvedValue([
+            { q: '住宿預算？', options: ['平價', '中等', '高級'], multi: false },
+            { q: '想去哪些？', options: ['太宰府', '門司港', '柳川'], multi: true },
+            { q: '要自駕嗎？', options: ['要', '不要'], multi: false },
+        ])
+        planOutline.mockResolvedValue({ title: 'T', summary: 'S', days: [{ theme: 'a', area: '', spots: [] }], guides: [] })
+        planDay.mockResolvedValue({ events: [ev('屋台', '19:00')] })
+        const w = await mountWizard()
+        for (let i = 0; i < 4; i++) await w.find('[data-test="wizard-next"]').trigger('click')
+        await w.find('[data-test="wizard-more"]').trigger('click')
+        await flushPromises()
+        expect(askFollowUps).toHaveBeenCalledTimes(1)
+        expect(w.find('[data-test="wizard-fu-start"]').text()).toContain('略過')
+        const q0 = w.find('[data-test="wizard-fu-0"]')
+        await q0.findAll('button').find(b => b.text() === '平價')!.trigger('click')
+        await q0.findAll('button').find(b => b.text() === '中等')!.trigger('click')
+        const q1 = w.find('[data-test="wizard-fu-1"]')
+        await q1.findAll('button').find(b => b.text() === '太宰府')!.trigger('click')
+        await q1.findAll('button').find(b => b.text() === '柳川')!.trigger('click')
+        await q1.find('input').setValue('河豚')
+        expect(w.find('[data-test="wizard-fu-start"]').text()).toContain('2 個回答')
+        await w.find('[data-test="wizard-fu-start"]').trigger('click')
+        await flushPromises()
+        expect(planOutline.mock.calls[0][0].followUps).toEqual(['住宿預算？：中等', '想去哪些？：太宰府、柳川、河豚'])
+    })
+
+    it('已訂好的：貼訂單讓 AI 填，航班日期帶動出發日與天數，送進排程', async () => {
+        parseBookings.mockResolvedValue({
+            flights: [
+                { flightNo: 'IT720', from: 'TPE', to: 'FUK', date: '2027-01-04', dep: '08:00', arr: '11:15' },
+                { flightNo: 'IT721', from: 'FUK', to: 'TPE', date: '2027-01-08', dep: '16:10', arr: '17:30' },
+            ],
+            stays: [{ name: 'Hotel Hakata', checkIn: '2027-01-04', checkOut: '2027-01-08' }],
+            other: '',
+        })
+        planOutline.mockResolvedValue({ title: 'T', summary: 'S', days: [], guides: [] })
+        const w = await mountWizard()
+        await w.find('[data-test="wizard-next"]').trigger('click')
+        await w.find('[data-test="wizard-paste-text"]').setValue('訂單內容…')
+        await w.find('[data-test="wizard-paste-read"]').trigger('click')
+        await flushPromises()
+        expect(w.find('[data-test="wizard-paste-msg"]').text()).toContain('2 個航班、1 間住宿')
+        expect((w.find('[data-test="wizard-outbound-arr"]').element as HTMLInputElement).value).toBe('11:15')
+        expect((w.find('[data-test="wizard-stay-name-0"]').element as HTMLInputElement).value).toBe('Hotel Hakata')
+        for (let i = 0; i < 3; i++) await w.find('[data-test="wizard-next"]').trigger('click')
+        await w.find('[data-test="wizard-start-plan"]').trigger('click')
+        await flushPromises()
+        const a = planOutline.mock.calls[0][0]
+        expect(a).toMatchObject({ startDate: '2027-01-04', days: 5 })
+        expect(a.booked.inbound.flightNo).toBe('IT721')
+        expect(a.booked.stays[0].name).toBe('Hotel Hakata')
+    })
+
+    it('還沒開通 AI 時提示去設定，不能開始排', async () => {
+        Object.assign(aiAccess, { available: false, hasAccess: false })
+        const w = await mountWizard()
+        expect(w.find('[data-test="wizard-no-ai"]').exists()).toBe(true)
+        for (let i = 0; i < 4; i++) await w.find('[data-test="wizard-next"]').trigger('click')
+        expect(w.find('[data-test="wizard-start-plan"]').attributes('disabled')).toBeDefined()
+    })
+})
