@@ -247,6 +247,7 @@ export interface TripState {
     startDate: string;
     settings: Settings;
     travelers: string[];
+    travelerNames: Record<string, string>;
     days: Day[];
     backups: Event[];
     expenses: Expense[];

@@ -55,7 +55,7 @@
             <label class="text-xs font-bold text-gray-500 block mb-2">誰付錢？</label>
             <div class="flex gap-2">
               <button v-for="p in store.travelers" :key="p" @click="form.payer = p" class="flex-1 py-2 rounded-xl border transition-all font-bold text-sm" :class="form.payer === p ? 'bg-jp-accent-green text-white border-jp-accent-green' : 'bg-white text-gray-500 border-gray-200'">
-                {{ p }}
+                {{ store.nameOf(p) }}
               </button>
             </div>
           </div>
@@ -72,14 +72,14 @@
               <div class="text-xs text-gray-400 mb-2">選擇分攤人：</div>
               <div class="flex flex-wrap gap-2">
                 <button v-for="p in store.travelers" :key="p" @click="toggleInvolved(p)" class="px-3 py-1.5 rounded-full border text-xs font-bold transition-all" :class="(form.involved || []).includes(p) ? 'bg-green-100 text-green-700 border-green-200' : 'bg-white text-gray-300 border-gray-100'">
-                  {{ p }}
+                  {{ store.nameOf(p) }}
                 </button>
               </div>
             </div>
 
             <div v-else class="space-y-2">
               <div v-for="p in store.travelers" :key="p" class="flex items-center gap-2">
-                <span class="text-sm font-bold text-gray-600 w-12">{{ p }}</span>
+                <span class="text-sm font-bold text-gray-600 w-12">{{ store.nameOf(p) }}</span>
                 <input v-if="form.customShares" v-model.number="form.customShares[p]" @input="onShareChange(p)" type="number" class="flex-1 bg-white p-2 rounded-lg border border-gray-200 text-xs font-mono" placeholder="金額" :data-test="`share-${p}`">
               </div>
               <div class="text-xs" :class="shareDiff === 0 ? 'text-gray-400' : 'text-[#C2363B] font-bold'" data-test="share-total">
@@ -164,8 +164,8 @@
                   :class="form.payer === p ? 'border-jp-accent-green bg-green-50 font-bold' : 'border-[#EEE8D8]'"
                   @click="form.payer = p"
                 >
-                  <span class="w-7 h-7 rounded-full text-xs font-black flex items-center justify-center" :class="form.payer === p ? 'bg-jp-accent-green text-white' : 'bg-[#F6F3EA] text-[#6E695F]'">{{ p.slice(0, 1) }}</span>
-                  <span class="flex-1 truncate">{{ p }}</span>
+                  <span class="w-7 h-7 rounded-full text-xs font-black flex items-center justify-center" :class="form.payer === p ? 'bg-jp-accent-green text-white' : 'bg-[#F6F3EA] text-[#6E695F]'">{{ store.nameOf(p).slice(0, 1) }}</span>
+                  <span class="flex-1 truncate">{{ store.nameOf(p) }}</span>
                   <font-awesome-icon v-if="form.payer === p" icon="fa-solid fa-check" class="text-jp-accent-green" />
                 </button>
               </div>
@@ -187,13 +187,13 @@
                   @click="toggleInvolved(p)"
                 >
                   <font-awesome-icon :icon="(form.involved || []).includes(p) ? 'fa-solid fa-square-check' : 'fa-regular fa-square'" :class="(form.involved || []).includes(p) ? 'text-jp-accent-green' : ''" />
-                  <span class="flex-1 truncate font-bold">{{ p }}</span>
+                  <span class="flex-1 truncate font-bold">{{ store.nameOf(p) }}</span>
                   <span v-if="(form.involved || []).includes(p)" class="text-sm tabular-nums text-[#55504A]">{{ perPerson }}</span>
                 </button>
               </div>
               <div v-else class="flex flex-col gap-2">
                 <label v-for="p in store.travelers" :key="p" class="h-11 px-3 rounded-xl border border-[#EEE8D8] flex items-center gap-2.5">
-                  <span class="flex-1 truncate font-bold">{{ p }}</span>
+                  <span class="flex-1 truncate font-bold">{{ store.nameOf(p) }}</span>
                   <input v-if="form.customShares" v-model.number="form.customShares[p]" type="number" class="w-28 h-8 px-2 rounded-lg bg-[#F6F3EA] text-right tabular-nums outline-none focus:ring-2 focus:ring-jp-accent-green" placeholder="金額" :data-test="`share-${p}`" @input="onShareChange(p)">
                 </label>
                 <div class="text-xs" :class="shareDiff === 0 ? 'text-[#8C877D]' : 'text-[#C2363B] font-bold'" data-test="share-total">

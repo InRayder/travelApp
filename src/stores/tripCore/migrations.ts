@@ -19,6 +19,7 @@ export interface LoadedTripData {
     startDate: string
     settings: Settings
     travelers: string[]
+    travelerNames?: Record<string, string>
     days: Day[]
     backups: Event[]
     expenses: Expense[]
@@ -138,6 +139,7 @@ export function normalizeSavedTrip(parsed: any): LoadedTripData {
         startDate: parsed.startDate || EXAMPLE_TRIP.startDate || '',
         settings,
         travelers: parsed.travelers || clone(EXAMPLE_TRIP.travelers || []),
+        travelerNames: parsed.travelerNames || {},
         days,
         backups,
         expenses,

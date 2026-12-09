@@ -196,7 +196,7 @@
               <p class="text-base text-gray-500 mb-5">{{ dateRangeLabel }}（共 {{ store.days.length }} 天）</p>
               <div class="flex flex-wrap justify-center gap-2 text-sm text-gray-600">
                 <span v-for="(traveler, i) in store.travelers" :key="i" class="px-3 py-1.5 bg-gray-50 border border-gray-200 rounded-full">
-                  <font-awesome-icon icon="fa-solid fa-user" class="mr-1.5 text-gray-400" />{{ traveler }}
+                  <font-awesome-icon icon="fa-solid fa-user" class="mr-1.5 text-gray-400" />{{ store.nameOf(traveler) }}
                 </span>
               </div>
             </div>
@@ -216,7 +216,7 @@
                 </div>
                 <div class="flex flex-wrap justify-end gap-2 text-sm text-jp-dark pb-1">
                   <span v-for="(traveler, i) in store.travelers" :key="i" class="px-3 py-1.5 bg-white border border-gray-200 rounded-full shadow-sm">
-                    <font-awesome-icon icon="fa-solid fa-user" class="mr-1.5 booklet-accent-text" />{{ traveler }}
+                    <font-awesome-icon icon="fa-solid fa-user" class="mr-1.5 booklet-accent-text" />{{ store.nameOf(traveler) }}
                   </span>
                 </div>
               </div>
@@ -235,7 +235,7 @@
               </div>
               <div class="flex flex-wrap justify-center gap-2 text-sm text-gray-700 mt-6">
                 <span v-for="(traveler, i) in store.travelers" :key="i" class="px-3 py-1.5 bg-white border-2 border-jp-dark/10 rounded-full shadow-sm">
-                  <font-awesome-icon icon="fa-solid fa-suitcase-rolling" class="mr-1.5 booklet-accent-text" />{{ traveler }}
+                  <font-awesome-icon icon="fa-solid fa-suitcase-rolling" class="mr-1.5 booklet-accent-text" />{{ store.nameOf(traveler) }}
                 </span>
               </div>
             </div>
@@ -357,7 +357,7 @@
             <h3 class="text-sm font-bold text-gray-400 uppercase tracking-wider mb-2">結算建議</h3>
             <div v-if="settlement.transfers.length" class="space-y-2">
               <div v-for="(t, i) in settlement.transfers" :key="i" class="flex items-center justify-between text-sm bg-gray-50 rounded-lg p-3">
-                <span><span class="font-bold">{{ t.from }}</span> → <span class="font-bold">{{ t.to }}</span></span>
+                <span><span class="font-bold">{{ store.nameOf(t.from) }}</span> → <span class="font-bold">{{ store.nameOf(t.to) }}</span></span>
                 <span class="font-mono font-bold">{{ store.currentCurrency.symbol }}{{ Math.round(t.amount).toLocaleString() }}</span>
               </div>
             </div>

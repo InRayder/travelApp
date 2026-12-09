@@ -421,8 +421,9 @@ const getSystemInstruction = () => {
     startDate: store.startDate,
     days: store.days,
     backups: store.backups,
-    expenses: store.expenses,
-    travelers: store.travelers
+    // 記帳裡記的是旅伴 ID，給 AI 看的換成名字
+    expenses: store.expenses.map(e => ({ ...e, payer: store.nameOf(e.payer), split: (e.split || []).map(store.nameOf), involved: e.involved?.map(store.nameOf) })),
+    travelers: store.travelerList.map(t => t.name)
   }
   
   let instruction = `

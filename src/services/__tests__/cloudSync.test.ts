@@ -183,6 +183,19 @@ describe('cloudSync', () => {
         expect(syncState.status).not.toBe('error')
     })
 
+    it('記一筆再刪掉：雲端也刪掉，不會跑回來', async () => {
+        const { store, id } = await setupUploaded()
+        store.addExpenseRecord({ id: 's1', title: 'A 轉帳給 B', amount: 500, currency: 'JPY', category: 'settlement', kind: 'settlement', date: '2026-09-10', payer: '我', split: ['我'], splitMethod: 'custom', customShares: { 我: 500 } } as any)
+        await flush(1000)
+        expect(db.get(`trips/${id}/expenses/s1`)).toBeTruthy()
+        store.removeExpenseById('s1', -1)
+        await flush(1000)
+        expect(db.get(`trips/${id}/expenses/s1`)).toBeUndefined()
+        expect(store.expenses.some(e => e.id === 's1')).toBe(false)
+        await flush(2000)
+        expect(store.expenses.some(e => e.id === 's1')).toBe(false)
+    })
+
     it('本機還沒送出的修改不會被雲端蓋掉', async () => {
         const { store, id } = await setupUploaded()
         store.title = '本機標題'

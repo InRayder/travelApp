@@ -2,8 +2,9 @@
  * 共用行程：邀請連結、加入、成員權限、退出。
  *
  * 資料：
- * - trips/{tripId}.members[uid] = { role, canEdit, canExpense, name, photoURL, joinedAt, inviteCode?, traveler? }
- *   traveler：這個帳號在行程裡是哪一位旅伴（travelers 裡的名字），記帳時用來預設「誰付錢」。
+ * - trips/{tripId}.members[uid] = { role, canEdit, canExpense, name, photoURL, joinedAt, inviteCode?, travelerId?, payments? }
+ *   travelerId：這個帳號在行程裡是哪一位旅伴（travelers 裡的 ID），記帳時用來預設「誰付錢」。
+ *   舊資料用 traveler（名字），讀取時會對應回 ID。
  * - invites/{code} = { tripId, tripTitle, canEdit, canExpense, createdBy, createdByName, createdAt, expiresAt, revoked }
  * 加入後（讀得到最新旅伴名單）再請對方選「我是哪一位旅伴」，見 askTraveler／TravelerPickModal。
  *
@@ -18,6 +19,7 @@ import { getCloudUser, syncActiveTrip, watchCloudTrips } from './cloudSync'
 import { useTripListStore } from '../stores/tripList'
 import { useTripStore } from '../stores/trip'
 import { INVITE_PARAM } from './inviteLink'
+import { isLegacyTravelers, newTravelerId } from '../utils/travelers'
 
 export interface InviteInfo {
     code: string
@@ -190,17 +192,38 @@ export async function joinTrip(code: string, traveler?: TravelerChoice | null): 
 
 /**
  * 設定某個帳號是哪一位旅伴。成員只能改自己的；擁有者可以改每個人的。
- * name 為空字串表示取消連結；addNew 會把名字加到旅伴名單最後。
+ * travelerId 為空字串表示取消連結；newName 有值時新增一位旅伴並連結。
+ * 舊資料（旅伴記名字）的行程照舊格式寫，等擁有者打開時一起轉成 ID。
  */
-export async function setMemberTraveler(tripId: string, uid: string, name: string, addNew = false) {
+export async function setMemberTraveler(tripId: string, uid: string, choice: { travelerId?: string; newName?: string }) {
     requireUser()
     const { db } = await getFirebase()
     const { doc, updateDoc, arrayUnion, deleteField } = await import('firebase/firestore')
-    const clean = name.trim()
-    const update: Record<string, unknown> = {
-        [`members.${uid}.traveler`]: clean ? clean : deleteField()
+    const store = useTripStore()
+    const legacy = isLegacyTravelers(store.travelerNames)
+    const newName = (choice.newName || '').trim()
+    const update: Record<string, unknown> = {}
+    if (newName) {
+        if (legacy) {
+            update[`members.${uid}.traveler`] = newName
+            update.travelers = arrayUnion(newName)
+        } else {
+            const id = newTravelerId(store.travelers)
+            update.travelers = arrayUnion(id)
+            update[`travelerNames.${id}`] = newName
+            update[`members.${uid}.travelerId`] = id
+            update[`members.${uid}.traveler`] = deleteField()
+        }
+    } else if (choice.travelerId) {
+        if (legacy) update[`members.${uid}.traveler`] = choice.travelerId
+        else {
+            update[`members.${uid}.travelerId`] = choice.travelerId
+            update[`members.${uid}.traveler`] = deleteField()
+        }
+    } else {
+        update[`members.${uid}.travelerId`] = deleteField()
+        update[`members.${uid}.traveler`] = deleteField()
     }
-    if (clean && addNew) update.travelers = arrayUnion(clean)
     await updateDoc(doc(db, 'trips', tripId), update)
 }
 
@@ -251,16 +274,15 @@ export async function leaveAllSharedTrips(): Promise<number> {
 }
 
 /**
- * 共用行程的成員改自己旅伴的名字：旅伴名單裡把舊名字換成新名字，並更新自己的連結。
- * 規則只允許改自己連結的那一位，名單長度不變。
+ * 共用行程的成員改自己旅伴的名字：只改 travelerNames 裡自己那一位（記帳都記 ID，不用動）。
+ * 規則只允許改自己綁定的那一位。
  */
-export async function renameMyTraveler(tripId: string, oldName: string, newName: string, travelers: string[]) {
+export async function renameMyTraveler(tripId: string, travelerId: string, newName: string) {
     const user = requireUser()
     const { db } = await getFirebase()
     const { doc, updateDoc } = await import('firebase/firestore')
-    const clean = newName.trim()
     await updateDoc(doc(db, 'trips', tripId), {
-        travelers: travelers.map(n => (n === oldName ? clean : n)),
-        [`members.${user.uid}.traveler`]: clean
+        [`travelerNames.${travelerId}`]: newName.trim(),
+        [`members.${user.uid}.travelerId`]: travelerId
     })
 }

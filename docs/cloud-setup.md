@@ -60,6 +60,7 @@ Easy Trip 用 Firebase（Authentication＋Firestore）做 Google 登入與跨裝
 - 權限寫在 `firestore.rules`，不是只有畫面上擋：沒權限的修改不會送出，畫面會改回雲端版本並提示。
 - 連結外流時按「作廢」，已經加入的人不受影響。刪除行程時，它的邀請連結會一起刪掉。
 - **個人收款帳號**：登入的人在「設定 → 帳號與同步」填自己的收款帳號，存在 `users/<uid>`（只有本人能讀寫，最多 5 組），並自動同步到自己加入的雲端行程的 `members.<uid>.payments`，旅伴結算時看得到；沒綁定帳號的旅伴，才在記帳頁的「收款帳號」代填。這需要新版的 `firestore.rules`。
+- **旅伴 ID**：`travelers` 是旅伴 ID 清單、`travelerNames` 是 ID → 名字，成員用 `members.<uid>.travelerId` 綁定。舊行程（`travelers` 直接是名字）由擁有者打開時自動轉換；轉換前成員不能改名。
 - **旅伴名稱**：共用行程裡，還沒綁定帳號的旅伴只有擁有者能改名、新增、刪除；綁定後只有本人能改自己的名字（`renameMyTraveler` 規則：名單長度不變，只能把自己的舊名字換成不重複的新名字）。可編輯的成員不能再直接改旅伴名單。
 - **更新規則**：這一版的 `firestore.rules` 有改，請重新貼到 Firestore → 規則並按「發布」（或 `firebase deploy --only firestore:rules`），否則邀請與加入會被拒絕。
 - 規則測試：`npm run test:rules`（需要 Java，第一次會下載 Firestore 模擬器）。

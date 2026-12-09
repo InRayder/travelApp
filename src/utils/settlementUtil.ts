@@ -105,10 +105,10 @@ export function spendingOnly<T extends Pick<Expense, 'kind' | 'category'>>(expen
  * 把一筆「A 轉帳給 B」記成記帳：A 付款、全部算在 B 身上，
  * 這樣 calculateSettlement 不用改就會把兩人的差額抵銷。
  */
-export function buildSettlementExpense(t: SettlementTransfer, currency: string, date: string): Expense {
+export function buildSettlementExpense(t: SettlementTransfer, currency: string, date: string, nameOf: (id: string) => string = (x) => x): Expense {
     return {
         id: crypto.randomUUID(),
-        title: `${t.from} 轉帳給 ${t.to}`,
+        title: `${nameOf(t.from)} 轉帳給 ${nameOf(t.to)}`,
         amount: t.amount,
         currency,
         category: 'settlement',
@@ -122,8 +122,8 @@ export function buildSettlementExpense(t: SettlementTransfer, currency: string, 
 }
 
 /** 轉帳時要給對方看的文字：帳號、金額 */
-export function transferText(t: SettlementTransfer, amountText: string, acc?: PaymentAccount): string {
-    const lines = [`${t.from} → ${t.to}：${amountText}`]
+export function transferText(t: SettlementTransfer, amountText: string, acc?: PaymentAccount, nameOf: (id: string) => string = (x) => x): string {
+    const lines = [`${nameOf(t.from)} → ${nameOf(t.to)}：${amountText}`]
     if (acc?.bank) lines.push(`銀行：${acc.bank}`)
     if (acc?.account) lines.push(`帳號：${acc.account}`)
     if (acc?.note) lines.push(acc.note)
