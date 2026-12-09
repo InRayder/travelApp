@@ -117,7 +117,7 @@ Easy Trip 用 Firebase（Authentication＋Firestore）做 Google 登入與跨裝
 | `AI_ALLOW_SEARCH` | `0` 關閉 Google 即時搜尋（搜尋超過免費額度會另外計費），預設開啟 | 否 |
 | `AI_DISABLED` | `1` 立即暫停 App 提供的 AI（緊急停止用） | 否 |
 
-設定完重新部署（環境變數改了不會套用到已經部署好的版本）。`package.json` 的 `engines.node` 已指定 22.x，Vercel 會自動用 Node 22。
+設定完重新部署（環境變數改了不會套用到已經部署好的版本）。`package.json` 的 `engines.node` 已指定 24.x，Vercel 會自動用 Node 24（新版 Firebase 套件要求 Node 24.12 以上）。
 
 **4. 發邀請碼**
 - 用 `AI_ADMIN_EMAILS` 裡的帳號登入 → 設定 → AI 助手 → 「邀請碼管理」→ 產生邀請碼 → 按「分享邀請」。手機會打開系統分享（LINE、訊息…），電腦會複製一段邀請文字。
