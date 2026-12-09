@@ -172,12 +172,14 @@ import AddToItineraryModal from '../components/AddToItineraryModal.vue'
 import type { Guide } from '../stores/trip.ts'
 import GuidesSplit from '../components/tablet/GuidesSplit.vue'
 import { useLayoutMode } from '../composables/useLayoutMode'
+import { useGuideImageAutofill } from '../composables/useGuideImageAutofill'
 import GuideVotes from '../components/pool/GuideVotes.vue'
 import PoolPlanModal from '../components/pool/PoolPlanModal.vue'
 import { poolIdOf, poolVisible, rankPool } from '../services/ideaPool'
 import { useAiAvailable } from '../composables/useAiAvailable'
 
 const { isPhone } = useLayoutMode()
+useGuideImageAutofill()
 const splitRef = ref<InstanceType<typeof GuidesSplit> | null>(null)
 
 const store = useTripStore()

@@ -643,6 +643,20 @@ export const useTripStore = defineStore('trip', {
                 this.saveData()
             }
         },
+        /** 自動找到的封面圖：一次寫入多篇（只補還沒有圖的） */
+        setGuideImages(images: Record<string, { url: string; credit: string; page: string }>) {
+            if (!this.canEditTrip) return
+            let changed = false
+            for (const [key, img] of Object.entries(images)) {
+                const g = this.attractionGuides[key]
+                if (!g || g.thumbnail_url) continue
+                g.thumbnail_url = img.url
+                g.thumbnail_credit = img.credit
+                g.thumbnail_page = img.page
+                changed = true
+            }
+            if (changed) this.saveData()
+        },
         updateGuide(newTitle: string, data: Guide, oldTitle?: string) {
             if (!this.guardEdit()) return
             if (newTitle && data) {
