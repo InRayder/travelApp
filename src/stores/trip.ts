@@ -13,6 +13,7 @@ import { normalizeSavedTrip, parseImportJson, sanitizeImportedTrip } from './tri
 import { loadDeviceAiSettings, resolveAiSettings, saveDeviceAiSettings, stripAiSettings } from './tripCore/deviceAi'
 import { saveHooks } from './tripCore/saveHooks'
 import { useNotificationStore } from './notification'
+import { budgetStatus, crossedBudget } from '../utils/budget'
 import { migrateTravelers, newTravelerId, resolveTravelerId, travelerList, type TravelerRef } from '../utils/travelers'
 import { findPreset, resolveDestination, type ResolvedDestination } from '../data/destinations'
 import type { TripSnapshot } from './tripCore/cloudDocs'
@@ -807,8 +808,17 @@ export const useTripStore = defineStore('trip', {
             if (!this.guardExpense()) return
             const newExpense = { ...expense }
             if (!newExpense.id) newExpense.id = crypto.randomUUID()
+            const base = this.currencies[this.settings.currency] ? this.settings.currency : 'JPY'
+            const before = budgetStatus(this.settings.budget, this.expenses, base, this.currencies)
             this.expenses.push(newExpense)
             this.saveData()
+            // 行前預算：這筆讓類別或總預算超支時提示
+            const crossed = crossedBudget(before, budgetStatus(this.settings.budget, this.expenses, base, this.currencies), newExpense.category)
+            if (crossed) {
+                const name = crossed.id === 'total' ? '總預算' : `${this.categories.find(c => c.id === crossed.id)?.name || crossed.id}預算`
+                const sym = this.currencies[base]?.symbol || ''
+                useNotificationStore().add(`${name}超支了 ${sym}${Math.round(crossed.over).toLocaleString()}`, 'warning', 7000)
+            }
         },
         /**
          * 用 id 找記帳來改：共用行程裡別人新增或刪除記帳時陣列順序會變，
