@@ -8,25 +8,36 @@
 
       <!-- 沒有分享內容：自己貼上或選圖片（iPhone 用這個） -->
       <section v-if="!content" class="mt-4 rounded-2xl bg-white border border-[#EEE8D8] p-4" data-test="share-paste">
-        <p class="text-sm text-[#6E695F]">Android 或電腦安裝成 App 後，在其他 App 按「分享」選 Easy Trip 就會到這裡。iPhone 可以複製連結後貼在下面。</p>
+        <p class="text-sm text-[#6E695F]">複製了 IG、YouTube、網頁連結或截圖，按「貼上」就好；也可以從相簿選圖片。Android 或電腦安裝成 App 後，在其他 App 按「分享」選 Easy Trip 也會到這裡。</p>
+        <div class="mt-3 grid grid-cols-2 gap-2">
+          <button
+            type="button"
+            class="h-14 rounded-2xl bg-[#E6B422] text-[#2E2C29] font-black flex items-center justify-center gap-2 disabled:opacity-50"
+            :disabled="pasting"
+            data-test="share-paste-clipboard"
+            @click="pasteFromClipboard"
+          >
+            <font-awesome-icon :icon="pasting ? 'fa-solid fa-spinner' : 'fa-solid fa-paste'" :class="{ 'animate-spin': pasting }" />貼上
+          </button>
+          <label class="h-14 rounded-2xl bg-[#2E2C29] text-white font-black flex items-center justify-center gap-2 cursor-pointer" data-test="share-pick-image">
+            <font-awesome-icon icon="fa-solid fa-image" />選擇圖片
+            <input type="file" accept="image/*" class="hidden" data-test="share-paste-file" @change="onPickImageGo" />
+          </label>
+        </div>
+        <p v-if="clipboardNote" class="mt-2 text-xs text-[#A05A2C]" data-test="share-clipboard-note">{{ clipboardNote }}</p>
         <textarea
           v-model="pasteText"
-          rows="4"
-          placeholder="貼上連結或文字，例如 IG 貼文、YouTube 影片、商品頁"
+          rows="3"
+          placeholder="或在這裡貼上／輸入連結、文字"
           class="mt-3 w-full p-3 rounded-xl bg-[#FBF8EF] border border-[#EEE8D8] text-[15px] outline-none focus:border-[#E6B422]"
           data-test="share-paste-text"
+          @paste="onPasteEvent"
         ></textarea>
-        <div class="mt-2 flex items-center gap-2">
-          <label class="h-11 px-4 rounded-xl bg-[#F3ECD9] text-sm font-bold flex items-center gap-2 cursor-pointer">
-            <font-awesome-icon icon="fa-solid fa-image" />{{ pasteImage ? '換一張圖片' : '選圖片' }}
-            <input type="file" accept="image/*" class="hidden" data-test="share-paste-file" @change="onPickImage" />
-          </label>
-          <img v-if="pasteImage" :src="pasteImage" alt="" class="w-11 h-11 rounded-lg object-cover border border-[#EEE8D8]" />
-          <div class="flex-1"></div>
+        <div class="mt-2 flex justify-end">
           <button
             type="button"
             class="h-11 px-5 rounded-xl bg-[#2E2C29] text-white text-sm font-bold disabled:opacity-40"
-            :disabled="!pasteText.trim() && !pasteImage"
+            :disabled="!pasteText.trim()"
             data-test="share-paste-go"
             @click="usePaste"
           >下一步</button>
@@ -53,7 +64,7 @@
         <!-- IG 只給網址：請使用者補貼文文字或截圖 -->
         <section v-if="needMore" class="mt-3 rounded-2xl bg-[#FFF6DB] border border-[#F0DA9A] p-4" data-test="share-need-more">
           <p class="text-sm text-[#7A5B00] leading-relaxed">
-            <font-awesome-icon icon="fa-brands fa-instagram" class="mr-1" />IG 分享只給了連結，貼文內容要登入 IG 才看得到，所以抓不到店名。把貼文文字複製貼上，或選一張貼文截圖，就能讀出店名和地點。
+            IG 分享只給了連結，貼文內容要登入 IG 才看得到，所以抓不到店名。把貼文文字複製貼上，或選一張貼文截圖，就能讀出店名和地點。
           </p>
           <textarea
             v-model="moreText"
@@ -67,6 +78,9 @@
               <font-awesome-icon icon="fa-solid fa-image" />{{ moreImage ? '換一張截圖' : '選截圖' }}
               <input type="file" accept="image/*" class="hidden" data-test="share-more-file" @change="onPickMoreImage" />
             </label>
+            <button type="button" class="h-10 px-3 rounded-xl bg-white border border-[#F0DA9A] text-sm font-bold flex items-center gap-2" data-test="share-more-paste" @click="pasteMore">
+              <font-awesome-icon icon="fa-solid fa-paste" />貼上
+            </button>
             <img v-if="moreImage" :src="moreImage" alt="" class="w-10 h-10 rounded-lg object-cover" />
             <div class="flex-1"></div>
             <button type="button" class="h-10 px-4 rounded-xl bg-[#2E2C29] text-white text-sm font-bold disabled:opacity-40" :disabled="!moreText.trim() && !moreImage" data-test="share-more-go" @click="addMore">重新判斷</button>
@@ -194,7 +208,6 @@ const placeLocation = ref('')
 const shopItems = ref<Array<{ text: string; pick: boolean }>>([])
 const guideToAdd = ref<(Guide & { title: string }) | null>(null)
 const pasteText = ref('')
-const pasteImage = ref('')
 const loginWall = ref(false)
 const moreText = ref('')
 const moreImage = ref('')
@@ -206,8 +219,8 @@ const host = computed(() => { try { return new URL(link.value).hostname.replace(
 const bodyText = computed(() => (content.value?.text || '').replace(/https?:\/\/\S+/g, '').trim())
 const firstLine = computed(() => bodyText.value.split('\n')[0]?.slice(0, 40) || '')
 const sourceIcon = computed(() => {
-  if (/instagram/i.test(link.value)) return 'fa-brands fa-instagram'
-  if (/youtu/i.test(link.value)) return 'fa-brands fa-youtube'
+  if (/instagram/i.test(link.value)) return 'fa-solid fa-camera-retro'
+  if (/youtu/i.test(link.value)) return 'fa-solid fa-circle-play'
   return link.value ? 'fa-solid fa-link' : 'fa-solid fa-align-left'
 })
 // 收據、翻譯要有圖片和 AI 才能選
@@ -278,7 +291,6 @@ function restart() {
   guess.value = null
   loginWall.value = false
   pasteText.value = ''
-  pasteImage.value = ''
 }
 
 async function setContent(c: SharedContent) {
@@ -293,15 +305,70 @@ const readFile = (file: File) => new Promise<string>((resolve, reject) => {
   r.onerror = () => reject(r.error)
   r.readAsDataURL(file)
 })
-async function onPickImage(e: globalThis.Event) {
+/** 選了圖片就直接開始判斷 */
+async function onPickImageGo(e: globalThis.Event) {
   const input = e.target as HTMLInputElement
   const file = input.files?.[0]
   input.value = ''
-  if (file) pasteImage.value = await readFile(file)
+  if (file) await setContent({ title: '', text: pasteText.value.trim(), url: '', image: await readFile(file) })
 }
 function usePaste() {
   const text = pasteText.value.trim()
-  void setContent({ title: '', text, url: '', image: pasteImage.value })
+  void setContent({ title: '', text, url: '', image: '' })
+}
+
+/** 讀剪貼簿：先試圖片＋文字（clipboard.read），不支援再讀文字；都不行就請使用者長按貼上 */
+async function readClipboard(): Promise<{ text: string; image: string } | null> {
+  const cb = typeof navigator !== 'undefined' ? navigator.clipboard : undefined
+  if (!cb) return null
+  try {
+    if (cb.read) {
+      const items = await cb.read()
+      let text = ''
+      let image = ''
+      for (const item of items) {
+        const imgType = item.types.find(t => t.startsWith('image/'))
+        if (imgType && !image) image = await readFile(new File([await item.getType(imgType)], 'clip', { type: imgType }))
+        if (item.types.includes('text/plain') && !text) text = await (await item.getType('text/plain')).text()
+      }
+      return { text: text.trim(), image }
+    }
+  } catch {
+    // 有些瀏覽器只允許 readText
+  }
+  try {
+    return cb.readText ? { text: (await cb.readText()).trim(), image: '' } : null
+  } catch {
+    return null
+  }
+}
+
+const pasting = ref(false)
+const clipboardNote = ref('')
+async function pasteFromClipboard() {
+  clipboardNote.value = ''
+  pasting.value = true
+  try {
+    const clip = await readClipboard()
+    if (!clip) { clipboardNote.value = '這個瀏覽器不讓 App 直接讀剪貼簿，請在下面的框框長按，選「貼上」。'; return }
+    if (!clip.text && !clip.image) { clipboardNote.value = '剪貼簿是空的。先在 IG、YouTube 按「複製連結」或截圖複製，再回來按貼上。'; return }
+    await setContent({ title: '', text: clip.text, url: '', image: clip.image })
+  } finally {
+    pasting.value = false
+  }
+}
+/** 在框框裡貼上圖片（例如電腦 Ctrl+V 截圖）也直接收 */
+async function onPasteEvent(e: ClipboardEvent) {
+  const file = Array.from(e.clipboardData?.files || []).find(f => f.type.startsWith('image/'))
+  if (!file) return
+  e.preventDefault()
+  await setContent({ title: '', text: pasteText.value.trim(), url: '', image: await readFile(file) })
+}
+async function pasteMore() {
+  const clip = await readClipboard()
+  if (!clip) return
+  if (clip.text) moreText.value = [moreText.value, clip.text].filter(Boolean).join('\n')
+  if (clip.image) moreImage.value = clip.image
 }
 
 function uniqueGuideTitle(title: string) {

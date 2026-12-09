@@ -83,6 +83,21 @@ describe('分享進來頁', () => {
         expect((w.find('[data-test="share-place-title"]').element as HTMLInputElement).value).toBe('一蘭 中洲店')
     })
 
+    it('按「貼上」讀剪貼簿直接判斷；讀不到時提示長按貼上', async () => {
+        const readText = vi.fn().mockResolvedValue('福岡必買：博多通りもん、明太子仙貝 https://item.rakuten.co.jp/x')
+        Object.defineProperty(navigator, 'clipboard', { value: { readText }, configurable: true })
+        const w = mount(ShareView, { global: { stubs } })
+        await w.find('[data-test="share-paste-clipboard"]').trigger('click')
+        await flushPromises()
+        expect(w.find('[data-test="share-kind-shopping"]').attributes('aria-checked')).toBe('true')
+        w.unmount()
+        Object.defineProperty(navigator, 'clipboard', { value: undefined, configurable: true })
+        const w2 = mount(ShareView, { global: { stubs } })
+        await w2.find('[data-test="share-paste-clipboard"]').trigger('click')
+        await flushPromises()
+        expect(w2.find('[data-test="share-clipboard-note"]').text()).toContain('長按')
+    })
+
     it('購物清單同樣的字不重複加', () => {
         const store = useTripStore()
         expect(store.addShoppingItems([{ text: 'A' }, { text: 'A ' }, { text: 'B' }])).toBe(2)
