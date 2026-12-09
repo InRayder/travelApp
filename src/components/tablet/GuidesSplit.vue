@@ -13,7 +13,7 @@
           </button>
         </div>
         <button v-if="wantCount" type="button" class="mt-3 w-full h-11 rounded-xl bg-[#2E2C29] text-white text-sm font-bold flex items-center justify-center gap-2" data-test="open-pool-plan" @click="emit('plan-pool')">
-          <font-awesome-icon icon="fa-solid fa-wand-magic-sparkles" class="text-[#F3D06B]" />依票數排進行程（想去 {{ wantCount }}）
+          <font-awesome-icon icon="fa-solid fa-wand-magic-sparkles" class="text-[#F3D06B]" />{{ poolVisible ? '依票數排進行程' : '把想去的排進行程' }}（想去 {{ wantCount }}）
         </button>
         <label class="flex items-center gap-2 h-11 mt-3.5 px-3.5 rounded-xl border border-[#E5DFCE] bg-white text-[#6E695F]">
           <font-awesome-icon icon="fa-solid fa-magnifying-glass" class="text-sm" />
@@ -46,7 +46,7 @@
             <span class="text-[13px] text-[#6E695F] truncate">{{ g.guide.location?.name || '未設定地點' }}<template v-if="g.guide.tags?.length">・{{ g.guide.tags.slice(0, 2).join('、') }}</template></span>
             <span class="flex items-center gap-2 text-xs">
               <span class="font-bold px-2 py-0.5 rounded-full" :class="STATUS[g.guide.status]?.chip">{{ STATUS[g.guide.status]?.label }}</span>
-              <template v-for="t in [tallyOf(poolIdOf(g.key, g.guide))]" :key="'t'">
+              <template v-for="t in (poolVisible ? [tallyOf(poolIdOf(g.key, g.guide))] : [])" :key="'t'">
                 <span v-if="t.must" class="text-[#7A5B00]"><font-awesome-icon icon="fa-solid fa-star" class="text-[#E6B422]" /> {{ t.must }}</span>
                 <span v-if="t.love" class="text-[#C0394B]"><font-awesome-icon :icon="t.mine === 'love' ? 'fa-solid fa-heart' : 'fa-regular fa-heart'" /> {{ t.love }}</span>
                 <span v-if="t.comments" class="text-[#8A8478]"><font-awesome-icon icon="fa-regular fa-comment" /> {{ t.comments }}</span>
@@ -104,7 +104,7 @@
             </div>
           </div>
 
-          <GuideVotes :pool-id="poolIdOf(current.key, current.guide)" />
+          <GuideVotes v-if="poolVisible" :pool-id="poolIdOf(current.key, current.guide)" />
 
           <p v-if="current.guide.desc" class="text-[17px] leading-relaxed whitespace-pre-line">{{ current.guide.desc }}</p>
 
@@ -137,7 +137,7 @@
             <span v-for="t in current.guide.tags" :key="t" class="text-[13px] px-2.5 py-1 rounded-full bg-[#F1EDE2] text-[#55504A]">#{{ t }}</span>
           </div>
 
-          <GuideComments :pool-id="poolIdOf(current.key, current.guide)" />
+          <GuideComments v-if="poolVisible" :pool-id="poolIdOf(current.key, current.guide)" />
         </div>
       </template>
       <div v-else class="h-full flex flex-col items-center justify-center gap-3 text-[#6E695F]">
@@ -153,7 +153,7 @@ import { computed, ref, watch } from 'vue'
 import type { Guide } from '../../stores/types'
 import GuideVotes from '../pool/GuideVotes.vue'
 import GuideComments from '../pool/GuideComments.vue'
-import { poolIdOf, rankPool, tallyOf } from '../../services/ideaPool'
+import { poolIdOf, poolVisible, rankPool, tallyOf } from '../../services/ideaPool'
 
 const props = defineProps<{ guides: Record<string, Guide> }>()
 const emit = defineEmits<{

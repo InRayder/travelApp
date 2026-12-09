@@ -7,7 +7,7 @@
  *   trips/{tripId}/comments/{id}      { guideId, uid, name, text, createdAt }
  * 本機行程（沒上傳雲端）只有自己，存在 localStorage。
  */
-import { reactive, watch } from 'vue'
+import { computed, reactive, watch } from 'vue'
 import type { Guide } from '../stores/types'
 import { getFirebase } from './firebase'
 import { getCloudUser, syncState } from './cloudSync'
@@ -37,6 +37,32 @@ export const ideaPool = reactive({
     myId: LOCAL_VOTER,
     votes: {} as Record<string, Record<string, Pick>>,
     comments: [] as PoolComment[],
+})
+
+const SHARED_KEY = 'easy_trip_pool_shared_v1:'
+
+/**
+ * 投票、留言只在有旅伴時才出現：
+ * - 雲端行程有其他成員（含已經被移出、但留下過票或留言的）
+ * - 已經有任何票或留言
+ * 出現過一次就記住，之後旅伴退出也不會消失。
+ */
+export const poolVisible = computed(() => {
+    if (!ideaPool.tripId) return false
+    if (sharedTrips.has(ideaPool.tripId)) return true
+    const hasData = ideaPool.comments.length > 0 || Object.values(ideaPool.votes).some(p => p && Object.keys(p).length > 0)
+    const hasMembers = ideaPool.cloud && syncState.tripId === ideaPool.tripId && syncState.members.length > 1
+    return hasData || hasMembers
+})
+const sharedTrips = reactive(new Set<string>())
+function loadShared(tripId: string) {
+    if (tripId && localStorage.getItem(SHARED_KEY + tripId) === '1') sharedTrips.add(tripId)
+}
+watch(poolVisible, v => {
+    if (v && ideaPool.tripId && !sharedTrips.has(ideaPool.tripId)) {
+        sharedTrips.add(ideaPool.tripId)
+        localStorage.setItem(SHARED_KEY + ideaPool.tripId, '1')
+    }
 })
 
 let unsubs: Array<() => void> = []
@@ -90,6 +116,7 @@ export function startIdeaPool() {
             ideaPool.myId = ideaPool.cloud ? uid : LOCAL_VOTER
             ideaPool.votes = {}
             ideaPool.comments = []
+            loadShared(tripId)
             if (ideaPool.cloud) watchCloud(tripId).catch(e => console.warn(e))
             else loadLocal(tripId)
         },

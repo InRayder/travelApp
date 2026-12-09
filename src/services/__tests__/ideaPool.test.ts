@@ -8,9 +8,10 @@ vi.mock('../aiProxy', async (importOriginal) => {
     return { ...actual, proxyGenerate: (...args: unknown[]) => proxyGenerate(...args) }
 })
 
-import { addComment, deleteComment, ideaPool, rankPool, setPick, startIdeaPool, tallyOf } from '../ideaPool'
+import { addComment, deleteComment, ideaPool, poolVisible, rankPool, setPick, startIdeaPool, tallyOf } from '../ideaPool'
 import { normalizePoolPlan, planFromPool } from '../poolPlanner'
 import { useTripListStore } from '../../stores/tripList'
+import { syncState } from '../cloudSync'
 import type { Guide } from '../../stores/types'
 
 const guide = (id: string): Guide => ({ id, color: '', icon: '', desc: '', tags: [], highlights: [], tips: '', location: { name: id }, status: 'want_to_go' })
@@ -22,6 +23,39 @@ beforeEach(() => {
 })
 
 describe('想去池', () => {
+    it('沒有旅伴時不顯示投票留言；有成員或有資料後一直顯示', async () => {
+        const list = useTripListStore()
+        list.loadIndex()
+        startIdeaPool()
+        await nextTick()
+        const first = ideaPool.tripId
+        expect(poolVisible.value).toBe(false)
+
+        // 雲端行程有第二位成員 → 顯示，成員離開後也不消失
+        ideaPool.cloud = true
+        syncState.tripId = first
+        syncState.members = [{ uid: 'a' }, { uid: 'b' }] as typeof syncState.members
+        await nextTick()
+        expect(poolVisible.value).toBe(true)
+        syncState.members = [{ uid: 'a' }] as typeof syncState.members
+        await nextTick()
+        expect(poolVisible.value).toBe(true)
+        syncState.members = []
+        syncState.tripId = null
+
+        // 別的本機行程：沒人沒資料就不顯示；有留言就顯示
+        list.createTrip('別趟')
+        await nextTick()
+        expect(poolVisible.value).toBe(false)
+        await addComment('g1', '好', '我')
+        expect(poolVisible.value).toBe(true)
+
+        // 切回第一趟：記得出現過
+        list.setActiveTrip(first)
+        await nextTick()
+        expect(poolVisible.value).toBe(true)
+    })
+
     it('本機行程：投票、留言存在裝置上，換行程後各自分開', async () => {
         const list = useTripListStore()
         list.loadIndex()

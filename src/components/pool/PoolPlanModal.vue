@@ -7,7 +7,7 @@
         <header class="px-5 pt-5 pb-3 flex items-center gap-3 shrink-0">
           <span class="w-9 h-9 rounded-full bg-[#2E2C29] text-[#F3D06B] flex items-center justify-center"><font-awesome-icon icon="fa-solid fa-wand-magic-sparkles" /></span>
           <div class="flex-1 min-w-0">
-            <h3 class="text-lg font-black leading-tight">依票數排進行程</h3>
+            <h3 class="text-lg font-black leading-tight">{{ poolVisible ? '依票數排進行程' : '把想去的排進行程' }}</h3>
             <p class="text-xs text-[#8A8478]">想去池 {{ candidates.length }} 個景點，一定要的優先</p>
           </div>
           <button type="button" class="w-9 h-9 rounded-full text-gray-400 hover:text-gray-600" aria-label="關閉" @click="close"><font-awesome-icon icon="fa-solid fa-times" /></button>
@@ -59,7 +59,7 @@ import { computed, ref, toRef, watch } from 'vue'
 import { useDynamicZIndex } from '../../composables/useZIndex'
 import { useTripStore } from '../../stores/trip'
 import { useNotificationStore } from '../../stores/notification'
-import { poolIdOf, rankPool, tallyOf } from '../../services/ideaPool'
+import { poolIdOf, poolVisible, rankPool, tallyOf } from '../../services/ideaPool'
 import { planFromPool, type PoolCandidate, type PoolPlan } from '../../services/poolPlanner'
 import { toAiError } from '../../services/geminiClient'
 import type { Event } from '../../stores/types'

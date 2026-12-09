@@ -18,7 +18,7 @@
       <h1 class="text-2xl font-black text-jp-dark mb-1">深度導覽</h1>
       <p class="text-xs text-gray-500">Travel Guides & Tips</p>
       <button v-if="wantCount" type="button" class="mt-4 w-full h-11 rounded-xl bg-[#2E2C29] text-white text-sm font-bold flex items-center justify-center gap-2" data-test="open-pool-plan" @click="poolPlanOpen = true">
-        <font-awesome-icon icon="fa-solid fa-wand-magic-sparkles" class="text-[#F3D06B]" />依票數排進行程（想去 {{ wantCount }}）
+        <font-awesome-icon icon="fa-solid fa-wand-magic-sparkles" class="text-[#F3D06B]" />{{ poolVisible ? '依票數排進行程' : '把想去的排進行程' }}（想去 {{ wantCount }}）
       </button>
     </div>
 
@@ -84,7 +84,7 @@
             </div>
           </div>
 
-          <div class="px-4 pb-3" @click.stop>
+          <div v-if="poolVisible" class="px-4 pb-3" @click.stop>
             <GuideVotes :pool-id="poolIdOf(key, guide)" compact />
           </div>
 
@@ -174,7 +174,7 @@ import GuidesSplit from '../components/tablet/GuidesSplit.vue'
 import { useLayoutMode } from '../composables/useLayoutMode'
 import GuideVotes from '../components/pool/GuideVotes.vue'
 import PoolPlanModal from '../components/pool/PoolPlanModal.vue'
-import { poolIdOf, rankPool } from '../services/ideaPool'
+import { poolIdOf, poolVisible, rankPool } from '../services/ideaPool'
 import { useAiAvailable } from '../composables/useAiAvailable'
 
 const { isPhone } = useLayoutMode()
