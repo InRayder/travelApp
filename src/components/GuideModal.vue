@@ -11,6 +11,8 @@
           <div v-if="displayData.thumbnail_url" class="absolute inset-0 bg-cover bg-center transition-opacity duration-500 z-0" :style="{ backgroundImage: `url('${displayData.thumbnail_url}')` }">
             <div class="absolute inset-0 bg-black/30"></div>
           </div>
+          <a v-if="displayData.thumbnail_url && displayData.thumbnail_credit" :href="displayData.thumbnail_page || undefined" target="_blank" rel="noopener"
+            class="absolute bottom-1.5 right-2 z-20 text-[10px] text-white/80 bg-black/30 rounded px-1.5 py-0.5 max-w-[70%] truncate" data-test="guide-image-credit">{{ displayData.thumbnail_credit }}</a>
 
           <div class="absolute inset-0 flex items-center justify-center text-white/20">
             <font-awesome-icon :icon="displayData.icon" class="text-9xl transform -rotate-12 translate-x-10 translate-y-4" />
@@ -102,7 +104,17 @@
 
           <div>
             <label class="text-xs font-bold text-gray-500 block mb-1">背景圖片連結 (Image URL)</label>
-            <input v-model="editForm.thumbnail_url" class="w-full bg-white p-3 rounded-xl outline-none border border-gray-200 text-sm" placeholder="https://...">
+            <input v-model="editForm.thumbnail_url" @input="editForm.thumbnail_credit = ''; editForm.thumbnail_page = ''" class="w-full bg-white p-3 rounded-xl outline-none border border-gray-200 text-sm" placeholder="https://...">
+            <button type="button" class="mt-2 h-9 px-3 rounded-lg bg-jp-dark text-white text-xs font-bold disabled:opacity-50" :disabled="imgLoading || !editForm.title" data-test="find-guide-image" @click="findImages">
+              <font-awesome-icon :icon="imgLoading ? 'fa-solid fa-spinner' : 'fa-solid fa-images'" :spin="imgLoading" class="mr-1" />從圖庫找圖片
+            </button>
+            <p v-if="imgMessage" class="mt-1 text-[11px] text-gray-500">{{ imgMessage }}</p>
+            <div v-if="imgCandidates.length" class="mt-2 grid grid-cols-4 gap-2" data-test="guide-image-candidates">
+              <button v-for="c in imgCandidates" :key="c.url" type="button" class="aspect-square rounded-lg overflow-hidden border-2"
+                :class="editForm.thumbnail_url === c.url ? 'border-jp-mustard' : 'border-transparent'" :title="c.credit" @click="pickImage(c)">
+                <img :src="c.url" :alt="c.credit" class="w-full h-full object-cover" loading="lazy" />
+              </button>
+            </div>
             <div class="mt-2 text-[10px] text-gray-400 flex gap-2">
               <span>推薦資源:</span>
               <a href="https://unsplash.com/" target="_blank" class="text-blue-500 hover:underline">Unsplash</a>
@@ -189,6 +201,8 @@
 import { ref, computed, watch, toRef } from 'vue'
 import type { Guide } from '../stores/trip.ts'
 import { useDynamicZIndex } from '../composables/useZIndex'
+import { useTripStore } from '../stores/trip'
+import { findGuideImages, type ImageCandidate } from '../services/guideImages'
 
 const props = defineProps<{
   isOpen: boolean
@@ -199,6 +213,7 @@ const props = defineProps<{
 const { zIndex } = useDynamicZIndex(toRef(props, 'isOpen'))
 
 const emit = defineEmits(['close', 'save'])
+const tripStore = useTripStore()
 
 const PRESET_COLORS = [
   'from-pink-500 to-red-600',
@@ -226,6 +241,28 @@ const PRESET_ICONS = [
   'fa-solid fa-landmark'
 ]
 
+// 從圖庫找圖（維基百科、Wikimedia Commons）
+const imgCandidates = ref<ImageCandidate[]>([])
+const imgLoading = ref(false)
+const imgMessage = ref('')
+const findImages = async () => {
+  imgLoading.value = true
+  imgMessage.value = ''
+  try {
+    imgCandidates.value = await findGuideImages(editForm.value.title, { place: editForm.value.location?.name, lang: tripStore.destination.lang, useCache: false })
+    if (!imgCandidates.value.length) imgMessage.value = '找不到圖片，可以換個景點名稱（例如加上原文）再試'
+  } catch {
+    imgMessage.value = '圖庫連不上，請稍後再試'
+  } finally {
+    imgLoading.value = false
+  }
+}
+const pickImage = (c: ImageCandidate) => {
+  editForm.value.thumbnail_url = c.url
+  editForm.value.thumbnail_credit = c.credit
+  editForm.value.thumbnail_page = c.page
+}
+
 const isEditing = ref(false)
 const editForm = ref<Guide & { title: string }>({
   id: '',
@@ -247,7 +284,7 @@ const editForm = ref<Guide & { title: string }>({
 const tagsInput = ref('')
 const highlightsInput = ref('')
 
-const displayData = computed(() => {
+const displayData = computed<Guide>(() => {
   if (isEditing.value) return editForm.value
   return props.guide?.data || {
     id: '',
@@ -262,12 +299,14 @@ const displayData = computed(() => {
     media_type: 'web',
     location: { name: '' },
     user_notes: '',
-    status: 'want_to_go'
+    status: 'want_to_go' as const
   }
 })
 
 watch(() => props.isOpen, (newVal) => {
   if (newVal) {
+    imgCandidates.value = []
+    imgMessage.value = ''
     if (props.initialEditMode) {
       startEdit()
     } else {

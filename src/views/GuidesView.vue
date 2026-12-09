@@ -162,8 +162,10 @@ import AddToItineraryModal from '../components/AddToItineraryModal.vue'
 import type { Guide } from '../stores/trip.ts'
 import GuidesSplit from '../components/tablet/GuidesSplit.vue'
 import { useLayoutMode } from '../composables/useLayoutMode'
+import { useGuideImageAutofill } from '../composables/useGuideImageAutofill'
 
 const { isPhone } = useLayoutMode()
+useGuideImageAutofill()
 const splitRef = ref<InstanceType<typeof GuidesSplit> | null>(null)
 
 const store = useTripStore()

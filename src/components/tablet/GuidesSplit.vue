@@ -57,6 +57,8 @@
         <div class="relative h-[220px] flex items-end text-white bg-gradient-to-br overflow-hidden" :class="current.guide.color">
           <div v-if="current.guide.thumbnail_url" class="absolute inset-0 bg-cover bg-center" :style="{ backgroundImage: `url('${current.guide.thumbnail_url}')` }"></div>
           <div class="absolute inset-0 bg-gradient-to-t from-black/55 via-black/10 to-transparent"></div>
+          <a v-if="current.guide.thumbnail_url && current.guide.thumbnail_credit" :href="current.guide.thumbnail_page || undefined" target="_blank" rel="noopener"
+            class="absolute top-2 right-3 z-10 text-[11px] text-white/80 bg-black/30 rounded px-1.5 py-0.5 max-w-[60%] truncate">{{ current.guide.thumbnail_credit }}</a>
           <div class="relative w-full max-w-[760px] mx-auto px-8 pb-7">
             <div class="text-sm opacity-90 flex items-center gap-1.5">
               <font-awesome-icon icon="fa-solid fa-location-dot" />{{ current.guide.location?.name || '未設定地點' }}

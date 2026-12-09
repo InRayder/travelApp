@@ -18,6 +18,9 @@ export interface Guide {
     tips: string;       // 參觀小撇步
     original_url?: string; // 原始連結 (was link)
     thumbnail_url?: string; // 封面圖片連結 (was image)
+    /** 封面圖的出處（自動從維基百科／Commons 找的圖要標示） */
+    thumbnail_credit?: string;
+    thumbnail_page?: string;
     media_type?: 'instagram' | 'youtube' | 'web'; // 媒體類型
     location: {         // 地理位置
         name: string;
