@@ -168,6 +168,29 @@ const DAY_SCHEMA: Schema = {
     required: ['events'],
 }
 
+/** 精簡版：逾時重試用，只留排行程一定要的欄位，輸出量大約少一半 */
+const SLIM_DROP = ['transportCompany', 'transportLine', 'transportDirection', 'transportCost', 'link', 'guide']
+const DAY_SCHEMA_SLIM: Schema = (() => {
+    const items: any = (DAY_SCHEMA.properties as any).events.items
+    const props = Object.fromEntries(Object.entries(items.properties).filter(([k]) => !SLIM_DROP.includes(k)))
+    return { type: Type.OBJECT, properties: { events: { type: Type.ARRAY, items: { ...items, properties: props } } }, required: ['events'] }
+})()
+
+/** 每天最多幾站（含吃飯、住宿），避免一天的輸出太長而逾時 */
+export const MAX_STOPS: Record<Pace, number> = { relaxed: 7, normal: 8, packed: 10 }
+
+/** 其他天的摘要：前後一天列出景點避免重複，再遠的只寫區域跟前三個點，天數多時 prompt 不會一直變長 */
+export function othersSummary(outline: TripOutline, dayIndex: number): string[] {
+    return outline.days
+        .map((d, i) => {
+            if (i === dayIndex) return ''
+            const near = Math.abs(i - dayIndex) <= 1
+            const spots = near ? d.spots : d.spots.slice(0, 3)
+            return `第 ${i + 1} 天 ${d.area}：${spots.join('、')}`
+        })
+        .filter(Boolean)
+}
+
 const FOLLOWUP_SCHEMA: Schema = {
     type: Type.OBJECT,
     properties: {
@@ -376,15 +399,15 @@ export function withBookedStays(o: TripOutline, a: PlannerAnswers): TripOutline 
     return o
 }
 
-export async function planDay(a: PlannerAnswers, outline: TripOutline, dayIndex: number, ctx: PlannerCtx & { avoid?: string[] }): Promise<PlannedDay> {
+export async function planDay(a: PlannerAnswers, outline: TripOutline, dayIndex: number, ctx: PlannerCtx & { avoid?: string[]; slim?: boolean }): Promise<PlannedDay> {
     const day = outline.days[dayIndex]
     const date = addDays(a.startDate, dayIndex)
     const fixed = fixedForDay(a.booked, date)
     const bookedStay = fixed.skip.includes('stay')
     const stay = bookedStay ? { checkIn: false, nights: 0 } : stayPlan(outline, dayIndex)
-    const others = outline.days
-        .map((d, i) => (i === dayIndex ? '' : `第 ${i + 1} 天 ${d.area}：${d.spots.join('、')}`))
-        .filter(Boolean)
+    const others = othersSummary(outline, dayIndex)
+    const slim = !!ctx.slim
+    const maxStops = Math.min(MAX_STOPS[a.pace] || 8, slim ? 7 : 99)
     const prompt = [
         '你是熟悉當地的旅遊規劃師，請把這一天排成有時間的行程。',
         brief(a),
@@ -396,18 +419,21 @@ export async function planDay(a: PlannerAnswers, outline: TripOutline, dayIndex:
         stay.checkIn
             ? `今晚要入住新住宿（${day.stay || '自行建議'}，住 ${stay.nights} 晚）：最後放一筆 category=stay，title 寫建議的具體飯店名，stayCheckIn／stayCheckOut 填該飯店的入住退房時間，stayNotes 寫地址、離車站多遠、早餐、行李寄放。`
             : bookedStay ? '' : day.stay ? `晚上住 ${day.stay}（前一晚已入住，不用再排 stay）。` : '',
-        outline.guides.length ? `攻略卡：${outline.guides.map(g => g.title).join('、')}。行程裡去到攻略卡的地方，guide 填它的標題。` : '',
+        outline.guides.length && !slim ? `攻略卡：${outline.guides.map(g => g.title).join('、')}。行程裡去到攻略卡的地方，guide 填它的標題。` : '',
         others.length ? `其他天已經安排（不要重複）：\n${others.join('\n')}` : '',
         ctx.avoid?.length ? `使用者想換一個版本，這些這次不要再排：${ctx.avoid.join('、')}。可以換區域或換主題，但要跟別天不重複。` : '',
         dayIndex === 0 && !fixed.skip.includes('flight') ? '第一天可能剛抵達，從中午前後開始。' : '',
         dayIndex === a.days - 1 && !fixed.skip.includes('flight') ? '最後一天要留時間去機場或車站，行程輕一點。' : '',
         fixed.skip.includes('flight') ? '航班事件程式會自己加，不用輸出 category=flight。' : '',
         '每一站都附上 GPS 座標（lat、lng，WGS84）；確定的才填，不確定填 0。',
-        '欄位盡量填滿：endTime、交通（業者、路線、方向、每人費用、分鐘數）、notes（必吃、公休、要不要預約、門票），link 只填確定存在的官網。',
+        `整天最多 ${maxStops} 筆（含吃飯、住宿）。`,
+        slim
+            ? 'notes 一句話就好（30 字內），交通只填方式和分鐘數。'
+            : '欄位盡量填滿：endTime、交通（業者、路線、方向、每人費用、分鐘數）、notes（必吃、公休、要不要預約、門票，40 字內），link 只填確定存在的官網。',
         '包含午餐、晚餐（category 用 food）；最後一站如果是飯店 check-in 用 stay。時間依序不重疊，留交通時間。',
         `費用用 ${a.currency} 估每人花費。全部用台灣繁體中文。`,
     ].filter(Boolean).join('\n')
-    const raw = await generateJson<any>({ config: ctx.config, prompt, schema: DAY_SCHEMA, signal: ctx.signal, timeoutMs: 55_000 })
+    const raw = await generateJson<any>({ config: ctx.config, prompt, schema: slim ? DAY_SCHEMA_SLIM : DAY_SCHEMA, signal: ctx.signal, timeoutMs: 55_000 })
     const planned = normalizeDay(raw, a.currency, {
         date,
         nights: stay.nights,

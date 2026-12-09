@@ -228,7 +228,7 @@
                   </div>
                   <span v-if="d.adopted" class="text-xs font-bold text-[#4F6234] bg-[#8FA177]/20 rounded-full px-2 py-1 shrink-0"><font-awesome-icon icon="fa-solid fa-check" /> 已採用</span>
                 </div>
-                <div v-if="d.status === 'loading'" class="px-4 pb-4 text-sm text-[#8A8478] flex items-center gap-2"><font-awesome-icon icon="fa-solid fa-spinner" spin />排這一天中…</div>
+                <div v-if="d.status === 'loading'" class="px-4 pb-4 text-sm text-[#8A8478] flex items-center gap-2"><font-awesome-icon icon="fa-solid fa-spinner" spin />{{ d.retrying ? '這天內容比較多，改用精簡版重排中…' : '排這一天中…' }}</div>
                 <div v-else-if="d.status === 'error'" class="px-4 pb-3 text-sm text-red-600">{{ d.error }}</div>
                 <ol v-else-if="d.status === 'ready'" class="px-4 pb-2">
                   <li v-for="e in d.events" :key="e.id" class="py-1.5 flex gap-3 text-sm border-t border-[#F4F0E4] first:border-0">
@@ -363,7 +363,7 @@ const form = reactive({
   booked: emptyBooked(),
 })
 
-type DayState = { status: 'loading' | 'ready' | 'error'; events: Event[]; adopted: boolean; error: string; tried: string[] }
+type DayState = { status: 'loading' | 'ready' | 'error'; events: Event[]; adopted: boolean; error: string; tried: string[]; slim?: boolean; retrying?: boolean }
 const outline = ref<TripOutline | null>(null)
 const outlineError = ref('')
 const dayStates = ref<DayState[]>([])
@@ -538,17 +538,30 @@ async function loadDay(i: number, avoid?: string[]) {
   state.status = 'loading'
   state.error = ''
   state.adopted = false
-  try {
-    const r = await planDay(answers.value, outline.value, i, { config: aiConfig(), signal: controller?.signal, avoid })
-    if (!r.events.length) throw new Error('AI 沒排出這天的行程，請按「再試一次」')
-    state.events = r.events
-    state.tried.push(...r.events.map(e => e.title))
-    state.status = 'ready'
-  } catch (e) {
-    const err = toAiError(e)
-    if (err.kind === 'aborted') return
-    state.status = 'error'
-    state.error = err.message
+  state.retrying = false
+  // 先用完整版；逾時就自動改精簡版（欄位少、站數少）再排一次，之後這天的「再試一次」也沿用精簡版
+  for (let attempt = 0; attempt < 2; attempt++) {
+    try {
+      const r = await planDay(answers.value, outline.value, i, { config: aiConfig(), signal: controller?.signal, avoid, slim: state.slim })
+      if (!r.events.length) throw new Error('AI 沒排出這天的行程，請按「再試一次」')
+      state.events = r.events
+      state.tried.push(...r.events.map(e => e.title))
+      state.status = 'ready'
+      state.retrying = false
+      return
+    } catch (e) {
+      const err = toAiError(e)
+      if (err.kind === 'aborted') return
+      if (err.kind === 'timeout' && !state.slim) {
+        state.slim = true
+        state.retrying = true
+        continue
+      }
+      state.status = 'error'
+      state.retrying = false
+      state.error = err.kind === 'timeout' ? 'AI 這次回應太慢，請按「再試一次」' : err.message
+      return
+    }
   }
 }
 

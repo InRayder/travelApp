@@ -6,7 +6,7 @@ vi.mock('../aiProxy', async (importOriginal) => {
     return { ...actual, proxyGenerate: (...args: unknown[]) => proxyGenerate(...args) }
 })
 
-import { askFollowUps, coordsOf, normalizeDay, normalizeFollowUps, normalizeOutline, planDay, planOutline, stayPlan, toGuide, type PlannerAnswers, type TripOutline } from '../tripPlanner'
+import { askFollowUps, coordsOf, normalizeDay, normalizeFollowUps, normalizeOutline, othersSummary, planDay, planOutline, stayPlan, toGuide, type PlannerAnswers, type TripOutline } from '../tripPlanner'
 
 const answers: PlannerAnswers = {
     place: '九州（福岡）, 日本（Japan）', startDate: '2027-01-04', days: 3,
@@ -62,6 +62,32 @@ describe('AI 開新行程精靈', () => {
         expect(second).toContain('九州國立博物館')
         expect(second).toContain('第 1 天 博多：屋台')
         expect(d.events[0].title).toBe('天滿宮')
+    })
+
+    it('天數多也不逾時：其他天只摘要、限制站數，精簡版少送很多欄位', async () => {
+        const o: TripOutline = { title: 'T', summary: 'S', guides: [{ title: '卡', desc: '', tags: [], highlights: [], tips: '', location: '', icon: 'fa-solid fa-location-dot' }],
+            days: Array.from({ length: 10 }, (_, i) => ({ theme: `d${i}`, area: `區${i}`, spots: ['甲', '乙', '丙', '丁', '戊'].map(x => x + i) })) }
+        const sum = othersSummary(o, 5)
+        expect(sum).toHaveLength(9)
+        expect(sum.find(x => x.startsWith('第 5 天'))).toBe('第 5 天 區4：甲4、乙4、丙4、丁4、戊4')
+        expect(sum.find(x => x.startsWith('第 1 天'))).toBe('第 1 天 區0：甲0、乙0、丙0')
+
+        const a = { ...answers, days: 10 }
+        proxyGenerate.mockResolvedValueOnce({ text: JSON.stringify({ events: [{ time: '10:00', title: 'x', location: 'y', category: 'fun', cost: 0, notes: '' }] }) })
+        await planDay(a, o, 5, { config: { enableGoogleSearch: false } })
+        const full = proxyGenerate.mock.calls[proxyGenerate.mock.calls.length - 1][0]
+        expect(full.contents).toContain('整天最多')
+        expect(JSON.stringify(full.config.responseSchema)).toContain('transportCompany')
+
+        proxyGenerate.mockResolvedValueOnce({ text: JSON.stringify({ events: [{ time: '10:00', title: 'x', location: 'y', category: 'fun', cost: 0, notes: '' }] }) })
+        await planDay(a, o, 5, { config: { enableGoogleSearch: false }, slim: true })
+        const slim = proxyGenerate.mock.calls[proxyGenerate.mock.calls.length - 1][0]
+        expect(slim.contents).toContain('整天最多 7 筆')
+        expect(slim.contents).not.toContain('攻略卡')
+        const schema = JSON.stringify(slim.config.responseSchema)
+        expect(schema).not.toContain('transportCompany')
+        expect(schema).toContain('lat')
+        expect(schema.length).toBeLessThan(JSON.stringify(full.config.responseSchema).length)
     })
 
     it('欄位盡量填滿：交通業者路線費用、官網、攻略卡連結、住宿詳情', () => {

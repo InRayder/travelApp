@@ -17,6 +17,7 @@ vi.mock('../../services/bookings', async (importOriginal) => {
 vi.mock('../../services/cloudSync', () => ({ uploadLocalTrip: vi.fn(async () => 'cloud-id') }))
 
 import TripWizardModal from '../TripWizardModal.vue'
+import { AiError } from '../../services/geminiClient'
 import { aiAccess } from '../../services/aiProxy'
 import { useTripStore } from '../../stores/trip'
 import { useTripListStore } from '../../stores/tripList'
@@ -39,6 +40,27 @@ const mountWizard = async () => {
 }
 
 describe('AI 開新行程精靈', () => {
+    it('某天逾時會自動改精簡版重排一次', async () => {
+        planOutline.mockResolvedValue({ title: 'T', summary: '', days: [{ theme: 'a', area: '博多', spots: [] }], guides: [] })
+        planDay.mockRejectedValueOnce(new AiError('timeout', 'AI 回應逾時（超過 55 秒），請稍後再試'))
+        planDay.mockResolvedValueOnce({ events: [ev('屋台', '19:00')] })
+        const w = await mountWizard()
+        await w.find('[data-test="wizard-city"]').setValue('福岡')
+        await w.find('[data-test="wizard-start"]').setValue('2027-01-04')
+        for (let k = 0; k < 4; k++) await w.find('[aria-label="少一天"]').trigger('click')
+        await w.find('[data-test="wizard-next"]').trigger('click')
+        await w.find('[data-test="wizard-next"]').trigger('click')
+        await w.find('[data-test="wizard-companion-couple"]').trigger('click')
+        await w.find('[data-test="wizard-next"]').trigger('click')
+        await w.find('[data-test="wizard-next"]').trigger('click')
+        await w.find('[data-test="wizard-start-plan"]').trigger('click')
+        await flushPromises()
+        expect(planDay).toHaveBeenCalledTimes(2)
+        expect(planDay.mock.calls[0][3].slim).toBeFalsy()
+        expect(planDay.mock.calls[1][3].slim).toBe(true)
+        expect(w.find('[data-test="wizard-day-0"]').text()).toContain('屋台')
+    })
+
     it('問完 4 題排出草稿，採用的天才寫進新行程', async () => {
         planOutline.mockResolvedValue({
             title: '福岡 2 天', summary: '博多出發',
