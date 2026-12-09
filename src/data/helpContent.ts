@@ -95,6 +95,7 @@ export const HELP_SECTIONS: HelpSection[] = [
         notes: [
           'Android 長按 App 圖示可以直接打開「今天」「拍收據」「拍菜單」「記一筆」（要重新加到主畫面才會出現）。',
           'iPhone 要加到主畫面才能收旅途提醒（iOS 16.4 以上）。',
+          '主畫面圖示是炭灰底的黃色車票。iPhone 之前加過的會留著舊圖示，想換新的就刪掉重加一次；Android 通常會自己更新。',
           '在其他 App 按「分享」選 Easy Trip，可以把貼文或連結直接丟進攻略的 AI 匯入。'
         ],
         keywords: ['PWA', '安裝', '離線', '捷徑', '分享']

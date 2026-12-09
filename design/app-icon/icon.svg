@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024"><defs><linearGradient id="bg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#3B3733"/><stop offset="1" stop-color="#211F1D"/></linearGradient>
+<linearGradient id="tkg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#F0C43A"/><stop offset="1" stop-color="#E0A91C"/></linearGradient>
+<mask id="tk"><rect x="-310" y="-190" width="620" height="380" rx="46" fill="#fff"/><circle cx="-310" cy="0" r="54" fill="#000"/><circle cx="310" cy="0" r="54" fill="#000"/><path d="M-170 104.30000000000001 C-170 104.30000000000001 -248 18.5 -248 -40 A78 78 0 1 1 -92 -40 C-92 18.5 -170 104.30000000000001 -170 104.30000000000001Z" fill="#000"/><circle cx="40" cy="-40" r="30" fill="#000"/></mask>
+<filter id="sh" x="-30%" y="-30%" width="160%" height="160%"><feGaussianBlur stdDeviation="22"/></filter></defs><rect width="1024" height="1024" fill="url(#bg)"/><g transform="translate(512 460) rotate(-10)"><g mask="url(#tk)" transform="translate(0 28)" opacity=".45" filter="url(#sh)"><rect x="-310" y="-190" width="620" height="380" fill="#000"/></g>
+<g mask="url(#tk)"><rect x="-310" y="-190" width="620" height="380" fill="url(#tkg)"/></g>
+<circle cx="-170" cy="-40" r="30" fill="url(#tkg)"/><line x1="140" y1="-150" x2="140" y2="150" stroke="#2B2926" stroke-width="14" stroke-dasharray="2 30" stroke-linecap="round"/>
+<path d="M-140 120 C-40 130 -20 40 26 0" fill="none" stroke="#2B2926" stroke-width="20" stroke-dasharray="1 38" stroke-linecap="round"/>
+<path d="M225 -46 Q225 0 271 0 Q225 0 225 46 Q225 0 179 0 Q225 0 225 -46Z" fill="#2B2926"/></g></svg>
