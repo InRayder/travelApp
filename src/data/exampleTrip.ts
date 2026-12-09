@@ -9,6 +9,8 @@
  * - 記帳：日圓與台幣、均分與自訂分攤、三位旅伴（會產生結算建議）
  * - 清單：冬季行李與行前待辦，部分已勾選；共用物品指定誰帶（一項還沒指定）
  * - 目的地：日本・福岡（會話、AI、幣別跟著目的地）
+ * - 行前預算：總預算＋各類別（交通超支、餐飲快用完）
+ * - 想去池：旅伴的想去／一定要與留言（data/examplePool.ts，第一次打開範例才放）
  * - 一分鐘日記：前三天各有自己與旅伴的示範（data/exampleDiary.ts，第一次打開範例才放）
  *
  * 範例行程本身不能有時間衝突（TimeAdjustmentUtil.test.ts 會檢查）。
@@ -131,6 +133,8 @@ export const EXAMPLE_TRIP: Partial<TripState> = {
         currency: 'JPY',
         timeFormat: '24h',
         destination: { id: 'jp', country: '日本', city: '福岡', language: 'ja-JP', languageName: '日語' },
+        // 行前預算：交通已經超支、餐飲快用完，示範記帳頁的提醒
+        budget: { currency: 'JPY', total: 300000, categories: { flight: 140000, transport: 45000, food: 23000, fun: 15000, shop: 15000 } },
     },
     expenses: EXPENSES,
     checklists: CHECKLISTS,
