@@ -72,3 +72,23 @@ describe('沒有 AI 時拆商品', () => {
         expect(g.shopping.map(s => s.name)).toEqual(['博多通りもん', '明太子仙貝'])
     })
 })
+
+import { onlyLink, needsMoreFromUser } from '../shareInbox'
+describe('IG 只給網址', () => {
+    const ig = { title: '', text: 'https://www.instagram.com/p/abc/?igsh=xyz', url: '', image: '' }
+    it('只有網址、讀不到貼文時要請使用者補', () => {
+        expect(onlyLink(ig)).toBe(true)
+        expect(needsMoreFromUser(ig, false)).toBe(true)
+        expect(needsMoreFromUser({ ...ig, pageDescription: '一蘭 中洲店 好吃' }, false)).toBe(false)
+        expect(needsMoreFromUser({ ...ig, text: ig.text + ' 一蘭中洲店超好吃必來' }, false)).toBe(false)
+        expect(needsMoreFromUser({ ...ig, image: 'data:x' }, false)).toBe(false)
+        expect(needsMoreFromUser({ ...ig, text: 'https://a.com/x' }, false)).toBe(false)
+        expect(needsMoreFromUser({ ...ig, text: 'https://a.com/x' }, true)).toBe(true)
+    })
+    it('網頁標題、說明會放進提示詞，且要求看不出店名時留空', () => {
+        const p = sharePrompt({ ...ig, pageTitle: 'Ichiran', pageDescription: '中洲 24 小時' }, { place: 'Fukuoka' })
+        expect(p).toContain('網頁標題：Ichiran')
+        expect(p).toContain('網頁說明：中洲 24 小時')
+        expect(p).toContain('place.title 留空')
+    })
+})

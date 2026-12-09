@@ -41,13 +41,36 @@
             <font-awesome-icon :icon="sourceIcon" class="text-xl" />
           </div>
           <div class="flex-1 min-w-0 text-sm">
-            <div class="font-bold truncate">{{ content.title || firstLine || '分享的內容' }}</div>
+            <div class="font-bold truncate">{{ content.title || firstLine || content.pageTitle || '分享的內容' }}</div>
             <div v-if="link" class="text-xs text-[#8A6A00] truncate">{{ host }}</div>
             <p v-if="bodyText" class="mt-1 text-xs text-[#6E695F] line-clamp-2">{{ bodyText }}</p>
           </div>
           <button type="button" class="self-start w-9 h-9 rounded-lg text-[#B5A77F] hover:bg-[#F6F3EA] shrink-0" aria-label="重新貼上" @click="restart">
             <font-awesome-icon icon="fa-solid fa-xmark" />
           </button>
+        </section>
+
+        <!-- IG 只給網址：請使用者補貼文文字或截圖 -->
+        <section v-if="needMore" class="mt-3 rounded-2xl bg-[#FFF6DB] border border-[#F0DA9A] p-4" data-test="share-need-more">
+          <p class="text-sm text-[#7A5B00] leading-relaxed">
+            <font-awesome-icon icon="fa-brands fa-instagram" class="mr-1" />IG 分享只給了連結，貼文內容要登入 IG 才看得到，所以抓不到店名。把貼文文字複製貼上，或選一張貼文截圖，就能讀出店名和地點。
+          </p>
+          <textarea
+            v-model="moreText"
+            rows="3"
+            placeholder="貼上貼文文字（店名、地址、hashtag 都有幫助）"
+            class="mt-2 w-full p-3 rounded-xl bg-white border border-[#F0DA9A] text-[15px] outline-none focus:border-[#E6B422]"
+            data-test="share-more-text"
+          ></textarea>
+          <div class="mt-2 flex items-center gap-2">
+            <label class="h-10 px-3 rounded-xl bg-white border border-[#F0DA9A] text-sm font-bold flex items-center gap-2 cursor-pointer">
+              <font-awesome-icon icon="fa-solid fa-image" />{{ moreImage ? '換一張截圖' : '選截圖' }}
+              <input type="file" accept="image/*" class="hidden" data-test="share-more-file" @change="onPickMoreImage" />
+            </label>
+            <img v-if="moreImage" :src="moreImage" alt="" class="w-10 h-10 rounded-lg object-cover" />
+            <div class="flex-1"></div>
+            <button type="button" class="h-10 px-4 rounded-xl bg-[#2E2C29] text-white text-sm font-bold disabled:opacity-40" :disabled="!moreText.trim() && !moreImage" data-test="share-more-go" @click="addMore">重新判斷</button>
+          </div>
         </section>
 
         <!-- 要放哪裡 -->
@@ -148,10 +171,11 @@ import { useAiAvailable } from '../composables/useAiAvailable'
 import { openAiSnap } from '../composables/useAiSnap'
 import { shrinkImageDataUrl } from '../utils/imageResize'
 import { toAiError } from '../services/geminiClient'
+import { fetchLinkPreview } from '../services/linkPreview'
 import type { Guide } from '../stores/types'
 import {
   SHARE_KINDS, SHOPPING_CATEGORY, classifyShare, extractUrl, guessShareLocal, guideFromShare,
-  shoppingText, sharedFromQuery, takeShareInbox, type ShareGuess, type ShareKind, type SharedContent
+  shoppingText, sharedFromQuery, takeShareInbox, onlyLink, needsMoreFromUser, type ShareGuess, type ShareKind, type SharedContent
 } from '../services/shareInbox'
 
 const route = useRoute()
@@ -171,6 +195,10 @@ const shopItems = ref<Array<{ text: string; pick: boolean }>>([])
 const guideToAdd = ref<(Guide & { title: string }) | null>(null)
 const pasteText = ref('')
 const pasteImage = ref('')
+const loginWall = ref(false)
+const moreText = ref('')
+const moreImage = ref('')
+const needMore = computed(() => !!content.value && !analyzing.value && needsMoreFromUser(content.value, loginWall.value))
 let controller: AbortController | null = null
 
 const link = computed(() => (content.value ? extractUrl(content.value) : ''))
@@ -201,11 +229,23 @@ async function analyze() {
   if (!content.value) return
   aiError.value = ''
   applyGuess(guessShareLocal(content.value))
-  if (!aiAvailable.value) return
   controller?.abort()
   controller = new AbortController()
   analyzing.value = true
   try {
+    // 只有網址（IG、YouTube 常這樣）：先讀網頁標題與說明
+    const url = link.value
+    if (url && onlyLink(content.value) && !content.value.pageTitle && !content.value.pageDescription) {
+      const p = await fetchLinkPreview(url, controller.signal)
+      if (p) {
+        loginWall.value = p.loginWall
+        if (p.title || p.description) {
+          content.value = { ...content.value, pageTitle: p.title, pageDescription: p.description }
+          applyGuess(guessShareLocal(content.value))
+        }
+      }
+    }
+    if (!aiAvailable.value) return
     const g = await classifyShare(content.value, { config: store.settings.aiSettings || null, place: store.destination.placeEn || store.destination.country, signal: controller.signal })
     applyGuess(g)
   } catch (e) {
@@ -216,10 +256,27 @@ async function analyze() {
   }
 }
 
+async function onPickMoreImage(e: globalThis.Event) {
+  const input = e.target as HTMLInputElement
+  const file = input.files?.[0]
+  input.value = ''
+  if (file) moreImage.value = await readFile(file)
+}
+async function addMore() {
+  if (!content.value) return
+  const c = content.value
+  const text = [c.text, moreText.value.trim()].filter(Boolean).join('\n')
+  moreText.value = ''
+  const img = moreImage.value
+  moreImage.value = ''
+  await setContent({ ...c, text, image: img || c.image })
+}
+
 function restart() {
   controller?.abort()
   content.value = null
   guess.value = null
+  loginWall.value = false
   pasteText.value = ''
   pasteImage.value = ''
 }

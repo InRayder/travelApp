@@ -66,6 +66,23 @@ describe('分享進來頁', () => {
         expect(push).toHaveBeenCalledWith('/guides')
     })
 
+    it('IG 只給網址：提示貼文字或截圖，補上後重新判斷', async () => {
+        aiOn.value = true
+        classifyShare.mockResolvedValueOnce({ kind: 'guide', reason: '看不出店名', place: { title: '', location: '', desc: '', tags: [], highlights: [], tips: '' }, shopping: [], byAi: true })
+        classifyShare.mockResolvedValueOnce({ kind: 'guide', reason: '拉麵店', place: { title: '一蘭 中洲店', location: '福岡・中洲', desc: '', tags: [], highlights: [], tips: '' }, shopping: [], byAi: true })
+        route.query = { text: 'https://www.instagram.com/p/abc/?igsh=xyz' }
+        const w = mount(ShareView, { global: { stubs } })
+        await flushPromises()
+        expect(w.find('[data-test="share-need-more"]').exists()).toBe(true)
+        await w.find('[data-test="share-more-text"]').setValue('一蘭 中洲店 24 小時營業 #福岡美食')
+        await w.find('[data-test="share-more-go"]').trigger('click')
+        await flushPromises()
+        expect(classifyShare).toHaveBeenCalledTimes(2)
+        expect(classifyShare.mock.calls[1][0].text).toContain('一蘭 中洲店')
+        expect(w.find('[data-test="share-need-more"]').exists()).toBe(false)
+        expect((w.find('[data-test="share-place-title"]').element as HTMLInputElement).value).toBe('一蘭 中洲店')
+    })
+
     it('購物清單同樣的字不重複加', () => {
         const store = useTripStore()
         expect(store.addShoppingItems([{ text: 'A' }, { text: 'A ' }, { text: 'B' }])).toBe(2)

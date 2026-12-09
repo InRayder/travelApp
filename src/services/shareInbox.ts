@@ -19,6 +19,9 @@ export interface SharedContent {
     url: string
     /** 縮過的圖片 data URL */
     image: string
+    /** 伺服器讀到的網頁標題、說明（連結預覽） */
+    pageTitle?: string
+    pageDescription?: string
 }
 
 export type ShareKind = 'guide' | 'itinerary' | 'shopping' | 'expense' | 'menu'
@@ -82,14 +85,14 @@ export function splitShoppingText(text: string): ShoppingItem[] {
 /** 沒有 AI 時的本機猜測：網址與關鍵字 */
 export function guessShareLocal(c: SharedContent): ShareGuess {
     const url = extractUrl(c)
-    const all = `${c.title}\n${c.text}\n${url}`
+    const all = `${c.title}\n${c.text}\n${c.pageTitle || ''}\n${c.pageDescription || ''}\n${url}`
     let kind: ShareKind = 'guide'
     let reason = '看起來是想去的地方'
     if (has(url, SHOP_URL) || has(all, SHOP_WORD)) { kind = 'shopping'; reason = '看起來是商品或購物資訊' }
     else if (c.image && has(all, RECEIPT_WORD)) { kind = 'expense'; reason = '看起來是收據' }
     else if (c.image && has(all, MENU_WORD)) { kind = 'menu'; reason = '看起來是菜單' }
     else if (/maps\.app\.goo\.gl|google\.[a-z.]+\/maps|goo\.gl\/maps|tabelog|klook|kkday/i.test(url)) { kind = 'guide'; reason = '是地點或店家的連結' }
-    const firstLine = (c.title || c.text.split('\n')[0] || '').replace(/https?:\/\/\S+/g, '').trim().slice(0, 40)
+    const firstLine = (c.title || c.text.replace(/https?:\/\/\S+/g, '').trim().split('\n')[0] || c.pageTitle || '').replace(/https?:\/\/\S+/g, '').trim().slice(0, 40)
     return {
         kind,
         reason,
@@ -144,10 +147,12 @@ export function sharePrompt(c: SharedContent, ctx: { place: string }): string {
         '- expense：收據、發票、付款明細（只有圖片時）',
         '- menu：菜單、看板、商品說明這類需要翻譯的外文圖片（只有圖片時）',
         '不論判斷哪一種，place 都要填（看得出的地點或店家），shopping 列出內容中所有商品（最多 15 項，沒有就空陣列）。',
+        '店名、地點只能從下面的內容、網頁說明或圖片裡看出來；只有網址、看不出來時 place.title 留空字串，不要用網址或帳號名稱亂猜。',
         '',
         `標題：${c.title || '（無）'}`,
         `網址：${url || '（無）'}`,
-        `內容：${(c.text || '（無）').slice(0, 2000)}`
+        `內容：${(c.text || '（無）').slice(0, 2000)}`,
+        ...(c.pageTitle || c.pageDescription ? [`網頁標題：${c.pageTitle || '（無）'}`, `網頁說明：${(c.pageDescription || '（無）').slice(0, 1000)}`] : [])
     ].join('\n')
 }
 
@@ -208,7 +213,7 @@ export function guideFromShare(c: SharedContent, g: ShareGuess): Guide {
         id: crypto.randomUUID(),
         color: 'from-amber-400 to-orange-500',
         icon: 'fa-solid fa-location-dot',
-        desc: g.place.desc || c.text.replace(/https?:\/\/\S+/g, '').trim().slice(0, 120),
+        desc: g.place.desc || (c.text.replace(/https?:\/\/\S+/g, '').trim() || c.pageDescription || '').slice(0, 120),
         tags: g.place.tags,
         highlights: g.place.highlights,
         tips: g.place.tips,
@@ -251,4 +256,15 @@ export async function takeShareInbox(): Promise<SharedContent | null> {
     for (const req of await cache.keys()) await cache.delete(req)
     if (!meta) return null
     return { title: String(meta.title || ''), text: String(meta.text || ''), url: String(meta.url || ''), image }
+}
+
+/** 內容裡除了網址幾乎沒有字（IG、YouTube 分享常常只給網址） */
+export function onlyLink(c: SharedContent): boolean {
+    return !c.image && `${c.title} ${c.text}`.replace(/https?:\/\/\S+/g, '').replace(/\s+/g, '').length < 8
+}
+
+/** 只有 IG 網址、伺服器也讀不到貼文時：AI 無從得知店名，請使用者補文字或截圖 */
+export function needsMoreFromUser(c: SharedContent, loginWall: boolean): boolean {
+    const url = extractUrl(c)
+    return onlyLink(c) && (loginWall || (mediaTypeOf(url) === 'instagram' && !c.pageDescription))
 }

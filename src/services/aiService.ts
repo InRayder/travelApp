@@ -4,6 +4,7 @@ import { generateJson, toAiError, Type, type Schema } from './geminiClient';
 const guideSchema: Schema = {
     type: Type.OBJECT,
     properties: {
+        title: { type: Type.STRING, description: '景點或店家名稱（繁體中文，原文不同時附在括號裡，例如「太宰府天滿宮（太宰府天満宮）」）；內容看不出來就空字串' },
         color: { type: Type.STRING, description: '適合該景點氛圍的 Tailwind CSS 漸層 class，例如 from-pink-500 to-red-600' },
         icon: { type: Type.STRING, description: 'FontAwesome 6 icon class，例如 fa-solid fa-torii-gate' },
         desc: { type: Type.STRING, description: '50 字以內的精簡介紹' },
@@ -14,7 +15,7 @@ const guideSchema: Schema = {
         location: { type: Type.OBJECT, properties: { name: { type: Type.STRING } }, required: ['name'] },
         user_notes: { type: Type.STRING, description: '根據內容摘要出的個人化筆記' },
     },
-    required: ['color', 'icon', 'desc', 'tags', 'highlights', 'tips', 'location'],
+    required: ['title', 'color', 'icon', 'desc', 'tags', 'highlights', 'tips', 'location'],
 };
 
 const placementSchema: Schema = {
@@ -42,7 +43,7 @@ export async function generateGuideFromContent(
     text: string,
     url: string,
     enableGoogleSearch?: boolean
-): Promise<Guide> {
+): Promise<Guide & { title: string }> {
     const prompt = `
     你是一個專業的旅遊規劃師。請根據以下提供的內容（可能包含社群貼文文字與連結），分析並整理出一份詳細的旅遊景點攻略。
     
@@ -50,7 +51,8 @@ export async function generateGuideFromContent(
     網址: ${url}
     內容: ${text}
 
-    請以繁體中文填寫各欄位。location.name 為地點名稱（例如「福岡・太宰府」），user_notes 例如「必吃梅枝餅」。
+    請以繁體中文填寫各欄位。title 是景點或店家名稱（從貼文文字、hashtag、打卡地點找），location.name 為地點名稱（例如「福岡・太宰府」），user_notes 例如「必吃梅枝餅」。
+    店名只能從內容裡找；如果只有網址、內容看不出來，title 留空字串，不要用帳號名稱或網址亂猜。
     `;
 
     try {
@@ -62,6 +64,7 @@ export async function generateGuideFromContent(
 
         return {
             id: crypto.randomUUID(),
+            title: String(data.title || '').trim(),
             color: data.color || 'from-gray-400 to-gray-600',
             icon: data.icon || 'fa-solid fa-location-dot',
             desc: data.desc || '',
