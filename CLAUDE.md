@@ -1,0 +1,23 @@
+# 專案規則（給 Claude 與協作者）
+
+Easy Trip：Vue 3 `<script setup>` + Pinia + Tailwind 的旅遊規劃 PWA。
+
+## 每個改功能的 PR 都要做
+
+1. **使用說明**：使用者看得到的功能有新增、修改、移除（入口、按鈕名稱、步驟、限制、AI 次數、權限、要不要有旅伴），同一個 PR 更新 `src/data/helpContent.ts`。
+   - 每一項寫清楚：入口 `where`、做什麼 `what`、步驟 `steps`、注意事項 `notes`、AI 次數 `ai`、標籤 `tags`（`ai` 用到 AI、`companions` 有旅伴才出現、`login` 需要登入、`edit` 需要編輯權限、`setup` 需要管理者設定）。
+   - 新增頁面（router）要加一個有 `route` 的章節，否則 `helpContent` 測試會失敗。
+   - 移除的功能要從說明裡拿掉。
+2. **CHANGELOG.md**：寫在 `## [Unreleased]`，用一般使用者看得懂的話。
+3. **firestore.rules / storage.rules**：有改的話在 PR 說明與 CHANGELOG 寫「需要重新發布」。
+4. 跑 `npm test` 和 `npm run typecheck`。
+
+## 升版
+
+- 改 `package.json`（與 `package-lock.json` 開頭兩處）的版號，CHANGELOG 把 Unreleased 移到新版號。
+- major.minor 變了時，對照 CHANGELOG 把 `src/data/helpContent.ts` 整份對過一次，再把 `HELP_REVIEWED_FOR` 改成新版號（沒改測試會失敗）。
+
+## 寫作
+
+- 介面文字、說明、CHANGELOG、PR 都用台灣繁體中文，口語、短句。
+- 只有真的會呼叫 AI 的按鈕才用魔杖圖示（`fa-wand-magic-sparkles`）。
