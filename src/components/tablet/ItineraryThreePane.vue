@@ -28,6 +28,10 @@
         <button v-if="days.length > 1" type="button" class="w-9 h-9 rounded-lg text-[#8C877D] hover:text-red-500 hover:bg-[#F6F3EA]" :aria-label="`刪除 Day ${currentDayIndex + 1}`" :title="`刪除 Day ${currentDayIndex + 1}`" @click="emit('delete-day', currentDayIndex)">
           <font-awesome-icon icon="fa-solid fa-trash" />
         </button>
+        <button type="button" class="relative w-9 h-9 shrink-0 rounded-full border border-[#DCD4BF] bg-white flex items-center justify-center hover:border-[#E6B422]" data-test="open-trip-check" aria-label="行程體檢" title="行程體檢" @click="emit('check')">
+          <font-awesome-icon icon="fa-solid fa-stethoscope" class="text-sm" />
+          <span v-if="checkCount" class="absolute -top-1 -right-1 min-w-[18px] h-[18px] px-1 rounded-full bg-[#B4533A] text-white text-[11px] font-bold flex items-center justify-center">{{ checkCount }}</span>
+        </button>
         <button type="button" class="h-9 px-3.5 rounded-full border border-[#DCD4BF] bg-white text-sm flex items-center gap-1.5 hover:border-[#E6B422]" @click="emit('add')">
           <font-awesome-icon icon="fa-solid fa-plus" class="text-xs" />新增
         </button>
@@ -155,12 +159,15 @@ const props = defineProps<{
   backups: Event[]
   cost: CostSummary
   checkoutHotel: Event | null
+  /** 行程體檢要處理的問題數 */
+  checkCount?: number
 }>()
 
 const emit = defineEmits<{
   (e: 'select-day', index: number): void
   (e: 'select-event', index: number): void
   (e: 'add'): void
+  (e: 'check'): void
   (e: 'edit', item: Event, index: number, scrollToTransport?: boolean): void
   (e: 'open-guide', item: Event): void
   (e: 'open-expense', item: Event): void
