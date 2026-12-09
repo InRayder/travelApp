@@ -84,5 +84,9 @@ describe('結算後的記帳畫面', () => {
         const m = mount(ExpenseModal, { props: { isOpen: true, initialData: store.expenses[0] }, global: { stubs: { 'font-awesome-icon': true } } })
         expect(m.find('[data-test="expense-locked"]').exists()).toBe(true)
         expect(m.text()).not.toContain('儲存支出')
+        // 所有欄位都不能改
+        expect(m.findAll('fieldset').every(f => f.attributes('disabled') !== undefined)).toBe(true)
+        expect(m.findAll('fieldset').length).toBeGreaterThan(0)
+        expect((m.find('fieldset input').element as HTMLInputElement).matches(':disabled')).toBe(true)
     })
 })
