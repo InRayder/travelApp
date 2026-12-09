@@ -7,6 +7,8 @@ import { useTripListStore } from './tripList'
 import { useTripStore } from './trip'
 import { useNotificationStore } from './notification'
 import { refreshAiAccess } from '../services/aiProxy'
+import { leaveAllSharedTrips } from '../services/members'
+import { deleteMyProfile } from '../services/payProfile'
 
 /** 使用者看過「要不要上傳本機行程」的提示後就不再自動跳出（每個帳號記一次） */
 const MIGRATION_PROMPTED_KEY = 'easy_trip_migration_prompted_v1'
@@ -186,10 +188,8 @@ export const useAuthStore = defineStore('auth', {
                     }
                 }
                 // 先退出別人分享給我的行程，再刪掉我擁有的行程（含分享給別人的）
-                const { leaveAllSharedTrips } = await import('../services/members')
                 await leaveAllSharedTrips()
                 await deleteAllOwnedCloudTrips()
-                const { deleteMyProfile } = await import('../services/payProfile')
                 // 個人資料清不掉（例如規則還沒更新）不擋刪除帳號
                 await deleteMyProfile(fbUser.uid).catch(e => console.warn('[auth] 刪除個人資料失敗', e))
                 await fbUser.delete()

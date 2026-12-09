@@ -63,6 +63,22 @@ export default defineConfig({
       '@': path.resolve(__dirname, './src')
     }
   },
+  build: {
+    // 最大的兩個檔案約 1MB：maplibre-gl（只在開地圖時才載入）、FontAwesome 全套圖示（行程／攻略圖示名稱是動態的，不能只挑用到的）
+    chunkSizeWarningLimit: 1100,
+    rollupOptions: {
+      output: {
+        // 把大型第三方套件拆成獨立檔案：首頁可平行下載，且 App 更新時這些檔案不變、可沿用瀏覽器快取
+        manualChunks(id) {
+          if (!id.includes('node_modules')) return
+          if (id.includes('/@google/genai/')) return 'vendor-genai'
+          if (id.includes('/@fortawesome/')) return 'vendor-icons'
+          if (id.includes('/leaflet/') || id.includes('/sortablejs/') || id.includes('/markdown-it/')) return 'vendor-ui'
+          if (/\/node_modules\/(@vue|vue|vue-router|pinia|pinia-plugin-persistedstate)\//.test(id)) return 'vendor-vue'
+        }
+      }
+    }
+  },
   server: {
     host: true  // 監聽所有網路介面，允許手機等外部裝置訪問
   }

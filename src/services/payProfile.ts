@@ -1,7 +1,8 @@
-import { reactive } from 'vue'
+import { reactive, watch } from 'vue'
 import type { PaymentAccount } from '../stores/types'
 import { getFirebase } from './firebase'
-import { getCloudUser } from './cloudSync'
+import { getCloudUser, syncState } from './cloudSync'
+import { useAuthStore } from '../stores/auth'
 import { toAccountList, sameAccountList } from '../utils/payment'
 
 /**
@@ -74,9 +75,6 @@ const published = new Set<string>()
  * 每個「行程＋內容」只嘗試一次，失敗（例如規則還沒部署）也不會一直重試。
  */
 export async function installPayProfileSync() {
-    const { watch } = await import('vue')
-    const { useAuthStore } = await import('../stores/auth')
-    const { syncState } = await import('./cloudSync')
     const auth = useAuthStore()
     watch(() => auth.user?.uid || null, uid => { published.clear(); void loadPayProfile(uid) }, { immediate: true })
     watch(
