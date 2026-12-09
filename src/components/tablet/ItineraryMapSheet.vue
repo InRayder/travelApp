@@ -11,6 +11,10 @@
           <div class="text-[13px] text-[#6E695F]">{{ days.length }} 天・預估 {{ tripTotal }}</div>
           <h1 class="text-[22px] font-black truncate">{{ store.title || '我的旅程' }}</h1>
         </div>
+        <button type="button" class="relative w-11 h-11 rounded-xl border border-[#DCD4BF] bg-white flex items-center justify-center" aria-label="行程體檢" data-test="open-trip-check" @click="emit('check')">
+          <font-awesome-icon icon="fa-solid fa-stethoscope" />
+          <span v-if="checkCount" class="absolute -top-1.5 -right-1.5 min-w-[18px] h-[18px] px-1 rounded-full bg-[#B4533A] text-white text-[11px] font-bold flex items-center justify-center">{{ checkCount }}</span>
+        </button>
         <button type="button" class="w-11 h-11 rounded-xl bg-[#2E2C29] text-white flex items-center justify-center" aria-label="新增行程" @click="emit('add')">
           <font-awesome-icon icon="fa-solid fa-plus" />
         </button>
@@ -138,12 +142,15 @@ const props = defineProps<{
   backups: Event[]
   cost: CostSummary
   checkoutHotel: Event | null
+  /** 行程體檢要處理的問題數 */
+  checkCount?: number
 }>()
 
 const emit = defineEmits<{
   (e: 'select-day', index: number): void
   (e: 'select-event', index: number): void
   (e: 'add'): void
+  (e: 'check'): void
   (e: 'edit', item: Event, index: number, scrollToTransport?: boolean): void
   (e: 'open-guide', item: Event): void
   (e: 'open-expense', item: Event): void
