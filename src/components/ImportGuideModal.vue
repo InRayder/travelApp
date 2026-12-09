@@ -61,6 +61,7 @@
             <div>
               <label class="text-xs font-bold text-gray-500 block mb-1">內容描述 (Description / Caption)</label>
               <textarea v-model="form.text" rows="6" class="w-full bg-gray-50 border border-gray-200 rounded-xl p-3 text-sm focus:outline-none focus:border-jp-mustard transition-colors resize-none" placeholder="貼上貼文內容或輸入影片重點..."></textarea>
+              <p v-if="igOnly" class="text-xs text-[#7A5B00] bg-[#FFF6DB] rounded-lg px-3 py-2 mt-1" data-test="import-ig-hint">IG 連結看不到貼文內容（要登入 IG），只給連結 AI 抓不到店名。請把貼文文字複製貼在這裡。</p>
               <p class="text-[10px] text-gray-400 mt-1 text-right">越詳細的描述能讓 AI 分析越準確</p>
             </div>
 
@@ -183,9 +184,10 @@
 </template>
 
 <script setup lang="ts">
-import { ref, reactive, watch, toRef } from 'vue'
+import { ref, reactive, watch, toRef, computed } from 'vue'
 import { useTripStore } from '../stores/trip.ts'
 import { generateGuideFromContent } from '../services/aiService'
+import { fetchLinkPreview } from '../services/linkPreview'
 import type { Guide } from '../stores/trip.ts'
 import { useDynamicZIndex } from '../composables/useZIndex'
 import { useAiAvailable } from '../composables/useAiAvailable'
@@ -284,6 +286,9 @@ watch(analyzedData, (newData) => {
   }
 })
 
+// IG 只給連結、沒貼內容：提醒貼文字
+const igOnly = computed(() => /instagram\.com|instagr\.am/i.test(form.url) && form.text.replace(/https?:\/\/\S+/g, '').trim().length < 8)
+
 const analyze = async () => {
   if (!form.url && !form.text) return
   
@@ -299,14 +304,25 @@ const analyze = async () => {
   try {
     const model = store.settings.aiSettings?.model
     
-    // Call AI Service
-    const result = await generateGuideFromContent(apiKey, model || '', form.text, form.url, store.settings.aiSettings?.enableGoogleSearch)
+    // 只有連結時先讀網頁標題與說明（登入時才有），一起給 AI
+    let text = form.text
+    if (form.url && text.replace(/https?:\/\/\S+/g, '').trim().length < 8) {
+      const p = await fetchLinkPreview(form.url)
+      if (p && (p.title || p.description)) text = [text, `網頁標題：${p.title}`, `網頁說明：${p.description}`].filter(Boolean).join('\n')
+    }
+    const result = await generateGuideFromContent(apiKey, model || '', text, form.url, store.settings.aiSettings?.enableGoogleSearch)
     
     analyzedData.value = result as Guide & { title: string }
     
     // If title is missing from AI (fallback), try to extract from text or use default
+    if (!analyzedData.value.title && igOnly.value) {
+        // IG 只有連結：AI 看不到貼文，與其給一張「新景點」，不如請使用者貼文字
+        analyzedData.value = null
+        error.value = 'IG 連結讀不到貼文內容，抓不到店名。請把貼文文字貼到「內容描述」再分析一次。'
+        return
+    }
     if (!analyzedData.value.title) {
-        analyzedData.value.title = '新景點'
+        analyzedData.value.title = analyzedData.value.location?.name || '新景點'
     }
 
   } catch (e: any) {

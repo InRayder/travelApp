@@ -5,58 +5,82 @@ import vue from '@vitejs/plugin-vue'
 import { VitePWA } from 'vite-plugin-pwa'
 import path from 'path'
 
+// 預覽版（Vercel 的 PR 預覽部署，或本機設 PREVIEW_BUILD=1）：App 名稱、圖示、頁首都標「測試版」，裝到手機不會跟正式版搞混
+const isPreviewBuild = (!!process.env.VERCEL_ENV && process.env.VERCEL_ENV !== 'production') || process.env.PREVIEW_BUILD === '1'
+const buildInfo = {
+  preview: isPreviewBuild,
+  branch: process.env.VERCEL_GIT_COMMIT_REF || '',
+  sha: (process.env.VERCEL_GIT_COMMIT_SHA || '').slice(0, 7)
+}
+const iconDir = isPreviewBuild ? 'preview/' : ''
+
 // https://vite.dev/config/
 export default defineConfig({
+  define: {
+    __BUILD_INFO__: JSON.stringify(buildInfo)
+  },
   plugins: [
     vue(),
+    {
+      // 預覽版：主畫面名稱（iPhone 讀 apple-mobile-web-app-title、title）與 iPhone 圖示換成測試版
+      name: 'preview-build-html',
+      transformIndexHtml(html) {
+        if (!isPreviewBuild) return html
+        return html
+          .replace('href="/apple-touch-icon.png"', 'href="/preview/apple-touch-icon.png"')
+          .replace(/<title>[^<]*<\/title>/, '<title>ET 測試版</title>\n  <meta name="apple-mobile-web-app-title" content="ET 測試版" />')
+      }
+    },
     VitePWA({
       registerType: 'autoUpdate',
-      includeAssets: ['favicon.ico', 'apple-touch-icon.png', 'masked-icon.svg', 'example/*.svg'],
+      includeAssets: ['favicon.ico', 'apple-touch-icon.png', 'masked-icon.svg', 'example/*.svg', ...(isPreviewBuild ? ['preview/*.png'] : [])],
       workbox: {
         // @google/genai 使 index 主 chunk 略超過預設 2MB 上限，故放寬快取限制
         maximumFileSizeToCacheInBytes: 3 * 1024 * 1024,
         // 登入代理（/__/auth）與 API 要真的連到伺服器，不能被離線快取的首頁攔下來
-        navigateFallbackDenylist: [/^\/__\//, /^\/api\//],
-        // 旅途提醒：收到推播時顯示通知、點通知打開 App（public/push-sw.js）
-        importScripts: ['push-sw.js']
+        navigateFallbackDenylist: [/^\/__\//, /^\/api\//, /^\/share-target/],
+        // 旅途提醒：收到推播時顯示通知、點通知打開 App（public/push-sw.js）；分享進 App（public/share-sw.js）
+        importScripts: ['push-sw.js', 'share-sw.js']
       },
       manifest: {
-        name: 'Easy Trip',
-        short_name: 'Easy Trip',
+        name: isPreviewBuild ? 'Easy Trip 測試版' : 'Easy Trip',
+        short_name: isPreviewBuild ? 'ET 測試版' : 'Easy Trip',
         lang: 'zh-TW',
         description: 'Easy Trip Itinerary',
-        theme_color: '#ffffff',
+        theme_color: isPreviewBuild ? '#DC2626' : '#ffffff',
+        // 分享進 App：網址、文字、圖片都收（public/share-sw.js 暫存後打開 /share）
         share_target: {
-          action: '/',
-          method: 'GET',
-          enctype: 'application/x-www-form-urlencoded',
+          action: '/share-target',
+          method: 'POST',
+          enctype: 'multipart/form-data',
           params: {
             title: 'title',
             text: 'text',
-            url: 'url'
+            url: 'url',
+            files: [{ name: 'files', accept: ['image/*'] }]
           }
         },
         // Android 長按 App 圖示的捷徑（iOS 不支援）
         shortcuts: [
-          { name: '今天', short_name: '今天', url: '/today', icons: [{ src: 'pwa-192x192.png', sizes: '192x192' }] },
-          { name: '拍收據記帳', short_name: '拍收據', url: '/today?snap=receipt', icons: [{ src: 'pwa-192x192.png', sizes: '192x192' }] },
-          { name: '拍菜單翻譯', short_name: '拍菜單', url: '/today?snap=menu', icons: [{ src: 'pwa-192x192.png', sizes: '192x192' }] },
-          { name: '記一筆', short_name: '記一筆', url: '/accounting?add=1', icons: [{ src: 'pwa-192x192.png', sizes: '192x192' }] }
+          { name: '今天', short_name: '今天', url: '/today', icons: [{ src: `${iconDir}pwa-192x192.png`, sizes: '192x192' }] },
+          { name: '拍收據記帳', short_name: '拍收據', url: '/today?snap=receipt', icons: [{ src: `${iconDir}pwa-192x192.png`, sizes: '192x192' }] },
+          { name: '拍菜單翻譯', short_name: '拍菜單', url: '/today?snap=menu', icons: [{ src: `${iconDir}pwa-192x192.png`, sizes: '192x192' }] },
+          { name: '記一筆', short_name: '記一筆', url: '/accounting?add=1', icons: [{ src: `${iconDir}pwa-192x192.png`, sizes: '192x192' }] }
         ],
         icons: [
           {
-            src: 'pwa-192x192.png',
+            src: `${iconDir}pwa-192x192.png`,
             sizes: '192x192',
             type: 'image/png'
           },
           {
-            src: 'pwa-512x512.png',
+            src: `${iconDir}pwa-512x512.png`,
             sizes: '512x512',
             type: 'image/png'
           },
           {
             // Android 會把圖示裁成圓形或其他形狀，這張的圖案縮在中間安全區
-            src: 'pwa-maskable-512x512.png',
+            src: `${iconDir}pwa-maskable-512x512.png`,
             sizes: '512x512',
             type: 'image/png',
             purpose: 'maskable'
