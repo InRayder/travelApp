@@ -41,7 +41,15 @@ describe('分享進來頁', () => {
         const cat = store.checklists.find(c => c.name === '購物清單')!
         expect(cat.items.map(i => i.text)).toEqual(['博多通りもん（明月堂）'])
         expect(cat.items[0].link).toBe('https://item.rakuten.co.jp/meigetsudo/1')
+        // 加好後畫面清空，回到可以貼下一筆的狀態，留一行提示可點過去看
+        await flushPromises()
+        expect(w.find('[data-test="share-paste"]').exists()).toBe(true)
+        expect((w.find('[data-test="share-paste-text"]').element as HTMLTextAreaElement).value).toBe('')
+        expect(w.find('[data-test="share-last-saved"]').text()).toContain('購物清單')
+        expect(push).not.toHaveBeenCalled()
+        await w.find('[data-test="share-last-saved-go"]').trigger('click')
         expect(push).toHaveBeenCalledWith({ path: '/checklist', query: { cat: cat.id } })
+        expect(w.find('[data-test="share-last-saved"]').exists()).toBe(false)
     })
 
     it('GET 分享進來，AI 判斷是攻略；可以改選，加到攻略想去', async () => {
@@ -63,7 +71,9 @@ describe('分享進來頁', () => {
         const g = store.attractionGuides['一蘭 中洲店']
         expect(g.media_type).toBe('instagram')
         expect(g.status).toBe('want_to_go')
-        expect(push).toHaveBeenCalledWith('/guides')
+        await flushPromises()
+        expect(w.find('[data-test="share-paste"]').exists()).toBe(true)
+        expect(w.find('[data-test="share-last-saved"]').text()).toContain('一蘭 中洲店')
     })
 
     it('IG 只給網址：提示貼文字或截圖，補上後重新判斷', async () => {

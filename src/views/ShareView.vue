@@ -6,6 +6,13 @@
         <h1 class="mt-0.5 text-2xl md:text-[28px] font-black">分享進來</h1>
       </header>
 
+      <!-- 剛加好一筆：畫面已清空，可以接著分享下一筆 -->
+      <div v-if="!content && lastSaved" class="mt-4 rounded-2xl bg-[#EEF6EA] border border-[#CFE3C6] px-4 py-3 flex items-center gap-3" data-test="share-last-saved">
+        <font-awesome-icon icon="fa-solid fa-check" class="text-[#4F7A3A]" />
+        <div class="flex-1 min-w-0 text-sm font-bold text-[#3D5E2D] truncate">{{ lastSaved.text }}</div>
+        <button type="button" class="shrink-0 text-sm font-black text-[#3D5E2D] underline underline-offset-2" data-test="share-last-saved-go" @click="goLastSaved">去看看</button>
+      </div>
+
       <!-- 沒有分享內容：自己貼上或選圖片（iPhone 用這個） -->
       <section v-if="!content" class="mt-4 rounded-2xl bg-white border border-[#EEE8D8] p-4" data-test="share-paste">
         <p class="text-sm text-[#6E695F]">複製了 IG、YouTube、網頁連結或截圖，按「貼上」就好；也可以從相簿選圖片。Android 或電腦安裝成 App 後，在其他 App 按「分享」選 Easy Trip 也會到這裡。</p>
@@ -177,7 +184,7 @@
 
 <script setup lang="ts">
 import { computed, onMounted, ref, watch } from 'vue'
-import { useRoute, useRouter } from 'vue-router'
+import { useRoute, useRouter, type RouteLocationRaw } from 'vue-router'
 import AddToItineraryModal from '../components/AddToItineraryModal.vue'
 import { useTripStore } from '../stores/trip'
 import { useNotificationStore } from '../stores/notification'
@@ -211,6 +218,18 @@ const pasteText = ref('')
 const loginWall = ref(false)
 const moreText = ref('')
 const moreImage = ref('')
+/** 剛加好的那一筆：畫面清空後留一行提示，可以點過去看 */
+const lastSaved = ref<{ text: string; to: RouteLocationRaw } | null>(null)
+function goLastSaved() {
+  const to = lastSaved.value?.to
+  lastSaved.value = null
+  if (to) void router.push(to)
+}
+function done(text: string, to: RouteLocationRaw) {
+  notify.add(text, 'success')
+  restart()
+  lastSaved.value = { text, to }
+}
 const needMore = computed(() => !!content.value && !analyzing.value && needsMoreFromUser(content.value, loginWall.value))
 let controller: AbortController | null = null
 
@@ -291,10 +310,19 @@ function restart() {
   guess.value = null
   loginWall.value = false
   pasteText.value = ''
+  moreText.value = ''
+  moreImage.value = ''
+  aiError.value = ''
+  clipboardNote.value = ''
+  placeTitle.value = ''
+  placeLocation.value = ''
+  shopItems.value = []
+  guideToAdd.value = null
 }
 
 async function setContent(c: SharedContent) {
   if (c.image) c = { ...c, image: await shrinkImageDataUrl(c.image, 1600, 0.82, 0).catch(() => c.image) }
+  lastSaved.value = null
   content.value = c
   void analyze()
 }
@@ -385,8 +413,7 @@ function savePlace() {
   const title = uniqueGuideTitle(placeTitle.value)
   store.updateGuide(title, g)
   if (kind.value === 'guide') {
-    notify.add(`已加到攻略「想去」：${title}`, 'success')
-    void router.push('/guides')
+    done(`已加到攻略「想去」：${title}`, '/guides')
   } else {
     guideToAdd.value = { ...g, title }
   }
@@ -408,16 +435,14 @@ function addToDay({ dayIndex, time }: { dayIndex: number; time: string }) {
   const { title, ...guide } = g
   store.updateGuide(title, { ...guide, status: 'planned' })
   guideToAdd.value = null
-  notify.add(`已加入第 ${dayIndex + 1} 天的行程`, 'success')
-  void router.push('/')
+  done(`已加入第 ${dayIndex + 1} 天的行程：${g.title}`, '/')
 }
 
 function saveShopping() {
   const added = store.addShoppingItems(pickedShop.value.map(i => ({ text: i.text, link: link.value || undefined })), SHOPPING_CATEGORY)
   if (!added && !store.canEditTrip) return
-  notify.add(added ? `已加到購物清單 ${added} 項` : '這些都已經在購物清單裡了', added ? 'success' : 'info')
   const cat = store.checklists.find(c => c.name === SHOPPING_CATEGORY)
-  void router.push(cat ? { path: '/checklist', query: { cat: cat.id } } : '/checklist')
+  done(added ? `已加到「${SHOPPING_CATEGORY}」${added} 項` : '這些都已經在購物清單裡了', cat ? { path: '/checklist', query: { cat: cat.id } } : '/checklist')
 }
 
 function toSnap() {
