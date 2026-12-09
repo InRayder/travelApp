@@ -231,6 +231,23 @@ service cloud.firestore {
         allow write: if (sub == 'expenses' && can(tripData(tripId), 'canExpense') && tripData(tripId).get('settlement', null) == null)
           || (sub in ['days', 'guides', 'checklists', 'passes'] && can(tripData(tripId), 'canEdit'));
       }
+
+      // 一分鐘日記：每人每天一篇（文件 id 是「日期_uid」），只能寫自己的；擁有者刪除行程時可以一起刪
+      function diaryOk(d, entryId) {
+        return d.keys().hasOnly(['date', 'uid', 'name', 'text', 'mood', 'ratings', 'photos', 'updatedAt'])
+          && d.uid == me()
+          && d.date is string && entryId == d.date + '_' + me()
+          && d.name is string && d.name.size() <= 40
+          && d.text is string && d.text.size() <= 200
+          && d.mood is string && d.mood.size() <= 20
+          && d.ratings is map && d.ratings.size() <= 60
+          && d.photos is list && d.photos.size() <= 3;
+      }
+      match /diary/{entryId} {
+        allow read: if isMemberOf(tripData(tripId));
+        allow create, update: if isMemberOf(tripData(tripId)) && diaryOk(request.resource.data, entryId);
+        allow delete: if signedIn() && (resource.data.uid == me() || tripData(tripId).ownerId == me());
+      }
     }
 
     // 邀請：知道邀請碼的登入者可以讀（加入前顯示行程名稱）；只有建立者能列出、作廢、刪除
