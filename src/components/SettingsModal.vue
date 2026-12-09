@@ -46,6 +46,21 @@
                 </button>
               </div>
             </template>
+            <button
+              type="button"
+              class="mx-3 mt-4 w-[calc(100%-1.5rem)] flex items-center gap-3 px-3.5 py-3 rounded-2xl bg-white border border-[#EEE7D6] text-left hover:bg-[#FFFBEF]"
+              data-test="settings-help"
+              @click="openHelp"
+            >
+              <span class="w-8 h-8 rounded-lg flex items-center justify-center shrink-0 text-sm bg-[#F3E7CA] text-[#8A6A00]">
+                <font-awesome-icon icon="fa-solid fa-circle-question" />
+              </span>
+              <span class="flex-1 min-w-0">
+                <span class="block font-bold text-sm text-jp-dark">使用說明</span>
+                <span class="block text-xs text-gray-500 truncate">每個功能在哪裡、怎麼用</span>
+              </span>
+              <font-awesome-icon icon="fa-solid fa-chevron-right" class="text-xs text-[#C9BE9F]" />
+            </button>
             <p class="text-center text-[11px] text-gray-400 pt-5">{{ appName }} v{{ appVersion }}</p>
           </div>
         </nav>
@@ -110,6 +125,7 @@ import { useDynamicZIndex, settingsLayer } from '../composables/useZIndex'
 import { useConfirmModal } from '../composables/useConfirmModal'
 import { SETTINGS_DIALOG_KEY } from './settings/dialog'
 import pkg from '../../package.json'
+import { useRouter } from 'vue-router'
 
 const appName = pkg.name
 const appVersion = pkg.version
@@ -122,6 +138,12 @@ const { zIndex } = useDynamicZIndex(toRef(props, 'isOpen'))
 watch([() => props.isOpen, zIndex], ([open, z]) => { settingsLayer.value = open ? z : 0 }, { immediate: true })
 
 const emit = defineEmits(['close'])
+
+const router = useRouter()
+function openHelp() {
+  emit('close')
+  router?.push('/help')
+}
 
 const store = useTripStore()
 const tripList = useTripListStore()

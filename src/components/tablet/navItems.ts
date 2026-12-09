@@ -8,5 +8,6 @@ export const PRIMARY_NAV = [
 ]
 export const SECONDARY_NAV = [
   { to: '/conversation', label: '會話', icon: 'fa-solid fa-comments' },
-  { to: '/booklet', label: '旅遊小冊', icon: 'fa-solid fa-book' }
+  { to: '/booklet', label: '旅遊小冊', icon: 'fa-solid fa-book' },
+  { to: '/help', label: '使用說明', icon: 'fa-solid fa-circle-question' }
 ]
