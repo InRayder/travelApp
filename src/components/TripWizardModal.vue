@@ -5,18 +5,18 @@
       <div class="absolute inset-0 bg-black/40" @click="requestClose"></div>
       <div class="relative w-full sm:max-w-xl max-h-[94dvh] bg-[#FDFCF6] text-[#33312D] rounded-t-3xl sm:rounded-3xl shadow-2xl flex flex-col overflow-hidden">
         <header class="px-5 pt-5 pb-3 flex items-center gap-3 shrink-0">
-          <button v-if="step > 0 && step < 4" type="button" class="w-9 h-9 -ml-2 rounded-full text-gray-500" aria-label="上一步" @click="step--">
+          <button v-if="step > 0 && step < RESULT" type="button" class="w-9 h-9 -ml-2 rounded-full text-gray-500" aria-label="上一步" @click="step--">
             <font-awesome-icon icon="fa-solid fa-chevron-left" />
           </button>
           <span v-else class="w-9 h-9 rounded-full bg-[#2E2C29] text-[#F3D06B] flex items-center justify-center"><font-awesome-icon icon="fa-solid fa-wand-magic-sparkles" /></span>
           <div class="flex-1 min-w-0">
             <h3 class="text-lg font-black leading-tight">AI 幫我排行程</h3>
-            <p class="text-xs text-[#8A8478]">{{ step < 4 ? `第 ${step + 1} / 4 題` : (outline ? outline.summary : '排行程中…') }}</p>
+            <p class="text-xs text-[#8A8478]">{{ step < QUESTIONS ? `第 ${step + 1} / ${QUESTIONS} 題` : step === FOLLOW ? '第二輪：再多回答幾題（選填）' : (outline ? outline.summary : '排行程中…') }}</p>
           </div>
           <button type="button" class="w-9 h-9 rounded-full text-gray-400 hover:text-gray-600" aria-label="關閉" @click="requestClose"><font-awesome-icon icon="fa-solid fa-times" /></button>
         </header>
-        <div v-if="step < 4" class="px-5 shrink-0">
-          <div class="h-1.5 rounded-full bg-[#F1ECDD] overflow-hidden"><div class="h-full bg-[#E6B422] transition-all" :style="{ width: `${(step + 1) * 25}%` }"></div></div>
+        <div v-if="step < QUESTIONS" class="px-5 shrink-0">
+          <div class="h-1.5 rounded-full bg-[#F1ECDD] overflow-hidden"><div class="h-full bg-[#E6B422] transition-all" :style="{ width: `${(step + 1) * (100 / QUESTIONS)}%` }"></div></div>
         </div>
 
         <div class="flex-1 overflow-y-auto px-5 py-4 flex flex-col gap-4 [&>*]:shrink-0">
@@ -61,8 +61,75 @@
             </div>
           </template>
 
-          <!-- 2. 跟誰 -->
+          <!-- 2. 已經訂好的（選填）：航班、住宿當固定點 -->
           <template v-else-if="step === 1">
+            <h4 class="text-xl font-black">已經訂好什麼了嗎？</h4>
+            <p class="text-sm text-[#6E695F] -mt-2">選填。填了機票和飯店，AI 會照著抵達、起飛時間排第一天和最後一天，每晚從住的地方出發、回來。</p>
+
+            <div class="rounded-2xl bg-white border border-[#EDE6D3] p-3 flex flex-col gap-2" data-test="wizard-paste">
+              <span class="text-sm font-bold"><font-awesome-icon icon="fa-solid fa-wand-magic-sparkles" class="mr-1.5 text-[#C99A12]" />貼上訂單，AI 幫你填</span>
+              <textarea v-model="pasteText" rows="3" placeholder="把機票、訂房確認信的文字貼在這裡" class="px-3 py-2 rounded-xl border border-[#EDE6D3] bg-[#FDFCF6] text-sm" data-test="wizard-paste-text"></textarea>
+              <div class="flex gap-2">
+                <button type="button" class="flex-1 h-10 rounded-xl bg-[#2E2C29] text-white text-sm font-bold disabled:opacity-40" :disabled="!aiAvailable || parsing || !pasteText.trim()" data-test="wizard-paste-read" @click="readBooking()">
+                  <font-awesome-icon v-if="parsing" icon="fa-solid fa-spinner" spin class="mr-1" />讀取文字
+                </button>
+                <label class="flex-1 h-10 rounded-xl border border-[#EDE6D3] text-sm font-bold flex items-center justify-center cursor-pointer" :class="!aiAvailable || parsing ? 'opacity-40 pointer-events-none' : ''">
+                  <font-awesome-icon icon="fa-solid fa-image" class="mr-1.5" />上傳截圖
+                  <input type="file" accept="image/*" class="hidden" data-test="wizard-paste-file" @change="onBookingImage" />
+                </label>
+              </div>
+              <p v-if="parseMsg" class="text-xs" :class="parseError ? 'text-red-600' : 'text-[#4F6234]'" data-test="wizard-paste-msg">{{ parseMsg }}</p>
+            </div>
+
+            <div v-for="k in (['outbound', 'inbound'] as const)" :key="k" class="rounded-2xl bg-white border border-[#EDE6D3] p-3 flex flex-col gap-2" :data-test="`wizard-flight-${k}`">
+              <div class="flex items-center gap-2">
+                <span class="flex-1 text-sm font-bold"><font-awesome-icon icon="fa-solid fa-plane" class="mr-1.5 text-[#C99A12]" :class="k === 'inbound' ? 'rotate-180' : ''" />{{ k === 'outbound' ? '去程航班' : '回程航班' }}</span>
+                <button v-if="!form.booked[k]" type="button" class="text-sm font-bold text-[#C99A12]" :data-test="`wizard-add-${k}`" @click="addFlight(k)">＋ 填寫</button>
+                <button v-else type="button" class="text-xs text-[#8A8478]" @click="form.booked[k] = null">移除</button>
+              </div>
+              <template v-if="form.booked[k]">
+                <div class="grid grid-cols-3 gap-2">
+                  <input v-model="form.booked[k]!.flightNo" placeholder="航班 IT720" class="h-10 px-2 rounded-lg border border-[#EDE6D3] text-sm uppercase" />
+                  <input v-model="form.booked[k]!.from" placeholder="出發 TPE" class="h-10 px-2 rounded-lg border border-[#EDE6D3] text-sm uppercase" />
+                  <input v-model="form.booked[k]!.to" placeholder="抵達 FUK" class="h-10 px-2 rounded-lg border border-[#EDE6D3] text-sm uppercase" />
+                </div>
+                <div class="grid grid-cols-3 gap-2 text-xs text-[#8A8478]">
+                  <label class="flex flex-col gap-0.5">日期<input v-model="form.booked[k]!.date" type="date" class="h-10 px-1 rounded-lg border border-[#EDE6D3] text-sm text-[#33312D]" /></label>
+                  <label class="flex flex-col gap-0.5">起飛<input v-model="form.booked[k]!.dep" type="time" class="h-10 px-1 rounded-lg border border-[#EDE6D3] text-sm text-[#33312D]" :data-test="`wizard-${k}-dep`" /></label>
+                  <label class="flex flex-col gap-0.5">抵達<input v-model="form.booked[k]!.arr" type="time" class="h-10 px-1 rounded-lg border border-[#EDE6D3] text-sm text-[#33312D]" :data-test="`wizard-${k}-arr`" /></label>
+                </div>
+              </template>
+            </div>
+
+            <div class="rounded-2xl bg-white border border-[#EDE6D3] p-3 flex flex-col gap-2" data-test="wizard-stays">
+              <div class="flex items-center gap-2">
+                <span class="flex-1 text-sm font-bold"><font-awesome-icon icon="fa-solid fa-bed" class="mr-1.5 text-[#C99A12]" />住宿</span>
+                <button type="button" class="text-sm font-bold text-[#C99A12]" data-test="wizard-add-stay" @click="addStay">＋ 加一間</button>
+              </div>
+              <div v-for="(st, si) in form.booked.stays" :key="si" class="rounded-xl bg-[#FDFCF6] border border-[#F1ECDD] p-2 flex flex-col gap-2">
+                <div class="flex gap-2">
+                  <input v-model="st.name" placeholder="飯店名稱" class="flex-1 min-w-0 h-10 px-2 rounded-lg border border-[#EDE6D3] text-sm" :data-test="`wizard-stay-name-${si}`" />
+                  <button type="button" class="w-9 text-[#8A8478]" aria-label="移除這間" @click="form.booked.stays.splice(si, 1)"><font-awesome-icon icon="fa-solid fa-xmark" /></button>
+                </div>
+                <div class="grid grid-cols-2 gap-2 text-xs text-[#8A8478]">
+                  <label class="flex flex-col gap-0.5">入住<input v-model="st.checkIn" type="date" class="h-10 px-1 rounded-lg border border-[#EDE6D3] text-sm text-[#33312D]" /></label>
+                  <label class="flex flex-col gap-0.5">退房<input v-model="st.checkOut" type="date" class="h-10 px-1 rounded-lg border border-[#EDE6D3] text-sm text-[#33312D]" /></label>
+                </div>
+                <input v-model="st.address" placeholder="地址或附近車站（選填）" class="h-10 px-2 rounded-lg border border-[#EDE6D3] text-sm" />
+                <p v-if="st.name && !stayFilled(st)" class="text-xs text-[#B4533A]">退房日要晚於入住日</p>
+              </div>
+              <p v-if="uncoveredNights.length && form.booked.stays.length" class="text-xs text-[#8A8478]">{{ uncoveredNights.join('、') }} 晚上還沒填住宿，AI 會建議住哪一區。</p>
+            </div>
+
+            <label class="flex flex-col gap-1">
+              <span class="text-sm font-bold">其他已訂（選填）</span>
+              <textarea v-model="form.booked.other" rows="2" placeholder="例如：JR 九州 3 日券 1/5 起、1/6 18:00 訂了牛腸鍋" class="px-3 py-2 rounded-xl border border-[#EDE6D3] bg-white text-sm" data-test="wizard-booked-other"></textarea>
+            </label>
+            <p v-if="flightDateWarning" class="text-xs text-[#B4533A]" data-test="wizard-flight-warning"><font-awesome-icon icon="fa-solid fa-triangle-exclamation" class="mr-1" />{{ flightDateWarning }}</p>
+          </template>
+
+          <!-- 2. 跟誰 -->
+          <template v-else-if="step === 2">
             <h4 class="text-xl font-black">跟誰去？</h4>
             <div class="grid grid-cols-2 sm:grid-cols-3 gap-2">
               <button v-for="c in COMPANIONS" :key="c.id" type="button"
@@ -84,7 +151,7 @@
           </template>
 
           <!-- 3. 喜歡什麼 -->
-          <template v-else-if="step === 2">
+          <template v-else-if="step === 3">
             <h4 class="text-xl font-black">喜歡什麼？</h4>
             <p class="text-sm text-[#6E695F] -mt-2">可以複選</p>
             <div class="flex flex-wrap gap-2">
@@ -100,7 +167,7 @@
           </template>
 
           <!-- 4. 步調 -->
-          <template v-else-if="step === 3">
+          <template v-else-if="step === 4">
             <h4 class="text-xl font-black">想要什麼步調？</h4>
             <button v-for="p in PACES" :key="p.id" type="button" class="rounded-2xl border px-4 py-3 text-left flex items-center gap-3"
               :class="form.pace === p.id ? 'bg-[#2E2C29] text-white border-[#2E2C29]' : 'bg-white border-[#EDE6D3]'"
@@ -109,7 +176,32 @@
               <span class="flex-1"><span class="block font-bold">{{ p.label }}</span><span class="block text-xs opacity-70">{{ p.desc }}</span></span>
               <font-awesome-icon v-if="form.pace === p.id" icon="fa-solid fa-check" class="text-[#F3D06B]" />
             </button>
-            <p class="text-xs text-[#8A8478]">會用掉 {{ form.days + 1 }} 次 AI（先排大綱，再一天一天排）。</p>
+            <p class="text-xs text-[#8A8478]">會用掉 {{ form.days + 1 }} 次 AI（先排大綱，再一天一天排）。想排得更貼近需求，可以先讓 AI 再問你幾題（多 1 次）。</p>
+          </template>
+
+          <!-- 4.5 第二輪追問（選填） -->
+          <template v-else-if="step === FOLLOW">
+            <h4 class="text-xl font-black">再多告訴我一點</h4>
+            <p class="text-sm text-[#6E695F] -mt-2">AI 根據你前面的回答追問，答越多排得越準；不想答的跳過就好。</p>
+            <div v-if="fu.status === 'loading'" class="py-8 flex flex-col items-center gap-3 text-[#6E695F]" data-test="wizard-fu-loading">
+              <font-awesome-icon icon="fa-solid fa-spinner" spin class="text-2xl text-[#C99A12]" />
+              <span class="text-sm font-bold">想問題中…</span>
+            </div>
+            <div v-else-if="fu.status === 'error'" class="rounded-xl bg-red-50 text-red-600 text-sm px-4 py-3 flex flex-col gap-2">
+              <span>{{ fu.error }}</span>
+              <button type="button" class="self-start font-bold underline" @click="loadFollowUps(true)">再試一次</button>
+            </div>
+            <template v-else>
+              <section v-for="(q, qi) in fu.questions" :key="qi" class="flex flex-col gap-2" :data-test="`wizard-fu-${qi}`">
+                <div class="font-bold">{{ q.q }}<span v-if="q.multi" class="ml-1 text-xs font-normal text-[#8A8478]">可複選</span></div>
+                <div class="flex flex-wrap gap-2">
+                  <button v-for="o in q.options" :key="o" type="button" class="px-3 h-9 rounded-full text-sm font-bold border"
+                    :class="fu.picks[qi]?.includes(o) ? 'bg-[#E6B422] text-[#2E2C29] border-[#E6B422]' : 'bg-white border-[#EDE6D3]'"
+                    @click="pickFollowUp(qi, o)">{{ o }}</button>
+                </div>
+                <input v-model="fu.other[qi]" type="text" placeholder="其他／補充" class="h-10 px-3 rounded-xl border border-[#EDE6D3] bg-white text-sm" />
+              </section>
+            </template>
           </template>
 
           <!-- 5. 結果 -->
@@ -177,12 +269,20 @@
         </div>
 
         <footer class="px-5 py-3 border-t border-[#EDE6D3] shrink-0 flex flex-col gap-2 pb-[max(0.75rem,env(safe-area-inset-bottom))]">
-          <template v-if="step < 3">
+          <template v-if="step < 4">
             <button type="button" class="h-12 rounded-xl bg-[#2E2C29] text-white font-bold disabled:opacity-40" :disabled="!stepValid" data-test="wizard-next" @click="step++">下一步</button>
           </template>
-          <template v-else-if="step === 3">
-            <button type="button" class="h-12 rounded-xl bg-[#2E2C29] text-white font-bold disabled:opacity-40" :disabled="!aiAvailable" data-test="wizard-start-plan" @click="start">
-              <font-awesome-icon icon="fa-solid fa-wand-magic-sparkles" class="mr-2 text-[#F3D06B]" />開始排行程
+          <template v-else-if="step === 4">
+            <button type="button" class="h-12 rounded-xl bg-[#2E2C29] text-white font-bold disabled:opacity-40" :disabled="!aiAvailable" data-test="wizard-more" @click="openFollowUps">
+              <font-awesome-icon icon="fa-solid fa-comments" class="mr-2 text-[#F3D06B]" />再回答幾題，排得更準
+            </button>
+            <button type="button" class="h-11 rounded-xl border border-[#EDE6D3] bg-white font-bold disabled:opacity-40" :disabled="!aiAvailable" data-test="wizard-start-plan" @click="start">
+              直接排行程
+            </button>
+          </template>
+          <template v-else-if="step === FOLLOW">
+            <button type="button" class="h-12 rounded-xl bg-[#2E2C29] text-white font-bold disabled:opacity-40" :disabled="!aiAvailable || fu.status === 'loading'" data-test="wizard-fu-start" @click="start">
+              <font-awesome-icon icon="fa-solid fa-wand-magic-sparkles" class="mr-2 text-[#F3D06B]" />{{ followUpCount ? `用這 ${followUpCount} 個回答排行程` : '略過，直接排行程' }}
             </button>
           </template>
           <template v-else-if="outline">
@@ -218,10 +318,12 @@ import { useAuthStore } from '../stores/auth'
 import { useNotificationStore } from '../stores/notification'
 import { DESTINATION_PRESETS, findPreset } from '../data/destinations'
 import { uploadLocalTrip } from '../services/cloudSync'
-import { toAiError } from '../services/geminiClient'
+import { dataUrlToAiImage, toAiError, type AiImage } from '../services/geminiClient'
+import { addDaysIso, emptyBooked, emptyFlight, emptyStay, hasBooked, mergeParsed, parseBookings, stayFilled, stayOnNight } from '../services/bookings'
+import { shrinkImageDataUrl } from '../utils/imageResize'
 import {
-  COMPANIONS, INTERESTS, PACES, planDay, planOutline, toGuide,
-  type Companion, type Pace, type PlannerAnswers, type TripOutline,
+  COMPANIONS, INTERESTS, PACES, askFollowUps, planDay, planOutline, toGuide,
+  type Companion, type FollowUpQuestion, type Pace, type PlannerAnswers, type TripOutline,
 } from '../services/tripPlanner'
 import type { Event, Guide } from '../stores/types'
 
@@ -229,6 +331,10 @@ const props = defineProps<{ isOpen: boolean }>()
 const emit = defineEmits<{ (e: 'close'): void; (e: 'created', id: string): void }>()
 
 const MAX_DAYS = 14
+/** 步驟：0–4 基本 5 題（1 是已訂好的，選填）、5 第二輪追問（選填）、6 結果 */
+const QUESTIONS = 5
+const FOLLOW = 5
+const RESULT = 6
 const { zIndex } = useDynamicZIndex(toRef(props, 'isOpen'))
 const store = useTripStore()
 const tripList = useTripListStore()
@@ -254,6 +360,7 @@ const form = reactive({
   interests: [] as string[],
   note: '',
   pace: 'normal' as Pace,
+  booked: emptyBooked(),
 })
 
 type DayState = { status: 'loading' | 'ready' | 'error'; events: Event[]; adopted: boolean; error: string; tried: string[] }
@@ -273,7 +380,60 @@ watch(() => props.isOpen, open => {
   outlineError.value = ''
   dayStates.value = []
   sync.value = true
+  Object.assign(fu, { status: 'idle', questions: [], picks: [], other: [], error: '', key: '' })
 })
+
+// 第二輪追問
+const fu = reactive({
+  status: 'idle' as 'idle' | 'loading' | 'ready' | 'error',
+  questions: [] as FollowUpQuestion[],
+  picks: [] as string[][],
+  other: [] as string[],
+  error: '',
+  /** 問題是根據哪一版基本回答產生的；改了前面的回答就重問 */
+  key: '',
+})
+const baseKey = () => JSON.stringify({ ...form })
+const openFollowUps = () => {
+  step.value = FOLLOW
+  if (fu.key !== baseKey() || fu.status === 'error') loadFollowUps()
+}
+async function loadFollowUps(force = false) {
+  if (!force && fu.status === 'loading') return
+  controller?.abort()
+  controller = new AbortController()
+  fu.status = 'loading'
+  fu.error = ''
+  fu.key = baseKey()
+  try {
+    const qs = await askFollowUps({ ...answers.value, followUps: [] }, { config: aiConfig(), signal: controller.signal })
+    if (!qs.length) throw new Error('AI 沒想出問題，可以直接排行程')
+    fu.questions = qs
+    fu.picks = qs.map(() => [])
+    fu.other = qs.map(() => '')
+    fu.status = 'ready'
+  } catch (e) {
+    const err = toAiError(e)
+    if (err.kind === 'aborted') return
+    fu.status = 'error'
+    fu.error = err.message
+  }
+}
+const pickFollowUp = (qi: number, o: string) => {
+  const q = fu.questions[qi]
+  const cur = fu.picks[qi] || (fu.picks[qi] = [])
+  const i = cur.indexOf(o)
+  if (i >= 0) cur.splice(i, 1)
+  else if (q?.multi) cur.push(o)
+  else cur.splice(0, cur.length, o)
+}
+const followUpLines = computed(() => fu.status !== 'ready' || fu.key !== baseKey() ? [] : fu.questions
+  .map((q, i) => {
+    const a = [...(fu.picks[i] || []), (fu.other[i] || '').trim()].filter(Boolean)
+    return a.length ? `${q.q}：${a.join('、')}` : ''
+  })
+  .filter(Boolean))
+const followUpCount = computed(() => followUpLines.value.length)
 
 const stepValid = computed(() => {
   if (step.value === 0) return (form.destId !== 'custom' || !!form.country.trim()) && !!form.startDate && form.days >= 1
@@ -293,6 +453,57 @@ const toggleInterest = (t: string) => {
   else form.interests.push(t)
 }
 
+// 已訂好的
+const endDate = computed(() => addDaysIso(form.startDate, form.days - 1))
+const addFlight = (k: 'outbound' | 'inbound') => { form.booked[k] = emptyFlight(k === 'outbound' ? form.startDate : endDate.value) }
+const addStay = () => {
+  const last = form.booked.stays[form.booked.stays.length - 1]
+  const from = last?.checkOut || form.startDate
+  form.booked.stays.push(emptyStay(from, from < endDate.value ? endDate.value : addDaysIso(from, 1)))
+}
+const uncoveredNights = computed(() => Array.from({ length: Math.max(0, form.days - 1) }, (_, i) => addDaysIso(form.startDate, i))
+  .filter(d => !stayOnNight(form.booked, d))
+  .map(d => `${Number(d.slice(5, 7))}/${Number(d.slice(8))}`))
+const flightDateWarning = computed(() => {
+  const o = form.booked.outbound, r = form.booked.inbound
+  if (o?.date && o.date !== form.startDate) return `去程日期 ${o.date} 跟出發日 ${form.startDate} 不同，排行程會用航班的日期`
+  if (r?.date && r.date !== endDate.value) return `回程日期 ${r.date} 跟最後一天 ${endDate.value} 不同（共 ${form.days} 天）`
+  return ''
+})
+const pasteText = ref('')
+const parsing = ref(false)
+const parseMsg = ref('')
+const parseError = ref(false)
+async function readBooking(image?: AiImage) {
+  parsing.value = true
+  parseMsg.value = ''
+  parseError.value = false
+  try {
+    const r = await parseBookings({ text: image ? undefined : pasteText.value, image }, { config: aiConfig(), year: Number(form.startDate.slice(0, 4)) || new Date().getFullYear() })
+    if (!r.flights.length && !r.stays.length && !r.other) throw new Error('沒讀到航班或住宿，可以手動填')
+    Object.assign(form.booked, mergeParsed(form.booked, r))
+    // 航班日期對得上就順便調整出發日、天數
+    const o = form.booked.outbound, b = form.booked.inbound
+    if (o?.date) form.startDate = o.date
+    if (o?.date && b?.date && b.date >= o.date) form.days = Math.min(MAX_DAYS, Math.round((new Date(b.date).getTime() - new Date(o.date).getTime()) / 86400000) + 1)
+    parseMsg.value = `讀到 ${r.flights.length} 個航班、${r.stays.length} 間住宿${r.other ? '、其他預訂' : ''}，請確認一下`
+    pasteText.value = ''
+  } catch (e) {
+    parseError.value = true
+    parseMsg.value = toAiError(e).message
+  } finally {
+    parsing.value = false
+  }
+}
+async function onBookingImage(ev: globalThis.Event) {
+  const input = ev.target as HTMLInputElement
+  const file = input.files?.[0]
+  input.value = ''
+  if (!file) return
+  const url = await new Promise<string>((res, rej) => { const fr = new FileReader(); fr.onload = () => res(String(fr.result)); fr.onerror = rej; fr.readAsDataURL(file) })
+  await readBooking(dataUrlToAiImage(await shrinkImageDataUrl(url, 1600, 0.82, 0)))
+}
+
 const preset = computed(() => findPreset(form.destId))
 const answers = computed<PlannerAnswers>(() => {
   const country = preset.value?.country || form.country.trim()
@@ -308,6 +519,8 @@ const answers = computed<PlannerAnswers>(() => {
     interests: [...form.interests],
     note: form.note,
     currency: preset.value?.currency || 'USD',
+    followUps: followUpLines.value,
+    booked: hasBooked(form.booked) ? JSON.parse(JSON.stringify(form.booked)) : undefined,
   }
 })
 
@@ -342,7 +555,7 @@ async function loadDay(i: number, avoid?: string[]) {
 async function start() {
   controller?.abort()
   controller = new AbortController()
-  step.value = 4
+  step.value = RESULT
   outline.value = null
   outlineError.value = ''
   try {
@@ -428,7 +641,7 @@ const forceClose = () => {
 }
 const requestClose = () => {
   if (creating.value) return
-  if (step.value === 4 && outline.value) closeConfirm.value = true
+  if (step.value === RESULT && outline.value) closeConfirm.value = true
   else forceClose()
 }
 

@@ -8,6 +8,7 @@
  */
 import { generateJson, Type, type AiCallConfig, type Schema } from './geminiClient'
 import type { Event, Guide, Transport } from '../stores/types'
+import { bookedBrief, fixedForDay, mergeFixed, stayOnNight, type Booked } from './bookings'
 
 export type Companion = 'solo' | 'couple' | 'friends' | 'family_kids' | 'family_elder'
 export type Pace = 'relaxed' | 'normal' | 'packed'
@@ -41,6 +42,16 @@ export interface PlannerAnswers {
     note?: string
     /** 當地幣別代碼（費用估算用） */
     currency: string
+    /** 第二輪追問的回答（選填），每筆「問題：回答」 */
+    followUps?: string[]
+    /** 已經訂好的航班、住宿（選填）：排行程的固定點 */
+    booked?: Booked
+}
+
+export interface FollowUpQuestion {
+    q: string
+    options: string[]
+    multi: boolean
 }
 
 export interface OutlineDay {
@@ -91,7 +102,7 @@ const OUTLINE_SCHEMA: Schema = {
                     theme: { type: Type.STRING, description: '這天的主題，10 字以內' },
                     area: { type: Type.STRING, description: '主要區域，例如「博多・天神」' },
                     spots: { type: Type.ARRAY, items: { type: Type.STRING }, description: '這天的重點景點或餐廳名稱' },
-                    stay: { type: Type.STRING, description: '建議住宿區域' },
+                    stay: { type: Type.STRING, description: '建議住宿區域（連住同一間就寫一模一樣的字）；最後一天留空' },
                 },
                 required: ['theme', 'area', 'spots'],
             },
@@ -137,15 +148,43 @@ const DAY_SCHEMA: Schema = {
                     notes: { type: Type.STRING, description: '一兩句重點：必吃、公休、要預約、怎麼玩' },
                     transportType: { type: Type.STRING, enum: [...TRANSPORT_TYPES], description: '從上一站到這裡的交通方式；第一站也填（從住宿出發）' },
                     transportMinutes: { type: Type.INTEGER },
-                    transportNote: { type: Type.STRING, description: '例如「JR 鹿兒島本線 博多→小倉」' },
+                    transportNote: { type: Type.STRING, description: '例如「博多→小倉，2 號月台」' },
+                    transportCompany: { type: Type.STRING, description: '交通業者，例如「JR 九州」「西鐵巴士」；走路留空' },
+                    transportLine: { type: Type.STRING, description: '路線或車種，例如「鹿兒島本線」「特急音速號」「100 円循環巴士」' },
+                    transportDirection: { type: Type.STRING, description: '往哪個方向，例如「往小倉」' },
+                    transportCost: { type: Type.NUMBER, description: '交通費每人（當地幣別），走路填 0' },
+                    link: { type: Type.STRING, description: '官方網站或 Google 地圖網址；不確定留空，不要編' },
+                    guide: { type: Type.STRING, description: '如果這站就是某張攻略卡，填攻略卡標題（一字不差）；沒有留空' },
+                    stayCheckIn: { type: Type.STRING, description: '住宿才填：入住時間 HH:MM' },
+                    stayCheckOut: { type: Type.STRING, description: '住宿才填：退房時間 HH:MM' },
+                    stayNotes: { type: Type.STRING, description: '住宿才填：地址、離車站多遠、早餐、停車、行李寄放等' },
                     lat: { type: Type.NUMBER, description: '緯度（WGS84，小數 5 位）；不確定就填 0' },
                     lng: { type: Type.NUMBER, description: '經度（WGS84，小數 5 位）；不確定就填 0' },
                 },
-                required: ['time', 'title', 'location', 'category', 'cost', 'notes'],
+                required: ['time', 'endTime', 'title', 'location', 'category', 'cost', 'notes', 'lat', 'lng'],
             },
         },
     },
     required: ['events'],
+}
+
+const FOLLOWUP_SCHEMA: Schema = {
+    type: Type.OBJECT,
+    properties: {
+        questions: {
+            type: Type.ARRAY,
+            items: {
+                type: Type.OBJECT,
+                properties: {
+                    q: { type: Type.STRING, description: '問題，20 字以內' },
+                    options: { type: Type.ARRAY, items: { type: Type.STRING }, description: '3 到 5 個選項，每個 12 字以內' },
+                    multi: { type: Type.BOOLEAN, description: '可以複選就 true' },
+                },
+                required: ['q', 'options', 'multi'],
+            },
+        },
+    },
+    required: ['questions'],
 }
 
 const companionHint = (a: PlannerAnswers) => {
@@ -171,6 +210,8 @@ function brief(a: PlannerAnswers): string {
         `步調：${paceHint(a)}`,
         a.interests.length ? `喜歡：${a.interests.join('、')}` : '',
         a.note?.trim() ? `補充（一定要照做）：${a.note.trim()}` : '',
+        bookedBrief(a.booked),
+        a.followUps?.length ? `使用者另外回答（請照著排）：\n${a.followUps.map(x => `- ${x}`).join('\n')}` : '',
     ].filter(Boolean).join('\n')
 }
 
@@ -215,7 +256,34 @@ const fixTime = (t: unknown) => {
     return m ? `${m[1].padStart(2, '0')}:${m[2]}` : ''
 }
 
-export function normalizeDay(raw: any, currency: string): PlannedDay {
+export interface DayCtx {
+    /** 這天的日期 YYYY-MM-DD，住宿的入住日 */
+    date?: string
+    /** 這天要入住的話住幾晚 */
+    nights?: number
+    /** 攻略卡標題，AI 的 guide 對得上才連結 */
+    guideTitles?: string[]
+    /** 第一站也保留交通（抵達日：從機場出發） */
+    keepFirstTransport?: boolean
+}
+
+const addDays = (iso: string, n: number) => {
+    const d = new Date(iso + 'T00:00:00')
+    if (Number.isNaN(d.getTime())) return ''
+    d.setDate(d.getDate() + n)
+    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
+}
+const minusMinutes = (t: string, m: number) => {
+    const [h, mm] = t.split(':').map(Number)
+    const v = Math.max(0, h * 60 + mm - m)
+    return `${String(Math.floor(v / 60)).padStart(2, '0')}:${String(v % 60).padStart(2, '0')}`
+}
+const url = (v: unknown) => {
+    const u = str(v, 300)
+    return /^https?:\/\/[^\s]+\.[^\s]+$/.test(u) ? u : ''
+}
+
+export function normalizeDay(raw: any, currency: string, ctx: DayCtx = {}): PlannedDay {
     const list = (Array.isArray(raw?.events) ? raw.events : [])
         .slice(0, 12)
         .map((e: any) => ({ e, time: fixTime(e?.time), title: str(e?.title, 80) }))
@@ -238,14 +306,41 @@ export function normalizeDay(raw: any, currency: string): PlannedDay {
         if (end && end > time) ev.endTime = end
         const c = coordsOf(e?.lat, e?.lng)
         if (c) Object.assign(ev, c)
+        const link = url(e?.link)
+        if (link) ev.link = link
+        const guide = str(e?.guide, 60)
+        if (guide && ctx.guideTitles?.includes(guide)) ev.linkedGuide = guide
         const tType = e?.transportType
-        if ((TRANSPORT_TYPES as readonly string[]).includes(tType) && events.length > 0) {
+        if ((TRANSPORT_TYPES as readonly string[]).includes(tType) && (events.length > 0 || ctx.keepFirstTransport)) {
             const t: Transport = { type: tType }
             const mins = Math.round(Number(e?.transportMinutes) || 0)
-            if (mins > 0) t.duration = Math.min(mins, 600)
+            if (mins > 0) {
+                t.duration = Math.min(mins, 600)
+                t.dep = minusMinutes(time, t.duration)
+                t.arr = time
+            }
             const note = str(e?.transportNote, 120)
             if (note) t.note = note
+            if (tType !== 'walk') {
+                const company = str(e?.transportCompany, 40)
+                const line = str(e?.transportLine, 40)
+                const direction = str(e?.transportDirection, 40)
+                const cost = Math.max(0, Math.round(Number(e?.transportCost) || 0))
+                if (company) t.company = company
+                if (line) t.line = line
+                if (direction) t.direction = direction
+                if (cost) t.cost = cost
+            }
             ev.transports = [t]
+        }
+        if (category === 'stay' && ctx.date) {
+            ev.stayInfo = {
+                startDate: ctx.date,
+                endDate: addDays(ctx.date, Math.max(1, ctx.nights || 1)),
+                checkIn: fixTime(e?.stayCheckIn) || '15:00',
+                checkOut: fixTime(e?.stayCheckOut) || '11:00',
+                ...(str(e?.stayNotes, 300) ? { notes: str(e?.stayNotes, 300) } : {}),
+            }
         }
         events.push(ev)
     }
@@ -268,11 +363,25 @@ export async function planOutline(a: PlannerAnswers, ctx: PlannerCtx): Promise<T
         '全部用台灣繁體中文。',
     ].join('\n')
     const raw = await generateJson<any>({ config: ctx.config, prompt, schema: OUTLINE_SCHEMA, signal: ctx.signal, timeoutMs: 55_000 })
-    return normalizeOutline(raw, a)
+    return withBookedStays(normalizeOutline(raw, a), a)
+}
+
+/** 已訂的住宿蓋過 AI 建議的住宿區域，逐天排時才知道哪天入住 */
+export function withBookedStays(o: TripOutline, a: PlannerAnswers): TripOutline {
+    if (!a.booked) return o
+    o.days.forEach((d, i) => {
+        const s = stayOnNight(a.booked, addDays(a.startDate, i))
+        if (s) d.stay = s.name
+    })
+    return o
 }
 
 export async function planDay(a: PlannerAnswers, outline: TripOutline, dayIndex: number, ctx: PlannerCtx & { avoid?: string[] }): Promise<PlannedDay> {
     const day = outline.days[dayIndex]
+    const date = addDays(a.startDate, dayIndex)
+    const fixed = fixedForDay(a.booked, date)
+    const bookedStay = fixed.skip.includes('stay')
+    const stay = bookedStay ? { checkIn: false, nights: 0 } : stayPlan(outline, dayIndex)
     const others = outline.days
         .map((d, i) => (i === dayIndex ? '' : `第 ${i + 1} 天 ${d.area}：${d.spots.join('、')}`))
         .filter(Boolean)
@@ -283,17 +392,60 @@ export async function planDay(a: PlannerAnswers, outline: TripOutline, dayIndex:
         `整趟：${outline.summary}`,
         `要排的是第 ${dayIndex + 1} 天（${dateOf(a.startDate, dayIndex)}），主題「${day.theme}」，區域 ${day.area || '自行判斷'}。`,
         day.spots.length ? `大綱的重點：${day.spots.join('、')}` : '',
-        day.stay ? `晚上住 ${day.stay}。` : '',
+        ...fixed.rules,
+        stay.checkIn
+            ? `今晚要入住新住宿（${day.stay || '自行建議'}，住 ${stay.nights} 晚）：最後放一筆 category=stay，title 寫建議的具體飯店名，stayCheckIn／stayCheckOut 填該飯店的入住退房時間，stayNotes 寫地址、離車站多遠、早餐、行李寄放。`
+            : bookedStay ? '' : day.stay ? `晚上住 ${day.stay}（前一晚已入住，不用再排 stay）。` : '',
+        outline.guides.length ? `攻略卡：${outline.guides.map(g => g.title).join('、')}。行程裡去到攻略卡的地方，guide 填它的標題。` : '',
         others.length ? `其他天已經安排（不要重複）：\n${others.join('\n')}` : '',
         ctx.avoid?.length ? `使用者想換一個版本，這些這次不要再排：${ctx.avoid.join('、')}。可以換區域或換主題，但要跟別天不重複。` : '',
-        dayIndex === 0 ? '第一天可能剛抵達，從中午前後開始。' : '',
-        dayIndex === a.days - 1 ? '最後一天要留時間去機場或車站，行程輕一點。' : '',
+        dayIndex === 0 && !fixed.skip.includes('flight') ? '第一天可能剛抵達，從中午前後開始。' : '',
+        dayIndex === a.days - 1 && !fixed.skip.includes('flight') ? '最後一天要留時間去機場或車站，行程輕一點。' : '',
+        fixed.skip.includes('flight') ? '航班事件程式會自己加，不用輸出 category=flight。' : '',
         '每一站都附上 GPS 座標（lat、lng，WGS84）；確定的才填，不確定填 0。',
+        '欄位盡量填滿：endTime、交通（業者、路線、方向、每人費用、分鐘數）、notes（必吃、公休、要不要預約、門票），link 只填確定存在的官網。',
         '包含午餐、晚餐（category 用 food）；最後一站如果是飯店 check-in 用 stay。時間依序不重疊，留交通時間。',
         `費用用 ${a.currency} 估每人花費。全部用台灣繁體中文。`,
     ].filter(Boolean).join('\n')
     const raw = await generateJson<any>({ config: ctx.config, prompt, schema: DAY_SCHEMA, signal: ctx.signal, timeoutMs: 55_000 })
-    return normalizeDay(raw, a.currency)
+    const planned = normalizeDay(raw, a.currency, {
+        date,
+        nights: stay.nights,
+        guideTitles: outline.guides.map(g => g.title),
+        keepFirstTransport: !!a.booked?.outbound && a.booked.outbound.date === date,
+    })
+    return { events: mergeFixed(planned.events, fixed, a.booked, date) }
+}
+
+/** 這天要不要入住、住幾晚：第一天或住宿區域換了才入住，最後一天不住 */
+export function stayPlan(outline: TripOutline, dayIndex: number): { checkIn: boolean; nights: number } {
+    const days = outline.days
+    if (dayIndex >= days.length - 1) return { checkIn: false, nights: 0 }
+    const same = (i: number) => (days[i]?.stay || '') === (days[dayIndex].stay || '')
+    if (dayIndex > 0 && same(dayIndex - 1)) return { checkIn: false, nights: 0 }
+    let nights = 1
+    while (dayIndex + nights < days.length - 1 && same(dayIndex + nights)) nights++
+    return { checkIn: true, nights }
+}
+
+export function normalizeFollowUps(raw: any): FollowUpQuestion[] {
+    return (Array.isArray(raw?.questions) ? raw.questions : [])
+        .map((q: any) => ({ q: str(q?.q, 40), options: strList(q?.options, 5).map(o => o.slice(0, 20)), multi: !!q?.multi }))
+        .filter((q: FollowUpQuestion) => q.q && q.options.length >= 2)
+        .slice(0, 5)
+}
+
+/** 第二輪：AI 依前 4 題的回答追問 3–5 題，讓行程更貼近需求 */
+export async function askFollowUps(a: PlannerAnswers, ctx: PlannerCtx): Promise<FollowUpQuestion[]> {
+    const prompt = [
+        '你是旅遊規劃師，使用者剛回答了下面的基本需求。排行程前，再問 3 到 5 個最能讓行程更貼近他需求的問題。',
+        brief(a),
+        '',
+        '問題要具體、跟這個目的地和旅伴有關，例如：住宿預算與類型、要不要自駕或買周遊券、一定要去或不想去的地方、飲食限制、早上幾點出門、要不要留購物時間、有沒有已訂的機票時間。',
+        '已經回答過的不要再問。每題附 3 到 5 個簡短選項。全部用台灣繁體中文。',
+    ].join('\n')
+    const raw = await generateJson<any>({ config: ctx.config, prompt, schema: FOLLOWUP_SCHEMA, signal: ctx.signal, timeoutMs: 40_000 })
+    return normalizeFollowUps(raw)
 }
 
 const GUIDE_COLORS = ['from-amber-500 to-orange-600', 'from-rose-500 to-pink-600', 'from-sky-500 to-blue-600', 'from-emerald-500 to-teal-600', 'from-violet-500 to-purple-600', 'from-lime-500 to-green-600']
