@@ -6,7 +6,7 @@ vi.mock('../aiProxy', async (importOriginal) => {
     return { ...actual, proxyGenerate: (...args: unknown[]) => proxyGenerate(...args) }
 })
 
-import { normalizeDay, normalizeOutline, planDay, planOutline, toGuide, type PlannerAnswers } from '../tripPlanner'
+import { coordsOf, normalizeDay, normalizeOutline, planDay, planOutline, toGuide, type PlannerAnswers } from '../tripPlanner'
 
 const answers: PlannerAnswers = {
     place: '九州（福岡）, 日本（Japan）', startDate: '2027-01-04', days: 3,
@@ -35,7 +35,7 @@ describe('AI 開新行程精靈', () => {
 
     it('每日行程：修正時間格式、排序、第一站不帶交通、類別不認得改成景點', () => {
         const d = normalizeDay({ events: [
-            { time: '13:00', title: '太宰府', location: '太宰府天滿宮', category: 'fun', cost: 0, notes: '', transportType: 'public', transportMinutes: 40, transportNote: '西鐵' },
+            { time: '13:00', title: '太宰府', location: '太宰府天滿宮', category: 'fun', cost: 0, notes: '', transportType: 'public', transportMinutes: 40, transportNote: '西鐵', lat: 33.5215, lng: 130.5349 },
             { time: '9:05', title: '早餐', location: '博多', category: 'weird', cost: 800.4, notes: '', transportType: 'walk' },
             { time: '25:00', title: '壞掉', location: '', category: 'fun', cost: 0, notes: '' },
         ] }, 'JPY')
@@ -43,6 +43,8 @@ describe('AI 開新行程精靈', () => {
         expect(d.events[0]).toMatchObject({ category: 'fun', cost: 800, currency: 'JPY' })
         expect(d.events[0].transports).toBeUndefined()
         expect(d.events[1].transports).toEqual([{ type: 'public', duration: 40, note: '西鐵' }])
+        expect(d.events[1]).toMatchObject({ lat: 33.5215, lng: 130.5349 })
+        expect(d.events[0].lat).toBeUndefined()
     })
 
     it('大綱與逐天都送出 JSON schema，換一個會帶上要避開的景點', async () => {
@@ -63,7 +65,10 @@ describe('AI 開新行程精靈', () => {
     })
 
     it('攻略卡轉成「想去」的攻略', () => {
-        const g = toGuide({ title: 'x', desc: 'd', tags: [], highlights: [], tips: '', location: '福岡', icon: 'fa-solid fa-star' }, 0)
-        expect(g).toMatchObject({ status: 'want_to_go', location: { name: '福岡' }, icon: 'fa-solid fa-star' })
+        const g = toGuide({ title: 'x', desc: 'd', tags: [], highlights: [], tips: '', location: '福岡', icon: 'fa-solid fa-star', lat: 33.59, lng: 130.4 }, 0)
+        expect(g).toMatchObject({ status: 'want_to_go', location: { name: '福岡', coordinates: [33.59, 130.4] }, icon: 'fa-solid fa-star' })
+        expect(coordsOf(0, 0)).toBeNull()
+        expect(coordsOf(95, 10)).toBeNull()
+        expect(coordsOf('33.1', '130.2')).toEqual({ lat: 33.1, lng: 130.2 })
     })
 })

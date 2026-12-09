@@ -52,6 +52,8 @@ export interface OutlineDay {
 }
 
 export interface PlannedGuide {
+    lat?: number
+    lng?: number
     title: string
     desc: string
     tags: string[]
@@ -108,6 +110,8 @@ const OUTLINE_SCHEMA: Schema = {
                     location: { type: Type.STRING, description: '地點，例如「福岡・太宰府」' },
                     icon: { type: Type.STRING, description: 'FontAwesome 6 solid icon class，例如 fa-solid fa-torii-gate' },
                     day: { type: Type.INTEGER, description: '排在第幾天（0 起算）' },
+                    lat: { type: Type.NUMBER, description: '緯度（WGS84，小數 5 位）；不確定就填 0' },
+                    lng: { type: Type.NUMBER, description: '經度（WGS84，小數 5 位）；不確定就填 0' },
                 },
                 required: ['title', 'desc', 'tags', 'highlights', 'tips', 'location', 'icon'],
             },
@@ -134,6 +138,8 @@ const DAY_SCHEMA: Schema = {
                     transportType: { type: Type.STRING, enum: [...TRANSPORT_TYPES], description: '從上一站到這裡的交通方式；第一站也填（從住宿出發）' },
                     transportMinutes: { type: Type.INTEGER },
                     transportNote: { type: Type.STRING, description: '例如「JR 鹿兒島本線 博多→小倉」' },
+                    lat: { type: Type.NUMBER, description: '緯度（WGS84，小數 5 位）；不確定就填 0' },
+                    lng: { type: Type.NUMBER, description: '經度（WGS84，小數 5 位）；不確定就填 0' },
                 },
                 required: ['time', 'title', 'location', 'category', 'cost', 'notes'],
             },
@@ -168,6 +174,14 @@ function brief(a: PlannerAnswers): string {
     ].filter(Boolean).join('\n')
 }
 
+/** AI 給的座標：要是合理的數字，不能是 0,0；不合理就不填（之後地圖再用地點名稱查） */
+export function coordsOf(lat: unknown, lng: unknown): { lat: number; lng: number } | null {
+    const a = Number(lat), b = Number(lng)
+    if (!Number.isFinite(a) || !Number.isFinite(b) || Math.abs(a) > 90 || Math.abs(b) > 180) return null
+    if (Math.abs(a) < 0.01 && Math.abs(b) < 0.01) return null
+    return { lat: Math.round(a * 1e6) / 1e6, lng: Math.round(b * 1e6) / 1e6 }
+}
+
 const str = (v: unknown, max = 200) => String(v ?? '').trim().slice(0, max)
 const strList = (v: unknown, n: number) => (Array.isArray(v) ? v.map(x => str(x, 60)).filter(Boolean).slice(0, n) : [])
 
@@ -188,6 +202,7 @@ export function normalizeOutline(raw: any, a: PlannerAnswers): TripOutline {
             location: str(g?.location, 60),
             icon: /^fa-(solid|regular) fa-[a-z0-9-]+$/.test(str(g?.icon)) ? str(g.icon) : 'fa-solid fa-location-dot',
             day: Number.isInteger(g?.day) && g.day >= 0 && g.day < a.days ? g.day : undefined,
+            ...(coordsOf(g?.lat, g?.lng) || {}),
         }))
         .filter((g: PlannedGuide) => g.title)
         .slice(0, 12)
@@ -221,6 +236,8 @@ export function normalizeDay(raw: any, currency: string): PlannedDay {
         }
         const end = fixTime(e?.endTime)
         if (end && end > time) ev.endTime = end
+        const c = coordsOf(e?.lat, e?.lng)
+        if (c) Object.assign(ev, c)
         const tType = e?.transportType
         if ((TRANSPORT_TYPES as readonly string[]).includes(tType) && events.length > 0) {
             const t: Transport = { type: tType }
@@ -247,7 +264,7 @@ export async function planOutline(a: PlannerAnswers, ctx: PlannerCtx): Promise<T
         '',
         `請排 ${a.days} 天（days 陣列剛好 ${a.days} 筆，第 1 天和最後 1 天考慮抵達與離開，行程輕一點）。`,
         '同一天的景點要在同一區或順路，住宿區域盡量少換。注意公休日（日期已附星期）與季節。',
-        `另外挑 6 到 10 個整趟最值得去的景點或美食做成攻略卡，day 填它排在第幾天（0 起算）。`,
+        `另外挑 6 到 10 個整趟最值得去的景點或美食做成攻略卡，day 填它排在第幾天（0 起算），附上 GPS 座標（不確定填 0）。`,
         '全部用台灣繁體中文。',
     ].join('\n')
     const raw = await generateJson<any>({ config: ctx.config, prompt, schema: OUTLINE_SCHEMA, signal: ctx.signal, timeoutMs: 55_000 })
@@ -271,6 +288,7 @@ export async function planDay(a: PlannerAnswers, outline: TripOutline, dayIndex:
         ctx.avoid?.length ? `使用者想換一個版本，這些這次不要再排：${ctx.avoid.join('、')}。可以換區域或換主題，但要跟別天不重複。` : '',
         dayIndex === 0 ? '第一天可能剛抵達，從中午前後開始。' : '',
         dayIndex === a.days - 1 ? '最後一天要留時間去機場或車站，行程輕一點。' : '',
+        '每一站都附上 GPS 座標（lat、lng，WGS84）；確定的才填，不確定填 0。',
         '包含午餐、晚餐（category 用 food）；最後一站如果是飯店 check-in 用 stay。時間依序不重疊，留交通時間。',
         `費用用 ${a.currency} 估每人花費。全部用台灣繁體中文。`,
     ].filter(Boolean).join('\n')
@@ -291,7 +309,7 @@ export function toGuide(g: PlannedGuide, index: number): Guide {
         highlights: g.highlights,
         tips: g.tips,
         media_type: 'web',
-        location: { name: g.location },
+        location: { name: g.location, ...(g.lat !== undefined && g.lng !== undefined ? { coordinates: [g.lat, g.lng] as [number, number] } : {}) },
         status: 'want_to_go',
     }
 }

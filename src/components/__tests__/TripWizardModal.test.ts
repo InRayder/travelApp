@@ -69,7 +69,12 @@ describe('AI 開新行程精靈', () => {
         expect(planDay.mock.calls[2][3].avoid).toContain('屋台')
         expect(w.find('[data-test="wizard-day-0"]').text()).toContain('中洲')
 
+        // 第 1 天沒採用：先提醒，確認後才建立
+        expect(w.find('[data-test="wizard-unadopted-hint"]').text()).toContain('Day 1')
         await w.find('[data-test="wizard-create"]').trigger('click')
+        await flushPromises()
+        expect(w.emitted('created')).toBeFalsy()
+        await w.findAll('button').find(b => b.text() === '照樣建立')!.trigger('click')
         await flushPromises()
 
         const store = useTripStore()

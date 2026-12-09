@@ -143,6 +143,7 @@
                     <span class="w-11 shrink-0 tabular-nums text-[#8A8478]">{{ e.time }}</span>
                     <span class="flex-1 min-w-0">
                       <span class="font-bold">{{ e.title }}</span>
+                      <font-awesome-icon v-if="e.lat && e.lng" icon="fa-solid fa-location-dot" class="ml-1 text-[10px] text-[#8FA177]" title="有 GPS 座標" />
                       <span v-if="e.notes" class="block text-xs text-[#8A8478] line-clamp-2">{{ e.notes }}</span>
                     </span>
                   </li>
@@ -189,7 +190,10 @@
             <label v-if="authStore.isSignedIn" class="flex items-center gap-2 text-sm">
               <input v-model="sync" type="checkbox" class="w-4 h-4 accent-[#E6B422]" />同步到雲端（可以邀請旅伴）
             </label>
-            <button type="button" class="h-12 rounded-xl bg-[#E6B422] text-[#2E2C29] font-black disabled:opacity-40" :disabled="creating || !title.trim()" data-test="wizard-create" @click="create">
+            <p v-if="unadoptedDays.length" class="text-xs text-[#B4533A]" data-test="wizard-unadopted-hint">
+              <font-awesome-icon icon="fa-solid fa-triangle-exclamation" class="mr-1" />{{ adoptedCount ? `${unadoptedLabel} 還沒採用，建立後會是空白的一天` : '還沒有採用任何一天' }}
+            </p>
+            <button type="button" class="h-12 rounded-xl bg-[#E6B422] text-[#2E2C29] font-black disabled:opacity-40" :disabled="creating || !title.trim()" data-test="wizard-create" @click="requestCreate">
               建立行程（採用 {{ adoptedCount }} / {{ dayStates.length }} 天）
             </button>
           </template>
@@ -197,6 +201,8 @@
       </div>
     </div>
   </transition>
+  <ConfirmModal :isOpen="createConfirm" :title="adoptedCount ? '有幾天還沒採用' : '一天都還沒採用'" :message="createConfirmMessage" confirm-text="照樣建立"
+    @close="createConfirm = false" @confirm="create" />
   <ConfirmModal :isOpen="closeConfirm" title="關閉 AI 排行程" message="排好的草稿不會留下來，確定要關閉嗎？" confirm-text="關閉" type="danger"
     @close="closeConfirm = false" @confirm="forceClose" />
 </template>
@@ -365,7 +371,21 @@ const readyCount = computed(() => dayStates.value.filter(d => d.status === 'read
 const adoptedCount = computed(() => dayStates.value.filter(d => d.adopted).length)
 const adoptAll = () => dayStates.value.forEach(d => { if (d.status === 'ready') d.adopted = true })
 
+const unadoptedDays = computed(() => dayStates.value.map((d, i) => (d.adopted ? -1 : i)).filter(i => i >= 0))
+const unadoptedLabel = computed(() => unadoptedDays.value.map(i => `Day ${i + 1}`).join('、'))
+const createConfirm = ref(false)
+const createConfirmMessage = computed(() => adoptedCount.value
+  ? `${unadoptedLabel.value} 還沒按「採用」，建立後這幾天會是空白的，要自己排。確定要建立嗎？（可以先按「全部採用」）`
+  : '每一天都還沒按「採用」，建立後會是一份只有日期的空白行程（攻略卡還是會加進去）。確定要建立嗎？')
+
+// 防呆：有沒採用的天先提醒
+const requestCreate = () => {
+  if (unadoptedDays.value.length) createConfirm.value = true
+  else create()
+}
+
 async function create() {
+  createConfirm.value = false
   if (!outline.value || creating.value) return
   creating.value = true
   try {
