@@ -42,6 +42,7 @@
   - 設定方式見 `docs/cloud-setup.md` 第 8 節；需要在 Vercel 新增環境變數並重新發布 `firestore.rules`。
 
 ### 修正 (Fixes)
+- **記帳桌面版**：明細面板開著時點另一筆支出，面板不再先收起，內容直接換成那一筆；面板後面的灰底也調淡。
 - **AI 模型更新**：Google 已不開放新使用者用 Gemini 2.5 系列（會出現 404「no longer available to new users」）。預設改成 `gemini-3.8-flash`，即時翻譯改用 `gemini-3.5-flash-lite`；設定裡存的是舊模型時自動換成新的。App 提供的 AI 預設允許模型也一起更新。
 
 ### 移除 (Removed)

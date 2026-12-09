@@ -98,7 +98,7 @@
     </div>
     <!-- iPad／桌面：右側記帳面板 -->
     <div v-else-if="isOpen" class="fixed inset-0 flex items-stretch justify-end pointer-events-none" :style="{ zIndex }">
-      <div class="absolute inset-0 bg-black/20 pointer-events-auto" data-test="expense-backdrop" @click="onBackdropClick"></div>
+      <div class="absolute inset-0 bg-black/10 pointer-events-auto" data-test="expense-backdrop" @click="onBackdropClick"></div>
       <div class="relative z-50 w-[min(600px,100%)] h-full bg-[#FDFCF6] text-[#33312D] rounded-l-[28px] shadow-2xl pointer-events-auto flex flex-col" data-test="expense-panel">
         <header class="shrink-0 flex items-center gap-2 px-8 pt-[max(24px,env(safe-area-inset-top))] pb-4">
           <span class="w-11 h-11 rounded-2xl bg-jp-accent-green text-white flex items-center justify-center shrink-0"><font-awesome-icon icon="fa-solid fa-yen-sign" /></span>
@@ -274,8 +274,13 @@ const form = ref<Expense>({
   split: []
 })
 
-watch(() => props.isOpen, (newVal) => {
-  if (newVal) {
+// 桌面版面板開著時點另一筆：直接換內容，不先收起
+watch(() => props.initialData, (data, prev) => {
+  if (props.isOpen && data !== prev) loadForm()
+})
+watch(() => props.isOpen, (newVal) => { if (newVal) loadForm() })
+function loadForm() {
+  {
     fixedTravelers.value.clear()
     if (props.initialData) {
       // 原封不動帶入已存的分攤，不重新計算
@@ -305,7 +310,7 @@ watch(() => props.isOpen, (newVal) => {
       store.travelers.forEach(t => form.value.customShares![t] = 0)
     }
   }
-})
+}
 
 
 
