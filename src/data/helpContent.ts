@@ -637,7 +637,8 @@ export const HELP_SECTIONS: HelpSection[] = [
         notes: [
           'App 提供的 AI 每人每天有次數上限（預設 50 次），台灣時間午夜歸零；設定頁顯示「今天已用 N 次」。',
           'AI 呼叫失敗不扣次數。',
-          '「Google 即時搜尋」開關可以關掉以省免費版額度。'
+          '「Google 即時搜尋」開關可以關掉以省免費版額度。',
+          '出現「這個月的用量已達上限」：是 App 的 Google 專案支出上限到了，所有人的 App 提供的 AI 都暫停，請聯絡邀請你的人；用自己的金鑰不受影響（除非你的金鑰也在同一個專案）。'
         ],
         tags: ['login', 'setup'],
         keywords: ['AI', '邀請碼', 'API Key', '金鑰', '次數', '上限']
@@ -647,6 +648,9 @@ export const HELP_SECTIONS: HelpSection[] = [
         title: '管理者：邀請碼與用量',
         where: '設定 →「AI 助手」（管理者才看得到）',
         what: '產生邀請碼（人數、有效天數、每人上限）、分享邀請連結、作廢邀請碼、查看每個人今天的用量、調整上限或停用。',
+        notes: [
+          'AI 失敗時，管理者看到的錯誤訊息後面會多一段原因（例如支出上限到了、金鑰外流被停用、專案被 Google 停權、金鑰限制擋掉、模型不存在），照著去 Google AI Studio 或 Vercel 改。一般使用者只看到簡短說明。'
+        ],
         tags: ['login', 'setup'],
         keywords: ['管理者', '邀請碼', '用量']
       }

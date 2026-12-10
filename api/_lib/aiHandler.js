@@ -16,7 +16,7 @@ import { GoogleGenAI } from '@google/genai'
 import { FieldValue, Timestamp } from 'firebase-admin/firestore'
 import { getAdmin } from './firebaseAdmin.js'
 import {
-    RequestError, checkQuota, inviteProblem, makeInviteCode, normalizeInviteCode, readConfig,
+    RequestError, checkQuota, explainGeminiError, inviteProblem, makeInviteCode, normalizeInviteCode, readConfig,
     redactSecrets, sanitizeGenerateRequest, taipeiDayKey, userDailyLimit
 } from './aiCore.js'
 
@@ -135,14 +135,6 @@ async function refundQuota(ref, uid) {
     }
 }
 
-function geminiErrorStatus(message) {
-    // 伺服器的金鑰無效或沒權限：是設定問題，不是使用者的錯
-    if (/API_KEY_INVALID|API key not valid|PERMISSION_DENIED|\b403\b/.test(message)) return [503, 'misconfigured', 'App 提供的 AI 設定有誤，請聯絡邀請你的人']
-    if (/429|RESOURCE_EXHAUSTED/.test(message)) return [429, 'upstream_quota', 'AI 服務目前太忙，請稍後再試']
-    if (/\b400\b|INVALID_ARGUMENT/.test(message)) return [400, 'bad_request', 'AI 無法處理這個請求，請換個說法再試']
-    return [502, 'upstream', 'AI 服務暫時無法使用，請稍後再試']
-}
-
 async function handleGenerate(db, user, body, config, res) {
     if (config.disabled || !config.hasKey) throw new RequestError(503, 'disabled', 'App 提供的 AI 目前暫停使用')
     const admin = isAdmin(user, config)
@@ -176,8 +168,10 @@ async function handleGenerate(db, user, body, config, res) {
         const message = redactSecrets(e?.message, [process.env.GEMINI_API_KEY])
         console.error('Gemini call failed', message)
         if (controller.signal.aborted) throw new RequestError(504, 'timeout', 'AI 回應逾時，請稍後再試')
-        const [status, code, friendly] = geminiErrorStatus(message)
-        throw new RequestError(status, code, friendly)
+        const [status, code, friendly, reason] = explainGeminiError(message)
+        console.error('Gemini error reason:', code, request.model, reason)
+        // 管理者直接看到原因（不含金鑰），不用翻 Vercel log；一般使用者只看到簡短說明
+        throw new RequestError(status, code, admin && reason ? `${friendly}（管理者看得到的原因：${reason}）` : friendly)
     } finally {
         clearTimeout(timer)
     }

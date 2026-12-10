@@ -1,7 +1,8 @@
 import { describe, it, expect } from 'vitest'
 import {
     checkQuota, inviteProblem, makeInviteCode, normalizeInviteCode, readConfig,
-    redactSecrets, sanitizeGenerateRequest, taipeiDayKey, userDailyLimit, LIMITS
+    redactSecrets, sanitizeGenerateRequest, taipeiDayKey, userDailyLimit, LIMITS,
+    explainGeminiError,
 } from '../aiCore.js'
 
 const config = readConfig({ GEMINI_API_KEY: 'x', AI_ADMIN_EMAILS: 'Me@Example.com' })
@@ -94,5 +95,27 @@ describe('redactSecrets', () => {
     it('遮掉金鑰', () => {
         expect(redactSecrets('bad key AIzaSyA1234567890abcdefghijklmno here', [])).toBe('bad key *** here')
         expect(redactSecrets('secret-value-123 leaked', ['secret-value-123'])).toBe('*** leaked')
+    })
+})
+
+describe('Gemini 錯誤分類', () => {
+    const wrap = (code, status, message) => `got status: ${code}. ${JSON.stringify({ error: { code, message, status } })}`
+    it('403 依 Google 說明分開判斷，不全部當成金鑰打錯', () => {
+        const denied = explainGeminiError(wrap(403, 'PERMISSION_DENIED', 'Your project has been denied access. Please contact support.'))
+        expect(denied.slice(0, 2)).toEqual([503, 'misconfigured'])
+        expect(denied[3]).toContain('專案')
+        expect(explainGeminiError(wrap(403, 'PERMISSION_DENIED', 'Your API key was reported as leaked. Please use another API key.'))[3]).toContain('外流')
+        expect(explainGeminiError(wrap(403, 'PERMISSION_DENIED', 'Requests from referer <empty> are blocked.'))[3]).toContain('應用程式限制')
+        expect(explainGeminiError(wrap(400, 'INVALID_ARGUMENT', 'API key not valid. Please pass a valid API key.'))[3]).toContain('無效')
+        expect(explainGeminiError(wrap(403, 'PERMISSION_DENIED', 'Something new'))[3]).toContain('Something new')
+        const cap = explainGeminiError(wrap(403, 'PERMISSION_DENIED', 'Spend cap breached for project: projects/1 for service: generativelanguage.googleapis.com.'))
+        expect(cap.slice(0, 2)).toEqual([429, 'spend_cap'])
+        expect(cap[2]).toContain('上限')
+    })
+    it('模型不存在、配額、其他錯誤', () => {
+        expect(explainGeminiError(wrap(404, 'NOT_FOUND', 'models/gemini-x is not found'))[1]).toBe('model_not_found')
+        expect(explainGeminiError(wrap(429, 'RESOURCE_EXHAUSTED', 'quota'))[0]).toBe(429)
+        expect(explainGeminiError(wrap(400, 'INVALID_ARGUMENT', 'bad schema'))[1]).toBe('bad_request')
+        expect(explainGeminiError('fetch failed')[1]).toBe('upstream')
     })
 })

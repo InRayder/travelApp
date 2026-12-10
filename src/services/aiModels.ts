@@ -97,8 +97,27 @@ export function getAiErrorMessage(error: unknown): string {
     if (code === 429 || status === 'RESOURCE_EXHAUSTED') {
         return '已超過 Gemini API 使用配額（429 Quota Exceeded）。常見原因：① 此 API Key 尚未在 Google Cloud 綁定帳單，較新的 Preview 模型（如 Gemini 3 系列）在免費額度下配額非常有限，很容易被用完；② 短時間內請求過於頻繁。建議：改用「設定」中標示「穩定版」的模型，或至 Google AI Studio 綁定帳單以提高配額。'
     }
+    const detail = apiMessage || raw
+    if (/spend cap|spending cap|spend limit/i.test(detail)) {
+        return '這把 Gemini API Key 所在專案的「支出上限」到了，Google 暫停了這個專案的 AI（同專案的 Key 都不能用）。到 Google AI Studio 的帳單／支出上限調高，或等下個計費週期。'
+    }
+    if (/API_KEY_INVALID|API key not valid|API key expired/i.test(raw)) {
+        return 'Gemini API Key 無效（打錯、被刪除或已過期），請至「設定 → AI 助手」重新貼上 Google AI Studio 上的 Key。'
+    }
+    if (/leaked/i.test(detail)) {
+        return 'Google 判定這把 Gemini API Key 已外流並自動停用了。請到 Google AI Studio 建一把新的，貼到「設定 → AI 助手」。'
+    }
+    if (/denied access/i.test(detail)) {
+        return 'Google 停用了這把 Key 所在專案的 Gemini API 使用權（同一個專案的 Key 都會失敗）。請到 Google AI Studio 確認專案狀態或申訴，或改用其他專案的 Key。'
+    }
+    if (/referer|referrer|API_KEY_HTTP_REFERRER_BLOCKED|API_KEY_SERVICE_BLOCKED|are blocked/i.test(detail)) {
+        return `這把 Gemini API Key 設了使用限制（網站或 API 限制），擋掉了這個 App。請到 Google Cloud Console 的金鑰設定放寬限制。詳細訊息：${detail}`
+    }
+    if (/SERVICE_DISABLED|has not been used in project|is disabled/i.test(detail)) {
+        return `這把 Key 所在的專案沒有啟用 Generative Language API，請到 Google Cloud Console 啟用。詳細訊息：${detail}`
+    }
     if (code === 401 || code === 403 || status === 'PERMISSION_DENIED' || status === 'UNAUTHENTICATED') {
-        return 'API Key 無效或權限不足，請至「設定」重新確認 Gemini API Key 是否正確、是否已啟用。'
+        return `API Key 無效或權限不足，請至「設定」重新確認 Gemini API Key 是否正確、是否已啟用。Google 的說明：${detail}`
     }
     if (code === 404 || status === 'NOT_FOUND') {
         return `找不到指定的模型（404），該模型可能已下架或名稱已變更。詳細訊息：${apiMessage || raw}`
