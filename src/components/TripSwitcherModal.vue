@@ -64,6 +64,16 @@
             <font-awesome-icon :icon="unsyncingId === trip.id ? 'fa-solid fa-spinner' : 'fa-solid fa-cloud-arrow-down'" :spin="unsyncingId === trip.id" class="text-sm" />
           </button>
           <button
+            v-if="endedIds.has(trip.id)"
+            @click="openRecap(trip.id)"
+            class="text-gray-400 hover:text-jp-mustard w-8 h-8 flex items-center justify-center shrink-0"
+            aria-label="看旅程回顧"
+            title="旅程回顧"
+            :data-test="`trip-recap-${trip.id}`"
+          >
+            <font-awesome-icon icon="fa-solid fa-images" class="text-sm" />
+          </button>
+          <button
             v-if="canDelete(trip)"
             @click="handleDelete(trip.id)"
             class="text-gray-300 hover:text-red-500 w-8 h-8 flex items-center justify-center shrink-0"
@@ -144,7 +154,9 @@
 import { ref, computed, defineProps, defineEmits, toRef } from 'vue'
 import { useDynamicZIndex } from '../composables/useZIndex'
 import { useTripStore } from '../stores/trip.ts'
-import { useTripListStore } from '../stores/tripList.ts'
+import { useTripListStore, getTripStorageKey } from '../stores/tripList.ts'
+import { useRouter } from 'vue-router'
+import { tripPhase } from '../utils/today'
 import InputModal from './InputModal.vue'
 import ConfirmModal from './ConfirmModal.vue'
 import TripWizardModal from './TripWizardModal.vue'
@@ -164,6 +176,7 @@ const emit = defineEmits(['close'])
 const { zIndex } = useDynamicZIndex(toRef(props, 'isOpen'))
 
 const store = useTripStore()
+const router = useRouter()
 const tripListStore = useTripListStore()
 const authStore = useAuthStore()
 const notify = useNotificationStore()
@@ -184,6 +197,28 @@ const formatDate = (iso: string) => {
   if (!iso) return '-'
   const d = new Date(iso)
   return `${d.getMonth() + 1}/${d.getDate()} ${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`
+}
+
+// 已經結束的行程可以直接看回顧（讀這台裝置上存的出發日與天數）
+const endedIds = computed(() => {
+  const now = new Date()
+  const out = new Set<string>()
+  for (const t of tripListStore.trips) {
+    try {
+      const raw = JSON.parse(localStorage.getItem(getTripStorageKey(t.id)) || 'null')
+      if (raw && tripPhase(raw.startDate || '', Array.isArray(raw.days) ? raw.days.length : 0, now).phase === 'after') out.add(t.id)
+    } catch { /* 讀不到就不顯示 */ }
+  }
+  return out
+})
+
+const openRecap = (id: string) => {
+  if (id !== tripListStore.activeTripId) {
+    tripListStore.setActiveTrip(id)
+    store.loadData(id)
+  }
+  emit('close')
+  router.push('/recap')
 }
 
 const handleSwitch = (id: string) => {

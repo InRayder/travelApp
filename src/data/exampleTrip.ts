@@ -5,13 +5,13 @@
  * 也當作手動測試的劇本。涵蓋：
  * - 行程：6 種類別、7 種交通方式（步行、大眾運輸、特急／新幹線、船、計程車、自駕、飛機）、
  *   多段轉乘、班次表、周遊券、住宿資訊、訂房／門票連結、優惠券、景點導覽連結、備案
- * - 攻略：想去／已排程／已去過三種狀態
+ * - 攻略：想去／已排程／已去過三種狀態（還沒排進行程的「想去」會出現在旅程回顧的「下次還想去」）
  * - 記帳：日圓與台幣、均分與自訂分攤、三位旅伴（會產生結算建議）
  * - 清單：冬季行李與行前待辦，部分已勾選；共用物品指定誰帶（一項還沒指定）
  * - 目的地：日本・福岡（會話、AI、幣別跟著目的地）
  * - 行前預算：總預算＋各類別（交通超支、餐飲快用完）
  * - 想去池：旅伴的想去／一定要與留言（data/examplePool.ts，第一次打開範例才放）
- * - 一分鐘日記：前三天各有自己與旅伴的示範（data/exampleDiary.ts，第一次打開範例才放）
+ * - 一分鐘日記：五天都有自己與旅伴的示範（data/exampleDiary.ts，第一次打開範例才放）
  *
  * 範例行程本身不能有時間衝突（TimeAdjustmentUtil.test.ts 會檢查）。
  * 班次與票價為示意，實際以官網為準。
@@ -19,8 +19,15 @@
 import type { TripState, Event, Guide, Expense, ChecklistCategory } from '../stores/types'
 import { DEFAULT_GUIDES } from './defaultGuides'
 
-/** 舊版範例（日本九州自由行，2025/9）的指紋：讓裝置上還沒改過的舊範例仍被認成範例，不會被上傳到雲端 */
-export const LEGACY_EXAMPLE_FINGERPRINTS = [{ title: '日本九州自由行', eventsHash: '1slwm4pm2v1:hb', expenses: 0 }]
+/**
+ * 舊版範例的指紋：讓裝置上還沒改過的舊範例仍被認成範例，不會被上傳到雲端
+ * - 日本九州自由行（2025/9）
+ * - 九州冬季 5 天、記帳 8 筆（v0.8 補記帳之前）
+ */
+export const LEGACY_EXAMPLE_FINGERPRINTS = [
+    { title: '日本九州自由行', eventsHash: '1slwm4pm2v1:hb', expenses: 0 },
+    { title: '九州冬季 5 天', eventsHash: '1ybs0tj2a1b:jd', expenses: 8 },
+]
 
 const TRAVELERS = ['我', '小美', '阿凱']
 
@@ -52,6 +59,32 @@ const EXTRA_GUIDES: Record<string, Guide> = {
         user_notes: '',
         status: 'want_to_go'
     },
+    '柳川': {
+        id: 'guide_yanagawa',
+        color: 'from-cyan-500 to-sky-600',
+        icon: 'fa-solid fa-sailboat',
+        desc: '福岡南邊的水鄉，船夫撐竿帶你穿過柳樹與石橋。冬天有暖桌船（こたつ舟），邊坐船邊取暖，再吃一份蒸籠鰻魚飯。',
+        tags: ['遊船', '冬季限定', '鰻魚飯'],
+        highlights: ['暖桌船（約 12 月到 2 月）', '蒸籠鰻魚飯', '御花・松濤園'],
+        tips: '西鐵有「太宰府・柳川觀光套票」，車票加遊船比分開買便宜。',
+        media_type: 'web',
+        location: { name: '福岡・柳川', coordinates: [33.1630, 130.4058] },
+        user_notes: '這次排不進去，下次一定',
+        status: 'want_to_go'
+    },
+    '別府地獄巡禮': {
+        id: 'guide_beppu',
+        color: 'from-rose-500 to-red-600',
+        icon: 'fa-solid fa-fire',
+        desc: '別府溫泉的七個「地獄」：鈷藍色的海地獄、赤紅的血池地獄，還有會定時噴發的龍卷地獄。離由布院不遠，可以排成一天。',
+        tags: ['溫泉', '景點', '大分'],
+        highlights: ['海地獄的鈷藍色泉水', '地獄蒸工房自己蒸食物', '溫泉布丁'],
+        tips: '七個地獄有共通券；從由布院搭巴士約 1 小時。',
+        media_type: 'web',
+        location: { name: '大分・別府', coordinates: [33.3157, 131.4744] },
+        user_notes: '',
+        status: 'want_to_go'
+    },
     '小倉城': {
         id: 'guide_kokura',
         color: 'from-amber-500 to-orange-600',
@@ -75,6 +108,20 @@ const EXPENSES: Expense[] = [
     { id: 'ex_onsen', title: '由布院日歸溫泉', amount: 3000, currency: 'JPY', category: 'fun', date: '1/5', payer: '小美', split: [], splitMethod: 'average', involved: ['我', '小美'] },
     { id: 'ex_car', title: '租車一日＋油錢', amount: 12800, currency: 'JPY', category: 'transport', date: '1/6', payer: '阿凱', split: [], splitMethod: 'average', involved: [...TRAVELERS] },
     { id: 'ex_kaki', title: '牡蠣小屋', amount: 9000, currency: 'JPY', category: 'food', date: '1/6', payer: '我', split: [], splitMethod: 'average', involved: [...TRAVELERS] },
+    { id: 'ex_canal', title: '運河城扭蛋與零食', amount: 2400, currency: 'JPY', category: 'shop', date: '1/4', payer: '小美', split: [], splitMethod: 'average', involved: ['小美', '阿凱'] },
+    { id: 'ex_yufuin_lunch', title: '豐後牛丼', amount: 6600, currency: 'JPY', category: 'food', date: '1/5', payer: '阿凱', split: [], splitMethod: 'average', involved: [...TRAVELERS] },
+    { id: 'ex_bspeak', title: 'B-speak 蛋糕捲', amount: 1650, currency: 'JPY', category: 'food', date: '1/5', payer: '小美', split: [], splitMethod: 'average', involved: [...TRAVELERS] },
+    { id: 'ex_motsunabe', title: '前田屋牛腸鍋', amount: 10500, currency: 'JPY', category: 'food', date: '1/5', payer: '我', split: [], splitMethod: 'average', involved: [...TRAVELERS] },
+    { id: 'ex_taxi1', title: '計程車（回飯店）', amount: 1200, currency: 'JPY', category: 'transport', date: '1/5', payer: '阿凱', split: [], splitMethod: 'average', involved: [...TRAVELERS] },
+    { id: 'ex_cafe', title: '海景咖啡廳', amount: 3600, currency: 'JPY', category: 'food', date: '1/6', payer: '小美', split: [], splitMethod: 'average', involved: [...TRAVELERS] },
+    { id: 'ex_gundam', title: '鋼彈模型', amount: 4800, currency: 'JPY', category: 'shop', date: '1/6', payer: '阿凱', split: [], splitMethod: 'custom', customShares: { '我': 0, '小美': 0, '阿凱': 4800 } },
+    { id: 'ex_curry', title: '門司港燒咖哩', amount: 4500, currency: 'JPY', category: 'food', date: '1/7', payer: '我', split: [], splitMethod: 'average', involved: [...TRAVELERS] },
+    { id: 'ex_ferry', title: '關門聯絡船', amount: 1200, currency: 'JPY', category: 'transport', date: '1/7', payer: '小美', split: [], splitMethod: 'average', involved: [...TRAVELERS] },
+    { id: 'ex_castle', title: '小倉城門票', amount: 1050, currency: 'JPY', category: 'fun', date: '1/7', payer: '阿凱', split: [], splitMethod: 'average', involved: [...TRAVELERS] },
+    { id: 'ex_tanga', title: '旦過市場大學丼', amount: 3000, currency: 'JPY', category: 'food', date: '1/7', payer: '阿凱', split: [], splitMethod: 'average', involved: [...TRAVELERS] },
+    { id: 'ex_umegae', title: '梅枝餅 ×3', amount: 450, currency: 'JPY', category: 'food', date: '1/8', payer: '我', split: [], splitMethod: 'average', involved: [...TRAVELERS] },
+    { id: 'ex_starbucks', title: '星巴克 太宰府', amount: 2100, currency: 'JPY', category: 'food', date: '1/8', payer: '小美', split: [], splitMethod: 'average', involved: [...TRAVELERS] },
+    { id: 'ex_taxi2', title: '計程車（太宰府 → 博多）', amount: 6500, currency: 'JPY', category: 'transport', date: '1/8', payer: '我', split: [], splitMethod: 'average', involved: [...TRAVELERS] },
     { id: 'ex_souvenir', title: '明太子伴手禮', amount: 1200, currency: 'TWD', category: 'shop', date: '1/8', payer: '小美', split: [], splitMethod: 'custom', customShares: { '我': 0, '小美': 600, '阿凱': 600 } },
 ]
 
@@ -134,7 +181,7 @@ export const EXAMPLE_TRIP: Partial<TripState> = {
         timeFormat: '24h',
         destination: { id: 'jp', country: '日本', city: '福岡', language: 'ja-JP', languageName: '日語' },
         // 行前預算：交通已經超支、餐飲快用完，示範記帳頁的提醒
-        budget: { currency: 'JPY', total: 300000, categories: { flight: 140000, transport: 45000, food: 23000, fun: 15000, shop: 15000 } },
+        budget: { currency: 'JPY', total: 300000, categories: { flight: 140000, transport: 45000, food: 55000, fun: 15000, shop: 15000 } },
     },
     expenses: EXPENSES,
     checklists: CHECKLISTS,
