@@ -34,6 +34,9 @@
             <div class="text-xs text-[#E8D9A8]">每天的亮點</div>
             <div v-for="h in highlights" :key="h.day" class="text-[13px] truncate"><span class="text-[#BDB8AD]">Day {{ h.day }}</span>　<font-awesome-icon icon="fa-solid fa-star" class="text-[#E6B422] text-[11px]" /> {{ h.title }}<span v-if="h.note" class="text-[#BDB8AD]">・{{ h.note }}</span></div>
           </div>
+          <RouterLink to="/recap" class="mt-4 h-12 rounded-xl bg-[#E6B422] text-[#2E2C29] font-bold flex items-center justify-center gap-2" data-test="today-recap">
+            <font-awesome-icon icon="fa-solid fa-images" />{{ store.title || '這趟' }}的回顧做好了，來看看
+          </RouterLink>
         </template>
         <template v-else>
           <div class="text-[28px] leading-tight font-black">還沒有行程日期</div>
@@ -292,6 +295,16 @@
             <span v-if="tomorrow.newStay" class="px-2 py-0.5 rounded-full bg-purple-50 text-purple-700"><font-awesome-icon icon="fa-solid fa-suitcase" /> 要換住宿：{{ tomorrow.newStay.title }}，記得收行李</span>
           </div>
         </section>
+
+        <!-- 最後一天晚上：先偷看回顧 -->
+        <RouterLink v-if="isLastDay && showRecap" to="/recap" class="rounded-[18px] bg-[#2E2C29] text-white px-4 py-4 flex items-center gap-3" data-test="today-recap-peek">
+          <font-awesome-icon icon="fa-solid fa-images" class="text-xl text-[#E6B422]" />
+          <span class="flex-1 min-w-0">
+            <span class="block font-bold">最後一晚了，先偷看回顧</span>
+            <span class="block text-[12px] text-[#BDB8AD]">足跡、每天的亮點、花費、愛店與雷點都整理好了</span>
+          </span>
+          <font-awesome-icon icon="fa-solid fa-chevron-right" class="text-xs text-[#BDB8AD]" />
+        </RouterLink>
       </template>
     </div>
 
@@ -379,6 +392,8 @@ const progress = computed(() => {
   return { done, total, pct: total ? Math.round(done / total * 100) : 0 }
 })
 const rainyHours = computed(() => (weather.value?.hours || []).filter(h => h.rain !== null && h.rain >= 50 && h.hour >= now.value.getHours() - 3).map(h => h.hour))
+
+const isLastDay = computed(() => dayIndex.value >= 0 && dayIndex.value === store.days.length - 1)
 
 // 明天預告
 const tomorrow = computed(() => dayIndex.value >= 0 ? tomorrowSummary(store.days, dayIndex.value, store.startDate) : null)

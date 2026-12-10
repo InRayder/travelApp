@@ -42,6 +42,11 @@ const router = createRouter({
             component: () => import('../views/BookletView.vue')
         },
         {
+            path: '/recap',
+            name: 'recap',
+            component: () => import('../views/RecapView.vue')
+        },
+        {
             path: '/share',
             name: 'share',
             component: () => import('../views/ShareView.vue')
