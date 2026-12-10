@@ -9,8 +9,8 @@ export const EXAMPLE_POOL_NAMES: Record<string, string> = { ex_mei: '小美', ex
 export const EXAMPLE_POOL: { votes: Record<string, Record<string, Pick>>; comments: PoolComment[] } = {
     votes: {
         me: { guide_yufuin: 'must', guide_yatai: 'love', guide_dazaifu: 'love', guide_itoshima: 'love' },
-        ex_mei: { guide_yufuin: 'love', guide_itoshima: 'must', guide_tenjin: 'love', guide_lalaport: 'love' },
-        ex_kai: { guide_yatai: 'must', guide_mojiko: 'love', guide_karato: 'must', guide_ichiran: 'love' },
+        ex_mei: { guide_yufuin: 'love', guide_itoshima: 'must', guide_tenjin: 'love', guide_lalaport: 'love', guide_yanagawa: 'must' },
+        ex_kai: { guide_yatai: 'must', guide_mojiko: 'love', guide_karato: 'must', guide_ichiran: 'love', guide_beppu: 'love', guide_yanagawa: 'love' },
     },
     comments: [
         { id: 'ex_c1', guideId: 'guide_yufuin', uid: 'ex_mei', name: '小美', text: '金鱗湖的霧要早上去才有，我們搭第一班由布院之森好不好？', createdAt: '2026-12-01T12:10:00.000Z' },

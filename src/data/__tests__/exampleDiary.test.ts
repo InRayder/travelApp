@@ -15,7 +15,7 @@ describe('範例行程的一分鐘日記', () => {
         const days = [{ events: [{ id: 'e1', title: '中洲屋台' }, { id: 'e2', title: '一蘭拉麵 總本店' }] }]
         const out = buildExampleDiary(days)
         expect(out['2027-01-04_me'].ratings).toEqual({ e1: 'up', e2: 'up' })
-        expect(out['2027-01-04_me'].photos[0].url).toBe('/example/diary-yatai.svg')
+        expect(out['2027-01-04_me'].photos[0].url).toBe('/example/diary-ramen.jpg')
         expect(Object.keys(out)).toHaveLength(EXAMPLE_DIARY.length)
     })
 })

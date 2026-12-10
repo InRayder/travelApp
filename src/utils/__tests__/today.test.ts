@@ -57,8 +57,8 @@ describe('今晚住哪、今天花費、導航', () => {
     })
     it('今天花費換算成預設幣別', () => {
         const currencies = { JPY: { name: '', symbol: '¥', rate: 1 }, TWD: { name: '', symbol: 'NT$', rate: 0.2 } }
-        // 1/4：機票 NT$27,600（= ¥138,000）＋拉麵 ¥3,960＋周遊券 ¥34,500＋屋台 ¥7,500
-        expect(spendOn(EXAMPLE_TRIP.expenses!, '1/4', 'JPY', currencies)).toEqual({ count: 4, total: 138000 + 3960 + 34500 + 7500 })
+        // 1/4：機票 NT$27,600（= ¥138,000）＋拉麵 ¥3,960＋周遊券 ¥34,500＋屋台 ¥7,500＋運河城 ¥2,400
+        expect(spendOn(EXAMPLE_TRIP.expenses!, '1/4', 'JPY', currencies)).toEqual({ count: 5, total: 138000 + 3960 + 34500 + 7500 + 2400 })
     })
     it('導航依第一段交通選交通方式', () => {
         const walk = { title: 'A', lat: 1, lng: 2, transports: [{ type: 'walk' }] } as unknown as Event
