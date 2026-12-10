@@ -181,3 +181,41 @@ export function redactSecrets(message, secrets) {
     }
     return text.replace(/AIza[0-9A-Za-z_-]{20,}/g, '***')
 }
+
+/**
+ * Gemini 呼叫失敗時，判斷是哪一種問題，回傳 [HTTP 狀態, 錯誤代號, 給使用者看的話, 給管理者看的原因]。
+ * 403 不一定是金鑰打錯：Google 也會因為金鑰外流被停用、專案被拒、API 沒啟用、金鑰限制擋掉而回 403，
+ * 要分開說，管理者才知道該去哪裡修。
+ */
+export function explainGeminiError(message) {
+    const m = String(message || '')
+    const google = extractGoogleMessage(m)
+    const misconfigured = (reason) => [503, 'misconfigured', 'App 提供的 AI 設定有誤，請聯絡邀請你的人', reason]
+    if (/spend cap|spending cap|spend limit/i.test(m)) return [429, 'spend_cap', 'App 提供的 AI 這個月的用量已達上限，暫時不能用，請聯絡邀請你的人', '金鑰所在專案的「支出上限」（Spend cap）到了，Google 會擋掉這個專案所有金鑰。到 Google AI Studio → 帳單（Billing）/ 支出上限調高上限，或等下個計費週期']
+    if (/reported as leaked|leaked/i.test(m)) return misconfigured('Google 判定這把 GEMINI_API_KEY 外流，已自動停用。到 Google AI Studio 建一把新的，更新 Vercel 的 GEMINI_API_KEY 後重新部署')
+    if (/denied access/i.test(m)) return misconfigured('Google 停用了這個 Google Cloud 專案的 Gemini API 使用權（Your project has been denied access），同專案的每一把金鑰都會失敗。要到 Google AI Studio／Cloud 申訴，或改用其他專案的金鑰')
+    if (/SERVICE_DISABLED|has not been used in project|is disabled/i.test(m)) return misconfigured('金鑰所在的專案沒有啟用 Generative Language API，到 Google Cloud Console 啟用')
+    if (/API_KEY_HTTP_REFERRER_BLOCKED|API_KEY_IP_ADDRESS_BLOCKED|API_KEY_ANDROID_APP_BLOCKED|API_KEY_IOS_APP_BLOCKED|referer|referrer/i.test(m)) return misconfigured('金鑰設了「應用程式限制」（網站／IP），伺服器呼叫被擋。伺服器用的金鑰請把應用程式限制設成「無」')
+    if (/API_KEY_SERVICE_BLOCKED|are blocked/i.test(m)) return misconfigured('金鑰設了「API 限制」，沒有勾 Generative Language API')
+    if (/API_KEY_INVALID|API key not valid|API key expired/i.test(m)) return misconfigured('GEMINI_API_KEY 無效（打錯、被刪除或已過期）。確認 Vercel 的值和 AI Studio 上的金鑰一致，改完要重新部署')
+    if (/BILLING|billing/i.test(m) && /\b403\b|PERMISSION_DENIED|FAILED_PRECONDITION/.test(m)) return misconfigured(`帳單有問題：${google}`)
+    if (/PERMISSION_DENIED|\b403\b/.test(m)) return misconfigured(`Google 拒絕存取（403）：${google}`)
+    if (/429|RESOURCE_EXHAUSTED/.test(m)) return [429, 'upstream_quota', 'AI 服務目前太忙，請稍後再試', `配額用完（429）：${google}`]
+    if (/\b404\b|NOT_FOUND/.test(m)) return [502, 'model_not_found', 'AI 模型暫時無法使用，請到「設定 → AI 助手」換一個模型再試', `找不到模型（404），可能已下架或改名，請更新 AI_ALLOWED_MODELS：${google}`]
+    if (/\b400\b|INVALID_ARGUMENT/.test(m)) return [400, 'bad_request', 'AI 無法處理這個請求，請換個說法再試', google]
+    return [502, 'upstream', 'AI 服務暫時無法使用，請稍後再試', google]
+}
+
+/** 從 Gemini SDK 的錯誤訊息（常是包了 JSON 的字串）取出 Google 給的說明，最多 300 字 */
+export function extractGoogleMessage(message) {
+    const m = String(message || '')
+    try {
+        const json = m.match(/\{[\s\S]*\}/)
+        const parsed = json ? JSON.parse(json[0]) : null
+        const err = parsed?.error
+        if (err?.message) return `${err.status ? `${err.status}：` : ''}${err.message}`.slice(0, 300)
+    } catch {
+        // 不是 JSON 就用原文
+    }
+    return m.slice(0, 300)
+}

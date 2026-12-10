@@ -87,7 +87,7 @@ export function toAiError(error: unknown): AiError {
         return new AiError('aborted', '已取消 AI 請求', error)
     }
     let kind: AiErrorKind = 'unknown'
-    if (/429|RESOURCE_EXHAUSTED/.test(raw)) kind = 'quota'
+    if (/429|RESOURCE_EXHAUSTED|spend cap|spending cap/i.test(raw)) kind = 'quota'
     else if (/\b40[13]\b|PERMISSION_DENIED|UNAUTHENTICATED|API key not valid/i.test(raw)) kind = 'auth'
     else if (/\b404\b|NOT_FOUND/.test(raw)) kind = 'not_found'
     else if (/\b400\b|INVALID_ARGUMENT/.test(raw)) kind = 'bad_request'
