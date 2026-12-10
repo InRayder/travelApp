@@ -114,7 +114,7 @@ Easy Trip 用 Firebase（Authentication＋Firestore）做 Google 登入與跨裝
 | `AI_ADMIN_EMAILS` | 管理者的 Google 信箱，逗號分隔；管理者不用邀請碼，並可在設定頁產生邀請碼 | 是 |
 | `AI_DAILY_LIMIT_PER_USER` | 每人每天次數，預設 50 | 否 |
 | `AI_DAILY_LIMIT_TOTAL` | 全站每天總次數，預設 500，保護帳單 | 否 |
-| `AI_ALLOWED_MODELS` | 允許的模型，逗號分隔，預設 `gemini-3.8-flash,gemini-3.5-flash-lite`；其他模型自動改用第一個 | 否 |
+| `AI_ALLOWED_MODELS` | 允許的模型，逗號分隔，預設 `gemini-3.8-flash,gemini-3.5-flash-lite,gemini-4-hydrogen`；其他模型自動改用第一個 | 否 |
 | `AI_DEFAULT_MODEL` | 預設模型，需在允許清單內 | 否 |
 | `AI_ALLOW_SEARCH` | `0` 關閉 Google 即時搜尋（搜尋超過免費額度會另外計費），預設開啟 | 否 |
 | `AI_DISABLED` | `1` 立即暫停 App 提供的 AI（緊急停止用） | 否 |

@@ -55,6 +55,8 @@ export type AiErrorKind =
     | 'bad_request'
     | 'empty'
     | 'parse'
+    /** 輸出到上限被截斷（finishReason=MAX_TOKENS） */
+    | 'truncated'
     | 'unknown'
 
 /** 統一的 AI 錯誤：message 可直接顯示給使用者 */
@@ -148,11 +150,17 @@ function buildRequest(opts: AiRequestOptions, contents: string | Content[], extr
 }
 
 function emptyError(reason?: string): AiError {
+    // 思考就把輸出額度用光了，一個字都沒寫出來
+    if (reason === 'MAX_TOKENS') return new AiError('truncated', 'AI 這次想太久、沒寫完，請再試一次')
     return new AiError('empty', reason ? `AI 沒有回傳內容（${reason}），請換個說法再試一次` : 'AI 沒有回傳內容，請再試一次')
 }
 
 /** 核心呼叫：處理逾時、取消與錯誤轉換 */
 async function call(opts: AiRequestOptions, contents: string | Content[], extra: CallExtra): Promise<string> {
+    return (await callRaw(opts, contents, extra)).text
+}
+
+async function callRaw(opts: AiRequestOptions, contents: string | Content[], extra: CallExtra): Promise<{ text: string; finishReason: string }> {
     const apiKey = opts.config?.apiKey
     const timeoutMs = opts.timeoutMs ?? DEFAULT_TIMEOUT_MS
     const controller = new AbortController()
@@ -182,7 +190,7 @@ async function call(opts: AiRequestOptions, contents: string | Content[], extra:
             const res = await Promise.race([proxyGenerate(req, controller.signal), timeout, aborted])
             const text = res.text?.trim() || ''
             if (!text) throw emptyError(res.blockReason)
-            return text
+            return { text, finishReason: res.finishReason || '' }
         }
         const request = getClient(apiKey).models.generateContent({
             ...req,
@@ -190,8 +198,9 @@ async function call(opts: AiRequestOptions, contents: string | Content[], extra:
         })
         const res = await Promise.race([request, timeout, aborted])
         const text = res.text?.trim() || ''
-        if (!text) throw emptyError(res.promptFeedback?.blockReason || res.candidates?.[0]?.finishReason)
-        return text
+        const finishReason = String(res.candidates?.[0]?.finishReason || '')
+        if (!text) throw emptyError(res.promptFeedback?.blockReason || finishReason)
+        return { text, finishReason }
     } catch (e) {
         throw toAiError(e)
     } finally {
@@ -245,11 +254,21 @@ export function parseJsonLoose<T = unknown>(text: string): T {
 export async function generateJson<T = unknown>(opts: AiRequestOptions & { prompt: string; schema: Schema }): Promise<T> {
     if (searchEnabled(opts)) {
         const prompt = `${opts.prompt}\n\n請只輸出一個符合下列 JSON Schema 的 JSON，不要加上 markdown 或其他說明文字：\n${JSON.stringify(opts.schema)}`
-        const text = await call(opts, prompt, { tools: buildAiTools(true) })
-        return parseJsonLoose<T>(text)
+        const { text, finishReason } = await callRaw(opts, prompt, { tools: buildAiTools(true) })
+        return parseJsonOrTruncated<T>(text, finishReason)
     }
-    const text = await call(opts, opts.prompt, { responseMimeType: 'application/json', responseSchema: opts.schema })
-    return parseJsonLoose<T>(text)
+    const { text, finishReason } = await callRaw(opts, opts.prompt, { responseMimeType: 'application/json', responseSchema: opts.schema })
+    return parseJsonOrTruncated<T>(text, finishReason)
+}
+
+/** 解析失敗又剛好碰到輸出上限，就回報「被截斷」，呼叫端可以改用精簡版重試 */
+export function parseJsonOrTruncated<T>(text: string, finishReason?: string): T {
+    try {
+        return parseJsonLoose<T>(text)
+    } catch (e) {
+        if (finishReason === 'MAX_TOKENS') throw new AiError('truncated', 'AI 這次寫太長被截斷了，請再試一次', e)
+        throw e
+    }
 }
 
 /**

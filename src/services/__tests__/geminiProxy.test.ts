@@ -28,6 +28,16 @@ describe('沒有自己的 API Key 時走 App 提供的 AI', () => {
         expect(proxyGenerate.mock.calls[0][0].config.responseMimeType).toBe('application/json')
     })
 
+    it('輸出被截斷（MAX_TOKENS）回報 truncated，讓排行程改用精簡版', async () => {
+        const schema = { type: Type.OBJECT, properties: { a: { type: Type.INTEGER } } }
+        proxyGenerate.mockResolvedValueOnce({ text: '{"events":[{"title":"屋', finishReason: 'MAX_TOKENS', model: 'm', used: 1, limit: 50 })
+        await expect(generateJson({ config: {}, prompt: 'p', schema })).rejects.toMatchObject({ kind: 'truncated' })
+        proxyGenerate.mockResolvedValueOnce({ text: '', blockReason: 'MAX_TOKENS', finishReason: 'MAX_TOKENS', model: 'm', used: 1, limit: 50 })
+        await expect(generateJson({ config: {}, prompt: 'p', schema })).rejects.toMatchObject({ kind: 'truncated' })
+        proxyGenerate.mockResolvedValueOnce({ text: '{"a":', model: 'm', used: 1, limit: 50 })
+        await expect(generateJson({ config: {}, prompt: 'p', schema })).rejects.toMatchObject({ kind: 'parse' })
+    })
+
     it('空回應轉成 empty 錯誤', async () => {
         proxyGenerate.mockResolvedValue({ text: '', blockReason: 'SAFETY', model: 'm', used: 1, limit: 50 })
         await expect(generateText({ config: {}, prompt: 'p', useSearch: false })).rejects.toMatchObject({ kind: 'empty' })

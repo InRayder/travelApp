@@ -6,7 +6,8 @@
  */
 
 /** 沒有在 Vercel 設定 AI_ALLOWED_MODELS 時允許的模型（跟 src/services/aiModels.ts 的穩定版一致） */
-export const DEFAULT_ALLOWED_MODELS = ['gemini-3.8-flash', 'gemini-3.5-flash-lite']
+// gemini-4-hydrogen：新一代、輸出價約 3.8 Flash 的 2 倍（2027 起同價），開放讓使用者比較排行程品質
+export const DEFAULT_ALLOWED_MODELS = ['gemini-3.8-flash', 'gemini-3.5-flash-lite', 'gemini-4-hydrogen']
 export const DEFAULT_MODEL = 'gemini-3.8-flash'
 
 export const LIMITS = {
@@ -17,7 +18,12 @@ export const LIMITS = {
     /** 圖片（之後拍收據、菜單用）：最多 4 張，base64 合計 3.5 MB 以內（Vercel 請求上限 4.5 MB） */
     maxImages: 4,
     maxImageBase64Chars: 3_500_000,
-    maxOutputTokens: 8192,
+    /**
+     * 輸出上限。Gemini 3 會先思考，思考的 token 也算在這裡面；以前 8192 時，排行程內容多的那天
+     * 想完就沒額度把 JSON 寫完（MAX_TOKENS 截斷）。用自己金鑰時沒有設上限（模型預設 65536），這裡放寬到 32768。
+     * 只照實際用量計費，時間仍受 Vercel 60 秒限制。
+     */
+    maxOutputTokens: 32768,
     maxTurns: 80,
 }
 

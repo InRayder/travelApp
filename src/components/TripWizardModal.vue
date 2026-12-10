@@ -25,6 +25,15 @@
             <button type="button" class="self-start font-bold underline" @click="openAiSettings">前往設定</button>
           </div>
 
+          <div v-if="resumable && step === 0" class="rounded-2xl bg-[#FFF6DB] border border-[#F3D06B] px-4 py-3 flex flex-col gap-2" data-test="wizard-resume">
+            <span class="text-sm font-bold"><font-awesome-icon icon="fa-solid fa-clock-rotate-left" class="mr-1.5 text-[#C99A12]" />上次排到一半</span>
+            <span class="text-sm text-[#55504A]">{{ resumeSummary }}</span>
+            <div class="flex gap-2">
+              <button type="button" class="flex-1 h-10 rounded-xl bg-[#2E2C29] text-white text-sm font-bold" data-test="wizard-resume-go" @click="resume">接著排</button>
+              <button type="button" class="flex-1 h-10 rounded-xl border border-[#EDE6D3] bg-white text-sm font-bold" data-test="wizard-resume-discard" @click="discardDraft">重新開始</button>
+            </div>
+          </div>
+
           <!-- 1. 去哪、什麼時候 -->
           <template v-if="step === 0">
             <h4 class="text-xl font-black">去哪裡玩？</h4>
@@ -228,7 +237,7 @@
                   </div>
                   <span v-if="d.adopted" class="text-xs font-bold text-[#4F6234] bg-[#8FA177]/20 rounded-full px-2 py-1 shrink-0"><font-awesome-icon icon="fa-solid fa-check" /> 已採用</span>
                 </div>
-                <div v-if="d.status === 'loading'" class="px-4 pb-4 text-sm text-[#8A8478] flex items-center gap-2"><font-awesome-icon icon="fa-solid fa-spinner" spin />{{ d.retrying ? '這天內容比較多，改用精簡版重排中…' : '排這一天中…' }}</div>
+                <div v-if="d.status === 'loading'" class="px-4 pb-4 text-sm text-[#8A8478] flex items-center gap-2"><font-awesome-icon icon="fa-solid fa-spinner" spin />{{ d.retrying ? '這天內容比較多，拆成兩段重排中…' : '排這一天中…' }}</div>
                 <div v-else-if="d.status === 'error'" class="px-4 pb-3 text-sm text-red-600">{{ d.error }}</div>
                 <ol v-else-if="d.status === 'ready'" class="px-4 pb-2">
                   <li v-for="e in d.events" :key="e.id" class="py-1.5 flex gap-3 text-sm border-t border-[#F4F0E4] first:border-0">
@@ -306,12 +315,10 @@
   </transition>
   <ConfirmModal :isOpen="createConfirm" :title="adoptedCount ? '有幾天還沒採用' : '一天都還沒採用'" :message="createConfirmMessage" confirm-text="照樣建立"
     @close="createConfirm = false" @confirm="create" />
-  <ConfirmModal :isOpen="closeConfirm" title="關閉 AI 排行程" message="排好的草稿不會留下來，確定要關閉嗎？" confirm-text="關閉" type="danger"
-    @close="closeConfirm = false" @confirm="forceClose" />
 </template>
 
 <script setup lang="ts">
-import { computed, reactive, ref, toRef, watch } from 'vue'
+import { computed, onBeforeUnmount, onMounted, reactive, ref, toRef, watch } from 'vue'
 import ConfirmModal from './ConfirmModal.vue'
 import { useDynamicZIndex } from '../composables/useZIndex'
 import { useAiAvailable } from '../composables/useAiAvailable'
@@ -321,11 +328,12 @@ import { useAuthStore } from '../stores/auth'
 import { useNotificationStore } from '../stores/notification'
 import { DESTINATION_PRESETS, findPreset } from '../data/destinations'
 import { uploadLocalTrip } from '../services/cloudSync'
-import { dataUrlToAiImage, toAiError, type AiImage } from '../services/geminiClient'
+import { dataUrlToAiImage, toAiError, type AiErrorKind, type AiImage } from '../services/geminiClient'
 import { addDaysIso, emptyBooked, emptyFlight, emptyStay, hasBooked, mergeParsed, parseBookings, stayFilled, stayOnNight } from '../services/bookings'
 import { shrinkImageDataUrl } from '../utils/imageResize'
 import { CATEGORY_IDS, CATEGORY_ORDER, buildTemplate, detectCtx, type TemplateItem } from '../data/checklistTemplates'
 import { stopsOf, suggestChecklist } from '../services/checklistAi'
+import { clearWizardDraft, loadWizardDraft, saveWizardDraft, type WizardDraft } from '../services/wizardDraft'
 import {
   COMPANIONS, INTERESTS, PACES, askFollowUps, planDay, planOutline, toGuide,
   type Companion, type FollowUpQuestion, type Pace, type PlannerAnswers, type TripOutline,
@@ -368,7 +376,7 @@ const form = reactive({
   booked: emptyBooked(),
 })
 
-type DayState = { status: 'loading' | 'ready' | 'error'; events: Event[]; adopted: boolean; error: string; tried: string[]; slim?: boolean; retrying?: boolean }
+type DayState = { status: 'loading' | 'ready' | 'error'; events: Event[]; adopted: boolean; error: string; tried: string[]; split?: boolean; retrying?: boolean }
 const outline = ref<TripOutline | null>(null)
 const outlineError = ref('')
 const dayStates = ref<DayState[]>([])
@@ -388,6 +396,7 @@ watch(() => props.isOpen, open => {
   sync.value = true
   withChecklist.value = true
   Object.assign(fu, { status: 'idle', questions: [], picks: [], other: [], error: '', key: '' })
+  resumable.value = loadWizardDraft<DraftData>()
 })
 
 // 第二輪追問
@@ -426,6 +435,84 @@ async function loadFollowUps(force = false) {
     fu.error = err.message
   }
 }
+// ===== 草稿：存在這台裝置，關掉再打開可以接著排 =====
+type DraftData = {
+  step: number
+  form: typeof form
+  fu: { status: string; questions: FollowUpQuestion[]; picks: string[][]; other: string[]; key: string }
+  outline: TripOutline | null
+  dayStates: DayState[]
+  guidePicked: boolean[]
+  title: string
+  sync: boolean
+  withChecklist: boolean
+}
+const resumable = ref<WizardDraft<DraftData> | null>(null)
+const resumeSummary = computed(() => {
+  const d = resumable.value?.data
+  if (!d) return ''
+  const place = (d.form.city || '').trim() || findPreset(d.form.destId)?.country || d.form.country || '行程'
+  const head = `${place} ${d.form.days} 天`
+  if (d.step < RESULT) return `${head}，題目回答到一半。`
+  if (!d.outline) return `${head}，大綱還沒排好。`
+  const ready = d.dayStates.filter(x => x.status === 'ready').length
+  return `${head}，已排好 ${ready} / ${d.dayStates.length} 天${ready < d.dayStates.length ? '，剩下的會接著排' : ''}。`
+})
+const snapshot = (): DraftData => JSON.parse(JSON.stringify({
+  step: step.value,
+  form,
+  fu: { status: fu.status, questions: fu.questions, picks: fu.picks, other: fu.other, key: fu.key },
+  outline: outline.value,
+  dayStates: dayStates.value,
+  guidePicked: guidePicked.value,
+  title: title.value,
+  sync: sync.value,
+  withChecklist: withChecklist.value,
+}))
+// 回答到第 2 題以後才存；排好一天就存一次
+watch([step, form, fu, outline, dayStates, guidePicked, title, sync, withChecklist], () => {
+  if (!props.isOpen || step.value < 1 || creating.value) return
+  resumable.value = null
+  saveWizardDraft(snapshot())
+}, { deep: true })
+
+const discardDraft = () => {
+  clearWizardDraft()
+  resumable.value = null
+}
+
+async function resume() {
+  const d = resumable.value?.data
+  resumable.value = null
+  if (!d) return
+  Object.assign(form, d.form)
+  Object.assign(fu, { ...d.fu, error: '' })
+  outline.value = d.outline
+  // 排到一半的天（關掉時還在轉圈）重新排；已經排好、採用的保留
+  dayStates.value = d.dayStates.map(x => ({ ...x, retrying: false }))
+  guidePicked.value = d.guidePicked
+  title.value = d.title
+  sync.value = d.sync
+  withChecklist.value = d.withChecklist
+  step.value = d.step
+  if (step.value === FOLLOW && fu.status === 'loading') loadFollowUps(true)
+  if (step.value !== RESULT) return
+  if (!outline.value) return start()
+  controller?.abort()
+  controller = new AbortController()
+  await runDays(dayStates.value.map((x, i) => (x.status === 'loading' ? i : -1)).filter(i => i >= 0))
+}
+
+// 排行程中關分頁或重新整理：瀏覽器先跳確認（關掉了也沒關係，草稿已存）
+const busy = computed(() => props.isOpen && step.value === RESULT && (!outline.value && !outlineError.value || dayStates.value.some(d => d.status === 'loading')))
+const onBeforeUnload = (e: BeforeUnloadEvent) => {
+  if (!busy.value) return
+  e.preventDefault()
+  e.returnValue = ''
+}
+onMounted(() => window.addEventListener('beforeunload', onBeforeUnload))
+onBeforeUnmount(() => window.removeEventListener('beforeunload', onBeforeUnload))
+
 const pickFollowUp = (qi: number, o: string) => {
   const q = fu.questions[qi]
   const cur = fu.picks[qi] || (fu.picks[qi] = [])
@@ -539,6 +626,9 @@ const dayLabel = (i: number) => {
 
 const aiConfig = () => store.settings.aiSettings || null
 
+/** 這幾種失敗通常是這天內容太多，一次寫不完：拆成兩段再排一次 */
+const SPLIT_RETRY: AiErrorKind[] = ['timeout', 'truncated', 'parse']
+
 async function loadDay(i: number, avoid?: string[]) {
   const state = dayStates.value[i]
   if (!outline.value || !state) return
@@ -546,10 +636,10 @@ async function loadDay(i: number, avoid?: string[]) {
   state.error = ''
   state.adopted = false
   state.retrying = false
-  // 先用完整版；逾時就自動改精簡版（欄位少、站數少）再排一次，之後這天的「再試一次」也沿用精簡版
+  // 先一次排完；逾時或寫太長被截斷就自動拆兩段（先排站點、再補交通細節，各自完整思考）再排一次，之後這天的「換一個／再試一次」也沿用拆段
   for (let attempt = 0; attempt < 2; attempt++) {
     try {
-      const r = await planDay(answers.value, outline.value, i, { config: aiConfig(), signal: controller?.signal, avoid, slim: state.slim })
+      const r = await planDay(answers.value, outline.value, i, { config: aiConfig(), signal: controller?.signal, avoid, split: state.split })
       if (!r.events.length) throw new Error('AI 沒排出這天的行程，請按「再試一次」')
       state.events = r.events
       state.tried.push(...r.events.map(e => e.title))
@@ -559,14 +649,15 @@ async function loadDay(i: number, avoid?: string[]) {
     } catch (e) {
       const err = toAiError(e)
       if (err.kind === 'aborted') return
-      if (err.kind === 'timeout' && !state.slim) {
-        state.slim = true
+      if (SPLIT_RETRY.includes(err.kind) && !state.split) {
+        state.split = true
         state.retrying = true
         continue
       }
       state.status = 'error'
       state.retrying = false
-      state.error = err.kind === 'timeout' ? 'AI 這次回應太慢，請按「再試一次」' : err.message
+      state.error = err.kind === 'timeout' ? 'AI 這次回應太慢，請按「再試一次」'
+        : err.kind === 'truncated' || err.kind === 'parse' ? 'AI 這次沒寫完，請按「再試一次」' : err.message
       return
     }
   }
@@ -584,19 +675,20 @@ async function start() {
     title.value = o.title
     guidePicked.value = o.guides.map(() => true)
     dayStates.value = o.days.map(() => ({ status: 'loading', events: [], adopted: false, error: '', tried: [] }))
-    // 一次排兩天，避免同時打太多請求
-    let next = 0
-    const worker = async () => {
-      while (next < o.days.length) {
-        const i = next++
-        await loadDay(i)
-      }
-    }
-    await Promise.all([worker(), worker()])
+    await runDays(o.days.map((_, i) => i))
   } catch (e) {
     const err = toAiError(e)
     if (err.kind !== 'aborted') outlineError.value = err.message
   }
+}
+
+/** 一次排兩天，避免同時打太多請求 */
+async function runDays(indices: number[]) {
+  const queue = [...indices]
+  const worker = async () => {
+    while (queue.length) await loadDay(queue.shift()!)
+  }
+  await Promise.all([worker(), worker()])
 }
 
 const reroll = (i: number) => loadDay(i, dayStates.value[i]?.tried.slice(-12))
@@ -647,6 +739,7 @@ async function create() {
         notify.add('新行程暫時只存在這台裝置，稍後可在行程清單上傳', 'warning')
       }
     }
+    clearWizardDraft()
     notify.add(`已建立「${name}」`, 'success')
     if (ctx && aiAvailable.value) supplementChecklist(store.id || id, ctx)
     emit('created', id)
@@ -677,16 +770,11 @@ async function supplementChecklist(tripId: string, ctx: ReturnType<typeof detect
   }
 }
 
-const closeConfirm = ref(false)
-const forceClose = () => {
-  closeConfirm.value = false
-  controller?.abort()
-  emit('close')
-}
 const requestClose = () => {
   if (creating.value) return
-  if (step.value === RESULT && outline.value) closeConfirm.value = true
-  else forceClose()
+  controller?.abort()
+  if (step.value === RESULT) notify.add('排到一半的行程已存在這台裝置，下次打開「AI 幫我排一趟」可以接著排', 'info')
+  emit('close')
 }
 
 const openAiSettings = () => {
