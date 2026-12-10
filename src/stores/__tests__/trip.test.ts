@@ -435,6 +435,19 @@ describe('舊版範例行程（沒有標記）', () => {
         store.saveData()
         expect(list.isPristineExample(LEGACY_TRIP_ID)).toBe(false)
     })
+
+    it('v0.8 補記帳前的範例（記帳 8 筆）也視為範例', () => {
+        const list = useTripListStore()
+        list.loadIndex()
+        const store = useTripStore()
+        store.loadData(LEGACY_TRIP_ID)
+        localStorage.removeItem('easy_trip_example_v1:' + LEGACY_TRIP_ID)
+        const data = saved()
+        localStorage.setItem(getTripStorageKey(LEGACY_TRIP_ID), JSON.stringify({ ...data, expenses: data.expenses.slice(0, 8) }))
+        expect(list.isPristineExample(LEGACY_TRIP_ID)).toBe(true)
+        localStorage.setItem(getTripStorageKey(LEGACY_TRIP_ID), JSON.stringify({ ...data, expenses: data.expenses.slice(0, 7) }))
+        expect(list.isPristineExample(LEGACY_TRIP_ID)).toBe(false)
+    })
 })
 
 describe('改版前的舊範例（日本九州自由行）', () => {

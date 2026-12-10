@@ -19,8 +19,15 @@
 import type { TripState, Event, Guide, Expense, ChecklistCategory } from '../stores/types'
 import { DEFAULT_GUIDES } from './defaultGuides'
 
-/** 舊版範例（日本九州自由行，2025/9）的指紋：讓裝置上還沒改過的舊範例仍被認成範例，不會被上傳到雲端 */
-export const LEGACY_EXAMPLE_FINGERPRINTS = [{ title: '日本九州自由行', eventsHash: '1slwm4pm2v1:hb', expenses: 0 }]
+/**
+ * 舊版範例的指紋：讓裝置上還沒改過的舊範例仍被認成範例，不會被上傳到雲端
+ * - 日本九州自由行（2025/9）
+ * - 九州冬季 5 天、記帳 8 筆（v0.8 補記帳之前）
+ */
+export const LEGACY_EXAMPLE_FINGERPRINTS = [
+    { title: '日本九州自由行', eventsHash: '1slwm4pm2v1:hb', expenses: 0 },
+    { title: '九州冬季 5 天', eventsHash: '1ybs0tj2a1b:jd', expenses: 8 },
+]
 
 const TRAVELERS = ['我', '小美', '阿凱']
 
