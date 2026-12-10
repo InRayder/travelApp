@@ -59,7 +59,7 @@ const answerAll = async (w: Awaited<ReturnType<typeof mountWizard>>, days: numbe
 }
 
 describe('AI 開新行程精靈', () => {
-    it('某天逾時會自動改精簡版重排一次', async () => {
+    it('某天逾時會自動拆兩段重排一次', async () => {
         planOutline.mockResolvedValue({ title: 'T', summary: '', days: [{ theme: 'a', area: '博多', spots: [] }], guides: [] })
         planDay.mockRejectedValueOnce(new AiError('timeout', 'AI 回應逾時（超過 55 秒），請稍後再試'))
         planDay.mockResolvedValueOnce({ events: [ev('屋台', '19:00')] })
@@ -75,12 +75,12 @@ describe('AI 開新行程精靈', () => {
         await w.find('[data-test="wizard-start-plan"]').trigger('click')
         await flushPromises()
         expect(planDay).toHaveBeenCalledTimes(2)
-        expect(planDay.mock.calls[0][3].slim).toBeFalsy()
-        expect(planDay.mock.calls[1][3].slim).toBe(true)
+        expect(planDay.mock.calls[0][3].split).toBeFalsy()
+        expect(planDay.mock.calls[1][3].split).toBe(true)
         expect(w.find('[data-test="wizard-day-0"]').text()).toContain('屋台')
     })
 
-    it('某天寫太長被截斷也會自動改精簡版重排', async () => {
+    it('某天寫太長被截斷也會自動拆兩段重排', async () => {
         planOutline.mockResolvedValue({ title: 'T', summary: '', days: [{ theme: 'a', area: '博多', spots: [] }], guides: [] })
         planDay.mockRejectedValueOnce(new AiError('truncated', 'AI 這次寫太長被截斷了'))
         planDay.mockResolvedValueOnce({ events: [ev('屋台', '19:00')] })
@@ -89,7 +89,7 @@ describe('AI 開新行程精靈', () => {
         await w.find('[data-test="wizard-start-plan"]').trigger('click')
         await flushPromises()
         expect(planDay).toHaveBeenCalledTimes(2)
-        expect(planDay.mock.calls[1][3].slim).toBe(true)
+        expect(planDay.mock.calls[1][3].split).toBe(true)
         expect(w.find('[data-test="wizard-day-0"]').text()).toContain('屋台')
     })
 

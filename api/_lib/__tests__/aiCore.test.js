@@ -75,11 +75,6 @@ describe('sanitizeGenerateRequest', () => {
         expect(r.model).toBe('gemini-3.8-flash')
         expect(r.config).toEqual({ systemInstruction: 'sys', tools: [{ googleSearch: {} }], maxOutputTokens: LIMITS.maxOutputTokens })
     })
-    it('思考深度只收 thinkingLevel，其他思考設定擋掉', () => {
-        const r = sanitizeGenerateRequest({ contents: 'hi', config: { thinkingConfig: { thinkingLevel: 'low', includeThoughts: true } } }, config)
-        expect(r.config.thinkingConfig).toEqual({ thinkingLevel: 'LOW' })
-        expect(() => sanitizeGenerateRequest({ contents: 'hi', config: { thinkingConfig: { thinkingBudget: 99999 } } }, config)).toThrow('不支援的思考設定')
-    })
     it('關閉搜尋時拿掉搜尋工具', () => {
         const r = sanitizeGenerateRequest({ contents: 'hi', config: { tools: [{ googleSearch: {} }] } }, { ...config, allowSearch: false })
         expect(r.config.tools).toBeUndefined()

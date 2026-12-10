@@ -2,11 +2,11 @@
  * AI 開新行程精靈（P1）：問 4 題 → 先排大綱（每天主題、區域、攻略卡）→ 再逐天排細節。
  *
  * 分兩段是為了：
- * - 每次輸出都短，App 提供的 AI（Vercel 60 秒、8192 tokens，思考也算在內）也跑得完
+ * - 每次輸出都短，App 提供的 AI（Vercel 60 秒）也跑得完；某天還是太長就拆兩段（先排站點、再補細節）
  * - 每天可以單獨「換一個」，不用整趟重來
  * 呼叫次數 = 1（大綱）＋ 天數；換一天再多 1 次。
  */
-import { generateJson, Type, type AiCallConfig, type Schema } from './geminiClient'
+import { generateJson, toAiError, Type, type AiCallConfig, type Schema } from './geminiClient'
 import type { Event, Guide, Transport } from '../stores/types'
 import { bookedBrief, fixedForDay, mergeFixed, stayOnNight, type Booked } from './bookings'
 
@@ -168,20 +168,34 @@ const DAY_SCHEMA: Schema = {
     required: ['events'],
 }
 
-/** 精簡版：逾時重試用，只留排行程一定要的欄位，輸出量大約少一半 */
-const SLIM_DROP = ['transportCompany', 'transportLine', 'transportDirection', 'transportCost', 'link', 'guide']
-const DAY_SCHEMA_SLIM: Schema = (() => {
+/**
+ * 拆兩段排（某天一次排不完時用）：像分給兩個小幫手，各自有完整的思考時間與輸出額度。
+ * 第一段排站點（時間、地點、吃住、交通方式與分鐘數、座標），第二段照著站點補交通業者、路線、官網、攻略卡。
+ */
+const DETAIL_FIELDS = ['transportCompany', 'transportLine', 'transportDirection', 'transportCost', 'link', 'guide'] as const
+const DAY_ITEM_PROPS: Record<string, Schema> = (DAY_SCHEMA.properties as any).events.items.properties
+const DAY_SCHEMA_STOPS: Schema = (() => {
     const items: any = (DAY_SCHEMA.properties as any).events.items
-    const props = Object.fromEntries(Object.entries(items.properties).filter(([k]) => !SLIM_DROP.includes(k)))
+    const props = Object.fromEntries(Object.entries(items.properties).filter(([k]) => !(DETAIL_FIELDS as readonly string[]).includes(k)))
     return { type: Type.OBJECT, properties: { events: { type: Type.ARRAY, items: { ...items, properties: props } } }, required: ['events'] }
 })()
-
-/**
- * 排行程用低思考深度：Gemini 3 預設會先想很久，思考的 token 也算在每次 8192 的輸出上限裡，
- * 內容多的那幾天（入住新飯店、最後一天趕飛機）想完就沒額度寫 JSON，會被截斷或超過 55 秒。
- * 行程的「規則」都寫在 prompt 裡了，不需要深度推理。
- */
-export const PLAN_THINKING = 'low' as const
+const DAY_SCHEMA_DETAILS: Schema = {
+    type: Type.OBJECT,
+    properties: {
+        stops: {
+            type: Type.ARRAY,
+            items: {
+                type: Type.OBJECT,
+                properties: {
+                    index: { type: Type.INTEGER, description: '對應的站點編號（0 起算）' },
+                    ...Object.fromEntries(DETAIL_FIELDS.map(k => [k, DAY_ITEM_PROPS[k]])),
+                },
+                required: ['index'],
+            },
+        },
+    },
+    required: ['stops'],
+}
 
 /** 每天最多幾站（含吃飯、住宿），避免一天的輸出太長而逾時 */
 export const MAX_STOPS: Record<Pace, number> = { relaxed: 7, normal: 8, packed: 10 }
@@ -392,7 +406,7 @@ export async function planOutline(a: PlannerAnswers, ctx: PlannerCtx): Promise<T
         `另外挑 6 到 10 個整趟最值得去的景點或美食做成攻略卡，day 填它排在第幾天（0 起算），附上 GPS 座標（不確定填 0）。`,
         '全部用台灣繁體中文。',
     ].join('\n')
-    const raw = await generateJson<any>({ config: ctx.config, prompt, schema: OUTLINE_SCHEMA, signal: ctx.signal, timeoutMs: 55_000, thinkingLevel: PLAN_THINKING })
+    const raw = await generateJson<any>({ config: ctx.config, prompt, schema: OUTLINE_SCHEMA, signal: ctx.signal, timeoutMs: 55_000 })
     return withBookedStays(normalizeOutline(raw, a), a)
 }
 
@@ -406,15 +420,19 @@ export function withBookedStays(o: TripOutline, a: PlannerAnswers): TripOutline 
     return o
 }
 
-export async function planDay(a: PlannerAnswers, outline: TripOutline, dayIndex: number, ctx: PlannerCtx & { avoid?: string[]; slim?: boolean }): Promise<PlannedDay> {
+/**
+ * 排一天。split=true 時拆兩段（先排站點、再補細節），每段各自一次 AI 呼叫，
+ * 用在一次排完會逾時或被截斷的那天；第二段失敗就保留第一段的站點。
+ */
+export async function planDay(a: PlannerAnswers, outline: TripOutline, dayIndex: number, ctx: PlannerCtx & { avoid?: string[]; split?: boolean }): Promise<PlannedDay> {
     const day = outline.days[dayIndex]
     const date = addDays(a.startDate, dayIndex)
     const fixed = fixedForDay(a.booked, date)
     const bookedStay = fixed.skip.includes('stay')
     const stay = bookedStay ? { checkIn: false, nights: 0 } : stayPlan(outline, dayIndex)
     const others = othersSummary(outline, dayIndex)
-    const slim = !!ctx.slim
-    const maxStops = Math.min(MAX_STOPS[a.pace] || 8, slim ? 7 : 99)
+    const split = !!ctx.split
+    const maxStops = MAX_STOPS[a.pace] || 8
     const prompt = [
         '你是熟悉當地的旅遊規劃師，請把這一天排成有時間的行程。',
         brief(a),
@@ -426,7 +444,7 @@ export async function planDay(a: PlannerAnswers, outline: TripOutline, dayIndex:
         stay.checkIn
             ? `今晚要入住新住宿（${day.stay || '自行建議'}，住 ${stay.nights} 晚）：最後放一筆 category=stay，title 寫建議的具體飯店名，stayCheckIn／stayCheckOut 填該飯店的入住退房時間，stayNotes 寫地址、離車站多遠、早餐、行李寄放。`
             : bookedStay ? '' : day.stay ? `晚上住 ${day.stay}（前一晚已入住，不用再排 stay）。` : '',
-        outline.guides.length && !slim ? `攻略卡：${outline.guides.map(g => g.title).join('、')}。行程裡去到攻略卡的地方，guide 填它的標題。` : '',
+        outline.guides.length && !split ? `攻略卡：${outline.guides.map(g => g.title).join('、')}。行程裡去到攻略卡的地方，guide 填它的標題。` : '',
         others.length ? `其他天已經安排（不要重複）：\n${others.join('\n')}` : '',
         ctx.avoid?.length ? `使用者想換一個版本，這些這次不要再排：${ctx.avoid.join('、')}。可以換區域或換主題，但要跟別天不重複。` : '',
         dayIndex === 0 && !fixed.skip.includes('flight') ? '第一天可能剛抵達，從中午前後開始。' : '',
@@ -434,13 +452,21 @@ export async function planDay(a: PlannerAnswers, outline: TripOutline, dayIndex:
         fixed.skip.includes('flight') ? '航班事件程式會自己加，不用輸出 category=flight。' : '',
         '每一站都附上 GPS 座標（lat、lng，WGS84）；確定的才填，不確定填 0。',
         `整天最多 ${maxStops} 筆（含吃飯、住宿）。`,
-        slim
-            ? 'notes 一句話就好（30 字內），交通只填方式和分鐘數。'
+        split
+            ? '這一步先把站點排好：交通填方式、分鐘數和簡短說明就好，業者、路線、費用、官網下一步再補。notes 寫必吃、公休、要不要預約、門票（40 字內）。'
             : '欄位盡量填滿：endTime、交通（業者、路線、方向、每人費用、分鐘數）、notes（必吃、公休、要不要預約、門票，40 字內），link 只填確定存在的官網。',
         '包含午餐、晚餐（category 用 food）；最後一站如果是飯店 check-in 用 stay。時間依序不重疊，留交通時間。',
         `費用用 ${a.currency} 估每人花費。全部用台灣繁體中文。`,
     ].filter(Boolean).join('\n')
-    const raw = await generateJson<any>({ config: ctx.config, prompt, schema: slim ? DAY_SCHEMA_SLIM : DAY_SCHEMA, signal: ctx.signal, timeoutMs: 55_000, thinkingLevel: PLAN_THINKING })
+    const raw = await generateJson<any>({ config: ctx.config, prompt, schema: split ? DAY_SCHEMA_STOPS : DAY_SCHEMA, signal: ctx.signal, timeoutMs: 55_000 })
+    if (split) {
+        try {
+            await fillDetails(a, outline, dayIndex, raw, ctx)
+        } catch (e) {
+            if (toAiError(e).kind === 'aborted') throw e
+            console.warn('補交通細節失敗，先用站點版', e)
+        }
+    }
     const planned = normalizeDay(raw, a.currency, {
         date,
         nights: stay.nights,
@@ -448,6 +474,32 @@ export async function planDay(a: PlannerAnswers, outline: TripOutline, dayIndex:
         keepFirstTransport: !!a.booked?.outbound && a.booked.outbound.date === date,
     })
     return { events: mergeFixed(planned.events, fixed, a.booked, date) }
+}
+
+/** 拆段的第二段：照著排好的站點補交通業者、路線、方向、費用、官網、攻略卡，依編號寫回 raw.events */
+export async function fillDetails(a: PlannerAnswers, outline: TripOutline, dayIndex: number, raw: any, ctx: PlannerCtx): Promise<void> {
+    const events: any[] = Array.isArray(raw?.events) ? raw.events : []
+    const lines = events.map((e, i) => {
+        const t = e?.transportType && e.transportType !== 'walk' ? `；從上一站 ${e.transportType}${e.transportMinutes ? ` ${e.transportMinutes} 分` : ''}${e.transportNote ? `（${str(e.transportNote, 60)}）` : ''}` : ''
+        return `${i}. ${str(e?.time, 5)} ${str(e?.title, 80)}（${str(e?.location, 80)}）${t}`
+    })
+    if (!lines.length) return
+    const prompt = [
+        '你是熟悉當地交通的旅遊規劃師。下面是已經排好的一天，站點和時間不要改，只要幫每一站補細節。',
+        `目的地：${a.place}；第 ${dayIndex + 1} 天（${dateOf(a.startDate, dayIndex)}）`,
+        lines.join('\n'),
+        '',
+        'stops 每一筆用 index 對應上面的編號：搭車的站填交通業者、路線或車種、往哪個方向、每人交通費（' + a.currency + '）；走路的不用填交通。',
+        'link 只填確定存在的官網或 Google 地圖網址，不確定留空，不要編。',
+        outline.guides.length ? `攻略卡：${outline.guides.map(g => g.title).join('、')}。去到攻略卡的地方，guide 填它的標題（一字不差）。` : '',
+        '全部用台灣繁體中文。',
+    ].filter(Boolean).join('\n')
+    const res = await generateJson<any>({ config: ctx.config, prompt, schema: DAY_SCHEMA_DETAILS, signal: ctx.signal, timeoutMs: 55_000 })
+    for (const d of Array.isArray(res?.stops) ? res.stops : []) {
+        const e = Number.isInteger(d?.index) ? events[d.index] : null
+        if (!e || typeof e !== 'object') continue
+        for (const k of DETAIL_FIELDS) if (d[k] !== undefined && d[k] !== '' && e[k] === undefined) e[k] = d[k]
+    }
 }
 
 /** 這天要不要入住、住幾晚：第一天或住宿區域換了才入住，最後一天不住 */

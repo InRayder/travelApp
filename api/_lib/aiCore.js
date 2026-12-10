@@ -17,7 +17,12 @@ export const LIMITS = {
     /** 圖片（之後拍收據、菜單用）：最多 4 張，base64 合計 3.5 MB 以內（Vercel 請求上限 4.5 MB） */
     maxImages: 4,
     maxImageBase64Chars: 3_500_000,
-    maxOutputTokens: 8192,
+    /**
+     * 輸出上限。Gemini 3 會先思考，思考的 token 也算在這裡面；以前 8192 時，排行程內容多的那天
+     * 想完就沒額度把 JSON 寫完（MAX_TOKENS 截斷）。用自己金鑰時沒有設上限（模型預設 65536），這裡放寬到 32768。
+     * 只照實際用量計費，時間仍受 Vercel 60 秒限制。
+     */
+    maxOutputTokens: 32768,
     maxTurns: 80,
 }
 
@@ -105,9 +110,6 @@ export class RequestError extends Error {
     }
 }
 
-/** 允許前端指定的思考深度（Gemini 3 系列的 thinkingLevel） */
-export const THINKING_LEVELS = ['MINIMAL', 'LOW', 'MEDIUM', 'HIGH']
-
 const bad = (message) => new RequestError(400, 'bad_request', message)
 
 function cleanPart(part, counters) {
@@ -165,12 +167,6 @@ export function sanitizeGenerateRequest(body, config) {
         const onlySearch = Array.isArray(src.tools) && src.tools.every(t => t && typeof t === 'object' && Object.keys(t).length === 1 && t.googleSearch)
         if (!onlySearch) throw bad('不支援的工具')
         if (config.allowSearch && src.tools.length) out.tools = [{ googleSearch: {} }]
-    }
-    if (src.thinkingConfig !== undefined) {
-        // 只開放調思考深度（Gemini 3 系列）：思考用的 token 也算在 maxOutputTokens 裡，排行程這類長輸出要調低
-        const level = String(src.thinkingConfig?.thinkingLevel || '').toUpperCase()
-        if (!THINKING_LEVELS.includes(level)) throw bad('不支援的思考設定')
-        out.thinkingConfig = { thinkingLevel: level }
     }
     const requested = Number(src.maxOutputTokens)
     out.maxOutputTokens = Number.isFinite(requested) && requested > 0 ? Math.min(requested, LIMITS.maxOutputTokens) : LIMITS.maxOutputTokens

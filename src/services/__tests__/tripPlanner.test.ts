@@ -64,7 +64,7 @@ describe('AI 開新行程精靈', () => {
         expect(d.events[0].title).toBe('天滿宮')
     })
 
-    it('天數多也不逾時：其他天只摘要、限制站數，精簡版少送很多欄位', async () => {
+    it('天數多也不逾時：其他天只摘要、限制站數', async () => {
         const o: TripOutline = { title: 'T', summary: 'S', guides: [{ title: '卡', desc: '', tags: [], highlights: [], tips: '', location: '', icon: 'fa-solid fa-location-dot' }],
             days: Array.from({ length: 10 }, (_, i) => ({ theme: `d${i}`, area: `區${i}`, spots: ['甲', '乙', '丙', '丁', '戊'].map(x => x + i) })) }
         const sum = othersSummary(o, 5)
@@ -78,16 +78,43 @@ describe('AI 開新行程精靈', () => {
         const full = proxyGenerate.mock.calls[proxyGenerate.mock.calls.length - 1][0]
         expect(full.contents).toContain('整天最多')
         expect(JSON.stringify(full.config.responseSchema)).toContain('transportCompany')
+    })
 
-        proxyGenerate.mockResolvedValueOnce({ text: JSON.stringify({ events: [{ time: '10:00', title: 'x', location: 'y', category: 'fun', cost: 0, notes: '' }] }) })
-        await planDay(a, o, 5, { config: { enableGoogleSearch: false }, slim: true })
-        const slim = proxyGenerate.mock.calls[proxyGenerate.mock.calls.length - 1][0]
-        expect(slim.contents).toContain('整天最多 7 筆')
-        expect(slim.contents).not.toContain('攻略卡')
-        const schema = JSON.stringify(slim.config.responseSchema)
-        expect(schema).not.toContain('transportCompany')
-        expect(schema).toContain('lat')
-        expect(schema.length).toBeLessThan(JSON.stringify(full.config.responseSchema).length)
+    it('一次排不完的那天拆兩段：先排站點、再補交通細節，各自一次 AI', async () => {
+        const o: TripOutline = { title: 'T', summary: 'S', guides: [{ title: '太宰府天滿宮', desc: '', tags: [], highlights: [], tips: '', location: '', icon: 'fa-solid fa-location-dot' }],
+            days: [{ theme: 'a', area: '博多', spots: [] }, { theme: 'b', area: '太宰府', spots: [] }] }
+        proxyGenerate.mockReset()
+        proxyGenerate.mockResolvedValueOnce({ text: JSON.stringify({ events: [
+            { time: '10:00', title: '太宰府天滿宮', location: '太宰府', category: 'fun', cost: 0, notes: '', lat: 33.52, lng: 130.53, transportType: 'public', transportMinutes: 40 },
+            { time: '14:00', title: '柳川遊船', location: '柳川', category: 'fun', cost: 1800, notes: '', lat: 0, lng: 0, transportType: 'public', transportMinutes: 50 },
+        ] }) })
+        proxyGenerate.mockResolvedValueOnce({ text: JSON.stringify({ stops: [
+            { index: 0, guide: '太宰府天滿宮', link: 'https://www.dazaifutenmangu.or.jp/' },
+            { index: 1, transportCompany: '西鐵', transportLine: '天神大牟田線', transportDirection: '往柳川', transportCost: 420 },
+            { index: 9, transportCompany: '亂填' },
+        ] }) })
+        const d = await planDay({ ...answers, days: 2 }, o, 1, { config: { enableGoogleSearch: false }, split: true })
+        expect(proxyGenerate).toHaveBeenCalledTimes(2)
+        const [first, second] = proxyGenerate.mock.calls.map(c => c[0])
+        const firstSchema = JSON.stringify(first.config.responseSchema)
+        expect(firstSchema).not.toContain('transportCompany')
+        expect(firstSchema).toContain('lat')
+        expect(first.contents).not.toContain('攻略卡')
+        expect(second.contents).toContain('0. 10:00 太宰府天滿宮')
+        expect(second.contents).toContain('攻略卡：太宰府天滿宮')
+        expect(d.events[1].transports?.[0]).toMatchObject({ company: '西鐵', line: '天神大牟田線', direction: '往柳川', cost: 420 })
+        expect(d.events[0].linkedGuide).toBe('太宰府天滿宮')
+        expect(d.events[0].link).toBe('https://www.dazaifutenmangu.or.jp/')
+        expect(second.contents).toContain('1. 14:00 柳川遊船（柳川）；從上一站 public 50 分')
+    })
+
+    it('拆段的第二段失敗，保留第一段排好的站點', async () => {
+        const o: TripOutline = { title: 'T', summary: 'S', guides: [], days: [{ theme: 'a', area: '博多', spots: [] }, { theme: 'b', area: '天神', spots: [] }] }
+        proxyGenerate.mockReset()
+        proxyGenerate.mockResolvedValueOnce({ text: JSON.stringify({ events: [{ time: '10:00', title: '櫛田神社', location: '博多', category: 'fun', cost: 0, notes: '', lat: 0, lng: 0 }] }) })
+        proxyGenerate.mockRejectedValueOnce(new Error('503 UNAVAILABLE'))
+        const d = await planDay({ ...answers, days: 2 }, o, 0, { config: { enableGoogleSearch: false }, split: true })
+        expect(d.events.map(e => e.title)).toEqual(['櫛田神社'])
     })
 
     it('欄位盡量填滿：交通業者路線費用、官網、攻略卡連結、住宿詳情', () => {
