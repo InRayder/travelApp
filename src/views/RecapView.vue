@@ -47,7 +47,7 @@
         </section>
 
         <!-- 足跡地圖 -->
-        <section v-if="hasMap" class="rounded-[18px] overflow-hidden rc-card" data-test="recap-map">
+        <section v-if="hasMap" class="relative isolate rounded-[18px] overflow-hidden rc-card" data-test="recap-map">
           <div class="h-64 md:h-80"><RecapMap :days="recap.days" :spots="[...recap.favorites, ...recap.letdowns]" /></div>
           <div class="flex flex-wrap gap-x-3 gap-y-1 px-4 py-2.5 text-[12px] rc-muted">
             <span v-for="d in recap.days" :key="d.index" class="inline-flex items-center gap-1">

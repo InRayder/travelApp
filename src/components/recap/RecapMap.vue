@@ -1,5 +1,5 @@
 <template>
-  <div ref="container" class="w-full h-full" role="img" :aria-label="label"></div>
+  <div ref="container" class="w-full h-full relative z-0 isolate" role="img" :aria-label="label"></div>
 </template>
 
 <script setup lang="ts">
