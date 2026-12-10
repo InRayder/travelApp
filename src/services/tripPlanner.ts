@@ -2,7 +2,7 @@
  * AI 開新行程精靈（P1）：問 4 題 → 先排大綱（每天主題、區域、攻略卡）→ 再逐天排細節。
  *
  * 分兩段是為了：
- * - 每次輸出都短，App 提供的 AI（Vercel 60 秒、8192 tokens）也跑得完
+ * - 每次輸出都短，App 提供的 AI（Vercel 60 秒、8192 tokens，思考也算在內）也跑得完
  * - 每天可以單獨「換一個」，不用整趟重來
  * 呼叫次數 = 1（大綱）＋ 天數；換一天再多 1 次。
  */
@@ -175,6 +175,13 @@ const DAY_SCHEMA_SLIM: Schema = (() => {
     const props = Object.fromEntries(Object.entries(items.properties).filter(([k]) => !SLIM_DROP.includes(k)))
     return { type: Type.OBJECT, properties: { events: { type: Type.ARRAY, items: { ...items, properties: props } } }, required: ['events'] }
 })()
+
+/**
+ * 排行程用低思考深度：Gemini 3 預設會先想很久，思考的 token 也算在每次 8192 的輸出上限裡，
+ * 內容多的那幾天（入住新飯店、最後一天趕飛機）想完就沒額度寫 JSON，會被截斷或超過 55 秒。
+ * 行程的「規則」都寫在 prompt 裡了，不需要深度推理。
+ */
+export const PLAN_THINKING = 'low' as const
 
 /** 每天最多幾站（含吃飯、住宿），避免一天的輸出太長而逾時 */
 export const MAX_STOPS: Record<Pace, number> = { relaxed: 7, normal: 8, packed: 10 }
@@ -385,7 +392,7 @@ export async function planOutline(a: PlannerAnswers, ctx: PlannerCtx): Promise<T
         `另外挑 6 到 10 個整趟最值得去的景點或美食做成攻略卡，day 填它排在第幾天（0 起算），附上 GPS 座標（不確定填 0）。`,
         '全部用台灣繁體中文。',
     ].join('\n')
-    const raw = await generateJson<any>({ config: ctx.config, prompt, schema: OUTLINE_SCHEMA, signal: ctx.signal, timeoutMs: 55_000 })
+    const raw = await generateJson<any>({ config: ctx.config, prompt, schema: OUTLINE_SCHEMA, signal: ctx.signal, timeoutMs: 55_000, thinkingLevel: PLAN_THINKING })
     return withBookedStays(normalizeOutline(raw, a), a)
 }
 
@@ -433,7 +440,7 @@ export async function planDay(a: PlannerAnswers, outline: TripOutline, dayIndex:
         '包含午餐、晚餐（category 用 food）；最後一站如果是飯店 check-in 用 stay。時間依序不重疊，留交通時間。',
         `費用用 ${a.currency} 估每人花費。全部用台灣繁體中文。`,
     ].filter(Boolean).join('\n')
-    const raw = await generateJson<any>({ config: ctx.config, prompt, schema: slim ? DAY_SCHEMA_SLIM : DAY_SCHEMA, signal: ctx.signal, timeoutMs: 55_000 })
+    const raw = await generateJson<any>({ config: ctx.config, prompt, schema: slim ? DAY_SCHEMA_SLIM : DAY_SCHEMA, signal: ctx.signal, timeoutMs: 55_000, thinkingLevel: PLAN_THINKING })
     const planned = normalizeDay(raw, a.currency, {
         date,
         nights: stay.nights,

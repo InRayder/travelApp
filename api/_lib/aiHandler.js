@@ -161,8 +161,10 @@ async function handleGenerate(db, user, body, config, res) {
             config: { ...request.config, abortSignal: controller.signal },
         })
         const text = result.text || ''
-        const blockReason = result.promptFeedback?.blockReason || (text ? '' : result.candidates?.[0]?.finishReason || '')
-        send(res, 200, { text, blockReason, model: request.model, used: quota.used, limit: quota.limit })
+        const finishReason = result.candidates?.[0]?.finishReason || ''
+        const blockReason = result.promptFeedback?.blockReason || (text ? '' : finishReason)
+        // finishReason=MAX_TOKENS 代表輸出被截斷（常見於思考用掉太多 token），前端據此改用精簡版重試
+        send(res, 200, { text, blockReason, finishReason, model: request.model, used: quota.used, limit: quota.limit })
     } catch (e) {
         await refundQuota(quota.ref, user.uid)
         const message = redactSecrets(e?.message, [process.env.GEMINI_API_KEY])

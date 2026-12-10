@@ -6,7 +6,7 @@ vi.mock('../aiProxy', async (importOriginal) => {
     return { ...actual, proxyGenerate: (...args: unknown[]) => proxyGenerate(...args) }
 })
 
-import { generateText, generateJson, toAiError, Type } from '../geminiClient'
+import { generateText, generateJson, thinkingConfigFor, toAiError, Type } from '../geminiClient'
 import { AiProxyError } from '../aiProxy'
 
 describe('沒有自己的 API Key 時走 App 提供的 AI', () => {
@@ -26,6 +26,25 @@ describe('沒有自己的 API Key 時走 App 提供的 AI', () => {
         const data = await generateJson<{ a: number }>({ config: { enableGoogleSearch: false }, prompt: 'p', schema: { type: Type.OBJECT, properties: { a: { type: Type.INTEGER } } } })
         expect(data).toEqual({ a: 1 })
         expect(proxyGenerate.mock.calls[0][0].config.responseMimeType).toBe('application/json')
+    })
+
+    it('輸出被截斷（MAX_TOKENS）回報 truncated，讓排行程改用精簡版', async () => {
+        const schema = { type: Type.OBJECT, properties: { a: { type: Type.INTEGER } } }
+        proxyGenerate.mockResolvedValueOnce({ text: '{"events":[{"title":"屋', finishReason: 'MAX_TOKENS', model: 'm', used: 1, limit: 50 })
+        await expect(generateJson({ config: {}, prompt: 'p', schema })).rejects.toMatchObject({ kind: 'truncated' })
+        proxyGenerate.mockResolvedValueOnce({ text: '', blockReason: 'MAX_TOKENS', finishReason: 'MAX_TOKENS', model: 'm', used: 1, limit: 50 })
+        await expect(generateJson({ config: {}, prompt: 'p', schema })).rejects.toMatchObject({ kind: 'truncated' })
+        proxyGenerate.mockResolvedValueOnce({ text: '{"a":', model: 'm', used: 1, limit: 50 })
+        await expect(generateJson({ config: {}, prompt: 'p', schema })).rejects.toMatchObject({ kind: 'parse' })
+    })
+
+    it('思考深度只送給 Gemini 3 系列', async () => {
+        expect(thinkingConfigFor('gemini-3.8-flash', 'low')).toEqual({ thinkingConfig: { thinkingLevel: 'LOW' } })
+        expect(thinkingConfigFor('gemini-2.5-flash', 'low')).toBeNull()
+        expect(thinkingConfigFor('gemini-3.8-flash')).toBeNull()
+        proxyGenerate.mockResolvedValue({ text: '{"a":1}', model: 'm', used: 1, limit: 50 })
+        await generateJson({ config: { model: 'gemini-3.8-flash' }, prompt: 'p', schema: { type: Type.OBJECT }, thinkingLevel: 'low' })
+        expect(proxyGenerate.mock.calls[0][0].config.thinkingConfig).toEqual({ thinkingLevel: 'LOW' })
     })
 
     it('空回應轉成 empty 錯誤', async () => {

@@ -98,6 +98,8 @@ export async function redeemAiInvite(code: string): Promise<void> {
 export interface ProxyGenerateResult {
     text: string
     blockReason?: string
+    /** Gemini 的 finishReason，MAX_TOKENS 代表輸出被截斷 */
+    finishReason?: string
     model: string
     used: number
     limit: number

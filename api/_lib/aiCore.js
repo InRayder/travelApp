@@ -105,6 +105,9 @@ export class RequestError extends Error {
     }
 }
 
+/** 允許前端指定的思考深度（Gemini 3 系列的 thinkingLevel） */
+export const THINKING_LEVELS = ['MINIMAL', 'LOW', 'MEDIUM', 'HIGH']
+
 const bad = (message) => new RequestError(400, 'bad_request', message)
 
 function cleanPart(part, counters) {
@@ -162,6 +165,12 @@ export function sanitizeGenerateRequest(body, config) {
         const onlySearch = Array.isArray(src.tools) && src.tools.every(t => t && typeof t === 'object' && Object.keys(t).length === 1 && t.googleSearch)
         if (!onlySearch) throw bad('不支援的工具')
         if (config.allowSearch && src.tools.length) out.tools = [{ googleSearch: {} }]
+    }
+    if (src.thinkingConfig !== undefined) {
+        // 只開放調思考深度（Gemini 3 系列）：思考用的 token 也算在 maxOutputTokens 裡，排行程這類長輸出要調低
+        const level = String(src.thinkingConfig?.thinkingLevel || '').toUpperCase()
+        if (!THINKING_LEVELS.includes(level)) throw bad('不支援的思考設定')
+        out.thinkingConfig = { thinkingLevel: level }
     }
     const requested = Number(src.maxOutputTokens)
     out.maxOutputTokens = Number.isFinite(requested) && requested > 0 ? Math.min(requested, LIMITS.maxOutputTokens) : LIMITS.maxOutputTokens

@@ -46,6 +46,18 @@ const mountWizard = async () => {
     return w
 }
 
+/** 回答前 4 題（福岡、2027-01-04 出發、兩人），停在步調那一題 */
+const answerAll = async (w: Awaited<ReturnType<typeof mountWizard>>, days: number) => {
+    await w.find('[data-test="wizard-city"]').setValue('福岡')
+    await w.find('[data-test="wizard-start"]').setValue('2027-01-04')
+    for (let k = 5; k > days; k--) await w.find('[aria-label="少一天"]').trigger('click')
+    await w.find('[data-test="wizard-next"]').trigger('click')
+    await w.find('[data-test="wizard-next"]').trigger('click')
+    await w.find('[data-test="wizard-companion-couple"]').trigger('click')
+    await w.find('[data-test="wizard-next"]').trigger('click')
+    await w.find('[data-test="wizard-next"]').trigger('click')
+}
+
 describe('AI 開新行程精靈', () => {
     it('某天逾時會自動改精簡版重排一次', async () => {
         planOutline.mockResolvedValue({ title: 'T', summary: '', days: [{ theme: 'a', area: '博多', spots: [] }], guides: [] })
@@ -66,6 +78,81 @@ describe('AI 開新行程精靈', () => {
         expect(planDay.mock.calls[0][3].slim).toBeFalsy()
         expect(planDay.mock.calls[1][3].slim).toBe(true)
         expect(w.find('[data-test="wizard-day-0"]').text()).toContain('屋台')
+    })
+
+    it('某天寫太長被截斷也會自動改精簡版重排', async () => {
+        planOutline.mockResolvedValue({ title: 'T', summary: '', days: [{ theme: 'a', area: '博多', spots: [] }], guides: [] })
+        planDay.mockRejectedValueOnce(new AiError('truncated', 'AI 這次寫太長被截斷了'))
+        planDay.mockResolvedValueOnce({ events: [ev('屋台', '19:00')] })
+        const w = await mountWizard()
+        await answerAll(w, 1)
+        await w.find('[data-test="wizard-start-plan"]').trigger('click')
+        await flushPromises()
+        expect(planDay).toHaveBeenCalledTimes(2)
+        expect(planDay.mock.calls[1][3].slim).toBe(true)
+        expect(w.find('[data-test="wizard-day-0"]').text()).toContain('屋台')
+    })
+
+    it('排到一半關掉，再打開可以接著排，排好的天不重排', async () => {
+        planOutline.mockResolvedValue({
+            title: '福岡 3 天', summary: '',
+            days: [{ theme: 'a', area: '博多', spots: [] }, { theme: 'b', area: '天神', spots: [] }, { theme: 'c', area: '太宰府', spots: [] }],
+            guides: [],
+        })
+        // 第 1 天排好；第 2、3 天卡住（等一下會被關掉中斷）
+        planDay.mockImplementation((_a: unknown, _o: unknown, i: number, ctx: { signal?: AbortSignal }) => i === 0
+            ? Promise.resolve({ events: [ev('屋台', '19:00')] })
+            : new Promise((_, rej) => ctx.signal?.addEventListener('abort', () => rej(new AiError('aborted', '已取消')))))
+        const w = await mountWizard()
+        await answerAll(w, 3)
+        await w.find('[data-test="wizard-start-plan"]').trigger('click')
+        await flushPromises()
+        await w.find('[data-test="wizard-adopt-0"]').trigger('click')
+        await w.find('[aria-label="關閉"]').trigger('click')
+        await flushPromises()
+        expect(w.emitted('close')).toBeTruthy()
+        await w.setProps({ isOpen: false })
+
+        // 重新打開：提示接著排
+        planDay.mockReset()
+        planOutline.mockClear()
+        planDay.mockImplementation(async (_a: unknown, _o: unknown, i: number) => ({ events: [ev(`第${i + 1}天`, '10:00')] }))
+        await w.setProps({ isOpen: true })
+        await flushPromises()
+        expect(w.find('[data-test="wizard-resume"]').text()).toContain('已排好 1 / 3 天')
+        await w.find('[data-test="wizard-resume-go"]').trigger('click')
+        await flushPromises()
+        expect(planOutline).not.toHaveBeenCalled()
+        expect(planDay.mock.calls.map(c => c[2]).sort()).toEqual([1, 2])
+        expect(w.find('[data-test="wizard-day-0"]').text()).toContain('屋台')
+        expect(w.find('[data-test="wizard-day-0"]').text()).toContain('已採用')
+        expect(w.find('[data-test="wizard-day-2"]').text()).toContain('第3天')
+
+        // 建立後草稿清掉
+        await w.find('[data-test="wizard-adopt-all"]').trigger('click')
+        await w.find('[data-test="wizard-create"]').trigger('click')
+        await flushPromises()
+        expect(w.emitted('created')).toBeTruthy()
+        await w.setProps({ isOpen: false })
+        await w.setProps({ isOpen: true })
+        expect(w.find('[data-test="wizard-resume"]').exists()).toBe(false)
+    })
+
+    it('不想接著排可以重新開始', async () => {
+        planOutline.mockResolvedValue({ title: 'T', summary: '', days: [{ theme: 'a', area: '博多', spots: [] }], guides: [] })
+        planDay.mockResolvedValue({ events: [ev('屋台', '19:00')] })
+        const w = await mountWizard()
+        await answerAll(w, 1)
+        await w.find('[data-test="wizard-start-plan"]').trigger('click')
+        await flushPromises()
+        await w.find('[aria-label="關閉"]').trigger('click')
+        await w.setProps({ isOpen: false })
+        await w.setProps({ isOpen: true })
+        await w.find('[data-test="wizard-resume-discard"]').trigger('click')
+        expect(w.find('[data-test="wizard-resume"]').exists()).toBe(false)
+        await w.setProps({ isOpen: false })
+        await w.setProps({ isOpen: true })
+        expect(w.find('[data-test="wizard-resume"]').exists()).toBe(false)
     })
 
     it('問完 4 題排出草稿，採用的天才寫進新行程', async () => {
