@@ -11,7 +11,7 @@ describe('readConfig', () => {
     it('預設每人 50 次、全站 500 次、只允許穩定版模型', () => {
         expect(config.perUserLimit).toBe(50)
         expect(config.totalLimit).toBe(500)
-        expect(config.models).toEqual(['gemini-3.8-flash', 'gemini-3.5-flash-lite'])
+        expect(config.models).toEqual(['gemini-3.8-flash', 'gemini-3.5-flash-lite', 'gemini-4-hydrogen'])
         expect(config.defaultModel).toBe('gemini-3.8-flash')
         expect(config.adminEmails).toEqual(['me@example.com'])
         expect(config.allowSearch).toBe(true)

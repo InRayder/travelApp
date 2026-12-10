@@ -23,6 +23,7 @@ export const AI_MODEL_OPTIONS: AiModelOption[] = [
     { value: 'gemini-3.8-flash', label: 'Gemini 3.8 Flash (推薦・穩定版)' },
     { value: 'gemini-3.6-flash', label: 'Gemini 3.6 Flash (穩定版)' },
     { value: 'gemini-3.5-flash-lite', label: 'Gemini 3.5 Flash-Lite (最快速・穩定版)' },
+    { value: 'gemini-4-hydrogen', label: 'Gemini 4 Hydrogen (新一代・想得比較久、費用較高)' },
     { value: 'gemini-3.1-pro-preview', label: 'Gemini 3.1 Pro Preview (深度推理・Preview，免費額度有限)' },
 ]
 

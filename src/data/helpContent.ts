@@ -639,10 +639,11 @@ export const HELP_SECTIONS: HelpSection[] = [
           'App 提供的 AI 每人每天有次數上限（預設 50 次），台灣時間午夜歸零；設定頁顯示「今天已用 N 次」。',
           'AI 呼叫失敗不扣次數。',
           '「Google 即時搜尋」開關可以關掉以省免費版額度。',
+          '「模型選擇」預設 Gemini 3.8 Flash（推薦）。想比較排行程品質可以換 Gemini 4 Hydrogen：新一代、想得比較久，費用約 3.8 Flash 的 2 倍；比較慢的那天會自動拆兩段排，多用幾次 AI。App 提供的 AI 只能用管理者開放的模型，其他的會自動改用預設。',
           '出現「這個月的用量已達上限」：是 App 的 Google 專案支出上限到了，所有人的 App 提供的 AI 都暫停，請聯絡邀請你的人；用自己的金鑰不受影響（除非你的金鑰也在同一個專案）。'
         ],
         tags: ['login', 'setup'],
-        keywords: ['AI', '邀請碼', 'API Key', '金鑰', '次數', '上限']
+        keywords: ['AI', '邀請碼', 'API Key', '金鑰', '次數', '上限', '模型', 'Gemini']
       },
       {
         id: 'ai-admin',

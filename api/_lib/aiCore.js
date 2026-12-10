@@ -6,7 +6,8 @@
  */
 
 /** 沒有在 Vercel 設定 AI_ALLOWED_MODELS 時允許的模型（跟 src/services/aiModels.ts 的穩定版一致） */
-export const DEFAULT_ALLOWED_MODELS = ['gemini-3.8-flash', 'gemini-3.5-flash-lite']
+// gemini-4-hydrogen：新一代、輸出價約 3.8 Flash 的 2 倍（2027 起同價），開放讓使用者比較排行程品質
+export const DEFAULT_ALLOWED_MODELS = ['gemini-3.8-flash', 'gemini-3.5-flash-lite', 'gemini-4-hydrogen']
 export const DEFAULT_MODEL = 'gemini-3.8-flash'
 
 export const LIMITS = {
