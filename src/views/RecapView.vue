@@ -29,12 +29,72 @@
           <img v-if="recap.cover" :src="recap.cover" alt="" class="absolute inset-0 w-full h-full object-cover opacity-60" />
           <div class="absolute inset-0 bg-gradient-to-t from-black/75 via-black/20 to-transparent"></div>
           <div class="relative px-5 py-5">
-            <div class="text-[13px] rc-gold">{{ dateRange }}・{{ recap.stats.days }} 天</div>
-            <div class="mt-1 text-[28px] leading-tight font-black">{{ recap.title || '我的旅程' }}</div>
+            <div class="text-[13px] rc-gold">{{ dateRange }}・{{ recap.stats.days }} 天<template v-if="aiText?.title">・{{ recap.title }}</template></div>
+            <div class="mt-1 text-[28px] leading-tight font-black" data-test="recap-cover-title">{{ aiText?.title || recap.title || '我的旅程' }}</div>
             <div v-if="travelerNames.length > 1" class="mt-2 text-[13px] text-white/80">
               <font-awesome-icon icon="fa-solid fa-user-group" class="text-[11px]" /> {{ travelerNames.join('、') }}
             </div>
           </div>
+        </section>
+
+        <!-- AI 回顧文字：小結（標題在封面、每天一句在每日卡、獎項在語錄後面） -->
+        <section v-if="showAiCard" class="rounded-[18px] rc-card px-4 py-4" data-test="recap-ai">
+          <template v-if="editing">
+            <h2 class="text-lg font-black">修改回顧文字</h2>
+            <label class="mt-3 block text-[12px] rc-muted" for="rc-title">標題</label>
+            <input id="rc-title" v-model="form.title" :maxlength="RECAP_LIMITS.title" class="mt-1 w-full h-10 px-3 rounded-xl border rc-line text-sm" data-test="recap-edit-title" />
+            <label class="mt-3 block text-[12px] rc-muted" for="rc-summary">小結</label>
+            <textarea id="rc-summary" v-model="form.summary" rows="5" :maxlength="RECAP_LIMITS.summary" class="mt-1 w-full px-3 py-2 rounded-xl border rc-line text-sm" data-test="recap-edit-summary"></textarea>
+            <div class="mt-3 text-[12px] rc-muted">每天一句</div>
+            <div v-for="d in recap.days" :key="d.index" class="mt-1 flex items-center gap-2">
+              <span class="w-6 h-6 rounded-full text-white text-[11px] font-black flex items-center justify-center shrink-0" :style="{ background: dayColor(d.index) }">{{ d.index + 1 }}</span>
+              <input v-model="form.days[d.index]" :maxlength="RECAP_LIMITS.day" :aria-label="`Day ${d.index + 1} 的一句話`" class="flex-1 min-w-0 h-9 px-3 rounded-xl border rc-line text-sm" />
+            </div>
+            <template v-if="form.awards.length">
+              <div class="mt-3 text-[12px] rc-muted">旅伴獎項</div>
+              <div v-for="(a, i) in form.awards" :key="i" class="mt-1.5 flex flex-col gap-1">
+                <div class="flex items-center gap-2">
+                  <span class="w-12 shrink-0 text-sm font-bold truncate">{{ a.name }}</span>
+                  <input v-model="a.award" :maxlength="RECAP_LIMITS.award" :aria-label="`${a.name} 的獎項`" class="flex-1 min-w-0 h-9 px-3 rounded-xl border rc-line text-sm" />
+                </div>
+                <input v-model="a.reason" :maxlength="RECAP_LIMITS.reason" :aria-label="`${a.name} 得獎的原因`" class="ml-14 h-9 px-3 rounded-xl border rc-line text-sm" />
+              </div>
+            </template>
+            <p v-if="aiError" class="mt-2 text-xs rc-bad">{{ aiError }}</p>
+            <div class="mt-3 flex gap-2">
+              <button type="button" class="flex-1 h-10 rounded-xl rc-track font-bold text-sm" @click="editing = false">取消</button>
+              <button type="button" class="flex-1 h-10 rounded-xl rc-dark font-bold text-sm disabled:opacity-50" :disabled="saving" data-test="recap-edit-save" @click="saveEdit">{{ saving ? '儲存中…' : '儲存' }}</button>
+            </div>
+          </template>
+          <template v-else-if="aiText">
+            <h2 class="text-lg font-black">這趟的小結</h2>
+            <p class="mt-2 text-[15px] leading-relaxed rc-body whitespace-pre-line" data-test="recap-ai-summary">{{ aiText.summary }}</p>
+            <div class="mt-3 flex items-center gap-2 flex-wrap">
+              <span class="text-[12px] rc-muted flex-1">{{ aiText.edited ? 'AI 寫的，有人改過' : 'AI 寫的' }}<template v-if="isExample">（範例）</template></span>
+              <template v-if="canEdit">
+                <button v-if="aiAvailable" type="button" class="h-8 px-3 rounded-lg rc-track text-xs font-bold disabled:opacity-50" :disabled="aiLoading" data-test="recap-ai-rewrite" @click="askRewrite">
+                  <font-awesome-icon :icon="aiLoading ? 'fa-solid fa-spinner' : 'fa-solid fa-wand-magic-sparkles'" :spin="aiLoading" class="mr-1" />{{ aiLoading ? '重寫中…' : '重寫' }}
+                </button>
+                <button type="button" class="h-8 px-3 rounded-lg rc-track text-xs font-bold" data-test="recap-ai-edit" @click="startEdit">
+                  <font-awesome-icon icon="fa-solid fa-pen" class="mr-1" />修改
+                </button>
+              </template>
+            </div>
+            <p v-if="aiError" class="mt-2 text-xs rc-bad">{{ aiError }}</p>
+          </template>
+          <template v-else>
+            <h2 class="text-lg font-black">這趟的小結</h2>
+            <template v-if="aiLoading">
+              <p class="mt-2 text-sm rc-muted" data-test="recap-ai-loading"><font-awesome-icon icon="fa-solid fa-spinner" spin class="mr-1" />AI 正在看你們的行程和日記，寫標題、小結、每天一句和旅伴獎項…</p>
+            </template>
+            <template v-else>
+              <p class="mt-1 text-sm rc-muted">用 1 次 AI 寫標題、小結、每天一句和旅伴獎項。只送行程、日記文字和花費摘要，不送照片；寫好後旅伴都看得到。</p>
+              <button type="button" class="mt-3 h-10 px-4 rounded-xl rc-dark font-bold text-sm" data-test="recap-ai-write" @click="generate(false)">
+                <font-awesome-icon icon="fa-solid fa-wand-magic-sparkles" class="mr-1" />AI 寫回顧文字
+              </button>
+            </template>
+            <p v-if="aiError" class="mt-2 text-xs rc-bad">{{ aiError }}</p>
+          </template>
         </section>
 
         <!-- 數字一覽 -->
@@ -64,6 +124,7 @@
               <span class="w-7 h-7 rounded-full text-white text-xs font-black flex items-center justify-center shrink-0" :style="{ background: dayColor(d.index) }">{{ d.index + 1 }}</span>
               <div class="flex-1 min-w-0 text-[13px] rc-muted truncate">{{ d.dateStr }}・{{ visitCount(d) }} 站</div>
             </div>
+            <p v-if="aiText?.days[d.index]" class="mt-2 text-[15px] font-bold rc-accent" :data-test="`recap-ai-day-${d.index}`">{{ aiText.days[d.index] }}</p>
             <div v-if="d.highlight" class="mt-2 font-black text-[17px]">
               <font-awesome-icon icon="fa-solid fa-star" class="rc-accent text-sm" /> {{ d.highlight.title }}
               <div v-if="d.highlight.note" class="text-sm font-normal rc-body mt-0.5">「{{ d.highlight.note }}」</div>
@@ -146,6 +207,20 @@
           </figure>
         </section>
 
+        <!-- 旅伴獎項（AI） -->
+        <section v-if="aiText?.awards.length" class="rounded-[18px] rc-card px-4 py-4" data-test="recap-awards">
+          <h2 class="text-lg font-black">{{ aiText.awards.length > 1 ? '旅伴獎項' : '這趟的獎項' }}</h2>
+          <ul class="mt-2 flex flex-col gap-2.5">
+            <li v-for="a in aiText.awards" :key="a.name" class="flex gap-3">
+              <span class="w-9 h-9 rounded-full rc-track flex items-center justify-center shrink-0"><font-awesome-icon icon="fa-solid fa-trophy" class="rc-accent text-sm" /></span>
+              <span class="min-w-0">
+                <span class="block text-sm"><b>{{ a.name }}</b>・<b class="rc-accent">{{ a.award }}</b></span>
+                <span v-if="a.reason" class="block text-[13px] rc-body">{{ a.reason }}</span>
+              </span>
+            </li>
+          </ul>
+        </section>
+
         <!-- 沒寫日記時的提示 -->
         <section v-if="!recap.stats.diaries" class="rounded-[18px] rc-card px-4 py-3.5 text-sm rc-body" data-test="recap-no-diary">
           <font-awesome-icon icon="fa-solid fa-pen-to-square" class="rc-accent" />
@@ -172,11 +247,14 @@
         </section>
       </template>
     </div>
+
+    <ConfirmModal :isOpen="dialog.isOpen.value" :title="dialog.title.value" :message="dialog.message.value" :showCancel="dialog.showCancel.value"
+      @close="dialog.close" @confirm="dialog.confirm" />
   </div>
 </template>
 
 <script setup lang="ts">
-import { computed } from 'vue'
+import { computed, onBeforeUnmount, reactive, ref, watch } from 'vue'
 import { RouterLink } from 'vue-router'
 import { useTripStore } from '../stores/trip'
 import { useTripListStore } from '../stores/tripList'
@@ -186,6 +264,13 @@ import { buildRecap, type RecapDay } from '../utils/recap'
 import { tripPhase } from '../utils/today'
 import RecapMap from '../components/recap/RecapMap.vue'
 import { dayColor } from '../components/recap/recapColors'
+import ConfirmModal from '../components/ConfirmModal.vue'
+import { useConfirmModal } from '../composables/useConfirmModal'
+import { useAiAvailable } from '../composables/useAiAvailable'
+import { useAuthStore } from '../stores/auth'
+import { recapText, watchRecapText, saveRecapText } from '../services/recapText'
+import { writeRecapText, RECAP_LIMITS, type RecapAward } from '../services/recapAi'
+import { toAiError } from '../services/geminiClient'
 
 const store = useTripStore()
 const list = useTripListStore()
@@ -242,6 +327,103 @@ const moodLabel = (id: string) => MOODS.find(m => m.id === id)?.label || '日記
 const base = computed(() => store.settings.currency || 'JPY')
 const money = (n: number) => `${store.currencies[base.value]?.symbol || ''}${Math.round(n).toLocaleString()}`
 const budgetDiff = computed(() => recap.value.spend.budgetTotal ? recap.value.spend.budgetTotal - recap.value.spend.total : null)
+
+// ── AI 回顧文字 ──
+const auth = useAuthStore()
+const aiAvailable = useAiAvailable()
+const dialog = useConfirmModal()
+const canEdit = computed(() => store.canEditTrip)
+const aiText = computed(() => recapText.loaded && recapText.tripId === list.activeTripId ? recapText.data : null)
+const aiLoading = ref(false)
+const aiError = ref('')
+const editing = ref(false)
+const saving = ref(false)
+const form = reactive({ title: '', summary: '', days: [] as string[], awards: [] as RecapAward[] })
+let aiCtl: AbortController | null = null
+/** 這次打開已經自動寫過的行程（失敗也不再自動重試，改成按鈕） */
+const autoTried = new Set<string>()
+
+const showAiCard = computed(() => !!aiText.value || editing.value || (aiAvailable.value && recapText.loaded))
+
+let stop: (() => void) | null = null
+watch(
+  () => [list.activeTripId, !!list.activeTrip?.cloud && !!auth.user?.uid] as const,
+  ([tripId, cloud]) => {
+    stop?.()
+    aiCtl?.abort()
+    editing.value = false
+    aiError.value = ''
+    stop = watchRecapText(tripId, cloud)
+  },
+  { immediate: true },
+)
+onBeforeUnmount(() => { stop?.(); aiCtl?.abort() })
+
+const aiInput = () => ({
+  recap: recap.value,
+  travelers: travelerNames.value,
+  place: store.settings.destination?.city || '',
+  money,
+})
+
+async function generate(overwrite: boolean) {
+  if (aiLoading.value) return
+  aiCtl?.abort()
+  aiCtl = new AbortController()
+  const tripId = list.activeTripId
+  aiLoading.value = true
+  aiError.value = ''
+  try {
+    const text = await writeRecapText(aiInput(), { config: store.settings.aiSettings || null, signal: aiCtl.signal })
+    if (list.activeTripId !== tripId) return
+    await saveRecapText({ ...text, edited: false }, { onlyIfMissing: !overwrite })
+  } catch (e) {
+    const err = toAiError(e)
+    if (err.kind !== 'aborted') aiError.value = err.message
+  } finally {
+    aiLoading.value = false
+  }
+}
+
+function askRewrite() {
+  dialog.open('重寫回顧文字', `用 1 次 AI 重寫標題、小結、每天一句和旅伴獎項，${aiText.value?.edited ? '會蓋掉有人改過的文字，' : ''}旅伴看到的也會一起換掉。`, () => generate(true))
+}
+
+// 第一位打開回顧的人：旅程結束、有 AI、還沒有文字就自動寫一次（範例和預覽不自動寫）
+watch(
+  () => [recapText.loaded, !!recapText.data, aiAvailable.value, isPreview.value, isExample.value, recap.value.empty, list.activeTripId] as const,
+  ([loaded, has, ai, preview, example, empty, tripId]) => {
+    if (!loaded || has || !ai || preview || example || empty || autoTried.has(tripId) || recapText.tripId !== tripId) return
+    autoTried.add(tripId)
+    generate(false)
+  },
+  { immediate: true },
+)
+
+function startEdit() {
+  const t = aiText.value
+  if (!t) return
+  form.title = t.title
+  form.summary = t.summary
+  form.days = recap.value.days.map((_, i) => t.days[i] || '')
+  form.awards = t.awards.map(a => ({ ...a }))
+  aiError.value = ''
+  editing.value = true
+}
+
+async function saveEdit() {
+  saving.value = true
+  aiError.value = ''
+  try {
+    await saveRecapText({ title: form.title, summary: form.summary, days: [...form.days], awards: form.awards.map(a => ({ ...a })), edited: true })
+    editing.value = false
+  } catch (e) {
+    console.warn(e)
+    aiError.value = '沒存成功，可能是沒有編輯權限或網路不穩，稍後再試'
+  } finally {
+    saving.value = false
+  }
+}
 </script>
 
 <style scoped>

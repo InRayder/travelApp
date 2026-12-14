@@ -253,6 +253,25 @@ service cloud.firestore {
           || (sub in ['days', 'guides', 'checklists', 'passes'] && can(tripData(tripId), 'canEdit'));
       }
 
+      // 旅程回顧的 AI 文字（只有 recap/main 一份，旅伴共用）：成員都能讀；任何成員都能第一次建立（只能看的旅伴先打開也能產生），
+      // 之後只有能編輯的人能改；擁有者刪除行程時一起刪。長度上限比 services/recapAi.ts 的 RECAP_LIMITS 寬一點
+      function recapOk(d) {
+        return d.keys().hasOnly(['title', 'summary', 'days', 'awards', 'updatedAt', 'updatedBy', 'edited'])
+          && d.title is string && d.title.size() <= 40
+          && d.summary is string && d.summary.size() <= 400
+          && d.days is list && d.days.size() <= 60
+          && d.awards is list && d.awards.size() <= 12
+          && d.updatedAt is string && d.updatedAt.size() <= 40
+          && d.updatedBy == me()
+          && d.edited is bool;
+      }
+      match /recap/{docId} {
+        allow read: if isMemberOf(tripData(tripId));
+        allow create: if docId == 'main' && isMemberOf(tripData(tripId)) && recapOk(request.resource.data);
+        allow update: if docId == 'main' && can(tripData(tripId), 'canEdit') && recapOk(request.resource.data);
+        allow delete: if signedIn() && tripData(tripId).ownerId == me();
+      }
+
       // 一分鐘日記：每人每天一篇（文件 id 是「日期_uid」），只能寫自己的；擁有者刪除行程時可以一起刪
       function diaryOk(d, entryId) {
         return d.keys().hasOnly(['date', 'uid', 'name', 'text', 'mood', 'ratings', 'photos', 'updatedAt'])

@@ -33,7 +33,7 @@ export default defineConfig({
     },
     VitePWA({
       registerType: 'autoUpdate',
-      includeAssets: ['favicon.ico', 'apple-touch-icon.png', 'masked-icon.svg', 'example/*.svg', ...(isPreviewBuild ? ['preview/*.png'] : [])],
+      includeAssets: ['favicon.ico', 'apple-touch-icon.png', 'masked-icon.svg', 'example/*.svg', 'example/*.jpg', ...(isPreviewBuild ? ['preview/*.png'] : [])],
       workbox: {
         // @google/genai 使 index 主 chunk 略超過預設 2MB 上限，故放寬快取限制
         maximumFileSizeToCacheInBytes: 3 * 1024 * 1024,

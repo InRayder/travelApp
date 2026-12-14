@@ -68,10 +68,32 @@ function loadLocal(tripId: string) {
             return
         }
         const raw = JSON.parse(stored || '{}')
-        diary.entries = raw && typeof raw === 'object' ? raw : {}
+        diary.entries = raw && typeof raw === 'object' ? migrateExamplePhotos(raw) : {}
     } catch {
         diary.entries = {}
     }
+}
+
+/** 舊版範例日記的插畫（已經刪掉的 SVG）換成現在的照片，不然存在裝置上的範例日記會變破圖 */
+const OLD_EXAMPLE_PHOTOS: Record<string, string | null> = {
+    '/example/diary-yatai.svg': '/example/diary-yatai.jpg',
+    '/example/diary-kinrinko.svg': '/example/diary-kinrinko.jpg',
+    '/example/diary-kaki.svg': null,
+}
+
+export function migrateExamplePhotos(entries: Record<string, DiaryEntry>): Record<string, DiaryEntry> {
+    const out: Record<string, DiaryEntry> = {}
+    Object.entries(entries).forEach(([k, e]) => {
+        const photos = Array.isArray(e?.photos) ? e.photos : []
+        if (!photos.some(p => p?.url in OLD_EXAMPLE_PHOTOS)) { out[k] = e; return }
+        out[k] = {
+            ...e,
+            photos: photos
+                .map(p => (p?.url in OLD_EXAMPLE_PHOTOS ? (OLD_EXAMPLE_PHOTOS[p.url] ? { ...p, url: OLD_EXAMPLE_PHOTOS[p.url]! } : null) : p))
+                .filter((p): p is DiaryPhoto => !!p),
+        }
+    })
+    return out
 }
 
 function saveLocal() {
