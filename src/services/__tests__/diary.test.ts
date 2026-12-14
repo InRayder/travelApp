@@ -44,3 +44,18 @@ describe('一分鐘日記', () => {
         expect(entriesOn('d3').map(e => e.uid)).toEqual(['u2'])
     })
 })
+
+describe('舊版範例日記的照片', () => {
+    it('刪掉的 SVG 插畫換成現在的照片，沒有對應的拿掉，其他照片不動', async () => {
+        const { migrateExamplePhotos } = await import('../diary')
+        const e = (photos: string[]) => ({ date: '2027-01-04', uid: 'me', name: '我', text: '', mood: '', ratings: {}, updatedAt: '', photos: photos.map(url => ({ url })) })
+        const out = migrateExamplePhotos({
+            a: e(['/example/diary-yatai.svg']),
+            b: e(['/example/diary-kaki.svg', 'data:image/jpeg;base64,AA']),
+            c: e(['https://x/y.jpg']),
+        })
+        expect(out.a.photos).toEqual([{ url: '/example/diary-yatai.jpg' }])
+        expect(out.b.photos).toEqual([{ url: 'data:image/jpeg;base64,AA' }])
+        expect(out.c.photos).toEqual([{ url: 'https://x/y.jpg' }])
+    })
+})
