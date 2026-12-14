@@ -179,6 +179,19 @@ Easy Trip 用 Firebase（Authentication＋Firestore）做 Google 登入與跨裝
 
 還沒設定好之前，日記照樣可以寫文字，只是不能放照片（畫面會提示）。本機行程（沒上傳雲端）的照片縮成長邊 800px 存在這台裝置。
 
-## 11. 之後的階段
+## 11. 回顧圖卡要畫日記照片（Storage 跨網域讀取 CORS）
+
+「旅程回顧 → 分享」會把日記照片畫進圖卡。瀏覽器要從 Firebase Storage 讀照片來畫，bucket 必須允許 App 的網址讀取（CORS），不然雲端照片畫不進去（圖卡其他內容照常，畫面會提示幾張沒畫進去）。本機行程的照片存在裝置上，不需要這一步。
+
+1. 打開 repo 根目錄的 `cors.json`，確認 `origin` 裡有你的正式網址；要在 Vercel 預覽版測試就加上預覽網址（每個分支的預覽網址不一樣）。只開放 `GET`，只讀不寫。
+2. 用 Google Cloud 指令套到 bucket（bucket 名稱就是 `VITE_FIREBASE_STORAGE_BUCKET` 的值）：
+   ```bash
+   gcloud storage buckets update gs://你的bucket --cors-file=cors.json
+   ```
+   沒有安裝 gcloud 的話，可以在 [Google Cloud Console](https://console.cloud.google.com/) 右上角開 Cloud Shell，把 `cors.json` 上傳後執行同一行。
+3. 確認：`gcloud storage buckets describe gs://你的bucket --format="default(cors_config)"`。
+4. 改了網址（換網域、加預覽網址）要重新套一次。
+
+## 12. 之後的階段
 
 - LINE 登入：Vercel 函式 `/api/auth/line` 完成 LINE 授權後發 Firebase 自訂登入憑證，需要 LINE Login 頻道與 Firebase 服務帳號金鑰（只放在 Vercel 環境變數）。

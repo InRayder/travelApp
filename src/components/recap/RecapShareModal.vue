@@ -1,0 +1,229 @@
+<template>
+  <!-- 分享回顧：產生 IG 限動／貼文尺寸的圖卡，勾選要哪幾張，手機用系統分享一次送出，電腦改成下載 -->
+  <transition name="slide-up">
+    <div v-if="isOpen" class="fixed inset-0 flex items-end sm:items-center justify-center" :style="{ zIndex }" data-test="recap-share">
+      <div class="absolute inset-0 bg-black/40" @click="close"></div>
+      <div class="relative w-full sm:max-w-2xl max-h-[94dvh] bg-[#FDFCF6] text-[#33312D] rounded-t-3xl sm:rounded-3xl shadow-2xl flex flex-col overflow-hidden">
+        <header class="px-5 pt-5 pb-3 flex items-center gap-3 shrink-0">
+          <span class="w-9 h-9 rounded-full bg-[#2E2C29] text-[#F3D06B] flex items-center justify-center"><font-awesome-icon icon="fa-solid fa-share-nodes" /></span>
+          <div class="flex-1 min-w-0">
+            <h3 class="text-lg font-black leading-tight">分享回顧</h3>
+            <p class="text-xs text-[#6E695F]">做成圖卡，傳到 IG、LINE 或存到相簿</p>
+          </div>
+          <button type="button" class="w-9 h-9 rounded-full text-gray-400 hover:text-gray-600" aria-label="關閉" @click="close"><font-awesome-icon icon="fa-solid fa-times" /></button>
+        </header>
+
+        <div class="flex-1 overflow-y-auto px-5 py-2 flex flex-col gap-4 [&>*]:shrink-0">
+          <!-- 尺寸 -->
+          <div class="grid grid-cols-2 gap-2" role="radiogroup" aria-label="圖卡尺寸">
+            <button v-for="(s, key) in CARD_SIZES" :key="key" type="button" role="radio" :aria-checked="size === key"
+              class="h-11 rounded-xl border text-sm font-bold" :class="size === key ? 'bg-[#2E2C29] text-white border-[#2E2C29]' : 'bg-white border-[#EDE6D3]'"
+              :data-test="`recap-share-size-${key}`" @click="size = key">{{ s.label }}</button>
+          </div>
+
+          <!-- 圖卡 -->
+          <section>
+            <div class="flex items-center mb-2">
+              <h4 class="flex-1 text-sm font-bold">要哪幾張 <span class="font-normal text-[#6E695F]">已選 {{ chosen.length }} 張</span></h4>
+              <button type="button" class="text-xs font-bold text-[#C99A12]" @click="toggleAll">{{ chosen.length === specs.length ? '全部取消' : '全選' }}</button>
+            </div>
+            <div v-if="preparing" class="py-10 text-center text-sm text-[#6E695F]"><font-awesome-icon icon="fa-solid fa-spinner" spin class="mr-1" />準備照片與圖卡…</div>
+            <div v-else class="grid grid-cols-3 sm:grid-cols-4 gap-2">
+              <button v-for="s in specs" :key="s.id" type="button" class="relative rounded-xl overflow-hidden border-2 text-left bg-white"
+                :class="selected.has(s.id) ? 'border-[#E6B422]' : 'border-transparent opacity-60'"
+                :aria-pressed="selected.has(s.id)" :aria-label="`${s.label}圖卡`" :data-test="`recap-share-card-${s.id}`" @click="toggle(s.id)">
+                <img v-if="thumbs[s.id]" :src="thumbs[s.id]" :alt="`${s.label}圖卡預覽`" class="w-full block" :style="{ aspectRatio: `${CARD_SIZES[size].w} / ${CARD_SIZES[size].h}` }" />
+                <span class="absolute top-1.5 right-1.5 w-6 h-6 rounded-full flex items-center justify-center text-[11px]"
+                  :class="selected.has(s.id) ? 'bg-[#E6B422] text-[#2E2C29]' : 'bg-black/40 text-white'">
+                  <font-awesome-icon :icon="selected.has(s.id) ? 'fa-solid fa-check' : 'fa-solid fa-plus'" />
+                </span>
+                <span class="block px-2 py-1 text-[11px] font-bold truncate">{{ s.label }}</span>
+              </button>
+            </div>
+          </section>
+
+          <!-- 隱私 -->
+          <label v-if="hasOthers" class="flex items-start gap-2 text-sm">
+            <input v-model="showOthers" type="checkbox" class="mt-1 w-4 h-4 accent-[#E6B422]" data-test="recap-share-others" />
+            <span>也放旅伴寫的日記和語錄<span class="block text-xs text-[#6E695F]">預設只放你自己寫的，分享前問過旅伴比較好。</span></span>
+          </label>
+          <p class="text-xs text-[#6E695F]">花費圖卡只有總額、每人、每天和類別占比，不會列出每一筆。</p>
+          <p v-if="missingPhotos" class="text-xs text-[#B5473A]" data-test="recap-share-missing">
+            有 {{ missingPhotos }} 張雲端照片沒辦法畫進圖卡，需要管理者先設定照片的跨網域讀取（CORS），圖卡其他內容照常。
+          </p>
+          <p v-if="error" class="text-sm text-[#B5473A]">{{ error }}</p>
+        </div>
+
+        <footer class="px-5 py-3 border-t border-[#EDE6D3] shrink-0 pb-[max(0.75rem,env(safe-area-inset-bottom))]">
+          <button type="button" class="w-full h-12 rounded-xl bg-[#E6B422] text-[#2E2C29] font-black disabled:opacity-40"
+            :disabled="!chosen.length || preparing || building || sharing" data-test="recap-share-go" @click="go">
+            <font-awesome-icon :icon="building || sharing ? 'fa-solid fa-spinner' : canShareFiles ? 'fa-solid fa-share-nodes' : 'fa-solid fa-download'" :spin="building || sharing" class="mr-2" />
+            {{ building ? '產生圖卡中…' : canShareFiles ? `分享 ${chosen.length} 張圖卡` : `下載 ${chosen.length} 張圖卡` }}
+          </button>
+        </footer>
+      </div>
+    </div>
+  </transition>
+</template>
+
+<script setup lang="ts">
+import { computed, reactive, ref, toRef, watch } from 'vue'
+import { useDynamicZIndex } from '../../composables/useZIndex'
+import type { Recap } from '../../utils/recap'
+import type { RecapText } from '../../services/recapAi'
+import { availableCards, cardFileName, CARD_SIZES, type CardSize } from '../../utils/recapCards'
+import { canvasToBlob, loadImage, renderCard, type CardData } from './recapCardDraw'
+
+const props = defineProps<{
+  isOpen: boolean
+  recap: Recap
+  text: RecapText | null
+  tripTitle: string
+  travelers: string[]
+  dateRange: string
+  money: (n: number) => string
+  myUid: string
+}>()
+const emit = defineEmits<{ (e: 'close'): void }>()
+const { zIndex } = useDynamicZIndex(toRef(props, 'isOpen'))
+
+const size = ref<CardSize>('story')
+const showOthers = ref(false)
+const selected = reactive(new Set<string>())
+const thumbs = reactive<Record<string, string>>({})
+const images = new Map<string, HTMLImageElement | null>()
+const preparing = ref(false)
+const building = ref(false)
+const sharing = ref(false)
+const error = ref('')
+const missingPhotos = ref(0)
+/** 已經產生好的檔案（分享要在按下去的當下呼叫，所以先做好） */
+let ready: { key: string; files: File[] } | null = null
+
+const specs = computed(() => availableCards(props.recap, props.text, { myUid: props.myUid, showOthers: showOthers.value }))
+const chosen = computed(() => specs.value.filter(s => selected.has(s.id)))
+const hasOthers = computed(() => props.recap.quotes.some(q => q.uid !== props.myUid) || props.recap.days.some(d => d.entries.some(e => e.uid !== props.myUid)))
+
+const canShareFiles = computed(() => {
+  if (typeof navigator === 'undefined' || typeof navigator.share !== 'function' || typeof navigator.canShare !== 'function') return false
+  try {
+    return navigator.canShare({ files: [new File([new Blob()], 'a.png', { type: 'image/png' })] })
+  } catch {
+    return false
+  }
+})
+
+const cardData = (): CardData => ({
+  recap: props.recap, text: props.text, tripTitle: props.tripTitle, travelers: props.travelers,
+  dateRange: props.dateRange, money: props.money, myUid: props.myUid, showOthers: showOthers.value, images,
+})
+
+function photoUrls(): string[] {
+  const urls = new Set<string>()
+  if (props.recap.cover) urls.add(props.recap.cover)
+  props.recap.days.forEach(d => d.photos.slice(0, 3).forEach(p => urls.add(p.url)))
+  return [...urls]
+}
+
+async function prepare() {
+  preparing.value = true
+  error.value = ''
+  try {
+    const urls = photoUrls().filter(u => !images.has(u))
+    const loaded = await Promise.all(urls.map(u => loadImage(u)))
+    urls.forEach((u, i) => images.set(u, loaded[i]))
+    missingPhotos.value = [...images.entries()].filter(([u, im]) => !im && !u.startsWith('data:')).length
+    if (!selected.size) specs.value.forEach(s => selected.add(s.id))
+    drawThumbs()
+  } finally {
+    preparing.value = false
+  }
+  scheduleBuild()
+}
+
+function drawThumbs() {
+  const d = cardData()
+  specs.value.forEach(s => { thumbs[s.id] = renderCard(s, size.value, d, 0.25).toDataURL('image/jpeg', 0.8) })
+}
+
+const buildKey = () => JSON.stringify([size.value, showOthers.value, chosen.value.map(s => s.id), props.text?.updatedAt || ''])
+
+let timer: ReturnType<typeof setTimeout> | null = null
+function scheduleBuild() {
+  ready = null
+  if (timer) clearTimeout(timer)
+  timer = setTimeout(() => { build().catch(e => { console.warn(e); error.value = '圖卡產生失敗，再試一次' }) }, 300)
+}
+
+async function build(): Promise<File[]> {
+  const key = buildKey()
+  if (ready?.key === key) return ready.files
+  building.value = true
+  try {
+    const d = cardData()
+    const files: File[] = []
+    for (const [i, s] of chosen.value.entries()) {
+      const blob = await canvasToBlob(renderCard(s, size.value, d))
+      files.push(new File([blob], cardFileName(i, s), { type: 'image/png' }))
+    }
+    if (buildKey() === key) ready = { key, files }
+    return files
+  } finally {
+    building.value = false
+  }
+}
+
+watch(() => props.isOpen, open => { if (open) prepare() })
+watch([size, showOthers], () => { if (props.isOpen && !preparing.value) { drawThumbs(); scheduleBuild() } })
+watch(() => chosen.value.map(s => s.id).join(), () => { if (props.isOpen && !preparing.value) scheduleBuild() })
+// 勾了／取消「也放旅伴的」時，語錄卡會出現或消失：新出現的預設勾選
+watch(specs, (now, before) => {
+  const old = new Set((before || []).map(s => s.id))
+  now.forEach(s => { if (!old.has(s.id)) selected.add(s.id) })
+})
+
+function toggle(id: string) {
+  if (selected.has(id)) selected.delete(id)
+  else selected.add(id)
+}
+function toggleAll() {
+  if (chosen.value.length === specs.value.length) selected.clear()
+  else specs.value.forEach(s => selected.add(s.id))
+}
+
+function download(files: File[]) {
+  files.forEach((f, i) => {
+    const url = URL.createObjectURL(f)
+    const a = document.createElement('a')
+    a.href = url
+    a.download = f.name
+    document.body.appendChild(a)
+    setTimeout(() => { a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(url), 5000) }, i * 250)
+  })
+}
+
+async function go() {
+  error.value = ''
+  // 手機分享：檔案要已經做好，才能在按下去的當下叫出系統分享（等太久瀏覽器會拒絕）
+  const files = ready?.key === buildKey() ? ready.files : await build()
+  if (!files.length) return
+  if (canShareFiles.value && navigator.canShare({ files })) {
+    sharing.value = true
+    try {
+      await navigator.share({ files, title: props.tripTitle })
+    } catch (e) {
+      const name = (e as Error)?.name
+      if (name === 'NotAllowedError') error.value = '分享視窗沒打開，請再按一次'
+      else if (name !== 'AbortError') error.value = '分享失敗，改成下載試試'
+    } finally {
+      sharing.value = false
+    }
+    return
+  }
+  download(files)
+}
+
+function close() {
+  emit('close')
+}
+</script>

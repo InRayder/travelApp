@@ -1,0 +1,12 @@
+[
+  {
+    "origin": [
+      "https://travel-app-psi-taupe.vercel.app",
+      "https://travel-app-git-claude-project-thread-3hpq8s-rayhuangs-projects.vercel.app",
+      "http://localhost:5173"
+    ],
+    "method": ["GET"],
+    "responseHeader": ["Content-Type"],
+    "maxAgeSeconds": 3600
+  }
+]
