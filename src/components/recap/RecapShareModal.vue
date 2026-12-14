@@ -62,7 +62,7 @@
 
           <label class="flex items-start gap-2 text-sm">
             <input v-model="showMap" type="checkbox" class="mt-1 w-4 h-4 accent-[#E6B422]" data-test="recap-share-map" />
-            <span>顯示路線地圖<span class="block text-xs text-[#6E695F]">放在「數字與路線」卡，沒有照片時也會當封面主圖。</span></span>
+            <span>顯示路線地圖<span class="block text-xs text-[#6E695F]">「數字與路線」卡放真的地圖加上每天的路線；關掉就只放數字。</span></span>
           </label>
 
           <!-- 隱私 -->
@@ -95,7 +95,8 @@ import { useDynamicZIndex } from '../../composables/useZIndex'
 import type { Recap } from '../../utils/recap'
 import type { RecapText } from '../../services/recapAi'
 import { availableCards, cardFileName, CARD_SIZES, CARD_THEMES, themeOf, type CardSize, type CardSpec } from '../../utils/recapCards'
-import { canvasToBlob, loadImage, renderCard, type CardData } from './recapCardDraw'
+import { canvasToBlob, loadImage, mapShotKey, renderCard, statsMapBox, type CardData } from './recapCardDraw'
+import { renderMapShot, type MapShot } from './recapMapShot'
 
 const props = defineProps<{
   isOpen: boolean
@@ -120,6 +121,8 @@ const showMap = ref(true)
 const selected = reactive(new Set<string>())
 const thumbs = reactive<Record<string, string>>({})
 const images = new Map<string, HTMLImageElement | null>()
+const maps = new Map<string, MapShot | null>()
+const mapPending = new Map<string, Promise<void>>()
 const preparing = ref(false)
 const building = ref(false)
 const sharing = ref(false)
@@ -143,7 +146,7 @@ const canShareFiles = computed(() => {
 
 const cardData = (): CardData => ({
   recap: props.recap, text: props.text, tripTitle: props.tripTitle, travelers: props.travelers,
-  dateRange: props.dateRange, money: props.money, myUid: props.myUid, showOthers: showOthers.value, showMap: showMap.value, images,
+  dateRange: props.dateRange, money: props.money, myUid: props.myUid, showOthers: showOthers.value, showMap: showMap.value, maps, images,
 })
 
 function photoUrls(): string[] {
@@ -158,7 +161,9 @@ async function prepare() {
   error.value = ''
   try {
     const urls = photoUrls().filter(u => !images.has(u))
+    const mapReady = ensureMap()
     const loaded = await Promise.all(urls.map(u => loadImage(u)))
+    await mapReady
     urls.forEach((u, i) => images.set(u, loaded[i]))
     missingPhotos.value = [...images.entries()].filter(([u, im]) => !im && !u.startsWith('data:')).length
     if (!selected.size) specs.value.forEach(s => selected.add(s.id))
@@ -173,6 +178,22 @@ async function prepare() {
 function pageOf(s: CardSpec) {
   const list = chosen.value.length && selected.has(s.id) ? chosen.value : specs.value
   return { page: Math.max(0, list.findIndex(x => x.id === s.id)), total: list.length }
+}
+
+/** 數字卡的地圖底圖：每種尺寸＋地圖樣式畫一次，畫好再重畫縮圖 */
+function ensureMap(): Promise<void> {
+  if (!showMap.value || !specs.value.some(s => s.kind === 'stats')) return Promise.resolve()
+  const key = mapShotKey(size.value, theme.value)
+  if (maps.has(key)) return Promise.resolve()
+  if (!mapPending.has(key)) {
+    const box = statsMapBox(size.value)
+    mapPending.set(key, renderMapShot(props.recap.days.map(d => d.stops), box.w, box.h, theme.value.map).then(shot => {
+      maps.set(key, shot)
+      mapPending.delete(key)
+      if (props.isOpen && !preparing.value) { drawThumbs(); scheduleBuild() }
+    }))
+  }
+  return mapPending.get(key)!
 }
 
 function drawThumbs() {
@@ -209,7 +230,7 @@ async function build(): Promise<File[]> {
 }
 
 watch(() => props.isOpen, open => { if (open) prepare() })
-watch([size, themeId, showOthers, showMap], () => { if (props.isOpen && !preparing.value) { drawThumbs(); scheduleBuild() } })
+watch([size, themeId, showOthers, showMap], () => { if (props.isOpen && !preparing.value) { drawThumbs(); scheduleBuild(); ensureMap() } })
 watch(() => chosen.value.map(s => s.id).join(), () => { if (props.isOpen && !preparing.value) { drawThumbs(); scheduleBuild() } })
 // 勾了／取消「也放旅伴的」時，語錄卡會出現或消失：新出現的預設勾選
 watch(specs, (now, before) => {

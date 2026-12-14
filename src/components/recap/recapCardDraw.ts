@@ -16,6 +16,7 @@ import type { Recap } from '../../utils/recap'
 import type { RecapText } from '../../services/recapAi'
 import { CARD_SIZES, clipChars, clipSentences, projectRoutes, visibleQuotes, wrapText, type CardSize, type CardSpec, type CardTheme } from '../../utils/recapCards'
 import { dayColor } from './recapColors'
+import type { MapShot } from './recapMapShot'
 
 export interface CardData {
     recap: Recap
@@ -29,6 +30,8 @@ export interface CardData {
     showOthers: boolean
     /** 封面（沒照片時）和數字卡要不要畫路線地圖 */
     showMap: boolean
+    /** 預先畫好的地圖底圖，key 用 mapShotKey()；沒有就只畫路線線條 */
+    maps: Map<string, MapShot | null>
     /** 照片網址 → 載好的圖（載不到是 null） */
     images: Map<string, HTMLImageElement | null>
 }
@@ -43,7 +46,14 @@ const BODY_TOP = 200 // 頁首膠囊下面開始放內容
 const SHADE = '18,18,18' // 照片遮罩（不用純黑）
 
 type Ctx = CanvasRenderingContext2D
-interface Page { ctx: Ctx; h: number; d: CardData; t: CardTheme; page: number; total: number }
+interface Page { ctx: Ctx; h: number; size: CardSize; d: CardData; t: CardTheme; page: number; total: number }
+
+/** 數字卡上地圖的位置（固定，才能先在背景把地圖畫好） */
+const STATS_MAP_Y = 472
+export function statsMapBox(size: CardSize) {
+    return { x: X, y: STATS_MAP_Y, w: CW, h: CARD_SIZES[size].h - BOT - 80 - STATS_MAP_Y }
+}
+export const mapShotKey = (size: CardSize, theme: CardTheme) => `${size}:${theme.map}`
 
 const font = (size: number, weight = 400) => `${weight} ${size}px ${FONT}`
 
@@ -173,8 +183,8 @@ function fill(p: Page) {
     p.ctx.fillRect(0, 0, W, p.h)
 }
 
-function drawRoutes(ctx: Ctx, d: CardData, box: { x: number; y: number; w: number; h: number }, pad: number) {
-    const routes = projectRoutes(d.recap.days.map(dd => dd.stops), box, pad)
+function drawRoutes(ctx: Ctx, d: CardData, box: { x: number; y: number; w: number; h: number }, pad: number, given?: Array<Array<{ x: number; y: number }>>) {
+    const routes = given || projectRoutes(d.recap.days.map(dd => dd.stops), box, pad)
     routes.forEach((pts, i) => {
         if (!pts.length) return
         ctx.strokeStyle = dayColor(i)
@@ -256,7 +266,7 @@ function cover(p: Page) {
 // ── 數字與路線（數據圖表型）：1 個大數字＋1 行小數字＋路線圖 ──
 
 function stats(p: Page) {
-    const { h, d, t } = p
+    const { d, t } = p
     fill(p)
     const s = d.recap.stats
     const head = (ctx: Ctx, y: number) => {
@@ -274,14 +284,28 @@ function stats(p: Page) {
         frame(p, '旅程數據')
         return
     }
-    const y = head(p.ctx, BODY_TOP) + 44
-    const box = { x: X, y, w: CW, h: h - BOT - 80 - y }
-    if (box.h > 200) {
-        roundRect(p.ctx, box.x, box.y, box.w, box.h, 40)
-        p.ctx.fillStyle = t.surface
-        p.ctx.fill()
-        drawRoutes(p.ctx, d, box, 70)
+    head(p.ctx, BODY_TOP)
+    const box = statsMapBox(p.size)
+    const ctx = p.ctx
+    const shot = d.maps.get(mapShotKey(p.size, t))
+    ctx.save()
+    roundRect(ctx, box.x, box.y, box.w, box.h, 40)
+    ctx.clip()
+    ctx.fillStyle = t.surface
+    ctx.fillRect(box.x, box.y, box.w, box.h)
+    if (shot) {
+        // 真的地圖當底圖，路線用地圖自己的投影疊上去
+        ctx.drawImage(shot.image, box.x, box.y, box.w, box.h)
+        drawRoutes(ctx, d, box, 0, shot.routes.map(r => r.map(q => ({ x: box.x + q.x, y: box.y + q.y }))))
+        ctx.font = font(20, 500)
+        ctx.textAlign = 'right'
+        ctx.textBaseline = 'bottom'
+        ctx.fillStyle = t.map === 'dark' ? 'rgba(242,239,232,0.75)' : 'rgba(43,41,37,0.7)'
+        ctx.fillText('© OpenStreetMap', box.x + box.w - 24, box.y + box.h - 18)
+    } else {
+        drawRoutes(ctx, d, box, 70)
     }
+    ctx.restore()
     frame(p, '旅程數據')
 }
 
@@ -494,7 +518,7 @@ export function renderCard(spec: CardSpec, size: CardSize, d: CardData, o: { the
     canvas.height = Math.round(h * scale)
     const ctx = canvas.getContext('2d')!
     ctx.scale(scale, scale)
-    const p: Page = { ctx, h, d, t: o.theme, page: o.page, total: o.total }
+    const p: Page = { ctx, h, size, d, t: o.theme, page: o.page, total: o.total }
     switch (spec.kind) {
         case 'cover': cover(p); break
         case 'stats': stats(p); break

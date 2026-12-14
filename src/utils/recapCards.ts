@@ -46,23 +46,25 @@ export interface CardTheme {
     onAccent: string
     /** 照片怎麼擺：framed 圓角相框、split 上半部滿版、bleed 整張滿版加漸層 */
     photo: 'framed' | 'split' | 'bleed'
+    /** 圖卡地圖用的 OpenFreeMap 樣式（深色版型配深色地圖） */
+    map: 'positron' | 'dark'
 }
 
 export const CARD_THEMES: CardTheme[] = [
     {
         id: 'notebook', name: '手帳米白', desc: '米白紙感、圓角相框，像旅行手帳',
         bg: '#F4F1EA', surface: '#E9E3D5', line: '#DCD3C0', text: '#2B2925', body: '#47423B', muted: '#68625A', accent: '#B8430F', onAccent: '#FFF8F0',
-        photo: 'framed',
+        photo: 'framed', map: 'positron',
     },
     {
         id: 'night', name: '夜色極簡', desc: '深色底、照片在上半部，夜景和美食很顯色',
         bg: '#1A1D20', surface: '#25292E', line: '#343A40', text: '#F2EFE8', body: '#D6D2CA', muted: '#A7A39C', accent: '#F3C64B', onAccent: '#1A1D20',
-        photo: 'split',
+        photo: 'split', map: 'dark',
     },
     {
         id: 'breeze', name: '海風雜誌', desc: '照片滿版加漸層，像旅遊雜誌',
         bg: '#EEF2F5', surface: '#DEE6ED', line: '#CBD6E0', text: '#14212E', body: '#31445A', muted: '#53687E', accent: '#0B63B5', onAccent: '#F4F8FB',
-        photo: 'bleed',
+        photo: 'bleed', map: 'positron',
     },
 ]
 export type CardThemeId = CardTheme['id']
