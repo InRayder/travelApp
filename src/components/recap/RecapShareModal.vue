@@ -60,6 +60,11 @@
             </div>
           </section>
 
+          <label class="flex items-start gap-2 text-sm">
+            <input v-model="showMap" type="checkbox" class="mt-1 w-4 h-4 accent-[#E6B422]" data-test="recap-share-map" />
+            <span>顯示路線地圖<span class="block text-xs text-[#6E695F]">放在「數字與路線」卡，沒有照片時也會當封面主圖。</span></span>
+          </label>
+
           <!-- 隱私 -->
           <label v-if="hasOthers" class="flex items-start gap-2 text-sm">
             <input v-model="showOthers" type="checkbox" class="mt-1 w-4 h-4 accent-[#E6B422]" data-test="recap-share-others" />
@@ -111,6 +116,7 @@ const themeId = ref<string>((() => { try { return localStorage.getItem(THEME_KEY
 const theme = computed(() => themeOf(themeId.value))
 watch(themeId, v => { try { localStorage.setItem(THEME_KEY, v) } catch { /* 無痕模式存不了就算了 */ } })
 const showOthers = ref(false)
+const showMap = ref(true)
 const selected = reactive(new Set<string>())
 const thumbs = reactive<Record<string, string>>({})
 const images = new Map<string, HTMLImageElement | null>()
@@ -137,7 +143,7 @@ const canShareFiles = computed(() => {
 
 const cardData = (): CardData => ({
   recap: props.recap, text: props.text, tripTitle: props.tripTitle, travelers: props.travelers,
-  dateRange: props.dateRange, money: props.money, myUid: props.myUid, showOthers: showOthers.value, images,
+  dateRange: props.dateRange, money: props.money, myUid: props.myUid, showOthers: showOthers.value, showMap: showMap.value, images,
 })
 
 function photoUrls(): string[] {
@@ -174,7 +180,7 @@ function drawThumbs() {
   specs.value.forEach(s => { thumbs[s.id] = renderCard(s, size.value, d, { theme: theme.value, ...pageOf(s), scale: 0.25 }).toDataURL('image/jpeg', 0.8) })
 }
 
-const buildKey = () => JSON.stringify([size.value, theme.value.id, showOthers.value, chosen.value.map(s => s.id), props.text?.updatedAt || ''])
+const buildKey = () => JSON.stringify([size.value, theme.value.id, showOthers.value, showMap.value, chosen.value.map(s => s.id), props.text?.updatedAt || ''])
 
 let timer: ReturnType<typeof setTimeout> | null = null
 function scheduleBuild() {
@@ -203,7 +209,7 @@ async function build(): Promise<File[]> {
 }
 
 watch(() => props.isOpen, open => { if (open) prepare() })
-watch([size, themeId, showOthers], () => { if (props.isOpen && !preparing.value) { drawThumbs(); scheduleBuild() } })
+watch([size, themeId, showOthers, showMap], () => { if (props.isOpen && !preparing.value) { drawThumbs(); scheduleBuild() } })
 watch(() => chosen.value.map(s => s.id).join(), () => { if (props.isOpen && !preparing.value) { drawThumbs(); scheduleBuild() } })
 // 勾了／取消「也放旅伴的」時，語錄卡會出現或消失：新出現的預設勾選
 watch(specs, (now, before) => {

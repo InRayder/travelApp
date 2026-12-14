@@ -27,6 +27,8 @@ export interface CardData {
     myUid: string
     /** 每天的卡片與語錄也放旅伴寫的 */
     showOthers: boolean
+    /** 封面（沒照片時）和數字卡要不要畫路線地圖 */
+    showMap: boolean
     /** 照片網址 → 載好的圖（載不到是 null） */
     images: Map<string, HTMLImageElement | null>
 }
@@ -233,7 +235,7 @@ function cover(p: Page) {
         const ph = Math.round(1012 * 0.56)
         drawPhoto(ctx, photo, X, sqTop + 20, CW, ph, 40)
         y = sqTop + 20 + ph + Math.max(40, (sqBottom - (sqTop + 20 + ph) - blockH) / 2)
-    } else {
+    } else if (d.showMap) {
         // 沒有照片：用每天的路線當主視覺
         const box = { x: X, y: sqTop + 20, w: CW, h: Math.round(1012 * 0.5) }
         roundRect(ctx, box.x, box.y, box.w, box.h, 40)
@@ -241,6 +243,9 @@ function cover(p: Page) {
         ctx.fill()
         drawRoutes(ctx, d, box, 70)
         y = box.y + box.h + Math.max(40, (sqBottom - box.y - box.h - blockH) / 2)
+    } else {
+        // 沒照片也不放地圖：標題放正方形正中間
+        y = sqTop + (1012 - blockH) / 2
     }
     y = text(ctx, title, W / 2, y, { ...titleOpt, color: t.text }) + 24
     y = text(ctx, sub, W / 2, y, { size: 44, weight: 600, color: t.body, align: 'center', maxLines: 1 }) + 22
@@ -251,23 +256,31 @@ function cover(p: Page) {
 // ── 數字與路線（數據圖表型）：1 個大數字＋1 行小數字＋路線圖 ──
 
 function stats(p: Page) {
-    const { ctx, h, d, t } = p
+    const { h, d, t } = p
     fill(p)
     const s = d.recap.stats
-    let y = text(ctx, '這趟一共走了', X, BODY_TOP, { size: 36, weight: 500, color: t.body }) + 6
-    const km = s.km.toLocaleString()
-    text(ctx, km, X, y, { size: 96, weight: 900, color: t.accent, tracking: -2 })
-    ctx.font = font(96, 900)
-    const kw = ctx.measureText(km).width - 2 * km.length
-    text(ctx, '公里', X + kw + 20, y + 44, { size: 44, weight: 600, color: t.text })
-    y += 124
-    y = text(ctx, `${s.days} 天・${s.stops} 個地方${s.diaries ? `・${s.diaries} 篇日記` : ''}`, X, y, { size: 34, color: t.muted, maxLines: 1 }) + 44
+    const head = (ctx: Ctx, y: number) => {
+        y = text(ctx, '這趟一共走了', X, y, { size: 36, weight: 500, color: t.body }) + 6
+        const km = s.km.toLocaleString()
+        text(ctx, km, X, y, { size: 96, weight: 900, color: t.accent, tracking: -2 })
+        ctx.font = font(96, 900)
+        const kw = ctx.measureText(km).width - 2 * km.length
+        text(ctx, '公里', X + kw + 20, y + 44, { size: 44, weight: 600, color: t.text })
+        y += 124
+        return text(ctx, `${s.days} 天・${s.stops} 個地方${s.diaries ? `・${s.diaries} 篇日記` : ''}`, X, y, { size: 34, color: t.muted, maxLines: 1 })
+    }
+    if (!d.showMap) {
+        centered(p, head)
+        frame(p, '旅程數據')
+        return
+    }
+    const y = head(p.ctx, BODY_TOP) + 44
     const box = { x: X, y, w: CW, h: h - BOT - 80 - y }
     if (box.h > 200) {
-        roundRect(ctx, box.x, box.y, box.w, box.h, 40)
-        ctx.fillStyle = t.surface
-        ctx.fill()
-        drawRoutes(ctx, d, box, 70)
+        roundRect(p.ctx, box.x, box.y, box.w, box.h, 40)
+        p.ctx.fillStyle = t.surface
+        p.ctx.fill()
+        drawRoutes(p.ctx, d, box, 70)
     }
     frame(p, '旅程數據')
 }
