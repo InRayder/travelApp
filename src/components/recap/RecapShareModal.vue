@@ -32,6 +32,20 @@
             </div>
           </section>
 
+          <!-- 封面 -->
+          <section v-if="coverChoices.length > 1">
+            <h4 class="text-sm font-bold mb-2">封面用</h4>
+            <div class="flex gap-2 overflow-x-auto pb-1" role="radiogroup" aria-label="封面用哪張">
+              <button v-for="c in coverChoices" :key="c" type="button" role="radio" :aria-checked="coverPick === c"
+                class="relative shrink-0 w-16 h-16 rounded-xl overflow-hidden border-2 bg-white"
+                :class="coverPick === c ? 'border-[#E6B422]' : 'border-[#EDE6D3]'"
+                :aria-label="c === 'map' ? '地圖' : '照片'" :data-test="c === 'map' ? 'recap-share-cover-map' : 'recap-share-cover-photo'" @click="coverPick = c">
+                <span v-if="c === 'map'" class="w-full h-full flex flex-col items-center justify-center text-[#6E695F] text-xs font-bold gap-0.5"><font-awesome-icon icon="fa-solid fa-map-location-dot" class="text-lg" />地圖</span>
+                <img v-else :src="c" alt="" class="w-full h-full object-cover" />
+              </button>
+            </div>
+          </section>
+
           <!-- 尺寸 -->
           <div class="grid grid-cols-2 gap-2" role="radiogroup" aria-label="圖卡尺寸">
             <button v-for="(s, key) in CARD_SIZES" :key="key" type="button" role="radio" :aria-checked="size === key"
@@ -95,7 +109,7 @@ import { useDynamicZIndex } from '../../composables/useZIndex'
 import type { Recap } from '../../utils/recap'
 import type { RecapText } from '../../services/recapAi'
 import { availableCards, cardFileName, CARD_SIZES, CARD_THEMES, themeOf, type CardSize, type CardSpec } from '../../utils/recapCards'
-import { canvasToBlob, loadImage, mapShotKey, renderCard, statsMapBox, type CardData } from './recapCardDraw'
+import { canvasToBlob, COVER_MAP, coverMapKey, loadImage, mapShotKey, renderCard, statsMapBox, type CardData } from './recapCardDraw'
 import { renderMapShot, type MapShot } from './recapMapShot'
 
 const props = defineProps<{
@@ -118,6 +132,8 @@ const theme = computed(() => themeOf(themeId.value))
 watch(themeId, v => { try { localStorage.setItem(THEME_KEY, v) } catch { /* 無痕模式存不了就算了 */ } })
 const showOthers = ref(false)
 const showMap = ref(true)
+/** 封面：'map' 或照片網址；空字串代表用預設（第一張日記照片） */
+const coverPick = ref('')
 const selected = reactive(new Set<string>())
 const thumbs = reactive<Record<string, string>>({})
 const images = new Map<string, HTMLImageElement | null>()
@@ -146,7 +162,14 @@ const canShareFiles = computed(() => {
 
 const cardData = (): CardData => ({
   recap: props.recap, text: props.text, tripTitle: props.tripTitle, travelers: props.travelers,
-  dateRange: props.dateRange, money: props.money, myUid: props.myUid, showOthers: showOthers.value, showMap: showMap.value, maps, images,
+  dateRange: props.dateRange, money: props.money, myUid: props.myUid, showOthers: showOthers.value, showMap: showMap.value, maps, images, cover: coverPick.value || undefined,
+})
+
+/** 封面可以選的：地圖＋每天前幾張照片（最多 8 張） */
+const coverChoices = computed(() => {
+  const urls = new Set<string>()
+  props.recap.days.forEach(d => d.photos.slice(0, 3).forEach(p => urls.add(p.url)))
+  return ['map', ...[...urls].slice(0, 8)]
 })
 
 function photoUrls(): string[] {
@@ -161,6 +184,7 @@ async function prepare() {
   error.value = ''
   try {
     const urls = photoUrls().filter(u => !images.has(u))
+    if (!coverPick.value && props.recap.cover) coverPick.value = props.recap.cover
     const mapReady = ensureMap()
     const loaded = await Promise.all(urls.map(u => loadImage(u)))
     await mapReady
@@ -182,11 +206,16 @@ function pageOf(s: CardSpec) {
 
 /** 數字卡的地圖底圖：每種尺寸＋地圖樣式畫一次，畫好再重畫縮圖 */
 function ensureMap(): Promise<void> {
-  if (!showMap.value || !specs.value.some(s => s.kind === 'stats')) return Promise.resolve()
-  const key = mapShotKey(size.value, theme.value)
+  const jobs: Promise<void>[] = []
+  if (showMap.value && specs.value.some(s => s.kind === 'stats')) jobs.push(mapJob(mapShotKey(size.value, theme.value), statsMapBox(size.value)))
+  const coverIsMap = coverPick.value === 'map' || (!coverPick.value && !props.recap.cover && showMap.value)
+  if (coverIsMap) jobs.push(mapJob(coverMapKey(theme.value), COVER_MAP))
+  return Promise.all(jobs).then(() => undefined)
+}
+
+function mapJob(key: string, box: { w: number; h: number }): Promise<void> {
   if (maps.has(key)) return Promise.resolve()
   if (!mapPending.has(key)) {
-    const box = statsMapBox(size.value)
     mapPending.set(key, renderMapShot(props.recap.days.map(d => d.stops), box.w, box.h, theme.value.map).then(shot => {
       maps.set(key, shot)
       mapPending.delete(key)
@@ -201,7 +230,7 @@ function drawThumbs() {
   specs.value.forEach(s => { thumbs[s.id] = renderCard(s, size.value, d, { theme: theme.value, ...pageOf(s), scale: 0.25 }).toDataURL('image/jpeg', 0.8) })
 }
 
-const buildKey = () => JSON.stringify([size.value, theme.value.id, showOthers.value, showMap.value, chosen.value.map(s => s.id), props.text?.updatedAt || ''])
+const buildKey = () => JSON.stringify([size.value, theme.value.id, showOthers.value, showMap.value, coverPick.value, chosen.value.map(s => s.id), props.text?.updatedAt || ''])
 
 let timer: ReturnType<typeof setTimeout> | null = null
 function scheduleBuild() {
@@ -230,7 +259,7 @@ async function build(): Promise<File[]> {
 }
 
 watch(() => props.isOpen, open => { if (open) prepare() })
-watch([size, themeId, showOthers, showMap], () => { if (props.isOpen && !preparing.value) { drawThumbs(); scheduleBuild(); ensureMap() } })
+watch([size, themeId, showOthers, showMap, coverPick], () => { if (props.isOpen && !preparing.value) { drawThumbs(); scheduleBuild(); ensureMap() } })
 watch(() => chosen.value.map(s => s.id).join(), () => { if (props.isOpen && !preparing.value) { drawThumbs(); scheduleBuild() } })
 // 勾了／取消「也放旅伴的」時，語錄卡會出現或消失：新出現的預設勾選
 watch(specs, (now, before) => {

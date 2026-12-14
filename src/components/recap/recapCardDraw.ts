@@ -32,6 +32,8 @@ export interface CardData {
     showMap: boolean
     /** 預先畫好的地圖底圖，key 用 mapShotKey()；沒有就只畫路線線條 */
     maps: Map<string, MapShot | null>
+    /** 封面用哪張照片的網址；'map' 是用地圖當封面（沒給就用第一張日記照片） */
+    cover?: string
     /** 照片網址 → 載好的圖（載不到是 null） */
     images: Map<string, HTMLImageElement | null>
 }
@@ -54,6 +56,30 @@ export function statsMapBox(size: CardSize) {
     return { x: X, y: STATS_MAP_Y, w: CW, h: CARD_SIZES[size].h - BOT - 80 - STATS_MAP_Y }
 }
 export const mapShotKey = (size: CardSize, theme: CardTheme) => `${size}:${theme.map}`
+/** 封面地圖的大小（兩種尺寸一樣，都在中間的正方形裡） */
+export const COVER_MAP = { w: CW, h: Math.round(1012 * 0.56) }
+export const coverMapKey = (theme: CardTheme) => `cover:${theme.map}`
+
+/** 把地圖底圖＋路線畫進圓角框；沒有預先畫好的地圖就只畫路線線條 */
+function mapBox(ctx: Ctx, d: CardData, t: CardTheme, box: { x: number; y: number; w: number; h: number }, shot: MapShot | null | undefined, pad = 70) {
+    ctx.save()
+    roundRect(ctx, box.x, box.y, box.w, box.h, 40)
+    ctx.clip()
+    ctx.fillStyle = t.surface
+    ctx.fillRect(box.x, box.y, box.w, box.h)
+    if (shot) {
+        ctx.drawImage(shot.image, box.x, box.y, box.w, box.h)
+        drawRoutes(ctx, d, box, 0, shot.routes.map(r => r.map(q => ({ x: box.x + q.x, y: box.y + q.y }))))
+        ctx.font = font(20, 500)
+        ctx.textAlign = 'right'
+        ctx.textBaseline = 'bottom'
+        ctx.fillStyle = t.map === 'dark' ? 'rgba(242,239,232,0.75)' : 'rgba(43,41,37,0.7)'
+        ctx.fillText('© OpenStreetMap', box.x + box.w - 24, box.y + box.h - 18)
+    } else {
+        drawRoutes(ctx, d, box, pad)
+    }
+    ctx.restore()
+}
 
 const font = (size: number, weight = 400) => `${weight} ${size}px ${FONT}`
 
@@ -215,7 +241,7 @@ function coverTitle(d: CardData): string {
 
 function cover(p: Page) {
     const { ctx, h, d, t } = p
-    const photo = img(d, d.recap.cover)
+    const photo = d.cover === 'map' ? null : img(d, d.cover || d.recap.cover)
     const sqTop = (h - 1012) / 2, sqBottom = sqTop + 1012
     const title = coverTitle(d)
     const n = Array.from(title).length
@@ -245,13 +271,10 @@ function cover(p: Page) {
         const ph = Math.round(1012 * 0.56)
         drawPhoto(ctx, photo, X, sqTop + 20, CW, ph, 40)
         y = sqTop + 20 + ph + Math.max(40, (sqBottom - (sqTop + 20 + ph) - blockH) / 2)
-    } else if (d.showMap) {
-        // 沒有照片：用每天的路線當主視覺
-        const box = { x: X, y: sqTop + 20, w: CW, h: Math.round(1012 * 0.5) }
-        roundRect(ctx, box.x, box.y, box.w, box.h, 40)
-        ctx.fillStyle = t.surface
-        ctx.fill()
-        drawRoutes(ctx, d, box, 70)
+    } else if (d.showMap || d.cover === 'map') {
+        // 用地圖當封面（或沒有照片）：地圖＋每天的路線當主視覺
+        const box = { x: X, y: sqTop + 20, ...COVER_MAP }
+        mapBox(ctx, d, t, box, d.maps.get(coverMapKey(t)))
         y = box.y + box.h + Math.max(40, (sqBottom - box.y - box.h - blockH) / 2)
     } else {
         // 沒照片也不放地圖：標題放正方形正中間
@@ -286,26 +309,8 @@ function stats(p: Page) {
     }
     head(p.ctx, BODY_TOP)
     const box = statsMapBox(p.size)
-    const ctx = p.ctx
-    const shot = d.maps.get(mapShotKey(p.size, t))
-    ctx.save()
-    roundRect(ctx, box.x, box.y, box.w, box.h, 40)
-    ctx.clip()
-    ctx.fillStyle = t.surface
-    ctx.fillRect(box.x, box.y, box.w, box.h)
-    if (shot) {
-        // 真的地圖當底圖，路線用地圖自己的投影疊上去
-        ctx.drawImage(shot.image, box.x, box.y, box.w, box.h)
-        drawRoutes(ctx, d, box, 0, shot.routes.map(r => r.map(q => ({ x: box.x + q.x, y: box.y + q.y }))))
-        ctx.font = font(20, 500)
-        ctx.textAlign = 'right'
-        ctx.textBaseline = 'bottom'
-        ctx.fillStyle = t.map === 'dark' ? 'rgba(242,239,232,0.75)' : 'rgba(43,41,37,0.7)'
-        ctx.fillText('© OpenStreetMap', box.x + box.w - 24, box.y + box.h - 18)
-    } else {
-        drawRoutes(ctx, d, box, 70)
-    }
-    ctx.restore()
+    // 真的地圖當底圖，路線用地圖自己的投影疊上去
+    mapBox(p.ctx, d, t, box, d.maps.get(mapShotKey(p.size, t)))
     frame(p, '旅程數據')
 }
 
