@@ -1,11 +1,15 @@
 /**
- * 回顧圖卡：有哪幾張、文字怎麼換行、路線怎麼縮進一個框（不碰 canvas，方便測試）。
+ * 回顧圖卡：有哪幾張、版型配色、文字怎麼換行、路線怎麼縮進一個框（不碰 canvas，方便測試）。
+ *
+ * 設計規範（IG）：4:5（1080×1350）為主；左右留 80px、上下留 100px；封面標題放在中間 1012×1012 的正方形裡
+ * （個人頁格狀預覽會裁成 3:4 或 1:1）；一頁一個重點、最多 3 個資訊區塊、內頁 60 字內；
+ * 內文靠左；最後一頁以外右邊緣放半個圓形提示往左滑，右上角放頁碼。
  * 實際畫圖在 components/recap/recapCardDraw.ts。
  */
 import type { Recap } from './recap'
 import type { RecapText } from '../services/recapAi'
 
-export type CardKind = 'cover' | 'stats' | 'day' | 'ratings' | 'spend' | 'story' | 'quotes'
+export type CardKind = 'cover' | 'stats' | 'day' | 'ratings' | 'spend' | 'summary' | 'awards' | 'quote'
 
 export interface CardSpec {
     id: string
@@ -13,15 +17,89 @@ export interface CardSpec {
     label: string
     /** kind === 'day' 時是第幾天（從 0 開始） */
     day?: number
+    /** kind === 'quote' 時是誰的語錄 */
+    uid?: string
 }
 
+/** 4:5 是 IG 動態最大的比例（預設）；9:16 給限動 */
 export const CARD_SIZES = {
-    story: { w: 1080, h: 1920, label: 'IG 限動（直式 9:16）' },
-    post: { w: 1080, h: 1350, label: 'IG 貼文（4:5）' },
+    post: { w: 1080, h: 1350, label: 'IG 貼文 4:5' },
+    story: { w: 1080, h: 1920, label: 'IG 限動 9:16' },
 } as const
 export type CardSize = keyof typeof CARD_SIZES
 
-/** 這趟可以做哪幾張圖卡（依順序） */
+/**
+ * 圖卡版型（60-30-10 配色）：bg 是 60% 主色、surface/line 是 30% 輔助色、accent 只用在關鍵數字和滑動提示（10%）。
+ * 文字顏色對 bg 的對比度都要 4.5:1 以上（recapCards.test.ts 會檢查）。
+ */
+export interface CardTheme {
+    id: 'notebook' | 'night' | 'breeze'
+    name: string
+    desc: string
+    bg: string
+    surface: string
+    line: string
+    text: string
+    body: string
+    muted: string
+    accent: string
+    onAccent: string
+    /** 照片怎麼擺：framed 圓角相框、split 上半部滿版、bleed 整張滿版加漸層 */
+    photo: 'framed' | 'split' | 'bleed'
+}
+
+export const CARD_THEMES: CardTheme[] = [
+    {
+        id: 'notebook', name: '手帳米白', desc: '米白紙感、圓角相框，像旅行手帳',
+        bg: '#F4F1EA', surface: '#E9E3D5', line: '#DCD3C0', text: '#2B2925', body: '#47423B', muted: '#68625A', accent: '#B8430F', onAccent: '#FFF8F0',
+        photo: 'framed',
+    },
+    {
+        id: 'night', name: '夜色極簡', desc: '深色底、照片在上半部，夜景和美食很顯色',
+        bg: '#1A1D20', surface: '#25292E', line: '#343A40', text: '#F2EFE8', body: '#D6D2CA', muted: '#A7A39C', accent: '#F3C64B', onAccent: '#1A1D20',
+        photo: 'split',
+    },
+    {
+        id: 'breeze', name: '海風雜誌', desc: '照片滿版加漸層，像旅遊雜誌',
+        bg: '#EEF2F5', surface: '#DEE6ED', line: '#CBD6E0', text: '#14212E', body: '#31445A', muted: '#53687E', accent: '#0B63B5', onAccent: '#F4F8FB',
+        photo: 'bleed',
+    },
+]
+export type CardThemeId = CardTheme['id']
+export const themeOf = (id: string | null | undefined): CardTheme => CARD_THEMES.find(t => t.id === id) || CARD_THEMES[0]
+
+/** WCAG 對比度 */
+export function contrastRatio(a: string, b: string): number {
+    const lum = (hex: string) => {
+        const n = parseInt(hex.replace('#', ''), 16)
+        const ch = [(n >> 16) & 255, (n >> 8) & 255, n & 255].map(v => {
+            const c = v / 255
+            return c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4
+        })
+        return 0.2126 * ch[0] + 0.7152 * ch[1] + 0.0722 * ch[2]
+    }
+    const [x, y] = [lum(a), lum(b)].sort((p, q) => q - p)
+    return (x + 0.05) / (y + 0.05)
+}
+
+/** 超過 n 個字就截斷加「…」（中文一個字算一個） */
+export function clipChars(s: string, n: number): string {
+    const arr = Array.from(String(s || '').trim())
+    return arr.length <= n ? arr.join('') : arr.slice(0, Math.max(1, n - 1)).join('') + '…'
+}
+
+/** 小結這種長文：取完整的句子，總長不超過 n 個字（一句都放不下就截斷） */
+export function clipSentences(s: string, n: number): string {
+    const sentences = String(s || '').trim().match(/[^。！？!?]+[。！？!?]*/gu) || []
+    let out = ''
+    for (const sen of sentences) {
+        if (Array.from(out + sen).length > n) break
+        out += sen
+    }
+    return out || clipChars(s, n)
+}
+
+/** 這趟可以做哪幾張圖卡（依順序）。一頁一個重點：小結和獎項分開，語錄一人一張 */
 export function availableCards(recap: Recap, text: RecapText | null, opts: { myUid?: string; showOthers?: boolean } = {}): CardSpec[] {
     if (recap.empty) return []
     const out: CardSpec[] = [
@@ -31,10 +109,11 @@ export function availableCards(recap: Recap, text: RecapText | null, opts: { myU
     recap.days.forEach(d => {
         if (d.stops.length || d.entries.length || d.photos.length) out.push({ id: `day-${d.index}`, kind: 'day', label: `Day ${d.index + 1}`, day: d.index })
     })
-    if (recap.favorites.length || recap.letdowns.length) out.push({ id: 'ratings', kind: 'ratings', label: '愛店與雷點' })
+    if (recap.favorites.length) out.push({ id: 'ratings', kind: 'ratings', label: '愛店與雷點' })
     if (recap.spend.count) out.push({ id: 'spend', kind: 'spend', label: '花了多少' })
-    if (text && (text.summary || text.awards.length)) out.push({ id: 'story', kind: 'story', label: text.awards.length ? '小結與獎項' : '小結' })
-    if (visibleQuotes(recap, opts).length) out.push({ id: 'quotes', kind: 'quotes', label: '語錄' })
+    if (text?.summary) out.push({ id: 'summary', kind: 'summary', label: '小結' })
+    if (text?.awards.length) out.push({ id: 'awards', kind: 'awards', label: '旅伴獎項' })
+    visibleQuotes(recap, opts).forEach(q => out.push({ id: `quote-${q.uid}`, kind: 'quote', label: `語錄・${q.name}`, uid: q.uid }))
     return out
 }
 

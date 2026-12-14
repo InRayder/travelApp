@@ -14,6 +14,24 @@
         </header>
 
         <div class="flex-1 overflow-y-auto px-5 py-2 flex flex-col gap-4 [&>*]:shrink-0">
+          <!-- 版型 -->
+          <section>
+            <h4 class="text-sm font-bold mb-2">版型</h4>
+            <div class="grid grid-cols-3 gap-2" role="radiogroup" aria-label="圖卡版型">
+              <button v-for="t in CARD_THEMES" :key="t.id" type="button" role="radio" :aria-checked="theme.id === t.id"
+                class="rounded-xl border-2 p-2 text-left bg-white" :class="theme.id === t.id ? 'border-[#E6B422]' : 'border-[#EDE6D3]'"
+                :data-test="`recap-share-theme-${t.id}`" @click="themeId = t.id">
+                <span class="flex h-6 rounded-md overflow-hidden mb-1.5" aria-hidden="true">
+                  <span class="flex-[6]" :style="{ background: t.bg }"></span>
+                  <span class="flex-[3]" :style="{ background: t.text }"></span>
+                  <span class="flex-1" :style="{ background: t.accent }"></span>
+                </span>
+                <span class="block text-xs font-bold">{{ t.name }}</span>
+                <span class="block text-[10px] leading-snug text-[#6E695F]">{{ t.desc }}</span>
+              </button>
+            </div>
+          </section>
+
           <!-- 尺寸 -->
           <div class="grid grid-cols-2 gap-2" role="radiogroup" aria-label="圖卡尺寸">
             <button v-for="(s, key) in CARD_SIZES" :key="key" type="button" role="radio" :aria-checked="size === key"
@@ -71,7 +89,7 @@ import { computed, reactive, ref, toRef, watch } from 'vue'
 import { useDynamicZIndex } from '../../composables/useZIndex'
 import type { Recap } from '../../utils/recap'
 import type { RecapText } from '../../services/recapAi'
-import { availableCards, cardFileName, CARD_SIZES, type CardSize } from '../../utils/recapCards'
+import { availableCards, cardFileName, CARD_SIZES, CARD_THEMES, themeOf, type CardSize, type CardSpec } from '../../utils/recapCards'
 import { canvasToBlob, loadImage, renderCard, type CardData } from './recapCardDraw'
 
 const props = defineProps<{
@@ -87,7 +105,11 @@ const props = defineProps<{
 const emit = defineEmits<{ (e: 'close'): void }>()
 const { zIndex } = useDynamicZIndex(toRef(props, 'isOpen'))
 
-const size = ref<CardSize>('story')
+const THEME_KEY = 'easy_trip_recap_theme_v1'
+const size = ref<CardSize>('post')
+const themeId = ref<string>((() => { try { return localStorage.getItem(THEME_KEY) || '' } catch { return '' } })())
+const theme = computed(() => themeOf(themeId.value))
+watch(themeId, v => { try { localStorage.setItem(THEME_KEY, v) } catch { /* 無痕模式存不了就算了 */ } })
 const showOthers = ref(false)
 const selected = reactive(new Set<string>())
 const thumbs = reactive<Record<string, string>>({})
@@ -141,12 +163,18 @@ async function prepare() {
   scheduleBuild()
 }
 
-function drawThumbs() {
-  const d = cardData()
-  specs.value.forEach(s => { thumbs[s.id] = renderCard(s, size.value, d, 0.25).toDataURL('image/jpeg', 0.8) })
+/** 頁碼照「要分享的那一疊」算；沒勾的卡片預覽時照全部的順序 */
+function pageOf(s: CardSpec) {
+  const list = chosen.value.length && selected.has(s.id) ? chosen.value : specs.value
+  return { page: Math.max(0, list.findIndex(x => x.id === s.id)), total: list.length }
 }
 
-const buildKey = () => JSON.stringify([size.value, showOthers.value, chosen.value.map(s => s.id), props.text?.updatedAt || ''])
+function drawThumbs() {
+  const d = cardData()
+  specs.value.forEach(s => { thumbs[s.id] = renderCard(s, size.value, d, { theme: theme.value, ...pageOf(s), scale: 0.25 }).toDataURL('image/jpeg', 0.8) })
+}
+
+const buildKey = () => JSON.stringify([size.value, theme.value.id, showOthers.value, chosen.value.map(s => s.id), props.text?.updatedAt || ''])
 
 let timer: ReturnType<typeof setTimeout> | null = null
 function scheduleBuild() {
@@ -162,8 +190,9 @@ async function build(): Promise<File[]> {
   try {
     const d = cardData()
     const files: File[] = []
-    for (const [i, s] of chosen.value.entries()) {
-      const blob = await canvasToBlob(renderCard(s, size.value, d))
+    const list = chosen.value
+    for (const [i, s] of list.entries()) {
+      const blob = await canvasToBlob(renderCard(s, size.value, d, { theme: theme.value, page: i, total: list.length }))
       files.push(new File([blob], cardFileName(i, s), { type: 'image/png' }))
     }
     if (buildKey() === key) ready = { key, files }
@@ -174,8 +203,8 @@ async function build(): Promise<File[]> {
 }
 
 watch(() => props.isOpen, open => { if (open) prepare() })
-watch([size, showOthers], () => { if (props.isOpen && !preparing.value) { drawThumbs(); scheduleBuild() } })
-watch(() => chosen.value.map(s => s.id).join(), () => { if (props.isOpen && !preparing.value) scheduleBuild() })
+watch([size, themeId, showOthers], () => { if (props.isOpen && !preparing.value) { drawThumbs(); scheduleBuild() } })
+watch(() => chosen.value.map(s => s.id).join(), () => { if (props.isOpen && !preparing.value) { drawThumbs(); scheduleBuild() } })
 // 勾了／取消「也放旅伴的」時，語錄卡會出現或消失：新出現的預設勾選
 watch(specs, (now, before) => {
   const old = new Set((before || []).map(s => s.id))

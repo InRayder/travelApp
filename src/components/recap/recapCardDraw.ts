@@ -1,5 +1,12 @@
 /**
- * 回顧圖卡的 canvas 繪圖（1080 寬，直式 1920 或 1350 高）。不加新套件，路線畫成簡化線條、不截地圖圖磚。
+ * 回顧圖卡的 canvas 繪圖。不加新套件，路線畫成簡化線條、不截地圖圖磚。
+ *
+ * 設計規範（見 utils/recapCards.ts 開頭）：
+ * - 1080 寬；左右 80px、上下 100px 安全邊界；封面標題在中間 1012×1012 正方形內。
+ * - 字級：H1 72–96（900）、H2 44–56（600–700）、內文 32–38（400–500，行高 1.5–1.6）、標籤 24–28（500，膠囊底）。
+ * - 一頁一個重點、最多 3 個資訊區塊、內頁 60 字內；內文靠左，只有封面標題置中。
+ * - 版型配色 60-30-10；照片上的字一律疊 65–85% 漸層遮罩。
+ * - 最後一頁以外，右邊緣放半個圓形箭頭提示往左滑；右上角頁碼「01 / 08」。
  *
  * 照片用 crossOrigin="anonymous" 載入：雲端日記照片要 Storage 設好 CORS 才載得到（docs/cloud-setup.md），
  * 載不到的照片直接略過，圖卡照樣產生（不會讓 canvas 變成不能匯出）。
@@ -7,7 +14,7 @@
 import { MOODS } from '../../services/diary'
 import type { Recap } from '../../utils/recap'
 import type { RecapText } from '../../services/recapAi'
-import { CARD_SIZES, projectRoutes, visibleQuotes, wrapText, type CardSize, type CardSpec } from '../../utils/recapCards'
+import { CARD_SIZES, clipChars, clipSentences, projectRoutes, visibleQuotes, wrapText, type CardSize, type CardSpec, type CardTheme } from '../../utils/recapCards'
 import { dayColor } from './recapColors'
 
 export interface CardData {
@@ -25,14 +32,16 @@ export interface CardData {
 }
 
 const FONT = '"PingFang TC","Noto Sans TC","Microsoft JhengHei","Heiti TC","Noto Sans CJK TC",sans-serif'
-const C = {
-    bg: '#FDFCF6', text: '#33312D', body: '#55504A', muted: '#6E695F', card: '#FFFFFF', line: '#EDE6D3',
-    track: '#F1EDE2', dark: '#2E2C29', accent: '#C99A12', gold: '#F3D06B', good: '#3E7A35', bad: '#B5473A', bar: '#E6B422',
-}
-const M = 80 // 左右邊界
 const W = 1080
+const X = 80 // 左右邊界
+const TOP = 100 // 上邊界
+const BOT = 100 // 下邊界
+const CW = W - X * 2 // 內容寬 920
+const BODY_TOP = 200 // 頁首膠囊下面開始放內容
+const SHADE = '18,18,18' // 照片遮罩（不用純黑）
 
 type Ctx = CanvasRenderingContext2D
+interface Page { ctx: Ctx; h: number; d: CardData; t: CardTheme; page: number; total: number }
 
 const font = (size: number, weight = 400) => `${weight} ${size}px ${FONT}`
 
@@ -47,125 +56,123 @@ function roundRect(ctx: Ctx, x: number, y: number, w: number, h: number, r: numb
     ctx.closePath()
 }
 
+interface TextOpt { size: number; weight?: number; color: string; maxWidth?: number; maxLines?: number; lh?: number; align?: CanvasTextAlign; tracking?: number }
+
 /** 寫一段字（會換行），回傳下一行的 y */
-function text(ctx: Ctx, str: string, x: number, y: number, o: { size: number; weight?: number; color?: string; maxWidth?: number; maxLines?: number; lineHeight?: number; align?: CanvasTextAlign }): number {
+function text(ctx: Ctx, str: string, x: number, y: number, o: TextOpt): number {
     ctx.font = font(o.size, o.weight)
-    ctx.fillStyle = o.color || C.text
+    ctx.fillStyle = o.color
     ctx.textAlign = o.align || 'left'
     ctx.textBaseline = 'top'
-    const lh = o.lineHeight || Math.round(o.size * 1.4)
-    const lines = wrapText(str, o.maxWidth || W - M * 2, s => ctx.measureText(s).width, o.maxLines)
+    const c = ctx as Ctx & { letterSpacing?: string }
+    if ('letterSpacing' in c) c.letterSpacing = `${o.tracking || 0}px`
+    const lh = Math.round(o.size * (o.lh || 1.4))
+    const lines = wrapText(str, o.maxWidth || CW, s => ctx.measureText(s).width, o.maxLines)
     lines.forEach((l, i) => ctx.fillText(l, x, y + i * lh))
+    if ('letterSpacing' in c) c.letterSpacing = '0px'
     return y + lines.length * lh
 }
 
-function drawCover(ctx: Ctx, img: HTMLImageElement, x: number, y: number, w: number, h: number, r = 0) {
+/** 先量會佔幾行（排版置中用） */
+function lineCount(ctx: Ctx, str: string, o: TextOpt): number {
+    ctx.font = font(o.size, o.weight)
+    return wrapText(str, o.maxWidth || CW, s => ctx.measureText(s).width, o.maxLines).length
+}
+
+function drawPhoto(ctx: Ctx, img: HTMLImageElement, x: number, y: number, w: number, h: number, r = 0) {
     const s = Math.max(w / img.naturalWidth, h / img.naturalHeight)
     const iw = img.naturalWidth * s, ih = img.naturalHeight * s
     ctx.save()
-    if (r) { roundRect(ctx, x, y, w, h, r); ctx.clip() }
+    if (r) { roundRect(ctx, x, y, w, h, r); ctx.clip() } else { ctx.beginPath(); ctx.rect(x, y, w, h); ctx.clip() }
     ctx.drawImage(img, x + (w - iw) / 2, y + (h - ih) / 2, iw, ih)
     ctx.restore()
 }
 
-function background(ctx: Ctx, h: number, color = C.bg) {
-    ctx.fillStyle = color
-    ctx.fillRect(0, 0, W, h)
+/** 照片上的字底下的漸層遮罩（65–85%） */
+function shade(ctx: Ctx, y0: number, y1: number, from = 0.15, to = 0.82) {
+    const g = ctx.createLinearGradient(0, y0, 0, y1)
+    g.addColorStop(0, `rgba(${SHADE},${from})`)
+    g.addColorStop(0.45, `rgba(${SHADE},${Math.min(to, (from + to) / 2 + 0.1)})`)
+    g.addColorStop(1, `rgba(${SHADE},${to})`)
+    ctx.fillStyle = g
+    ctx.fillRect(0, y0, W, y1 - y0)
 }
 
-function footer(ctx: Ctx, h: number, d: CardData, dark = false) {
-    ctx.font = font(30, 700)
-    ctx.textBaseline = 'alphabetic'
-    ctx.fillStyle = dark ? 'rgba(255,255,255,0.7)' : C.muted
+/** 膠囊標籤（24–28pt）；回傳寬度 */
+function pill(ctx: Ctx, str: string, x: number, y: number, o: { bg: string; color: string; align?: 'left' | 'right' | 'center'; size?: number }): number {
+    const size = o.size || 26
+    ctx.font = font(size, 500)
+    const w = ctx.measureText(str).width + 44
+    const h = size + 26
+    const left = o.align === 'right' ? x - w : o.align === 'center' ? x - w / 2 : x
+    roundRect(ctx, left, y, w, h, h / 2)
+    ctx.fillStyle = o.bg
+    ctx.fill()
+    ctx.fillStyle = o.color
     ctx.textAlign = 'left'
-    const title = wrapText(d.tripTitle, 640, s => ctx.measureText(s).width, 1)[0] || ''
-    ctx.fillText(title, M, h - 60)
-    ctx.textAlign = 'right'
-    ctx.fillStyle = dark ? C.gold : C.accent
-    ctx.fillText('Easy Trip', W - M, h - 60)
+    ctx.textBaseline = 'middle'
+    ctx.fillText(str, left + 22, y + h / 2 + 1)
+    return w
 }
 
-function heading(ctx: Ctx, str: string, y: number, color = C.text): number {
-    return text(ctx, str, M, y, { size: 64, weight: 900, color, maxLines: 2 })
+/**
+ * 只有文字的內容區塊：先在草稿畫布量高度，再放在安全區中間偏上（避免內容全擠在上半部、下面一大片空白）。
+ * draw 收 ctx 與起點 y，回傳結束的 y。
+ */
+function centered(p: Page, draw: (ctx: Ctx, y0: number) => number) {
+    const probe = document.createElement('canvas')
+    probe.width = W
+    probe.height = p.h
+    const height = draw(probe.getContext('2d')!, 0)
+    const top = BODY_TOP + 40, bottom = p.h - BOT - 80
+    draw(p.ctx, Math.max(BODY_TOP, Math.round(top + (bottom - top - height) * 0.42)))
 }
 
 const img = (d: CardData, url?: string | null) => (url ? d.images.get(url) || null : null)
-const moodEmoji = (id: string) => MOODS.find(m => m.id === id)?.emoji || '📝'
+const moodEmoji = (id: string) => MOODS.find(m => m.id === id)?.emoji || ''
+const shortDate = (iso: string) => (iso ? `${Number(iso.slice(5, 7))}/${Number(iso.slice(8, 10))}` : '')
 
-// ── 各種卡 ──
-
-function cover(ctx: Ctx, h: number, d: CardData) {
-    background(ctx, h, C.dark)
-    const photo = img(d, d.recap.cover)
-    if (photo) {
-        drawCover(ctx, photo, 0, 0, W, h)
-        ctx.fillStyle = 'rgba(0,0,0,0.25)'
-        ctx.fillRect(0, 0, W, h)
-    } else {
-        const g = ctx.createLinearGradient(0, 0, W, h)
-        g.addColorStop(0, '#3A3631')
-        g.addColorStop(1, '#1E1C1A')
-        ctx.fillStyle = g
-        ctx.fillRect(0, 0, W, h)
+/** 頁首（標籤＋頁碼）、頁尾、右邊緣的滑動提示 */
+function frame(p: Page, label: string, onPhoto = false) {
+    const { ctx, h, t, page, total, d } = p
+    const pillBg = onPhoto ? `rgba(${SHADE},0.55)` : t.surface
+    const pillFg = onPhoto ? '#F5F3EE' : t.body
+    if (label) pill(ctx, label, X, TOP, { bg: pillBg, color: pillFg })
+    if (total > 1) pill(ctx, `${String(page + 1).padStart(2, '0')} / ${String(total).padStart(2, '0')}`, W - X, TOP, { bg: pillBg, color: pillFg, align: 'right' })
+    // 頁尾
+    ctx.font = font(24, 500)
+    ctx.textBaseline = 'bottom'
+    ctx.fillStyle = onPhoto ? 'rgba(245,243,238,0.85)' : t.muted
+    ctx.textAlign = 'left'
+    ctx.fillText(wrapText(d.tripTitle, 600, s => ctx.measureText(s).width, 1)[0] || '', X, h - BOT + 30)
+    ctx.textAlign = 'right'
+    ctx.fillText('Easy Trip', W - X, h - BOT + 30)
+    // 往左滑的提示：被右邊界切一半的圓＋箭頭（最後一頁不放）
+    if (page < total - 1) {
+        const cy = h / 2
+        ctx.beginPath()
+        ctx.arc(W + 6, cy, 64, 0, Math.PI * 2)
+        ctx.fillStyle = t.accent
+        ctx.fill()
+        ctx.strokeStyle = t.onAccent
+        ctx.lineWidth = 6
+        ctx.lineCap = 'round'
+        ctx.lineJoin = 'round'
+        ctx.beginPath()
+        ctx.moveTo(W - 40, cy - 16)
+        ctx.lineTo(W - 24, cy)
+        ctx.lineTo(W - 40, cy + 16)
+        ctx.stroke()
     }
-    const g = ctx.createLinearGradient(0, h * 0.35, 0, h)
-    g.addColorStop(0, 'rgba(0,0,0,0)')
-    g.addColorStop(1, 'rgba(0,0,0,0.8)')
-    ctx.fillStyle = g
-    ctx.fillRect(0, 0, W, h)
-
-    roundRect(ctx, M, 110, 240, 64, 32)
-    ctx.fillStyle = 'rgba(255,255,255,0.18)'
-    ctx.fill()
-    text(ctx, '旅程回顧', M + 120, 124, { size: 32, weight: 700, color: '#fff', align: 'center' })
-
-    const title = d.text?.title || d.recap.title || '我的旅程'
-    ctx.font = font(100, 900)
-    const titleLines = wrapText(title, W - M * 2, s => ctx.measureText(s).width, 3)
-    const sub = d.text?.title && d.recap.title ? d.recap.title : ''
-    const people = d.travelers.length > 1 ? d.travelers.join('、') : ''
-    const blockH = 56 + titleLines.length * 124 + (sub ? 60 : 0) + (people ? 64 : 0)
-    let y = h - 150 - blockH
-    y = text(ctx, `${d.dateRange}・${d.recap.stats.days} 天`, M, y, { size: 40, weight: 700, color: C.gold })
-    y = text(ctx, title, M, y + 10, { size: 100, weight: 900, color: '#fff', maxLines: 3, lineHeight: 124 })
-    if (sub) y = text(ctx, sub, M, y + 8, { size: 40, weight: 700, color: 'rgba(255,255,255,0.85)', maxLines: 1 })
-    if (people) text(ctx, people, M, y + 16, { size: 38, color: 'rgba(255,255,255,0.85)', maxLines: 1 })
-    footer(ctx, h, d, true)
 }
 
-function stats(ctx: Ctx, h: number, d: CardData) {
-    background(ctx, h)
-    let y = heading(ctx, '這趟的數字', 140)
-    const s = d.recap.stats
-    const tiles = [
-        [s.days, '天'], [s.stops, '個地方'], [s.km.toLocaleString(), '公里（直線）'],
-        [s.transportTypes.length, '種交通方式'], [s.diaries, '篇日記'], [s.photos, '張照片'],
-    ] as const
-    const gap = 24, tw = (W - M * 2 - gap * 2) / 3, th = h > 1500 ? 230 : 190
-    y += 40
-    tiles.forEach(([v, label], i) => {
-        const x = M + (i % 3) * (tw + gap), ty = y + Math.floor(i / 3) * (th + gap)
-        roundRect(ctx, x, ty, tw, th, 32)
-        ctx.fillStyle = C.card
-        ctx.fill()
-        ctx.strokeStyle = C.line
-        ctx.lineWidth = 3
-        ctx.stroke()
-        text(ctx, String(v), x + 32, ty + (th > 200 ? 46 : 32), { size: 88, weight: 900, maxWidth: tw - 48, maxLines: 1 })
-        text(ctx, label, x + 32, ty + th - (th > 200 ? 70 : 60), { size: 32, color: C.muted, maxWidth: tw - 48, maxLines: 1 })
-    })
-    y += th * 2 + gap + 50
+function fill(p: Page) {
+    p.ctx.fillStyle = p.t.bg
+    p.ctx.fillRect(0, 0, W, p.h)
+}
 
-    // 簡化路線圖
-    const box = { x: M, y, w: W - M * 2, h: h - y - 190 }
-    if (box.h < 200) { footer(ctx, h, d); return }
-    roundRect(ctx, box.x, box.y, box.w, box.h, 36)
-    ctx.fillStyle = C.card
-    ctx.fill()
-    ctx.strokeStyle = C.line
-    ctx.lineWidth = 3
-    ctx.stroke()
-    const routes = projectRoutes(d.recap.days.map(dd => dd.stops), { x: box.x, y: box.y, w: box.w, h: box.h - 70 }, 70)
+function drawRoutes(ctx: Ctx, d: CardData, box: { x: number; y: number; w: number; h: number }, pad: number) {
+    const routes = projectRoutes(d.recap.days.map(dd => dd.stops), box, pad)
     routes.forEach((pts, i) => {
         if (!pts.length) return
         ctx.strokeStyle = dayColor(i)
@@ -173,228 +180,318 @@ function stats(ctx: Ctx, h: number, d: CardData) {
         ctx.lineJoin = 'round'
         ctx.lineCap = 'round'
         ctx.beginPath()
-        pts.forEach((p, j) => (j ? ctx.lineTo(p.x, p.y) : ctx.moveTo(p.x, p.y)))
+        pts.forEach((pt, j) => (j ? ctx.lineTo(pt.x, pt.y) : ctx.moveTo(pt.x, pt.y)))
         ctx.stroke()
-        pts.forEach(p => {
+        pts.forEach(pt => {
             ctx.beginPath()
-            ctx.arc(p.x, p.y, 12, 0, Math.PI * 2)
-            ctx.fillStyle = '#fff'
+            ctx.arc(pt.x, pt.y, 11, 0, Math.PI * 2)
+            ctx.fillStyle = '#F7F5F0'
             ctx.fill()
             ctx.lineWidth = 6
             ctx.stroke()
         })
     })
-    // 圖例
-    ctx.font = font(30, 700)
-    ctx.textBaseline = 'middle'
-    ctx.textAlign = 'left'
-    let lx = box.x + 40
-    const ly = box.y + box.h - 50
-    d.recap.days.forEach((_, i) => {
-        if (!routes[i]?.length) return
-        const label = `Day ${i + 1}`
-        const w = ctx.measureText(label).width
-        if (lx + w + 40 > box.x + box.w - 30) return
-        ctx.fillStyle = dayColor(i)
-        ctx.beginPath()
-        ctx.arc(lx + 10, ly, 10, 0, Math.PI * 2)
-        ctx.fill()
-        ctx.fillStyle = C.muted
-        ctx.fillText(label, lx + 28, ly)
-        lx += w + 64
-    })
-    footer(ctx, h, d)
 }
 
-function day(ctx: Ctx, h: number, d: CardData, index: number): number {
-    const dd = d.recap.days[index]
-    if (!dd) return 0
-    const tall = h > 1500
-    ctx.fillStyle = dayColor(index)
-    ctx.beginPath()
-    ctx.arc(M + 44, 164, 44, 0, Math.PI * 2)
-    ctx.fill()
-    text(ctx, String(index + 1), M + 44, 140, { size: 44, weight: 900, color: '#fff', align: 'center' })
-    text(ctx, `Day ${index + 1}`, M + 112, 118, { size: 56, weight: 900 })
-    text(ctx, dd.dateStr, M + 112, 186, { size: 32, color: C.muted, maxLines: 1, maxWidth: W - M * 2 - 112 })
-    let y = 260
-    const line = d.text?.days[index]
-    if (line) y = text(ctx, line, M, y, { size: 52, weight: 900, color: C.accent, maxLines: tall ? 3 : 2, lineHeight: 70 }) + 20
-    if (dd.highlight) y = text(ctx, `★ ${dd.highlight.title}`, M, y, { size: 42, weight: 700, maxLines: 1 }) + 24
+// ── 封面（大字報型）：標題與焦點都在中間 1012×1012 的正方形內 ──
 
-    const photos = dd.photos.map(p => img(d, p.url)).filter((p): p is HTMLImageElement => !!p).slice(0, 3)
-    const entries = d.showOthers ? dd.entries : dd.entries.filter(e => e.uid === d.myUid)
-    const entryRoom = entries.length ? (tall ? 360 : 230) : 0
-    const area = h - y - 170 - entryRoom
-    if (photos.length && area > 240) {
-        const pw = W - M * 2
-        const ph = Math.min(area, tall ? 900 : 560)
-        if (photos.length === 1) drawCover(ctx, photos[0], M, y, pw, ph, 32)
-        else if (photos.length === 2) {
-            const w2 = (pw - 20) / 2
-            drawCover(ctx, photos[0], M, y, w2, ph, 32)
-            drawCover(ctx, photos[1], M + w2 + 20, y, w2, ph, 32)
-        } else {
-            const big = Math.round(ph * 0.64)
-            drawCover(ctx, photos[0], M, y, pw, big, 32)
-            const w2 = (pw - 20) / 2
-            drawCover(ctx, photos[1], M, y + big + 20, w2, ph - big - 20, 32)
-            drawCover(ctx, photos[2], M + w2 + 20, y + big + 20, w2, ph - big - 20, 32)
-        }
-        y += ph + 40
+function coverTitle(d: CardData): string {
+    const ai = d.text?.title || ''
+    const n = Array.from(ai).length
+    return n && n <= 16 ? ai : clipChars(d.recap.title || '我的旅程', 16)
+}
+
+function cover(p: Page) {
+    const { ctx, h, d, t } = p
+    const photo = img(d, d.recap.cover)
+    const sqTop = (h - 1012) / 2, sqBottom = sqTop + 1012
+    const title = coverTitle(d)
+    const n = Array.from(title).length
+    const tSize = n <= 8 ? 96 : n <= 12 ? 88 : 76
+    const full = `${d.dateRange}・${d.recap.stats.days}天`
+    const sub = Array.from(full).length <= 15 ? full : clipChars(d.dateRange || `${d.recap.stats.days}天`, 15)
+    const people = d.travelers.length > 1 ? clipChars(d.travelers.join('、'), 15) : ''
+    const titleOpt = { size: tSize, weight: 900, maxLines: 2, lh: 1.2, align: 'center' as const, tracking: -1 }
+    const blockH = lineCount(ctx, title, { ...titleOpt, color: '' }) * Math.round(tSize * 1.2) + 24 + 62 + (people ? 84 : 0)
+
+    if (photo && t.photo !== 'framed') {
+        // 滿版照片＋漸層遮罩，字放在正方形安全區的下半部
+        fill(p)
+        drawPhoto(ctx, photo, 0, 0, W, h)
+        shade(ctx, 0, h, 0.2, 0.82)
+        let y = sqBottom - 60 - blockH
+        y = text(ctx, title, W / 2, y, { ...titleOpt, color: '#F7F5F0' }) + 24
+        y = text(ctx, sub, W / 2, y, { size: 44, weight: 600, color: '#F7F5F0', align: 'center', maxLines: 1 }) + 22
+        if (people) pill(ctx, people, W / 2, y, { bg: 'rgba(247,245,240,0.18)', color: '#F7F5F0', align: 'center', size: 28 })
+        frame(p, '旅程回顧', true)
+        return
+    }
+    fill(p)
+    let y: number
+    if (photo) {
+        // 圓角相框放在正方形上半部，標題接在下面（仍在正方形內）
+        const ph = Math.round(1012 * 0.56)
+        drawPhoto(ctx, photo, X, sqTop + 20, CW, ph, 40)
+        y = sqTop + 20 + ph + Math.max(40, (sqBottom - (sqTop + 20 + ph) - blockH) / 2)
     } else {
-        const VISIT = new Set(['fun', 'food', 'shop'])
-        const stops = dd.stops.filter(s => VISIT.has(s.category))
-        const maxRows = Math.max(1, Math.floor((h - y - 170 - entryRoom) / 64))
-        stops.slice(0, maxRows).forEach(s => {
-            ctx.fillStyle = dayColor(index)
-            ctx.beginPath()
-            ctx.arc(M + 12, y + 26, 10, 0, Math.PI * 2)
-            ctx.fill()
-            text(ctx, s.title, M + 40, y, { size: 40, maxLines: 1, maxWidth: W - M * 2 - 40 })
-            y += 64
-        })
-        y += 20
-    }
-    for (const e of entries) {
-        if (y > h - 230) break
-        const lines = Math.max(1, Math.floor((h - 170 - y) / 54))
-        y = text(ctx, `${moodEmoji(e.mood)} ${e.name}${e.text ? `：${e.text}` : ''}`, M, y, { size: 38, color: C.body, maxLines: Math.min(4, lines), lineHeight: 54 }) + 18
-    }
-    return y
-}
-
-function ratings(ctx: Ctx, h: number, d: CardData): number {
-    let y = heading(ctx, '愛店與雷點', 140) + 40
-    const tall = h > 1500
-    d.recap.favorites.slice(0, 5).forEach((s, i) => {
-        text(ctx, String(i + 1), M, y, { size: 60, weight: 900, color: C.accent })
-        text(ctx, s.title, M + 80, y + 4, { size: 48, weight: 900, maxLines: 1, maxWidth: W - M * 2 - 80 })
-        text(ctx, `👍 ${s.upBy.join('、')}`, M + 80, y + 70, { size: 32, color: C.muted, maxLines: 1, maxWidth: W - M * 2 - 80 })
-        y += tall ? 150 : 122
-    })
-    if (d.recap.letdowns.length && y < h - 400) {
-        y += 20
-        ctx.fillStyle = C.line
-        ctx.fillRect(M, y, W - M * 2, 3)
-        y += 40
-        y = text(ctx, '踩雷', M, y, { size: 36, weight: 700, color: C.bad }) + 16
-        for (const s of d.recap.letdowns.slice(0, 3)) {
-            if (y > h - 260) break
-            text(ctx, `👎 ${s.title}`, M, y, { size: 40, weight: 700, maxLines: 1 })
-            text(ctx, s.downBy.join('、'), M + 60, y + 58, { size: 30, color: C.muted, maxLines: 1 })
-            y += 118
-        }
-    }
-    return y
-}
-
-function spend(ctx: Ctx, h: number, d: CardData): number {
-    const s = d.recap.spend
-    let y = heading(ctx, '花了多少', 140) + 40
-    text(ctx, '整趟', M, y, { size: 34, color: C.muted })
-    y = text(ctx, d.money(s.total), M, y + 50, { size: 120, weight: 900, maxLines: 1 }) + 30
-    const cols: Array<[string, string]> = []
-    if (d.travelers.length > 1) cols.push(['每人', d.money(s.perPerson)])
-    cols.push(['每天', d.money(s.perDay)])
-    cols.forEach(([label, v], i) => {
-        const x = M + i * 440
-        text(ctx, label, x, y, { size: 32, color: C.muted })
-        text(ctx, v, x, y + 46, { size: 60, weight: 900, maxLines: 1, maxWidth: 420 })
-    })
-    y += 150
-    if (s.budgetTotal) {
-        const diff = s.budgetTotal - s.total
-        y = text(ctx, diff >= 0 ? `比預算少花 ${d.money(diff)}` : `超出預算 ${d.money(-diff)}`, M, y, { size: 40, weight: 700, color: diff >= 0 ? C.good : C.bad }) + 40
-    }
-    // 隱私預設：只放類別占比，不列每一筆明細
-    for (const c of s.byCategory) {
-        if (y > h - 260) break
-        text(ctx, c.name, M, y, { size: 40, weight: 700 })
-        text(ctx, `${c.pct}%`, W - M, y, { size: 40, weight: 700, color: C.muted, align: 'right' })
-        y += 64
-        roundRect(ctx, M, y, W - M * 2, 18, 9)
-        ctx.fillStyle = C.track
+        // 沒有照片：用每天的路線當主視覺
+        const box = { x: X, y: sqTop + 20, w: CW, h: Math.round(1012 * 0.5) }
+        roundRect(ctx, box.x, box.y, box.w, box.h, 40)
+        ctx.fillStyle = t.surface
         ctx.fill()
-        if (c.pct > 0) {
-            roundRect(ctx, M, y, Math.max(18, (W - M * 2) * c.pct / 100), 18, 9)
-            ctx.fillStyle = C.bar
+        drawRoutes(ctx, d, box, 70)
+        y = box.y + box.h + Math.max(40, (sqBottom - box.y - box.h - blockH) / 2)
+    }
+    y = text(ctx, title, W / 2, y, { ...titleOpt, color: t.text }) + 24
+    y = text(ctx, sub, W / 2, y, { size: 44, weight: 600, color: t.body, align: 'center', maxLines: 1 }) + 22
+    if (people) pill(ctx, people, W / 2, y, { bg: t.surface, color: t.body, align: 'center', size: 28 })
+    frame(p, '旅程回顧')
+}
+
+// ── 數字與路線（數據圖表型）：1 個大數字＋1 行小數字＋路線圖 ──
+
+function stats(p: Page) {
+    const { ctx, h, d, t } = p
+    fill(p)
+    const s = d.recap.stats
+    let y = text(ctx, '這趟一共走了', X, BODY_TOP, { size: 36, weight: 500, color: t.body }) + 6
+    const km = s.km.toLocaleString()
+    text(ctx, km, X, y, { size: 96, weight: 900, color: t.accent, tracking: -2 })
+    ctx.font = font(96, 900)
+    const kw = ctx.measureText(km).width - 2 * km.length
+    text(ctx, '公里', X + kw + 20, y + 44, { size: 44, weight: 600, color: t.text })
+    y += 124
+    y = text(ctx, `${s.days} 天・${s.stops} 個地方${s.diaries ? `・${s.diaries} 篇日記` : ''}`, X, y, { size: 34, color: t.muted, maxLines: 1 }) + 44
+    const box = { x: X, y, w: CW, h: h - BOT - 80 - y }
+    if (box.h > 200) {
+        roundRect(ctx, box.x, box.y, box.w, box.h, 40)
+        ctx.fillStyle = t.surface
+        ctx.fill()
+        drawRoutes(ctx, d, box, 70)
+    }
+    frame(p, '旅程數據')
+}
+
+// ── 每天一張：1 句標題＋1 張照片＋1 句日記（60 字內） ──
+
+function day(p: Page, index: number) {
+    const { ctx, h, d, t } = p
+    const dd = d.recap.days[index]
+    if (!dd) { fill(p); return }
+    const label = `DAY ${index + 1}・${dd.dateStr}`
+    const VISIT = new Set(['fun', 'food', 'shop'])
+    const stops = dd.stops.filter(s => VISIT.has(s.category))
+    const headline = clipChars(d.text?.days[index] || dd.highlight?.title || stops.slice(0, 2).map(s => s.title).join('、') || '自由活動', 30)
+    const entry = (d.showOthers ? dd.entries : dd.entries.filter(e => e.uid === d.myUid)).find(e => e.text)
+    const quote = entry ? clipChars(`${moodEmoji(entry.mood)} ${entry.name}：${entry.text}`.trim(), 30) : ''
+    const photo = dd.photos.map(ph => img(d, ph.url)).find((x): x is HTMLImageElement => !!x) || null
+    const hOpt = { size: 52, weight: 700, lh: 1.3, maxLines: 2, tracking: -1 }
+    const bOpt = { size: 34, weight: 400, lh: 1.55, maxLines: 2 }
+
+    if (photo && t.photo === 'bleed') {
+        fill(p)
+        drawPhoto(ctx, photo, 0, 0, W, h)
+        const textH = lineCount(ctx, headline, { ...hOpt, color: '' }) * 68 + (quote ? 24 + lineCount(ctx, quote, { ...bOpt, color: '' }) * 53 : 0)
+        const y0 = h - BOT - 80 - textH
+        shade(ctx, Math.max(0, y0 - 360), h, 0, 0.85)
+        const g = ctx.createLinearGradient(0, 0, 0, 320) // 頁首膠囊底下也壓暗一點，漸層收掉不留邊
+        g.addColorStop(0, `rgba(${SHADE},0.45)`)
+        g.addColorStop(1, `rgba(${SHADE},0)`)
+        ctx.fillStyle = g
+        ctx.fillRect(0, 0, W, 320)
+        const y = text(ctx, headline, X, y0, { ...hOpt, color: '#F7F5F0' })
+        if (quote) text(ctx, quote, X, y + 24, { ...bOpt, color: 'rgba(247,245,240,0.92)' })
+        frame(p, label, true)
+        return
+    }
+    fill(p)
+    if (!photo) {
+        // 沒照片：標題＋條列今天去的地方（最多 4 個）＋一句日記，放在中間
+        centered(p, (ctx, y) => {
+            y = text(ctx, headline, X, y, { ...hOpt, color: t.text })
+            if (stops.length) {
+                y += 40
+                stops.slice(0, 4).forEach(s => {
+                    ctx.fillStyle = dayColor(index)
+                    ctx.beginPath()
+                    ctx.arc(X + 12, y + 28, 11, 0, Math.PI * 2)
+                    ctx.fill()
+                    text(ctx, clipChars(s.title, 14), X + 44, y, { size: 38, weight: 500, color: t.body, maxLines: 1 })
+                    y += 80
+                })
+            }
+            if (quote) y = text(ctx, quote, X, y + 28, { ...bOpt, color: t.body })
+            return y
+        })
+        frame(p, label)
+        return
+    }
+    let y = BODY_TOP
+    let onPhoto = false
+    if (photo && t.photo === 'split') {
+        // 照片佔上半部滿版，頁首膠囊壓在照片上
+        const ph = Math.round(h * 0.52)
+        drawPhoto(ctx, photo, 0, 0, W, ph)
+        const g = ctx.createLinearGradient(0, 0, 0, 260)
+        g.addColorStop(0, `rgba(${SHADE},0.45)`)
+        g.addColorStop(1, `rgba(${SHADE},0)`)
+        ctx.fillStyle = g
+        ctx.fillRect(0, 0, W, 260)
+        y = ph + 64
+        onPhoto = true
+    } else if (photo) {
+        const ph = Math.round((h - BODY_TOP - BOT) * 0.56)
+        drawPhoto(ctx, photo, X, BODY_TOP, CW, ph, 36)
+        y = BODY_TOP + ph + 56
+    }
+    y = text(ctx, headline, X, y, { ...hOpt, color: t.text })
+    if (quote) text(ctx, quote, X, y + 28, { ...bOpt, color: t.body })
+    frame(p, label, onPhoto)
+}
+
+// ── 愛店與雷點（清單型）：前 3 名＋1 個雷 ──
+
+function ratings(p: Page) {
+    const { d, t } = p
+    fill(p)
+    const bad = d.recap.letdowns[0]
+    centered(p, (ctx, y) => {
+        y = text(ctx, '大家最愛', X, y, { size: 52, weight: 700, color: t.text }) + 44
+        d.recap.favorites.slice(0, 3).forEach((s, i) => {
+            text(ctx, String(i + 1), X, y - 6, { size: 72, weight: 900, color: t.accent })
+            text(ctx, clipChars(s.title, 12), X + 90, y, { size: 46, weight: 700, color: t.text, maxLines: 1, maxWidth: CW - 90 })
+            text(ctx, `👍 ${clipChars(s.upBy.join('、'), 12)}`, X + 90, y + 68, { size: 28, weight: 500, color: t.muted, maxLines: 1 })
+            y += 160
+        })
+        if (bad) {
+            y += 24
+            roundRect(ctx, X, y, CW, 108, 28)
+            ctx.fillStyle = t.surface
             ctx.fill()
+            text(ctx, `踩雷　${clipChars(bad.title, 14)}`, X + 36, y + 32, { size: 34, weight: 500, color: t.body, maxLines: 1 })
+            y += 108
         }
-        y += 56
-    }
-    return y
+        return y
+    })
+    frame(p, '愛店與雷點')
 }
 
-function story(ctx: Ctx, h: number, d: CardData): number {
-    const t = d.text
-    if (!t) return 0
-    let y = heading(ctx, t.title || '這趟的小結', 140) + 30
-    const tall = h > 1500
-    if (t.summary) y = text(ctx, t.summary, M, y, { size: 42, color: C.body, maxLines: tall ? 9 : 5, lineHeight: 66 }) + 50
-    if (t.awards.length && y < h - 360) {
-        y = text(ctx, t.awards.length > 1 ? '旅伴獎項' : '這趟的獎項', M, y, { size: 40, weight: 900, color: C.accent }) + 24
-        for (const a of t.awards) {
-            if (y > h - 260) break
-            text(ctx, '🏆', M, y, { size: 52 })
-            text(ctx, `${a.name}・${a.award}`, M + 84, y, { size: 44, weight: 900, maxLines: 1, maxWidth: W - M * 2 - 84 })
+// ── 花費（數據型）：總額＋每人每天＋前 3 類（不列明細） ──
+
+function spend(p: Page) {
+    const { d, t } = p
+    fill(p)
+    const s = d.recap.spend
+    centered(p, (ctx, y) => {
+        y = text(ctx, '這趟一共花了', X, y, { size: 36, weight: 500, color: t.body }) + 6
+        y = text(ctx, d.money(s.total), X, y, { size: 96, weight: 900, color: t.accent, maxLines: 1, tracking: -2 }) + 16
+        const parts = [d.travelers.length > 1 ? `每人 ${d.money(s.perPerson)}` : '', `每天 ${d.money(s.perDay)}`].filter(Boolean)
+        y = text(ctx, parts.join('　'), X, y, { size: 38, weight: 500, color: t.text, maxLines: 1 }) + 12
+        if (s.budgetTotal) {
+            const diff = s.budgetTotal - s.total
+            y = text(ctx, diff >= 0 ? `比預算少花 ${d.money(diff)}` : `超出預算 ${d.money(-diff)}`, X, y, { size: 30, weight: 500, color: t.muted, maxLines: 1 })
+        }
+        y += 72
+        s.byCategory.slice(0, 3).forEach((c, i) => {
+            text(ctx, c.name, X, y, { size: 36, weight: 500, color: t.text })
+            text(ctx, `${c.pct}%`, W - X, y, { size: 36, weight: 700, color: t.text, align: 'right' })
             y += 64
-            if (a.reason) y = text(ctx, a.reason, M + 84, y, { size: 34, color: C.body, maxLines: 2, maxWidth: W - M * 2 - 84, lineHeight: 50 })
-            y += 34
-        }
-    }
-    return y
+            roundRect(ctx, X, y, CW, 22, 11)
+            ctx.fillStyle = t.surface
+            ctx.fill()
+            if (c.pct > 0) {
+                roundRect(ctx, X, y, Math.max(22, CW * c.pct / 100), 22, 11)
+                ctx.fillStyle = i === 0 ? t.accent : t.muted
+                ctx.fill()
+            }
+            y += 72
+        })
+        return y
+    })
+    frame(p, '花費')
 }
 
-function quotes(ctx: Ctx, h: number, d: CardData): number {
-    const list = visibleQuotes(d.recap, d)
-    let y = heading(ctx, list.length > 1 ? '旅伴語錄' : '這趟說過的話', 140, '#fff') + 60
-    const short = (iso: string) => (iso ? `${Number(iso.slice(5, 7))}/${Number(iso.slice(8, 10))}` : '')
-    const size = list.length > 2 ? 48 : 60
-    for (const q of list) {
-        if (y > h - 320) break
-        y = text(ctx, `「${q.text}」`, M, y, { size, weight: 700, color: '#fff', maxLines: list.length > 2 ? 4 : 6, lineHeight: Math.round(size * 1.45) }) + 14
-        y = text(ctx, `— ${q.name}・${short(q.date)}`, M, y, { size: 34, color: C.gold }) + 60
-    }
-    return y - 60
+// ── 小結（大字報型）：60 字內 ──
+
+function summary(p: Page) {
+    const { ctx, h, d, t } = p
+    fill(p)
+    const body = clipSentences(d.text?.summary || '', 60)
+    const opt = { size: 46, weight: 600, lh: 1.5, maxLines: 5, color: t.text }
+    const bh = lineCount(ctx, body, opt) * 69
+    const y0 = Math.max(BODY_TOP + 140, (h - bh) / 2 - 40)
+    text(ctx, '「', X - 10, y0 - 150, { size: 140, weight: 900, color: t.accent })
+    const y = text(ctx, body, X, y0, opt)
+    if (d.text?.title) text(ctx, `— ${clipChars(d.text.title, 16)}`, X, y + 36, { size: 30, weight: 500, color: t.muted, maxLines: 1 })
+    frame(p, '這趟的小結')
 }
 
-/** 內容從上往下排的卡：內容不滿時整塊往下移到接近置中（IG 限動上下會被介面蓋住） */
-const FLOW: Record<string, { draw: (ctx: Ctx, h: number, d: CardData, day: number) => number; dark?: boolean }> = {
-    day: { draw: (ctx, h, d, i) => day(ctx, h, d, i) },
-    ratings: { draw: ratings },
-    spend: { draw: spend },
-    story: { draw: story },
-    quotes: { draw: quotes, dark: true },
-}
-const TOP = 140 // 標題的 y
-const BOTTOM = 170 // 頁尾留白
+// ── 旅伴獎項（清單型）：最多 3 個，只放獎項名稱 ──
 
-/** 畫一張圖卡；scale 給預覽縮圖用 */
-export function renderCard(spec: CardSpec, size: CardSize, d: CardData, scale = 1): HTMLCanvasElement {
+function awards(p: Page) {
+    const { d, t } = p
+    fill(p)
+    const list = d.text?.awards || []
+    centered(p, (ctx, y) => {
+        y = text(ctx, list.length > 1 ? '這趟的 MVP' : '這趟的獎項', X, y, { size: 52, weight: 700, color: t.text }) + 60
+        list.slice(0, 3).forEach(a => {
+            text(ctx, clipChars(a.name, 8), X, y, { size: 28, weight: 500, color: t.muted })
+            const award = clipChars(a.award, 12)
+            ctx.font = font(56, 900)
+            const w = Math.min(CW, ctx.measureText(award).width)
+            // 螢光筆標記（強調色只用在這裡）
+            ctx.fillStyle = t.accent
+            ctx.globalAlpha = 0.22
+            ctx.fillRect(X - 6, y + 46 + 38, w + 12, 28)
+            ctx.globalAlpha = 1
+            text(ctx, award, X, y + 46, { size: 56, weight: 900, color: t.text, maxLines: 1, tracking: -1 })
+            y += 180
+        })
+        return y - 30
+    })
+    frame(p, '旅伴獎項')
+}
+
+// ── 語錄（大字報型）：一人一張，60 字內 ──
+
+function quote(p: Page, uid: string) {
+    const { ctx, h, d, t } = p
+    fill(p)
+    const q = visibleQuotes(d.recap, d).find(x => x.uid === uid)
+    if (!q) { frame(p, '語錄'); return }
+    const body = clipChars(q.text, 60)
+    const opt = { size: 50, weight: 700, lh: 1.45, maxLines: 5, color: t.text, tracking: -1 }
+    const bh = lineCount(ctx, body, opt) * 73
+    const y0 = Math.max(BODY_TOP + 140, (h - bh) / 2 - 40)
+    text(ctx, '「', X - 10, y0 - 150, { size: 140, weight: 900, color: t.accent })
+    const y = text(ctx, body, X, y0, opt)
+    text(ctx, `— ${q.name}・${shortDate(q.date)}`, X, y + 36, { size: 32, weight: 500, color: t.muted, maxLines: 1 })
+    frame(p, '語錄')
+}
+
+/**
+ * 畫一張圖卡。page／total 是這張在要分享的那一疊裡的位置（頁碼、最後一頁不放滑動提示）；
+ * scale 給預覽縮圖用。
+ */
+export function renderCard(spec: CardSpec, size: CardSize, d: CardData, o: { theme: CardTheme; page: number; total: number; scale?: number }): HTMLCanvasElement {
     const { h } = CARD_SIZES[size]
+    const scale = o.scale ?? 1
     const canvas = document.createElement('canvas')
     canvas.width = Math.round(W * scale)
     canvas.height = Math.round(h * scale)
     const ctx = canvas.getContext('2d')!
     ctx.scale(scale, scale)
-    if (spec.kind === 'cover') { cover(ctx, h, d); return canvas }
-    if (spec.kind === 'stats') { stats(ctx, h, d); return canvas }
-    const flow = FLOW[spec.kind]
-    // 先畫在透明的畫布上量出內容多高，再決定往下移多少
-    const layer = document.createElement('canvas')
-    layer.width = canvas.width
-    layer.height = canvas.height
-    const lctx = layer.getContext('2d')!
-    lctx.scale(scale, scale)
-    const bottom = flow.draw(lctx, h, d, spec.day ?? 0)
-    const shift = Math.max(0, Math.round((h - BOTTOM - bottom - (TOP - 100)) / 2))
-    background(ctx, h, flow.dark ? C.dark : C.bg)
-    ctx.save()
-    ctx.setTransform(1, 0, 0, 1, 0, 0)
-    ctx.drawImage(layer, 0, Math.round(shift * scale))
-    ctx.restore()
-    footer(ctx, h, d, flow.dark)
+    const p: Page = { ctx, h, d, t: o.theme, page: o.page, total: o.total }
+    switch (spec.kind) {
+        case 'cover': cover(p); break
+        case 'stats': stats(p); break
+        case 'day': day(p, spec.day ?? 0); break
+        case 'ratings': ratings(p); break
+        case 'spend': spend(p); break
+        case 'summary': summary(p); break
+        case 'awards': awards(p); break
+        case 'quote': quote(p, spec.uid || ''); break
+    }
     return canvas
 }
 
