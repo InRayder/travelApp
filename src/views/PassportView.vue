@@ -1,11 +1,11 @@
 <template>
   <!-- 旅行護照：每趟結束後自動整理一份，跨行程看足跡、徽章 -->
   <div class="passport h-full overflow-y-auto" data-test="passport-view">
-    <div class="max-w-[760px] mx-auto px-4 pt-5 md:pt-[max(28px,env(safe-area-inset-top))] pb-[calc(120px+env(safe-area-inset-bottom))] flex flex-col gap-4">
+    <div class="max-w-[760px] mx-auto px-4 pt-[max(28px,env(safe-area-inset-top))] pb-[calc(120px+env(safe-area-inset-bottom))] flex flex-col gap-4">
 
       <header class="flex items-end gap-3">
         <div class="flex-1 min-w-0">
-          <div class="text-xs pp-muted">只有你看得到</div>
+          <div class="text-xs pp-muted">我的・跨所有旅行（只有你看得到）</div>
           <h1 class="mt-0.5 text-2xl font-black">旅行護照</h1>
         </div>
         <button type="button" class="shrink-0 h-9 px-3.5 rounded-full pp-dark text-sm font-bold disabled:opacity-50" :disabled="busy" data-test="passport-backfill" @click="backfill">

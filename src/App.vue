@@ -4,7 +4,8 @@
     :class="[layoutMode === 'tablet-landscape' ? 'flex-row' : 'flex-col', `layout-${layoutMode}`]"
   >
     <!-- 手機維持原本的頂部標題與底部導覽；iPad／桌面改用 TabletNav -->
-    <div v-if="isPhone" class="no-print"><AppHeader /></div>
+    <!-- 跨所有旅行的頁面（旅行護照、使用說明）不顯示目前行程的名稱，免得以為只看這一趟 -->
+    <div v-if="isPhone && !isCrossTrip" class="no-print"><AppHeader /></div>
     <div v-else class="no-print shrink-0 flex"><TabletNav :mode="layoutMode" /></div>
     <div class="view-port flex-1 min-w-0 overflow-hidden relative" @scroll.capture="onViewScroll"> <!-- 內距由視圖處理 (Padding handled by views) -->
       <RouterView />
@@ -62,7 +63,7 @@
 </template>
 
 <script setup lang="ts">
-import { onMounted, onBeforeUnmount, watch } from 'vue'
+import { computed, onMounted, onBeforeUnmount, watch } from 'vue'
 import { installPayProfileSync } from './services/payProfile'
 import { RouterView, useRoute, useRouter } from 'vue-router'
 import { tripPhase } from './utils/today'
@@ -104,6 +105,8 @@ const authStore = useAuthStore()
 const { mode: layoutMode, isPhone } = useLayoutMode()
 const route = useRoute()
 const router = useRouter()
+/** 跨所有旅行的頁面 */
+const isCrossTrip = computed(() => ['/passport', '/help'].includes(route.path))
 const aiAvailable = useAiAvailable()
 
 /**

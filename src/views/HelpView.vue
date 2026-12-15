@@ -1,6 +1,6 @@
 <template>
   <div ref="scroller" class="h-full overflow-y-auto bg-[#FDFCF6] text-[#33312D]" data-test="help-view">
-    <div class="max-w-[1080px] mx-auto px-5 md:px-8 pt-6 md:pt-[max(28px,env(safe-area-inset-top))] pb-36 md:flex md:gap-8">
+    <div class="max-w-[1080px] mx-auto px-5 md:px-8 pt-[max(28px,env(safe-area-inset-top))] pb-36 md:flex md:gap-8">
       <!-- iPad／電腦：左側目錄 -->
       <aside class="hidden md:block w-56 shrink-0">
         <nav class="sticky top-6 flex flex-col gap-1" aria-label="說明目錄">
