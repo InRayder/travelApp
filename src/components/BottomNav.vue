@@ -101,6 +101,21 @@
           </button>
         </RouterLink>
 
+        <!-- 旅行護照 -->
+        <RouterLink to="/passport" custom v-slot="{ navigate, isActive }">
+          <button
+            @click="navigateAndClose(navigate)"
+            class="flex flex-col items-center gap-2 p-3 rounded-2xl transition-all"
+            :class="isActive ? 'bg-amber-50 text-jp-mustard' : 'text-gray-600 hover:bg-gray-50'"
+            data-test="more-passport"
+          >
+            <div class="w-12 h-12 rounded-xl flex items-center justify-center" :class="isActive ? 'bg-amber-100' : 'bg-gray-100'">
+              <font-awesome-icon icon="fa-solid fa-passport" class="text-xl" />
+            </div>
+            <span class="text-xs font-medium">旅行護照</span>
+          </button>
+        </RouterLink>
+
         <!-- AI 拍拍 -->
         <button
           v-if="aiAvailable"
@@ -192,7 +207,7 @@ const items = [
 
 // 判斷是否有「更多」選單內的頁面處於活動狀態
 const isMoreActive = computed(() => {
-  return ['/checklist', '/conversation', '/booklet', '/recap', '/help', '/share'].includes(route.path)
+  return ['/checklist', '/conversation', '/booklet', '/recap', '/passport', '/help', '/share'].includes(route.path)
 })
 
 const toggleMoreMenu = () => {

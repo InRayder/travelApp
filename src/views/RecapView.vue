@@ -263,9 +263,9 @@ import { computed, onBeforeUnmount, reactive, ref, watch } from 'vue'
 import { RouterLink } from 'vue-router'
 import { useTripStore } from '../stores/trip'
 import { useTripListStore } from '../stores/tripList'
-import { diary, diaryName, MOODS } from '../services/diary'
-import { tallyOf } from '../services/ideaPool'
-import { buildRecap, type RecapDay } from '../utils/recap'
+import { diary, MOODS } from '../services/diary'
+import { type RecapDay } from '../utils/recap'
+import { useActiveRecap } from '../composables/useActiveRecap'
 import { tripPhase } from '../utils/today'
 import RecapMap from '../components/recap/RecapMap.vue'
 import { dayColor } from '../components/recap/recapColors'
@@ -284,21 +284,7 @@ const list = useTripListStore()
 const people = computed(() => Math.max(1, store.travelers.length))
 const travelerNames = computed(() => store.travelers.map(id => store.travelerNames[id] || id))
 
-const recap = computed(() => buildRecap({
-  title: store.title,
-  startDate: store.startDate,
-  days: store.days,
-  expenses: store.expenses,
-  currencies: store.currencies,
-  base: store.settings.currency || 'JPY',
-  categories: store.categories,
-  budget: store.settings.budget,
-  people: people.value,
-  diaries: Object.values(diary.entries),
-  guides: store.attractionGuides,
-  scoreOf: (id) => tallyOf(id),
-  nameOf: (uid, fallback) => diaryName(uid, fallback),
-}))
+const recap = useActiveRecap()
 
 const isExample = computed(() => list.isPristineExample(list.activeTripId))
 const isPreview = computed(() => tripPhase(store.startDate, store.days.length, new Date()).phase !== 'after')

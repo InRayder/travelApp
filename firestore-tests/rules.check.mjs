@@ -183,6 +183,23 @@ await t('recap: non-editor cannot overwrite', assertFails(setDoc(doc(bob, 'trips
 await t('recap: owner edits', assertSucceeds(setDoc(doc(owner, 'trips/t11/recap/main'), rc('u1', { title: '改', edited: true }))))
 await t('recap: member cannot delete', assertFails(deleteDoc(doc(bob, 'trips/t11/recap/main'))))
 await t('recap: owner deletes (trip delete)', assertSucceeds(deleteDoc(doc(owner, 'trips/t11/recap/main'))))
+
+// 旅行護照：只有本人能讀寫自己的 users/{uid}/passport，欄位白名單、清單有上限
+const pp = (extra = {}) => ({ v: 1, title: '九州', country: 'jp', countryName: '日本', cities: ['福岡'], start: '2027-01-04', end: '2027-01-08', days: 5, spots: 20, km: 296,
+  path: [{ lat: 33.5, lng: 130.4 }], liked: [{ name: '一蘭', cat: 'food' }], disliked: [], wishlist: [{ name: '柳川', desc: '', tags: [], must: true }],
+  spendTwd: 18000, perDayTwd: 3600, spotsPerDay: 4, moments: [{ date: '2027-01-04', text: '拉麵' }], drive: false, diaryDays: 5, expenses: 22, updatedAt: now, ...extra })
+await t('passport: owner writes own', assertSucceeds(setDoc(doc(owner, 'users/u1/passport/t1'), pp())))
+await t('passport: owner reads own', assertSucceeds(getDoc(doc(owner, 'users/u1/passport/t1'))))
+await t('passport: owner lists own', assertSucceeds(getDocs(collection(owner, 'users/u1/passport'))))
+await t('passport: others cannot read', assertFails(getDoc(doc(bob, 'users/u1/passport/t1'))))
+await t('passport: others cannot list', assertFails(getDocs(collection(bob, 'users/u1/passport'))))
+await t('passport: others cannot write', assertFails(setDoc(doc(bob, 'users/u1/passport/t2'), pp())))
+await t('passport: bad keys rejected', assertFails(setDoc(doc(owner, 'users/u1/passport/t3'), pp({ evil: 1 }))))
+await t('passport: long path rejected', assertFails(setDoc(doc(owner, 'users/u1/passport/t3'), pp({ path: Array.from({ length: 301 }, () => ({ lat: 1, lng: 1 })) }))))
+await t('passport: long title rejected', assertFails(setDoc(doc(owner, 'users/u1/passport/t3'), pp({ title: 'x'.repeat(61) }))))
+await t('passport: wrong type rejected', assertFails(setDoc(doc(owner, 'users/u1/passport/t3'), pp({ drive: 'yes' }))))
+await t('passport: others cannot delete', assertFails(deleteDoc(doc(bob, 'users/u1/passport/t1'))))
+await t('passport: owner deletes (account delete)', assertSucceeds(deleteDoc(doc(owner, 'users/u1/passport/t1'))))
 console.log(`\n${pass} passed, ${fail} failed`)
 await env.cleanup()
 process.exit(fail ? 1 : 0)

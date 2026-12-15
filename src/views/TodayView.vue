@@ -56,6 +56,25 @@
         </div>
       </section>
 
+      <!-- 去年今日：今天剛好是以前某趟旅行的日期 -->
+      <RouterLink v-if="memory" to="/passport" class="rounded-[18px] overflow-hidden bg-white border border-[#EDE6D3] flex items-stretch" data-test="today-on-this-day">
+        <img v-if="memory.moment.photo" :src="memory.moment.photo" alt="" class="w-24 shrink-0 object-cover bg-[#F1EDE2]" />
+        <div class="flex-1 min-w-0 px-4 py-3">
+          <div class="text-xs text-[#8A6A1E] font-bold"><font-awesome-icon icon="fa-solid fa-clock-rotate-left" class="mr-1" />{{ memory.yearsAgo === 1 ? '去年' : `${memory.yearsAgo} 年前` }}的今天・{{ memory.title }}</div>
+          <div class="mt-1 text-[15px] font-bold leading-snug line-clamp-2">{{ memory.moment.text }}</div>
+        </div>
+      </RouterLink>
+
+      <!-- 回國一週後：提醒看看旅行護照 -->
+      <RouterLink v-if="showPassportCard" to="/passport" class="rounded-[18px] bg-white border border-[#EDE6D3] px-4 py-3 flex items-center gap-3" data-test="today-passport">
+        <span class="w-10 h-10 shrink-0 rounded-full bg-[#2E2C29] text-[#F3D06B] flex items-center justify-center"><font-awesome-icon icon="fa-solid fa-passport" /></span>
+        <span class="flex-1 min-w-0">
+          <span class="block font-bold">旅行護照蓋好章了</span>
+          <span class="block text-[13px] text-[#6E695F] truncate">{{ passportLine }}</span>
+        </span>
+        <font-awesome-icon icon="fa-solid fa-chevron-right" class="text-xs text-[#6E695F]" />
+      </RouterLink>
+
       <!-- 出發倒數：這個時間點該做的事（勾了會寫進清單的「行前準備」） -->
       <section v-if="!activeDay && countdownTasks.length" class="rounded-[18px] bg-white border border-[#EDE6D3] px-4 py-3" data-test="today-countdown-tasks">
         <div class="flex items-center text-xs text-[#6E695F] mb-1">
@@ -335,6 +354,9 @@ import { expensesInCurrency } from '../utils/settlementUtil'
 import { openAiSnap } from '../composables/useAiSnap'
 import { tasksFor } from '../data/countdownTasks'
 import { useAiAvailable } from '../composables/useAiAvailable'
+import { passportEntries } from '../services/passport'
+import { onThisDay, passportTotals } from '../utils/passport'
+import { localIsoDate } from '../utils/today'
 
 const store = useTripStore()
 const aiAvailable = useAiAvailable()
@@ -346,6 +368,15 @@ onMounted(() => { timer = setInterval(() => { now.value = new Date() }, 30_000) 
 onUnmounted(() => clearInterval(timer))
 
 const phase = computed(() => tripPhase(store.startDate, store.days.length, now.value))
+
+// 旅行護照：去年今日、回國超過 7 天的護照卡
+const memory = computed(() => onThisDay(passportEntries.value, localIsoDate(now.value)))
+const passportList = computed(() => Object.values(passportEntries.value))
+const showPassportCard = computed(() => phase.value.phase === 'after' && phase.value.daysSince > 7 && passportList.value.length > 0)
+const passportLine = computed(() => {
+  const t = passportTotals(passportList.value)
+  return `${t.countries} 個國家・${t.cities} 座城市・${t.days} 天旅行`
+})
 const previewIndex = ref<number | null>(null)
 const dayIndex = computed(() => phase.value.phase === 'during' ? phase.value.dayIndex : (previewIndex.value ?? -1))
 const activeDay = computed(() => store.days[dayIndex.value] || null)

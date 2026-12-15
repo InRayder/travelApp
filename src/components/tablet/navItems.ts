@@ -10,6 +10,7 @@ export const SECONDARY_NAV = [
   { to: '/conversation', label: '會話', icon: 'fa-solid fa-comments' },
   { to: '/booklet', label: '旅遊小冊', icon: 'fa-solid fa-book' },
   { to: '/recap', label: '旅程回顧', icon: 'fa-solid fa-images' },
+  { to: '/passport', label: '旅行護照', icon: 'fa-solid fa-passport' },
   { to: '/share', label: '貼上分享', icon: 'fa-solid fa-share-from-square' },
   { to: '/help', label: '使用說明', icon: 'fa-solid fa-circle-question' }
 ]
