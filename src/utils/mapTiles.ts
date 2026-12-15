@@ -32,7 +32,7 @@ export interface MapStyle {
   vectorStyleUrl?: string
 }
 
-const OPENFREEMAP_STYLE = 'https://tiles.openfreemap.org/styles'
+export const OPENFREEMAP_STYLE = 'https://tiles.openfreemap.org/styles'
 const OPENFREEMAP_ATTRIBUTION =
   '<a href="https://openfreemap.org" target="_blank">OpenFreeMap</a> &copy; <a href="https://www.openmaptiles.org/" target="_blank">OpenMapTiles</a> Data from <a href="https://www.openstreetmap.org/copyright" target="_blank">OpenStreetMap</a>'
 const OSM_URL = 'https://tile.openstreetmap.org/{z}/{x}/{y}.png'
@@ -93,7 +93,7 @@ export function localizeLabels<T extends { layers?: any[] }>(style: T): T {
 const osmLayer = () => L.tileLayer(OSM_URL, { attribution: OSM_ATTRIBUTION, maxZoom: 19 })
 
 const styleCache = new Map<string, Promise<any>>()
-const loadStyle = (url: string) => {
+export const loadStyle = (url: string) => {
   if (!styleCache.has(url)) {
     styleCache.set(url, fetch(url).then((r) => {
       if (!r.ok) throw new Error(`地圖樣式載入失敗：${r.status}`)
@@ -107,7 +107,7 @@ const loadStyle = (url: string) => {
   return styleCache.get(url)!.then((s) => JSON.parse(JSON.stringify(s)))
 }
 
-const loadMaplibre = () => Promise.all([
+export const loadMaplibre = () => Promise.all([
   import('maplibre-gl'),
   import('@maplibre/maplibre-gl-leaflet'),
   import('maplibre-gl/dist/maplibre-gl.css')

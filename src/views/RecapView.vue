@@ -10,6 +10,9 @@
         </div>
         <span v-if="isExample" class="shrink-0 px-2.5 h-7 rounded-full text-xs font-bold flex items-center rc-chip">範例</span>
         <span v-if="isPreview" class="shrink-0 px-2.5 h-7 rounded-full text-xs font-bold flex items-center rc-chip" data-test="recap-preview">預覽</span>
+        <button v-if="!recap.empty" type="button" class="shrink-0 h-9 px-3.5 rounded-full rc-dark text-sm font-bold" data-test="recap-share-open" @click="shareOpen = true">
+          <font-awesome-icon icon="fa-solid fa-share-nodes" class="mr-1" />分享
+        </button>
       </header>
 
       <p v-if="isPreview && !recap.empty" class="text-[13px] rc-muted -mt-2" data-test="recap-preview-note">
@@ -248,6 +251,8 @@
       </template>
     </div>
 
+    <RecapShareModal :isOpen="shareOpen" :recap="recap" :text="aiText" :tripTitle="recap.title || '我的旅程'" :travelers="travelerNames"
+      :dateRange="dateRange" :money="money" :myUid="diary.myId" @close="shareOpen = false" />
     <ConfirmModal :isOpen="dialog.isOpen.value" :title="dialog.title.value" :message="dialog.message.value" :showCancel="dialog.showCancel.value"
       @close="dialog.close" @confirm="dialog.confirm" />
   </div>
@@ -265,6 +270,7 @@ import { tripPhase } from '../utils/today'
 import RecapMap from '../components/recap/RecapMap.vue'
 import { dayColor } from '../components/recap/recapColors'
 import ConfirmModal from '../components/ConfirmModal.vue'
+import RecapShareModal from '../components/recap/RecapShareModal.vue'
 import { useConfirmModal } from '../composables/useConfirmModal'
 import { useAiAvailable } from '../composables/useAiAvailable'
 import { useAuthStore } from '../stores/auth'
@@ -327,6 +333,8 @@ const moodLabel = (id: string) => MOODS.find(m => m.id === id)?.label || '日記
 const base = computed(() => store.settings.currency || 'JPY')
 const money = (n: number) => `${store.currencies[base.value]?.symbol || ''}${Math.round(n).toLocaleString()}`
 const budgetDiff = computed(() => recap.value.spend.budgetTotal ? recap.value.spend.budgetTotal - recap.value.spend.total : null)
+
+const shareOpen = ref(false)
 
 // ── AI 回顧文字 ──
 const auth = useAuthStore()
