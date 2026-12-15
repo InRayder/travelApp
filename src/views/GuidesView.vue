@@ -12,6 +12,7 @@
       @set-status="setStatus"
       @save-notes="saveNotes"
       @plan-pool="poolPlanOpen = true"
+      @open-past="pastOpen = true"
     />
     <template v-else>
     <div class="px-6 pt-8 pb-4">
@@ -130,6 +131,13 @@
           <font-awesome-icon icon="fa-solid fa-wand-magic-sparkles" class="text-3xl mb-3" />
           <span class="text-sm font-bold">AI 智能匯入</span>
         </div>
+
+        <!-- 經驗回流：過去沒去成的想去 -->
+        <div v-if="hasPassport" class="min-h-[160px] rounded-2xl border-2 border-dashed border-gray-300 flex flex-col items-center justify-center text-gray-400 hover:border-jp-mustard hover:text-jp-mustard hover:bg-yellow-50 transition-colors cursor-pointer" data-test="open-past-wishes" @click="pastOpen = true">
+          <font-awesome-icon icon="fa-solid fa-clock-rotate-left" class="text-3xl mb-3" />
+          <span class="text-sm font-bold">從過去的行程帶入</span>
+          <span class="text-[11px] mt-1">以前想去但沒去成的地方</span>
+        </div>
       </div>
     </div>
     </template>
@@ -151,6 +159,8 @@
     />
 
     <PoolPlanModal v-if="aiAvailable" :isOpen="poolPlanOpen" @close="poolPlanOpen = false" />
+
+    <PastWishesModal :isOpen="pastOpen" @close="pastOpen = false" @added="onPastAdded" />
 
     <AddToItineraryModal
       :isOpen="addToItineraryModalOpen"
@@ -178,6 +188,8 @@ import GuideVotes from '../components/pool/GuideVotes.vue'
 import PoolPlanModal from '../components/pool/PoolPlanModal.vue'
 import { poolIdOf, poolVisible, rankPool } from '../services/ideaPool'
 import { useAiAvailable } from '../composables/useAiAvailable'
+import PastWishesModal from '../components/passport/PastWishesModal.vue'
+import { hasPassport } from '../services/experience'
 
 const { isPhone } = useLayoutMode()
 useGuideImageAutofill()
@@ -187,6 +199,11 @@ const store = useTripStore()
 const { attractionGuides } = storeToRefs(store)
 const aiAvailable = useAiAvailable()
 const poolPlanOpen = ref(false)
+const pastOpen = ref(false)
+const onPastAdded = (keys: string[]) => {
+  if (keys[0]) splitRef.value?.select(keys[0])
+  guideUpdateCount.value++
+}
 const rankedGuides = computed(() => rankPool(Object.entries(attractionGuides.value || {}).map(([key, guide]) => ({ key, guide }))))
 const wantCount = computed(() => rankedGuides.value.filter(g => g.guide.status === 'want_to_go').length)
 

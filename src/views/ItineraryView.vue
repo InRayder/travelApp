@@ -389,6 +389,8 @@ import EditEventModal from '../components/EditEventModal.vue'
 import InsertSelectionModal from '../components/InsertSelectionModal.vue'
 import TripCheckModal from '../components/TripCheckModal.vue'
 import { localChecks } from '../services/tripCheck'
+import { dislikedFor } from '../services/experience'
+import { dislikedChecks } from '../utils/experience'
 import GuideModal from '../components/GuideModal.vue'
 import ExpenseModal from '../components/ExpenseModal.vue'
 import TransportModal from '../components/TransportModal.vue'
@@ -696,7 +698,7 @@ const initSortable = () => {
 
 // 行程體檢
 const checkOpen = ref(false)
-const checkWarnCount = computed(() => localChecks(store.days).filter(i => i.level === 'warn').length)
+const checkWarnCount = computed(() => [...localChecks(store.days), ...dislikedChecks(store.days, dislikedFor({ id: store.id || '', title: store.title, startDate: store.startDate }))].filter(i => i.level === 'warn').length)
 const goToIssue = (dayIndex: number, eventId?: string) => {
   selectDay(dayIndex)
   const i = eventId ? (store.days[dayIndex]?.events || []).findIndex(e => e.id === eventId) : -1

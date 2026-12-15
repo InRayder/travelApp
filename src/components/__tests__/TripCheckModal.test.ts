@@ -11,12 +11,16 @@ vi.mock('../../services/aiProxy', async (importOriginal) => {
 import TripCheckModal from '../TripCheckModal.vue'
 import { aiAccess } from '../../services/aiProxy'
 import { useTripStore } from '../../stores/trip'
+import { passport } from '../../services/passport'
+import { setUseHistory } from '../../services/experience'
 
 beforeEach(() => {
     localStorage.clear()
     setActivePinia(createPinia())
     proxyGenerate.mockReset()
     Object.assign(aiAccess, { available: true, hasAccess: true })
+    passport.local = {}
+    setUseHistory(true)
 })
 
 const setup = () => {
@@ -50,5 +54,23 @@ describe('行程體檢畫面', () => {
         expect(store.days[0].events.map(e => e.id)).toEqual(['b'])
         expect(store.backups.map(e => e.id)).toContain('a')
         expect(w.find('[data-test="issue-closed"]').exists()).toBe(false)
+    })
+
+    it('經驗回流：踩雷過的地方提醒，可以移到備案；設定關掉就不提醒', async () => {
+        passport.local = {
+            old: { v: 1, title: '九州冬季', country: 'jp', countryName: '日本', cities: [], start: '2025-12-13', end: '2025-12-17', days: 5, spots: 0, km: 0, path: [],
+                liked: [], disliked: [{ name: '太宰府', cat: 'fun' }], wishlist: [], spotsPerDay: 0, moments: [], drive: false, diaryDays: 0, expenses: 0, updatedAt: '' },
+        }
+        const { store, w } = setup()
+        const issue = w.find('[data-test="issue-disliked"]')
+        expect(issue.text()).toContain('你上次在這裡踩雷')
+        expect(issue.text()).toContain('九州冬季')
+        await issue.find('[data-test^="fix-"]').trigger('click')
+        expect(store.backups.map(e => e.id)).toContain('a')
+
+        setUseHistory(false)
+        store.days[0].events.push({ id: 'c', title: '太宰府', location: '', category: 'fun', time: '15:00', cost: 0 } as any)
+        await flushPromises()
+        expect(w.find('[data-test="issue-disliked"]').exists()).toBe(false)
     })
 })

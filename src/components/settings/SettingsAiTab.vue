@@ -128,6 +128,29 @@
           />
         </button>
       </div>
+
+      <!-- 經驗回流總開關 -->
+      <div class="flex items-center justify-between mt-4 bg-gray-50 rounded-lg border border-gray-200 p-3">
+        <div class="pr-3">
+          <p class="text-xs font-bold text-gray-600">參考我過去的旅行</p>
+          <p class="text-[10px] text-gray-400 mt-0.5">開著時，AI 排行程、AI 助理會參考旅行護照裡你按讚、踩雷的地方和步調，體檢也會提醒踩雷過的店。只用你自己的評價。關掉就完全不參考（存在這台裝置）。</p>
+        </div>
+        <button
+          type="button"
+          role="switch"
+          :aria-checked="experience.useHistory"
+          aria-label="參考我過去的旅行"
+          data-test="use-history-toggle"
+          @click="setUseHistory(!experience.useHistory)"
+          class="relative inline-flex h-6 w-11 flex-shrink-0 items-center rounded-full transition-colors"
+          :class="experience.useHistory ? 'bg-jp-mustard' : 'bg-gray-300'"
+        >
+          <span
+            class="inline-block h-4 w-4 transform rounded-full bg-white transition-transform"
+            :class="experience.useHistory ? 'translate-x-6' : 'translate-x-1'"
+          />
+        </button>
+      </div>
     </div>
   </div>
 </template>
@@ -140,6 +163,7 @@ import { listAvailableModels } from '../../services/geminiClient'
 import { aiAccess, redeemAiInvite, refreshAiAccess } from '../../services/aiProxy'
 import { useAuthStore } from '../../stores/auth'
 import SettingsAiAdmin from './SettingsAiAdmin.vue'
+import { experience, setUseHistory } from '../../services/experience'
 import { clearPendingAiInvite, pendingAiInvite } from '../../services/aiInviteLink'
 
 const store = useTripStore()

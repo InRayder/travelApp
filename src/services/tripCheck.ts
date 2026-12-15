@@ -10,7 +10,7 @@ import { Type, generateJson, type AiCallConfig, type Schema } from './geminiClie
 import type { Day, Event, Transport } from '../stores/types'
 import { addMinutes, diffMinutes, parseTime } from '../utils/time'
 
-export type IssueKind = 'overlap' | 'tight' | 'walk' | 'early' | 'late' | 'packed' | 'meal' | 'closed' | 'hours' | 'reserve' | 'other'
+export type IssueKind = 'overlap' | 'tight' | 'walk' | 'early' | 'late' | 'packed' | 'meal' | 'closed' | 'hours' | 'reserve' | 'other' | 'disliked'
 
 export type CheckFix =
     | { kind: 'shift'; label: string; time: string }
@@ -42,6 +42,7 @@ export const ISSUE_META: Record<IssueKind, { icon: string; label: string }> = {
     hours: { icon: 'fa-solid fa-store-slash', label: '營業時間' },
     reserve: { icon: 'fa-solid fa-ticket', label: '要預約' },
     other: { icon: 'fa-solid fa-circle-info', label: '提醒' },
+    disliked: { icon: 'fa-solid fa-thumbs-down', label: '踩雷過' },
 }
 
 const MOVING = new Set(['flight', 'transport', 'stay'])

@@ -8,6 +8,9 @@
           <button type="button" class="h-10 px-3.5 rounded-xl border border-[#DCD4BF] bg-white text-sm flex items-center gap-1.5 hover:border-[#E6B422]" @click="emit('open-import')">
             <font-awesome-icon icon="fa-solid fa-wand-magic-sparkles" class="text-[#8A6A06]" />AI 智能匯入
           </button>
+          <button v-if="hasPassport" type="button" class="w-10 h-10 rounded-xl border border-[#DCD4BF] bg-white text-[#6E695F] hover:border-[#E6B422]" aria-label="從過去的行程帶入" title="從過去的行程帶入" data-test="open-past-wishes" @click="emit('open-past')">
+            <font-awesome-icon icon="fa-solid fa-clock-rotate-left" />
+          </button>
           <button type="button" class="w-10 h-10 rounded-xl bg-[#2E2C29] text-white" aria-label="新增攻略" title="新增攻略" @click="emit('add-new')">
             <font-awesome-icon icon="fa-solid fa-plus" />
           </button>
@@ -156,6 +159,7 @@ import type { Guide } from '../../stores/types'
 import GuideVotes from '../pool/GuideVotes.vue'
 import GuideComments from '../pool/GuideComments.vue'
 import { poolIdOf, poolVisible, rankPool, tallyOf } from '../../services/ideaPool'
+import { hasPassport } from '../../services/experience'
 
 const props = defineProps<{ guides: Record<string, Guide> }>()
 const emit = defineEmits<{
@@ -166,6 +170,7 @@ const emit = defineEmits<{
   (e: 'set-status', key: string, status: Guide['status']): void
   (e: 'save-notes', key: string, notes: string): void
   (e: 'plan-pool'): void
+  (e: 'open-past'): void
 }>()
 
 type Status = Guide['status']

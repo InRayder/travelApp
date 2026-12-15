@@ -152,6 +152,18 @@ describe('AI 開新行程精靈', () => {
         expect(proxyGenerate.mock.calls[1][0].contents).toContain('要不要自駕？：不要')
     })
 
+    it('經驗回流：沒去成的優先排、附上過去旅行的偏好摘要；沒有就不寫', async () => {
+        proxyGenerate.mockResolvedValue({ text: JSON.stringify({ title: 'T', summary: 'S', days: [], guides: [] }) })
+        await planOutline({ ...answers, carryOver: ['門司港', '柳川遊船'], history: '過去 2 趟（日本 2）\n踩雷過，不要再排：○○食堂' }, { config: { enableGoogleSearch: false } })
+        const prompt = proxyGenerate.mock.calls[0][0].contents as string
+        expect(prompt).toContain('上次沒去成、這次想去（請優先排進去）：門司港、柳川遊船')
+        expect(prompt).toContain('踩雷過，不要再排：○○食堂')
+        await planOutline(answers, { config: { enableGoogleSearch: false } })
+        const plain = proxyGenerate.mock.calls[1][0].contents as string
+        expect(plain).not.toContain('上次沒去成')
+        expect(plain).not.toContain('過去的旅行經驗')
+    })
+
     it('已訂的航班、住宿當固定點：照抵達時間排、直接放進航班與入住', async () => {
         const booked = {
             outbound: { flightNo: 'IT720', from: 'TPE', to: 'FUK', date: answers.startDate, dep: '08:00', arr: '11:15' },

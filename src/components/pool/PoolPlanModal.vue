@@ -42,6 +42,14 @@
               <p v-for="s in plan.skipped" :key="s.key" class="text-sm text-[#55504A]"><span class="font-bold">{{ s.key }}</span>：{{ s.reason }}</p>
             </section>
           </template>
+          <!-- 經驗回流：這次要不要參考過去的旅行（改了就重新排） -->
+          <label v-if="historyTrips && !loading && (plan || error)" class="flex items-start gap-2.5 rounded-xl border border-[#EDE6D3] bg-white px-3 py-2.5" data-test="pool-use-history">
+            <input type="checkbox" class="mt-0.5 w-4 h-4 accent-[#E6B422] shrink-0" :checked="useHistory" @change="toggleHistory" />
+            <span>
+              <span class="block text-sm font-bold">參考我過去的旅行（{{ historyTrips }} 趟）</span>
+              <span class="block text-xs text-[#6E695F] mt-0.5">避開踩雷過的地方、照你平常的步調排。改了會重新排（多用 1 次 AI）。</span>
+            </span>
+          </label>
         </div>
 
         <footer v-if="plan && plan.placements.length" class="px-5 py-3 border-t border-[#EDE6D3] shrink-0 pb-[max(0.75rem,env(safe-area-inset-bottom))]">
@@ -62,6 +70,7 @@ import { useNotificationStore } from '../../stores/notification'
 import { poolIdOf, poolVisible, rankPool, tallyOf } from '../../services/ideaPool'
 import { planFromPool, type PoolCandidate, type PoolPlan } from '../../services/poolPlanner'
 import { toAiError } from '../../services/geminiClient'
+import { experience, historyFor, pastTripCount } from '../../services/experience'
 import type { Event } from '../../stores/types'
 
 const props = defineProps<{ isOpen: boolean }>()
@@ -97,7 +106,10 @@ async function run() {
   error.value = ''
   plan.value = null
   try {
-    const r = await planFromPool({ config: store.settings.aiSettings, place: store.destination.placeZh, days: store.days, candidates: candidates.value, signal: controller.signal })
+    const r = await planFromPool({
+      config: store.settings.aiSettings, place: store.destination.placeZh, days: store.days, candidates: candidates.value, signal: controller.signal,
+      history: historyFor(current(), useHistory.value),
+    })
     plan.value = r
     picked.value = r.placements.map(() => true)
   } catch (e) {
@@ -106,6 +118,15 @@ async function run() {
   } finally {
     loading.value = false
   }
+}
+
+// 經驗回流：預設參考，這次可以取消
+const useHistory = ref(true)
+const current = () => ({ id: store.id || '', title: store.title, startDate: store.startDate })
+const historyTrips = computed(() => (experience.useHistory ? pastTripCount(current()) : 0))
+const toggleHistory = () => {
+  useHistory.value = !useHistory.value
+  run()
 }
 
 watch(() => props.isOpen, open => { if (open) run() })
