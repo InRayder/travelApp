@@ -11,7 +11,14 @@
         <font-awesome-icon :icon="item.icon" class="text-lg" />{{ item.label }}
       </button>
     </RouterLink>
-    <div class="flex-1"></div>
+    <div class="flex-1 min-h-3"></div>
+    <!-- 以上是這趟旅行的功能；以下跨所有旅行 -->
+    <div class="w-10 border-t border-white/15 my-1 shrink-0" aria-hidden="true"></div>
+    <RouterLink v-for="item in mine" :key="item.to" :to="item.to" custom v-slot="{ navigate, isExactActive }">
+      <button type="button" class="rail-item" :class="isExactActive ? 'is-active' : ''" :aria-current="isExactActive ? 'page' : undefined" @click="navigate">
+        <font-awesome-icon :icon="item.icon" class="text-lg" />{{ item.label }}
+      </button>
+    </RouterLink>
     <button type="button" class="rail-item" aria-label="設定" @click="store.setSettingsOpen(true)"><font-awesome-icon icon="fa-solid fa-gear" class="text-lg" />設定</button>
   </nav>
 
@@ -28,13 +35,21 @@
     </nav>
     <div v-if="isMoreOpen" class="fixed inset-0 z-40" @click="isMoreOpen = false"></div>
     <div v-if="isMoreOpen" class="fixed right-5 bottom-[calc(max(16px,env(safe-area-inset-bottom))+84px)] z-50 w-64 rounded-3xl bg-white shadow-2xl p-2">
+      <div class="px-4 pt-2 pb-1 text-xs font-bold text-[#6E695F] truncate">這趟旅行・{{ store.title || '我的行程' }}</div>
       <RouterLink v-for="item in secondary" :key="item.to" :to="item.to" custom v-slot="{ navigate }">
         <button type="button" class="more-item" @click="navigate(); isMoreOpen = false">
           <font-awesome-icon :icon="item.icon" class="w-5" />{{ item.label }}
         </button>
       </RouterLink>
+      <div class="mx-3 my-1 border-t border-[#EDE6D3]"></div>
+      <div class="px-4 pt-1 pb-1 text-xs font-bold text-[#6E695F]">我的・跨所有旅行</div>
+      <RouterLink v-for="item in mine" :key="item.to" :to="item.to" custom v-slot="{ navigate }">
+        <button type="button" class="more-item" @click="navigate(); isMoreOpen = false">
+          <font-awesome-icon :icon="item.icon" class="w-5" />{{ item.label }}
+        </button>
+      </RouterLink>
+      <button type="button" class="more-item" @click="isTripSwitcherOpen = true; isMoreOpen = false"><font-awesome-icon icon="fa-solid fa-suitcase-rolling" class="w-5" />我的行程</button>
       <button type="button" class="more-item" @click="store.setSettingsOpen(true); isMoreOpen = false"><font-awesome-icon icon="fa-solid fa-gear" class="w-5" />設定</button>
-      <button type="button" class="more-item" @click="isTripSwitcherOpen = true; isMoreOpen = false"><font-awesome-icon icon="fa-solid fa-suitcase-rolling" class="w-5" />切換行程</button>
     </div>
   </template>
 
@@ -47,7 +62,7 @@ import { RouterLink, useRoute } from 'vue-router'
 import { useTripStore } from '../../stores/trip.ts'
 import TripSwitcherModal from '../TripSwitcherModal.vue'
 import type { LayoutMode } from '../../composables/useLayoutMode'
-import { PRIMARY_NAV, SECONDARY_NAV } from './navItems'
+import { MY_NAV, PRIMARY_NAV, SECONDARY_NAV } from './navItems'
 
 defineProps<{ mode: LayoutMode }>()
 
@@ -58,8 +73,9 @@ const isMoreOpen = ref(false)
 
 const primary = PRIMARY_NAV
 const secondary = SECONDARY_NAV
+const mine = MY_NAV
 const items = [...primary, ...secondary]
-const isSecondaryActive = computed(() => secondary.some(i => i.to === route.path))
+const isSecondaryActive = computed(() => [...secondary, ...mine].some(i => i.to === route.path))
 </script>
 
 <style scoped>

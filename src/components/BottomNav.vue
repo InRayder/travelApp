@@ -37,138 +37,46 @@
         <div class="w-10 h-1 bg-gray-300 rounded-full"></div>
       </div>
       
-      <!-- 選單標題 -->
-      <div class="px-6 pb-3 border-b border-gray-100">
-        <h3 class="text-lg font-bold text-jp-dark">更多功能</h3>
-      </div>
+      <!-- 選單項目：上面是「這趟旅行」的功能，下面是跨旅程的「我的」，避免搞混看的是哪一趟 -->
+      <div class="max-h-[70dvh] overflow-y-auto">
+        <div class="px-6 pb-1 pt-1 flex items-baseline gap-2 min-w-0">
+          <h3 class="shrink-0 text-sm font-bold text-jp-dark">這趟旅行</h3>
+          <span class="text-xs text-gray-500 truncate" data-test="more-trip-title">{{ store.title || '我的行程' }}</span>
+        </div>
+        <div class="px-4 pt-1 pb-3 grid grid-cols-4 gap-2">
+          <template v-for="item in tripItems" :key="item.test">
+            <RouterLink v-if="item.to" :to="item.to" custom v-slot="{ navigate, isActive }">
+              <button type="button" class="more-item" :class="isActive ? item.active : 'text-gray-600 hover:bg-gray-50'" :data-test="item.test" @click="navigateAndClose(navigate)">
+                <span class="more-icon" :class="isActive ? item.activeBg : 'bg-gray-100'"><font-awesome-icon :icon="item.icon" class="text-xl" /></span>
+                <span class="text-xs font-medium">{{ item.label }}</span>
+              </button>
+            </RouterLink>
+            <button v-else type="button" class="more-item text-gray-600 hover:bg-gray-50" :data-test="item.test" @click="item.action?.()">
+              <span class="more-icon bg-gray-100"><font-awesome-icon :icon="item.icon" class="text-xl" /></span>
+              <span class="text-xs font-medium">{{ item.label }}</span>
+            </button>
+          </template>
+        </div>
 
-      <!-- 選單項目 -->
-      <div class="px-4 py-3 grid grid-cols-4 gap-4">
-        <!-- 清單 -->
-        <RouterLink to="/checklist" custom v-slot="{ navigate, isActive }">
-          <button 
-            @click="navigateAndClose(navigate)" 
-            class="flex flex-col items-center gap-2 p-3 rounded-2xl transition-all"
-            :class="isActive ? 'bg-amber-50 text-jp-mustard' : 'text-gray-600 hover:bg-gray-50'"
-          >
-            <div class="w-12 h-12 rounded-xl flex items-center justify-center" :class="isActive ? 'bg-amber-100' : 'bg-gray-100'">
-              <font-awesome-icon icon="fa-solid fa-list-check" class="text-xl" />
-            </div>
-            <span class="text-xs font-medium">清單</span>
-          </button>
-        </RouterLink>
-
-        <!-- 對話 -->
-        <RouterLink to="/conversation" custom v-slot="{ navigate, isActive }">
-          <button 
-            @click="navigateAndClose(navigate)" 
-            class="flex flex-col items-center gap-2 p-3 rounded-2xl transition-all"
-            :class="isActive ? 'bg-indigo-50 text-jp-indigo' : 'text-gray-600 hover:bg-gray-50'"
-          >
-            <div class="w-12 h-12 rounded-xl flex items-center justify-center" :class="isActive ? 'bg-indigo-100' : 'bg-gray-100'">
-              <font-awesome-icon icon="fa-solid fa-comments" class="text-xl" />
-            </div>
-            <span class="text-xs font-medium">對話</span>
-          </button>
-        </RouterLink>
-
-        <!-- 旅遊小冊 -->
-        <RouterLink to="/booklet" custom v-slot="{ navigate, isActive }">
-          <button 
-            @click="navigateAndClose(navigate)" 
-            class="flex flex-col items-center gap-2 p-3 rounded-2xl transition-all"
-            :class="isActive ? 'bg-teal-50 text-teal-500' : 'text-gray-600 hover:bg-gray-50'"
-          >
-            <div class="w-12 h-12 rounded-xl flex items-center justify-center" :class="isActive ? 'bg-teal-100' : 'bg-gray-100'">
-              <font-awesome-icon icon="fa-solid fa-book-bookmark" class="text-xl" />
-            </div>
-            <span class="text-xs font-medium">旅遊小冊</span>
-          </button>
-        </RouterLink>
-
-        <!-- 旅程回顧 -->
-        <RouterLink to="/recap" custom v-slot="{ navigate, isActive }">
-          <button
-            @click="navigateAndClose(navigate)"
-            class="flex flex-col items-center gap-2 p-3 rounded-2xl transition-all"
-            :class="isActive ? 'bg-amber-50 text-jp-mustard' : 'text-gray-600 hover:bg-gray-50'"
-            data-test="more-recap"
-          >
-            <div class="w-12 h-12 rounded-xl flex items-center justify-center" :class="isActive ? 'bg-amber-100' : 'bg-gray-100'">
-              <font-awesome-icon icon="fa-solid fa-images" class="text-xl" />
-            </div>
-            <span class="text-xs font-medium">旅程回顧</span>
-          </button>
-        </RouterLink>
-
-        <!-- 旅行護照 -->
-        <RouterLink to="/passport" custom v-slot="{ navigate, isActive }">
-          <button
-            @click="navigateAndClose(navigate)"
-            class="flex flex-col items-center gap-2 p-3 rounded-2xl transition-all"
-            :class="isActive ? 'bg-amber-50 text-jp-mustard' : 'text-gray-600 hover:bg-gray-50'"
-            data-test="more-passport"
-          >
-            <div class="w-12 h-12 rounded-xl flex items-center justify-center" :class="isActive ? 'bg-amber-100' : 'bg-gray-100'">
-              <font-awesome-icon icon="fa-solid fa-passport" class="text-xl" />
-            </div>
-            <span class="text-xs font-medium">旅行護照</span>
-          </button>
-        </RouterLink>
-
-        <!-- AI 拍拍 -->
-        <button
-          v-if="aiAvailable"
-          @click="closeMoreMenu(); openAiSnap('menu')"
-          class="flex flex-col items-center gap-2 p-3 rounded-2xl transition-all text-gray-600 hover:bg-gray-50"
-          data-test="more-ai-snap"
-        >
-          <div class="w-12 h-12 rounded-xl bg-gray-100 flex items-center justify-center">
-            <font-awesome-icon icon="fa-solid fa-camera" class="text-xl" />
-          </div>
-          <span class="text-xs font-medium">AI 拍拍</span>
-        </button>
-
-        <!-- 貼上分享（iPhone 不能從其他 App 分享進來，改在這裡貼） -->
-        <RouterLink to="/share" custom v-slot="{ navigate, isActive }">
-          <button
-            @click="navigateAndClose(navigate)"
-            class="flex flex-col items-center gap-2 p-3 rounded-2xl transition-all"
-            :class="isActive ? 'bg-amber-50 text-jp-mustard' : 'text-gray-600 hover:bg-gray-50'"
-            data-test="more-share"
-          >
-            <div class="w-12 h-12 rounded-xl flex items-center justify-center" :class="isActive ? 'bg-amber-100' : 'bg-gray-100'">
-              <font-awesome-icon icon="fa-solid fa-share-from-square" class="text-xl" />
-            </div>
-            <span class="text-xs font-medium">貼上分享</span>
-          </button>
-        </RouterLink>
-
-        <!-- 使用說明 -->
-        <RouterLink to="/help" custom v-slot="{ navigate, isActive }">
-          <button
-            @click="navigateAndClose(navigate)"
-            class="flex flex-col items-center gap-2 p-3 rounded-2xl transition-all"
-            :class="isActive ? 'bg-amber-50 text-jp-mustard' : 'text-gray-600 hover:bg-gray-50'"
-            data-test="more-help"
-          >
-            <div class="w-12 h-12 rounded-xl flex items-center justify-center" :class="isActive ? 'bg-amber-100' : 'bg-gray-100'">
-              <font-awesome-icon icon="fa-solid fa-circle-question" class="text-xl" />
-            </div>
-            <span class="text-xs font-medium">使用說明</span>
-          </button>
-        </RouterLink>
-
-        <!-- 設定 -->
-        <button 
-          @click="openSettings" 
-          class="flex flex-col items-center gap-2 p-3 rounded-2xl transition-all text-gray-600 hover:bg-gray-50"
-        >
-          <div class="w-12 h-12 rounded-xl bg-gray-100 flex items-center justify-center">
-            <font-awesome-icon icon="fa-solid fa-gear" class="text-xl" />
-          </div>
-          <span class="text-xs font-medium">設定</span>
-        </button>
+        <div class="mx-6 border-t border-gray-100"></div>
+        <div class="px-6 pt-3 pb-1 flex items-baseline gap-2">
+          <h3 class="text-sm font-bold text-jp-dark">我的</h3>
+          <span class="text-xs text-gray-500">跨所有旅行</span>
+        </div>
+        <div class="px-4 pt-1 pb-3 grid grid-cols-4 gap-2">
+          <template v-for="item in myItems" :key="item.test">
+            <RouterLink v-if="item.to" :to="item.to" custom v-slot="{ navigate, isActive }">
+              <button type="button" class="more-item" :class="isActive ? item.active : 'text-gray-600 hover:bg-gray-50'" :data-test="item.test" @click="navigateAndClose(navigate)">
+                <span class="more-icon" :class="isActive ? item.activeBg : 'bg-gray-100'"><font-awesome-icon :icon="item.icon" class="text-xl" /></span>
+                <span class="text-xs font-medium">{{ item.label }}</span>
+              </button>
+            </RouterLink>
+            <button v-else type="button" class="more-item text-gray-600 hover:bg-gray-50" :data-test="item.test" @click="item.action?.()">
+              <span class="more-icon bg-gray-100"><font-awesome-icon :icon="item.icon" class="text-xl" /></span>
+              <span class="text-xs font-medium">{{ item.label }}</span>
+            </button>
+          </template>
+        </div>
       </div>
 
       <!-- 取消按鈕 -->
@@ -182,6 +90,7 @@
       </div>
     </div>
   </Transition>
+  <TripSwitcherModal :isOpen="isTripSwitcherOpen" @close="isTripSwitcherOpen = false" />
 </template>
 
 <script setup lang="ts">
@@ -191,12 +100,14 @@ import { useTripStore } from '../stores/trip.ts'
 import { settingsLayer } from '../composables/useZIndex'
 import { openAiSnap } from '../composables/useAiSnap'
 import { useAiAvailable } from '../composables/useAiAvailable'
+import TripSwitcherModal from './TripSwitcherModal.vue'
 
 const route = useRoute()
 const store = useTripStore()
 const aiAvailable = useAiAvailable()
 
 const isMoreMenuOpen = ref(false)
+const isTripSwitcherOpen = ref(false)
 
 const items = [
   { to: '/today', label: '今天', icon: 'fa-solid fa-sun' },
@@ -204,6 +115,25 @@ const items = [
   { to: '/guides', label: '攻略', icon: 'fa-solid fa-book-open' },
   { to: '/accounting', label: '記帳', icon: 'fa-solid fa-calculator' }
 ]
+
+interface MoreItem { label: string; icon: string; test: string; to?: string; action?: () => void; active?: string; activeBg?: string }
+const amber = { active: 'bg-amber-50 text-jp-mustard', activeBg: 'bg-amber-100' }
+/** 只看目前這趟的功能 */
+const tripItems = computed<MoreItem[]>(() => [
+  { to: '/checklist', label: '清單', icon: 'fa-solid fa-list-check', test: 'more-checklist', ...amber },
+  { to: '/conversation', label: '對話', icon: 'fa-solid fa-comments', test: 'more-conversation', active: 'bg-indigo-50 text-jp-indigo', activeBg: 'bg-indigo-100' },
+  { to: '/booklet', label: '旅遊小冊', icon: 'fa-solid fa-book-bookmark', test: 'more-booklet', active: 'bg-teal-50 text-teal-500', activeBg: 'bg-teal-100' },
+  { to: '/recap', label: '旅程回顧', icon: 'fa-solid fa-images', test: 'more-recap', ...amber },
+  ...(aiAvailable.value ? [{ label: 'AI 拍拍', icon: 'fa-solid fa-camera', test: 'more-ai-snap', action: () => { closeMoreMenu(); openAiSnap('menu') } }] : []),
+  { to: '/share', label: '貼上分享', icon: 'fa-solid fa-share-from-square', test: 'more-share', ...amber },
+])
+/** 跨旅程（個人）的功能 */
+const myItems = computed<MoreItem[]>(() => [
+  { to: '/passport', label: '旅行護照', icon: 'fa-solid fa-passport', test: 'more-passport', ...amber },
+  { label: '我的行程', icon: 'fa-solid fa-suitcase', test: 'more-trips', action: () => { closeMoreMenu(); isTripSwitcherOpen.value = true } },
+  { to: '/help', label: '使用說明', icon: 'fa-solid fa-circle-question', test: 'more-help', ...amber },
+  { label: '設定', icon: 'fa-solid fa-gear', test: 'more-settings', action: () => openSettings() },
+])
 
 // 判斷是否有「更多」選單內的頁面處於活動狀態
 const isMoreActive = computed(() => {
@@ -240,6 +170,8 @@ const openSettings = () => {
 </script>
 
 <style scoped>
+.more-item { display: flex; flex-direction: column; align-items: center; gap: 8px; padding: 10px 4px; border-radius: 16px; transition: all .15s; }
+.more-icon { width: 48px; height: 48px; border-radius: 12px; display: flex; align-items: center; justify-content: center; }
 .tab-item {
   flex: 1; height: 54px; border-radius: 16px; color: #D7D2C6;
   display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; font-size: 11px;
