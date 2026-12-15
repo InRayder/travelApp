@@ -52,6 +52,8 @@ export const diary = reactive({
     cloud: false,
     myId: LOCAL_VOTER,
     entries: {} as Record<string, DiaryEntry>,
+    /** 這個行程的日記讀好了沒（雲端要等第一次快照） */
+    loaded: false,
 })
 
 export const diaryKey = (date: string, uid: string) => `${date}_${uid}`
@@ -108,6 +110,7 @@ async function watchCloud(tripId: string) {
         const entries: Record<string, DiaryEntry> = {}
         snap.docs.forEach(d => { entries[d.id] = d.data() as DiaryEntry })
         diary.entries = entries
+        diary.loaded = true
     }, e => console.warn('日記讀取失敗', e))
 }
 
@@ -124,8 +127,9 @@ export function startDiary() {
             diary.cloud = cloud && !!uid
             diary.myId = diary.cloud ? uid : LOCAL_VOTER
             diary.entries = {}
+            diary.loaded = false
             if (diary.cloud) watchCloud(tripId).catch(e => console.warn(e))
-            else loadLocal(tripId)
+            else { loadLocal(tripId); diary.loaded = true }
         },
         { immediate: true },
     )

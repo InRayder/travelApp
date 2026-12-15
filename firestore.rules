@@ -69,6 +69,37 @@ service cloud.firestore {
         && (!('payments' in request.resource.data) || paymentsOk(request.resource.data.payments));
     }
 
+    // 旅行護照：每人每趟一份，存在自己帳號底下，只有本人能讀寫（旅伴看不到）。
+    // 欄位白名單、清單長度上限跟 src/utils/passport.ts 的 PASSPORT_LIMITS 一致
+    function passportOk(d) {
+      return d.keys().hasOnly(['v', 'title', 'country', 'countryName', 'cities', 'start', 'end', 'days', 'spots', 'km', 'path', 'cover',
+          'liked', 'disliked', 'wishlist', 'spendTwd', 'perDayTwd', 'spotsPerDay', 'moments', 'drive', 'diaryDays', 'expenses', 'updatedAt'])
+        && d.v is int
+        && d.title is string && d.title.size() <= 60
+        && d.country is string && d.country.size() <= 20
+        && d.countryName is string && d.countryName.size() <= 40
+        && d.cities is list && d.cities.size() <= 40
+        && d.start is string && d.start.size() <= 10
+        && d.end is string && d.end.size() <= 10
+        && d.days is int && d.spots is int && d.km is number
+        && d.path is list && d.path.size() <= 300
+        && (!('cover' in d) || (d.cover is string && d.cover.size() <= 1000))
+        && d.liked is list && d.liked.size() <= 100
+        && d.disliked is list && d.disliked.size() <= 100
+        && d.wishlist is list && d.wishlist.size() <= 100
+        && (!('spendTwd' in d) || d.spendTwd is number)
+        && (!('perDayTwd' in d) || d.perDayTwd is number)
+        && d.spotsPerDay is number
+        && d.moments is list && d.moments.size() <= 60
+        && d.drive is bool
+        && d.diaryDays is int && d.expenses is int
+        && d.updatedAt is string && d.updatedAt.size() <= 40;
+    }
+    match /users/{uid}/passport/{tripId} {
+      allow read, delete: if signedIn() && me() == uid;
+      allow create, update: if signedIn() && me() == uid && passportOk(request.resource.data);
+    }
+
     match /trips/{tripId} {
       allow read: if isMemberOf(resource.data);
 

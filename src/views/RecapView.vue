@@ -5,7 +5,14 @@
 
       <header class="flex items-end gap-3">
         <div class="flex-1 min-w-0">
-          <div class="text-xs rc-muted truncate">旅程回顧</div>
+          <!-- 回顧只看目前這一趟：標明是哪趟，可以直接換到別趟或看全部（旅行護照） -->
+          <div class="text-xs rc-muted flex items-center gap-2 min-w-0">
+            <span class="shrink-0">這趟的回顧</span>
+            <button v-if="otherTrips.length" type="button" class="shrink-0 font-bold rc-accent" data-test="recap-switch-open" @click="switchOpen = true">
+              換一趟<font-awesome-icon icon="fa-solid fa-chevron-down" class="ml-0.5 text-[9px]" />
+            </button>
+            <RouterLink to="/passport" class="shrink-0 font-bold rc-accent" data-test="recap-to-passport">全部旅行<font-awesome-icon icon="fa-solid fa-chevron-right" class="ml-0.5 text-[9px]" /></RouterLink>
+          </div>
           <h1 class="mt-0.5 text-2xl font-black truncate" data-test="recap-heading">{{ recap.title || '我的旅程' }}</h1>
         </div>
         <span v-if="isExample" class="shrink-0 px-2.5 h-7 rounded-full text-xs font-bold flex items-center rc-chip">範例</span>
@@ -251,6 +258,28 @@
       </template>
     </div>
 
+    <!-- 換一趟：列出這台裝置上已經結束的其他行程 -->
+    <div v-if="switchOpen" class="fixed inset-0 z-[80] flex items-end sm:items-center justify-center" data-test="recap-switch">
+      <div class="absolute inset-0 bg-black/40" @click="switchOpen = false"></div>
+      <div class="relative w-full sm:max-w-md max-h-[80dvh] overflow-y-auto rc-card rounded-t-3xl sm:rounded-3xl px-4 pt-4 pb-[max(1rem,env(safe-area-inset-bottom))]">
+        <div class="flex items-center mb-2">
+          <h3 class="flex-1 font-black">看哪一趟的回顧</h3>
+          <button type="button" class="w-9 h-9 rounded-full rc-muted" aria-label="關閉" @click="switchOpen = false"><font-awesome-icon icon="fa-solid fa-times" /></button>
+        </div>
+        <button v-for="t in otherTrips" :key="t.id" type="button" class="w-full py-3 flex items-center gap-3 text-left border-t rc-line" :data-test="`recap-switch-${t.id}`" @click="switchTo(t.id)">
+          <span class="w-10 h-10 shrink-0 rounded-xl rc-track flex items-center justify-center"><font-awesome-icon icon="fa-solid fa-images" class="rc-accent" /></span>
+          <span class="flex-1 min-w-0">
+            <span class="block font-bold truncate">{{ t.title }}</span>
+            <span class="block text-xs rc-muted">{{ t.date }}</span>
+          </span>
+          <font-awesome-icon icon="fa-solid fa-chevron-right" class="text-xs rc-muted" />
+        </button>
+        <RouterLink to="/passport" class="mt-2 h-11 rounded-xl rc-track font-bold flex items-center justify-center gap-2" @click="switchOpen = false">
+          <font-awesome-icon icon="fa-solid fa-passport" />看全部旅行（旅行護照）
+        </RouterLink>
+      </div>
+    </div>
+
     <RecapShareModal :isOpen="shareOpen" :recap="recap" :text="aiText" :tripTitle="recap.title || '我的旅程'" :travelers="travelerNames"
       :dateRange="dateRange" :money="money" :myUid="diary.myId" @close="shareOpen = false" />
     <ConfirmModal :isOpen="dialog.isOpen.value" :title="dialog.title.value" :message="dialog.message.value" :showCancel="dialog.showCancel.value"
@@ -262,10 +291,10 @@
 import { computed, onBeforeUnmount, reactive, ref, watch } from 'vue'
 import { RouterLink } from 'vue-router'
 import { useTripStore } from '../stores/trip'
-import { useTripListStore } from '../stores/tripList'
-import { diary, diaryName, MOODS } from '../services/diary'
-import { tallyOf } from '../services/ideaPool'
-import { buildRecap, type RecapDay } from '../utils/recap'
+import { useTripListStore, getTripStorageKey } from '../stores/tripList'
+import { diary, MOODS } from '../services/diary'
+import { type RecapDay } from '../utils/recap'
+import { useActiveRecap } from '../composables/useActiveRecap'
 import { tripPhase } from '../utils/today'
 import RecapMap from '../components/recap/RecapMap.vue'
 import { dayColor } from '../components/recap/recapColors'
@@ -284,23 +313,31 @@ const list = useTripListStore()
 const people = computed(() => Math.max(1, store.travelers.length))
 const travelerNames = computed(() => store.travelers.map(id => store.travelerNames[id] || id))
 
-const recap = computed(() => buildRecap({
-  title: store.title,
-  startDate: store.startDate,
-  days: store.days,
-  expenses: store.expenses,
-  currencies: store.currencies,
-  base: store.settings.currency || 'JPY',
-  categories: store.categories,
-  budget: store.settings.budget,
-  people: people.value,
-  diaries: Object.values(diary.entries),
-  guides: store.attractionGuides,
-  scoreOf: (id) => tallyOf(id),
-  nameOf: (uid, fallback) => diaryName(uid, fallback),
-}))
+const recap = useActiveRecap()
 
 const isExample = computed(() => list.isPristineExample(list.activeTripId))
+
+// 換一趟：這台裝置上已經結束、不是現在這趟的行程（讀存著的出發日與天數）
+const switchOpen = ref(false)
+const otherTrips = computed(() => {
+  const now = new Date()
+  return list.trips.flatMap(t => {
+    if (t.id === list.activeTripId) return []
+    try {
+      const raw = JSON.parse(localStorage.getItem(getTripStorageKey(t.id)) || 'null')
+      const start = String(raw?.startDate || '')
+      const n = Array.isArray(raw?.days) ? raw.days.length : 0
+      if (!raw || tripPhase(start, n, now).phase !== 'after') return []
+      return [{ id: t.id, title: t.title || raw.title || '我的行程', start, date: `${start.replace(/-/g, '/')}・${n} 天` }]
+    } catch { return [] }
+  }).sort((a, b) => b.start.localeCompare(a.start))
+})
+function switchTo(id: string) {
+  switchOpen.value = false
+  list.setActiveTrip(id)
+  store.loadData(id)
+  document.querySelector('.recap')?.scrollTo({ top: 0 })
+}
 const isPreview = computed(() => tripPhase(store.startDate, store.days.length, new Date()).phase !== 'after')
 
 const shortDate = (iso: string) => iso ? `${Number(iso.slice(5, 7))}/${Number(iso.slice(8, 10))}` : ''
