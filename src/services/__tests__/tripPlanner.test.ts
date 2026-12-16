@@ -141,6 +141,21 @@ describe('AI 開新行程精靈', () => {
         expect(d.events[2].stayInfo).toEqual({ startDate: '2027-01-05', endDate: '2027-01-08', checkIn: '15:00', checkOut: '10:00', notes: '博多站步行 3 分，含早餐' })
     })
 
+    it('餐廳連結：日本一律接 Tabelog 搜尋（不信 AI 給的店家網址），其他國家用官網', () => {
+        const jp = normalizeDay({ events: [
+            { time: '12:00', title: '一蘭拉麵', localName: '一蘭 天神西通り店', location: '天神', category: 'food', cost: 1000, notes: '', link: 'https://tabelog.com/fukuoka/A4001/A400103/40000001/' },
+            { time: '18:00', title: '牛腸鍋 やま中', location: '博多', category: 'food', cost: 3000, notes: '' },
+        ] }, 'JPY', { japan: true })
+        expect(jp.events[0].link).toBe(`https://tabelog.com/rstLst/?vs=1&sw=${encodeURIComponent('一蘭 天神西通り店')}`)
+        expect(jp.events[1].link).toBe(`https://tabelog.com/rstLst/?vs=1&sw=${encodeURIComponent('牛腸鍋 やま中')}`)
+        const kr = normalizeDay({ events: [
+            { time: '12:00', title: '廣藏市場', location: '首爾', category: 'food', cost: 0, notes: '', link: 'https://www.kwangjangmarket.co.kr/' },
+            { time: '18:00', title: '烤肉', location: '首爾', category: 'food', cost: 0, notes: '', localName: '육전식당' },
+        ] }, 'KRW', { japan: false })
+        expect(kr.events[0].link).toBe('https://www.kwangjangmarket.co.kr/')
+        expect(kr.events[1].link).toBeUndefined()
+    })
+
     it('住宿：第一天或換住宿才入住，算出住幾晚，最後一天不住', () => {
         const o = { days: [{ stay: '博多' }, { stay: '博多' }, { stay: '由布院' }, { stay: '博多' }, { stay: '' }] } as unknown as TripOutline
         expect(stayPlan(o, 0)).toEqual({ checkIn: true, nights: 2 })

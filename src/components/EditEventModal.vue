@@ -120,14 +120,22 @@
             v-model:booking-link="form.bookingLink"
           />
 
-          <div v-if="form.category === 'food' && store.settings.currency === 'JPY'" class="animate-fade-in">
-            <label class="text-xs font-bold text-orange-500 block mb-1"><font-awesome-icon icon="fa-solid fa-utensils" /> Tabelog / 餐廳連結</label>
-            <input v-model="form.link" class="w-full bg-orange-50 p-3 rounded-xl outline-none focus:ring-2 focus:ring-orange-200 transition-all text-sm text-orange-800 placeholder-orange-300" placeholder="https://tabelog.com/...">
+          <div v-if="form.category === 'food'" class="animate-fade-in">
+            <div class="flex items-center justify-between mb-1">
+              <label class="text-xs font-bold text-orange-500"><font-awesome-icon icon="fa-solid fa-utensils" /> {{ japanTrip ? 'Tabelog 連結' : '餐廳官網' }}</label>
+              <button v-if="japanTrip && form.title && (!form.link || isTabelogSearch(form.link))" type="button" @click="fillTabelog" :disabled="tabelogLoading" class="text-xs font-bold text-orange-600 hover:underline disabled:opacity-50" data-test="fill-tabelog">{{ tabelogLoading ? '找店家中…' : '找 Tabelog 店家頁' }}</button>
+            </div>
+            <input v-model="form.link" class="w-full bg-orange-50 p-3 rounded-xl outline-none focus:ring-2 focus:ring-orange-200 transition-all text-sm text-orange-800 placeholder-orange-300" :placeholder="japanTrip ? 'https://tabelog.com/...' : 'https://...'">
           </div>
 
           <div v-if="form.category === 'fun'" class="animate-fade-in">
             <label class="text-xs font-bold text-orange-500 block mb-1"><font-awesome-icon icon="fa-solid fa-ticket" /> Klook/KKday 購票連結</label>
             <input v-model="form.ticketLink" class="w-full bg-orange-50 p-3 rounded-xl outline-none focus:ring-2 focus:ring-orange-200 transition-all text-sm text-orange-800 placeholder-orange-300" placeholder="https://www.klook.com/...">
+          </div>
+
+          <div v-if="form.category === 'shop'" class="animate-fade-in">
+            <label class="text-xs font-bold text-red-500 block mb-1"><font-awesome-icon icon="fa-solid fa-store" /> 店家官網</label>
+            <input v-model="form.link" class="w-full bg-red-50/50 p-3 rounded-xl outline-none focus:ring-2 focus:ring-red-200 transition-all text-sm text-red-800 placeholder-red-300" placeholder="https://..." data-test="shop-link">
           </div>
 
           <div v-if="form.category === 'shop'" class="animate-fade-in border border-red-200 bg-red-50/30 p-3 rounded-xl">
@@ -269,8 +277,23 @@ import TransportSegmentEditor from './event-edit/TransportSegmentEditor.vue'
 import EventLocationFields from './event-edit/EventLocationFields.vue'
 import { useDynamicZIndex } from '../composables/useZIndex'
 import { useAiAvailable } from '../composables/useAiAvailable'
+import { isJapanTrip, searchNameOf, tabelogSearchUrl } from '../utils/foodLink'
+import { findTabelogShop, isTabelogSearch, queryOf } from '../services/tabelogLookup'
 
 const store = useTripStore()
+const japanTrip = computed(() => isJapanTrip({ destId: store.destination.id, country: store.destination.country, currency: store.settings.currency }))
+const tabelogLoading = ref(false)
+/** 先去 Tabelog 找真正的店家頁；找不到（或沒登入）就放店名搜尋連結 */
+const fillTabelog = async () => {
+  const q = form.value.link ? queryOf(form.value) : searchNameOf(form.value.title || '')
+  tabelogLoading.value = true
+  try {
+    const url = await findTabelogShop(q, [form.value.location || '', store.destination.city || ''])
+    form.value.link = url || tabelogSearchUrl(q)
+  } finally {
+    tabelogLoading.value = false
+  }
+}
 const aiAvailable = useAiAvailable()
 
 const props = defineProps<{

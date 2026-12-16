@@ -124,12 +124,12 @@
           <button type="button" class="act" @click="emit('edit', selected, selectedIndex)">編輯</button>
         </div>
         <div class="flex flex-wrap gap-2">
+          <a v-if="selectedLink" :href="selected.link" target="_blank" rel="noopener" class="pill" data-test="event-place-link"><font-awesome-icon :icon="selectedLink.icon" />{{ selectedLink.label }}</a>
           <button type="button" class="pill" @click="emit('insert', selectedIndex)"><font-awesome-icon icon="fa-solid fa-plus" />在後面插入</button>
           <button v-if="selected.category === 'food'" type="button" class="pill" data-test="event-snap-menu" @click="openAiSnap('menu')"><font-awesome-icon icon="fa-solid fa-language" />拍菜單翻譯</button>
           <button v-if="selected.discounts?.length" type="button" class="pill" @click="emit('open-discount', selected)"><font-awesome-icon icon="fa-solid fa-tags" />優惠 {{ selected.discounts.length }}</button>
           <a v-if="selected.bookingLink" :href="selected.bookingLink" target="_blank" rel="noopener" class="pill"><font-awesome-icon icon="fa-solid fa-calendar-check" />訂房</a>
           <a v-if="selected.ticketLink" :href="selected.ticketLink" target="_blank" rel="noopener" class="pill"><font-awesome-icon icon="fa-solid fa-ticket" />票券</a>
-          <a v-if="selected.link" :href="selected.link" target="_blank" rel="noopener" class="pill"><font-awesome-icon icon="fa-solid fa-link" />連結</a>
         </div>
       </article>
     </section>
@@ -150,6 +150,7 @@ import { categoryStyle } from './categoryStyle'
 import { useTabletItinerary, type CostSummary } from './useTabletItinerary'
 import { useSortableList } from './useSortableList'
 import { openAiSnap } from '../../composables/useAiSnap'
+import { placeLink } from '../../utils/foodLink'
 
 const props = defineProps<{
   days: Day[]
@@ -188,6 +189,7 @@ const { store, categoryLabel, time, costText, guideKey, mapLink, hasAi } = useTa
 const currentDay = computed(() => props.days[props.currentDayIndex] || { dateStr: '', events: [] })
 const events = computed(() => currentDay.value.events || [])
 const selected = computed(() => events.value[props.selectedIndex] || null)
+const selectedLink = computed(() => (selected.value ? placeLink(selected.value) : null))
 const eventCount = computed(() => props.days.reduce((n, d) => n + (d.events?.length || 0), 0))
 const chipStyle = (cat: string) => ({ background: categoryStyle(cat).tint, color: categoryStyle(cat).color })
 const shortDate = (s: string) => (s || '').split(' ')[0]
