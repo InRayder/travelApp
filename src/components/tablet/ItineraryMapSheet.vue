@@ -63,6 +63,9 @@
             <span class="block text-[19px] font-bold truncate">{{ selected.title }}</span>
           </span>
           <span class="flex gap-2">
+            <a v-if="selectedLink" :href="selected.link" target="_blank" rel="noopener" class="dark-btn" :aria-label="selectedLink.label" :title="selectedLink.label" data-test="event-place-link"><font-awesome-icon :icon="selectedLink.icon" /></a>
+            <a v-if="selected.bookingLink" :href="selected.bookingLink" target="_blank" rel="noopener" class="dark-btn" aria-label="訂房" title="訂房"><font-awesome-icon icon="fa-solid fa-calendar-check" /></a>
+            <a v-if="selected.ticketLink" :href="selected.ticketLink" target="_blank" rel="noopener" class="dark-btn" aria-label="票券" title="票券"><font-awesome-icon icon="fa-solid fa-ticket" /></a>
             <button type="button" class="dark-btn" aria-label="記帳" @click="emit('open-expense', selected)"><font-awesome-icon icon="fa-solid fa-calculator" /></button>
             <button v-if="selected.category === 'food'" type="button" class="dark-btn" aria-label="拍菜單翻譯" title="拍菜單翻譯" @click="openAiSnap('menu')"><font-awesome-icon icon="fa-solid fa-language" /></button>
             <button v-if="guideKey(selected)" type="button" class="dark-btn" aria-label="攻略" @click="emit('open-guide', selected)"><font-awesome-icon icon="fa-solid fa-book-open" /></button>
@@ -128,6 +131,7 @@ import { ref, computed } from 'vue'
 import type { Day, Event } from '../../stores/trip.ts'
 import TripMap from './TripMap.vue'
 import { openAiSnap } from '../../composables/useAiSnap'
+import { placeLink } from '../../utils/foodLink'
 import { categoryStyle } from './categoryStyle'
 import { useTabletItinerary, type CostSummary } from './useTabletItinerary'
 import TabletDayExtras from './TabletDayExtras.vue'
@@ -172,6 +176,7 @@ const mapRef = ref<InstanceType<typeof TripMap> | null>(null)
 const currentDay = computed(() => props.days[props.currentDayIndex] || { dateStr: '', events: [] })
 const events = computed(() => currentDay.value.events || [])
 const selected = computed(() => events.value[props.selectedIndex] || null)
+const selectedLink = computed(() => (selected.value ? placeLink(selected.value) : null))
 const tripTotal = computed(() => dayTotal(props.days.flatMap(d => d.events || [])))
 const listEl = ref<HTMLElement | null>(null)
 useSortableList(listEl, () => [props.currentDayIndex, events.value.length], (o, n) => emit('reorder', o, n))
