@@ -28,6 +28,10 @@
         <button v-if="days.length > 1" type="button" class="w-9 h-9 rounded-lg text-[#8C877D] hover:text-red-500 hover:bg-[#F6F3EA]" :aria-label="`刪除 Day ${currentDayIndex + 1}`" :title="`刪除 Day ${currentDayIndex + 1}`" @click="emit('delete-day', currentDayIndex)">
           <font-awesome-icon icon="fa-solid fa-trash" />
         </button>
+        <button type="button" class="relative w-9 h-9 shrink-0 rounded-full border border-[#DCD4BF] bg-white flex items-center justify-center hover:border-[#E6B422]" data-test="open-bookings" aria-label="預訂總表" title="預訂總表" @click="emit('bookings')">
+          <font-awesome-icon icon="fa-solid fa-calendar-check" class="text-sm" />
+          <span v-if="bookingCount" class="absolute -top-1 -right-1 min-w-[18px] h-[18px] px-1 rounded-full bg-[#E6B422] text-[#2E2C29] text-[11px] font-bold flex items-center justify-center">{{ bookingCount }}</span>
+        </button>
         <button type="button" class="relative w-9 h-9 shrink-0 rounded-full border border-[#DCD4BF] bg-white flex items-center justify-center hover:border-[#E6B422]" data-test="open-trip-check" aria-label="行程體檢" title="行程體檢" @click="emit('check')">
           <font-awesome-icon icon="fa-solid fa-stethoscope" class="text-sm" />
           <span v-if="checkCount" class="absolute -top-1 -right-1 min-w-[18px] h-[18px] px-1 rounded-full bg-[#B4533A] text-white text-[11px] font-bold flex items-center justify-center">{{ checkCount }}</span>
@@ -58,6 +62,7 @@
                   <span class="flex items-center gap-2">
                     <span class="text-xs font-bold px-2 py-0.5 rounded-full" :style="chipStyle(item.category)">{{ categoryLabel(item.category) }}</span>
                     <span class="text-[13px] text-[#6E695F]">{{ costText(item) }}</span>
+                    <span v-for="b in badgesOf(item)" :key="b.text" class="text-[11px] font-bold px-1.5 py-0.5 rounded truncate" :class="BADGE_TONE[b.tone]" data-test="booking-badge">{{ b.text }}</span>
                   </span>
                   <span class="text-base font-bold truncate">{{ item.title }}</span>
                   <span class="text-[13px] text-[#6E695F] truncate">{{ item.location }}</span>
@@ -114,6 +119,14 @@
           <font-awesome-icon icon="fa-solid fa-triangle-exclamation" class="mr-1.5" />和前後行程的時間或交通有衝突
         </div>
         <TabletStayInfo v-if="selected.category === 'stay' && selected.stayInfo" :info="selected.stayInfo" />
+        <div v-if="selected.booking" class="rounded-xl bg-[#FFFBEF] border border-[#E9DDB4] px-3 py-2.5 text-sm flex flex-col gap-1" data-test="booking-detail">
+          <div class="flex flex-wrap items-center gap-1.5">
+            <font-awesome-icon icon="fa-solid fa-calendar-check" class="text-[#8A6A06]" />
+            <span v-for="b in badgesOf(selected)" :key="b.text" class="text-xs font-bold px-1.5 py-0.5 rounded" :class="BADGE_TONE[b.tone]">{{ b.text }}</span>
+          </div>
+          <div v-if="selected.booking.code" class="font-mono">確認碼 {{ selected.booking.code }}</div>
+          <div v-if="selected.booking.note" class="text-[#55504A]">{{ selected.booking.note }}</div>
+        </div>
         <p v-if="selected.notes" class="text-sm leading-relaxed bg-[#FBF8EE] rounded-xl px-3 py-2.5 whitespace-pre-line">{{ selected.notes }}</p>
 
         <TabletTransport :event="selected" :index="selectedIndex" @open="(e, i) => emit('open-transport', e, i)" @add="(e, i) => emit('edit', e, i, true)" />
@@ -138,6 +151,8 @@
 </template>
 
 <script setup lang="ts">
+import { BADGE_TONE, bookingBadges } from '../../utils/booking'
+import { localIsoDate } from '../../utils/today'
 import ScrollRow from '../ScrollRow.vue'
 import { ref, computed, watch } from 'vue'
 import type { Day, Event } from '../../stores/trip.ts'
@@ -162,6 +177,7 @@ const props = defineProps<{
   checkoutHotel: Event | null
   /** 行程體檢要處理的問題數 */
   checkCount?: number
+  bookingCount?: number
 }>()
 
 const emit = defineEmits<{
@@ -170,6 +186,7 @@ const emit = defineEmits<{
   (e: 'add'): void
   (e: 'ai-fill'): void
   (e: 'check'): void
+  (e: 'bookings'): void
   (e: 'edit', item: Event, index: number, scrollToTransport?: boolean): void
   (e: 'open-guide', item: Event): void
   (e: 'open-expense', item: Event): void
@@ -189,6 +206,8 @@ const { store, categoryLabel, time, costText, guideKey, mapLink, hasAi } = useTa
 const currentDay = computed(() => props.days[props.currentDayIndex] || { dateStr: '', events: [] })
 const events = computed(() => currentDay.value.events || [])
 const selected = computed(() => events.value[props.selectedIndex] || null)
+// 預訂狀態標籤
+const badgesOf = (e: Event) => bookingBadges(e.booking, localIsoDate(new Date()))
 const selectedLink = computed(() => (selected.value ? placeLink(selected.value) : null))
 const eventCount = computed(() => props.days.reduce((n, d) => n + (d.events?.length || 0), 0))
 const chipStyle = (cat: string) => ({ background: categoryStyle(cat).tint, color: categoryStyle(cat).color })

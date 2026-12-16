@@ -133,6 +133,12 @@
             <input v-model="form.ticketLink" class="w-full bg-orange-50 p-3 rounded-xl outline-none focus:ring-2 focus:ring-orange-200 transition-all text-sm text-orange-800 placeholder-orange-300" placeholder="https://www.klook.com/...">
           </div>
 
+          <BookingFields
+            v-if="isOpen"
+            :key="bookingKey"
+            v-model="form.booking"
+            :suggested="bookingSuggested(form)"
+          />
           <div v-if="form.category === 'shop'" class="animate-fade-in">
             <label class="text-xs font-bold text-red-500 block mb-1"><font-awesome-icon icon="fa-solid fa-store" /> 店家官網</label>
             <input v-model="form.link" class="w-full bg-red-50/50 p-3 rounded-xl outline-none focus:ring-2 focus:ring-red-200 transition-all text-sm text-red-800 placeholder-red-300" placeholder="https://..." data-test="shop-link">
@@ -273,6 +279,8 @@ import LoadingAnimation from './LoadingAnimation.vue'
 import GuideModal from './GuideModal.vue'
 import TimeInput from './common/TimeInput.vue'
 import StayInfoFields from './event-edit/StayInfoFields.vue'
+import BookingFields from './event-edit/BookingFields.vue'
+import { bookingSuggested, cleanBooking } from '../utils/booking'
 import TransportSegmentEditor from './event-edit/TransportSegmentEditor.vue'
 import EventLocationFields from './event-edit/EventLocationFields.vue'
 import { useDynamicZIndex } from '../composables/useZIndex'
@@ -333,8 +341,11 @@ const transportSection = ref<HTMLElement | null>(null)
 const { costDisplay, convertedCost, onCostFocus, onCostBlur, onCostInput } = useCostInput(form)
 
 // 開啟時初始化表單 (Initialize form when opening)
+// 每次打開重建預訂區塊（決定要不要預設展開）
+const bookingKey = ref(0)
 watch(() => props.isOpen, (newVal) => {
   if (!newVal) return
+  bookingKey.value++
 
   if (props.initialData) {
     try {
@@ -485,6 +496,8 @@ watch(() => form.value.transports, (newTransports) => {
 
 const save = () => {
   const dataToSave = { ...form.value }
+  // 改回「不用訂」時留 undefined，更新時才會把舊的預訂拿掉
+  dataToSave.booking = cleanBooking(dataToSave.booking)
   if (dataToSave.category === 'transport' && dataToSave.transports) {
     dataToSave.cost = sumTransportCost(dataToSave.transports)
   }

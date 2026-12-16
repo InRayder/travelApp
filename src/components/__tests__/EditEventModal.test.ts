@@ -96,4 +96,28 @@ describe('EditEventModal', () => {
             expect.objectContaining({ type: 'public', dep: '09:40', arr: '10:00', line: '機場線' })
         ])
     })
+
+    it('預訂：住宿預設展開，標已訂填確認碼；改回不用訂會清掉', async () => {
+        const save = async (w: Awaited<ReturnType<typeof mountModal>>) => {
+            await w.findAll('button').find(b => b.text().startsWith('儲存'))!.trigger('click')
+            const all = w.emitted('save')!
+            return all[all.length - 1][0] as Event
+        }
+        const w = await mountModal({ initialData: ev({ id: 'h', title: '飯店', category: 'stay' }) })
+        expect(w.find('[data-test="booking-open"]').exists()).toBe(false)
+        await w.find('[data-test="booking-status-booked"]').trigger('click')
+        await w.find('[data-test="booking-code"]').setValue('  HKT-1 ')
+        await w.find('[data-test="booking-cancel"]').setValue('2027-01-01')
+        expect((await save(w)).booking).toEqual({ status: 'booked', code: 'HKT-1', freeCancelUntil: '2027-01-01' })
+        await w.find('[data-test="booking-status-none"]').trigger('click')
+        const cleared = await save(w)
+        expect('booking' in cleared && cleared.booking === undefined).toBe(true)
+
+        // 一般景點預設收起來，要用再打開；待訂可以填截止日
+        const w2 = await mountModal({ initialData: ev({ id: 'f', title: '拉麵', category: 'food' }) })
+        await w2.find('[data-test="booking-open"]').trigger('click')
+        await w2.find('[data-test="booking-status-todo"]').trigger('click')
+        await w2.find('[data-test="booking-deadline"]').setValue('2026-12-28')
+        expect((await save(w2)).booking).toEqual({ status: 'todo', deadline: '2026-12-28' })
+    })
 })

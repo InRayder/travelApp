@@ -698,7 +698,10 @@ export const useTripStore = defineStore('trip', {
             if (day) {
                 const eventIndex = day.events.findIndex(e => e.id === eventId)
                 if (eventIndex !== -1) {
-                    day.events[eventIndex] = { ...day.events[eventIndex], ...updatedEvent }
+                    const merged: Event = { ...day.events[eventIndex], ...updatedEvent }
+                    // 明確設成 undefined 的欄位（例如預訂改回「不用訂」）要真的拿掉
+                    for (const [k, v] of Object.entries(updatedEvent)) if (v === undefined) delete (merged as unknown as Record<string, unknown>)[k]
+                    day.events[eventIndex] = merged
                     sortEventsByTime(day.events)
                     this.validateConflicts(dayIndex)
                     this.saveData()
