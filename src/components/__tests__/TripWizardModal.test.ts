@@ -210,6 +210,19 @@ describe('AI 開新行程精靈', () => {
         await flushPromises()
         expect(planDay.mock.calls[2][3].avoid).toContain('屋台')
         expect(w.find('[data-test="wizard-day-0"]').text()).toContain('中洲')
+        expect(planDay.mock.calls[2][3].wish).toBeUndefined()
+
+        // 先寫指示再重排：指示會送給 AI，按鈕變「照指示重排」，排好後顯示用了哪句指示
+        await w.find('[data-test="wizard-wish-toggle-0"]').trigger('click')
+        await w.find('[data-test="wizard-wish-0"]').setValue('這天主要想去柳川搭船')
+        expect(w.find('[data-test="wizard-reroll-0"]').text()).toContain('照指示重排')
+        planDay.mockResolvedValueOnce({ events: [ev('柳川遊船', '10:00')] })
+        await w.find('[data-test="wizard-reroll-0"]').trigger('click')
+        await flushPromises()
+        expect(planDay.mock.calls[3][3].wish).toBe('這天主要想去柳川搭船')
+        expect(planDay.mock.calls[3][3].avoid).toContain('中洲')
+        expect(w.find('[data-test="wizard-wish-used-0"]').text()).toContain('柳川搭船')
+        expect(w.find('[data-test="wizard-day-0"]').text()).toContain('柳川遊船')
 
         // 第 1 天沒採用：先提醒，確認後才建立
         expect(w.find('[data-test="wizard-unadopted-hint"]').text()).toContain('Day 1')
