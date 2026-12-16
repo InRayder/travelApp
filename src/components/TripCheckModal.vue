@@ -39,6 +39,11 @@
             <span v-if="hasStops && aiState !== 'done'" class="text-xs">時間、交通都順；公休日可以讓 AI 再查一次</span>
           </div>
 
+          <button v-if="timingCount > 1 && store.canEditTrip" type="button" data-test="check-fix-all"
+            class="h-11 rounded-2xl bg-[#E6B422] text-[#2E2C29] text-sm font-bold" @click="fixAllTiming">
+            <font-awesome-icon icon="fa-solid fa-wrench" class="mr-1" />時間和交通問題一次修好（{{ timingCount }} 個）
+          </button>
+
           <section v-for="g in grouped" :key="g.dayIndex" class="flex flex-col gap-2" :data-test="`check-day-${g.dayIndex}`">
             <h4 class="text-sm font-black text-[#55504A]">Day {{ g.dayIndex + 1 }}<span class="font-normal text-[#8A8478]"> · {{ days[g.dayIndex]?.dateStr }}</span></h4>
             <div v-for="it in g.items" :key="it.id" class="rounded-2xl bg-white border px-4 py-3 flex gap-3"
@@ -75,7 +80,7 @@ import { useAiAvailable } from '../composables/useAiAvailable'
 import { useTripStore } from '../stores/trip'
 import { useNotificationStore } from '../stores/notification'
 import { toAiError } from '../services/geminiClient'
-import { ISSUE_META, aiCheck, localChecks, shiftedEvent, type CheckIssue } from '../services/tripCheck'
+import { ISSUE_META, aiCheck, localChecks, settleDay, shiftedEvent, type CheckIssue } from '../services/tripCheck'
 import { dislikedFor } from '../services/experience'
 import { dislikedChecks } from '../utils/experience'
 
@@ -153,6 +158,28 @@ function applyFix(it: CheckIssue) {
   }
   // AI 的問題修正後就不再顯示
   if (it.source === 'ai') ignored.add(it.id)
+}
+
+/** 時間重疊、來不及到、走太遠：可以整天一起自動排順 */
+const TIMING = new Set<CheckIssue['kind']>(['overlap', 'tight', 'walk'])
+const timingIssues = computed(() => issues.value.filter(it => TIMING.has(it.kind)))
+const timingCount = computed(() => timingIssues.value.length)
+
+/** 跟 AI 排行程交出前同一套：先縮上一站、不夠再往後挪、走太遠改搭車；航班不動 */
+function fixAllTiming() {
+  const dayIdx = [...new Set(timingIssues.value.map(it => it.dayIndex))]
+  let n = 0
+  for (const di of dayIdx) {
+    const before = new Map((store.days[di]?.events || []).map(e => [e.id, e]))
+    const { events } = settleDay(store.days[di]?.events || [])
+    for (const e of events) {
+      const old = e.id ? before.get(e.id) : undefined
+      if (!e.id || !old || (old.time === e.time && old.endTime === e.endTime && JSON.stringify(old.transports) === JSON.stringify(e.transports))) continue
+      store.updateEvent(di, e.id, { time: e.time, ...(e.endTime ? { endTime: e.endTime } : {}), ...(e.transports ? { transports: e.transports } : {}) })
+      n++
+    }
+  }
+  notify.add(n ? `調整了 ${n} 站的時間或交通` : '沒有可以自動調整的', n ? 'success' : 'info')
 }
 
 const ignore = (it: CheckIssue) => ignored.add(it.id)

@@ -276,6 +276,9 @@
                     </span>
                   </li>
                 </ol>
+                <div v-if="d.status === 'ready' && d.adjusted" class="px-4 pb-2 text-xs text-[#4F6234]" :data-test="`wizard-settled-${i}`">
+                  <font-awesome-icon icon="fa-solid fa-stethoscope" class="mr-1" />已照交通時間自動調整 {{ d.adjusted }} 站，避免來不及到
+                </div>
                 <div class="px-3 pb-3 flex gap-2">
                   <button type="button" class="flex-1 h-10 rounded-xl text-sm font-bold border border-[#EDE6D3] disabled:opacity-40"
                     :disabled="d.status === 'loading'" :data-test="`wizard-reroll-${i}`" @click="reroll(i)">
@@ -433,7 +436,7 @@ const toggleCarry = (key: string) => {
 }
 const historyTrips = computed(() => (experience.useHistory ? pastTripCount() : 0))
 
-type DayState = { status: 'loading' | 'ready' | 'error'; events: Event[]; adopted: boolean; error: string; tried: string[]; split?: boolean; retrying?: boolean }
+type DayState = { status: 'loading' | 'ready' | 'error'; events: Event[]; adopted: boolean; error: string; tried: string[]; split?: boolean; retrying?: boolean; adjusted?: number }
 const outline = ref<TripOutline | null>(null)
 const outlineError = ref('')
 const dayStates = ref<DayState[]>([])
@@ -703,6 +706,7 @@ async function loadDay(i: number, avoid?: string[]) {
       const r = await planDay(answers.value, outline.value, i, { config: aiConfig(), signal: controller?.signal, avoid, split: state.split })
       if (!r.events.length) throw new Error('AI 沒排出這天的行程，請按「再試一次」')
       state.events = r.events
+      state.adjusted = r.adjusted || 0
       state.tried.push(...r.events.map(e => e.title))
       state.status = 'ready'
       state.retrying = false
