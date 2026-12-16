@@ -60,7 +60,7 @@ export function distanceKm(a: { lat?: number; lng?: number }, b: { lat?: number;
 }
 
 /** 前往這站的交通要花幾分鐘（出發時間早於行程開始的段落；沒填 dep 的段落也算） */
-function travelMinutes(e: Event): number {
+export function travelMinutes(e: Event): number {
     return (e.transports || [])
         .filter(t => !t.dep || !e.time || diffMinutes(t.dep, e.time) > 0)
         .reduce((s, t) => s + (t.duration || (t.dep && t.arr ? Math.max(0, diffMinutes(t.dep, t.arr)) : 0)), 0)
@@ -80,6 +80,59 @@ export function shiftedEvent(e: Event, newTime: string): Partial<Event> {
         ...(e.endTime ? { endTime: mv(e.endTime) } : {}),
         ...(e.transports?.length ? { transports: e.transports.map(t => ({ ...t, ...(t.dep ? { dep: mv(t.dep) } : {}), ...(t.arr ? { arr: mv(t.arr) } : {}) })) } : {}),
     }
+}
+
+const floor5 = (m: number) => Math.floor(m / 5) * 5
+const ceil5 = (m: number) => Math.ceil(m / 5) * 5
+/** 往後挪最晚挪到這裡；再晚就不動，留給使用者判斷 */
+const LATEST_SHIFT = 23 * 60 + 30
+
+/**
+ * AI 排好的一天交出前先「過體檢」：照 localChecks 的同一套規則把來不及到、時間重疊、走太遠先修掉。
+ * - 來不及到：先把上一站縮短一點（最多縮到原本的 2/3、至少留 30 分鐘），還不夠再把這站往後挪，後面的站跟著順延
+ * - 航班不動：下一站是航班時，只縮上一站
+ * - 走路超過 WALK_LIMIT_MIN 分鐘：改成搭大眾運輸（分鐘數照舊）
+ * 回傳修好的行程與調整了幾站。
+ */
+export function settleDay(input: Event[]): { events: Event[]; adjusted: number } {
+    const events = [...input].sort((a, b) => a.time.localeCompare(b.time)).map(e => ({ ...e }))
+    const changed = new Set<number>()
+    for (let i = 1; i < events.length; i++) {
+        const a = events[i - 1]
+        let b = events[i]
+        if (!a.time || !b.time) continue
+        // 走太遠：只有一段走路、而且分鐘數明確超過上限
+        const ts = b.transports || []
+        if (ts.length === 1 && ts[0].type === 'walk' && (ts[0].duration || 0) > WALK_LIMIT_MIN) {
+            b = events[i] = { ...b, transports: [{ ...ts[0], type: 'public', note: ts[0].note || `走路要 ${ts[0].duration} 分鐘，改搭車` }] }
+            changed.add(i)
+        }
+        const hasEnd = !!a.endTime && diffMinutes(a.time, a.endTime) > 0
+        // 沒有結束時間的站只在被前面順延、順序顛倒時才處理
+        const end = hasEnd ? parseTime(a.endTime!) : parseTime(a.time)
+        const travel = travelMinutes(b)
+        let late = end + travel - parseTime(b.time)
+        if (late <= 0 || (!hasEnd && parseTime(b.time) >= parseTime(a.time))) continue
+        // 先縮上一站（航班、住宿不縮）
+        if (hasEnd && a.category !== 'flight' && a.category !== 'stay') {
+            const start = parseTime(a.time)
+            const dur = end - start
+            const minDur = b.category === 'flight' ? 15 : Math.max(30, Math.ceil((dur * 2) / 3))
+            const target = parseTime(b.time) - travel
+            const newEnd = target >= start + minDur ? Math.max(start + minDur, floor5(target)) : start + minDur
+            if (newEnd < end) {
+                a.endTime = addMinutes('00:00', newEnd)
+                changed.add(i - 1)
+                late = newEnd + travel - parseTime(b.time)
+            }
+        }
+        if (late <= 0 || b.category === 'flight') continue
+        const newStart = ceil5(parseTime(b.time) + late)
+        if (newStart > LATEST_SHIFT) continue
+        events[i] = { ...b, ...shiftedEvent(b, addMinutes('00:00', newStart)) }
+        changed.add(i)
+    }
+    return { events, adjusted: changed.size }
 }
 
 export function localChecks(days: Day[]): CheckIssue[] {

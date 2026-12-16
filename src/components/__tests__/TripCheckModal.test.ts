@@ -44,6 +44,15 @@ describe('行程體檢畫面', () => {
         expect(w.find('[data-test="check-ok"]').exists()).toBe(true)
     })
 
+    it('時間和交通問題一次修好', async () => {
+        const { store, w } = setup()
+        store.days[0].events.push({ id: 'c', title: '屋台', location: '', category: 'food', time: '11:40', endTime: '13:00', cost: 0, transports: [{ type: 'walk', duration: 40 }] } as any)
+        await w.vm.$nextTick()
+        await w.find('[data-test="check-fix-all"]').trigger('click')
+        expect(w.find('[data-test="check-ok"]').exists()).toBe(true)
+        expect(store.days[0].events.find(e => e.id === 'c')?.transports?.[0].type).toBe('public')
+    })
+
     it('AI 查公休，移到備案', async () => {
         const { store, w } = setup()
         proxyGenerate.mockResolvedValueOnce({ text: JSON.stringify({ issues: [{ day: 1, title: '太宰府', kind: 'closed', message: '這天休息' }] }) })
