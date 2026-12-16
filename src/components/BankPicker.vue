@@ -14,7 +14,7 @@
       @input="onInput"
       @keydown.down.prevent="move(1)"
       @keydown.up.prevent="move(-1)"
-      @keydown.enter.prevent="pickActive"
+      @keydown.enter="e => shouldSubmitOnEnter(e) && pickActive()"
       @keydown.esc="close"
       @blur="onBlur"
     />
@@ -38,6 +38,7 @@
 </template>
 
 <script setup lang="ts">
+import { shouldSubmitOnEnter } from '../utils/ime'
 import { computed, ref } from 'vue'
 import { searchBanks, bankText, type TwBank } from '../data/twBanks'
 

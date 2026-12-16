@@ -60,7 +60,7 @@
               placeholder="新增項目…"
               :aria-label="`在 ${category.name} 新增項目`"
               class="flex-1 min-w-0 bg-transparent outline-none text-[15px] text-[#33312D] placeholder-[#8C877D]"
-              @keyup.enter="addItemTo(category.id)"
+              @keydown.enter="e => shouldSubmitOnEnter(e) && addItemTo(category.id)"
             >
           </label>
         </section>
@@ -178,7 +178,7 @@
           </div>
           <input 
             v-model="newItemText"
-            @keyup.enter="addItem"
+            @keydown.enter="e => shouldSubmitOnEnter(e) && addItem()"
             type="text" 
             placeholder="新增項目..." 
             class="flex-1 bg-transparent border-none outline-none text-sm placeholder-gray-400"
@@ -228,6 +228,7 @@
 </template>
 
 <script setup lang="ts">
+import { shouldSubmitOnEnter } from '../utils/ime'
 import { ref, computed, watch } from 'vue'
 import { useTripStore } from '../stores/trip.ts'
 import ConfirmModal from '../components/ConfirmModal.vue'
