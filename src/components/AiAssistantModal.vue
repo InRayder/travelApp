@@ -311,6 +311,7 @@ import type { Event } from '../stores/types'
 import { experience, historyFor, pastTripCount } from '../services/experience'
 import { historyPrompt } from '../utils/experience'
 import { foodLinkFor, isJapanTrip, tabelogSearchUrl } from '../utils/foodLink'
+import { upgradeTabelogLinks } from '../services/tabelogLookup'
 
 const md = new MarkdownIt({
   breaks: true,
@@ -662,7 +663,7 @@ const undoAction = (msgIndex: number) => {
   openConfirmModal('復原 AI 修改', message, () => revertModifyDays(msg))
 }
 
-const confirmAction = (msgIndex: number) => {
+const confirmAction = async (msgIndex: number) => {
   const msg = messages.value[msgIndex]
   if (!msg.pendingAction) return
 
@@ -674,12 +675,16 @@ const confirmAction = (msgIndex: number) => {
     const link = ev.category === 'food'
       ? foodLinkFor({ japan: isJapan(), title: String(ev.title || ''), localName, aiLink: /^https?:\/\//.test(String(aiLink || '')) ? String(aiLink) : '' })
       : ''
-    store.insertEvent(data.dayIndex, {
+    const newEvent = {
         id: crypto.randomUUID(),
         ...ev,
         ...(link ? { link } : {}),
         transports: []
-    })
+    }
+    msg.actionStatus = 'confirmed'
+    // 日本餐廳：先去 Tabelog 找真正的店家頁（最多等幾秒，找不到用搜尋連結）
+    await upgradeTabelogLinks([newEvent], [store.destination.city || ''])
+    store.insertEvent(data.dayIndex, newEvent)
   } else if (data.action === 'add_guide') {
     // 使用封裝的 action 新增 Guide
     store.updateGuide(data.name, data.guide)

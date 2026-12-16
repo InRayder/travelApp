@@ -11,6 +11,7 @@ import type { Event, Guide, Transport } from '../stores/types'
 import { historyPrompt } from '../utils/experience'
 import { bookedBrief, fixedForDay, mergeFixed, stayOnNight, type Booked } from './bookings'
 import { foodLinkFor, isJapanTrip } from '../utils/foodLink'
+import { upgradeTabelogLinks } from './tabelogLookup'
 import { settleDay, WALK_LIMIT_MIN } from './tripCheck'
 
 export type Companion = 'solo' | 'couple' | 'friends' | 'family_kids' | 'family_elder'
@@ -505,6 +506,8 @@ export async function planDay(a: PlannerAnswers, outline: TripOutline, dayIndex:
         keepFirstTransport: !!a.booked?.outbound && a.booked.outbound.date === date,
         japan: isJapanTrip({ currency: a.currency, place: a.place }),
     })
+    // 日本餐廳：去 Tabelog 搜一次，換成真正的店家頁（查不到保留搜尋連結）
+    await upgradeTabelogLinks(planned.events, [day.area || '', a.place], ctx.signal)
     // 交出前先過體檢：來不及到、時間重疊、走太遠先自動修好
     return settleDay(mergeFixed(planned.events, fixed, a.booked, date))
 }
