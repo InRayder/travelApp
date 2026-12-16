@@ -435,10 +435,10 @@ const toggleCarry = (key: string) => {
 const historyTrips = computed(() => (experience.useHistory ? pastTripCount() : 0))
 
 type DayState = { status: 'loading' | 'ready' | 'error'; events: Event[]; adopted: boolean; error: string; tried: string[]; split?: boolean; retrying?: boolean }
-/** 交出前過體檢自動調整了幾站（跟 DayState 分開寫，方便和其他改動合併） */
-type DaySettle = { adjusted?: number }
 const outline = ref<TripOutline | null>(null)
 const outlineError = ref('')
+/** 交出前過體檢自動調整了幾站（跟 DayState 分開寫，方便和其他改動合併） */
+type DaySettle = { adjusted?: number }
 const dayStates = ref<(DayState & DaySettle)[]>([])
 const guidePicked = ref<boolean[]>([])
 const title = ref('')
