@@ -261,6 +261,7 @@
                   <div class="flex-1 min-w-0">
                     <div class="text-xs text-[#8A8478]">Day {{ i + 1 }} · {{ dayLabel(i) }}<span v-if="outline.days[i]?.area"> · {{ outline.days[i].area }}</span></div>
                     <div class="font-black">{{ outline.days[i]?.theme }}</div>
+                    <div v-if="d.status === 'ready' && d.adjusted" class="text-xs text-[#4F6234] mt-0.5" :data-test="`wizard-settled-${i}`"><font-awesome-icon icon="fa-solid fa-stethoscope" class="mr-1" />已照交通時間自動調整 {{ d.adjusted }} 站，避免來不及到</div>
                   </div>
                   <span v-if="d.adopted" class="text-xs font-bold text-[#4F6234] bg-[#8FA177]/20 rounded-full px-2 py-1 shrink-0"><font-awesome-icon icon="fa-solid fa-check" /> 已採用</span>
                 </div>
@@ -276,9 +277,6 @@
                     </span>
                   </li>
                 </ol>
-                <div v-if="d.status === 'ready' && d.adjusted" class="px-4 pb-2 text-xs text-[#4F6234]" :data-test="`wizard-settled-${i}`">
-                  <font-awesome-icon icon="fa-solid fa-stethoscope" class="mr-1" />已照交通時間自動調整 {{ d.adjusted }} 站，避免來不及到
-                </div>
                 <div class="px-3 pb-3 flex gap-2">
                   <button type="button" class="flex-1 h-10 rounded-xl text-sm font-bold border border-[#EDE6D3] disabled:opacity-40"
                     :disabled="d.status === 'loading'" :data-test="`wizard-reroll-${i}`" @click="reroll(i)">
@@ -436,10 +434,12 @@ const toggleCarry = (key: string) => {
 }
 const historyTrips = computed(() => (experience.useHistory ? pastTripCount() : 0))
 
-type DayState = { status: 'loading' | 'ready' | 'error'; events: Event[]; adopted: boolean; error: string; tried: string[]; split?: boolean; retrying?: boolean; adjusted?: number }
+type DayState = { status: 'loading' | 'ready' | 'error'; events: Event[]; adopted: boolean; error: string; tried: string[]; split?: boolean; retrying?: boolean }
+/** 交出前過體檢自動調整了幾站（跟 DayState 分開寫，方便和其他改動合併） */
+type DaySettle = { adjusted?: number }
 const outline = ref<TripOutline | null>(null)
 const outlineError = ref('')
-const dayStates = ref<DayState[]>([])
+const dayStates = ref<(DayState & DaySettle)[]>([])
 const guidePicked = ref<boolean[]>([])
 const title = ref('')
 const sync = ref(true)
@@ -706,10 +706,10 @@ async function loadDay(i: number, avoid?: string[]) {
       const r = await planDay(answers.value, outline.value, i, { config: aiConfig(), signal: controller?.signal, avoid, split: state.split })
       if (!r.events.length) throw new Error('AI 沒排出這天的行程，請按「再試一次」')
       state.events = r.events
-      state.adjusted = r.adjusted || 0
       state.tried.push(...r.events.map(e => e.title))
       state.status = 'ready'
       state.retrying = false
+      state.adjusted = r.adjusted || 0
       return
     } catch (e) {
       const err = toAiError(e)
