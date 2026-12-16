@@ -133,6 +133,11 @@
             <input v-model="form.ticketLink" class="w-full bg-orange-50 p-3 rounded-xl outline-none focus:ring-2 focus:ring-orange-200 transition-all text-sm text-orange-800 placeholder-orange-300" placeholder="https://www.klook.com/...">
           </div>
 
+          <div v-if="form.category === 'shop'" class="animate-fade-in">
+            <label class="text-xs font-bold text-red-500 block mb-1"><font-awesome-icon icon="fa-solid fa-store" /> 店家官網</label>
+            <input v-model="form.link" class="w-full bg-red-50/50 p-3 rounded-xl outline-none focus:ring-2 focus:ring-red-200 transition-all text-sm text-red-800 placeholder-red-300" placeholder="https://..." data-test="shop-link">
+          </div>
+
           <div v-if="form.category === 'shop'" class="animate-fade-in border border-red-200 bg-red-50/30 p-3 rounded-xl">
             <label class="text-xs font-bold text-red-500 block mb-2"><font-awesome-icon icon="fa-solid fa-tags" /> 優惠券管理</label>
             <div class="space-y-2">

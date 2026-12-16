@@ -48,3 +48,11 @@ export function foodLinkFor(opts: { japan: boolean; title: string; localName?: s
 export function foodLinkLabel(link: string): string {
     return isTabelogUrl(link) ? 'Tabelog' : '官網'
 }
+
+/** 行程一站的連結按鈕：餐廳是 Tabelog／官網、購物是店家官網，其他就叫「連結」 */
+export function placeLink(ev: { category?: string; link?: string }): { label: string; icon: string } | null {
+    if (!ev.link) return null
+    if (ev.category === 'food') return { label: foodLinkLabel(ev.link), icon: 'fa-solid fa-utensils' }
+    if (ev.category === 'shop') return { label: '官網', icon: 'fa-solid fa-store' }
+    return { label: '連結', icon: 'fa-solid fa-link' }
+}

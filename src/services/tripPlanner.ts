@@ -446,6 +446,7 @@ function foodLinkRule(a: PlannerAnswers, split = false): string {
         return '餐廳（category=food）要填 localName：日文原文店名，含分店名（例如「一蘭 天神西通り店」），要能在 Tabelog 搜到；link 不用填。'
     return split ? '' : FOOD_OFFICIAL_RULE
 }
+const SHOP_LINK_RULE = '購物（category=shop）的 link 填店家官網（確定存在才填），不確定留空。'
 const FOOD_OFFICIAL_RULE = '餐廳（category=food）的 link 填該餐廳的官網（確定存在才填）；沒有官網留空，不要用部落格或訂位平台。'
 
 export async function planDay(a: PlannerAnswers, outline: TripOutline, dayIndex: number, ctx: PlannerCtx & { avoid?: string[]; split?: boolean }): Promise<PlannedDay> {
@@ -480,6 +481,7 @@ export async function planDay(a: PlannerAnswers, outline: TripOutline, dayIndex:
             ? '這一步先把站點排好：交通填方式、分鐘數和簡短說明就好，業者、路線、費用、官網下一步再補。notes 寫必吃、公休、要不要預約、門票（40 字內）。'
             : '欄位盡量填滿：endTime、交通（業者、路線、方向、每人費用、分鐘數）、notes（必吃、公休、要不要預約、門票，40 字內），link 只填確定存在的官網。',
         foodLinkRule(a, split),
+        split ? '' : SHOP_LINK_RULE,
         '包含午餐、晚餐（category 用 food）；最後一站如果是飯店 check-in 用 stay。',
         `時間規則（排完會自動檢查）：time 是「抵達這站」的時間，transportMinutes 是從上一站過來要花的時間，所以「上一站 endTime ＋ 這站 transportMinutes」一定要早於或等於這站 time，不能把上一站的結束時間直接當成下一站的開始時間。走路超過 ${WALK_LIMIT_MIN} 分鐘就改搭車。`,
         `費用用 ${a.currency} 估每人花費。全部用台灣繁體中文。`,
@@ -520,6 +522,7 @@ export async function fillDetails(a: PlannerAnswers, outline: TripOutline, dayIn
         'stops 每一筆用 index 對應上面的編號：搭車的站填交通業者、路線或車種、往哪個方向、每人交通費（' + a.currency + '）；走路的不用填交通。',
         'link 只填確定存在的官網或 Google 地圖網址，不確定留空，不要編。',
         isJapanTrip({ currency: a.currency, place: a.place }) ? '日本的餐廳不用填 link（程式會接 Tabelog）。' : FOOD_OFFICIAL_RULE,
+        SHOP_LINK_RULE,
         outline.guides.length ? `攻略卡：${outline.guides.map(g => g.title).join('、')}。去到攻略卡的地方，guide 填它的標題（一字不差）。` : '',
         '全部用台灣繁體中文。',
     ].filter(Boolean).join('\n')

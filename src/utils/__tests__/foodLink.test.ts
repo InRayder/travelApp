@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { foodLinkFor, foodLinkLabel, isJapanTrip, searchNameOf, tabelogSearchUrl } from '../foodLink'
+import { foodLinkFor, foodLinkLabel, isJapanTrip, placeLink, searchNameOf, tabelogSearchUrl } from '../foodLink'
 
 describe('餐廳連結', () => {
     it('判斷是不是去日本', () => {
@@ -30,5 +30,12 @@ describe('餐廳連結', () => {
     it('按鈕文字', () => {
         expect(foodLinkLabel('https://tabelog.com/rstLst/?sk=a')).toBe('Tabelog')
         expect(foodLinkLabel('https://example.com')).toBe('官網')
+    })
+
+    it('行程一站的連結按鈕：餐廳、購物、其他', () => {
+        expect(placeLink({ category: 'food', link: 'https://tabelog.com/rstLst/?sk=a' })).toEqual({ label: 'Tabelog', icon: 'fa-solid fa-utensils' })
+        expect(placeLink({ category: 'shop', link: 'https://example.com' })).toEqual({ label: '官網', icon: 'fa-solid fa-store' })
+        expect(placeLink({ category: 'fun', link: 'https://example.com' })?.label).toBe('連結')
+        expect(placeLink({ category: 'shop' })).toBeNull()
     })
 })
