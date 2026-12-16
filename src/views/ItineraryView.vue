@@ -328,6 +328,7 @@
     />
 
     <TripCheckModal :isOpen="checkOpen" @close="checkOpen = false" @go="goToIssue" />
+    <DayAiModal :isOpen="dayAiOpen" :dayIndex="currentDayIndex" @close="dayAiOpen = false" @more="openFullFill" />
     <TripWizardModal fill :isOpen="aiFillOpen" @close="aiFillOpen = false" />
     <BookingsModal :isOpen="bookingsOpen" :initialFilter="bookingsFilter" @close="bookingsOpen = false" @go="goToBooking" />
 
@@ -413,6 +414,7 @@ import ConfirmModal from '../components/ConfirmModal.vue'
 import ItineraryThreePane from '../components/tablet/ItineraryThreePane.vue'
 import ItineraryMapSheet from '../components/tablet/ItineraryMapSheet.vue'
 import TripWizardModal from '../components/TripWizardModal.vue'
+import DayAiModal from '../components/DayAiModal.vue'
 import { useLayoutMode } from '../composables/useLayoutMode'
 import { useConfirmModal } from '../composables/useConfirmModal'
 import { useRoute, useRouter } from 'vue-router'
@@ -426,10 +428,15 @@ const { days, attractionGuides } = storeToRefs(store)
 
 const currentDayIndex = ref(0)
 const route = useRoute()
-/** 空白的天按「用 AI 生成行程」：跟「AI 幫我排一趟」同一套精靈，只補空白的天 */
+/** 空白的天按「用 AI 生成行程」：一個畫面排好這一天；想一次補多天再開完整規劃（只補空白的天） */
+const dayAiOpen = ref(false)
 const aiFillOpen = ref(false)
 const openAiFill = () => {
   if (!store.guardEdit()) return
+  dayAiOpen.value = true
+}
+const openFullFill = () => {
+  dayAiOpen.value = false
   aiFillOpen.value = true
 }
 const router = useRouter()

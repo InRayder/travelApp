@@ -480,12 +480,13 @@ function foodLinkRule(a: PlannerAnswers, split = false): string {
 const SHOP_LINK_RULE = '購物（category=shop）的 link 填店家官網（確定存在才填），不確定留空。'
 const FOOD_OFFICIAL_RULE = '餐廳（category=food）的 link 填該餐廳的官網（確定存在才填）；沒有官網留空，不要用部落格或訂位平台。'
 
-export async function planDay(a: PlannerAnswers, outline: TripOutline, dayIndex: number, ctx: PlannerCtx & { avoid?: string[]; split?: boolean; wish?: string }): Promise<PlannedDay> {
+export async function planDay(a: PlannerAnswers, outline: TripOutline, dayIndex: number, ctx: PlannerCtx & { avoid?: string[]; split?: boolean; wish?: string; skipStay?: boolean }): Promise<PlannedDay> {
     const day = outline.days[dayIndex]
     const date = addDays(a.startDate, dayIndex)
     const fixed = fixedForDay(a.booked, date)
     const bookedStay = fixed.skip.includes('stay')
-    const stay = bookedStay ? { checkIn: false, nights: 0 } : stayPlan(outline, dayIndex)
+    // skipStay：只排單一天時不知道住宿怎麼安排，就不幫忙排入住
+    const stay = bookedStay || ctx.skipStay ? { checkIn: false, nights: 0 } : stayPlan(outline, dayIndex)
     const others = othersSummary(outline, dayIndex)
     const split = !!ctx.split
     const wish = str(ctx.wish, 200)
@@ -615,5 +616,23 @@ export function toGuide(g: PlannedGuide, index: number): Guide {
         media_type: 'web',
         location: { name: g.location, ...(g.lat !== undefined && g.lng !== undefined ? { coordinates: [g.lat, g.lng] as [number, number] } : {}) },
         status: 'want_to_go',
+    }
+}
+
+/**
+ * 行程頁空白的天按「用 AI 生成行程」：只排這一天，不先排大綱（只用 1 次 AI）。
+ * 用目前行程組出大綱：已排好的天放實際站點（避免重複），要排的這天主題留給 AI 判斷。
+ */
+export function quickDayOutline(days: { events?: { title: string }[] }[], dayIndex: number, area: string): TripOutline {
+    const n = Math.max(days.length, dayIndex + 1)
+    return {
+        title: '',
+        summary: '',
+        guides: [],
+        days: Array.from({ length: n }, (_, i) => ({
+            theme: i === dayIndex ? '自由安排' : `第 ${i + 1} 天`,
+            area: i === dayIndex ? area : '',
+            spots: (days[i]?.events || []).map(e => e.title).filter(Boolean).slice(0, 8),
+        })),
     }
 }
