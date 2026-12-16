@@ -8,6 +8,7 @@
  */
 import { generateJson, toAiError, Type, type AiCallConfig, type Schema } from './geminiClient'
 import type { Event, Guide, Transport } from '../stores/types'
+import { historyPrompt } from '../utils/experience'
 import { bookedBrief, fixedForDay, mergeFixed, stayOnNight, type Booked } from './bookings'
 
 export type Companion = 'solo' | 'couple' | 'friends' | 'family_kids' | 'family_elder'
@@ -46,6 +47,10 @@ export interface PlannerAnswers {
     followUps?: string[]
     /** 已經訂好的航班、住宿（選填）：排行程的固定點 */
     booked?: Booked
+    /** 上次沒去成、這次要優先排的地方（經驗回流） */
+    carryOver?: string[]
+    /** 過去旅行的偏好摘要（經驗回流；使用者可以取消） */
+    history?: string
 }
 
 export interface FollowUpQuestion {
@@ -256,6 +261,8 @@ function brief(a: PlannerAnswers): string {
         a.note?.trim() ? `補充（一定要照做）：${a.note.trim()}` : '',
         bookedBrief(a.booked),
         a.followUps?.length ? `使用者另外回答（請照著排）：\n${a.followUps.map(x => `- ${x}`).join('\n')}` : '',
+        a.carryOver?.length ? `上次沒去成、這次想去（請優先排進去）：${a.carryOver.join('、')}` : '',
+        historyPrompt(a.history || ''),
     ].filter(Boolean).join('\n')
 }
 

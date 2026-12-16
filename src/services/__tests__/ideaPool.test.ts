@@ -116,4 +116,13 @@ describe('想去池', () => {
         expect(prompt).toContain('19:00 屋台')
         expect(r.placements[0]).toMatchObject({ key: '太宰府', time: '14:00' })
     })
+
+    it('經驗回流：有偏好摘要才附上', async () => {
+        proxyGenerate.mockResolvedValue({ text: JSON.stringify({ placements: [], skipped: [] }) })
+        const base = { config: { enableGoogleSearch: false }, place: '福岡・日本', days: [{ dateStr: '1/4 (Mon)', events: [] }], candidates: [{ key: '太宰府', guide: guide('太宰府'), love: 0, must: 0 }] }
+        await planFromPool({ ...base, history: '踩雷過，不要再排：○○食堂' } as any)
+        await planFromPool(base as any)
+        expect(proxyGenerate.mock.calls[0][0].contents).toContain('踩雷過，不要再排：○○食堂')
+        expect(proxyGenerate.mock.calls[1][0].contents).not.toContain('過去的旅行經驗')
+    })
 })

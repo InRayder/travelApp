@@ -42,13 +42,33 @@
                 class="px-3 h-9 rounded-full text-sm font-bold border"
                 :class="form.destId === p.id ? 'bg-[#2E2C29] text-white border-[#2E2C29]' : 'bg-white border-[#EDE6D3]'"
                 :data-test="`wizard-dest-${p.id}`"
-                @click="form.destId = p.id">{{ p.country }}</button>
+                @click="pickDest(p.id)">{{ p.country }}</button>
               <button type="button" class="px-3 h-9 rounded-full text-sm font-bold border"
                 :class="form.destId === 'custom' ? 'bg-[#2E2C29] text-white border-[#2E2C29]' : 'bg-white border-[#EDE6D3]'"
-                @click="form.destId = 'custom'">其他</button>
+                @click="pickDest('custom')">其他</button>
             </div>
             <input v-if="form.destId === 'custom'" v-model="form.country" type="text" placeholder="國家，例如 土耳其"
-              class="h-11 px-3 rounded-xl border border-[#EDE6D3] bg-white" />
+              class="h-11 px-3 rounded-xl border border-[#EDE6D3] bg-white" @change="resetCarry" />
+            <!-- 經驗回流：同一個國家上次沒去成的想去 -->
+            <section v-if="carryList.length" class="rounded-2xl bg-[#FFF6DB] border border-[#F3D06B] px-4 py-3 flex flex-col gap-2" data-test="wizard-carry">
+              <div>
+                <p class="font-bold text-sm">上次沒去成的 {{ carryList.length }} 個地方，要帶進來嗎？</p>
+                <p class="text-xs text-[#6E695F] mt-0.5">勾選的會變成新行程的「想去」攻略，AI 也會優先排。都不勾就不帶。</p>
+              </div>
+              <label v-for="w in carryShown" :key="w.key" class="flex items-center gap-2.5 rounded-xl bg-white/80 px-3 py-2" :data-test="`wizard-carry-${w.key}`">
+                <input type="checkbox" class="w-4 h-4 accent-[#E6B422] shrink-0" :checked="form.carryPicked.includes(w.key)" @change="toggleCarry(w.key)" />
+                <span class="flex-1 min-w-0">
+                  <span class="block text-sm font-bold truncate">{{ w.name }}<span v-if="w.must" class="ml-1.5 text-[10px] font-bold text-[#8A6A06] bg-[#FBE7A6] rounded px-1 py-px align-middle">一定要</span></span>
+                  <span class="block text-[11px] text-[#8A8478] truncate">{{ w.fromTitle }}・{{ w.fromStart.slice(0, 7).replace('-', '/') }}</span>
+                </span>
+              </label>
+              <div class="flex items-center gap-3 text-xs font-bold">
+                <button v-if="carryList.length > CARRY_PREVIEW" type="button" class="text-[#8A6A06]" @click="carryAll = !carryAll">{{ carryAll ? '收起' : `顯示全部 ${carryList.length} 個` }}</button>
+                <span class="flex-1"></span>
+                <button type="button" class="text-[#6E695F]" data-test="wizard-carry-all" @click="form.carryPicked = carryList.map(w => w.key)">全選</button>
+                <button type="button" class="text-[#6E695F]" data-test="wizard-carry-none" @click="form.carryPicked = []">都不要</button>
+              </div>
+            </section>
             <label class="flex flex-col gap-1">
               <span class="text-sm font-bold">城市或區域</span>
               <input v-model="form.city" type="text" placeholder="例如 九州（福岡、由布院）" data-test="wizard-city"
@@ -172,6 +192,13 @@
               <span class="text-sm font-bold">還有什麼要注意？（選填）</span>
               <textarea v-model="form.note" rows="3" placeholder="例如：住博多站附近、第 3 天要自駕、不吃生食、一定要去太宰府"
                 class="px-3 py-2 rounded-xl border border-[#EDE6D3] bg-white text-sm" data-test="wizard-note"></textarea>
+            </label>
+            <label v-if="historyTrips" class="flex items-start gap-2.5 rounded-xl border border-[#EDE6D3] bg-white px-3 py-2.5" data-test="wizard-use-history">
+              <input v-model="form.useHistory" type="checkbox" class="mt-0.5 w-4 h-4 accent-[#E6B422] shrink-0" />
+              <span>
+                <span class="block text-sm font-bold">參考我過去的旅行（{{ historyTrips }} 趟）</span>
+                <span class="block text-xs text-[#6E695F] mt-0.5">AI 會參考你按讚、踩雷的地方和平常的步調。想排得跟以前不一樣就取消。</span>
+              </span>
             </label>
           </template>
 
@@ -334,6 +361,9 @@ import { shrinkImageDataUrl } from '../utils/imageResize'
 import { CATEGORY_IDS, CATEGORY_ORDER, buildTemplate, detectCtx, type TemplateItem } from '../data/checklistTemplates'
 import { stopsOf, suggestChecklist } from '../services/checklistAi'
 import { clearWizardDraft, loadWizardDraft, saveWizardDraft, type WizardDraft } from '../services/wizardDraft'
+import { passportEntries } from '../services/passport'
+import { experience, historyFor, pastTripCount } from '../services/experience'
+import { carryOverWishes, sameName, wishToGuide } from '../utils/experience'
 import {
   COMPANIONS, INTERESTS, PACES, askFollowUps, planDay, planOutline, toGuide,
   type Companion, type FollowUpQuestion, type Pace, type PlannerAnswers, type TripOutline,
@@ -374,7 +404,34 @@ const form = reactive({
   note: '',
   pace: 'normal' as Pace,
   booked: emptyBooked(),
+  /** 經驗回流：要帶進來的沒去成地方（比對用的 key） */
+  carryPicked: [] as string[],
+  /** 這次要不要參考過去的旅行 */
+  useHistory: true,
 })
+
+// ===== 經驗回流 =====
+const CARRY_PREVIEW = 6
+const carryAll = ref(false)
+const carryList = computed(() => (experience.useHistory
+  ? carryOverWishes(passportEntries.value, { country: form.destId, countryName: form.country.trim() })
+  : []))
+const carryShown = computed(() => (carryAll.value ? carryList.value : carryList.value.slice(0, CARRY_PREVIEW)))
+const carryPickedList = computed(() => carryList.value.filter(w => form.carryPicked.includes(w.key)))
+/** 換目的地：重新預設勾選「一定要」的 */
+const resetCarry = () => {
+  carryAll.value = false
+  form.carryPicked = carryList.value.filter(w => w.must).map(w => w.key)
+}
+const pickDest = (id: string) => {
+  if (form.destId === id) return
+  form.destId = id
+  resetCarry()
+}
+const toggleCarry = (key: string) => {
+  form.carryPicked = form.carryPicked.includes(key) ? form.carryPicked.filter(k => k !== key) : [...form.carryPicked, key]
+}
+const historyTrips = computed(() => (experience.useHistory ? pastTripCount() : 0))
 
 type DayState = { status: 'loading' | 'ready' | 'error'; events: Event[]; adopted: boolean; error: string; tried: string[]; split?: boolean; retrying?: boolean }
 const outline = ref<TripOutline | null>(null)
@@ -390,6 +447,8 @@ let controller: AbortController | null = null
 watch(() => props.isOpen, open => {
   if (!open) return
   step.value = 0
+  form.useHistory = true
+  resetCarry()
   outline.value = null
   outlineError.value = ''
   dayStates.value = []
@@ -615,6 +674,8 @@ const answers = computed<PlannerAnswers>(() => {
     currency: preset.value?.currency || 'USD',
     followUps: followUpLines.value,
     booked: hasBooked(form.booked) ? JSON.parse(JSON.stringify(form.booked)) : undefined,
+    carryOver: carryPickedList.value.map(w => w.name),
+    history: form.useHistory ? historyFor() : '',
   }
 })
 
@@ -719,6 +780,10 @@ async function create() {
     store.initBlankTrip(id, name)
     const guides: Record<string, Guide> = {}
     outline.value.guides.forEach((g, i) => { if (guidePicked.value[i] && !guides[g.title]) guides[g.title] = toGuide(g, i) })
+    // 上次沒去成、這次勾選帶進來的（AI 已經做成攻略卡的就不重複）
+    carryPickedList.value.forEach((w, i) => {
+      if (!Object.keys(guides).some(k => sameName(k, w.name))) guides[w.name] = wishToGuide(w, i)
+    })
     const p = preset.value
     store.applyPlannedTrip({
       startDate: form.startDate,

@@ -34,6 +34,20 @@
                     <font-awesome-icon :icon="isAllPowerfulMode ? 'fa-solid fa-toggle-on' : 'fa-solid fa-toggle-off'" />
                     {{ isAllPowerfulMode ? '全能模式' : '一般模式' }}
                 </button>
+                <!-- 經驗回流：要不要參考過去的旅行（預設參考，可以取消） -->
+                <button
+                    v-if="historyTrips"
+                    type="button"
+                    class="text-[10px] px-2 py-0.5 rounded-full border transition-all flex items-center gap-1"
+                    :class="useHistory ? 'bg-amber-50 border-amber-200 text-amber-700' : 'bg-gray-50 border-gray-200 text-gray-400'"
+                    :aria-pressed="useHistory"
+                    :title="useHistory ? '目前會參考你過去旅行按讚、踩雷的地方，點一下取消' : '目前不參考過去的旅行，點一下改成參考'"
+                    data-test="assistant-use-history"
+                    @click="useHistory = !useHistory"
+                >
+                    <font-awesome-icon :icon="useHistory ? 'fa-solid fa-clock-rotate-left' : 'fa-solid fa-ban'" />
+                    {{ useHistory ? `參考過去 ${historyTrips} 趟` : '不參考過去' }}
+                </button>
               </div>
             </div>
           </div>
@@ -294,6 +308,8 @@ import { useAiAvailable } from '../composables/useAiAvailable'
 import { useLayoutMode } from '../composables/useLayoutMode'
 import { buildDayDiffs } from '../utils/itineraryDiff'
 import type { Event } from '../stores/types'
+import { experience, historyFor, pastTripCount } from '../services/experience'
+import { historyPrompt } from '../utils/experience'
 
 const md = new MarkdownIt({
   breaks: true,
@@ -309,6 +325,9 @@ const { isPhone } = useLayoutMode()
 
 const emit = defineEmits(['close', 'open-settings'])
 const store = useTripStore()
+// 經驗回流：這次對話要不要參考過去的旅行
+const useHistory = ref(true)
+const historyTrips = computed(() => (experience.useHistory ? pastTripCount({ id: store.id || '', title: store.title, startDate: store.startDate }) : 0))
 const conversationStore = useConversationStore()
 
 /** 套用 modify_days 前留下的快照，用於一鍵復原 */
@@ -426,11 +445,12 @@ const getSystemInstruction = () => {
     travelers: store.travelerList.map(t => t.name)
   }
   
+  const history = historyPrompt(historyFor({ id: store.id || '', title: store.title, startDate: store.startDate }, useHistory.value))
   let instruction = `
     You are a helpful travel assistant for a trip to ${store.destination.placeEn}.
     Here is the user's current itinerary JSON data:
     ${JSON.stringify(tripData)}
-    
+    ${history ? `\n    ${history.replace(/\n/g, '\n    ')}\n` : ''}
     Use Traditional Chinese (Taiwan) for your responses.
 
     You can perform the following actions if the user asks:

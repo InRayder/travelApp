@@ -76,6 +76,8 @@ import { useTripStore } from '../stores/trip'
 import { useNotificationStore } from '../stores/notification'
 import { toAiError } from '../services/geminiClient'
 import { ISSUE_META, aiCheck, localChecks, shiftedEvent, type CheckIssue } from '../services/tripCheck'
+import { dislikedFor } from '../services/experience'
+import { dislikedChecks } from '../utils/experience'
 
 const props = defineProps<{ isOpen: boolean }>()
 const emit = defineEmits<{ (e: 'close'): void; (e: 'go', dayIndex: number, eventId?: string): void }>()
@@ -98,7 +100,9 @@ watch(() => store.id, () => { aiRaw.value = []; aiState.value = 'idle'; ignored.
 
 const exists = (it: CheckIssue) => !it.eventId || !!store.days[it.dayIndex]?.events.some(e => e.id === it.eventId)
 const aiIssues = computed(() => aiRaw.value.filter(exists))
-const issues = computed(() => [...localChecks(store.days), ...aiIssues.value].filter(it => !ignored.has(it.id)))
+// 經驗回流：踩雷過的地方（設定裡關掉「參考我過去的旅行」就不提醒）
+const disliked = computed(() => dislikedFor({ id: store.id || '', title: store.title, startDate: store.startDate }))
+const issues = computed(() => [...localChecks(store.days), ...dislikedChecks(store.days, disliked.value), ...aiIssues.value].filter(it => !ignored.has(it.id)))
 const grouped = computed(() => {
   const map = new Map<number, CheckIssue[]>()
   for (const it of issues.value) map.set(it.dayIndex, [...(map.get(it.dayIndex) || []), it])

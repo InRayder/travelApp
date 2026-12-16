@@ -26,6 +26,20 @@ import { AiError } from '../../services/geminiClient'
 import { aiAccess } from '../../services/aiProxy'
 import { useTripStore } from '../../stores/trip'
 import { useTripListStore } from '../../stores/tripList'
+import { passport } from '../../services/passport'
+import { setUseHistory } from '../../services/experience'
+import type { PassportEntry } from '../../utils/passport'
+
+const pastTrip = (over: Partial<PassportEntry> = {}): PassportEntry => ({
+    v: 1, title: '九州冬季 5 天', country: 'jp', countryName: '日本', cities: ['福岡'], start: '2025-12-13', end: '2025-12-17',
+    days: 5, spots: 20, km: 300, path: [], spotsPerDay: 4, moments: [], drive: false, diaryDays: 0, expenses: 0, updatedAt: '',
+    liked: [{ name: '一蘭拉麵', cat: 'food' }], disliked: [{ name: '○○食堂', cat: 'food' }],
+    wishlist: [
+        { name: '門司港', desc: '復古港町', tags: ['散步'], must: true, lat: 33.94, lng: 130.96 },
+        { name: '柳川遊船', desc: '水鄉', tags: [], must: false },
+    ],
+    ...over,
+})
 
 const ev = (title: string, time: string) => ({ id: title, title, time, location: title, category: 'fun', cost: 0, currency: 'JPY', notes: '' })
 
@@ -38,6 +52,9 @@ beforeEach(() => {
     suggestChecklist.mockReset()
     suggestChecklist.mockResolvedValue([{ text: '天滿宮梅枝餅要現金', category: '行前準備', why: '太宰府' }])
     Object.assign(aiAccess, { available: true, hasAccess: true })
+    passport.local = {}
+    passport.cloud = {}
+    setUseHistory(true)
 })
 
 const mountWizard = async () => {
@@ -279,5 +296,73 @@ describe('AI 開新行程精靈', () => {
         expect(w.find('[data-test="wizard-no-ai"]').exists()).toBe(true)
         for (let i = 0; i < 4; i++) await w.find('[data-test="wizard-next"]').trigger('click')
         expect(w.find('[data-test="wizard-start-plan"]').attributes('disabled')).toBeDefined()
+    })
+
+    it('經驗回流：帶入上次沒去成的地方、參考過去的旅行（都可以取消）', async () => {
+        passport.local = { old: pastTrip(), kr: pastTrip({ title: '首爾', country: 'kr', countryName: '韓國', wishlist: [{ name: '廣藏市場', desc: '', tags: [], must: false }] }) }
+        planOutline.mockResolvedValue({ title: '再訪九州', summary: 'S', days: [{ theme: 'a', area: '', spots: [] }], guides: [] })
+        planDay.mockResolvedValue({ events: [ev('屋台', '19:00')] })
+        const w = await mountWizard()
+        // 日本：列出九州沒去成的，一定要的先勾好；韓國的不列
+        const card = w.find('[data-test="wizard-carry"]')
+        expect(card.text()).toContain('上次沒去成的 2 個地方')
+        expect(card.text()).not.toContain('廣藏市場')
+        const boxes = card.findAll('input[type="checkbox"]')
+        expect((boxes[0].element as HTMLInputElement).checked).toBe(true)
+        expect((boxes[1].element as HTMLInputElement).checked).toBe(false)
+        await boxes[1].setValue(true)
+        // 換成韓國：換成首爾的
+        await w.find('[data-test="wizard-dest-kr"]').trigger('click')
+        expect(w.find('[data-test="wizard-carry"]').text()).toContain('廣藏市場')
+        await w.find('[data-test="wizard-dest-jp"]').trigger('click')
+        await w.find('[data-test="wizard-carry-all"]').trigger('click')
+        for (let k = 5; k > 1; k--) await w.find('[aria-label="少一天"]').trigger('click')
+        for (let i = 0; i < 3; i++) await w.find('[data-test="wizard-next"]').trigger('click')
+        // 喜歡什麼：參考過去的旅行，預設打勾
+        const hist = w.find('[data-test="wizard-use-history"]')
+        expect(hist.text()).toContain('2 趟')
+        expect((hist.find('input').element as HTMLInputElement).checked).toBe(true)
+        await w.find('[data-test="wizard-next"]').trigger('click')
+        await w.find('[data-test="wizard-start-plan"]').trigger('click')
+        await flushPromises()
+        let a = planOutline.mock.calls[0][0]
+        expect(a.carryOver).toEqual(['門司港', '柳川遊船'])
+        expect(a.history).toContain('踩雷過，不要再排：○○食堂')
+
+        await w.find('[data-test="wizard-adopt-0"]').trigger('click')
+        await w.find('[data-test="wizard-create"]').trigger('click')
+        await flushPromises()
+        const store = useTripStore()
+        expect(store.attractionGuides['門司港']).toMatchObject({ status: 'want_to_go', user_notes: '上次「九州冬季 5 天」沒去成（當時標一定要）' })
+        expect(store.attractionGuides['柳川遊船'].status).toBe('want_to_go')
+
+        // 再開一次：取消「參考過去」、都不帶
+        planOutline.mockClear()
+        await w.setProps({ isOpen: false })
+        await w.setProps({ isOpen: true })
+        await w.find('[data-test="wizard-carry-none"]').trigger('click')
+        for (let i = 0; i < 3; i++) await w.find('[data-test="wizard-next"]').trigger('click')
+        await w.find('[data-test="wizard-use-history"] input').setValue(false)
+        await w.find('[data-test="wizard-next"]').trigger('click')
+        await w.find('[data-test="wizard-start-plan"]').trigger('click')
+        await flushPromises()
+        a = planOutline.mock.calls[0][0]
+        expect(a.carryOver).toEqual([])
+        expect(a.history).toBe('')
+    })
+
+    it('經驗回流：設定裡關掉就完全不參考', async () => {
+        passport.local = { old: pastTrip() }
+        setUseHistory(false)
+        planOutline.mockResolvedValue({ title: 'T', summary: 'S', days: [{ theme: 'a', area: '', spots: [] }], guides: [] })
+        planDay.mockResolvedValue({ events: [] })
+        const w = await mountWizard()
+        expect(w.find('[data-test="wizard-carry"]').exists()).toBe(false)
+        for (let i = 0; i < 3; i++) await w.find('[data-test="wizard-next"]').trigger('click')
+        expect(w.find('[data-test="wizard-use-history"]').exists()).toBe(false)
+        await w.find('[data-test="wizard-next"]').trigger('click')
+        await w.find('[data-test="wizard-start-plan"]').trigger('click')
+        await flushPromises()
+        expect(planOutline.mock.calls[0][0].history).toBe('')
     })
 })

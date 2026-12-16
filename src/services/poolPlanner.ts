@@ -2,6 +2,7 @@
  * 想去池 → 行程（P3）：AI 依旅伴的票數，把「想去」的攻略排進現有行程。
  * 一定要的優先、票多的優先；排不下的列出原因。一次呼叫。
  */
+import { historyPrompt } from '../utils/experience'
 import { generateJson, Type, type AiCallConfig, type Schema } from './geminiClient'
 import type { Day, Event, Guide } from '../stores/types'
 
@@ -91,7 +92,7 @@ export function normalizePoolPlan(raw: any, candidates: PoolCandidate[], dayCoun
     return { placements, skipped }
 }
 
-export async function planFromPool(ctx: { config?: AiCallConfig | null; place: string; days: Day[]; candidates: PoolCandidate[]; signal?: AbortSignal }): Promise<PoolPlan> {
+export async function planFromPool(ctx: { config?: AiCallConfig | null; place: string; days: Day[]; candidates: PoolCandidate[]; signal?: AbortSignal; history?: string }): Promise<PoolPlan> {
     const list = ctx.candidates.map((c, i) => {
         const votes = [c.must ? `一定要 ${c.must} 票` : '', c.love ? `想去 ${c.love} 票` : ''].filter(Boolean).join('、') || '還沒人投票'
         return `${i}. ${c.key}（${c.guide.location?.name || '地點未填'}）${votes}${c.guide.tips ? `；小撇步：${c.guide.tips.slice(0, 80)}` : ''}`
@@ -110,6 +111,7 @@ export async function planFromPool(ctx: { config?: AiCallConfig | null; place: s
         '- 排在同一區、順路的那天，時間放進空檔，不要跟現有行程重疊；不要動現有行程。',
         '- 注意公休日與營業時間；排不下的放 skipped 並說明原因（例如「這幾天都不順路」）。',
         '- reason 用台灣繁體中文。',
+        ...(ctx.history ? ['', historyPrompt(ctx.history)] : []),
     ].join('\n')
     const raw = await generateJson<any>({ config: ctx.config, prompt, schema: SCHEMA, signal: ctx.signal, timeoutMs: 55_000 })
     return normalizePoolPlan(raw, ctx.candidates, ctx.days.length)
