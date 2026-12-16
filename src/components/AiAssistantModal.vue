@@ -310,6 +310,8 @@ import { buildDayDiffs } from '../utils/itineraryDiff'
 import type { Event } from '../stores/types'
 import { experience, historyFor, pastTripCount } from '../services/experience'
 import { historyPrompt } from '../utils/experience'
+import { foodLinkFor, isJapanTrip, tabelogSearchUrl } from '../utils/foodLink'
+import { upgradeTabelogLinks } from '../services/tabelogLookup'
 
 const md = new MarkdownIt({
   breaks: true,
@@ -478,7 +480,9 @@ const getSystemInstruction = () => {
         "time": "HH:MM",
         "category": "fun" | "food" | "shop" | "stay" | "transport",
         "cost": number,
-        "notes": "Description"
+        "notes": "Description",
+        "localName": "Restaurants only: the shop name in the local language (Japanese name incl. branch in Japan)",
+        "link": "Restaurants only, outside Japan: official website URL, empty if unsure"
       }
     }
 
@@ -525,6 +529,16 @@ const getSystemInstruction = () => {
       `
   }
 
+  instruction += isJapan()
+    ? `
+    When you recommend restaurants in Japan, add a Tabelog search link for each one as a Markdown link,
+    using its Japanese name: [Tabelog](${tabelogSearchUrl('日本語の店名')}) (replace the keyword with the real Japanese name).
+    Never invent a Tabelog restaurant page URL (tabelog.com/.../A1234/...); only use this search format.
+  `
+    : `
+    When you recommend restaurants, add the restaurant's official website as a Markdown link only if you are sure it exists. Never invent URLs.
+  `
+
   instruction += `
     IMPORTANT: 
     - Output the JSON object on a separate line.
@@ -566,6 +580,8 @@ const countRemoved = (action: any) =>
 const snapshotDays = (dayIndexes: number[]) =>
   JSON.stringify(dayIndexes.map(i => store.days[i]?.events ?? null))
 
+const isJapan = () => isJapanTrip({ destId: store.destination.id, country: store.destination.country, currency: store.settings.currency })
+
 const applyModifyDays = (msg: ChatMessage) => {
   const data = msg.pendingAction
   const diffs = getDayDiffs(data)
@@ -594,6 +610,8 @@ const applyModifyDays = (msg: ChatMessage) => {
   validMods.forEach((mod: any) => {
     store.days[mod.dayIndex].events = (mod.events || []).map((evt: any) => ({
       ...evt,
+      // 新排進來的日本餐廳沒連結：補 Tabelog 搜尋
+      ...(evt.category === 'food' && !evt.link && isJapan() && evt.title ? { link: foodLinkFor({ japan: true, title: String(evt.title) }) } : {}),
       id: evt.id || crypto.randomUUID(),
       transports: evt.transports || []
     }))
@@ -645,7 +663,7 @@ const undoAction = (msgIndex: number) => {
   openConfirmModal('復原 AI 修改', message, () => revertModifyDays(msg))
 }
 
-const confirmAction = (msgIndex: number) => {
+const confirmAction = async (msgIndex: number) => {
   const msg = messages.value[msgIndex]
   if (!msg.pendingAction) return
 
@@ -653,11 +671,20 @@ const confirmAction = (msgIndex: number) => {
   
   if (data.action === 'add_event') {
     // 使用封裝的 action 新增事件
-    store.insertEvent(data.dayIndex, {
+    const { localName, link: aiLink, ...ev } = data.event || {}
+    const link = ev.category === 'food'
+      ? foodLinkFor({ japan: isJapan(), title: String(ev.title || ''), localName, aiLink: /^https?:\/\//.test(String(aiLink || '')) ? String(aiLink) : '' })
+      : ''
+    const newEvent = {
         id: crypto.randomUUID(),
-        ...data.event,
+        ...ev,
+        ...(link ? { link } : {}),
         transports: []
-    })
+    }
+    msg.actionStatus = 'confirmed'
+    // 日本餐廳：先去 Tabelog 找真正的店家頁（最多等幾秒，找不到用搜尋連結）
+    await upgradeTabelogLinks([newEvent], [store.destination.city || ''])
+    store.insertEvent(data.dayIndex, newEvent)
   } else if (data.action === 'add_guide') {
     // 使用封裝的 action 新增 Guide
     store.updateGuide(data.name, data.guide)
