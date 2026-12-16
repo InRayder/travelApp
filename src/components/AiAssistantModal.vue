@@ -265,7 +265,7 @@
             <div class="flex gap-2 relative">
             <textarea 
               v-model="inputText" 
-              @keydown.enter.prevent="sendMessage"
+              @keydown.enter="e => shouldSubmitOnEnter(e, { allowShiftNewline: true }) && sendMessage()"
               rows="1"
               class="w-full bg-gray-50 p-3 pr-12 rounded-xl outline-none text-sm resize-none max-h-32 focus:ring-2 focus:ring-purple-100 border border-gray-200 transition-all"
               :placeholder="isAllPowerfulMode ? '全能模式：請輸入修改指令...' : '輸入訊息...'"
@@ -296,6 +296,7 @@
 </template>
 
 <script setup lang="ts">
+import { shouldSubmitOnEnter } from '../utils/ime'
 import { ref, computed, watch, nextTick, toRef } from 'vue'
 import { useTripStore } from '../stores/trip'
 import { useConversationStore } from '../stores/conversations'
