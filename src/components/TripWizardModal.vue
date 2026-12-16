@@ -252,7 +252,7 @@
             </div>
             <template v-else>
               <div class="flex items-center gap-2">
-                <span class="text-sm text-[#6E695F] flex-1">每天看一下，喜歡就按「採用」，不喜歡按「換一個」。沒採用的那天會留空白。</span>
+                <span class="text-sm text-[#6E695F] flex-1">每天看一下，喜歡就按「採用」，不喜歡按「換一個」；按 <font-awesome-icon icon="fa-solid fa-pen" class="text-xs" /> 可以先跟 AI 說這天想怎麼排。沒採用的那天會留空白。</span>
                 <button type="button" class="text-xs font-bold text-[#C99A12] shrink-0" :disabled="!readyCount" data-test="wizard-adopt-all" @click="adoptAll">全部採用</button>
               </div>
               <section v-for="(d, i) in dayStates" :key="i" class="rounded-2xl bg-white border overflow-hidden"
@@ -261,6 +261,7 @@
                   <div class="flex-1 min-w-0">
                     <div class="text-xs text-[#8A8478]">Day {{ i + 1 }} · {{ dayLabel(i) }}<span v-if="outline.days[i]?.area"> · {{ outline.days[i].area }}</span></div>
                     <div class="font-black">{{ outline.days[i]?.theme }}</div>
+                    <div v-if="d.status === 'ready' && d.adjusted" class="text-xs text-[#4F6234] mt-0.5" :data-test="`wizard-settled-${i}`"><font-awesome-icon icon="fa-solid fa-stethoscope" class="mr-1" />已照交通時間自動調整 {{ d.adjusted }} 站，避免來不及到</div>
                   </div>
                   <span v-if="d.adopted" class="text-xs font-bold text-[#4F6234] bg-[#8FA177]/20 rounded-full px-2 py-1 shrink-0"><font-awesome-icon icon="fa-solid fa-check" /> 已採用</span>
                 </div>
@@ -276,10 +277,24 @@
                     </span>
                   </li>
                 </ol>
+                <div v-if="d.status !== 'loading' && d.wishUsed" class="px-4 pb-2 text-xs text-[#8A8478]" :data-test="`wizard-wish-used-${i}`">
+                  <font-awesome-icon icon="fa-solid fa-comment-dots" class="mr-1 text-[#C99A12]" />照你的指示：{{ d.wishUsed }}
+                </div>
+                <div v-if="d.wishOpen && d.status !== 'loading'" class="px-3 pb-2 flex flex-col gap-1.5">
+                  <textarea v-model="d.wish" rows="2" maxlength="200" placeholder="想怎麼排這天？例如：這天主要想去某個地方、想多吃小吃、下午留給購物"
+                    class="w-full px-3 py-2 rounded-xl border border-[#EDE6D3] bg-[#FBF8F0] text-sm resize-none" :data-test="`wizard-wish-${i}`" />
+                  <span class="text-[11px] text-[#8A8478]">按「照指示重排」會用 1 次 AI，其他天不會變。</span>
+                </div>
                 <div class="px-3 pb-3 flex gap-2">
+                  <button type="button" class="w-10 h-10 shrink-0 rounded-xl text-sm border disabled:opacity-40"
+                    :class="d.wishOpen ? 'border-[#E6B422] bg-[#FDF6DC] text-[#8A6A0C]' : 'border-[#EDE6D3] text-[#6E695F]'"
+                    :disabled="d.status === 'loading'" :aria-label="d.wishOpen ? '收起指示' : '告訴 AI 想怎麼排這天'" title="告訴 AI 想怎麼排這天"
+                    :data-test="`wizard-wish-toggle-${i}`" @click="d.wishOpen = !d.wishOpen">
+                    <font-awesome-icon icon="fa-solid fa-pen" />
+                  </button>
                   <button type="button" class="flex-1 h-10 rounded-xl text-sm font-bold border border-[#EDE6D3] disabled:opacity-40"
                     :disabled="d.status === 'loading'" :data-test="`wizard-reroll-${i}`" @click="reroll(i)">
-                    <font-awesome-icon icon="fa-solid fa-rotate" class="mr-1" />{{ d.status === 'error' ? '再試一次' : '換一個' }}
+                    <font-awesome-icon icon="fa-solid fa-rotate" class="mr-1" />{{ d.wishOpen && d.wish?.trim() ? '照指示重排' : d.status === 'error' ? '再試一次' : '換一個' }}
                   </button>
                   <button type="button" class="flex-1 h-10 rounded-xl text-sm font-bold disabled:opacity-40"
                     :class="d.adopted ? 'bg-[#F1ECDD] text-[#55504A]' : 'bg-[#2E2C29] text-white'"
@@ -433,10 +448,12 @@ const toggleCarry = (key: string) => {
 }
 const historyTrips = computed(() => (experience.useHistory ? pastTripCount() : 0))
 
-type DayState = { status: 'loading' | 'ready' | 'error'; events: Event[]; adopted: boolean; error: string; tried: string[]; split?: boolean; retrying?: boolean }
+type DayState = { status: 'loading' | 'ready' | 'error'; events: Event[]; adopted: boolean; error: string; tried: string[]; split?: boolean; retrying?: boolean; wish?: string; wishOpen?: boolean; wishUsed?: string }
 const outline = ref<TripOutline | null>(null)
 const outlineError = ref('')
-const dayStates = ref<DayState[]>([])
+/** 交出前過體檢自動調整了幾站（跟 DayState 分開寫，方便和其他改動合併） */
+type DaySettle = { adjusted?: number }
+const dayStates = ref<(DayState & DaySettle)[]>([])
 const guidePicked = ref<boolean[]>([])
 const title = ref('')
 const sync = ref(true)
@@ -690,7 +707,7 @@ const aiConfig = () => store.settings.aiSettings || null
 /** 這幾種失敗通常是這天內容太多，一次寫不完：拆成兩段再排一次 */
 const SPLIT_RETRY: AiErrorKind[] = ['timeout', 'truncated', 'parse']
 
-async function loadDay(i: number, avoid?: string[]) {
+async function loadDay(i: number, avoid?: string[], wish = '') {
   const state = dayStates.value[i]
   if (!outline.value || !state) return
   state.status = 'loading'
@@ -700,12 +717,14 @@ async function loadDay(i: number, avoid?: string[]) {
   // 先一次排完；逾時或寫太長被截斷就自動拆兩段（先排站點、再補交通細節，各自完整思考）再排一次，之後這天的「換一個／再試一次」也沿用拆段
   for (let attempt = 0; attempt < 2; attempt++) {
     try {
-      const r = await planDay(answers.value, outline.value, i, { config: aiConfig(), signal: controller?.signal, avoid, split: state.split })
+      const r = await planDay(answers.value, outline.value, i, { config: aiConfig(), signal: controller?.signal, avoid, split: state.split, wish: wish || undefined })
       if (!r.events.length) throw new Error('AI 沒排出這天的行程，請按「再試一次」')
       state.events = r.events
       state.tried.push(...r.events.map(e => e.title))
+      state.wishUsed = wish || ''
       state.status = 'ready'
       state.retrying = false
+      state.adjusted = r.adjusted || 0
       return
     } catch (e) {
       const err = toAiError(e)
@@ -752,7 +771,12 @@ async function runDays(indices: number[]) {
   await Promise.all([worker(), worker()])
 }
 
-const reroll = (i: number) => loadDay(i, dayStates.value[i]?.tried.slice(-12))
+/** 換一個：有打開指示欄又有寫字，就照指示重排（指示保留，之後再按也沿用） */
+const reroll = (i: number) => {
+  const d = dayStates.value[i]
+  if (!d || d.status === 'loading') return
+  return loadDay(i, d.tried.slice(-12), d.wishOpen ? d.wish?.trim() || '' : '')
+}
 const readyCount = computed(() => dayStates.value.filter(d => d.status === 'ready').length)
 const adoptedCount = computed(() => dayStates.value.filter(d => d.adopted).length)
 const adoptAll = () => dayStates.value.forEach(d => { if (d.status === 'ready') d.adopted = true })
