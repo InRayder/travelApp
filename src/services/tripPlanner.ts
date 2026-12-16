@@ -52,6 +52,13 @@ export interface PlannerAnswers {
     carryOver?: string[]
     /** 過去旅行的偏好摘要（經驗回流；使用者可以取消） */
     history?: string
+    /** 補排現有行程時，已經排好、不能動的天（day 從 0 起算，spots 是那天的站點名稱） */
+    kept?: KeptDay[]
+}
+
+export interface KeptDay {
+    day: number
+    spots: string[]
 }
 
 export interface FollowUpQuestion {
@@ -266,7 +273,24 @@ function brief(a: PlannerAnswers): string {
         a.followUps?.length ? `使用者另外回答（請照著排）：\n${a.followUps.map(x => `- ${x}`).join('\n')}` : '',
         a.carryOver?.length ? `上次沒去成、這次想去（請優先排進去）：${a.carryOver.join('、')}` : '',
         historyPrompt(a.history || ''),
+        keptBrief(a),
     ].filter(Boolean).join('\n')
+}
+
+/** 已經排好的天：給 AI 看，不要改也不要重複去 */
+export function keptBrief(a: PlannerAnswers): string {
+    if (!a.kept?.length) return ''
+    const lines = a.kept.map(k => `- 第 ${k.day + 1} 天（${dateOf(a.startDate, k.day)}）：${k.spots.slice(0, 8).join('、') || '已排好'}`)
+    return `這些天使用者已經排好了（固定不改，其他天不要重複去）：\n${lines.join('\n')}`
+}
+
+/** 補排模式：大綱裡已排好的天換成實際的站點，逐天排別天時才知道要避開哪些 */
+export function withKeptDays(o: TripOutline, a: PlannerAnswers): TripOutline {
+    for (const k of a.kept || []) {
+        const d = o.days[k.day]
+        if (d) d.spots = k.spots.slice(0, 8)
+    }
+    return o
 }
 
 /** AI 給的座標：要是合理的數字，不能是 0,0；不合理就不填（之後地圖再用地點名稱查） */
@@ -413,11 +437,16 @@ export async function planOutline(a: PlannerAnswers, ctx: PlannerCtx): Promise<T
         '',
         `請排 ${a.days} 天（days 陣列剛好 ${a.days} 筆，第 1 天和最後 1 天考慮抵達與離開，行程輕一點）。`,
         '同一天的景點要在同一區或順路，住宿區域盡量少換。注意公休日（日期已附星期）與季節。',
-        `另外挑 6 到 10 個整趟最值得去的景點或美食做成攻略卡，day 填它排在第幾天（0 起算），附上 GPS 座標（不確定填 0）。`,
+        a.kept?.length
+            ? `已經排好的那 ${a.kept.length} 天，days 那幾筆照已排的內容寫主題和區域就好，不要改；要規劃的是其他天，順路銜接前後已排好的天。`
+            : '',
+        a.kept?.length
+            ? '另外挑 3 到 6 個要新排的那幾天最值得去的景點或美食做成攻略卡，day 填它排在第幾天（0 起算），附上 GPS 座標（不確定填 0）。'
+            : `另外挑 6 到 10 個整趟最值得去的景點或美食做成攻略卡，day 填它排在第幾天（0 起算），附上 GPS 座標（不確定填 0）。`,
         '全部用台灣繁體中文。',
-    ].join('\n')
+    ].filter(Boolean).join('\n')
     const raw = await generateJson<any>({ config: ctx.config, prompt, schema: OUTLINE_SCHEMA, signal: ctx.signal, timeoutMs: 55_000 })
-    return withBookedStays(normalizeOutline(raw, a), a)
+    return withKeptDays(withBookedStays(normalizeOutline(raw, a), a), a)
 }
 
 /** 已訂的住宿蓋過 AI 建議的住宿區域，逐天排時才知道哪天入住 */

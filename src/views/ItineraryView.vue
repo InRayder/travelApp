@@ -22,6 +22,7 @@
       @select-day="selectDay"
       @select-event="(i: number) => selectedEventIndex = i"
       @add="openAddModal(false)"
+      @ai-fill="openAiFill"
       @edit="openEditModal"
       @open-guide="openGuide"
       @open-expense="openExpense"
@@ -192,7 +193,8 @@
             <!-- AI 行程生成引導 - 僅在有設定 API Key 時顯示 -->
             <button 
               v-if="aiAvailable"
-              @click="store.isAiAssistantOpen = true"
+              data-test="ai-fill-days"
+              @click="openAiFill"
               class="bg-gradient-to-r from-indigo-500 to-purple-600 text-white px-6 py-3 rounded-full font-bold shadow-lg hover:from-indigo-600 hover:to-purple-700 transition-all flex items-center gap-2"
             >
               <font-awesome-icon icon="fa-solid fa-wand-magic-sparkles" /> 用 AI 生成行程
@@ -318,6 +320,7 @@
     />
 
     <TripCheckModal :isOpen="checkOpen" @close="checkOpen = false" @go="goToIssue" />
+    <TripWizardModal fill :isOpen="aiFillOpen" @close="aiFillOpen = false" />
 
     <InsertSelectionModal
       :isOpen="insertModalOpen"
@@ -398,6 +401,7 @@ import DiscountModal from '../components/DiscountModal.vue'
 import ConfirmModal from '../components/ConfirmModal.vue'
 import ItineraryThreePane from '../components/tablet/ItineraryThreePane.vue'
 import ItineraryMapSheet from '../components/tablet/ItineraryMapSheet.vue'
+import TripWizardModal from '../components/TripWizardModal.vue'
 import { useLayoutMode } from '../composables/useLayoutMode'
 import { useConfirmModal } from '../composables/useConfirmModal'
 import { useRoute } from 'vue-router'
@@ -411,6 +415,12 @@ const { days, attractionGuides } = storeToRefs(store)
 
 const currentDayIndex = ref(0)
 const route = useRoute()
+/** 空白的天按「用 AI 生成行程」：跟「AI 幫我排一趟」同一套精靈，只補空白的天 */
+const aiFillOpen = ref(false)
+const openAiFill = () => {
+  if (!store.guardEdit()) return
+  aiFillOpen.value = true
+}
 // iPad／桌面版目前選取的行程（手機版不使用）
 const selectedEventIndex = ref(0)
 const { mode: layoutMode, isPhone } = useLayoutMode()

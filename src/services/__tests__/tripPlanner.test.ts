@@ -220,3 +220,15 @@ describe('AI 開新行程精靈', () => {
     })
 
 })
+
+describe('補排模式：已排好的天', () => {
+    it('keptBrief 列出已排好的天，withKeptDays 把大綱換成實際站點', async () => {
+        const { keptBrief, withKeptDays } = await import('../tripPlanner')
+        const a: any = { place: '福岡', startDate: '2027-01-04', days: 3, companion: 'couple', travelerCount: 2, pace: 'normal', interests: [], currency: 'JPY', kept: [{ day: 1, spots: ['柳川遊船', '鰻魚飯'] }] }
+        expect(keptBrief(a)).toContain('第 2 天（2027/1/5（週二））：柳川遊船、鰻魚飯')
+        expect(keptBrief({ ...a, kept: [] })).toBe('')
+        const o = withKeptDays({ title: '', summary: '', guides: [], days: [{ theme: 'a', area: '', spots: ['x'] }, { theme: 'b', area: '', spots: ['y'] }, { theme: 'c', area: '', spots: [] }] }, a)
+        expect(o.days[1].spots).toEqual(['柳川遊船', '鰻魚飯'])
+        expect(o.days[0].spots).toEqual(['x'])
+    })
+})
