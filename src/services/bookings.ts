@@ -111,6 +111,7 @@ function flightEvent(f: BookedFlight, kind: 'out' | 'in'): Event {
         cost: 0,
         notes: `${f.flightNo ? `${f.flightNo} ` : ''}${label}${kind === 'in' ? '，起飛前 2 小時到機場' : ''}（已訂）`,
         transports: [{ type: 'flight', ...(f.flightNo ? { flightNo: f.flightNo } : {}), depAirport: f.from, arrAirport: f.to, ...(dep ? { dep } : {}), ...(arr ? { arr } : {}), ...(dur ? { duration: dur } : {}) }],
+        booking: { status: 'booked' },
     }
 }
 
@@ -124,6 +125,7 @@ function stayEvent(s: BookedStay, time: string): Event {
         time,
         cost: 0,
         notes: `已訂，住 ${nights} 晚`,
+        booking: { status: 'booked' },
         stayInfo: {
             startDate: s.checkIn,
             endDate: s.checkOut,

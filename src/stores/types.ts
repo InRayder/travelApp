@@ -98,6 +98,20 @@ export interface Event {
     };
     discounts?: { name: string; url: string }[];
     ticketLink?: string;
+    /** 預訂狀態（選填；沒有這欄就是「不用訂」） */
+    booking?: Booking;
+}
+
+/** 一站的預訂狀態：已訂或待訂，日期都是 YYYY-MM-DD */
+export interface Booking {
+    status: 'booked' | 'todo';
+    /** 確認碼、訂位代號 */
+    code?: string;
+    /** 待訂：要在這天前訂好 */
+    deadline?: string;
+    /** 這天（含）以前可以免費取消 */
+    freeCancelUntil?: string;
+    note?: string;
 }
 
 export interface Day {

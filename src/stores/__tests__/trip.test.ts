@@ -247,6 +247,11 @@ describe('行程與衝突', () => {
         expect(store.days[0].events.map(e => e.id)).toEqual(['b', 'a'])
         store.updateEvent(0, 'a', { time: '08:00', title: '改名' })
         expect(store.days[0].events[0]).toMatchObject({ id: 'a', title: '改名' })
+        // 明確設成 undefined 的欄位會拿掉（預訂改回「不用訂」）
+        store.updateEvent(0, 'a', { booking: { status: 'booked' } })
+        expect(store.days[0].events[0].booking).toEqual({ status: 'booked' })
+        store.updateEvent(0, 'a', { booking: undefined })
+        expect('booking' in store.days[0].events[0]).toBe(false)
         store.moveEventToBackup(0, 'a')
         expect(store.backups.map(b => b.id)).toContain('a')
         store.removeEvent(0, 'b')

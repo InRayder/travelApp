@@ -15,6 +15,7 @@
       <div class="pr-2 min-w-0 cursor-pointer hover:opacity-70 transition-opacity" @click="emit('click-edit', item, index)">
         <div class="flex items-center gap-2 mb-1">
           <span class="text-[10px] font-bold px-1.5 py-0.5 rounded bg-gray-100 text-gray-500 uppercase tracking-wider truncate">{{ getCategoryLabel(item.category) }}</span>
+          <span v-for="b in badges" :key="b.text" class="text-[10px] font-bold px-1.5 py-0.5 rounded truncate" :class="BADGE_TONE[b.tone]" data-test="booking-badge">{{ b.text }}</span>
         </div>
         <h3 class="font-bold text-jp-dark text-[15px] leading-snug truncate">{{ item.title }}</h3>
       </div>
@@ -96,6 +97,8 @@ import { useTripStore } from '../stores/trip.ts'
 import type { Event } from '../stores/trip.ts'
 import { formatTime } from '../utils/time.ts'
 import { openAiSnap } from '../composables/useAiSnap'
+import { BADGE_TONE, bookingBadges } from '../utils/booking'
+import { localIsoDate } from '../utils/today'
 
 const props = defineProps<{
   item: Event
@@ -163,6 +166,9 @@ const getGuideKey = (item: Event) => {
     }
     return null;
 }
+
+// 預訂狀態標籤
+const badges = computed(() => bookingBadges(props.item.booking, localIsoDate(new Date())))
 
 const hasGuide = computed(() => !!getGuideKey(props.item))
 

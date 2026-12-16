@@ -4,7 +4,8 @@
  * 目的：新使用者打開就能看到每個功能都有資料。之後每加一個功能，這裡也要跟著補，
  * 也當作手動測試的劇本。涵蓋：
  * - 行程：6 種類別、7 種交通方式（步行、大眾運輸、特急／新幹線、船、計程車、自駕、飛機）、
- *   多段轉乘、班次表、周遊券、住宿資訊、訂房／門票連結、優惠券、景點導覽連結、備案
+ *   多段轉乘、班次表、周遊券、住宿資訊、訂房／門票連結、優惠券、景點導覽連結、備案、
+ *   預訂狀態（機票已訂、飯店已訂附免費取消期限、牛腸鍋待訂附截止日）
  * - 攻略：想去／已排程／已去過三種狀態（還沒排進行程的「想去」會出現在旅程回顧的「下次還想去」）
  * - 記帳：日圓與台幣、均分與自訂分攤、三位旅伴（會產生結算建議）
  * - 清單：冬季行李與行前待辦，部分已勾選；共用物品指定誰帶（一項還沒指定）
@@ -199,8 +200,8 @@ export const EXAMPLE_TRIP: Partial<TripState> = {
         {
             dateStr: '1/4 (Mon)',
             events: [
-                { title: '抵達福岡機場 (FUK)', location: 'Fukuoka Airport', category: 'flight', time: '08:00', endTime: '11:30', notes: 'IT720 TPE → FUK，入境約 40 分鐘', cost: 0, lat: 33.5859, lng: 130.4506, transports: [{ type: 'flight', flightNo: 'IT720', depAirport: 'TPE', arrAirport: 'FUK', dep: '08:00', arr: '11:15', duration: 135 }] },
-                { title: 'Hotel Hakata（寄放行李）', location: '博多駅東', category: 'stay', time: '12:00', notes: '先寄放行李，15:00 後入住', cost: 0, lat: 33.5902, lng: 130.4284, bookingLink: 'https://www.booking.com/', stayInfo: { startDate: '2027-01-04', endDate: '2027-01-08', checkIn: '15:00', checkOut: '11:00', notes: '訂房代號 HKT-0104，三人房' }, transports: [{ type: 'public', company: '福岡市地鐵', line: '機場線', direction: '姪濱', dep: '11:40', arr: '11:46', cost: 260, platform: '1', note: '福岡空港 → 博多，2 站', duration: 6, passId: 'pass_subway' }, { type: 'walk', dep: '11:46', arr: '11:55', duration: 9, note: '博多口出站往東' }] },
+                { title: '抵達福岡機場 (FUK)', location: 'Fukuoka Airport', category: 'flight', time: '08:00', endTime: '11:30', notes: 'IT720 TPE → FUK，入境約 40 分鐘', booking: { status: 'booked', code: 'TW7Q2K' }, cost: 0, lat: 33.5859, lng: 130.4506, transports: [{ type: 'flight', flightNo: 'IT720', depAirport: 'TPE', arrAirport: 'FUK', dep: '08:00', arr: '11:15', duration: 135 }] },
+                { title: 'Hotel Hakata（寄放行李）', location: '博多駅東', category: 'stay', time: '12:00', notes: '先寄放行李，15:00 後入住', booking: { status: 'booked', code: 'HKT-0104', freeCancelUntil: '2027-01-01', note: '訂在 Booking.com，三人房' }, cost: 0, lat: 33.5902, lng: 130.4284, bookingLink: 'https://www.booking.com/', stayInfo: { startDate: '2027-01-04', endDate: '2027-01-08', checkIn: '15:00', checkOut: '11:00', notes: '訂房代號 HKT-0104，三人房' }, transports: [{ type: 'public', company: '福岡市地鐵', line: '機場線', direction: '姪濱', dep: '11:40', arr: '11:46', cost: 260, platform: '1', note: '福岡空港 → 博多，2 站', duration: 6, passId: 'pass_subway' }, { type: 'walk', dep: '11:46', arr: '11:55', duration: 9, note: '博多口出站往東' }] },
                 { title: '一蘭拉麵 總本店', location: '中洲', category: 'food', time: '13:00', notes: '一蘭大樓 2 樓味集中座位', cost: 1320, link: 'https://tabelog.com/fukuoka/A4001/A400102/40000130/', lat: 33.5931, lng: 130.4045, linkedGuide: '一蘭', transports: [{ type: 'public', company: '福岡市地鐵', line: '機場線', direction: '姪濱', dep: '12:40', arr: '12:45', cost: 210, note: '博多 → 中洲川端', duration: 5, passId: 'pass_subway' }] },
                 { title: '博多運河城', location: '博多', category: 'shop', time: '14:30', notes: '噴水秀每 30 分鐘一次', cost: 0, lat: 33.5896, lng: 130.4109, discounts: [{ name: '外國旅客優惠券', url: 'https://canalcity.co.jp/ch_t/' }], transports: [{ type: 'walk', dep: '14:15', arr: '14:28', duration: 13 }] },
                 { title: '天神地下街', location: '天神', category: 'shop', time: '16:30', notes: '冬季折扣季', cost: 5000, lat: 33.5900, lng: 130.4000, linkedGuide: '天神', transports: [{ type: 'public', company: '西鐵巴士', line: '100 円循環巴士', direction: '天神', dep: '16:00', arr: '16:15', cost: 150, duration: 15 }] },
@@ -215,7 +216,7 @@ export const EXAMPLE_TRIP: Partial<TripState> = {
                 { title: '湯之坪街道午餐', location: '由布院', category: 'food', time: '12:45', notes: '豐後牛丼', cost: 2200, lat: 33.2655, lng: 131.3620 },
                 { title: '日歸溫泉', location: '由布院', category: 'fun', time: '14:30', endTime: '16:00', notes: '露天風呂，自備小毛巾', cost: 1500, lat: 33.2630, lng: 131.3580 },
                 { title: '特急 由布院之森（回程）', location: '由布院駅', category: 'transport', time: '16:30', cost: 0, lat: 33.2626, lng: 131.3560, transports: [{ type: 'express', company: 'JR九州', line: '特急 由布院之森 6 號', direction: '博多', dep: '16:30', arr: '18:43', cost: 0, duration: 133, passId: 'pass_jr_kyushu' }] },
-                { title: '晚餐：牛腸鍋', location: '博多', category: 'food', time: '19:30', notes: '前田屋，建議先訂位', cost: 3500, lat: 33.5902, lng: 130.4207, transports: [{ type: 'taxi', dep: '19:05', arr: '19:15', cost: 1200, duration: 10, note: '冷就搭計程車' }] }
+                { title: '晚餐：牛腸鍋', location: '博多', category: 'food', time: '19:30', notes: '前田屋，建議先訂位', booking: { status: 'todo', deadline: '2026-12-28', note: '前田屋官網兩週前開放訂位' }, cost: 3500, lat: 33.5902, lng: 130.4207, transports: [{ type: 'taxi', dep: '19:05', arr: '19:15', cost: 1200, duration: 10, note: '冷就搭計程車' }] }
             ]
         },
         {

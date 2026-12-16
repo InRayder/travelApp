@@ -11,7 +11,9 @@
       :cost="costSummary"
       :checkoutHotel="checkoutHotel"
       :checkCount="checkWarnCount"
+      :bookingCount="bookingTodoCount"
       @check="checkOpen = true"
+      @bookings="bookingsOpen = true"
       @reorder="handleTabletReorder"
       @insert="openInsertModal"
       @delete-day="confirmTabletDeleteDay"
@@ -39,7 +41,9 @@
       :cost="costSummary"
       :checkoutHotel="checkoutHotel"
       :checkCount="checkWarnCount"
+      :bookingCount="bookingTodoCount"
       @check="checkOpen = true"
+      @bookings="bookingsOpen = true"
       @reorder="handleTabletReorder"
       @insert="openInsertModal"
       @delete-day="confirmTabletDeleteDay"
@@ -62,6 +66,10 @@
 
     <!-- View Toggle -->
     <div class="px-4 py-2 bg-white border-b border-gray-100 flex justify-center shrink-0 z-10 relative">
+      <button type="button" class="absolute left-3 top-1/2 -translate-y-1/2 h-8 px-2.5 rounded-full border border-gray-200 text-xs font-bold text-gray-600 flex items-center gap-1" data-test="open-bookings" aria-label="預訂總表" @click="bookingsOpen = true">
+        <font-awesome-icon icon="fa-solid fa-calendar-check" />預訂
+        <span v-if="bookingTodoCount" class="min-w-[16px] h-4 px-1 rounded-full bg-[#E6B422] text-[#2E2C29] text-[10px] flex items-center justify-center">{{ bookingTodoCount }}</span>
+      </button>
       <button type="button" class="absolute right-3 top-1/2 -translate-y-1/2 h-8 px-2.5 rounded-full border border-gray-200 text-xs font-bold text-gray-600 flex items-center gap-1" data-test="open-trip-check" aria-label="行程體檢" @click="checkOpen = true">
         <font-awesome-icon icon="fa-solid fa-stethoscope" />體檢
         <span v-if="checkWarnCount" class="min-w-[16px] h-4 px-1 rounded-full bg-[#B4533A] text-white text-[10px] flex items-center justify-center">{{ checkWarnCount }}</span>
@@ -318,6 +326,7 @@
     />
 
     <TripCheckModal :isOpen="checkOpen" @close="checkOpen = false" @go="goToIssue" />
+    <BookingsModal :isOpen="bookingsOpen" :initialFilter="bookingsFilter" @close="bookingsOpen = false" @go="goToBooking" />
 
     <InsertSelectionModal
       :isOpen="insertModalOpen"
@@ -388,6 +397,8 @@ import TransportConnector from '../components/TransportConnector.vue'
 import EditEventModal from '../components/EditEventModal.vue'
 import InsertSelectionModal from '../components/InsertSelectionModal.vue'
 import TripCheckModal from '../components/TripCheckModal.vue'
+import BookingsModal from '../components/BookingsModal.vue'
+import { listBookings, type BookingFilter } from '../utils/booking'
 import { localChecks } from '../services/tripCheck'
 import { dislikedFor } from '../services/experience'
 import { dislikedChecks } from '../utils/experience'
@@ -400,7 +411,7 @@ import ItineraryThreePane from '../components/tablet/ItineraryThreePane.vue'
 import ItineraryMapSheet from '../components/tablet/ItineraryMapSheet.vue'
 import { useLayoutMode } from '../composables/useLayoutMode'
 import { useConfirmModal } from '../composables/useConfirmModal'
-import { useRoute } from 'vue-router'
+import { useRoute, useRouter } from 'vue-router'
 import { tripPhase } from '../utils/today'
 import type { Event, Expense, Transport } from '../stores/trip.ts'
 
@@ -411,6 +422,7 @@ const { days, attractionGuides } = storeToRefs(store)
 
 const currentDayIndex = ref(0)
 const route = useRoute()
+const router = useRouter()
 // iPad／桌面版目前選取的行程（手機版不使用）
 const selectedEventIndex = ref(0)
 const { mode: layoutMode, isPhone } = useLayoutMode()
@@ -699,6 +711,20 @@ const initSortable = () => {
 // 行程體檢
 const checkOpen = ref(false)
 const checkWarnCount = computed(() => [...localChecks(store.days), ...dislikedChecks(store.days, dislikedFor({ id: store.id || '', title: store.title, startDate: store.startDate }))].filter(i => i.level === 'warn').length)
+// 預訂總表（今天頁的「還有 N 筆待訂」會帶 ?bookings=todo 過來）
+const bookingsOpen = ref(false)
+const bookingsFilter = ref<BookingFilter>('all')
+const bookingTodoCount = computed(() => listBookings(store.days, store.startDate).filter(i => i.booking.status === 'todo').length)
+const goToBooking = (dayIndex: number, eventId?: string) => {
+  bookingsOpen.value = false
+  goToIssue(dayIndex, eventId)
+}
+if (route.query.bookings) {
+  bookingsFilter.value = route.query.bookings === 'todo' ? 'todo' : 'all'
+  bookingsOpen.value = true
+  router.replace({ query: {} })
+}
+
 const goToIssue = (dayIndex: number, eventId?: string) => {
   selectDay(dayIndex)
   const i = eventId ? (store.days[dayIndex]?.events || []).findIndex(e => e.id === eventId) : -1
