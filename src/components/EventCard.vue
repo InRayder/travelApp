@@ -30,7 +30,7 @@
         <font-awesome-icon icon="fa-solid fa-book-open" class="text-sm" />
       </button>
 
-      <a v-if="item.category === 'food' && item.link && store.settings.currency === 'JPY'" :href="item.link" target="_blank" class="w-9 h-9 flex items-center justify-center rounded-full bg-gray-50 text-jp-gray hover:bg-orange-50 hover:text-orange-500 transition-colors">
+      <a v-if="item.category === 'food' && item.link" :href="item.link" target="_blank" rel="noopener" :title="foodLinkLabel(item.link)" :aria-label="foodLinkLabel(item.link)" data-test="event-food-link" class="w-9 h-9 flex items-center justify-center rounded-full bg-gray-50 text-jp-gray hover:bg-orange-50 hover:text-orange-500 transition-colors">
         <font-awesome-icon icon="fa-solid fa-utensils" class="text-sm" />
       </a>
       <a v-if="item.category === 'stay' && item.bookingLink" :href="item.bookingLink" target="_blank" class="w-9 h-9 flex items-center justify-center rounded-full bg-gray-50 text-jp-gray hover:bg-blue-50 hover:text-blue-600 transition-colors">
@@ -96,6 +96,7 @@ import { useTripStore } from '../stores/trip.ts'
 import type { Event } from '../stores/trip.ts'
 import { formatTime } from '../utils/time.ts'
 import { openAiSnap } from '../composables/useAiSnap'
+import { foodLinkLabel } from '../utils/foodLink'
 
 const props = defineProps<{
   item: Event

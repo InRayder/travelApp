@@ -10,6 +10,7 @@ import { generateJson, toAiError, Type, type AiCallConfig, type Schema } from '.
 import type { Event, Guide, Transport } from '../stores/types'
 import { historyPrompt } from '../utils/experience'
 import { bookedBrief, fixedForDay, mergeFixed, stayOnNight, type Booked } from './bookings'
+import { foodLinkFor, isJapanTrip } from '../utils/foodLink'
 
 export type Companion = 'solo' | 'couple' | 'friends' | 'family_kids' | 'family_elder'
 export type Pace = 'relaxed' | 'normal' | 'packed'
@@ -147,6 +148,7 @@ const DAY_SCHEMA: Schema = {
                     time: { type: Type.STRING, description: 'HH:MM 24 小時制' },
                     endTime: { type: Type.STRING, description: 'HH:MM' },
                     title: { type: Type.STRING, description: '景點／餐廳名稱（中文，可附原文）' },
+                    localName: { type: Type.STRING, description: '餐廳才填：當地原文店名（日本寫日文店名，含分店名），用來搜尋 Tabelog' },
                     location: { type: Type.STRING, description: '可在 Google 地圖搜尋到的名稱或地址' },
                     category: { type: Type.STRING, enum: [...CATEGORIES] },
                     cost: { type: Type.NUMBER, description: '每人預估花費（當地幣別），不確定填 0' },
@@ -158,7 +160,7 @@ const DAY_SCHEMA: Schema = {
                     transportLine: { type: Type.STRING, description: '路線或車種，例如「鹿兒島本線」「特急音速號」「100 円循環巴士」' },
                     transportDirection: { type: Type.STRING, description: '往哪個方向，例如「往小倉」' },
                     transportCost: { type: Type.NUMBER, description: '交通費每人（當地幣別），走路填 0' },
-                    link: { type: Type.STRING, description: '官方網站或 Google 地圖網址；不確定留空，不要編' },
+                    link: { type: Type.STRING, description: '官方網站網址（日本的餐廳不用填，程式會自己接 Tabelog）；不確定留空，不要編' },
                     guide: { type: Type.STRING, description: '如果這站就是某張攻略卡，填攻略卡標題（一字不差）；沒有留空' },
                     stayCheckIn: { type: Type.STRING, description: '住宿才填：入住時間 HH:MM' },
                     stayCheckOut: { type: Type.STRING, description: '住宿才填：退房時間 HH:MM' },
@@ -316,6 +318,8 @@ export interface DayCtx {
     guideTitles?: string[]
     /** 第一站也保留交通（抵達日：從機場出發） */
     keepFirstTransport?: boolean
+    /** 去日本：餐廳連結用 Tabelog 搜尋 */
+    japan?: boolean
 }
 
 const addDays = (iso: string, n: number) => {
@@ -357,7 +361,9 @@ export function normalizeDay(raw: any, currency: string, ctx: DayCtx = {}): Plan
         if (end && end > time) ev.endTime = end
         const c = coordsOf(e?.lat, e?.lng)
         if (c) Object.assign(ev, c)
-        const link = url(e?.link)
+        const link = category === 'food'
+            ? foodLinkFor({ japan: !!ctx.japan, title, localName: str(e?.localName, 60), aiLink: url(e?.link) })
+            : url(e?.link)
         if (link) ev.link = link
         const guide = str(e?.guide, 60)
         if (guide && ctx.guideTitles?.includes(guide)) ev.linkedGuide = guide
@@ -431,6 +437,14 @@ export function withBookedStays(o: TripOutline, a: PlannerAnswers): TripOutline 
  * 排一天。split=true 時拆兩段（先排站點、再補細節），每段各自一次 AI 呼叫，
  * 用在一次排完會逾時或被截斷的那天；第二段失敗就保留第一段的站點。
  */
+/** 餐廳連結的規則：日本要原文店名（接 Tabelog 搜尋），其他國家填官網 */
+function foodLinkRule(a: PlannerAnswers, split = false): string {
+    if (isJapanTrip({ currency: a.currency, place: a.place }))
+        return '餐廳（category=food）要填 localName：日文原文店名，含分店名（例如「一蘭 天神西通り店」），要能在 Tabelog 搜到；link 不用填。'
+    return split ? '' : FOOD_OFFICIAL_RULE
+}
+const FOOD_OFFICIAL_RULE = '餐廳（category=food）的 link 填該餐廳的官網（確定存在才填）；沒有官網留空，不要用部落格或訂位平台。'
+
 export async function planDay(a: PlannerAnswers, outline: TripOutline, dayIndex: number, ctx: PlannerCtx & { avoid?: string[]; split?: boolean }): Promise<PlannedDay> {
     const day = outline.days[dayIndex]
     const date = addDays(a.startDate, dayIndex)
@@ -462,6 +476,7 @@ export async function planDay(a: PlannerAnswers, outline: TripOutline, dayIndex:
         split
             ? '這一步先把站點排好：交通填方式、分鐘數和簡短說明就好，業者、路線、費用、官網下一步再補。notes 寫必吃、公休、要不要預約、門票（40 字內）。'
             : '欄位盡量填滿：endTime、交通（業者、路線、方向、每人費用、分鐘數）、notes（必吃、公休、要不要預約、門票，40 字內），link 只填確定存在的官網。',
+        foodLinkRule(a, split),
         '包含午餐、晚餐（category 用 food）；最後一站如果是飯店 check-in 用 stay。時間依序不重疊，留交通時間。',
         `費用用 ${a.currency} 估每人花費。全部用台灣繁體中文。`,
     ].filter(Boolean).join('\n')
@@ -479,6 +494,7 @@ export async function planDay(a: PlannerAnswers, outline: TripOutline, dayIndex:
         nights: stay.nights,
         guideTitles: outline.guides.map(g => g.title),
         keepFirstTransport: !!a.booked?.outbound && a.booked.outbound.date === date,
+        japan: isJapanTrip({ currency: a.currency, place: a.place }),
     })
     return { events: mergeFixed(planned.events, fixed, a.booked, date) }
 }
@@ -498,6 +514,7 @@ export async function fillDetails(a: PlannerAnswers, outline: TripOutline, dayIn
         '',
         'stops 每一筆用 index 對應上面的編號：搭車的站填交通業者、路線或車種、往哪個方向、每人交通費（' + a.currency + '）；走路的不用填交通。',
         'link 只填確定存在的官網或 Google 地圖網址，不確定留空，不要編。',
+        isJapanTrip({ currency: a.currency, place: a.place }) ? '日本的餐廳不用填 link（程式會接 Tabelog）。' : FOOD_OFFICIAL_RULE,
         outline.guides.length ? `攻略卡：${outline.guides.map(g => g.title).join('、')}。去到攻略卡的地方，guide 填它的標題（一字不差）。` : '',
         '全部用台灣繁體中文。',
     ].filter(Boolean).join('\n')

@@ -120,9 +120,12 @@
             v-model:booking-link="form.bookingLink"
           />
 
-          <div v-if="form.category === 'food' && store.settings.currency === 'JPY'" class="animate-fade-in">
-            <label class="text-xs font-bold text-orange-500 block mb-1"><font-awesome-icon icon="fa-solid fa-utensils" /> Tabelog / 餐廳連結</label>
-            <input v-model="form.link" class="w-full bg-orange-50 p-3 rounded-xl outline-none focus:ring-2 focus:ring-orange-200 transition-all text-sm text-orange-800 placeholder-orange-300" placeholder="https://tabelog.com/...">
+          <div v-if="form.category === 'food'" class="animate-fade-in">
+            <div class="flex items-center justify-between mb-1">
+              <label class="text-xs font-bold text-orange-500"><font-awesome-icon icon="fa-solid fa-utensils" /> {{ japanTrip ? 'Tabelog 連結' : '餐廳官網' }}</label>
+              <button v-if="japanTrip && !form.link && form.title" type="button" @click="fillTabelog" class="text-xs font-bold text-orange-600 hover:underline" data-test="fill-tabelog">用店名搜尋 Tabelog</button>
+            </div>
+            <input v-model="form.link" class="w-full bg-orange-50 p-3 rounded-xl outline-none focus:ring-2 focus:ring-orange-200 transition-all text-sm text-orange-800 placeholder-orange-300" :placeholder="japanTrip ? 'https://tabelog.com/...' : 'https://...'">
           </div>
 
           <div v-if="form.category === 'fun'" class="animate-fade-in">
@@ -269,8 +272,11 @@ import TransportSegmentEditor from './event-edit/TransportSegmentEditor.vue'
 import EventLocationFields from './event-edit/EventLocationFields.vue'
 import { useDynamicZIndex } from '../composables/useZIndex'
 import { useAiAvailable } from '../composables/useAiAvailable'
+import { isJapanTrip, searchNameOf, tabelogSearchUrl } from '../utils/foodLink'
 
 const store = useTripStore()
+const japanTrip = computed(() => isJapanTrip({ destId: store.destination.id, country: store.destination.country, currency: store.settings.currency }))
+const fillTabelog = () => { form.value.link = tabelogSearchUrl(searchNameOf(form.value.title || '')) }
 const aiAvailable = useAiAvailable()
 
 const props = defineProps<{

@@ -4,6 +4,7 @@
  */
 import { generateJson, Type, type AiCallConfig, type Schema } from './geminiClient'
 import type { Event } from '../stores/types'
+import { foodLinkFor, isJapanTrip } from '../utils/foodLink'
 
 export type ReplanReason = 'late' | 'rain' | 'tired' | 'custom'
 
@@ -55,6 +56,8 @@ const SCHEMA: Schema = {
                     time: { type: Type.STRING },
                     endTime: { type: Type.STRING },
                     title: { type: Type.STRING },
+                    localName: { type: Type.STRING, description: '餐廳才填：當地原文店名（日本寫日文店名），用來搜尋 Tabelog' },
+                    link: { type: Type.STRING, description: '餐廳的官網（日本不用填）；不確定留空，不要編' },
                     location: { type: Type.STRING },
                     category: { type: Type.STRING, enum: ['fun', 'food', 'shop'] },
                     notes: { type: Type.STRING },
@@ -78,7 +81,7 @@ export function remainingEvents(events: Event[], nowMin: number): Event[] {
     return events.filter(e => fix(e.time) && toMin(fix(e.time)) >= nowMin && e.category !== 'stay' && e.category !== 'flight')
 }
 
-export function normalizeReplan(raw: any, remaining: Event[], currency: string): ReplanResult {
+export function normalizeReplan(raw: any, remaining: Event[], currency: string, japan = currency === 'JPY'): ReplanResult {
     const handled = new Set<number>()
     const events: Event[] = []
     const removed: ReplanResult['removed'] = []
@@ -117,6 +120,11 @@ export function normalizeReplan(raw: any, remaining: Event[], currency: string):
         }
         const end = fix(a?.endTime)
         if (end && end > time) ev.endTime = end
+        if (ev.category === 'food') {
+            const aiLink = /^https?:\/\/[^\s]+\.[^\s]+$/.test(String(a?.link || '')) ? String(a.link).slice(0, 300) : ''
+            const link = foodLinkFor({ japan, title, localName: String(a?.localName || '').trim(), aiLink })
+            if (link) ev.link = link
+        }
         events.push(ev)
     }
     events.sort((x, y) => x.time.localeCompare(y.time))
@@ -151,5 +159,5 @@ export async function replanToday(ctx: {
         `時間都要在 ${ctx.nowTime} 之後、依序不重疊，要留交通時間；注意營業時間。全部用台灣繁體中文。`,
     ].filter(Boolean).join('\n')
     const raw = await generateJson<any>({ config: ctx.config, prompt, schema: SCHEMA, signal: ctx.signal, timeoutMs: 45_000 })
-    return normalizeReplan(raw, ctx.remaining, ctx.currency)
+    return normalizeReplan(raw, ctx.remaining, ctx.currency, isJapanTrip({ currency: ctx.currency, place: ctx.place }))
 }
