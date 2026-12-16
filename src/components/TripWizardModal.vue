@@ -1,5 +1,6 @@
 <template>
-  <!-- AI 開新行程精靈：問 4 題 → 每日草稿＋攻略卡 → 逐天採用／換一個 -->
+  <!-- AI 開新行程精靈：問 4 題 → 每日草稿＋攻略卡 → 逐天採用／換一個
+       fill 模式（行程頁空白的天按「用 AI 生成行程」）：同一套流程，但補進目前的行程，已經排好的天不動 -->
   <transition name="slide-up">
     <div v-if="isOpen" class="fixed inset-0 flex items-end sm:items-center justify-center" :style="{ zIndex }" data-test="trip-wizard">
       <div class="absolute inset-0 bg-black/40" @click="requestClose"></div>
@@ -10,7 +11,7 @@
           </button>
           <span v-else class="w-9 h-9 rounded-full bg-[#2E2C29] text-[#F3D06B] flex items-center justify-center"><font-awesome-icon icon="fa-solid fa-wand-magic-sparkles" /></span>
           <div class="flex-1 min-w-0">
-            <h3 class="text-lg font-black leading-tight">AI 幫我排行程</h3>
+            <h3 class="text-lg font-black leading-tight">{{ fill ? 'AI 補排空白的天' : 'AI 幫我排行程' }}</h3>
             <p class="text-xs text-[#8A8478]">{{ step < QUESTIONS ? `第 ${step + 1} / ${QUESTIONS} 題` : step === FOLLOW ? '第二輪：再多回答幾題（選填）' : (outline ? outline.summary : '排行程中…') }}</p>
           </div>
           <button type="button" class="w-9 h-9 rounded-full text-gray-400 hover:text-gray-600" aria-label="關閉" @click="requestClose"><font-awesome-icon icon="fa-solid fa-times" /></button>
@@ -36,6 +37,13 @@
 
           <!-- 1. 去哪、什麼時候 -->
           <template v-if="step === 0">
+            <div v-if="fill" class="rounded-2xl bg-white border border-[#EDE6D3] px-4 py-3 text-sm flex flex-col gap-1" data-test="wizard-fill-info">
+              <template v-if="planIdx.length">
+                <span class="font-bold"><font-awesome-icon icon="fa-solid fa-calendar-plus" class="mr-1.5 text-[#C99A12]" />會補排 {{ planIdx.length }} 天：{{ dayList(planIdx) }}</span>
+                <span v-if="keptIdx.length" class="text-[#6E695F]">{{ dayList(keptIdx) }} 已經排好，不會動，AI 會避開那幾天去過的地方。</span>
+              </template>
+              <span v-else class="font-bold text-[#B4533A]" data-test="wizard-fill-none">每一天都排好了，沒有空白的天可以補。</span>
+            </div>
             <h4 class="text-xl font-black">去哪裡玩？</h4>
             <div class="flex flex-wrap gap-2">
               <button v-for="p in DESTINATION_PRESETS" :key="p.id" type="button"
@@ -77,23 +85,25 @@
             <div class="grid grid-cols-2 gap-3">
               <label class="flex flex-col gap-1">
                 <span class="text-sm font-bold">出發日</span>
-                <input v-model="form.startDate" type="date" data-test="wizard-start" class="h-11 px-3 rounded-xl border border-[#EDE6D3] bg-white" />
+                <input v-model="form.startDate" type="date" data-test="wizard-start" :disabled="datesLocked" class="h-11 px-3 rounded-xl border border-[#EDE6D3] bg-white disabled:bg-[#F6F3EA] disabled:text-[#8A8478]" />
               </label>
               <div class="flex flex-col gap-1">
                 <span class="text-sm font-bold">幾天</span>
                 <div class="h-11 flex items-center rounded-xl border border-[#EDE6D3] bg-white">
-                  <button type="button" class="w-11 h-full text-lg" aria-label="少一天" @click="form.days = Math.max(1, form.days - 1)">−</button>
+                  <button type="button" class="w-11 h-full text-lg disabled:opacity-30" aria-label="少一天" :disabled="datesLocked" @click="form.days = Math.max(1, form.days - 1)">−</button>
                   <span class="flex-1 text-center font-bold tabular-nums" data-test="wizard-days">{{ form.days }} 天</span>
-                  <button type="button" class="w-11 h-full text-lg" aria-label="多一天" @click="form.days = Math.min(MAX_DAYS, form.days + 1)">+</button>
+                  <button type="button" class="w-11 h-full text-lg disabled:opacity-30" aria-label="多一天" :disabled="datesLocked" @click="form.days = Math.min(MAX_DAYS, form.days + 1)">+</button>
                 </div>
               </div>
             </div>
+            <p v-if="datesLocked" class="text-xs text-[#8A8478] -mt-2">日期和天數照目前的行程；要改請到行程設定。</p>
           </template>
 
           <!-- 2. 已經訂好的（選填）：航班、住宿當固定點 -->
           <template v-else-if="step === 1">
             <h4 class="text-xl font-black">已經訂好什麼了嗎？</h4>
             <p class="text-sm text-[#6E695F] -mt-2">選填。填了機票和飯店，AI 會照著抵達、起飛時間排第一天和最後一天，每晚從住的地方出發、回來。</p>
+            <p v-if="fill && prefilledBooked" class="text-xs text-[#4F6234] -mt-2" data-test="wizard-fill-booked">已經從目前行程帶入航班和住宿，可以再改。</p>
 
             <div class="rounded-2xl bg-white border border-[#EDE6D3] p-3 flex flex-col gap-2" data-test="wizard-paste">
               <span class="text-sm font-bold"><font-awesome-icon icon="fa-solid fa-wand-magic-sparkles" class="mr-1.5 text-[#C99A12]" />貼上訂單，AI 幫你填</span>
@@ -212,7 +222,7 @@
               <span class="flex-1"><span class="block font-bold">{{ p.label }}</span><span class="block text-xs opacity-70">{{ p.desc }}</span></span>
               <font-awesome-icon v-if="form.pace === p.id" icon="fa-solid fa-check" class="text-[#F3D06B]" />
             </button>
-            <p class="text-xs text-[#8A8478]">會用掉 {{ form.days + 1 }} 次 AI（先排大綱，再一天一天排）。想排得更貼近需求，可以先讓 AI 再問你幾題（多 1 次）。</p>
+            <p class="text-xs text-[#8A8478]">會用掉 {{ planIdx.length + 1 }} 次 AI（先排大綱，再一天一天排{{ fill ? '空白的天' : '' }}）。想排得更貼近需求，可以先讓 AI 再問你幾題（多 1 次）。</p>
           </template>
 
           <!-- 4.5 第二輪追問（選填） -->
@@ -252,10 +262,18 @@
             </div>
             <template v-else>
               <div class="flex items-center gap-2">
-                <span class="text-sm text-[#6E695F] flex-1">每天看一下，喜歡就按「採用」，不喜歡按「換一個」；按 <font-awesome-icon icon="fa-solid fa-pen" class="text-xs" /> 可以先跟 AI 說這天想怎麼排。沒採用的那天會留空白。</span>
+                <span class="text-sm text-[#6E695F] flex-1">每天看一下，喜歡就按「採用」，不喜歡按「換一個」；按 <font-awesome-icon icon="fa-solid fa-pen" class="text-xs" /> 可以先跟 AI 說這天想怎麼排。沒採用的那天會留空白。<template v-if="fill && keptIdx.length">已經排好的天不會動。</template></span>
                 <button type="button" class="text-xs font-bold text-[#C99A12] shrink-0" :disabled="!readyCount" data-test="wizard-adopt-all" @click="adoptAll">全部採用</button>
               </div>
-              <section v-for="(d, i) in dayStates" :key="i" class="rounded-2xl bg-white border overflow-hidden"
+              <template v-for="(d, i) in dayStates" :key="i">
+              <section v-if="d.status === 'kept'" class="rounded-2xl bg-[#F6F3EA] border border-[#EDE6D3] px-4 py-3 flex items-center gap-2" :data-test="`wizard-kept-${i}`">
+                <div class="flex-1 min-w-0">
+                  <div class="text-xs text-[#8A8478]">Day {{ i + 1 }} · {{ dayLabel(i) }}</div>
+                  <div class="text-sm text-[#55504A] truncate">{{ d.events.map(e => e.title).join('、') }}</div>
+                </div>
+                <span class="text-xs font-bold text-[#6E695F] bg-white rounded-full px-2 py-1 shrink-0"><font-awesome-icon icon="fa-solid fa-lock" class="mr-1" />已排好，不動</span>
+              </section>
+              <section v-else class="rounded-2xl bg-white border overflow-hidden"
                 :class="d.adopted ? 'border-[#8FA177]' : 'border-[#EDE6D3]'" :data-test="`wizard-day-${i}`">
                 <div class="px-4 pt-3 pb-2 flex items-start gap-2">
                   <div class="flex-1 min-w-0">
@@ -303,6 +321,7 @@
                   </button>
                 </div>
               </section>
+              </template>
 
               <section v-if="outline.guides.length" class="flex flex-col gap-2">
                 <h5 class="font-black">攻略卡 <span class="text-xs font-normal text-[#8A8478]">勾選的會加到「攻略」的想去清單</span></h5>
@@ -334,6 +353,14 @@
           <template v-else-if="step === FOLLOW">
             <button type="button" class="h-12 rounded-xl bg-[#2E2C29] text-white font-bold disabled:opacity-40" :disabled="!aiAvailable || fu.status === 'loading'" data-test="wizard-fu-start" @click="start">
               <font-awesome-icon icon="fa-solid fa-wand-magic-sparkles" class="mr-2 text-[#F3D06B]" />{{ followUpCount ? `用這 ${followUpCount} 個回答排行程` : '略過，直接排行程' }}
+            </button>
+          </template>
+          <template v-else-if="outline && fill">
+            <p v-if="unadoptedDays.length" class="text-xs text-[#B4533A]" data-test="wizard-unadopted-hint">
+              <font-awesome-icon icon="fa-solid fa-triangle-exclamation" class="mr-1" />{{ adoptedCount ? `${unadoptedLabel} 還沒採用，會維持空白` : '還沒有採用任何一天' }}
+            </p>
+            <button type="button" class="h-12 rounded-xl bg-[#E6B422] text-[#2E2C29] font-black disabled:opacity-40" :disabled="creating || !adoptedCount" data-test="wizard-fill-apply" @click="requestCreate">
+              補進行程（採用 {{ adoptedCount }} / {{ planIdx.length }} 天）
             </button>
           </template>
           <template v-else-if="outline">
@@ -375,17 +402,19 @@ import { addDaysIso, emptyBooked, emptyFlight, emptyStay, hasBooked, mergeParsed
 import { shrinkImageDataUrl } from '../utils/imageResize'
 import { CATEGORY_IDS, CATEGORY_ORDER, buildTemplate, detectCtx, type TemplateItem } from '../data/checklistTemplates'
 import { stopsOf, suggestChecklist } from '../services/checklistAi'
-import { clearWizardDraft, loadWizardDraft, saveWizardDraft, type WizardDraft } from '../services/wizardDraft'
+import { clearWizardDraft, fillDraftKey, loadWizardDraft, saveWizardDraft, WIZARD_DRAFT_KEY, type WizardDraft } from '../services/wizardDraft'
 import { passportEntries } from '../services/passport'
 import { experience, historyFor, pastTripCount } from '../services/experience'
 import { carryOverWishes, sameName, wishToGuide } from '../utils/experience'
 import {
   COMPANIONS, INTERESTS, PACES, askFollowUps, planDay, planOutline, toGuide,
-  type Companion, type FollowUpQuestion, type Pace, type PlannerAnswers, type TripOutline,
+  type Companion, type FollowUpQuestion, type KeptDay, type Pace, type PlannerAnswers, type TripOutline,
 } from '../services/tripPlanner'
 import type { Event, Guide } from '../stores/types'
+import { tripToBooked } from '../utils/tripBooked'
 
-const props = defineProps<{ isOpen: boolean }>()
+/** fill：在目前的行程補排空白的天（已經排好的天不動），不是開新行程 */
+const props = defineProps<{ isOpen: boolean; fill?: boolean }>()
 const emit = defineEmits<{ (e: 'close'): void; (e: 'created', id: string): void }>()
 
 const MAX_DAYS = 14
@@ -448,7 +477,7 @@ const toggleCarry = (key: string) => {
 }
 const historyTrips = computed(() => (experience.useHistory ? pastTripCount() : 0))
 
-type DayState = { status: 'loading' | 'ready' | 'error'; events: Event[]; adopted: boolean; error: string; tried: string[]; split?: boolean; retrying?: boolean; wish?: string; wishOpen?: boolean; wishUsed?: string }
+type DayState = { status: 'loading' | 'ready' | 'error' | 'kept'; events: Event[]; adopted: boolean; error: string; tried: string[]; split?: boolean; retrying?: boolean; wish?: string; wishOpen?: boolean; wishUsed?: string }
 const outline = ref<TripOutline | null>(null)
 const outlineError = ref('')
 /** 交出前過體檢自動調整了幾站（跟 DayState 分開寫，方便和其他改動合併） */
@@ -461,10 +490,37 @@ const withChecklist = ref(true)
 const creating = ref(false)
 let controller: AbortController | null = null
 
+// ===== 補排模式：照目前行程預填，已經排好的天不動 =====
+const draftKey = () => (props.fill ? fillDraftKey(store.id || 'local') : WIZARD_DRAFT_KEY)
+/** 行程已經有天數：日期、天數跟著行程，不能改 */
+const datesLocked = computed(() => !!props.fill && store.days.length > 0)
+const prefilledBooked = ref(false)
+const keptIdx = computed(() => (props.fill ? Array.from({ length: form.days }, (_, i) => i).filter(i => !!store.days[i]?.events?.length) : []))
+/** 要排的天：開新行程是每一天，補排只排空白的天 */
+const planIdx = computed(() => Array.from({ length: form.days }, (_, i) => i).filter(i => !keptIdx.value.includes(i)))
+const keptDays = computed<KeptDay[]>(() => keptIdx.value.map(i => ({ day: i, spots: store.days[i].events.map(e => e.title).filter(Boolean) })))
+const dayList = (idx: number[]) => idx.map(i => `Day ${i + 1}`).join('、')
+
+const prefillFromTrip = () => {
+  const dest = store.settings.destination
+  const p = dest ? findPreset(dest.id) : findPreset('jp')
+  form.destId = p ? p.id : 'custom'
+  form.country = p ? '' : (dest?.country || '')
+  form.city = dest?.city || ''
+  form.startDate = store.startDate || nextWeek()
+  form.days = store.days.length ? Math.min(store.days.length, MAX_DAYS) : 5
+  const n = Math.max(1, store.travelers.length)
+  form.companion = n === 1 ? 'solo' : n === 2 ? 'couple' : 'friends'
+  form.people = n
+  form.booked = tripToBooked(store.days, store.startDate)
+  prefilledBooked.value = hasBooked(form.booked)
+}
+
 watch(() => props.isOpen, open => {
   if (!open) return
   step.value = 0
   form.useHistory = true
+  if (props.fill) prefillFromTrip()
   resetCarry()
   outline.value = null
   outlineError.value = ''
@@ -472,7 +528,7 @@ watch(() => props.isOpen, open => {
   sync.value = true
   withChecklist.value = true
   Object.assign(fu, { status: 'idle', questions: [], picks: [], other: [], error: '', key: '' })
-  resumable.value = loadWizardDraft<DraftData>()
+  resumable.value = loadWizardDraft<DraftData>(Date.now(), draftKey())
 })
 
 // 第二輪追問
@@ -531,8 +587,9 @@ const resumeSummary = computed(() => {
   const head = `${place} ${d.form.days} 天`
   if (d.step < RESULT) return `${head}，題目回答到一半。`
   if (!d.outline) return `${head}，大綱還沒排好。`
-  const ready = d.dayStates.filter(x => x.status === 'ready').length
-  return `${head}，已排好 ${ready} / ${d.dayStates.length} 天${ready < d.dayStates.length ? '，剩下的會接著排' : ''}。`
+  const todo = d.dayStates.filter(x => x.status !== 'kept')
+  const ready = todo.filter(x => x.status === 'ready').length
+  return `${head}，已排好 ${ready} / ${todo.length} 天${ready < todo.length ? '，剩下的會接著排' : ''}。`
 })
 const snapshot = (): DraftData => JSON.parse(JSON.stringify({
   step: step.value,
@@ -549,11 +606,11 @@ const snapshot = (): DraftData => JSON.parse(JSON.stringify({
 watch([step, form, fu, outline, dayStates, guidePicked, title, sync, withChecklist], () => {
   if (!props.isOpen || step.value < 1 || creating.value) return
   resumable.value = null
-  saveWizardDraft(snapshot())
+  saveWizardDraft(snapshot(), Date.now(), draftKey())
 }, { deep: true })
 
 const discardDraft = () => {
-  clearWizardDraft()
+  clearWizardDraft(draftKey())
   resumable.value = null
 }
 
@@ -562,10 +619,15 @@ async function resume() {
   resumable.value = null
   if (!d) return
   Object.assign(form, d.form)
+  if (datesLocked.value) {
+    // 補排：日期、天數以現在的行程為準；草稿存下後才排好的天改成不動
+    form.startDate = store.startDate
+    form.days = Math.min(store.days.length, MAX_DAYS)
+  }
   Object.assign(fu, { ...d.fu, error: '' })
   outline.value = d.outline
   // 排到一半的天（關掉時還在轉圈）重新排；已經排好、採用的保留
-  dayStates.value = d.dayStates.map(x => ({ ...x, retrying: false }))
+  dayStates.value = d.dayStates.slice(0, form.days).map((x, i) => (keptIdx.value.includes(i) ? keptState(i) : { ...x, retrying: false }))
   guidePicked.value = d.guidePicked
   title.value = d.title
   sync.value = d.sync
@@ -606,6 +668,7 @@ const followUpLines = computed(() => fu.status !== 'ready' || fu.key !== baseKey
 const followUpCount = computed(() => followUpLines.value.length)
 
 const stepValid = computed(() => {
+  if (step.value === 0 && props.fill && !planIdx.value.length) return false
   if (step.value === 0) return (form.destId !== 'custom' || !!form.country.trim()) && !!form.startDate && form.days >= 1
   return true
 })
@@ -693,6 +756,7 @@ const answers = computed<PlannerAnswers>(() => {
     booked: hasBooked(form.booked) ? JSON.parse(JSON.stringify(form.booked)) : undefined,
     carryOver: carryPickedList.value.map(w => w.name),
     history: form.useHistory ? historyFor() : '',
+    kept: keptDays.value.length ? keptDays.value : undefined,
   }
 })
 
@@ -753,9 +817,10 @@ async function start() {
     const o = await planOutline(answers.value, { config: aiConfig(), signal: controller.signal })
     outline.value = o
     title.value = o.title
-    guidePicked.value = o.guides.map(() => true)
-    dayStates.value = o.days.map(() => ({ status: 'loading', events: [], adopted: false, error: '', tried: [] }))
-    await runDays(o.days.map((_, i) => i))
+    const existing = new Set(Object.keys(store.attractionGuides || {}))
+    guidePicked.value = o.guides.map(g => !props.fill || !existing.has(g.title))
+    dayStates.value = o.days.map((_, i) => (keptIdx.value.includes(i) ? keptState(i) : { status: 'loading', events: [], adopted: false, error: '', tried: [] }))
+    await runDays(o.days.map((_, i) => i).filter(i => !keptIdx.value.includes(i)))
   } catch (e) {
     const err = toAiError(e)
     if (err.kind !== 'aborted') outlineError.value = err.message
@@ -781,10 +846,14 @@ const readyCount = computed(() => dayStates.value.filter(d => d.status === 'read
 const adoptedCount = computed(() => dayStates.value.filter(d => d.adopted).length)
 const adoptAll = () => dayStates.value.forEach(d => { if (d.status === 'ready') d.adopted = true })
 
-const unadoptedDays = computed(() => dayStates.value.map((d, i) => (d.adopted ? -1 : i)).filter(i => i >= 0))
+/** 已排好的天放進結果只給人看，不能採用、不能重排 */
+const keptState = (i: number): DayState => ({ status: 'kept', events: JSON.parse(JSON.stringify(store.days[i]?.events || [])), adopted: false, error: '', tried: [] })
+const unadoptedDays = computed(() => dayStates.value.map((d, i) => (d.adopted || d.status === 'kept' ? -1 : i)).filter(i => i >= 0))
 const unadoptedLabel = computed(() => unadoptedDays.value.map(i => `Day ${i + 1}`).join('、'))
 const createConfirm = ref(false)
-const createConfirmMessage = computed(() => adoptedCount.value
+const createConfirmMessage = computed(() => props.fill
+  ? `${unadoptedLabel.value} 還沒按「採用」，補進行程後這幾天會維持空白。確定嗎？（可以先按「全部採用」）`
+  : adoptedCount.value
   ? `${unadoptedLabel.value} 還沒按「採用」，建立後這幾天會是空白的，要自己排。確定要建立嗎？（可以先按「全部採用」）`
   : '每一天都還沒按「採用」，建立後會是一份只有日期的空白行程（攻略卡還是會加進去）。確定要建立嗎？')
 
@@ -794,9 +863,34 @@ const requestCreate = () => {
   else create()
 }
 
+/** 補排：把採用的天寫進目前的行程（已經有行程的天不會被蓋掉） */
+function applyFill() {
+  if (!outline.value) return
+  const guides: Record<string, Guide> = {}
+  outline.value.guides.forEach((g, i) => { if (guidePicked.value[i] && !guides[g.title]) guides[g.title] = toGuide(g, i) })
+  carryPickedList.value.forEach((w, i) => {
+    if (!Object.keys(guides).some(k => sameName(k, w.name)) && !Object.keys(store.attractionGuides || {}).some(k => sameName(k, w.name))) guides[w.name] = wishToGuide(w, i)
+  })
+  const p = preset.value
+  const { filled, skipped } = store.fillPlannedDays({
+    startDate: form.startDate,
+    destination: p
+      ? { id: p.id, country: p.country, city: form.city.trim(), language: p.language, languageName: p.languageName }
+      : { id: 'custom', country: form.country.trim(), city: form.city.trim(), language: 'en-US', languageName: '英語' },
+    days: dayStates.value.map(d => (d.adopted ? d.events : null)),
+    guides,
+    dayCount: form.days,
+  })
+  if (!filled && !skipped) return
+  clearWizardDraft(draftKey())
+  notify.add(skipped ? `已補進 ${filled} 天；${skipped} 天在這段時間已經有行程，沒有動` : `已補進 ${filled} 天行程`, skipped ? 'warning' : 'success')
+  emit('close')
+}
+
 async function create() {
   createConfirm.value = false
   if (!outline.value || creating.value) return
+  if (props.fill) return applyFill()
   creating.value = true
   try {
     const name = title.value.trim()
@@ -828,7 +922,7 @@ async function create() {
         notify.add('新行程暫時只存在這台裝置，稍後可在行程清單上傳', 'warning')
       }
     }
-    clearWizardDraft()
+    clearWizardDraft(draftKey())
     notify.add(`已建立「${name}」`, 'success')
     if (ctx && aiAvailable.value) supplementChecklist(store.id || id, ctx)
     emit('created', id)
@@ -862,7 +956,7 @@ async function supplementChecklist(tripId: string, ctx: ReturnType<typeof detect
 const requestClose = () => {
   if (creating.value) return
   controller?.abort()
-  if (step.value === RESULT) notify.add('排到一半的行程已存在這台裝置，下次打開「AI 幫我排一趟」可以接著排', 'info')
+  if (step.value === RESULT) notify.add(props.fill ? '排到一半的已存在這台裝置，下次在空白的天按「用 AI 生成行程」可以接著排' : '排到一半的行程已存在這台裝置，下次打開「AI 幫我排一趟」可以接著排', 'info')
   emit('close')
 }
 

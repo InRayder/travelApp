@@ -445,6 +445,32 @@ export const useTripStore = defineStore('trip', {
             }
             this.saveData()
         },
+        /**
+         * 在空白的天用 AI 生成行程：把採用的天補進目前的行程。
+         * 已經有行程的天一律不動（排的時候是空的、補進來前被別人加了東西也跳過）；
+         * 行程還沒有任何一天時，依 startDate 建立天數。攻略卡只加新的，同名的不覆蓋。
+         */
+        fillPlannedDays(plan: { startDate?: string; destination?: Destination; days: (Event[] | null)[]; guides: Record<string, Guide>; dayCount?: number }): { filled: number; skipped: number } {
+            if (!this.guardEdit()) return { filled: 0, skipped: 0 }
+            if (!this.days.length && plan.startDate) this.startDate = plan.startDate
+            if (plan.destination && !this.settings.destination) this.setDestination(plan.destination)
+            const addDay = () => this.days.push({ dateStr: formatDayDateStr(this.startDate, this.days.length), events: [] })
+            while (this.days.length < (plan.dayCount || 0)) addDay()
+            let filled = 0, skipped = 0
+            plan.days.forEach((events, i) => {
+                if (!events?.length) return
+                while (this.days.length <= i) addDay()
+                const day = this.days[i]
+                if (day.events?.length) { skipped++; return }
+                day.events = clone(events)
+                sortEventsByTime(day.events)
+                filled++
+            })
+            const fresh = Object.fromEntries(Object.entries(plan.guides).filter(([k]) => !this.attractionGuides[k]))
+            this.attractionGuides = { ...this.attractionGuides, ...clone(fresh) }
+            this.saveData()
+            return { filled, skipped }
+        },
         loadExampleData() {
             const sourceData = EXAMPLE_TRIP
 
