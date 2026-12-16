@@ -13,10 +13,10 @@ export function isJapanTrip(opts: { destId?: string; country?: string; currency?
     return /日本|japan/i.test(`${opts.country || ''} ${opts.place || ''}`)
 }
 
-/** Tabelog 用店名搜尋的網址（sk = 店名、料理等關鍵字） */
+/** Tabelog 用店名搜尋的網址：sw 是「店名」搜尋（sk 會被忽略，列出全國所有店） */
 export function tabelogSearchUrl(name: string): string {
     const q = name.trim()
-    return q ? `https://tabelog.com/rstLst/?sk=${encodeURIComponent(q)}` : ''
+    return q ? `https://tabelog.com/rstLst/?vs=1&sw=${encodeURIComponent(q)}` : ''
 }
 
 export function isTabelogUrl(u?: string): boolean {

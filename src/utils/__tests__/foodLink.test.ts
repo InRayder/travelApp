@@ -10,7 +10,7 @@ describe('餐廳連結', () => {
     })
 
     it('Tabelog 搜尋網址會編碼店名', () => {
-        expect(tabelogSearchUrl('一蘭')).toBe('https://tabelog.com/rstLst/?sk=%E4%B8%80%E8%98%AD')
+        expect(tabelogSearchUrl('一蘭')).toBe('https://tabelog.com/rstLst/?vs=1&sw=%E4%B8%80%E8%98%AD')
         expect(tabelogSearchUrl('  ')).toBe('')
     })
 
@@ -21,19 +21,19 @@ describe('餐廳連結', () => {
     })
 
     it('日本不採用 AI 給的網址；其他國家用官網、不用 Tabelog', () => {
-        expect(foodLinkFor({ japan: true, title: '一蘭', aiLink: 'https://ichiran.com/' })).toContain('tabelog.com/rstLst/?sk=')
+        expect(foodLinkFor({ japan: true, title: '一蘭', aiLink: 'https://ichiran.com/' })).toContain('tabelog.com/rstLst/?vs=1&sw=')
         expect(foodLinkFor({ japan: false, title: 'Din Tai Fung', aiLink: 'https://www.dintaifung.com.sg/' })).toBe('https://www.dintaifung.com.sg/')
         expect(foodLinkFor({ japan: false, title: 'X', aiLink: 'https://tabelog.com/kr/xxx' })).toBe('')
         expect(foodLinkFor({ japan: false, title: 'X' })).toBe('')
     })
 
     it('按鈕文字', () => {
-        expect(foodLinkLabel('https://tabelog.com/rstLst/?sk=a')).toBe('Tabelog')
+        expect(foodLinkLabel('https://tabelog.com/rstLst/?vs=1&sw=a')).toBe('Tabelog')
         expect(foodLinkLabel('https://example.com')).toBe('官網')
     })
 
     it('行程一站的連結按鈕：餐廳、購物、其他', () => {
-        expect(placeLink({ category: 'food', link: 'https://tabelog.com/rstLst/?sk=a' })).toEqual({ label: 'Tabelog', icon: 'fa-solid fa-utensils' })
+        expect(placeLink({ category: 'food', link: 'https://tabelog.com/rstLst/?vs=1&sw=a' })).toEqual({ label: 'Tabelog', icon: 'fa-solid fa-utensils' })
         expect(placeLink({ category: 'shop', link: 'https://example.com' })).toEqual({ label: '官網', icon: 'fa-solid fa-store' })
         expect(placeLink({ category: 'fun', link: 'https://example.com' })?.label).toBe('連結')
         expect(placeLink({ category: 'shop' })).toBeNull()

@@ -137,8 +137,8 @@ describe('AI 開新行程精靈', () => {
             { time: '12:00', title: '一蘭拉麵', localName: '一蘭 天神西通り店', location: '天神', category: 'food', cost: 1000, notes: '', link: 'https://tabelog.com/fukuoka/A4001/A400103/40000001/' },
             { time: '18:00', title: '牛腸鍋 やま中', location: '博多', category: 'food', cost: 3000, notes: '' },
         ] }, 'JPY', { japan: true })
-        expect(jp.events[0].link).toBe(`https://tabelog.com/rstLst/?sk=${encodeURIComponent('一蘭 天神西通り店')}`)
-        expect(jp.events[1].link).toBe(`https://tabelog.com/rstLst/?sk=${encodeURIComponent('牛腸鍋 やま中')}`)
+        expect(jp.events[0].link).toBe(`https://tabelog.com/rstLst/?vs=1&sw=${encodeURIComponent('一蘭 天神西通り店')}`)
+        expect(jp.events[1].link).toBe(`https://tabelog.com/rstLst/?vs=1&sw=${encodeURIComponent('牛腸鍋 やま中')}`)
         const kr = normalizeDay({ events: [
             { time: '12:00', title: '廣藏市場', location: '首爾', category: 'food', cost: 0, notes: '', link: 'https://www.kwangjangmarket.co.kr/' },
             { time: '18:00', title: '烤肉', location: '首爾', category: 'food', cost: 0, notes: '', localName: '육전식당' },
