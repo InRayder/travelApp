@@ -76,12 +76,20 @@
       </RouterLink>
 
       <!-- 出發倒數：這個時間點該做的事（勾了會寫進清單的「行前準備」） -->
-      <section v-if="!activeDay && countdownTasks.length" class="rounded-[18px] bg-white border border-[#EDE6D3] px-4 py-3" data-test="today-countdown-tasks">
+      <section v-if="!activeDay && (countdownTasks.length || bookingTodo)" class="rounded-[18px] bg-white border border-[#EDE6D3] px-4 py-3" data-test="today-countdown-tasks">
         <div class="flex items-center text-xs text-[#6E695F] mb-1">
           <span class="flex-1">出發前該做的事</span>
           <span class="tabular-nums">{{ countdownDone }} / {{ countdownTasks.length }}</span>
         </div>
         <ul>
+          <!-- 預訂總表裡還沒訂的 -->
+          <li v-if="bookingTodo" class="py-2 border-b border-[#F4F0E4] last:border-0">
+            <RouterLink :to="{ path: '/', query: { bookings: 'todo' } }" class="flex items-center gap-3" data-test="countdown-bookings">
+              <span class="w-6 h-6 rounded-md bg-[#FFF1C9] text-[#8A6A06] flex items-center justify-center shrink-0"><font-awesome-icon icon="fa-solid fa-calendar-check" class="text-xs" /></span>
+              <span class="flex-1 min-w-0 text-[15px]">還有 {{ bookingTodo }} 筆待訂<span v-if="nextDeadline" class="text-xs text-[#8A8478]">・最早 {{ nextDeadline }} 前</span></span>
+              <font-awesome-icon icon="fa-solid fa-chevron-right" class="text-xs text-[#C9BF9F]" />
+            </RouterLink>
+          </li>
           <li v-for="t in countdownTasks" :key="t.id" class="flex items-center gap-3 py-2 border-b border-[#F4F0E4] last:border-0">
             <button type="button" role="checkbox" :aria-checked="isTaskDone(t.text)" :disabled="!store.canEditTrip"
               class="w-6 h-6 rounded-md border-2 flex items-center justify-center shrink-0"
@@ -352,7 +360,8 @@ import { getDayLight, lightHint } from '../utils/sunTimes'
 import { fetchDayWeather, type DayWeather } from '../services/weather'
 import { expensesInCurrency } from '../utils/settlementUtil'
 import { openAiSnap } from '../composables/useAiSnap'
-import { tasksFor } from '../data/countdownTasks'
+import { COUNTDOWN_TASKS, tasksFor } from '../data/countdownTasks'
+import { listBookings, shortDate } from '../utils/booking'
 import { useAiAvailable } from '../composables/useAiAvailable'
 import { passportEntries } from '../services/passport'
 import { onThisDay, passportTotals } from '../utils/passport'
@@ -455,7 +464,19 @@ const highlights = computed(() => store.days
   .filter((h): h is { day: number; title: string; note?: string } => !!h))
 const countdownTasks = computed(() => phase.value.phase === 'before' ? tasksFor(phase.value.daysUntil, store.destination.id) : [])
 const preTripItems = computed(() => store.checklists.find(c => c.id === 'pre-trip')?.items || [])
-const isTaskDone = (text: string) => preTripItems.value.some(i => i.text === text && i.checked)
+// 預訂：待訂幾筆；住宿和機票都標了「已訂」時，「訂好機票與住宿」自動算完成
+const bookingItems = computed(() => listBookings(store.days, store.startDate))
+const bookingTodo = computed(() => (phase.value.phase === 'before' ? bookingItems.value.filter(i => i.booking.status === 'todo').length : 0))
+const nextDeadline = computed(() => {
+  const d = bookingItems.value.filter(i => i.booking.status === 'todo' && i.booking.deadline).map(i => i.booking.deadline!).sort()[0]
+  return d ? shortDate(d) : ''
+})
+const staysAndFlightsBooked = computed(() => {
+  const list = store.days.flatMap(d => d.events || []).filter(e => e.category === 'stay' || e.category === 'flight')
+  return list.length > 0 && list.every(e => e.booking?.status === 'booked')
+})
+const BOOKING_TASK = COUNTDOWN_TASKS.find(t => t.id === 'booking')?.text
+const isTaskDone = (text: string) => (text === BOOKING_TASK && staysAndFlightsBooked.value) || preTripItems.value.some(i => i.text === text && i.checked)
 const countdownDone = computed(() => countdownTasks.value.filter(t => isTaskDone(t.text)).length)
 const todoCount = computed(() => (store.checklists.find(c => c.id === 'pre-trip')?.items || []).filter(i => !i.checked).length)
 
