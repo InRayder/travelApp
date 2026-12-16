@@ -430,8 +430,9 @@ export function withBookedStays(o: TripOutline, a: PlannerAnswers): TripOutline 
 /**
  * 排一天。split=true 時拆兩段（先排站點、再補細節），每段各自一次 AI 呼叫，
  * 用在一次排完會逾時或被截斷的那天；第二段失敗就保留第一段的站點。
+ * wish 是使用者按「換一個」前對這天的指示（例如「這天主要想去嵐山」），比大綱的主題、區域優先。
  */
-export async function planDay(a: PlannerAnswers, outline: TripOutline, dayIndex: number, ctx: PlannerCtx & { avoid?: string[]; split?: boolean }): Promise<PlannedDay> {
+export async function planDay(a: PlannerAnswers, outline: TripOutline, dayIndex: number, ctx: PlannerCtx & { avoid?: string[]; split?: boolean; wish?: string }): Promise<PlannedDay> {
     const day = outline.days[dayIndex]
     const date = addDays(a.startDate, dayIndex)
     const fixed = fixedForDay(a.booked, date)
@@ -439,6 +440,7 @@ export async function planDay(a: PlannerAnswers, outline: TripOutline, dayIndex:
     const stay = bookedStay ? { checkIn: false, nights: 0 } : stayPlan(outline, dayIndex)
     const others = othersSummary(outline, dayIndex)
     const split = !!ctx.split
+    const wish = str(ctx.wish, 200)
     const maxStops = MAX_STOPS[a.pace] || 8
     const prompt = [
         '你是熟悉當地的旅遊規劃師，請把這一天排成有時間的行程。',
@@ -453,7 +455,8 @@ export async function planDay(a: PlannerAnswers, outline: TripOutline, dayIndex:
             : bookedStay ? '' : day.stay ? `晚上住 ${day.stay}（前一晚已入住，不用再排 stay）。` : '',
         outline.guides.length && !split ? `攻略卡：${outline.guides.map(g => g.title).join('、')}。行程裡去到攻略卡的地方，guide 填它的標題。` : '',
         others.length ? `其他天已經安排（不要重複）：\n${others.join('\n')}` : '',
-        ctx.avoid?.length ? `使用者想換一個版本，這些這次不要再排：${ctx.avoid.join('、')}。可以換區域或換主題，但要跟別天不重複。` : '',
+        wish ? `使用者對這天的指示（最優先，跟上面的主題、區域、大綱重點不一樣時照這個排）：「${wish}」` : '',
+        ctx.avoid?.length ? `使用者想換一個版本，這些這次不要再排${wish ? '（除非使用者的指示有提到）' : ''}：${ctx.avoid.join('、')}。可以換區域或換主題，但要跟別天不重複。` : '',
         dayIndex === 0 && !fixed.skip.includes('flight') ? '第一天可能剛抵達，從中午前後開始。' : '',
         dayIndex === a.days - 1 && !fixed.skip.includes('flight') ? '最後一天要留時間去機場或車站，行程輕一點。' : '',
         fixed.skip.includes('flight') ? '航班事件程式會自己加，不用輸出 category=flight。' : '',

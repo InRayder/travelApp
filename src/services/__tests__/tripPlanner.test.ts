@@ -62,6 +62,15 @@ describe('AI 開新行程精靈', () => {
         expect(second).toContain('九州國立博物館')
         expect(second).toContain('第 1 天 博多：屋台')
         expect(d.events[0].title).toBe('天滿宮')
+        expect(second).not.toContain('使用者對這天的指示')
+
+        // 有指示：指示最優先，避開清單讓指示提到的地方
+        proxyGenerate.mockResolvedValueOnce({ text: JSON.stringify({ events: [{ time: '10:00', title: '柳川遊船', location: '柳川', category: 'fun', cost: 0, notes: '' }] }) })
+        await planDay(answers, o, 1, { config: { enableGoogleSearch: false }, avoid: ['天滿宮'], wish: '  這天主要想去柳川 ' })
+        const third = proxyGenerate.mock.calls[2][0].contents as string
+        expect(third).toContain('使用者對這天的指示（最優先')
+        expect(third).toContain('「這天主要想去柳川」')
+        expect(third).toContain('除非使用者的指示有提到')
     })
 
     it('天數多也不逾時：其他天只摘要、限制站數', async () => {
