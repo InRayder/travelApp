@@ -85,12 +85,12 @@ import CloudMigrationModal from './components/CloudMigrationModal.vue'
 import JoinTripModal from './components/JoinTripModal.vue'
 import TravelerPickModal from './components/TravelerPickModal.vue'
 import { captureInviteFromUrl, pendingInvite } from './services/inviteLink'
-import { pushState, syncReminders } from './services/pushReminders'
+import { pushState, scheduleTripChanged, syncReminders } from './services/pushReminders'
 import { captureAiInviteFromUrl, clearPendingAiInvite, pendingAiInvite } from './services/aiInviteLink'
 import { aiAccess, redeemAiInvite } from './services/aiProxy'
 import { useNotificationStore } from './stores/notification'
 import { useAuthStore } from './stores/auth'
-import { syncActiveTrip } from './services/cloudSync'
+import { onTripUploaded, syncActiveTrip, syncState } from './services/cloudSync'
 import { startIdeaPool } from './services/ideaPool'
 import { useLayoutMode } from './composables/useLayoutMode'
 import { useAiAvailable } from './composables/useAiAvailable'
@@ -189,17 +189,20 @@ onMounted(() => {
 // 旅途提醒：行程有改（或剛登入）就把提醒重新排好，5 秒內的連續修改只送一次
 let pushSyncTimer: ReturnType<typeof setTimeout> | undefined
 watch(
-  () => [authStore.isSignedIn, pushState.enabled, store.startDate, store.settings.destination?.id, JSON.stringify(store.days.map(d => d.events.map(e => [e.time, e.title, e.transports?.[0]?.dep])))],
+  () => [authStore.isSignedIn, pushState.enabled, store.startDate, store.settings.destination?.id, store.title, syncState.tripId, JSON.stringify(store.days.map(d => d.events.map(e => [e.time, e.title, e.category, e.transports, e.stayInfo, e.booking])))],
   ([signedIn, enabled]) => {
     clearTimeout(pushSyncTimer)
     if (!signedIn || !enabled) return
     pushSyncTimer = setTimeout(() => {
-      syncReminders({ days: store.days, startDate: store.startDate, destinationId: store.settings.destination?.id || 'jp' })
+      syncReminders({ days: store.days, startDate: store.startDate, destinationId: store.settings.destination?.id || 'jp', title: store.title, cloudId: syncState.tripId })
         .catch(e => console.warn('旅途提醒同步失敗', e))
     }, 5000)
   },
   { immediate: true }
 )
+
+// 雲端行程有改：請伺服器替開了提醒的旅伴重排（不用等他們自己打開 App）
+onTripUploaded(id => scheduleTripChanged(id))
 
 // AI 邀請連結：登入、讀到 AI 狀態後自動兌換（不用手動輸入邀請碼）
 const notify = useNotificationStore()

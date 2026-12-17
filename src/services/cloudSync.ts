@@ -346,6 +346,13 @@ function schedulePush() {
     s.pushTimer = setTimeout(() => { void pushNow() }, PUSH_DELAY_MS)
 }
 
+/** 行程內容（主文件或某天）上傳成功後通知（旅途提醒用來請伺服器替旅伴重排） */
+const uploadListeners = new Set<(tripId: string) => void>()
+export function onTripUploaded(fn: (tripId: string) => void): () => void {
+    uploadListeners.add(fn)
+    return () => uploadListeners.delete(fn)
+}
+
 async function pushNow() {
     const s = session
     if (!s) return
@@ -402,6 +409,7 @@ async function pushNow() {
     try {
         await commitOps(db, ops)
         if (session === s) updateStatusFromMetadata(false, false)
+        if ([...set, ...del].some(rel => rel === TRIP_DOC || rel.startsWith('days/'))) uploadListeners.forEach(fn => fn(s.tripId))
     } catch (e: any) {
         console.error('上傳失敗', e)
         if (session === s) {

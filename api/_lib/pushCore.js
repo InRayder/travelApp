@@ -3,8 +3,9 @@
  * 純函式，方便單元測試（api/_lib/__tests__/pushCore.test.js）。
  */
 
-export const MAX_REMINDERS = 120
-const KINDS = ['morning', 'leave', 'evening']
+import { HORIZON_DAYS, MAX_REMINDERS, REMINDER_KINDS, zonedParts } from '../../shared/reminders.js'
+
+export { MAX_REMINDERS }
 
 /** 只接受瀏覽器 PushSubscription 的 JSON（https 端點、p256dh、auth） */
 export function sanitizeSubscription(sub) {
@@ -24,8 +25,8 @@ export function sanitizeReminders(list, now = Date.now()) {
     const out = []
     for (const r of list.slice(0, MAX_REMINDERS)) {
         const at = Number(r?.at)
-        if (!Number.isFinite(at) || at <= now - 60_000 || at > now + 60 * 86400_000) continue
-        if (!KINDS.includes(r?.kind)) continue
+        if (!Number.isFinite(at) || at <= now - 60_000 || at > now + HORIZON_DAYS * 86400_000) continue
+        if (!REMINDER_KINDS.includes(r?.kind)) continue
         const id = text(r.id, 60).replace(/[^A-Za-z0-9_-]/g, '')
         if (!id) continue
         const url = typeof r.url === 'string' && /^\/[A-Za-z0-9/_?=&-]{0,80}$/.test(r.url) ? r.url : '/today'
@@ -67,4 +68,24 @@ export async function fetchWeather(lat, lng, date, fetcher = fetch) {
 export async function endpointId(endpoint) {
     const { createHash } = await import('node:crypto')
     return createHash('sha256').update(endpoint).digest('hex').slice(0, 32)
+}
+
+/** 在這個時間點，「每天 03:00（台灣）重排」該不該跑：3 點那一小時內、今天還沒跑過 */
+export function dailyRecomputeDue(now, lastDate) {
+    const { date, hour } = zonedParts(now, 'Asia/Taipei')
+    return hour === 3 && lastDate !== date ? date : null
+}
+
+/** 從 Firestore 讀到的主文件與每天的文件，組回 buildReminders 要的資料 */
+export function tripFromDocs(main, dayDocs) {
+    const days = [...(dayDocs || [])]
+        .sort((a, b) => (a?._i ?? 0) - (b?._i ?? 0))
+        .map(d => ({ dateStr: d?.dateStr || '', events: Array.isArray(d?.events) ? d.events : [] }))
+    return {
+        title: String(main?.title || ''),
+        startDate: String(main?.startDate || ''),
+        destinationId: main?.settings?.destination?.id || '',
+        memberIds: Array.isArray(main?.memberIds) ? main.memberIds : [],
+        days,
+    }
 }

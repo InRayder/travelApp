@@ -5,17 +5,25 @@
  * - subscribe（POST，需登入）：存這台裝置的訂閱，並換成新的提醒清單
  * - unsubscribe（POST，需登入）：刪掉這台裝置的訂閱；沒有其他裝置時也刪掉提醒
  * - test（POST，需登入）：馬上送一則測試通知到這個人的所有裝置
- * - tick（GET/POST，需 CRON_SECRET）：排程每幾分鐘呼叫一次，送出到時間的提醒
+ * - tripChanged（POST，需登入、是行程成員）：雲端行程改了，替這趟所有開了提醒的成員重排
+ * - tick（GET/POST，需 CRON_SECRET）：排程每幾分鐘呼叫一次，送出 4 分鐘內到時間的提醒；
+ *   台灣 03:00 那一小時內第一次執行時，順便把所有雲端行程的提醒重排一次
  *
- * Firestore（只有 Admin SDK 能讀寫）：
+ * Firestore（只有 Admin SDK 能讀寫，firestore.rules 的「其他一律禁止」已涵蓋）：
  *   pushSubs/{endpointHash}     { uid, subscription, updatedAt }
  *   pushReminders/{uid}_{id}    { uid, at(毫秒), kind, title, body, url, lat?, lng?, date? }
+ *   pushPrefs/{uid}             { tripId(雲端行程，本機行程為 null), prefs, homeZone, updatedAt }
+ *   pushMeta/daily              { date: 上次每日重排的日期（台灣） }
  */
 import * as webpush from 'web-push'
 import { FieldValue } from 'firebase-admin/firestore'
 import { getAdmin } from './firebaseAdmin.js'
 import { RequestError } from './aiCore.js'
-import { endpointId, fetchWeather, sanitizeReminders, sanitizeSubscription, weatherLine } from './pushCore.js'
+import { dailyRecomputeDue, endpointId, fetchWeather, sanitizeReminders, sanitizeSubscription, tripFromDocs, weatherLine } from './pushCore.js'
+import { buildReminders, destinationTimeZone, HOME_ZONE, normalizePrefs, validTimeZone } from '../../shared/reminders.js'
+
+/** 寧可早一點不要晚：排程最多晚 10 分鐘才跑，所以 4 分鐘內要到的就先送 */
+const EARLY_MS = 4 * 60_000
 
 function send(res, status, body) {
     res.setHeader('Cache-Control', 'no-store')
@@ -71,7 +79,7 @@ async function notifyUser(db, uid, payload, keys) {
 
 async function handleTick(db, keys) {
     const now = Date.now()
-    const due = await db.collection('pushReminders').where('at', '<=', now).limit(200).get()
+    const due = await db.collection('pushReminders').where('at', '<=', now + EARLY_MS).limit(200).get()
     let sent = 0
     for (const d of due.docs) {
         const r = d.data()
@@ -85,14 +93,67 @@ async function handleTick(db, keys) {
         }
         sent += await notifyUser(db, r.uid, { title: r.title, body, url: r.url, tag: r.id }, keys)
     }
-    return { due: due.size, sent }
+    const daily = await dailyRecompute(db, now)
+    return { due: due.size, sent, ...(daily ? { recomputed: daily } : {}) }
+}
+
+/** 讀雲端行程（主文件＋每天），不存在回傳 null */
+async function loadTrip(db, tripId) {
+    const main = await db.doc(`trips/${tripId}`).get()
+    if (!main.exists) return null
+    const days = await db.collection(`trips/${tripId}/days`).get()
+    return tripFromDocs(main.data(), days.docs.map(d => d.data()))
+}
+
+/** 替這趟行程所有開了提醒的成員重排；不再是成員（或行程刪了）的清掉 */
+async function recomputeTrip(db, tripId, now = Date.now()) {
+    const prefsSnap = await db.collection('pushPrefs').where('tripId', '==', tripId).get()
+    if (prefsSnap.empty) return 0
+    const trip = await loadTrip(db, tripId)
+    let users = 0
+    for (const d of prefsSnap.docs) {
+        const uid = d.id
+        const p = d.data()
+        if (!trip || !trip.memberIds.includes(uid)) {
+            await replaceReminders(db, uid, [])
+            await d.ref.update({ tripId: null })
+            continue
+        }
+        const zone = destinationTimeZone(trip.destinationId, p.homeZone)
+        const list = buildReminders(trip.days, trip.startDate, zone, p.prefs, now, { title: trip.title, homeZone: p.homeZone })
+        await replaceReminders(db, uid, sanitizeReminders(list, now))
+        users++
+    }
+    return users
+}
+
+/** 每天 03:00（台灣）把所有雲端行程的提醒重排一次（補上 60 天外、漏掉的修改） */
+async function dailyRecompute(db, now) {
+    const meta = db.doc('pushMeta/daily')
+    const date = dailyRecomputeDue(now, (await meta.get()).data()?.date)
+    if (!date) return null
+    await meta.set({ date })
+    const prefs = await db.collection('pushPrefs').where('tripId', '!=', null).get()
+    const trips = [...new Set(prefs.docs.map(d => d.data().tripId).filter(Boolean))]
+    let users = 0
+    for (const id of trips) users += await recomputeTrip(db, id, now).catch((e) => { console.warn('recompute failed', id, e?.message); return 0 })
+    return { trips: trips.length, users }
+}
+
+const TRIP_ID = /^[A-Za-z0-9_-]{1,80}$/
+
+/** 這個人是不是這趟雲端行程的成員 */
+async function isMember(db, tripId, uid) {
+    if (!TRIP_ID.test(String(tripId || ''))) return false
+    const snap = await db.doc(`trips/${tripId}`).get()
+    return snap.exists && (snap.data()?.memberIds || []).includes(uid)
 }
 
 export default async function handler(req, res) {
     const action = String(req.query?.action || '')
     const method = req.method || 'GET'
     try {
-        if (!['config', 'subscribe', 'unsubscribe', 'test', 'tick'].includes(action)) throw new RequestError(404, 'not_found', 'Not found')
+        if (!['config', 'subscribe', 'unsubscribe', 'test', 'tick', 'tripChanged'].includes(action)) throw new RequestError(404, 'not_found', 'Not found')
         const keys = vapid()
         if (action === 'config') return send(res, 200, { publicKey: keys.publicKey })
 
@@ -117,8 +178,14 @@ export default async function handler(req, res) {
         const body = typeof req.body === 'string' ? JSON.parse(req.body || '{}') : (req.body || {})
 
         if (action === 'test') {
-            const sent = await notifyUser(db, user.uid, { title: '旅途提醒已開啟 ✈️', body: '出門、天氣、記帳提醒會在旅途中準時通知你', url: '/', tag: 'test' }, keys)
+            const sent = await notifyUser(db, user.uid, { title: '旅途提醒已開啟 ✈️', body: '出門、退房、末班車、預約都會在旅途中準時通知你', url: '/', tag: 'test' }, keys)
             return send(res, 200, { sent })
+        }
+
+        if (action === 'tripChanged') {
+            const tripId = String(body.tripId || '')
+            if (!(await isMember(db, tripId, user.uid))) throw new RequestError(403, 'forbidden', '你不是這個行程的成員')
+            return send(res, 200, { ok: true, users: await recomputeTrip(db, tripId) })
         }
 
         const sub = sanitizeSubscription(body.subscription)
@@ -128,13 +195,19 @@ export default async function handler(req, res) {
         if (action === 'unsubscribe') {
             await db.doc(`pushSubs/${id}`).delete()
             const others = await db.collection('pushSubs').where('uid', '==', user.uid).limit(1).get()
-            if (others.empty) await replaceReminders(db, user.uid, [])
+            if (others.empty) {
+                await replaceReminders(db, user.uid, [])
+                await db.doc(`pushPrefs/${user.uid}`).delete()
+            }
             return send(res, 200, { ok: true })
         }
 
-        // subscribe：存訂閱，提醒整份換新
+        // subscribe：存訂閱與偏好，提醒整份換新（雲端行程之後由伺服器依行程重排）
         const reminders = sanitizeReminders(body.reminders)
+        const tripId = body.tripId && await isMember(db, String(body.tripId), user.uid) ? String(body.tripId) : null
+        const homeZone = validTimeZone(body.homeZone) ? body.homeZone : HOME_ZONE
         await db.doc(`pushSubs/${id}`).set({ uid: user.uid, subscription: sub, updatedAt: FieldValue.serverTimestamp() })
+        await db.doc(`pushPrefs/${user.uid}`).set({ tripId, prefs: normalizePrefs(body.prefs), homeZone, updatedAt: FieldValue.serverTimestamp() })
         await replaceReminders(db, user.uid, reminders)
         return send(res, 200, { ok: true, reminders: reminders.length, next: reminders[0]?.at || null })
     } catch (e) {

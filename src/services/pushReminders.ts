@@ -4,7 +4,7 @@
  */
 import { reactive } from 'vue'
 import { getFirebase, isCloudConfigured } from './firebase'
-import { buildReminders, DEFAULT_PREFS, destinationTimeZone, type ReminderPrefs } from '../utils/reminders'
+import { buildReminders, DEFAULT_PREFS, destinationTimeZone, normalizePrefs, type ReminderPrefs } from '../utils/reminders'
 import type { Day } from '../stores/types'
 
 const KEY = 'easy_trip_push_v1'
@@ -14,7 +14,7 @@ interface Saved { enabled: boolean; prefs: ReminderPrefs }
 function load(): Saved {
     try {
         const v = JSON.parse(localStorage.getItem(KEY) || 'null')
-        if (v && typeof v.enabled === 'boolean') return { enabled: v.enabled, prefs: { ...DEFAULT_PREFS, ...v.prefs } }
+        if (v && typeof v.enabled === 'boolean') return { enabled: v.enabled, prefs: normalizePrefs(v.prefs) }
     } catch { /* ignore */ }
     return { enabled: false, prefs: { ...DEFAULT_PREFS } }
 }
@@ -37,7 +37,16 @@ export function needsInstallForPush(): boolean {
     return ios && !standalone
 }
 
-async function call<T>(action: string, body?: unknown): Promise<T> {
+/** 裝置目前的時區（自訂目的地、預訂期限、回顧提醒用） */
+function deviceZone(): string {
+    try {
+        return Intl.DateTimeFormat().resolvedOptions().timeZone || 'Asia/Taipei'
+    } catch {
+        return 'Asia/Taipei'
+    }
+}
+
+async function call<T>(action: string, body?: unknown, keepalive = false): Promise<T> {
     if (!isCloudConfigured) throw new Error('這個網站沒有設定雲端，無法使用旅途提醒')
     const { auth } = await getFirebase()
     const user = auth.currentUser
@@ -46,6 +55,7 @@ async function call<T>(action: string, body?: unknown): Promise<T> {
         method: 'POST',
         headers: { Authorization: `Bearer ${await user.getIdToken()}`, 'Content-Type': 'application/json' },
         body: JSON.stringify(body ?? {}),
+        keepalive,
     })
     const data = await res.json().catch(() => null)
     if (!res.ok) throw new Error(data?.message || `旅途提醒服務錯誤（${res.status}）`)
@@ -68,15 +78,30 @@ async function currentSubscription(create: boolean): Promise<PushSubscription | 
     return reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: b64ToBytes(data.publicKey) as BufferSource })
 }
 
-export interface TripForReminders { days: Day[]; startDate: string; destinationId?: string }
+export interface TripForReminders {
+    days: Day[]
+    startDate: string
+    destinationId?: string
+    title?: string
+    /** 雲端行程的 id；有的話伺服器之後會依雲端行程自己重排（旅伴改行程也會跟著改） */
+    cloudId?: string | null
+}
+
+/** 這趟行程的提醒（跟伺服器重排用同一套算法） */
+export function remindersFor(trip: TripForReminders, prefs: ReminderPrefs = pushState.prefs, now = Date.now()) {
+    const home = deviceZone()
+    return buildReminders(trip.days, trip.startDate, destinationTimeZone(trip.destinationId, home), prefs, now, { title: trip.title, homeZone: home })
+}
 
 /** 把目前行程的提醒送到伺服器（行程有改、打開 App 時呼叫） */
 export async function syncReminders(trip: TripForReminders): Promise<void> {
     if (!pushState.enabled || !pushSupported()) return
     const sub = await currentSubscription(false)
     if (!sub) { pushState.enabled = false; save(); return }
-    const reminders = buildReminders(trip.days, trip.startDate, destinationTimeZone(trip.destinationId), pushState.prefs)
-    const r = await call<{ reminders: number; next: number | null }>('subscribe', { subscription: sub.toJSON(), reminders })
+    const reminders = remindersFor(trip)
+    const r = await call<{ reminders: number; next: number | null }>('subscribe', {
+        subscription: sub.toJSON(), reminders, tripId: trip.cloudId || null, prefs: pushState.prefs, homeZone: deviceZone(),
+    })
     pushState.count = r.reminders
     pushState.next = r.next
 }
@@ -127,4 +152,33 @@ export async function setPushPrefs(prefs: Partial<ReminderPrefs>, trip: TripForR
 
 export async function sendTestPush(): Promise<void> {
     await call('test')
+}
+
+/**
+ * 雲端行程改了：等 2 分鐘把連續的修改合併成一次，再請伺服器替所有開了提醒的旅伴重排。
+ * 離開 App（切到背景）時馬上送，避免還沒送就被關掉。
+ */
+export const TRIP_CHANGED_DELAY_MS = 2 * 60_000
+let changedTimer: ReturnType<typeof setTimeout> | undefined
+let changedTrip: string | null = null
+
+export function scheduleTripChanged(tripId: string): void {
+    if (changedTrip && changedTrip !== tripId) void flushTripChanged()
+    changedTrip = tripId
+    clearTimeout(changedTimer)
+    changedTimer = setTimeout(() => { void flushTripChanged() }, TRIP_CHANGED_DELAY_MS)
+}
+
+export async function flushTripChanged(): Promise<void> {
+    clearTimeout(changedTimer)
+    const tripId = changedTrip
+    changedTrip = null
+    if (!tripId) return
+    await call('tripChanged', { tripId }, true).catch(e => console.warn('旅途提醒重排失敗', e))
+}
+
+if (typeof document !== 'undefined') {
+    document.addEventListener('visibilitychange', () => {
+        if (document.visibilityState === 'hidden' && changedTrip) void flushTripChanged()
+    })
 }

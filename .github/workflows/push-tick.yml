@@ -24,4 +24,17 @@ jobs:
             echo "APP_URL 或 CRON_SECRET 沒設定，略過"
             exit 0
           fi
-          curl -fsS --max-time 60 -H "Authorization: Bearer $CRON_SECRET" "$APP_URL/api/push?action=tick"
+          URL="${APP_URL%/}/api/push?action=tick"
+          RESULT=$(curl -sS --max-time 60 -o body.txt -w '%{http_code} %{redirect_url}' -H "Authorization: Bearer $CRON_SECRET" "$URL") || { echo "連不到 $URL"; exit 1; }
+          CODE=${RESULT%% *}
+          WHERE=${RESULT#* }
+          echo "HTTP $CODE"
+          head -c 500 body.txt; echo
+          if [ "${CODE:0:1}" = "3" ]; then
+            echo "::error::APP_URL 被轉址到 $WHERE。請把 GitHub 的 APP_URL 改成不會轉址的正式網址（不要結尾斜線），並確認 Vercel 的 Deployment Protection 沒擋正式網域。"
+            exit 1
+          fi
+          if [ "$CODE" != "200" ] || ! grep -q '"sent"' body.txt; then
+            echo "::error::提醒排程沒有成功（HTTP $CODE），請看上面的回應內容。"
+            exit 1
+          fi

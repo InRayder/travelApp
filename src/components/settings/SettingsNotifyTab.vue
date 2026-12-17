@@ -1,6 +1,6 @@
 <template>
   <div class="space-y-4" data-test="settings-notify">
-    <p class="text-sm text-gray-600">旅途中準時提醒你：早上的天氣和第一站、每站出門前、晚上記帳和回顧。提醒依這趟行程的日期和目的地時區自動排好，改行程也會跟著更新。</p>
+    <p class="text-sm text-gray-600">旅途中準時提醒你：早上的天氣和第一站、每站出門前、退房、末班車、預約，還有預訂期限和回國後的回顧。提醒依這趟行程的日期和目的地時區自動排好。雲端行程有旅伴改了行程，你的提醒也會跟著重排，不用自己打開 App。</p>
 
     <div v-if="!pushSupported()" class="p-3 rounded-xl bg-amber-50 text-amber-800 text-sm">這個瀏覽器不支援推播通知。</div>
     <div v-else-if="needsInstallForPush()" class="p-3 rounded-xl bg-amber-50 text-amber-800 text-sm">
@@ -25,7 +25,7 @@
     <p v-if="pushState.error" class="text-xs text-red-500">{{ pushState.error }}</p>
 
     <div v-if="pushState.enabled" class="space-y-2">
-      <label v-for="opt in options" :key="opt.key" class="flex items-center gap-3 p-3 rounded-xl bg-gray-50">
+      <label v-for="opt in options" :key="opt.key" class="flex items-center gap-3 p-3 rounded-xl bg-gray-50" :data-test="`notify-kind-${opt.key}`">
         <input type="checkbox" :checked="pushState.prefs[opt.key]" class="w-4 h-4 accent-jp-mustard" @change="setPref(opt.key, ($event.target as HTMLInputElement).checked)" />
         <span class="flex-1">
           <span class="block text-sm font-bold">{{ opt.name }}</span>
@@ -48,20 +48,26 @@ import { computed } from 'vue'
 import { useTripStore } from '../../stores/trip'
 import { useAuthStore } from '../../stores/auth'
 import { useNotificationStore } from '../../stores/notification'
+import { syncState } from '../../services/cloudSync'
 import { disablePush, enablePush, needsInstallForPush, pushState, pushSupported, sendTestPush, setPushPrefs } from '../../services/pushReminders'
-import type { ReminderPrefs } from '../../utils/reminders'
+import type { ReminderKind } from '../../utils/reminders'
 
 const store = useTripStore()
 const auth = useAuthStore()
 const notify = useNotificationStore()
 
-const trip = () => ({ days: store.days, startDate: store.startDate, destinationId: store.settings.destination?.id || 'jp' })
+const trip = () => ({ days: store.days, startDate: store.startDate, destinationId: store.settings.destination?.id || 'jp', title: store.title, cloudId: syncState.tripId })
 const canEnable = computed(() => pushSupported() && !needsInstallForPush() && !!auth.user)
 
-const options: { key: 'morning' | 'leave' | 'evening'; name: string; desc: string }[] = [
+const options: { key: ReminderKind; name: string; desc: string }[] = [
   { key: 'morning', name: '早安提醒（7:30）', desc: '今天天氣、會不會下雨、第一站幾點' },
   { key: 'leave', name: '出門提醒', desc: '每站出發前提醒，附上要搭的車' },
+  { key: 'checkout', name: '退房提醒', desc: '退房前 45 分鐘（沒填退房時間就 9:30），記得拿寄放的行李' },
+  { key: 'lastTrain', name: '末班車提醒', desc: '回住宿那段交通有填班次時，最後一班前 40 分鐘提醒' },
+  { key: 'reserve', name: '預約提醒', desc: '標「已訂」的餐廳、景點：前一天 20:00 和開始前 1 小時' },
+  { key: 'deadline', name: '預訂期限', desc: '免費取消期限、還沒訂的截止日，前 3 天和前 1 天早上 9:00' },
   { key: 'evening', name: '晚上回顧（21:30）', desc: '記今天的花費、選出今天最喜歡的一站' },
+  { key: 'recap', name: '旅程回顧做好了', desc: '回國隔天 20:00，點開直接看回顧' },
 ]
 
 const fmt = (t: number) => new Date(t).toLocaleString('zh-TW', { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' })
@@ -85,7 +91,7 @@ async function toggle() {
   }
 }
 
-async function setPref(key: keyof ReminderPrefs, value: boolean) {
+async function setPref(key: ReminderKind, value: boolean) {
   await setPushPrefs({ [key]: value }, trip()).catch((e) => { pushState.error = String(e?.message || e) })
 }
 async function setMinutes(v: string) {

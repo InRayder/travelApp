@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { sanitizeReminders, sanitizeSubscription, weatherLine } from '../pushCore.js'
+import { dailyRecomputeDue, sanitizeReminders, sanitizeSubscription, tripFromDocs, weatherLine } from '../pushCore.js'
 
 describe('旅途提醒（伺服器）', () => {
     it('訂閱只接受 https 端點與正確金鑰', () => {
@@ -26,5 +26,24 @@ describe('旅途提醒（伺服器）', () => {
         expect(weatherLine({ code: 61, min: 2.4, max: 9.2, rain: 70 })).toBe('🌧️ 2°–9°，降雨機率 70%，記得帶傘')
         expect(weatherLine({ code: 0, min: 5, max: 12, rain: 0 })).toBe('☀️ 5°–12°')
         expect(weatherLine(null)).toBe('')
+    })
+    it('新種類的提醒也收；回顧與預訂總表的網址可以用', () => {
+        const now = Date.UTC(2027, 0, 1)
+        const list = ['checkout', 'lastTrain', 'reserve', 'deadline', 'recap'].map((kind, i) => ({ id: `x${i}`, kind, at: now + 1000, title: 't', body: 'b', url: i === 4 ? '/recap' : '/?bookings=cancel' }))
+        expect(sanitizeReminders(list, now).map(r => r.url)).toEqual(['/?bookings=cancel', '/?bookings=cancel', '/?bookings=cancel', '/?bookings=cancel', '/recap'])
+    })
+    it('每天重排：台灣 3 點那一小時、今天還沒跑過才跑', () => {
+        const at3 = Date.UTC(2027, 0, 4, 19, 5) // 台灣 1/5 03:05
+        expect(dailyRecomputeDue(at3, '2027-01-04')).toBe('2027-01-05')
+        expect(dailyRecomputeDue(at3, '2027-01-05')).toBeNull()
+        expect(dailyRecomputeDue(Date.UTC(2027, 0, 4, 20, 5), '2027-01-04')).toBeNull()
+    })
+    it('雲端文件組回行程：每天依 _i 排好', () => {
+        const t = tripFromDocs(
+            { title: '九州', startDate: '2027-01-04', settings: { destination: { id: 'jp' } }, memberIds: ['a', 'b'] },
+            [{ _i: 1, dateStr: '1/5', events: [{ title: 'B' }] }, { _i: 0, dateStr: '1/4', events: [{ title: 'A' }] }],
+        )
+        expect(t).toMatchObject({ title: '九州', startDate: '2027-01-04', destinationId: 'jp', memberIds: ['a', 'b'] })
+        expect(t.days.map(d => d.events[0].title)).toEqual(['A', 'B'])
     })
 })

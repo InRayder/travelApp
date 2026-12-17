@@ -720,7 +720,7 @@ const goToBooking = (dayIndex: number, eventId?: string) => {
   goToIssue(dayIndex, eventId)
 }
 if (route.query.bookings) {
-  bookingsFilter.value = route.query.bookings === 'todo' ? 'todo' : 'all'
+  bookingsFilter.value = route.query.bookings === 'todo' || route.query.bookings === 'cancel' ? route.query.bookings : 'all'
   bookingsOpen.value = true
   router.replace({ query: {} })
 }
