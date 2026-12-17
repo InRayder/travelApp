@@ -79,7 +79,7 @@
           <font-awesome-icon icon="fa-solid fa-calendar-plus" class="text-4xl text-[#C9BF9F]" />
           <p class="font-bold">這一天還沒有安排行程</p>
           <button type="button" class="h-11 px-6 rounded-full bg-[#2E2C29] text-white font-bold" @click="emit('add')">新增第一個行程</button>
-          <button v-if="hasAi" type="button" class="h-11 px-6 rounded-full bg-[#E6B422] text-[#2E2C29] font-bold" @click="store.isAiAssistantOpen = true">用 AI 生成行程</button>
+          <button v-if="hasAi" type="button" class="h-11 px-6 rounded-full bg-[#E6B422] text-[#2E2C29] font-bold flex items-center gap-2" data-test="ai-fill-days" @click="emit('ai-fill')"><font-awesome-icon icon="fa-solid fa-wand-magic-sparkles" />用 AI 生成行程</button>
         </div>
         <button v-else type="button" class="mt-2.5 w-full h-11 rounded-xl border border-dashed border-[#C9BF9F] text-sm text-[#55504A] hover:bg-white" @click="emit('add')">＋ 加入這一天</button>
 
@@ -184,6 +184,7 @@ const emit = defineEmits<{
   (e: 'select-day', index: number): void
   (e: 'select-event', index: number): void
   (e: 'add'): void
+  (e: 'ai-fill'): void
   (e: 'check'): void
   (e: 'bookings'): void
   (e: 'edit', item: Event, index: number, scrollToTransport?: boolean): void

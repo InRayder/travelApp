@@ -15,7 +15,7 @@
           type="text" 
           :placeholder="placeholder"
           class="w-full px-4 py-3 rounded-xl border border-gray-200 bg-gray-50 text-gray-800 text-sm focus:outline-none focus:ring-2 focus:ring-jp-mustard/50 focus:border-jp-mustard transition-all mb-6"
-          @keyup.enter="handleConfirm"
+          @keydown.enter="e => shouldSubmitOnEnter(e) && handleConfirm()"
         />
 
         <slot></slot>
@@ -35,6 +35,7 @@
 </template>
 
 <script setup lang="ts">
+import { shouldSubmitOnEnter } from '../utils/ime'
 import { ref, watch, nextTick, defineProps, defineEmits, toRef } from 'vue'
 import { useDynamicZIndex } from '../composables/useZIndex'
 
