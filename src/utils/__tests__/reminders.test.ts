@@ -59,6 +59,14 @@ describe('旅途提醒', () => {
         expect(new Date(r[1].at).toISOString()).toBe('2027-01-05T14:32:00.000Z')
     })
 
+    it('末班車：「今天」頁存的末班優先', () => {
+        const days = [{ dateStr: '1/4', lastTrain: { time: '23:41', line: '地下鐵空港線', from: '天神' }, events: [] }] as never
+        const r = buildReminders(days, '2027-01-04', 'Asia/Tokyo', only('lastTrain'), NOW)
+        expect(r).toHaveLength(1)
+        expect(r[0].body).toBe('回住宿的末班 23:41（地下鐵空港線・天神上車），40 分鐘後')
+        expect(new Date(r[0].at).toISOString()).toBe('2027-01-04T14:01:00.000Z')
+    })
+
     it('預約：已訂、有時間的餐廳，前一天 20:00 與 1 小時前；住宿與待訂不算', () => {
         const days = [
             { dateStr: '1/4', events: [] },

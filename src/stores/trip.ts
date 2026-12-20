@@ -16,6 +16,7 @@ import { useNotificationStore } from './notification'
 import { budgetStatus, crossedBudget } from '../utils/budget'
 import { migrateTravelers, newTravelerId, resolveTravelerId, travelerList, type TravelerRef } from '../utils/travelers'
 import { findPreset, resolveDestination, type ResolvedDestination } from '../data/destinations'
+import { cleanLastTrain } from '../utils/lastTrain'
 import type { TripSnapshot } from './tripCore/cloudDocs'
 import type {
     Guide,
@@ -23,6 +24,7 @@ import type {
     Event,
     Day,
     DayHighlight,
+    LastTrain,
     Expense,
     Currency,
     Settings,
@@ -545,6 +547,16 @@ export const useTripStore = defineStore('trip', {
             if (!day) return
             if (highlight && highlight.title.trim()) day.highlight = { title: highlight.title.trim(), ...(highlight.note?.trim() ? { note: highlight.note.trim() } : {}) }
             else delete day.highlight
+            this.saveData()
+        },
+        /** 這天回住宿的末班車（null 清掉） */
+        setDayLastTrain(dayIndex: number, lastTrain: LastTrain | null) {
+            if (!this.guardEdit()) return
+            const day = this.days[dayIndex]
+            if (!day) return
+            const clean = cleanLastTrain(lastTrain)
+            if (clean) day.lastTrain = clean
+            else delete day.lastTrain
             this.saveData()
         },
         addDay() {

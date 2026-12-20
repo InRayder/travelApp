@@ -189,7 +189,7 @@ onMounted(() => {
 // 旅途提醒：行程有改（或剛登入）就把提醒重新排好，5 秒內的連續修改只送一次
 let pushSyncTimer: ReturnType<typeof setTimeout> | undefined
 watch(
-  () => [authStore.isSignedIn, pushState.enabled, store.startDate, store.settings.destination?.id, store.title, syncState.tripId, JSON.stringify(store.days.map(d => d.events.map(e => [e.time, e.title, e.category, e.transports, e.stayInfo, e.booking])))],
+  () => [authStore.isSignedIn, pushState.enabled, store.startDate, store.settings.destination?.id, store.title, syncState.tripId, JSON.stringify(store.days.map(d => [d.lastTrain, d.events.map(e => [e.time, e.title, e.category, e.transports, e.stayInfo, e.booking])]))],
   ([signedIn, enabled]) => {
     clearTimeout(pushSyncTimer)
     if (!signedIn || !enabled) return
