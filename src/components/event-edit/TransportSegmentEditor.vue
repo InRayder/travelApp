@@ -25,7 +25,7 @@
 
     <!-- Type Selector -->
     <div>
-      <select v-model="t.type" class="w-full bg-white p-2 rounded-lg text-xs outline-none border border-gray-200 font-bold text-gray-700">
+      <select v-model="t.type" @change="t.distanceKm = undefined" class="w-full bg-white p-2 rounded-lg text-xs outline-none border border-gray-200 font-bold text-gray-700">
         <option value="walk">步行 (Walk)</option>
         <option value="public">公車/地鐵 (Bus/Subway)</option>
         <option value="express">新幹線/觀光列車 (Express)</option>

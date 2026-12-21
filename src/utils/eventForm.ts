@@ -79,21 +79,24 @@ export interface PreviousStop {
 }
 
 /**
- * 找出某個行程的「上一站」，供 AI 推薦交通使用。
- * 新增模式下視為排在當天最後；當天找不到上一站時往前一天的最後一個行程找。
+ * 找出某個行程的「上一站」。
+ * 新增時排在 insertIndex 的位置，沒給就當作排在當天最後；當天找不到上一站時往前一天的最後一個行程找。
  */
-export function findPreviousStop(days: Day[], dayIndex: number, isAdding: boolean, eventId?: string): PreviousStop | null {
+export function findPreviousEvent(days: Day[], dayIndex: number, isAdding: boolean, eventId?: string, insertIndex?: number): Event | null {
     const events = days[dayIndex]?.events || []
-    const position = isAdding ? events.length : events.findIndex(e => e.id === eventId)
+    const position = isAdding ? (insertIndex ?? events.length) : events.findIndex(e => e.id === eventId)
 
-    let prev: Event | undefined
-    if (position > 0) {
-        prev = events[position - 1]
-    } else if (dayIndex > 0) {
+    if (position > 0) return events[position - 1] || null
+    if (dayIndex > 0) {
         const prevDayEvents = days[dayIndex - 1]?.events || []
-        prev = prevDayEvents[prevDayEvents.length - 1]
+        return prevDayEvents[prevDayEvents.length - 1] || null
     }
+    return null
+}
 
+/** 上一站的地點與離開時間，供 AI 推薦交通使用 */
+export function findPreviousStop(days: Day[], dayIndex: number, isAdding: boolean, eventId?: string, insertIndex?: number): PreviousStop | null {
+    const prev = findPreviousEvent(days, dayIndex, isAdding, eventId, insertIndex)
     if (!prev || !prev.location) return null
     return { location: prev.location, time: prev.endTime || prev.time }
 }
@@ -126,6 +129,7 @@ export interface AiTransportSegment {
     trainNumber?: string
     company?: string
     direction?: string
+    platform?: string
     note?: string
     dep?: string
     arr?: string
@@ -155,6 +159,7 @@ export function applyAiTransportSuggestion(transports: Transport[], index: numbe
                 trainNumber: seg.trainNumber || '',
                 company: seg.company || '',
                 direction: seg.direction || '',
+                ...(seg.platform ? { platform: seg.platform } : {}),
                 note: seg.note || '',
                 dep: seg.dep || '',
                 arr: arr || '',

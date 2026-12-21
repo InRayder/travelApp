@@ -158,6 +158,7 @@
 
           <!-- 交通 (Transport) -->
           <div v-if="!isBackup && isPhone" class="space-y-4" ref="transportSection">
+            <LegRoutePanel v-if="isOpen && dayIndex !== undefined" :key="bookingKey" :from="previousEvent" :to="form" :can-read-shot="aiAvailable" v-model:transports="form.transports" />
             <TransportSegmentEditor
               v-for="(t, index) in form.transports"
               :key="index"
@@ -212,6 +213,7 @@
             <h4 class="text-[17px] font-bold flex items-center gap-2"><font-awesome-icon icon="fa-solid fa-route" class="text-[#8C877D]" />怎麼到這裡</h4>
             <p v-if="isBackup" class="text-sm text-[#6E695F]">備案不需要設定交通，加入行程後再設定。</p>
             <template v-else>
+            <LegRoutePanel v-if="isOpen && dayIndex !== undefined" :key="bookingKey" :from="previousEvent" :to="form" :can-read-shot="aiAvailable" v-model:transports="form.transports" />
             <TransportSegmentEditor
               v-for="(t, index) in form.transports"
               :key="index"
@@ -269,6 +271,7 @@ import {
   applyAiTransportSuggestion,
   createEmptyEventForm,
   createEmptyTransport,
+  findPreviousEvent,
   findPreviousStop,
   prepareEventForm,
   sumTransportCost
@@ -282,6 +285,7 @@ import StayInfoFields from './event-edit/StayInfoFields.vue'
 import BookingFields from './event-edit/BookingFields.vue'
 import { bookingSuggested, cleanBooking } from '../utils/booking'
 import TransportSegmentEditor from './event-edit/TransportSegmentEditor.vue'
+import LegRoutePanel from './event-edit/LegRoutePanel.vue'
 import EventLocationFields from './event-edit/EventLocationFields.vue'
 import { useDynamicZIndex } from '../composables/useZIndex'
 import { useAiAvailable } from '../composables/useAiAvailable'
@@ -312,6 +316,8 @@ const props = defineProps<{
   isAdding?: boolean
   scrollToTransport?: boolean
   dayIndex?: number
+  /** 新增在兩站之間時，會排在當天的第幾個 */
+  insertIndex?: number
 }>()
 
 const { zIndex } = useDynamicZIndex(toRef(props, 'isOpen'))
@@ -336,6 +342,8 @@ const loadingMessage = computed(() => {
 })
 
 const form = ref<TripEvent>({ ...createEmptyEventForm('JPY'), transports: [] })
+const previousEvent = computed(() => props.dayIndex === undefined ? null
+  : findPreviousEvent(store.days, props.dayIndex, !!props.isAdding, props.initialData?.id, props.insertIndex))
 const transportSection = ref<HTMLElement | null>(null)
 
 const { costDisplay, convertedCost, onCostFocus, onCostBlur, onCostInput } = useCostInput(form)
@@ -421,7 +429,7 @@ const suggestTransport = async (transportIndex: number) => {
     return
   }
 
-  const prev = findPreviousStop(store.days, props.dayIndex, !!props.isAdding, props.initialData?.id)
+  const prev = findPreviousStop(store.days, props.dayIndex, !!props.isAdding, props.initialData?.id, props.insertIndex)
   if (!prev) {
     alert('找不到上一個行程地點，無法計算交通方式。')
     return

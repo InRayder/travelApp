@@ -65,6 +65,8 @@ export interface Transport {
     schedules?: TransportSchedule[];
     passId?: string;
     duration?: number;
+    /** 實際道路的公里數（查路線帶入的步行、開車才有） */
+    distanceKm?: number;
 }
 
 // ============================================

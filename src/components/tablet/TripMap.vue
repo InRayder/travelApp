@@ -8,6 +8,7 @@ import { ref, watch, onMounted, onBeforeUnmount } from 'vue'
 import L from 'leaflet'
 import 'leaflet/dist/leaflet.css'
 import { addBaseLayers, replaceBaseLayers } from '../../utils/mapTiles'
+import { drawLegLines } from '../../utils/legLines'
 import { useTripStore } from '../../stores/trip'
 import type { Event } from '../../stores/trip.ts'
 import { categoryStyle } from './categoryStyle'
@@ -23,12 +24,14 @@ const emit = defineEmits<{ (e: 'select', index: number): void }>()
 const container = ref<HTMLElement | null>(null)
 let map: L.Map | null = null
 let layer: L.LayerGroup | null = null
+let cancelLegs = () => {}
 let resizeObserver: ResizeObserver | null = null
 
 const escapeHtml = (s: string) => s.replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]!))
 
 const render = (fit: boolean) => {
   if (!map || !layer) return
+  cancelLegs()
   layer.clearLayers()
   const latlngs: L.LatLngExpression[] = []
   props.events.forEach((event, idx) => {
@@ -47,9 +50,7 @@ const render = (fit: boolean) => {
       .on('click', () => emit('select', idx))
       .addTo(layer!)
   })
-  if (latlngs.length > 1) {
-    L.polyline(latlngs, { color: '#2E2C29', weight: 3, dashArray: '7, 8', opacity: 0.75 }).addTo(layer)
-  }
+  cancelLegs = drawLegLines(layer, props.events, '#2E2C29')
   if (fit && latlngs.length > 0) {
     if (latlngs.length === 1) map.setView(latlngs[0], 15)
     else {
@@ -74,6 +75,7 @@ onMounted(() => {
 })
 
 onBeforeUnmount(() => {
+  cancelLegs()
   resizeObserver?.disconnect()
   map?.remove()
   map = null
