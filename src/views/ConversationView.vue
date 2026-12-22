@@ -293,6 +293,7 @@ const handleAiAction = async (mode: 'translate' | 'scenario') => {
       config: tripStore.settings.aiSettings,
       model: modelName,
       prompt,
+      useSearch: false,
       timeoutMs: 30_000,
     })
     newPhrase.value.japanese = response

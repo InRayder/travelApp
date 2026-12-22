@@ -13,6 +13,8 @@
 import { GoogleGenAI, Type, type Content, type Schema } from '@google/genai'
 import { buildAiTools, getAiErrorMessage, resolveAiModel, toModelOptions, type AiModelOption } from './aiModels'
 import { AiProxyError, proxyGenerate } from './aiProxy'
+import { setGrounding } from './grounding'
+import { groundingOf, type Grounding } from '../../shared/grounding.js'
 
 export { Type }
 export type { Schema }
@@ -37,6 +39,8 @@ export interface AiRequestOptions {
     systemInstruction?: string
     /** 是否使用 Google 搜尋；未指定時依使用者設定 */
     useSearch?: boolean
+    /** 這次搜尋的來源與搜尋建議要記在哪個功能名下，畫面用 <SearchSuggestions :feature> 顯示（用到搜尋就一定要給） */
+    feature?: string
     /** 逾時毫秒數，預設 {@link DEFAULT_TIMEOUT_MS} */
     timeoutMs?: number
     /** 外部取消用（例如關閉視窗時中止請求） */
@@ -161,6 +165,14 @@ async function call(opts: AiRequestOptions, contents: string | Content[], extra:
 }
 
 async function callRaw(opts: AiRequestOptions, contents: string | Content[], extra: CallExtra): Promise<{ text: string; finishReason: string }> {
+    // 重問時先清掉上一次的搜尋建議，免得跟新結果對不起來
+    if (opts.feature) setGrounding(opts.feature, null)
+    const { grounding, ...res } = await callOnce(opts, contents, extra)
+    if (opts.feature) setGrounding(opts.feature, grounding)
+    return res
+}
+
+async function callOnce(opts: AiRequestOptions, contents: string | Content[], extra: CallExtra): Promise<{ text: string; finishReason: string; grounding: Grounding | null }> {
     const apiKey = opts.config?.apiKey
     const timeoutMs = opts.timeoutMs ?? DEFAULT_TIMEOUT_MS
     const controller = new AbortController()
@@ -190,7 +202,7 @@ async function callRaw(opts: AiRequestOptions, contents: string | Content[], ext
             const res = await Promise.race([proxyGenerate(req, controller.signal), timeout, aborted])
             const text = res.text?.trim() || ''
             if (!text) throw emptyError(res.blockReason)
-            return { text, finishReason: res.finishReason || '' }
+            return { text, finishReason: res.finishReason || '', grounding: res.grounding || null }
         }
         const request = getClient(apiKey).models.generateContent({
             ...req,
@@ -200,7 +212,7 @@ async function callRaw(opts: AiRequestOptions, contents: string | Content[], ext
         const text = res.text?.trim() || ''
         const finishReason = String(res.candidates?.[0]?.finishReason || '')
         if (!text) throw emptyError(res.promptFeedback?.blockReason || finishReason)
-        return { text, finishReason }
+        return { text, finishReason, grounding: groundingOf(res) }
     } catch (e) {
         throw toAiError(e)
     } finally {

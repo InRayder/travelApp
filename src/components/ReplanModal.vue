@@ -51,6 +51,7 @@
               <h4 class="text-sm font-bold mb-1">移到備案</h4>
               <p v-for="r in result.removed" :key="r.event.id" class="text-sm text-[#55504A]"><span class="font-bold">{{ r.event.title }}</span>：{{ r.reason }}</p>
             </section>
+            <SearchSuggestions feature="replan" />
           </template>
         </div>
 
@@ -70,6 +71,7 @@
 </template>
 
 <script setup lang="ts">
+import SearchSuggestions from './SearchSuggestions.vue'
 import { computed, ref, toRef, watch } from 'vue'
 import { useDynamicZIndex } from '../composables/useZIndex'
 import { useTripStore } from '../stores/trip'

@@ -10,13 +10,15 @@ export interface CountdownTask {
     /** 只對這些目的地顯示（目的地 id），不填代表全部 */
     only?: string[]
     link?: { label: string; url: string }
+    /** App 裡的頁面 */
+    to?: { label: string; path: string; query?: Record<string, string> }
 }
 
 export const COUNTDOWN_TASKS: CountdownTask[] = [
     { id: 'passport', text: '檢查護照有效期（6 個月以上）', from: 60 },
     { id: 'booking', text: '訂好機票與住宿', from: 60 },
     { id: 'insurance', text: '買旅遊保險', from: 30 },
-    { id: 'rail', text: '確認要不要買周遊券、先劃位', from: 30, only: ['jp'] },
+    { id: 'rail', text: '確認要不要買周遊券、先劃位', from: 30, only: ['jp'], to: { label: '試算', path: '/', query: { savings: '1' } } },
     { id: 'kr-etas', text: '確認 K-ETA 規定', from: 30, only: ['kr'], link: { label: 'K-ETA', url: 'https://www.k-eta.go.kr/' } },
     { id: 'sim', text: '買網卡或 eSIM', from: 14 },
     { id: 'cash', text: '換外幣、開通海外刷卡與提款', from: 14 },

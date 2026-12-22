@@ -1,3 +1,4 @@
+import { bindLeg, forEachLeg, setLegFare } from '../utils/passLegs'
 import { defineStore } from 'pinia'
 import { validateDaySchedule } from '../utils/TimeAdjustmentUtil'
 import { useTripListStore, getTripStorageKey, LEGACY_TRIP_ID } from './tripList'
@@ -672,10 +673,45 @@ export const useTripStore = defineStore('trip', {
             }
             this.passes.push(newPass)
             this.saveData()
+            return newPass.id
+        },
+        updatePass(id: string, patch: Partial<Omit<TransportPass, 'id'>>) {
+            if (!this.guardEdit()) return
+            const pass = this.passes.find(p => p.id === id)
+            if (!pass) return
+            const priced = (pass.price || 0) > 0
+            Object.assign(pass, patch)
+            // 補上或拿掉票價時，已綁定的交通段跟著改成「票券包含」或「自己付」
+            if (priced !== (pass.price || 0) > 0) {
+                forEachLeg(this.days, (e, t) => { if (t.passId === id) bindLeg(e, t, id, this.passes) })
+            }
+            this.saveData()
         },
         removePass(id: string) {
             if (!this.guardEdit()) return
             this.passes = this.passes.filter(p => p.id !== id)
+            // 解除綁定，票價還原成單買
+            forEachLeg(this.days, (e, t) => { if (t.passId === id) bindLeg(e, t, undefined, this.passes) })
+            this.saveData()
+        },
+        /** 這張票券改成剛好綁定這些交通段（其他原本綁它的會解除） */
+        bindPassLegs(passId: string, keys: string[]) {
+            if (!this.guardEdit()) return
+            const on = new Set(keys)
+            forEachLeg(this.days, (e, t, key) => {
+                if (on.has(key)) bindLeg(e, t, passId, this.passes)
+                else if (t.passId === passId) bindLeg(e, t, undefined, this.passes)
+            })
+            this.saveData()
+        },
+        /** 補上交通段的單買票價 */
+        setLegFares(fares: { key: string; fare: number; ai?: boolean }[]) {
+            if (!this.guardEdit()) return
+            const map = new Map(fares.map(f => [f.key, f]))
+            forEachLeg(this.days, (e, t, key) => {
+                const f = map.get(key)
+                if (f) setLegFare(e, t, f.fare, !!f.ai)
+            })
             this.saveData()
         },
         addEvent(dayIndex: number, event: Event) {

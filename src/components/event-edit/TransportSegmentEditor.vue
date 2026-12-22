@@ -48,6 +48,7 @@
           <p class="text-xs text-blue-800 leading-relaxed">{{ reasoning }}</p>
         </div>
       </div>
+      <SearchSuggestions feature="event-transport" class="mt-2" />
     </div>
 
     <!-- Walk: Simple View -->
@@ -181,13 +182,14 @@
          <div class="flex-1">
            <label class="text-[10px] font-bold text-gray-400 block mb-1">車資 (Cost)</label>
            <div class="relative">
-             <input v-model.number="t.cost" type="number" class="w-full bg-white p-2 pl-5 rounded-lg text-xs outline-none border border-gray-200 font-mono" placeholder="¥">
+             <input v-model.number="t.cost" type="number" class="w-full bg-white p-2 pl-5 rounded-lg text-xs outline-none border border-gray-200 font-mono" placeholder="¥" @input="t.fareAi = undefined">
            </div>
+           <p v-if="t.fare" class="mt-1 text-[10px] text-gray-400">票券包含，單買 {{ t.fare.toLocaleString() }}</p>
          </div>
          <div class="flex-1" v-if="store.passes.length > 0">
            <label class="text-[10px] font-bold text-gray-400 block mb-1">使用票券 (Pass)</label>
-           <select v-model="t.passId" class="w-full bg-white p-2 rounded-lg text-xs outline-none border border-gray-200 text-jp-dark">
-             <option :value="undefined">-- 無 (None) --</option>
+           <select :value="t.passId || ''" @change="onPassChange" class="w-full bg-white p-2 rounded-lg text-xs outline-none border border-gray-200 text-jp-dark">
+             <option value="">-- 無 (None) --</option>
              <option v-for="pass in store.passes" :key="pass.id" :value="pass.id">{{ pass.name }}</option>
            </select>
          </div>
@@ -236,10 +238,12 @@
 </template>
 
 <script setup lang="ts">
+import SearchSuggestions from '../SearchSuggestions.vue'
 import { computed } from 'vue'
-import type { Transport } from '../../stores/types'
+import type { Event as TripEvent, Transport } from '../../stores/types'
 import { addMinutes } from '../../utils/time'
 import { calcTransportDuration } from '../../utils/eventForm'
+import { bindLeg } from '../../utils/passLegs'
 import { useTripStore } from '../../stores/trip'
 import TimeInput from '../common/TimeInput.vue'
 
@@ -267,6 +271,12 @@ const store = useTripStore()
 // 範本中沿用 t 這個名稱，方便對照原本的程式碼。
 // 用 computed 讓刪除前面的交通段（以 index 為 key 重用元件）時能跟著換成新的物件
 const t = computed(() => props.transport)
+
+/** 換票券：有票價的票券包含這段時，車資變 0，單買票價另外記著 */
+const onPassChange = (e: Event) => {
+  const id = (e.target as HTMLSelectElement).value
+  bindLeg({ category: 'fun', transports: [] } as unknown as TripEvent, props.transport, id || undefined, store.passes)
+}
 
 const updateArr = () => {
   const t = props.transport

@@ -38,7 +38,25 @@ export interface Guide {
 export interface TransportPass {
     id: string;
     name: string;
+    /** 票券照片，沒有就空字串 */
     imageUrl: string;
+    /** 每人票價（有填才會算進預算與試算） */
+    price?: number;
+    currency?: string;
+    /** 可以用幾天 */
+    days?: number;
+    /** 任選幾天，不用連續 */
+    flexible?: boolean;
+    /** 哪些業者、路線能搭 */
+    covers?: string;
+    /** 購買條件、要不要劃位 */
+    conditions?: string;
+    /** 使用者核對過的網頁 */
+    source?: string;
+    /** 上次核對票價的日期 YYYY-MM-DD */
+    checkedAt?: string;
+    /** 試算時算「能搭」的交通段（utils/passCalc.ts 的 legKey）；沒有這欄就依 covers 判斷 */
+    coverKeys?: string[];
 }
 
 export interface TransportSchedule {
@@ -64,6 +82,10 @@ export interface Transport {
     company?: string;
     schedules?: TransportSchedule[];
     passId?: string;
+    /** 用票券搭時，原本單買的票價（cost 會是 0，才不會跟票券重複算） */
+    fare?: number;
+    /** 票價是 AI 估的 */
+    fareAi?: boolean;
     duration?: number;
 }
 

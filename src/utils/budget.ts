@@ -3,8 +3,9 @@
  * 預算存在行程設定 settings.budget，金額以 budget.currency 計（設定當下的預設幣別），
  * 顯示時換算成目前的預設幣別。
  */
-import type { Currency, Day, Expense, TripBudget } from '../stores/types'
+import type { Currency, Day, Expense, TransportPass, TripBudget } from '../stores/types'
 import { convertAmount } from './eventForm'
+import { adoptedPassCost } from './passCalc'
 import { expensesInCurrency, spendingOnly } from './settlementUtil'
 
 export interface BudgetLine {
@@ -56,17 +57,25 @@ export function budgetStatus(b: TripBudget | null | undefined, expenses: Expense
     }
 }
 
-/** 用行程上每一站的預估費用（每人）× 人數，給各類別一個建議值 */
-export function suggestFromItinerary(days: Day[], people: number, base: string, currencies: Record<string, Currency>): Record<string, number> {
+/**
+ * 用行程上每一站的預估費用（每人）× 人數，給各類別一個建議值。
+ * 交通另外加上「怎麼到這裡」填的車資和用到的票券（票券包含的段車資是 0，不會重複算）。
+ */
+export function suggestFromItinerary(days: Day[], people: number, base: string, currencies: Record<string, Currency>, passes: TransportPass[] = []): Record<string, number> {
     const out: Record<string, number> = {}
+    const n = Math.max(1, people)
+    const add = (id: string, cost: number, currency?: string) => {
+        if (cost <= 0) return
+        out[id] = (out[id] || 0) + (currency && currency !== base ? convertAmount(cost, currency, base, currencies) : cost) * n
+    }
     for (const d of days) {
         for (const e of d.events || []) {
-            const cost = Number(e.cost) || 0
-            if (cost <= 0) continue
-            const v = e.currency && e.currency !== base ? convertAmount(cost, e.currency, base, currencies) : cost
-            out[e.category] = (out[e.category] || 0) + v * Math.max(1, people)
+            add(e.category, Number(e.cost) || 0, e.currency)
+            // 「交通」「航班」的站，費用本來就包含各段車資
+            if (e.category !== 'transport' && e.category !== 'flight') add('transport', (e.transports || []).reduce((s, t) => s + (Number(t.cost) || 0), 0), e.currency)
         }
     }
+    add('transport', adoptedPassCost(passes, days, base, currencies))
     for (const k of Object.keys(out)) out[k] = Math.ceil(out[k] / 100) * 100
     return out
 }

@@ -13,7 +13,15 @@
           <button type="button" class="w-9 h-9 rounded-full text-gray-400 hover:text-gray-600" aria-label="關閉" @click="close"><font-awesome-icon icon="fa-solid fa-times" /></button>
         </header>
 
-        <div class="flex-1 overflow-y-auto px-5 py-4 flex flex-col gap-4 [&>*]:shrink-0">
+        <div class="px-5 pt-3 shrink-0">
+          <div class="grid grid-cols-2 gap-1 p-1 rounded-xl bg-[#F1ECDD]" role="tablist">
+            <button v-for="x in TABS" :key="x.id" type="button" role="tab" :aria-selected="tab === x.id" class="h-9 rounded-lg text-sm font-bold"
+              :class="tab === x.id ? 'bg-white shadow-sm' : 'text-[#6E695F]'" :data-test="`check-tab-${x.id}`" @click="tab = x.id">{{ x.label }}</button>
+          </div>
+        </div>
+
+        <div v-if="tab === 'savings'" class="flex-1 overflow-y-auto px-5 py-4 pb-[max(1rem,env(safe-area-inset-bottom))]"><SavingsPanel :key="store.id" /></div>
+        <div v-else class="flex-1 overflow-y-auto px-5 py-4 flex flex-col gap-4 [&>*]:shrink-0">
           <!-- AI 檢查 -->
           <div class="rounded-2xl bg-white border border-[#EDE6D3] px-4 py-3 flex items-center gap-3">
             <font-awesome-icon icon="fa-solid fa-wand-magic-sparkles" class="text-[#C99A12]" />
@@ -32,6 +40,8 @@
               <template v-else>{{ aiState === 'done' || aiState === 'error' ? '重查' : '開始' }}</template>
             </button>
           </div>
+
+          <SearchSuggestions v-if="aiState === 'done'" feature="trip-check" />
 
           <div v-if="!issues.length" class="py-10 flex flex-col items-center gap-2 text-[#6E695F]" data-test="check-ok">
             <font-awesome-icon icon="fa-solid fa-circle-check" class="text-4xl text-[#8FA177]" />
@@ -81,10 +91,15 @@ import { useTripStore } from '../stores/trip'
 import { useNotificationStore } from '../stores/notification'
 import { toAiError } from '../services/geminiClient'
 import { ISSUE_META, aiCheck, localChecks, settleDay, shiftedEvent, type CheckIssue } from '../services/tripCheck'
+import SavingsPanel from './savings/SavingsPanel.vue'
+import SearchSuggestions from './SearchSuggestions.vue'
 import { dislikedFor } from '../services/experience'
 import { dislikedChecks } from '../utils/experience'
 
-const props = defineProps<{ isOpen: boolean }>()
+export type CheckTab = 'issues' | 'savings'
+const TABS: { id: CheckTab; label: string }[] = [{ id: 'issues', label: '問題' }, { id: 'savings', label: '省錢' }]
+
+const props = withDefaults(defineProps<{ isOpen: boolean; initialTab?: CheckTab }>(), { initialTab: 'issues' })
 const emit = defineEmits<{ (e: 'close'): void; (e: 'go', dayIndex: number, eventId?: string): void }>()
 
 const { zIndex } = useDynamicZIndex(toRef(props, 'isOpen'))
@@ -100,7 +115,11 @@ const aiError = ref('')
 const aiRaw = ref<CheckIssue[]>([])
 let controller: AbortController | null = null
 
-watch(() => props.isOpen, open => { if (!open) controller?.abort() })
+const tab = ref<CheckTab>(props.initialTab)
+watch(() => props.isOpen, open => {
+  if (open) tab.value = props.initialTab
+  else controller?.abort()
+})
 watch(() => store.id, () => { aiRaw.value = []; aiState.value = 'idle'; ignored.clear() })
 
 const exists = (it: CheckIssue) => !it.eventId || !!store.days[it.dayIndex]?.events.some(e => e.id === it.eventId)
