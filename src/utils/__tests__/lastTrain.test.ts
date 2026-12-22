@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { cleanLastTrain, lastStopOf, lastTrainText, normalizeHm } from '../lastTrain'
+import { cleanLastTrain, lastStopOf, lastTrainText, normalizeHm, verifyLinks } from '../lastTrain'
 import { parseLastTrain } from '../../services/lastTrainAi'
 
 describe('末班車資料', () => {
@@ -22,5 +22,12 @@ describe('末班車資料', () => {
             { title: 'A', location: 'a', category: 'fun', time: '10:00' },
         ] } as never
         expect(lastStopOf(day)?.title).toBe('B')
+    })
+    it('查證連結：來源只收 https；地圖與搜尋一定有', () => {
+        expect(cleanLastTrain({ time: '23:41', source: 'javascript:alert(1)' })).toEqual({ time: '23:41' })
+        expect(cleanLastTrain({ time: '23:41', source: 'http://x.jp' })).toEqual({ time: '23:41' })
+        const l = verifyLinks({ time: '23:41', from: '天神', line: '空港線' }, '33.59,130.4', '博多駅東')
+        expect(l.map(x => x.label)).toEqual(['Google 地圖路線', 'Google 搜尋時刻表'])
+        expect(l[1].url).toContain(encodeURIComponent('天神 空港線 終電 時刻表'))
     })
 })

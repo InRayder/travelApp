@@ -18,7 +18,7 @@
 
     <!-- 確認或自己填 -->
     <div v-if="draft" class="mt-3 flex flex-col gap-2" data-test="last-train-draft">
-      <p v-if="draftFromAi" class="text-xs text-[#6E695F]">AI 查到的結果，請對一下站內或官網時刻表再存。</p>
+      <p v-if="draftFromAi" class="text-xs text-[#6E695F]">AI 查到的結果，請點下面的連結對一下時刻表再存。</p>
       <label class="flex items-center gap-2 text-sm">
         <span class="w-14 shrink-0 text-[#6E695F]">發車</span>
         <input v-model="draft.time" type="time" class="flex-1 h-10 px-3 rounded-xl border border-[#E8E1CF] bg-white" data-test="last-train-input-time" />
@@ -36,6 +36,15 @@
         <button type="button" class="flex-1 h-10 rounded-xl bg-[#F4F0E4] text-sm font-bold" data-test="last-train-cancel" @click="draft = null">取消</button>
         <button type="button" class="flex-1 h-10 rounded-xl bg-[#2E2C29] text-white text-sm font-bold disabled:opacity-40" :disabled="!validTime" data-test="last-train-save" @click="save">存起來</button>
       </div>
+    </div>
+
+    <!-- 人工查證：AI 給的來源、Google 地圖路線、Google 搜尋 -->
+    <div v-if="links.length" class="mt-3 flex flex-wrap gap-1.5" data-test="last-train-links">
+      <span class="w-full text-[11px] text-[#9A9385]">{{ draft ? '存之前可以點這些自己查證：' : '自己查證：' }}</span>
+      <a v-for="l in links" :key="l.url" :href="l.url" target="_blank" rel="noopener noreferrer"
+        class="h-8 px-3 rounded-full bg-[#F4F0E4] text-xs font-bold flex items-center gap-1.5 max-w-full" data-test="last-train-link">
+        <font-awesome-icon :icon="l.icon" class="text-[11px] shrink-0" /><span class="truncate">{{ l.label }}</span>
+      </a>
     </div>
 
     <p v-if="message" class="mt-2 text-xs" :class="messageError ? 'text-red-500' : 'text-[#6E695F]'" data-test="last-train-message">{{ message }}</p>
@@ -59,7 +68,7 @@ import { computed, ref } from 'vue'
 import { useTripStore } from '../../stores/trip'
 import type { Event } from '../../stores/types'
 import { findLastTrain } from '../../services/lastTrainAi'
-import { lastStopOf, normalizeHm } from '../../utils/lastTrain'
+import { lastStopOf, normalizeHm, verifyLinks } from '../../utils/lastTrain'
 import { toAiError } from '../../services/geminiClient'
 
 const props = defineProps<{
@@ -76,10 +85,19 @@ const store = useTripStore()
 const day = computed(() => store.days[props.dayIndex])
 const saved = computed(() => day.value?.lastTrain || null)
 const lastStop = computed(() => lastStopOf(day.value))
+const fromPlace = computed(() => {
+  const stop = lastStop.value
+  return stop ? (stop.lat && stop.lng ? `${stop.lat},${stop.lng}` : stop.location || stop.title) : ''
+})
+const toPlace = computed(() => {
+  const st = props.stay
+  return st ? (st.lat && st.lng ? `${st.lat},${st.lng}` : st.location || st.title) : ''
+})
+const links = computed(() => (draft.value || saved.value) ? verifyLinks(draft.value || saved.value, fromPlace.value, toPlace.value) : [])
 const fromLabel = computed(() => lastStop.value?.title || props.place || '最後一站')
 const toLabel = computed(() => props.stay?.title || '住宿')
 
-type Draft = { time: string; line: string; from: string; note: string }
+type Draft = { time: string; line: string; from: string; note: string; source: string }
 const draft = ref<Draft | null>(null)
 const draftFromAi = ref(false)
 const loading = ref(false)
@@ -89,7 +107,7 @@ const validTime = computed(() => !!normalizeHm(draft.value?.time))
 
 function startManual() {
   const s = saved.value
-  draft.value = { time: s?.time || '', line: s?.line || '', from: s?.from || '', note: s?.note || '' }
+  draft.value = { time: s?.time || '', line: s?.line || '', from: s?.from || '', note: s?.note || '', source: s?.source || '' }
   draftFromAi.value = false
   message.value = ''
 }
@@ -111,7 +129,7 @@ async function askAi() {
       messageError.value = false
       return
     }
-    draft.value = { time: found.time, line: found.line || '', from: found.from || '', note: found.note || '' }
+    draft.value = { time: found.time, line: found.line || '', from: found.from || '', note: found.note || '', source: found.source || '' }
     draftFromAi.value = true
   } catch (e) {
     message.value = toAiError(e).message

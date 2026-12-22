@@ -13,9 +13,10 @@ const SCHEMA: Schema = {
         time: { type: Type.STRING, description: '最後一班從上車站發車的時間 HH:MM（24 小時制，過午夜寫 00:12）' },
         line: { type: Type.STRING, description: '路線名稱，用當地常用的中文或原文，例如「地下鐵空港線」' },
         from: { type: Type.STRING, description: '上車的車站' },
-        note: { type: Type.STRING, description: '要轉乘、平假日不同、資料來源等補充，60 字以內，台灣繁體中文' },
+        note: { type: Type.STRING, description: '要轉乘、平假日不同等補充，60 字以內，台灣繁體中文' },
+        source: { type: Type.STRING, description: '實際查到這個時間的時刻表網頁網址（https，鐵道公司官網或車站時刻表優先）；沒有就空字串，不要編造' },
     },
-    required: ['found', 'time', 'line', 'from', 'note'],
+    required: ['found', 'time', 'line', 'from', 'note', 'source'],
 }
 
 export interface LastTrainQuery {
@@ -36,7 +37,8 @@ export async function findLastTrain(q: LastTrainQuery): Promise<LastTrain | null
     const prompt = `你是當地交通專家。請用 Google 搜尋查詢${q.place ? `在「${q.place}」` : ''}從「${q.from}」回到住宿「${q.to}」，`
         + `${q.date}（注意是平日還是假日）當天搭大眾運輸（電車、地鐵、公車）的末班車。\n`
         + '請回答最後一班「從上車站發車」的時間。要轉乘的話，回答第一段的發車時間，並在 note 說明要在哪裡轉乘。\n'
-        + '只根據查到的時刻表回答，不要猜；查不到可靠資料就把 found 設為 false。'
+        + '只根據查到的時刻表回答，不要猜；查不到可靠資料就把 found 設為 false。\n'
+        + 'source 填你實際看到這個時間的網頁網址，讓使用者可以自己點進去查證；只能填搜尋結果裡真的出現過的網址。'
     const raw = await generateJson<Record<string, unknown>>({ config: q.config, prompt, schema: SCHEMA, useSearch: true, signal: q.signal, timeoutMs: 45_000 })
     return parseLastTrain(raw)
 }

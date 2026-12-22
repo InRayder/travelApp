@@ -25,6 +25,42 @@ export function cleanLastTrain(lt?: Partial<LastTrain> | null): LastTrain | unde
     if (line) out.line = line
     if (from) out.from = from
     if (note) out.note = note
+    const source = safeUrl(lt?.source)
+    if (source) out.source = source
+    return out
+}
+
+/** 只收 https 網址 */
+export function safeUrl(v: unknown): string {
+    const raw = String(v ?? '').trim()
+    if (!raw || raw.length > 500) return ''
+    try {
+        const u = new URL(raw)
+        return u.protocol === 'https:' ? u.toString() : ''
+    } catch {
+        return ''
+    }
+}
+
+export interface VerifyLink { label: string; url: string; icon: string }
+
+/**
+ * 人工查證用的連結：AI 給的時刻表來源、Google 地圖大眾運輸路線、Google 搜尋時刻表。
+ * 地圖和搜尋是用起訖點組出來的，不靠 AI，所以一定點得開。
+ */
+export function verifyLinks(lt: Partial<LastTrain> | null | undefined, fromPlace: string, toPlace: string): VerifyLink[] {
+    const out: VerifyLink[] = []
+    const source = safeUrl(lt?.source)
+    if (source) out.push({ label: `時刻表來源（${new URL(source).hostname.replace(/^www\./, '')}）`, url: source, icon: 'fa-solid fa-link' })
+    if (fromPlace && toPlace) {
+        out.push({
+            label: 'Google 地圖路線',
+            url: `https://www.google.com/maps/dir/?api=1&origin=${encodeURIComponent(fromPlace)}&destination=${encodeURIComponent(toPlace)}&travelmode=transit`,
+            icon: 'fa-solid fa-map-location-dot',
+        })
+    }
+    const q = [lt?.from, lt?.line].filter(Boolean).join(' ') || fromPlace
+    if (q) out.push({ label: 'Google 搜尋時刻表', url: `https://www.google.com/search?q=${encodeURIComponent(`${q} 終電 時刻表`)}`, icon: 'fa-solid fa-magnifying-glass' })
     return out
 }
 

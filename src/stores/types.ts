@@ -134,6 +134,8 @@ export interface LastTrain {
     /** 上車的站 */
     from?: string;
     note?: string;
+    /** AI 查到時參考的時刻表網址（給人查證） */
+    source?: string;
 }
 
 export interface DayHighlight {
