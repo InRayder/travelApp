@@ -141,7 +141,7 @@ const RESERVE_CATS = ['food', 'fun', 'shop']
  * - leave：每站出發前 N 分鐘
  * - evening 21:30：記帳、今天最喜歡哪一站
  * - checkout：退房前 45 分鐘（沒填時間 09:30）
- * - lastTrain：回住宿的末班前 40 分鐘（要有班次表）
+ * - lastTrain：回住宿的末班前 40 分鐘（「今天」頁查到的末班，或回住宿那段交通的班次表）
  * - reserve：已訂、有時間的餐廳／景點：前一天 20:00 與開始前 60 分鐘
  * - deadline：免費取消期限、待訂截止日的前 3 天與前 1 天 09:00（家裡時區）
  * - recap：回國隔天 20:00（家裡時區）
@@ -251,17 +251,28 @@ export function buildReminders(days, startDate, timeZone, prefs, now = Date.now(
             }
         })
 
-        // 末班車：這天最後一站是住宿、那段交通有填班次
+        // 末班車：「今天」頁查到或填的優先；否則看這天最後一站是住宿、那段交通有填班次
         if (p.lastTrain) {
-            const back = [...events].reverse().find(e => e.category === 'stay')
-            const seg = back?.transports?.find(t => lastDeparture(t) !== null)
-            const last = seg ? lastDeparture(seg) : null
+            let last = null, via = '', to = '住宿'
+            const saved = day?.lastTrain
+            const savedAt = saved ? hmToMinutes(saved.time) : null
+            if (savedAt !== null) {
+                last = savedAt < 4 * 60 ? savedAt + 24 * 60 : savedAt
+                via = [saved.line, saved.from ? `${saved.from}上車` : ''].filter(Boolean).join('・')
+            } else {
+                const back = [...events].reverse().find(e => e.category === 'stay')
+                const seg = back?.transports?.find(t => lastDeparture(t) !== null)
+                if (seg) {
+                    last = lastDeparture(seg)
+                    via = seg.line || seg.company || ''
+                    to = back.title
+                }
+            }
             if (last !== null) {
-                const via = seg.line || seg.company || ''
                 out.push({
                     id: `lt-${date}`, kind: 'lastTrain', at: zonedToUtc(date, last - LAST_TRAIN_MINUTES, timeZone),
                     title: `末班車 ${minutesToHm(last)}`,
-                    body: `回${clip(back.title, 20)}的末班 ${minutesToHm(last)}${via ? `（${clip(via, 20)}）` : ''}，${LAST_TRAIN_MINUTES} 分鐘後`,
+                    body: `回${clip(to, 20)}的末班 ${minutesToHm(last)}${via ? `（${clip(via, 30)}）` : ''}，${LAST_TRAIN_MINUTES} 分鐘後`,
                     url: '/today',
                 })
             }

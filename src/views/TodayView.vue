@@ -222,6 +222,10 @@
           </a>
         </section>
 
+        <!-- 回住宿的末班車：AI 查或自己填，旅途提醒會在末班前 40 分鐘通知 -->
+        <LastTrainCard v-if="stay || activeDay.lastTrain" :dayIndex="dayIndex" :stay="stay" :isoDate="isoDate" :place="store.destination.placeZh || placeName"
+          :canEdit="store.canEditTrip" :aiAvailable="aiAvailable" />
+
         <!-- 今天花了多少 -->
         <section class="rounded-[18px] bg-white border border-[#EDE6D3] px-4 py-4 flex items-center gap-3" data-test="today-spend">
           <span class="w-10 h-10 rounded-xl bg-amber-50 text-[#C99A12] flex items-center justify-center shrink-0"><font-awesome-icon icon="fa-solid fa-wallet" /></span>
@@ -351,6 +355,7 @@ import ExpenseModal from '../components/ExpenseModal.vue'
 import DiaryModal from '../components/DiaryModal.vue'
 import { diary, diaryName, entriesOn, MOODS, myEntry, streak, type DiaryEntry } from '../services/diary'
 import ReplanModal from '../components/ReplanModal.vue'
+import LastTrainCard from '../components/today/LastTrainCard.vue'
 import { REPLAN_REASONS, remainingEvents, type ReplanReason } from '../services/replan'
 import {
   dayIsoDate, departureTime, directionsUrl, findNowNext, leaveText, nowMinutes, plannedSpend, spendOn, tomorrowSummary, tonightStay, tripPhase
