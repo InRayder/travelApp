@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import type { Day, TransportPass } from '../../stores/types'
 import { EXAMPLE_TRIP } from '../../data/exampleTrip'
-import { adoptedPassCost, bestPlan, checkedDaysAgo, collectLegs, defaultCover, type PassLeg } from '../passCalc'
+import { adoptedPassCost, bestCombo, bestPlan, checkedDaysAgo, collectLegs, defaultCover, type PassLeg } from '../passCalc'
 import { bindLeg, forEachLeg, setLegFare } from '../passLegs'
 import { suggestFromItinerary } from '../budget'
 
@@ -29,6 +29,25 @@ describe('最划算的用法', () => {
         expect(bestPlan({ price: 100, days: 10 }, all(legs), legs, 5).dayIndexes).toEqual([0, 1, 2, 3, 4])
         expect(bestPlan({ price: 100, days: 1 }, new Set(), legs, 5)).toMatchObject({ keys: [], saved: -100 })
         expect(bestPlan({ price: 100, days: 1 }, new Set(), [], 0)).toMatchObject({ dayIndexes: [], keys: [] })
+    })
+})
+
+describe('幾張票券一起看', () => {
+    const legs = [leg('a', 0, 3000), leg('b', 1, 3000), leg('c', 2, 1000, '地鐵')]
+    const plan = (price: number, keys: string[], days = 3) => bestPlan({ price, days }, new Set(keys), legs, 3)
+    it('不重疊的都買，不划算的不買', () => {
+        const c = bestCombo([plan(5000, ['a', 'b']), null, plan(600, ['c']), plan(2000, ['c'])], legs)
+        expect(c).toMatchObject({ picks: [0, 2], single: 7000, best: 5600, saved: 1400 })
+        expect([...c.legs]).toEqual([['a', 0], ['b', 0], ['c', 2]])
+    })
+    it('能搭的段重複時只算一次，挑最省的那張', () => {
+        expect(bestCombo([plan(5000, ['a', 'b']), plan(4500, ['a', 'b'])], legs)).toMatchObject({ picks: [1], saved: 1500 })
+    })
+    it('兩張小的比一張大的省，就買兩張', () => {
+        expect(bestCombo([plan(5000, ['a', 'b']), plan(2000, ['a']), plan(2000, ['b'])], legs)).toMatchObject({ saved: 2000 })
+    })
+    it('都不划算就單買', () => {
+        expect(bestCombo([plan(9000, ['a'])], legs)).toMatchObject({ picks: [], saved: 0, best: 7000 })
     })
 })
 

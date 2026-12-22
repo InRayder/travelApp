@@ -108,6 +108,36 @@ export function bestPlan(pass: PassInput, cover: Set<string>, legs: PassLeg[], d
     return { dayIndexes, keys: used.map(l => l.key), fares, price: pass.price, saved: fares - pass.price, missing: used.filter(l => !l.fare).length }
 }
 
+export interface PassCombo {
+    /** 建議買的票券（輸入的順序編號） */
+    picks: number[]
+    /** 每段由哪一張搭 */
+    legs: Map<string, number>
+    /** 全部單買、照建議買，每人多少 */
+    single: number
+    best: number
+    saved: number
+}
+
+/** 好幾張票券一起看，怎麼買最省。同一段兩張都能搭只算一次。 */
+export function bestCombo(plans: (PassPlan | null)[], legs: PassLeg[]): PassCombo {
+    const fare = new Map(legs.map(l => [l.key, l.fare]))
+    const single = legs.reduce((s, l) => s + l.fare, 0)
+    // 單獨買就不划算的，跟別張一起買只會更不划算；最多看省最多的 10 張
+    const good = plans.map((p, i) => ({ p, i })).filter((x): x is { p: PassPlan; i: number } => !!x.p && x.p.saved > 0)
+        .sort((a, b) => b.p.saved - a.p.saved).slice(0, 10)
+    let out: PassCombo = { picks: [], legs: new Map(), single, best: single, saved: 0 }
+    for (let mask = 1; mask < 1 << good.length; mask++) {
+        const chosen = good.filter((_, b) => mask & (1 << b))
+        const covered = new Map<string, number>()
+        for (const { p, i } of chosen) for (const k of p.keys) if (!covered.has(k)) covered.set(k, i)
+        let saved = -chosen.reduce((s, { p }) => s + p.price, 0)
+        for (const k of covered.keys()) saved += fare.get(k) || 0
+        if (saved > out.saved) out = { picks: chosen.map(c => c.i), legs: covered, single, best: single - saved, saved }
+    }
+    return out
+}
+
 /** 票券價格換成顯示幣別 */
 export function passPrice(pass: Pick<TransportPass, 'price' | 'currency'>, base: string, currencies: Record<string, Currency>): number {
     const price = Math.max(0, Number(pass.price) || 0)

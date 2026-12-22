@@ -8,7 +8,7 @@
           <span class="w-9 h-9 rounded-full bg-[#2E2C29] text-[#F3D06B] flex items-center justify-center"><font-awesome-icon icon="fa-solid fa-stethoscope" /></span>
           <div class="flex-1 min-w-0">
             <h3 class="text-lg font-black leading-tight">行程體檢</h3>
-            <p class="text-xs text-[#8A8478]" data-test="check-summary">{{ summary }}</p>
+            <p class="text-xs text-[#8A8478]" data-test="check-summary">{{ tab === 'savings' ? '這趟交通怎麼買最省' : summary }}</p>
           </div>
           <button type="button" class="w-9 h-9 rounded-full text-gray-400 hover:text-gray-600" aria-label="關閉" @click="close"><font-awesome-icon icon="fa-solid fa-times" /></button>
         </header>
