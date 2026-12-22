@@ -21,6 +21,8 @@ export const CHECKOUT_MINUTES = 45
 export const DEFAULT_PREFS = {
     morning: true, leave: true, evening: true,
     checkout: true, lastTrain: true, reserve: true, deadline: true, recap: true,
+    /** 旅伴動態：不是排程提醒，事情發生時由 api/_lib/pushActivity.js 送 */
+    companions: true,
     leaveMinutes: 15,
 }
 
@@ -28,7 +30,7 @@ export const DEFAULT_PREFS = {
 export function normalizePrefs(p) {
     const out = { ...DEFAULT_PREFS }
     if (!p || typeof p !== 'object') return out
-    for (const k of REMINDER_KINDS) if (typeof p[k] === 'boolean') out[k] = p[k]
+    for (const k of [...REMINDER_KINDS, 'companions']) if (typeof p[k] === 'boolean') out[k] = p[k]
     const m = Number(p.leaveMinutes)
     if ([10, 15, 20, 30].includes(m)) out.leaveMinutes = m
     return out

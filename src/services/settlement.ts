@@ -10,6 +10,7 @@ import { useTripListStore } from '../stores/tripList'
 import type { SettlementLock, SettlementTransferLock } from '../stores/types'
 import { getCloudUser } from './cloudSync'
 import { getFirebase } from './firebase'
+import { notifyCompanions } from './pushReminders'
 
 function cloudTripId(): string {
     const list = useTripListStore()
@@ -46,6 +47,7 @@ export async function lockSettlement(transfers: SettlementTransferLock[], curren
     store.settlement = lock
     try {
         await writeCloud(tripId, { settlement: lock })
+        notifyCompanions(tripId, 'settle')
         return true
     } catch (e) {
         store.settlement = prev
