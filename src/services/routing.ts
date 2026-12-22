@@ -68,8 +68,10 @@ async function request(mode: RouteMode, a: LatLng, b: LatLng): Promise<Route> {
     const controller = new AbortController()
     const timer = setTimeout(() => controller.abort(), TIMEOUT_MS)
     try {
+        // 短程要貼著巷子走；長程用簡化線形，避免一次下載上千個點
+        const overview = (distanceKm(a, b) || 0) < 5 ? 'full' : 'simplified'
         const points = `${round(a.lng)},${round(a.lat)};${round(b.lng)},${round(b.lat)}`
-        const res = await fetch(`${HOST}/${PROFILE[mode]}/route/v1/driving/${points}?overview=simplified&geometries=geojson`, { signal: controller.signal })
+        const res = await fetch(`${HOST}/${PROFILE[mode]}/route/v1/driving/${points}?overview=${overview}&geometries=geojson`, { signal: controller.signal })
         if (!res.ok) throw new Error(`路線查詢失敗：${res.status}`)
         const r = (await res.json())?.routes?.[0]
         if (!r || !Array.isArray(r.geometry?.coordinates)) throw new Error('找不到路線')
