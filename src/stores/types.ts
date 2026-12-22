@@ -122,6 +122,20 @@ export interface Day {
     backups?: Event[]; // Legacy support
     /** 這天的亮點（「今天」頁晚上的回顧：最喜歡哪一站、一句話） */
     highlight?: DayHighlight;
+    /** 這天回住宿的末班車（「今天」頁 AI 查或自己填；旅途提醒會在末班前 40 分鐘提醒） */
+    lastTrain?: LastTrain;
+}
+
+export interface LastTrain {
+    /** 最後一班的發車時間 HH:MM（過午夜的寫 00:12） */
+    time: string;
+    /** 路線，例如「地下鐵空港線」 */
+    line?: string;
+    /** 上車的站 */
+    from?: string;
+    note?: string;
+    /** AI 查到時參考的時刻表網址（給人查證） */
+    source?: string;
 }
 
 export interface DayHighlight {

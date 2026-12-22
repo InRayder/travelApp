@@ -41,9 +41,10 @@ describe('旅途提醒（伺服器）', () => {
     it('雲端文件組回行程：每天依 _i 排好', () => {
         const t = tripFromDocs(
             { title: '九州', startDate: '2027-01-04', settings: { destination: { id: 'jp' } }, memberIds: ['a', 'b'] },
-            [{ _i: 1, dateStr: '1/5', events: [{ title: 'B' }] }, { _i: 0, dateStr: '1/4', events: [{ title: 'A' }] }],
+            [{ _i: 1, dateStr: '1/5', events: [{ title: 'B' }], lastTrain: { time: '23:41' } }, { _i: 0, dateStr: '1/4', events: [{ title: 'A' }] }],
         )
         expect(t).toMatchObject({ title: '九州', startDate: '2027-01-04', destinationId: 'jp', memberIds: ['a', 'b'] })
         expect(t.days.map(d => d.events[0].title)).toEqual(['A', 'B'])
+        expect(t.days[1].lastTrain).toEqual({ time: '23:41' })
     })
 })

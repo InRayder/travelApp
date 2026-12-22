@@ -80,7 +80,7 @@ export function dailyRecomputeDue(now, lastDate) {
 export function tripFromDocs(main, dayDocs) {
     const days = [...(dayDocs || [])]
         .sort((a, b) => (a?._i ?? 0) - (b?._i ?? 0))
-        .map(d => ({ dateStr: d?.dateStr || '', events: Array.isArray(d?.events) ? d.events : [] }))
+        .map(d => ({ dateStr: d?.dateStr || '', events: Array.isArray(d?.events) ? d.events : [], ...(d?.lastTrain ? { lastTrain: d.lastTrain } : {}) }))
     return {
         title: String(main?.title || ''),
         startDate: String(main?.startDate || ''),
