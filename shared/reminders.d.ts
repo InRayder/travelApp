@@ -22,6 +22,8 @@ export type ReminderToggles = Record<ReminderKind, boolean>
 export interface ReminderPrefs extends ReminderToggles {
     /** 出門前幾分鐘提醒 */
     leaveMinutes: number
+    /** 旅伴留言、寫日記、加入、結算時通知 */
+    companions: boolean
 }
 
 export const REMINDER_KINDS: ReminderKind[]

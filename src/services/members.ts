@@ -14,6 +14,7 @@
  */
 import type { DocumentData } from 'firebase/firestore'
 import { getFirebase } from './firebase'
+import { notifyCompanions } from './pushReminders'
 import { reactive } from 'vue'
 import { getCloudUser, syncActiveTrip, watchCloudTrips } from './cloudSync'
 import { useTripListStore } from '../stores/tripList'
@@ -181,6 +182,7 @@ export async function joinTrip(code: string, traveler?: TravelerChoice | null): 
         // 新旅伴：把自己的名字加到旅伴名單最後（規則只允許在最後加這一個名字）
         if (name && traveler?.isNew) update.travelers = arrayUnion(name)
         await updateDoc(doc(db, 'trips', inv.tripId), update)
+        notifyCompanions(inv.tripId, 'join')
         await watchCloudTrips()
     }
     list.setActiveTrip(inv.tripId)
