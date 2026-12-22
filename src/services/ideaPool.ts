@@ -10,6 +10,7 @@
 import { computed, reactive, watch } from 'vue'
 import type { Guide } from '../stores/types'
 import { getFirebase } from './firebase'
+import { notifyCompanions } from './pushReminders'
 import { getCloudUser, syncState } from './cloudSync'
 import { useTripListStore } from '../stores/tripList'
 import { useTripStore } from '../stores/trip'
@@ -161,7 +162,9 @@ export async function addComment(guideId: string, text: string, name: string) {
     }
     const { db } = await getFirebase()
     const { collection, addDoc } = await import('firebase/firestore')
-    await addDoc(collection(db, 'trips', ideaPool.tripId, 'comments'), entry)
+    const tripId = ideaPool.tripId
+    const ref = await addDoc(collection(db, 'trips', tripId, 'comments'), entry)
+    notifyCompanions(tripId, 'comment', ref.id)
 }
 
 export async function deleteComment(id: string) {

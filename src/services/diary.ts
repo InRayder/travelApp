@@ -8,6 +8,7 @@
  */
 import { reactive, watch } from 'vue'
 import { getFirebase, firebaseConfig } from './firebase'
+import { notifyCompanions } from './pushReminders'
 import { syncState } from './cloudSync'
 import { useTripListStore } from '../stores/tripList'
 import { useTripStore } from '../stores/trip'
@@ -221,7 +222,10 @@ export async function saveDiary(date: string, draft: DiaryDraft, name: string): 
     if (diary.cloud) {
         const { db } = await getFirebase()
         const { doc, setDoc } = await import('firebase/firestore')
-        await setDoc(doc(db, 'trips', diary.tripId, 'diary', key), entry)
+        const tripId = diary.tripId
+        await setDoc(doc(db, 'trips', tripId, 'diary', key), entry)
+        // 第一次寫才通知旅伴，之後修改不吵人
+        if (!before) notifyCompanions(tripId, 'diary', key)
         const kept = new Set(keep.map(p => p.path))
         await deletePhotos((before?.photos || []).map(p => p.path || '').filter(p => p && !kept.has(p)))
     } else {

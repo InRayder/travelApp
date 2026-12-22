@@ -6,6 +6,7 @@
  * - unsubscribe（POST，需登入）：刪掉這台裝置的訂閱；沒有其他裝置時也刪掉提醒
  * - test（POST，需登入）：馬上送一則測試通知到這個人的所有裝置
  * - tripChanged（POST，需登入、是行程成員）：雲端行程改了，替這趟所有開了提醒的成員重排
+ * - notify（POST，需登入、是行程成員）：剛留言、寫日記、加入、結算，通知同行程的旅伴（pushActivity.js）
  * - tick（GET/POST，需 CRON_SECRET）：排程每幾分鐘呼叫一次，送出 4 分鐘內到時間的提醒；
  *   台灣 03:00 那一小時內第一次執行時，順便把所有雲端行程的提醒重排一次
  *
@@ -13,6 +14,7 @@
  *   pushSubs/{endpointHash}     { uid, subscription, updatedAt }
  *   pushReminders/{uid}_{id}    { uid, at(毫秒), kind, title, body, url, lat?, lng?, date? }
  *   pushPrefs/{uid}             { tripId(雲端行程，本機行程為 null), prefs, homeZone, updatedAt }
+ *   notifyLog/{...}             { at } 旅伴動態去重複與節流
  *   pushMeta/daily              { date: 上次每日重排的日期（台灣） }
  */
 import * as webpush from 'web-push'
@@ -20,6 +22,7 @@ import { FieldValue } from 'firebase-admin/firestore'
 import { getAdmin } from './firebaseAdmin.js'
 import { RequestError } from './aiCore.js'
 import { dailyRecomputeDue, endpointId, fetchWeather, sanitizeReminders, sanitizeSubscription, tripFromDocs, weatherLine } from './pushCore.js'
+import { cleanNotifyLog, notifyActivity } from './pushActivity.js'
 import { buildReminders, destinationTimeZone, HOME_ZONE, normalizePrefs, validTimeZone } from '../../shared/reminders.js'
 
 /** 寧可早一點不要晚：排程最多晚 10 分鐘才跑，所以 4 分鐘內要到的就先送 */
@@ -133,6 +136,7 @@ async function dailyRecompute(db, now) {
     const date = dailyRecomputeDue(now, (await meta.get()).data()?.date)
     if (!date) return null
     await meta.set({ date })
+    await cleanNotifyLog(db, now).catch(e => console.warn('clean notifyLog failed', e?.message))
     const prefs = await db.collection('pushPrefs').where('tripId', '!=', null).get()
     const trips = [...new Set(prefs.docs.map(d => d.data().tripId).filter(Boolean))]
     let users = 0
@@ -153,7 +157,7 @@ export default async function handler(req, res) {
     const action = String(req.query?.action || '')
     const method = req.method || 'GET'
     try {
-        if (!['config', 'subscribe', 'unsubscribe', 'test', 'tick', 'tripChanged'].includes(action)) throw new RequestError(404, 'not_found', 'Not found')
+        if (!['config', 'subscribe', 'unsubscribe', 'test', 'tick', 'tripChanged', 'notify'].includes(action)) throw new RequestError(404, 'not_found', 'Not found')
         const keys = vapid()
         if (action === 'config') return send(res, 200, { publicKey: keys.publicKey })
 
@@ -186,6 +190,15 @@ export default async function handler(req, res) {
             const tripId = String(body.tripId || '')
             if (!(await isMember(db, tripId, user.uid))) throw new RequestError(403, 'forbidden', '你不是這個行程的成員')
             return send(res, 200, { ok: true, users: await recomputeTrip(db, tripId) })
+        }
+
+        if (action === 'notify') {
+            const tripId = String(body.tripId || '')
+            const sent = TRIP_ID.test(tripId)
+                ? await notifyActivity(db, { tripId, uid: user.uid, kind: body.kind, id: body.id }, (uid, payload) => notifyUser(db, uid, payload, keys))
+                : null
+            if (sent === null) throw new RequestError(403, 'forbidden', '你不是這個行程的成員')
+            return send(res, 200, { sent })
         }
 
         const sub = sanitizeSubscription(body.subscription)

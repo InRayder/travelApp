@@ -85,6 +85,7 @@ import CloudMigrationModal from './components/CloudMigrationModal.vue'
 import JoinTripModal from './components/JoinTripModal.vue'
 import TravelerPickModal from './components/TravelerPickModal.vue'
 import { captureInviteFromUrl, pendingInvite } from './services/inviteLink'
+import { startBadge } from './services/appBadge'
 import { pushState, scheduleTripChanged, syncReminders } from './services/pushReminders'
 import { captureAiInviteFromUrl, clearPendingAiInvite, pendingAiInvite } from './services/aiInviteLink'
 import { aiAccess, redeemAiInvite } from './services/aiProxy'
@@ -143,15 +144,20 @@ const handleInstallPrompt = (e: Event) => {
 
 function stripInviteParams() {
   const query = { ...router.currentRoute.value.query }
-  if (!('invite' in query) && !('ai' in query)) return
+  if (!('invite' in query) && !('ai' in query) && !('trip' in query)) return
   delete query.invite
   delete query.ai
+  delete query.trip
   void router.replace({ query, hash: router.currentRoute.value.hash })
 }
 
 onMounted(() => {
   // 先讀取（或建立）多行程索引，取得目前作用中的行程 id，再載入該行程的實際資料
   tripListStore.loadIndex()
+  // 從旅伴動態通知打開（?trip=）：先切到那個行程
+  const fromPush = new URLSearchParams(location.search).get('trip')
+  if (fromPush && tripListStore.trips.some(t => t.id === fromPush)) tripListStore.setActiveTrip(fromPush)
+  startBadge()
   store.loadData(tripListStore.activeTripId)
   startDiary()
   // 旅行護照：行程結束後自動整理一份到自己的護照

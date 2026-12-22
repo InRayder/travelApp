@@ -154,6 +154,16 @@ export async function sendTestPush(): Promise<void> {
     await call('test')
 }
 
+export type ActivityKind = 'comment' | 'diary' | 'join' | 'settle'
+
+/**
+ * 旅伴動態：寫進雲端之後呼叫，伺服器確認過再通知同行程的旅伴。
+ * 自己沒開旅途提醒也會送（看對方有沒有開）；失敗不影響原本的動作，也不用等。
+ */
+export function notifyCompanions(tripId: string, kind: ActivityKind, id = ''): void {
+    call('notify', { tripId, kind, id }, true).catch(e => console.warn('旅伴動態通知失敗', e))
+}
+
 /**
  * 雲端行程改了：等 2 分鐘把連續的修改合併成一次，再請伺服器替所有開了提醒的旅伴重排。
  * 離開 App（切到背景）時馬上送，避免還沒送就被關掉。

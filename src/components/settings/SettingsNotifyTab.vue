@@ -1,6 +1,6 @@
 <template>
   <div class="space-y-4" data-test="settings-notify">
-    <p class="text-sm text-gray-600">旅途中準時提醒你：早上的天氣和第一站、每站出門前、退房、末班車、預約，還有預訂期限和回國後的回顧。提醒依這趟行程的日期和目的地時區自動排好。雲端行程有旅伴改了行程，你的提醒也會跟著重排，不用自己打開 App。</p>
+    <p class="text-sm text-gray-600">旅途中準時提醒你：早上的天氣和第一站、每站出門前、退房、末班車、預約，還有預訂期限、回國後的回顧和旅伴動態。提醒依這趟行程的日期和目的地時區自動排好。雲端行程有旅伴改了行程，你的提醒也會跟著重排，不用自己打開 App。</p>
 
     <div v-if="!pushSupported()" class="p-3 rounded-xl bg-amber-50 text-amber-800 text-sm">這個瀏覽器不支援推播通知。</div>
     <div v-else-if="needsInstallForPush()" class="p-3 rounded-xl bg-amber-50 text-amber-800 text-sm">
@@ -59,7 +59,8 @@ const notify = useNotificationStore()
 const trip = () => ({ days: store.days, startDate: store.startDate, destinationId: store.settings.destination?.id || 'jp', title: store.title, cloudId: syncState.tripId })
 const canEnable = computed(() => pushSupported() && !needsInstallForPush() && !!auth.user)
 
-const options: { key: ReminderKind; name: string; desc: string }[] = [
+type ToggleKey = ReminderKind | 'companions'
+const options: { key: ToggleKey; name: string; desc: string }[] = [
   { key: 'morning', name: '早安提醒（7:30）', desc: '今天天氣、會不會下雨、第一站幾點' },
   { key: 'leave', name: '出門提醒', desc: '每站出發前提醒，附上要搭的車' },
   { key: 'checkout', name: '退房提醒', desc: '退房前 45 分鐘（沒填退房時間就 9:30），記得拿寄放的行李' },
@@ -68,6 +69,7 @@ const options: { key: ReminderKind; name: string; desc: string }[] = [
   { key: 'deadline', name: '預訂期限', desc: '免費取消期限、還沒訂的截止日，前 3 天和前 1 天早上 9:00' },
   { key: 'evening', name: '晚上回顧（21:30）', desc: '記今天的花費、選出今天最喜歡的一站' },
   { key: 'recap', name: '旅程回顧做好了', desc: '回國隔天 20:00，點開直接看回顧' },
+  { key: 'companions', name: '旅伴動態', desc: '旅伴留言、寫日記、加入行程、結算時通知；同一個人 10 分鐘內只通知一則，22:30–7:30 不吵你' },
 ]
 
 const fmt = (t: number) => new Date(t).toLocaleString('zh-TW', { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' })
@@ -91,7 +93,7 @@ async function toggle() {
   }
 }
 
-async function setPref(key: ReminderKind, value: boolean) {
+async function setPref(key: ToggleKey, value: boolean) {
   await setPushPrefs({ [key]: value }, trip()).catch((e) => { pushState.error = String(e?.message || e) })
 }
 async function setMinutes(v: string) {
