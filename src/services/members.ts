@@ -2,10 +2,12 @@
  * 共用行程：邀請連結、加入、成員權限、退出。
  *
  * 資料：
- * - trips/{tripId}.members[uid] = { role, canEdit, canExpense, name, photoURL, joinedAt, inviteCode?, travelerId?, payments? }
+ * - trips/{tripId}.members[uid] = { role, canEdit, canExpense, name, photoURL, joinedAt, travelerId?, payments? }
  *   travelerId：這個帳號在行程裡是哪一位旅伴（travelers 裡的 ID），記帳時用來預設「誰付錢」。
  *   舊資料用 traveler（名字），讀取時會對應回 ID。
  * - invites/{code} = { tripId, tripTitle, canEdit, canExpense, createdBy, createdByName, createdAt, expiresAt, revoked }
+ * - trips/{tripId}/joins/{uid} = { code }：加入時用的邀請碼，旅伴讀不到（以前放在 members[uid].inviteCode，由 cloudSync 清掉）
+ * - trips/{tripId}.joinAfter[uid]：擁有者移除他或改他權限的時間，在這之前產生的邀請他不能再用
  * 加入後（讀得到最新旅伴名單）再請對方選「我是哪一位旅伴」，見 askTraveler／TravelerPickModal。
  *
  * 邀請碼就是 invites 的文件 id（Firestore 自動產生的 20 碼亂數），拿到連結的人登入後才能加入。
@@ -163,7 +165,7 @@ export async function joinTrip(code: string, traveler?: TravelerChoice | null): 
         if (state === 'revoked') throw new Error('這個邀請連結已經作廢，請向行程擁有者索取新的連結')
         if (state === 'expired') throw new Error('這個邀請連結已經過期，請向行程擁有者索取新的連結')
         const { db } = await getFirebase()
-        const { doc, updateDoc, arrayUnion } = await import('firebase/firestore')
+        const { doc, writeBatch, arrayUnion } = await import('firebase/firestore')
         const name = traveler?.name.trim() || ''
         const entry: Record<string, unknown> = {
             role: 'member',
@@ -171,8 +173,7 @@ export async function joinTrip(code: string, traveler?: TravelerChoice | null): 
             canExpense: inv.canExpense,
             name: user.name,
             photoURL: user.photoURL,
-            joinedAt: new Date().toISOString(),
-            inviteCode: code
+            joinedAt: new Date().toISOString()
         }
         if (name) entry.traveler = name
         const update: Record<string, unknown> = {
@@ -181,7 +182,15 @@ export async function joinTrip(code: string, traveler?: TravelerChoice | null): 
         }
         // 新旅伴：把自己的名字加到旅伴名單最後（規則只允許在最後加這一個名字）
         if (name && traveler?.isNew) update.travelers = arrayUnion(name)
-        await updateDoc(doc(db, 'trips', inv.tripId), update)
+        const batch = writeBatch(db)
+        batch.set(doc(db, 'trips', inv.tripId, 'joins', user.uid), { code })
+        batch.update(doc(db, 'trips', inv.tripId), update)
+        try {
+            await batch.commit()
+        } catch (e: any) {
+            if (e?.code === 'permission-denied') throw new Error('這個邀請連結不能用了，請向行程擁有者索取新的連結')
+            throw e
+        }
         notifyCompanions(inv.tripId, 'join')
         await watchCloudTrips()
     }
@@ -236,18 +245,25 @@ export async function updateMemberPerms(tripId: string, uid: string, perms: { ca
     const { doc, updateDoc } = await import('firebase/firestore')
     await updateDoc(doc(db, 'trips', tripId), {
         [`members.${uid}.canEdit`]: perms.canEdit,
-        [`members.${uid}.canExpense`]: perms.canExpense
+        [`members.${uid}.canExpense`]: perms.canExpense,
+        // 不能退出後用舊邀請加回原本的權限
+        [`joinAfter.${uid}`]: new Date().toISOString()
     })
 }
 
-/** 擁有者移除成員 */
+/** 擁有者移除成員；他之前拿到的邀請連結也不能再用（其他人不受影響） */
 export async function removeMember(tripId: string, uid: string) {
+    await dropMember(tripId, uid, { [`joinAfter.${uid}`]: new Date().toISOString() })
+}
+
+async function dropMember(tripId: string, uid: string, extra: Record<string, unknown> = {}) {
     requireUser()
     const { db } = await getFirebase()
     const { doc, updateDoc, arrayRemove, deleteField } = await import('firebase/firestore')
     await updateDoc(doc(db, 'trips', tripId), {
         memberIds: arrayRemove(uid),
-        [`members.${uid}`]: deleteField()
+        [`members.${uid}`]: deleteField(),
+        ...extra
     })
 }
 
@@ -257,7 +273,7 @@ export async function leaveTrip(tripId: string) {
     const list = useTripListStore()
     const meta = list.trips.find(t => t.id === tripId)
     if (meta?.role === 'owner') throw new Error('擁有者不能退出自己的行程')
-    await removeMember(tripId, user.uid)
+    await dropMember(tripId, user.uid)
     const store = useTripStore()
     list.deleteTrip(tripId)
     if (store.id !== list.activeTripId) store.loadData(list.activeTripId)
@@ -271,7 +287,7 @@ export async function leaveAllSharedTrips(): Promise<number> {
     const { collection, query, where, getDocs } = await import('firebase/firestore')
     const snap = await getDocs(query(collection(db, 'trips'), where('memberIds', 'array-contains', user.uid)))
     const shared = snap.docs.filter(d => d.data().ownerId !== user.uid).map(d => d.id)
-    for (const id of shared) await removeMember(id, user.uid)
+    for (const id of shared) await dropMember(id, user.uid)
     return shared.length
 }
 

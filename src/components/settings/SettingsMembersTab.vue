@@ -349,7 +349,7 @@ const setPerm = (m: MemberInfo, key: 'canEdit' | 'canExpense', value: boolean) =
 }
 
 const confirmRemove = (m: MemberInfo) => {
-  dialog.open('移除成員', `確定要把「${m.name}」移出這個行程嗎？對方的裝置上會看不到這個行程。`, () => {
+  dialog.open('移除成員', `確定要把「${m.name}」移出這個行程嗎？對方的裝置上會看不到這個行程，之前拿到的邀請連結也不能再用。`, () => {
     void run(() => removeMember(activeTrip.value!.id, m.uid), '移除失敗')
   })
 }

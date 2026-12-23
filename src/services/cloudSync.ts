@@ -290,6 +290,7 @@ function applyRemote(remoteWins = false) {
     if (currentUser && s.remote[TRIP_DOC] && permsOf(s.remote[TRIP_DOC], currentUser.uid).role === 'owner') {
         const migrated = store.migrateTravelerIds()
         void linkMembersById(s.tripId, s.remote[TRIP_DOC])
+        void retireExposedInvites(s.tripId, s.remote[TRIP_DOC])
         if (migrated) return
     }
     if (dirty) schedulePush()
@@ -321,6 +322,34 @@ async function linkMembersById(tripId: string, data: DocumentData) {
         console.warn('更新成員的旅伴連結失敗', e)
     } finally {
         linkingMembers.delete(tripId)
+    }
+}
+
+/**
+ * 以前加入時用的邀請碼記在主文件（members[uid].inviteCode），旅伴都讀得到。
+ * 擁有者打開行程時：把那些邀請作廢，再把主文件上的邀請碼清掉。
+ */
+const retiringInvites = new Set<string>()
+async function retireExposedInvites(tripId: string, data: DocumentData) {
+    const exposed = Object.entries((data.members || {}) as Record<string, any>).filter(([, m]) => typeof m?.inviteCode === 'string')
+    if (!exposed.length || retiringInvites.has(tripId)) return
+    retiringInvites.add(tripId)
+    try {
+        const { db } = await getFirebase()
+        const { doc, getDoc, deleteDoc, updateDoc, deleteField } = await import('firebase/firestore')
+        let retired = 0
+        for (const code of new Set(exposed.map(([, m]) => m.inviteCode as string))) {
+            const ref = doc(db, 'invites', code)
+            if (!code || !(await getDoc(ref)).exists()) continue
+            await deleteDoc(ref)
+            retired++
+        }
+        await updateDoc(doc(db, 'trips', tripId), Object.fromEntries(exposed.map(([uid]) => [`members.${uid}.inviteCode`, deleteField()])))
+        if (retired) useNotificationStore().add('為了安全，用過的舊邀請連結已作廢；要再邀請旅伴，請到「成員與邀請」重新產生', 'info')
+    } catch (e) {
+        console.warn('作廢舊邀請失敗，下次打開再試', e)
+    } finally {
+        retiringInvites.delete(tripId)
     }
 }
 
@@ -658,6 +687,13 @@ export async function deleteCloudTrip(tripId: string) {
     for (const name of [...SUBCOLLECTIONS, 'votes', 'comments', 'recap']) {
         const snap = await getDocs(collection(db, 'trips', tripId, name))
         snap.docs.forEach(d => ops.push({ path: `trips/${tripId}/${name}/${d.id}` }))
+    }
+    // 加入時用的邀請碼（規則還沒更新時讀不到，不影響刪除行程）
+    try {
+        const joins = await getDocs(collection(db, 'trips', tripId, 'joins'))
+        joins.docs.forEach(d => ops.push({ path: `trips/${tripId}/joins/${d.id}` }))
+    } catch (e) {
+        console.warn('讀取加入紀錄失敗', e)
     }
     // 一分鐘日記：先刪 Storage 上的照片，再刪日記文件
     const diarySnap = await getDocs(collection(db, 'trips', tripId, 'diary'))

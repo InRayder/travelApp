@@ -389,6 +389,7 @@ import { formatTime, addMinutes, diffMinutes, parseTime, stringifyTime } from '.
 import L from 'leaflet'
 import 'leaflet/dist/leaflet.css'
 import { addBaseLayers, replaceBaseLayers } from '../utils/mapTiles'
+import { escapeHtml } from '../utils/escapeHtml'
 import { useNotificationStore } from '../stores/notification'
 
 const isFooterExpanded = ref(false)
@@ -580,7 +581,7 @@ const updateMap = () => {
       })
       
       const marker = L.marker(latlng, { icon }).addTo(map!)
-        .bindPopup(`<b>${event.time} ${event.title}</b><br>${event.location}`)
+        .bindPopup(`<b>${escapeHtml(event.time)} ${escapeHtml(event.title)}</b><br>${escapeHtml(event.location)}`)
       
       markers.push(marker)
     }
