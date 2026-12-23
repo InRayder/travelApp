@@ -90,6 +90,7 @@
 
           <!-- Edit/Preview State (After Analysis) -->
           <div v-else class="flex-1 p-6 space-y-4">
+            <SearchSuggestions feature="guide-import" />
              <!-- Edit Form (Similar to GuideModal) -->
             <div>
               <label class="text-xs font-bold text-gray-500 block mb-1">景點名稱 (Title)</label>
@@ -184,6 +185,7 @@
 </template>
 
 <script setup lang="ts">
+import SearchSuggestions from './SearchSuggestions.vue'
 import { ref, reactive, watch, toRef, computed } from 'vue'
 import { useTripStore } from '../stores/trip.ts'
 import { generateGuideFromContent } from '../services/aiService'

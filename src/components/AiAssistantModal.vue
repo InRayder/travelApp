@@ -100,6 +100,7 @@
             >
               <div v-if="msg.role === 'model'" v-html="md.render(msg.text)" class="markdown-body"></div>
               <div v-else class="whitespace-pre-wrap">{{ msg.text }}</div>
+              <SearchSuggestions v-if="msg.grounding" :grounding="msg.grounding" class="mt-2" />
 
               <!-- Action Confirmation Card -->
               <div v-if="msg.pendingAction && msg.actionStatus === 'pending'" class="mt-3 bg-gray-50 rounded-xl p-3 border border-gray-200">
@@ -296,6 +297,9 @@
 </template>
 
 <script setup lang="ts">
+import SearchSuggestions from './SearchSuggestions.vue'
+import { groundings } from '../services/grounding'
+import type { Grounding } from '../../shared/grounding'
 import { shouldSubmitOnEnter } from '../utils/ime'
 import { ref, computed, watch, nextTick, toRef } from 'vue'
 import { useTripStore } from '../stores/trip'
@@ -351,6 +355,8 @@ interface ChatMessage {
   /** modify_days：被移除的活動是否移到備案 */
   keepRemovedAsBackup?: boolean
   undoSnapshot?: UndoSnapshot
+  /** 這則回覆用到的 Google 搜尋建議 */
+  grounding?: Grounding
 }
 
 const messages = ref<ChatMessage[]>([])
@@ -718,6 +724,7 @@ const sendMessage = async () => {
     const rawResponse = await chat({
       config: store.settings.aiSettings,
       systemInstruction: getSystemInstruction(),
+      feature: 'assistant',
       history: messages.value.map(m => ({ role: m.role, text: m.text })),
     })
     
@@ -727,6 +734,7 @@ const sendMessage = async () => {
     messages.value.push({ 
       role: 'model', 
       text: processed.text,
+      grounding: groundings.assistant,
       pendingAction: (processed as any).pendingAction,
       actionStatus: (processed as any).actionStatus,
       keepRemovedAsBackup: (processed as any).keepRemovedAsBackup

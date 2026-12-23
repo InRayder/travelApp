@@ -327,7 +327,7 @@
       @move-to-backup="moveToBackup"
     />
 
-    <TripCheckModal :isOpen="checkOpen" @close="checkOpen = false" @go="goToIssue" />
+    <TripCheckModal :isOpen="checkOpen" :initialTab="checkTab" @close="closeCheck" @go="goToIssue" />
     <DayAiModal :isOpen="dayAiOpen" :dayIndex="currentDayIndex" @close="dayAiOpen = false" @more="openFullFill" />
     <TripWizardModal fill :isOpen="aiFillOpen" @close="aiFillOpen = false" />
     <BookingsModal :isOpen="bookingsOpen" :initialFilter="bookingsFilter" @close="bookingsOpen = false" @go="goToBooking" />
@@ -727,6 +727,18 @@ const initSortable = () => {
 
 // 行程體檢
 const checkOpen = ref(false)
+const checkTab = ref<'issues' | 'savings'>('issues')
+const closeCheck = () => {
+  checkOpen.value = false
+  checkTab.value = 'issues'
+}
+// 今天頁的周遊券任務、精靈建立完會帶 ?savings=1 過來，直接開「省錢」
+watch(() => route.query.savings, v => {
+  if (!v) return
+  checkTab.value = 'savings'
+  checkOpen.value = true
+  router.replace({ query: {} })
+}, { immediate: true })
 const checkWarnCount = computed(() => [...localChecks(store.days), ...dislikedChecks(store.days, dislikedFor({ id: store.id || '', title: store.title, startDate: store.startDate }))].filter(i => i.level === 'warn').length)
 // 預訂總表（今天頁的「還有 N 筆待訂」會帶 ?bookings=todo 過來）
 const bookingsOpen = ref(false)

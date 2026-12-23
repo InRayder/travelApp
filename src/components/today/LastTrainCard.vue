@@ -47,6 +47,8 @@
       </a>
     </div>
 
+    <SearchSuggestions v-if="draft && draftFromAi" feature="last-train" show-sources class="mt-3" />
+
     <p v-if="message" class="mt-2 text-xs" :class="messageError ? 'text-red-500' : 'text-[#6E695F]'" data-test="last-train-message">{{ message }}</p>
 
     <div v-if="canEdit && !draft" class="mt-3 flex gap-2">
@@ -64,6 +66,7 @@
 </template>
 
 <script setup lang="ts">
+import SearchSuggestions from '../SearchSuggestions.vue'
 import { computed, ref } from 'vue'
 import { useTripStore } from '../../stores/trip'
 import type { Event } from '../../stores/types'

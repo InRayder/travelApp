@@ -28,6 +28,8 @@ import { DEFAULT_GUIDES } from './defaultGuides'
 export const LEGACY_EXAMPLE_FINGERPRINTS = [
     { title: '日本九州自由行', eventsHash: '1slwm4pm2v1:hb', expenses: 0 },
     { title: '九州冬季 5 天', eventsHash: '1ybs0tj2a1b:jd', expenses: 8 },
+    // 補交通費用之前
+    { title: '九州冬季 5 天', eventsHash: '1ybs0tj2a1b:jd', expenses: 22 },
 ]
 
 const TRAVELERS = ['我', '小美', '阿凱']
@@ -103,7 +105,7 @@ const EXTRA_GUIDES: Record<string, Guide> = {
 
 const EXPENSES: Expense[] = [
     { id: 'ex_flight', title: '來回機票（3 人）', amount: 27600, currency: 'TWD', category: 'flight', date: '1/4', payer: '小美', split: [], splitMethod: 'average', involved: [...TRAVELERS] },
-    { id: 'ex_pass', title: 'JR 北九州周遊券 3 日 ×3', amount: 34500, currency: 'JPY', category: 'transport', date: '1/4', payer: '我', split: [], splitMethod: 'average', involved: [...TRAVELERS] },
+    { id: 'ex_pass', title: 'JR 北九州周遊券 3 日 ×3', amount: 45000, currency: 'JPY', category: 'transport', date: '1/4', payer: '我', split: [], splitMethod: 'average', involved: [...TRAVELERS] },
     { id: 'ex_ramen', title: '一蘭拉麵', amount: 3960, currency: 'JPY', category: 'food', date: '1/4', payer: '我', split: [], splitMethod: 'average', involved: [...TRAVELERS] },
     { id: 'ex_yatai', title: '中洲屋台', amount: 7500, currency: 'JPY', category: 'food', date: '1/4', payer: '阿凱', split: [], splitMethod: 'custom', customShares: { '我': 2000, '小美': 2000, '阿凱': 3500 } },
     { id: 'ex_onsen', title: '由布院日歸溫泉', amount: 3000, currency: 'JPY', category: 'fun', date: '1/5', payer: '小美', split: [], splitMethod: 'average', involved: ['我', '小美'] },
@@ -188,8 +190,8 @@ export const EXAMPLE_TRIP: Partial<TripState> = {
     checklists: CHECKLISTS,
     attractionGuides: { ...DEFAULT_GUIDES, ...EXTRA_GUIDES },
     passes: [
-        { id: 'pass_jr_kyushu', name: 'JR 九州鐵路周遊券（北九州 3 日）', imageUrl: '/example/pass-jr-kyushu.svg' },
-        { id: 'pass_subway', name: '福岡市地鐵一日券', imageUrl: '/example/pass-fukuoka-subway.svg' }
+        { id: 'pass_jr_kyushu', name: 'JR 九州鐵路周遊券（北九州 3 日）', imageUrl: '/example/pass-jr-kyushu.svg', price: 15000, currency: 'JPY', days: 3, covers: 'JR九州 北九州區域（博多－小倉的新幹線不能搭）', conditions: '限短期觀光的外國旅客，指定席最多劃 6 次', source: 'https://www.jrkyushu.co.jp/chinese/railpass/railpass.html', checkedAt: '2026-12-22' },
+        { id: 'pass_subway', name: '福岡市地鐵一日券', imageUrl: '/example/pass-fukuoka-subway.svg', price: 640, currency: 'JPY', days: 1, covers: '福岡市地鐵', source: 'https://subway.city.fukuoka.lg.jp/cha_trad/fare/one/', checkedAt: '2026-12-22' }
     ],
     backups: [
         { title: 'teamLab 森林', location: '福岡 BOSS E・ZO', category: 'fun', time: '14:00', notes: '下雨或太冷時的室內備案', cost: 2400, lat: 33.5952, lng: 130.3617, ticketLink: 'https://www.teamlab.art/e/forest/' },
@@ -200,9 +202,9 @@ export const EXAMPLE_TRIP: Partial<TripState> = {
         {
             dateStr: '1/4 (Mon)',
             events: [
-                { title: '抵達福岡機場 (FUK)', location: 'Fukuoka Airport', category: 'flight', time: '08:00', endTime: '11:30', notes: 'IT720 TPE → FUK，入境約 40 分鐘', booking: { status: 'booked', code: 'TW7Q2K' }, cost: 0, lat: 33.5859, lng: 130.4506, transports: [{ type: 'flight', flightNo: 'IT720', depAirport: 'TPE', arrAirport: 'FUK', dep: '08:00', arr: '11:15', duration: 135 }] },
-                { title: 'Hotel Hakata（寄放行李）', location: '博多駅東', category: 'stay', time: '12:00', notes: '先寄放行李，15:00 後入住', booking: { status: 'booked', code: 'HKT-0104', freeCancelUntil: '2027-01-01', note: '訂在 Booking.com，三人房' }, cost: 0, lat: 33.5902, lng: 130.4284, bookingLink: 'https://www.booking.com/', stayInfo: { startDate: '2027-01-04', endDate: '2027-01-08', checkIn: '15:00', checkOut: '11:00', notes: '訂房代號 HKT-0104，三人房' }, transports: [{ type: 'public', company: '福岡市地鐵', line: '機場線', direction: '姪濱', dep: '11:40', arr: '11:46', cost: 260, platform: '1', note: '福岡空港 → 博多，2 站', duration: 6, passId: 'pass_subway' }, { type: 'walk', dep: '11:46', arr: '11:55', duration: 9, note: '博多口出站往東' }] },
-                { title: '一蘭拉麵 總本店', location: '中洲', category: 'food', time: '13:00', notes: '一蘭大樓 2 樓味集中座位', cost: 1320, link: 'https://tabelog.com/fukuoka/A4001/A400102/40000130/', lat: 33.5931, lng: 130.4045, linkedGuide: '一蘭', transports: [{ type: 'public', company: '福岡市地鐵', line: '機場線', direction: '姪濱', dep: '12:40', arr: '12:45', cost: 210, note: '博多 → 中洲川端', duration: 5, passId: 'pass_subway' }] },
+                { title: '抵達福岡機場 (FUK)', location: 'Fukuoka Airport', category: 'flight', time: '08:00', endTime: '11:30', notes: 'IT720 TPE → FUK，入境約 40 分鐘', booking: { status: 'booked', code: 'TW7Q2K' }, cost: 23000, lat: 33.5859, lng: 130.4506, transports: [{ type: 'flight', flightNo: 'IT720', depAirport: 'TPE', arrAirport: 'FUK', dep: '08:00', arr: '11:15', duration: 135, cost: 23000 }] },
+                { title: 'Hotel Hakata（寄放行李）', location: '博多駅東', category: 'stay', time: '12:00', notes: '先寄放行李，15:00 後入住', booking: { status: 'booked', code: 'HKT-0104', freeCancelUntil: '2027-01-01', note: '訂在 Booking.com，三人房' }, cost: 0, lat: 33.5902, lng: 130.4284, bookingLink: 'https://www.booking.com/', stayInfo: { startDate: '2027-01-04', endDate: '2027-01-08', checkIn: '15:00', checkOut: '11:00', notes: '訂房代號 HKT-0104，三人房' }, transports: [{ type: 'public', company: '福岡市地鐵', line: '機場線', direction: '姪濱', dep: '11:40', arr: '11:46', cost: 0, fare: 260, platform: '1', note: '福岡空港 → 博多，2 站', duration: 6, passId: 'pass_subway' }, { type: 'walk', dep: '11:46', arr: '11:55', duration: 9, note: '博多口出站往東' }] },
+                { title: '一蘭拉麵 總本店', location: '中洲', category: 'food', time: '13:00', notes: '一蘭大樓 2 樓味集中座位', cost: 1320, link: 'https://tabelog.com/fukuoka/A4001/A400102/40000130/', lat: 33.5931, lng: 130.4045, linkedGuide: '一蘭', transports: [{ type: 'public', company: '福岡市地鐵', line: '機場線', direction: '姪濱', dep: '12:40', arr: '12:45', cost: 0, fare: 210, note: '博多 → 中洲川端', duration: 5, passId: 'pass_subway' }] },
                 { title: '博多運河城', location: '博多', category: 'shop', time: '14:30', notes: '噴水秀每 30 分鐘一次', cost: 0, lat: 33.5896, lng: 130.4109, discounts: [{ name: '外國旅客優惠券', url: 'https://canalcity.co.jp/ch_t/' }], transports: [{ type: 'walk', dep: '14:15', arr: '14:28', duration: 13 }] },
                 { title: '天神地下街', location: '天神', category: 'shop', time: '16:30', notes: '冬季折扣季', cost: 5000, lat: 33.5900, lng: 130.4000, linkedGuide: '天神', transports: [{ type: 'public', company: '西鐵巴士', line: '100 円循環巴士', direction: '天神', dep: '16:00', arr: '16:15', cost: 150, duration: 15 }] },
                 { title: '中洲屋台', location: '中洲川端', category: 'food', time: '19:00', notes: '冬天吃關東煮配熱燒酎', cost: 2500, lat: 33.5925, lng: 130.4050, linkedGuide: '屋台', transports: [{ type: 'walk', dep: '18:40', arr: '18:55', duration: 15 }] }
@@ -211,34 +213,34 @@ export const EXAMPLE_TRIP: Partial<TripState> = {
         {
             dateStr: '1/5 (Tue)',
             events: [
-                { title: '特急 由布院之森', location: '博多駅', category: 'transport', time: '09:17', notes: '全車指定席，車內有販賣部', cost: 0, lat: 33.5897, lng: 130.4207, transports: [{ type: 'express', company: 'JR九州', line: '特急 由布院之森 1 號', trainNumber: '1號', car: '3 號車', direction: '由布院', platform: '3', dep: '09:17', arr: '11:31', cost: 0, note: '周遊券可搭，需先劃位', duration: 134, passId: 'pass_jr_kyushu', schedules: [{ dep: '07:47', arr: '10:28', note: '特急 Yufu 1 號（備案）' }, { dep: '10:11', arr: '12:24', note: '由布院之森 3 號' }] }] },
+                { title: '特急 由布院之森', location: '博多駅', category: 'transport', time: '09:17', notes: '全車指定席，車內有販賣部', cost: 0, lat: 33.5897, lng: 130.4207, transports: [{ type: 'express', company: 'JR九州', line: '特急 由布院之森 1 號', trainNumber: '1號', car: '3 號車', direction: '由布院', platform: '3', dep: '09:17', arr: '11:31', cost: 0, fare: 6130, note: '周遊券可搭，需先劃位', duration: 134, passId: 'pass_jr_kyushu', schedules: [{ dep: '07:47', arr: '10:28', note: '特急 Yufu 1 號（備案）' }, { dep: '10:11', arr: '12:24', note: '由布院之森 3 號' }] }] },
                 { title: '金鱗湖', location: '由布院', category: 'fun', time: '12:00', notes: '冬天湖面冒霧', cost: 0, lat: 33.2665, lng: 131.3690, linkedGuide: '由布院', transports: [{ type: 'walk', dep: '11:35', arr: '11:58', duration: 23, note: '沿湯之坪街道散步過去' }] },
                 { title: '湯之坪街道午餐', location: '由布院', category: 'food', time: '12:45', notes: '豐後牛丼', cost: 2200, lat: 33.2655, lng: 131.3620 },
                 { title: '日歸溫泉', location: '由布院', category: 'fun', time: '14:30', endTime: '16:00', notes: '露天風呂，自備小毛巾', cost: 1500, lat: 33.2630, lng: 131.3580 },
-                { title: '特急 由布院之森（回程）', location: '由布院駅', category: 'transport', time: '16:30', cost: 0, lat: 33.2626, lng: 131.3560, transports: [{ type: 'express', company: 'JR九州', line: '特急 由布院之森 6 號', direction: '博多', dep: '16:30', arr: '18:43', cost: 0, duration: 133, passId: 'pass_jr_kyushu' }] },
-                { title: '晚餐：牛腸鍋', location: '博多', category: 'food', time: '19:30', notes: '前田屋，建議先訂位', booking: { status: 'todo', deadline: '2026-12-28', note: '前田屋官網兩週前開放訂位' }, cost: 3500, lat: 33.5902, lng: 130.4207, transports: [{ type: 'taxi', dep: '19:05', arr: '19:15', cost: 1200, duration: 10, note: '冷就搭計程車' }] }
+                { title: '特急 由布院之森（回程）', location: '由布院駅', category: 'transport', time: '16:30', cost: 0, lat: 33.2626, lng: 131.3560, transports: [{ type: 'express', company: 'JR九州', line: '特急 由布院之森 6 號', direction: '博多', dep: '16:30', arr: '18:43', cost: 0, fare: 6130, duration: 133, passId: 'pass_jr_kyushu' }] },
+                { title: '晚餐：牛腸鍋', location: '博多', category: 'food', time: '19:30', notes: '前田屋，建議先訂位', booking: { status: 'todo', deadline: '2026-12-28', note: '前田屋官網兩週前開放訂位' }, cost: 3500, lat: 33.5902, lng: 130.4207, transports: [{ type: 'taxi', dep: '19:05', arr: '19:15', cost: 400, duration: 10, note: '冷就搭計程車，整台 ¥1,200 三人分攤' }] }
             ]
         },
         {
             dateStr: '1/6 (Wed)',
             events: [
-                { title: '取車：博多站前租車', location: '博多駅', category: 'transport', time: '09:00', notes: '帶護照、台灣駕照、日文譯本', cost: 0, lat: 33.5897, lng: 130.4207 },
-                { title: '櫻井二見浦夫婦岩', location: '糸島', category: 'fun', time: '10:00', notes: '海中白色鳥居', cost: 0, lat: 33.6447, lng: 130.1997, linkedGuide: '糸島', transports: [{ type: 'drive', dep: '09:15', arr: '09:55', duration: 40, cost: 0, note: '都市高速 → 西九州道' }] },
-                { title: '牡蠣小屋', location: '糸島・岐志漁港', category: 'food', time: '11:30', notes: '冬季限定，自己烤', cost: 3000, lat: 33.6050, lng: 130.1850, transports: [{ type: 'drive', dep: '11:00', arr: '11:20', duration: 20 }] },
-                { title: '海景咖啡廳', location: '糸島', category: 'food', time: '14:00', notes: '看海發呆', cost: 1200, lat: 33.6320, lng: 130.1900, transports: [{ type: 'drive', dep: '13:40', arr: '13:55', duration: 15 }] },
-                { title: 'LaLaport 福岡', location: '博多那珂', category: 'shop', time: '16:30', notes: '實物大 ν 鋼彈，還車前逛', cost: 0, lat: 33.5654, lng: 130.4428, linkedGuide: 'LaLaport', discounts: [{ name: '外國人 5% OFF', url: 'https://mitsui-shopping-park.com/lalaport/fukuoka/tw/coupon/' }], transports: [{ type: 'drive', dep: '15:30', arr: '16:20', duration: 50 }] },
-                { title: '還車', location: '博多駅', category: 'transport', time: '19:00', notes: '加滿油再還', cost: 0, lat: 33.5897, lng: 130.4207, transports: [{ type: 'drive', dep: '18:40', arr: '18:55', duration: 15 }] }
+                { title: '取車：博多站前租車', location: '博多駅', category: 'transport', time: '09:00', notes: '帶護照、台灣駕照、日文譯本。租車一日＋油錢 ¥12,800，三人分攤', cost: 4270, lat: 33.5897, lng: 130.4207 },
+                { title: '櫻井二見浦夫婦岩', location: '糸島', category: 'fun', time: '10:00', notes: '海中白色鳥居', cost: 0, lat: 33.6447, lng: 130.1997, linkedGuide: '糸島', transports: [{ type: 'drive', dep: '09:15', arr: '09:55', duration: 40, cost: 260, note: '都市高速 → 西九州道，過路費 ¥780 三人分攤' }] },
+                { title: '牡蠣小屋', location: '糸島・岐志漁港', category: 'food', time: '11:30', notes: '冬季限定，自己烤', cost: 3000, lat: 33.6050, lng: 130.1850, transports: [{ type: 'drive', dep: '11:00', arr: '11:20', duration: 20, cost: 0, note: '一般道路，不用過路費' }] },
+                { title: '海景咖啡廳', location: '糸島', category: 'food', time: '14:00', notes: '看海發呆', cost: 1200, lat: 33.6320, lng: 130.1900, transports: [{ type: 'drive', dep: '13:40', arr: '13:55', duration: 15, cost: 0, note: '一般道路，不用過路費' }] },
+                { title: 'LaLaport 福岡', location: '博多那珂', category: 'shop', time: '16:30', notes: '實物大 ν 鋼彈，還車前逛', cost: 0, lat: 33.5654, lng: 130.4428, linkedGuide: 'LaLaport', discounts: [{ name: '外國人 5% OFF', url: 'https://mitsui-shopping-park.com/lalaport/fukuoka/tw/coupon/' }], transports: [{ type: 'drive', dep: '15:30', arr: '16:20', duration: 50, cost: 260, note: '西九州道 → 都市高速，過路費 ¥780 三人分攤' }] },
+                { title: '還車', location: '博多駅', category: 'transport', time: '19:00', notes: '加滿油再還', cost: 0, lat: 33.5897, lng: 130.4207, transports: [{ type: 'drive', dep: '18:40', arr: '18:55', duration: 15, cost: 0, note: '一般道路，不用過路費' }] }
             ]
         },
         {
             dateStr: '1/7 (Thu)',
             events: [
-                { title: '門司港懷舊區', location: '門司港', category: 'fun', time: '10:00', notes: '舊門司三井俱樂部、燒咖哩', cost: 0, lat: 33.9443, lng: 130.9575, linkedGuide: '門司港', transports: [{ type: 'express', company: 'JR西日本', line: '新幹線 Sakura', direction: '小倉', dep: '08:50', arr: '09:07', cost: 0, platform: '13', duration: 17, note: '自由席', passId: 'pass_jr_kyushu' }, { type: 'public', company: 'JR九州', line: '鹿兒島本線', direction: '門司港', dep: '09:20', arr: '09:35', cost: 0, duration: 15, passId: 'pass_jr_kyushu' }] },
+                { title: '門司港懷舊區', location: '門司港', category: 'fun', time: '10:00', notes: '舊門司三井俱樂部、燒咖哩', cost: 0, lat: 33.9443, lng: 130.9575, linkedGuide: '門司港', transports: [{ type: 'express', company: 'JR九州', line: '特急 Sonic', direction: '小倉', dep: '08:30', arr: '09:12', cost: 0, fare: 2110, duration: 42, note: '自由席（周遊券不能搭博多－小倉的新幹線）', passId: 'pass_jr_kyushu' }, { type: 'public', company: 'JR九州', line: '鹿兒島本線', direction: '門司港', dep: '09:20', arr: '09:35', cost: 0, fare: 340, duration: 15, passId: 'pass_jr_kyushu' }] },
                 { title: '燒咖哩午餐', location: '門司港', category: 'food', time: '11:30', cost: 1500, lat: 33.9450, lng: 130.9600 },
                 { title: '關門海峽渡輪 → 唐戶市場', location: '下關', category: 'food', time: '13:00', notes: '平日攤位較少', cost: 2000, lat: 33.9575, lng: 130.9416, linkedGuide: '唐戶', transports: [{ type: 'ferry', company: '關門汽船', line: '關門聯絡船', direction: '唐戶', dep: '12:40', arr: '12:45', cost: 400, duration: 5, schedules: [{ dep: '12:20', note: '前一班' }, { dep: '13:00', note: '後一班' }] }] },
                 { title: '小倉城', location: '小倉', category: 'fun', time: '15:30', notes: '天守閣展望', cost: 350, lat: 33.8845, lng: 130.8745, linkedGuide: '小倉城', ticketLink: 'https://www.kokura-castle.jp/', transports: [{ type: 'public', company: 'JR', line: '山陽本線', direction: '小倉', dep: '14:40', arr: '14:55', cost: 280, duration: 15, note: '下關 → 小倉' }, { type: 'walk', dep: '15:00', arr: '15:15', duration: 15 }] },
                 { title: '旦過市場', location: '小倉', category: 'food', time: '17:00', notes: '大學丼', cost: 1000, lat: 33.8820, lng: 130.8780 },
-                { title: '回程：小倉 → 博多', location: '小倉駅', category: 'transport', time: '18:30', cost: 0, lat: 33.8872, lng: 130.8817, transports: [{ type: 'express', company: 'JR西日本', line: '新幹線 Sakura', direction: '博多', dep: '18:39', arr: '18:56', cost: 0, platform: '13', duration: 17, passId: 'pass_jr_kyushu' }] }
+                { title: '回程：小倉 → 博多', location: '小倉駅', category: 'transport', time: '18:30', cost: 0, lat: 33.8872, lng: 130.8817, transports: [{ type: 'express', company: 'JR九州', line: '特急 Sonic', direction: '博多', dep: '18:39', arr: '19:21', cost: 0, fare: 2110, duration: 42, passId: 'pass_jr_kyushu' }] }
             ]
         },
         {
@@ -247,8 +249,8 @@ export const EXAMPLE_TRIP: Partial<TripState> = {
                 { title: '退房', location: 'Hotel Hakata', category: 'stay', time: '08:30', notes: '行李寄放櫃台', cost: 0, lat: 33.5902, lng: 130.4284 },
                 { title: '太宰府天滿宮', location: '太宰府', category: 'fun', time: '10:00', notes: '摸御神牛、梅枝餅', cost: 150, lat: 33.5196, lng: 130.5338, linkedGuide: '太宰府', transports: [{ type: 'public', company: '西鐵', line: '天神大牟田線 → 太宰府線', direction: '太宰府', dep: '09:05', arr: '09:45', cost: 420, duration: 40, note: '西鐵福岡（天神）出發，二日市轉車' }] },
                 { title: '星巴克 太宰府表參道店', location: '太宰府', category: 'food', time: '11:15', notes: '隈研吾設計', cost: 700, lat: 33.5185, lng: 130.5320 },
-                { title: '取行李、最後採購', location: '博多駅', category: 'shop', time: '13:00', notes: '博多阪急地下美食街、明太子', cost: 6000, lat: 33.5897, lng: 130.4207, transports: [{ type: 'taxi', dep: '12:10', arr: '12:45', cost: 6500, duration: 35, note: '三人分攤比電車方便' }] },
-                { title: '搭機返台 (TPE)', location: 'Fukuoka Airport', category: 'flight', time: '15:00', endTime: '17:30', notes: 'IT721 FUK → TPE', cost: 0, lat: 33.5859, lng: 130.4506, transports: [{ type: 'public', company: '福岡市地鐵', line: '機場線', direction: '福岡空港', dep: '14:30', arr: '14:36', cost: 260, duration: 6, passId: 'pass_subway' }, { type: 'flight', flightNo: 'IT721', depAirport: 'FUK', arrAirport: 'TPE', dep: '16:10', arr: '17:30', duration: 140 }] }
+                { title: '取行李、最後採購', location: '博多駅', category: 'shop', time: '13:00', notes: '博多阪急地下美食街、明太子', cost: 6000, lat: 33.5897, lng: 130.4207, transports: [{ type: 'taxi', dep: '12:10', arr: '12:45', cost: 2170, duration: 35, note: '整台 ¥6,500 三人分攤，比電車方便' }] },
+                { title: '搭機返台 (TPE)', location: 'Fukuoka Airport', category: 'flight', time: '15:00', endTime: '17:30', notes: 'IT721 FUK → TPE', cost: 23260, lat: 33.5859, lng: 130.4506, transports: [{ type: 'public', company: '福岡市地鐵', line: '機場線', direction: '福岡空港', dep: '14:30', arr: '14:36', cost: 260, duration: 6 }, { type: 'flight', flightNo: 'IT721', depAirport: 'FUK', arrAirport: 'TPE', dep: '16:10', arr: '17:30', duration: 140, cost: 23000 }] }
             ]
         }
     ]

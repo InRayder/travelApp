@@ -278,6 +278,6 @@ export function matchAiIssues(raw: any, days: Day[]): CheckIssue[] {
 }
 
 export async function aiCheck(days: Day[], ctx: { startDate: string; place: string; config?: AiCallConfig | null; signal?: AbortSignal }): Promise<CheckIssue[]> {
-    const raw = await generateJson<any>({ config: ctx.config, prompt: aiCheckPrompt(days, ctx.startDate, ctx.place), schema: AI_SCHEMA, signal: ctx.signal, timeoutMs: 55_000 })
+    const raw = await generateJson<any>({ config: ctx.config, prompt: aiCheckPrompt(days, ctx.startDate, ctx.place), schema: AI_SCHEMA, feature: 'trip-check', signal: ctx.signal, timeoutMs: 55_000 })
     return matchAiIssues(raw, days)
 }

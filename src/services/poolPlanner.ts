@@ -113,6 +113,6 @@ export async function planFromPool(ctx: { config?: AiCallConfig | null; place: s
         '- reason 用台灣繁體中文。',
         ...(ctx.history ? ['', historyPrompt(ctx.history)] : []),
     ].join('\n')
-    const raw = await generateJson<any>({ config: ctx.config, prompt, schema: SCHEMA, signal: ctx.signal, timeoutMs: 55_000 })
+    const raw = await generateJson<any>({ config: ctx.config, prompt, schema: SCHEMA, feature: 'pool-plan', signal: ctx.signal, timeoutMs: 55_000 })
     return normalizePoolPlan(raw, ctx.candidates, ctx.days.length)
 }

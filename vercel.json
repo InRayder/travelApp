@@ -11,7 +11,7 @@
   ],
   "functions": {
     "api/ai.js": {
-      "maxDuration": 60
+      "maxDuration": 150
     },
     "api/push.js": {
       "maxDuration": 60

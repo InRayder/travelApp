@@ -62,7 +62,7 @@ export async function generateEventGuide(settings: AiSettings, title: string, lo
       Generate a travel guide for "${title}" ${location ? `located at "${location}"` : ''}${place ? ` (trip destination: ${place})` : ''}.${userPreference(settings)}
       All text fields must be written in Traditional Chinese.
     `
-    const data = await generateJson<any>({ config: settings, prompt, schema: guideSchema })
+    const data = await generateJson<any>({ config: settings, prompt, schema: guideSchema, feature: 'event-guide' })
     if (!data) return null
 
     return {
@@ -96,6 +96,6 @@ export async function suggestEventTransport(settings: AiSettings, req: Transport
       Suggest the best transport method from "${req.fromLocation}" (${req.fromTime}) to "${req.toLocation}" (${req.toTime}) in ${req.place || 'Japan'}.${userPreference(settings)}
       If transfers are needed, provide multiple segments.
     `
-    const data = await generateJson<AiTransportSuggestion>({ config: settings, prompt, schema: transportSchema })
+    const data = await generateJson<AiTransportSuggestion>({ config: settings, prompt, schema: transportSchema, feature: 'event-transport' })
     return data || null
 }

@@ -1,95 +1,56 @@
 <template>
-  <div class="space-y-4">
-    <div class="space-y-3">
-      <label class="block text-xs font-bold text-gray-500">交通票券管理</label>
-      
-      <!-- Pass List -->
-      <div class="space-y-2">
-        <div v-for="pass in store.passes" :key="pass.id" class="flex items-center gap-3 bg-gray-50 p-2 rounded-lg border border-gray-200">
-          <div class="w-10 h-10 rounded bg-gray-200 overflow-hidden flex-shrink-0">
-            <img :src="pass.imageUrl" class="w-full h-full object-cover" />
-          </div>
-          <div class="flex-1 min-w-0">
-            <div class="text-xs font-bold text-jp-dark truncate">{{ pass.name }}</div>
-          </div>
-          <button @click="removePass(pass.id)" class="text-gray-400 hover:text-red-500 px-2">
-            <font-awesome-icon icon="fa-solid fa-trash" />
-          </button>
+  <div class="space-y-3">
+    <p class="text-xs text-[#6E695F]">填了票價和天數，就能在行程頁的「體檢 → 省錢」算划不划算；照片現場掃描用。</p>
+    <template v-for="pass in store.passes" :key="pass.id">
+      <PassForm v-if="editing === pass.id" :initial="pass" @save="save" @cancel="editing = null" />
+      <div v-else class="flex items-center gap-3 bg-white p-2 pl-3 rounded-xl border border-[#EDE6D3]" data-test="pass-row">
+        <img v-if="pass.imageUrl" :src="pass.imageUrl" alt="" class="w-10 h-10 rounded object-cover shrink-0" />
+        <span v-else class="w-10 h-10 rounded bg-[#F3E7CA] text-[#8A6A00] flex items-center justify-center shrink-0"><font-awesome-icon icon="fa-solid fa-ticket" /></span>
+        <div class="flex-1 min-w-0">
+          <div class="text-sm font-bold truncate">{{ pass.name }}</div>
+          <div class="text-xs text-[#8A8478]">{{ detail(pass) }}</div>
+          <PassSiteLink :pass="pass" class="mt-1" />
         </div>
-        <div v-if="store.passes.length === 0" class="text-center py-4 text-gray-400 text-xs">
-          尚無票券
-        </div>
+        <template v-if="store.canEditTrip">
+          <button type="button" class="w-10 h-10 text-gray-400 hover:text-gray-600" :aria-label="`修改 ${pass.name}`" data-test="pass-row-edit" @click="editing = pass.id"><font-awesome-icon icon="fa-solid fa-pen" /></button>
+          <button type="button" class="w-10 h-10 text-gray-400 hover:text-red-500" :aria-label="`刪除 ${pass.name}`" data-test="pass-row-remove" @click="remove(pass.id)"><font-awesome-icon icon="fa-solid fa-trash" /></button>
+        </template>
       </div>
-
-      <!-- Add Pass Form -->
-      <div class="bg-gray-50 p-3 rounded-xl border border-dashed border-gray-300 space-y-2">
-        <input 
-          type="text" 
-          v-model="newPassName"
-          class="w-full p-2 rounded bg-white border border-gray-200 text-xs outline-none focus:border-jp-mustard"
-          placeholder="票券名稱 (e.g. JR Pass)"
-        >
-        <div class="flex gap-2">
-          <button @click="triggerPassImageUpload" class="flex-1 py-2 bg-white border border-gray-200 text-gray-500 rounded text-xs hover:bg-gray-50 truncate px-2">
-            <font-awesome-icon icon="fa-solid fa-image" /> {{ newPassImage ? '已選擇圖片' : '上傳圖片' }}
-          </button>
-          <button 
-            @click="addPass" 
-            class="flex-1 py-2 bg-jp-mustard text-white rounded text-xs font-bold hover:bg-yellow-600 disabled:opacity-50 disabled:cursor-not-allowed"
-            :disabled="!newPassName || !newPassImage"
-          >
-            新增票券
-          </button>
-        </div>
-      </div>
-    </div>
+    </template>
+    <div v-if="!store.passes.length" class="text-center py-4 text-gray-400 text-xs">尚無票券</div>
+    <template v-if="store.canEditTrip">
+      <PassForm v-if="editing === ''" @save="save" @cancel="editing = null" />
+      <button v-else type="button" class="w-full h-11 rounded-xl border border-dashed border-[#D8D2C2] text-sm font-bold text-[#6E695F]" data-test="pass-row-add" @click="editing = ''">新增票券</button>
+    </template>
   </div>
 </template>
 
 <script setup lang="ts">
-import { shrinkImageDataUrl } from '../../utils/imageResize'
 import { ref } from 'vue'
 import { useTripStore } from '../../stores/trip'
+import type { TransportPass } from '../../stores/types'
+import PassForm from '../savings/PassForm.vue'
+import PassSiteLink from '../savings/PassSiteLink.vue'
 import { useSettingsDialog } from './dialog'
 
 const store = useTripStore()
 const dialog = useSettingsDialog()
 
-const newPassName = ref('')
-const newPassImage = ref('')
+/** 正在改哪一張；空字串是新增 */
+const editing = ref<string | null>(null)
 
-const triggerPassImageUpload = () => {
-  const input = document.createElement('input')
-  input.type = 'file'
-  input.accept = 'image/*'
-  input.onchange = (e) => {
-    const file = (e.target as HTMLInputElement).files?.[0]
-    if (!file) return
-    const reader = new FileReader()
-    reader.onload = async (res) => {
-      const raw = res.target?.result as string
-      // 縮小照片：避免塞爆本機空間，也讓票券能同步到雲端
-      try {
-        newPassImage.value = await shrinkImageDataUrl(raw)
-      } catch {
-        newPassImage.value = raw
-      }
-    }
-    reader.readAsDataURL(file)
-  }
-  input.click()
+const detail = (p: TransportPass) => p.price
+  ? `${store.currencies[p.currency || '']?.symbol || ''}${p.price.toLocaleString()}／人・${p.flexible ? '任選' : '連續'} ${p.days || 1} 天`
+  : '還沒填票價'
+
+function save(pass: Omit<TransportPass, 'id'>) {
+  if (editing.value) store.updatePass(editing.value, pass)
+  else store.addPass(pass)
+  editing.value = null
 }
 
-const addPass = () => {
-  if (!newPassName.value || !newPassImage.value) return
-  store.addPass({ name: newPassName.value, imageUrl: newPassImage.value })
-  newPassName.value = ''
-  newPassImage.value = ''
-  dialog.openAlert('票券已新增')
-}
-
-const removePass = (id: string) => {
-  dialog.open('刪除票券', '確定要刪除此票券嗎？', () => {
+const remove = (id: string) => {
+  dialog.open('刪除票券', '確定要刪除此票券嗎？有綁這張的交通段會改回單買。', () => {
     store.removePass(id)
   })
 }

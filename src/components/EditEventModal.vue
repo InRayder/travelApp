@@ -92,6 +92,7 @@
                 <span v-else>AI 生成</span>
               </button>
             </div>
+            <SearchSuggestions feature="event-guide" class="mt-2" />
           </div>
 
           <!-- 時間 (Time) -->
@@ -259,6 +260,8 @@
 </template>
 
 <script setup lang="ts">
+import SearchSuggestions from './SearchSuggestions.vue'
+import { setGrounding } from '../services/grounding'
 import { ref, watch, toRaw, nextTick, computed, toRef } from 'vue'
 import { useTripStore } from '../stores/trip.ts'
 import type { Event as TripEvent } from '../stores/trip.ts'
@@ -346,6 +349,9 @@ const bookingKey = ref(0)
 watch(() => props.isOpen, (newVal) => {
   if (!newVal) return
   bookingKey.value++
+  // 上一站的搜尋建議不要留到這一站
+  setGrounding('event-guide', null)
+  setGrounding('event-transport', null)
 
   if (props.initialData) {
     try {

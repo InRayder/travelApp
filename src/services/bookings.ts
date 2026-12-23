@@ -285,6 +285,6 @@ export async function parseBookings(input: { text?: string; image?: AiImage }, c
     ].join('\n')
     const raw = input.image
         ? await generateJsonFromImage<any>({ config: ctx.config, prompt, image: input.image, schema: BOOKING_SCHEMA, signal: ctx.signal, timeoutMs: 45_000 })
-        : await generateJson<any>({ config: ctx.config, prompt, schema: BOOKING_SCHEMA, signal: ctx.signal, timeoutMs: 45_000 })
+        : await generateJson<any>({ config: ctx.config, prompt, schema: BOOKING_SCHEMA, useSearch: false, signal: ctx.signal, timeoutMs: 45_000 })
     return normalizeParsed(raw)
 }

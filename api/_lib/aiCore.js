@@ -169,6 +169,11 @@ export function sanitizeGenerateRequest(body, config) {
         if (!onlySearch) throw bad('不支援的工具')
         if (config.allowSearch && src.tools.length) out.tools = [{ googleSearch: {} }]
     }
+    if (src.thinkingConfig !== undefined) {
+        const level = src.thinkingConfig?.thinkingLevel
+        if (!['LOW', 'MEDIUM', 'HIGH'].includes(level)) throw bad('不支援的思考程度')
+        out.thinkingConfig = { thinkingLevel: level }
+    }
     const requested = Number(src.maxOutputTokens)
     out.maxOutputTokens = Number.isFinite(requested) && requested > 0 ? Math.min(requested, LIMITS.maxOutputTokens) : LIMITS.maxOutputTokens
 

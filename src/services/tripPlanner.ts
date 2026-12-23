@@ -452,7 +452,7 @@ export async function planOutline(a: PlannerAnswers, ctx: PlannerCtx): Promise<T
             : `另外挑 6 到 10 個整趟最值得去的景點或美食做成攻略卡，day 填它排在第幾天（0 起算），附上 GPS 座標（不確定填 0）。`,
         '全部用台灣繁體中文。',
     ].filter(Boolean).join('\n')
-    const raw = await generateJson<any>({ config: ctx.config, prompt, schema: OUTLINE_SCHEMA, signal: ctx.signal, timeoutMs: 55_000 })
+    const raw = await generateJson<any>({ config: ctx.config, prompt, schema: OUTLINE_SCHEMA, feature: 'plan-outline', signal: ctx.signal, timeoutMs: 55_000 })
     return withKeptDays(withBookedStays(normalizeOutline(raw, a), a), a)
 }
 
@@ -520,7 +520,7 @@ export async function planDay(a: PlannerAnswers, outline: TripOutline, dayIndex:
         `時間規則（排完會自動檢查）：time 是「抵達這站」的時間，transportMinutes 是從上一站過來要花的時間，所以「上一站 endTime ＋ 這站 transportMinutes」一定要早於或等於這站 time，不能把上一站的結束時間直接當成下一站的開始時間。走路超過 ${WALK_LIMIT_MIN} 分鐘就改搭車。`,
         `費用用 ${a.currency} 估每人花費。全部用台灣繁體中文。`,
     ].filter(Boolean).join('\n')
-    const raw = await generateJson<any>({ config: ctx.config, prompt, schema: split ? DAY_SCHEMA_STOPS : DAY_SCHEMA, signal: ctx.signal, timeoutMs: 55_000 })
+    const raw = await generateJson<any>({ config: ctx.config, prompt, schema: split ? DAY_SCHEMA_STOPS : DAY_SCHEMA, feature: `plan-day-${dayIndex}`, signal: ctx.signal, timeoutMs: 55_000 })
     if (split) {
         try {
             await fillDetails(a, outline, dayIndex, raw, ctx)
@@ -562,7 +562,7 @@ export async function fillDetails(a: PlannerAnswers, outline: TripOutline, dayIn
         outline.guides.length ? `攻略卡：${outline.guides.map(g => g.title).join('、')}。去到攻略卡的地方，guide 填它的標題（一字不差）。` : '',
         '全部用台灣繁體中文。',
     ].filter(Boolean).join('\n')
-    const res = await generateJson<any>({ config: ctx.config, prompt, schema: DAY_SCHEMA_DETAILS, signal: ctx.signal, timeoutMs: 55_000 })
+    const res = await generateJson<any>({ config: ctx.config, prompt, schema: DAY_SCHEMA_DETAILS, feature: `plan-day-${dayIndex}-details`, signal: ctx.signal, timeoutMs: 55_000 })
     for (const d of Array.isArray(res?.stops) ? res.stops : []) {
         const e = Number.isInteger(d?.index) ? events[d.index] : null
         if (!e || typeof e !== 'object') continue
@@ -597,7 +597,7 @@ export async function askFollowUps(a: PlannerAnswers, ctx: PlannerCtx): Promise<
         '問題要具體、跟這個目的地和旅伴有關，例如：住宿預算與類型、要不要自駕或買周遊券、一定要去或不想去的地方、飲食限制、早上幾點出門、要不要留購物時間、有沒有已訂的機票時間。',
         '已經回答過的不要再問。每題附 3 到 5 個簡短選項。全部用台灣繁體中文。',
     ].join('\n')
-    const raw = await generateJson<any>({ config: ctx.config, prompt, schema: FOLLOWUP_SCHEMA, signal: ctx.signal, timeoutMs: 40_000 })
+    const raw = await generateJson<any>({ config: ctx.config, prompt, schema: FOLLOWUP_SCHEMA, useSearch: false, signal: ctx.signal, timeoutMs: 40_000 })
     return normalizeFollowUps(raw)
 }
 

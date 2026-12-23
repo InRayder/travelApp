@@ -29,7 +29,7 @@
             </div>
           </div>
           <p class="mt-2 text-xs text-[#6E695F] leading-relaxed">
-            <template v-if="hasSuggest">「預估」是行程上每站填的費用 × {{ people }} 人加總，住宿、機票沒填在行程上的話要自己補。</template>
+            <template v-if="hasSuggest">「預估」是行程上每站的費用、車資和用到的票券 × {{ people }} 人加總，住宿、機票沒填在行程上的話要自己補。</template>
             <template v-else>行程上的站點填了費用，這裡會幫你算預估。</template>
           </p>
           <p v-if="catSum > 0" class="mt-1 text-xs text-[#55504A]">各類加總 {{ money(catSum) }}<template v-if="(total || 0) > 0 && catSum > (total || 0)">，比總預算多 {{ money(catSum - (total || 0)) }}</template></p>
@@ -65,7 +65,7 @@ const total = ref<number | undefined>(conv(existing?.total) || undefined)
 const cats = reactive<Record<string, number | undefined>>(
   Object.fromEntries(Object.entries(existing?.categories || {}).map(([k, v]) => [k, conv(v) || undefined])),
 )
-const suggest = computed(() => suggestFromItinerary(store.days, people.value, base.value, store.currencies))
+const suggest = computed(() => suggestFromItinerary(store.days, people.value, base.value, store.currencies, store.passes))
 const hasSuggest = computed(() => Object.keys(suggest.value).length > 0)
 const catSum = computed(() => Object.values(cats).reduce<number>((s, v) => s + (Number(v) > 0 ? Number(v) : 0), 0))
 const valid = computed(() => (Number(total.value) || 0) > 0 || catSum.value > 0)

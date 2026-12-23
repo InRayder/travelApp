@@ -295,6 +295,7 @@
                     </span>
                   </li>
                 </ol>
+                <SearchSuggestions v-if="d.status === 'ready'" :feature="[`plan-day-${i}`, `plan-day-${i}-details`]" class="px-3 pb-2" />
                 <div v-if="d.status !== 'loading' && d.wishUsed" class="px-4 pb-2 text-xs text-[#8A8478]" :data-test="`wizard-wish-used-${i}`">
                   <font-awesome-icon icon="fa-solid fa-comment-dots" class="mr-1 text-[#C99A12]" />照你的指示：{{ d.wishUsed }}
                 </div>
@@ -334,6 +335,7 @@
                   </span>
                 </label>
               </section>
+              <SearchSuggestions feature="plan-outline" />
             </template>
           </template>
         </div>
@@ -371,6 +373,9 @@
             <label class="flex items-center gap-2 text-sm" data-test="wizard-checklist">
               <input v-model="withChecklist" type="checkbox" class="w-4 h-4 accent-[#E6B422]" />一併建立行前清單{{ aiAvailable ? '（AI 再依景點補充）' : '' }}
             </label>
+            <label v-if="rideCount >= 2" class="flex items-center gap-2 text-sm" data-test="wizard-savings">
+              <input v-model="openSavings" type="checkbox" class="w-4 h-4 accent-[#E6B422]" />建好後看看周遊券能不能省（這趟搭車 {{ rideCount }} 段）
+            </label>
             <p v-if="unadoptedDays.length" class="text-xs text-[#B4533A]" data-test="wizard-unadopted-hint">
               <font-awesome-icon icon="fa-solid fa-triangle-exclamation" class="mr-1" />{{ adoptedCount ? `${unadoptedLabel} 還沒採用，建立後會是空白的一天` : '還沒有採用任何一天' }}
             </p>
@@ -387,6 +392,9 @@
 </template>
 
 <script setup lang="ts">
+import { collectLegs } from '../utils/passCalc'
+import { useRouter } from 'vue-router'
+import SearchSuggestions from './SearchSuggestions.vue'
 import { computed, onBeforeUnmount, onMounted, reactive, ref, toRef, watch } from 'vue'
 import ConfirmModal from './ConfirmModal.vue'
 import { useDynamicZIndex } from '../composables/useZIndex'
@@ -424,6 +432,7 @@ const FOLLOW = 5
 const RESULT = 6
 const { zIndex } = useDynamicZIndex(toRef(props, 'isOpen'))
 const store = useTripStore()
+const router = useRouter()
 const tripList = useTripListStore()
 const authStore = useAuthStore()
 const notify = useNotificationStore()
@@ -843,6 +852,9 @@ const reroll = (i: number) => {
   return loadDay(i, d.tried.slice(-12), d.wishOpen ? d.wish?.trim() || '' : '')
 }
 const readyCount = computed(() => dayStates.value.filter(d => d.status === 'ready').length)
+// 採用的天裡搭車的段數：夠多才問要不要試算票券
+const openSavings = ref(false)
+const rideCount = computed(() => collectLegs(dayStates.value.filter(d => d.adopted).map(d => ({ dateStr: '', events: d.events })), store.settings.currency, store.currencies).length)
 const adoptedCount = computed(() => dayStates.value.filter(d => d.adopted).length)
 const adoptAll = () => dayStates.value.forEach(d => { if (d.status === 'ready') d.adopted = true })
 
@@ -927,6 +939,7 @@ async function create() {
     if (ctx && aiAvailable.value) supplementChecklist(store.id || id, ctx)
     emit('created', id)
     emit('close')
+    if (openSavings.value && rideCount.value >= 2) router?.push({ path: '/', query: { savings: '1' } })
   } finally {
     creating.value = false
   }

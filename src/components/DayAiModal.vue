@@ -50,6 +50,7 @@
                 </span>
               </li>
             </ol>
+            <SearchSuggestions :feature="[`plan-day-${dayIndex}`, `plan-day-${dayIndex}-details`]" class="px-3 pb-2" />
           </section>
 
           <button v-if="otherEmpty.length" type="button" class="self-start text-xs font-bold text-[#8A6A06] underline" data-test="day-ai-more" @click="emit('more')">
@@ -75,6 +76,7 @@
 </template>
 
 <script setup lang="ts">
+import SearchSuggestions from './SearchSuggestions.vue'
 import { computed, ref, toRef, watch } from 'vue'
 import { useDynamicZIndex } from '../composables/useZIndex'
 import { useAiAvailable } from '../composables/useAiAvailable'

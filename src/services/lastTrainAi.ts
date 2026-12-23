@@ -39,7 +39,7 @@ export async function findLastTrain(q: LastTrainQuery): Promise<LastTrain | null
         + '請回答最後一班「從上車站發車」的時間。要轉乘的話，回答第一段的發車時間，並在 note 說明要在哪裡轉乘。\n'
         + '只根據查到的時刻表回答，不要猜；查不到可靠資料就把 found 設為 false。\n'
         + 'source 填你實際看到這個時間的網頁網址，讓使用者可以自己點進去查證；只能填搜尋結果裡真的出現過的網址。'
-    const raw = await generateJson<Record<string, unknown>>({ config: q.config, prompt, schema: SCHEMA, useSearch: true, signal: q.signal, timeoutMs: 45_000 })
+    const raw = await generateJson<Record<string, unknown>>({ config: q.config, prompt, schema: SCHEMA, useSearch: true, feature: 'last-train', signal: q.signal, timeoutMs: 45_000 })
     return parseLastTrain(raw)
 }
 

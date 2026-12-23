@@ -11,6 +11,7 @@
  * Gemini 金鑰只在這裡（環境變數 GEMINI_API_KEY）使用，永遠不會回傳給瀏覽器。
  * Firestore 集合 aiInvites／aiAccess／aiUsage 在 firestore.rules 全面禁止前端讀寫，只有這裡（Admin SDK）能碰。
  */
+import { groundingOf } from '../../shared/grounding.js'
 import { randomBytes } from 'node:crypto'
 import { GoogleGenAI } from '@google/genai'
 import { FieldValue, Timestamp } from 'firebase-admin/firestore'
@@ -20,7 +21,8 @@ import {
     redactSecrets, sanitizeGenerateRequest, taipeiDayKey, userDailyLimit
 } from './aiCore.js'
 
-const GEMINI_TIMEOUT_MS = 55_000
+/** 要比 vercel.json 的 maxDuration（150 秒）短；一般功能由前端先逾時，上網查票券這種才會用到這麼久 */
+const GEMINI_TIMEOUT_MS = 140_000
 
 /** 服務帳戶設定哪裡有問題（只說原因，不回傳任何金鑰內容） */
 function adminSetupProblem(e) {
@@ -164,7 +166,7 @@ async function handleGenerate(db, user, body, config, res) {
         const finishReason = result.candidates?.[0]?.finishReason || ''
         const blockReason = result.promptFeedback?.blockReason || (text ? '' : finishReason)
         // finishReason=MAX_TOKENS 代表輸出被截斷（常見於思考用掉太多 token），前端據此改用精簡版重試
-        send(res, 200, { text, blockReason, finishReason, model: request.model, used: quota.used, limit: quota.limit })
+        send(res, 200, { text, blockReason, finishReason, model: request.model, used: quota.used, limit: quota.limit, grounding: groundingOf(result) })
     } catch (e) {
         await refundQuota(quota.ref, user.uid)
         const message = redactSecrets(e?.message, [process.env.GEMINI_API_KEY])
