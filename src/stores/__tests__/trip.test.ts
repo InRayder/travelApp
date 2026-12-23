@@ -441,14 +441,19 @@ describe('舊版範例行程（沒有標記）', () => {
         expect(list.isPristineExample(LEGACY_TRIP_ID)).toBe(false)
     })
 
-    it('v0.8 補記帳前的範例（記帳 8 筆）也視為範例', () => {
+    it('v0.8 補記帳前、補交通費用前的範例也視為範例', () => {
         const list = useTripListStore()
         list.loadIndex()
         const store = useTripStore()
         store.loadData(LEGACY_TRIP_ID)
         localStorage.removeItem('easy_trip_example_v1:' + LEGACY_TRIP_ID)
         const data = saved()
+        // 那時候機票、取車還沒填費用
+        for (const d of data.days) for (const e of d.events) if (e.category === 'flight' || e.title.startsWith('取車')) e.cost = 0
         localStorage.setItem(getTripStorageKey(LEGACY_TRIP_ID), JSON.stringify({ ...data, expenses: data.expenses.slice(0, 8) }))
+        expect(list.isPristineExample(LEGACY_TRIP_ID)).toBe(true)
+        // 補交通費用前的版本（記帳 22 筆）
+        localStorage.setItem(getTripStorageKey(LEGACY_TRIP_ID), JSON.stringify(data))
         expect(list.isPristineExample(LEGACY_TRIP_ID)).toBe(true)
         localStorage.setItem(getTripStorageKey(LEGACY_TRIP_ID), JSON.stringify({ ...data, expenses: data.expenses.slice(0, 7) }))
         expect(list.isPristineExample(LEGACY_TRIP_ID)).toBe(false)

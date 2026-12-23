@@ -115,7 +115,7 @@ describe('範例行程', () => {
         return bestPlan(p, defaultCover(p, legs), legs, trip.days.length)
     }
     it('JR 周遊券划算、地鐵一日券不划算', () => {
-        expect(calc('pass_jr_kyushu')).toMatchObject({ dayIndexes: [1, 2, 3], fares: 16480, saved: 1480, missing: 1 })
+        expect(calc('pass_jr_kyushu')).toMatchObject({ dayIndexes: [1, 2, 3], fares: 16820, saved: 1820, missing: 0 })
         expect(calc('pass_subway')).toMatchObject({ dayIndexes: [0], saved: -170 })
     })
     it('試算挑的段跟範例綁的一樣，畫面顯示已套用', () => {

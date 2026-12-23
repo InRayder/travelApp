@@ -14,6 +14,12 @@ describe('範例行程「九州冬季 5 天」涵蓋每個功能', () => {
         expect(new Set(events.map(e => e.category))).toEqual(new Set(['fun', 'food', 'shop', 'stay', 'transport', 'flight']))
         expect(new Set(transports.map(t => t.type))).toEqual(new Set(['walk', 'public', 'express', 'ferry', 'taxi', 'drive', 'flight']))
     })
+    it('除了走路，每一段交通都有費用（不用錢的寫 0 並說明）', () => {
+        for (const t of transports.filter(t => t.type !== 'walk')) {
+            expect(t.cost, t.line || t.type).toBeTypeOf('number')
+            if (!t.cost && !t.fare) expect(t.note).toContain('不用過路費')
+        }
+    })
     it('有住宿資訊、班次表、周遊券、訂房／門票／優惠連結、景點導覽', () => {
         expect(events.some(e => e.stayInfo)).toBe(true)
         expect(transports.some(t => t.schedules?.length)).toBe(true)
