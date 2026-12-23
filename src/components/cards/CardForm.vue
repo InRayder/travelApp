@@ -7,6 +7,12 @@
       <font-awesome-icon :icon="loading ? 'fa-solid fa-spinner' : 'fa-solid fa-wand-magic-sparkles'" :spin="loading" class="mr-1" />{{ loading ? '查回饋中，最久約 2 分鐘…' : 'AI 查這張卡（1 次 AI）' }}
     </button>
     <p v-if="message" class="text-xs" :class="failed ? 'text-red-600' : 'text-[#8A6A06]'" data-test="card-message">{{ message }}</p>
+    <div v-if="found" class="rounded-xl bg-[#FFF9E8] px-3 py-2.5 flex flex-col gap-1.5 text-xs text-[#55504A]" data-test="card-verify">
+      <div class="font-bold">存之前到銀行官網對這 4 項</div>
+      <div>回饋 %、海外手續費、每期上限、活動到哪一天。也看一下要不要先登錄。</div>
+      <EvidenceNote :quote="found.quote" :reference="found.reference" />
+      <PassSiteLink v-if="site" :pass="{ name: `${f.name.trim()} 信用卡`, source: f.source }" class="self-start" />
+    </div>
     <SearchSuggestions v-if="asked" feature="card-lookup" show-sources />
     <div class="flex gap-2">
       <label class="cf-l flex-1 min-w-0">海外回饋 %
@@ -46,10 +52,12 @@
 <script setup lang="ts">
 import { computed, onUnmounted, reactive, ref } from 'vue'
 import SearchSuggestions from '../SearchSuggestions.vue'
+import EvidenceNote from '../savings/EvidenceNote.vue'
+import PassSiteLink from '../savings/PassSiteLink.vue'
 import { useTripStore } from '../../stores/trip'
 import { useAiAvailable } from '../../composables/useAiAvailable'
 import { toAiError } from '../../services/geminiClient'
-import { lookupCard } from '../../services/dealAi'
+import { lookupCard, type Evidence } from '../../services/dealAi'
 import { DEFAULT_FEE, cleanCard, type MyCard } from '../../utils/cards'
 import { passSite } from '../../utils/passCalc'
 import { localIsoDate } from '../../utils/today'
@@ -69,6 +77,8 @@ const loading = ref(false)
 const failed = ref(false)
 const asked = ref(false)
 const message = ref('')
+/** AI 查到的原文與參考網頁：只給這次核對用，不會存 */
+const found = ref<Evidence | null>(null)
 const controller = new AbortController()
 onUnmounted(() => controller.abort())
 
@@ -76,6 +86,7 @@ async function ask() {
   loading.value = true
   failed.value = false
   message.value = ''
+  found.value = null
   try {
     const got = await lookupCard(f.name.trim(), { config: store.settings.aiSettings, place: store.destination.placeZh || store.destination.placeEn, date: store.startDate, signal: controller.signal })
     asked.value = true
@@ -83,8 +94,9 @@ async function ask() {
       message.value = '查不到這張卡的海外回饋，要自己填。'
       return
     }
-    Object.assign(f, { bonusRate: '', cap: '', note: '', until: '', source: '' }, got)
-    message.value = 'AI 查到的填好了，點官網核對過再存。'
+    Object.assign(f, { bonusRate: '', cap: '', note: '', until: '', source: '' }, got.card)
+    found.value = got
+    message.value = got.card.source ? 'AI 查到的填好了，核對過再存。' : 'AI 查到的填好了，但沒找到銀行官網，請自己找官網核對。'
   } catch (e) {
     const err = toAiError(e)
     if (err.kind === 'aborted') return

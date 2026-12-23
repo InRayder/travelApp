@@ -19,6 +19,7 @@
         <p v-if="c.cap && c.rate" class="mt-1 text-xs text-[#6E695F] tabular-nums">每期最多回饋 NT${{ c.cap.toLocaleString() }}，刷到約 NT${{ Math.round(c.cap / c.rate * 100).toLocaleString() }} 就滿了</p>
         <p v-if="used[c.id]" class="mt-1 text-xs tabular-nums" :class="used[c.id].capped ? 'text-[#B4533A] font-bold' : 'text-[#6E695F]'" data-test="card-used">這趟刷了約 NT${{ twd(used[c.id].spend) }}，回饋約 NT${{ twd(used[c.id].reward) }}{{ used[c.id].capped ? '，已經到上限，換一張刷' : '' }}</p>
         <p v-if="isExpired(c, tripEnd)" class="mt-1 text-xs text-[#B4533A]" data-test="card-expired">活動到 {{ c.until }}，這趟結束前就沒了，再查一次</p>
+        <p v-if="c.checkedAt" class="mt-1 text-xs" :class="isStale(c) ? 'text-[#B4533A]' : 'text-[#6E695F]'" data-test="card-checked">{{ c.checkedAt }} 核對的{{ isStale(c) ? '，超過 30 天了，出發前再看一次官網' : '' }}</p>
         <div class="mt-2 flex flex-wrap gap-2">
           <PassSiteLink :pass="{ name: `${c.name} 信用卡`, source: c.source }" />
           <button type="button" class="h-8 px-3 rounded-full bg-[#F4F0E4] text-xs font-bold" data-test="card-edit" @click="editing = c.id">修改</button>
@@ -40,6 +41,7 @@ import PassSiteLink from '../savings/PassSiteLink.vue'
 import { useTripStore } from '../../stores/trip'
 import { myCards, saveCards } from '../../services/myCards'
 import { MAX_CARDS, cashbackByCard, isExpired, netRate, rankCards, type MyCard } from '../../utils/cards'
+import { STALE_DAYS, checkedDaysAgo } from '../../utils/passCalc'
 import { dayIsoDate } from '../../utils/today'
 
 const store = useTripStore()
@@ -52,6 +54,7 @@ const tripEnd = computed(() => (store.startDate && store.days.length ? dayIsoDat
 const ranked = computed(() => rankCards(myCards.cards, tripEnd.value))
 const used = computed(() => cashbackByCard(store.expenses, myCards.cards, store.currencies))
 const isMain = (c: MyCard, i: number) => i === 0 && ranked.value.length > 1 && netRate(c) > 0 && !isExpired(c, tripEnd.value)
+const isStale = (c: MyCard) => (checkedDaysAgo(c.checkedAt) ?? 0) > STALE_DAYS
 const twd = (n: number) => Math.round(n).toLocaleString()
 
 async function put(list: MyCard[]) {

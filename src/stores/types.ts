@@ -134,6 +134,8 @@ export interface EventDiscount {
     code?: string;
     /** 到哪一天 YYYY-MM-DD */
     until?: string;
+    /** url 是店家、景點或主辦單位的官網；AI 找到的才有這欄，自己加的不分 */
+    official?: boolean;
     /** 查證日期 YYYY-MM-DD */
     checkedAt?: string;
 }

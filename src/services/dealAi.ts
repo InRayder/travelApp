@@ -15,7 +15,18 @@ import { localIsoDate } from '../utils/today'
 const TIMEOUT_MS = 130_000
 
 export interface DealStop { id: string; dayIndex: number; title: string; location: string; date: string }
-export interface DealCandidate { stopId: string; discount: EventDiscount }
+/** 核對用、不會存起來的：網頁上的原文，和官網以外看到資料的網頁 */
+export interface Evidence { quote?: string; reference?: string }
+export interface DealCandidate extends Evidence { stopId: string; discount: EventDiscount }
+export interface CardLookup extends Evidence { card: Omit<MyCard, 'id' | 'name'> }
+
+const quoteOf = (v: unknown) => String(v ?? '').replace(/\s+/g, ' ').trim().slice(0, 200)
+const evidence = (raw: any, official: string): Evidence => {
+    const quote = quoteOf(raw.quote)
+    const reference = safeUrl(raw.source)
+    return { ...(quote ? { quote } : {}), ...(reference && reference !== official ? { reference } : {}) }
+}
+const QUOTE = { type: Type.STRING, description: '網頁上寫這件事的原文，照抄一句、不要翻譯，100 字以內，讓使用者在網頁上搜尋核對；沒看到原文就空字串，不要編造' }
 
 /** 關掉畫面會繼續查，回來還在；換行程或重新整理就沒了 */
 export const dealSearch = reactive<{ tripId: string; candidates: DealCandidate[] | null; loadingId: string | null; error: string }>({ tripId: '', candidates: null, loadingId: null, error: '' })
@@ -39,9 +50,11 @@ const DEAL_SCHEMA: Schema = {
                     terms: { type: Type.STRING, description: '怎麼用、限制（要出示護照、滿多少、要先買），80 字以內' },
                     until: { type: Type.STRING, description: '優惠到哪一天 YYYY-MM-DD；沒寫就空字串' },
                     code: { type: Type.STRING, description: '網頁上真的看得到的優惠代碼；沒有就空字串，絕對不要編造' },
-                    source: { type: Type.STRING, description: '看到這個優惠的網頁網址（https，店家或景點官網優先）' },
+                    official: { type: Type.STRING, description: '店家、景點或主辦單位官網上寫這個優惠的頁面網址（https）；搜尋結果沒出現就空字串，不要編造，也不要填部落格或代購網站' },
+                    source: { type: Type.STRING, description: '實際看到這個優惠的網頁網址（https）；沒有就空字串，不要編造' },
+                    quote: QUOTE,
                 },
-                required: ['stop', 'name', 'terms', 'until', 'code', 'source'],
+                required: ['stop', 'name', 'terms', 'until', 'code', 'official', 'source', 'quote'],
             },
         },
     },
@@ -56,7 +69,7 @@ export async function findDeals(stops: DealStop[], ctx: DealCtx): Promise<DealCa
         ...stops.map((s, i) => `${i}. ${s.date || `第 ${s.dayIndex + 1} 天`}：${s.title}${s.location ? `（${s.location}）` : ''}`),
         '',
         '請找最多 8 個，挑省最多、最好用的，旅客去的那天要還有效。信用卡活動、要辦會員月費的不要列。',
-        '搜尋最多 5 次，先看官網。只根據查到的資料回答，查不到就回空清單。source 只能填搜尋結果裡真的出現過的網址。全部用台灣繁體中文。',
+        '搜尋最多 5 次，先看官網。只根據查到的資料回答，查不到就回空清單。每個優惠都盡量找到官網填在 official。official 和 source 只能填搜尋結果裡真的出現過的網址。quote 照抄網頁原文，其他全部用台灣繁體中文。',
     ].join('\n')
     const raw = await generateJson<unknown>({ config: ctx.config, prompt, schema: DEAL_SCHEMA, useSearch: true, feature: 'deal-find', quick: true, timeoutMs: TIMEOUT_MS })
     return parseDeals(raw, stops)
@@ -66,13 +79,14 @@ export function parseDeals(raw: any, stops: DealStop[], today = localIsoDate(new
     const out: DealCandidate[] = []
     for (const d of Array.isArray(raw?.deals) ? raw.deals : []) {
         const stop = stops[Number(d?.stop)]
-        const url = safeUrl(d?.source)
+        const official = safeUrl(d?.official)
+        const url = official || safeUrl(d?.source)
         // 沒有來源就沒辦法核對，不列；去的那天已經過期的也不列
         if (!stop || !url) continue
-        const discount = cleanDiscount({ name: d.name, url, terms: d.terms, code: d.code, until: isoDate(d.until), checkedAt: today })
+        const discount = cleanDiscount({ name: d.name, url, terms: d.terms, code: d.code, until: isoDate(d.until), official: !!official, checkedAt: today })
         if (!discount || (discount.until && discount.until < (stop.date || today))) continue
         if (out.some(o => o.stopId === stop.id && o.discount.name === discount.name)) continue
-        out.push({ stopId: stop.id, discount })
+        out.push({ stopId: stop.id, discount, ...evidence(d, url) })
         if (out.length >= 10) break
     }
     return out
@@ -88,23 +102,25 @@ const CARD_SCHEMA: Schema = {
         cap: { type: Type.NUMBER, description: '每期（通常每月）回饋上限，台幣；沒有上限填 0' },
         until: { type: Type.STRING, description: '活動到哪一天 YYYY-MM-DD；沒寫就空字串' },
         note: { type: Type.STRING, description: '哪些通路加碼、要不要登錄或切換方案，80 字以內' },
-        source: { type: Type.STRING, description: '銀行官網這張卡的頁面網址（https）；搜尋結果沒出現就空字串，不要編造' },
+        official: { type: Type.STRING, description: '發卡銀行官網這張卡或活動的頁面網址（https）；搜尋結果沒出現就空字串，不要編造，也不要填部落格或比較網站' },
+        source: { type: Type.STRING, description: '實際看到回饋的網頁網址（https）；沒有就空字串，不要編造' },
+        quote: QUOTE,
     },
-    required: ['found', 'rate', 'bonusRate', 'fee', 'cap', 'until', 'note', 'source'],
+    required: ['found', 'rate', 'bonusRate', 'fee', 'cap', 'until', 'note', 'official', 'source', 'quote'],
 }
 
 /** 查一張卡目前的海外回饋；查不到回傳 null */
-export async function lookupCard(name: string, ctx: { config?: AiCallConfig; place: string; date: string; signal?: AbortSignal }): Promise<Omit<MyCard, 'id' | 'name'> | null> {
+export async function lookupCard(name: string, ctx: { config?: AiCallConfig; place: string; date: string; signal?: AbortSignal }): Promise<CardLookup | null> {
     const prompt = `請用 Google 搜尋查台灣發行的信用卡「${name}」目前的海外消費回饋，持卡人 ${ctx.date || '最近'} 要去「${ctx.place || '國外'}」旅行。\n`
-        + '以發卡銀行官網為準，回饋期間要涵蓋旅行日期。只根據查到的資料回答，不要猜；查不到就把 found 設為 false。全部用台灣繁體中文。'
+        + '以發卡銀行官網為準，回饋期間要涵蓋旅行日期。只根據查到的資料回答，不要猜；查不到就把 found 設為 false。quote 照抄網頁原文，其他全部用台灣繁體中文。'
     const raw = await generateJson<any>({ config: ctx.config, prompt, schema: CARD_SCHEMA, useSearch: true, feature: 'card-lookup', signal: ctx.signal, quick: true, timeoutMs: TIMEOUT_MS })
     return parseCard(raw)
 }
 
-export function parseCard(raw: any): Omit<MyCard, 'id' | 'name'> | null {
+export function parseCard(raw: any): CardLookup | null {
     if (!raw || raw.found === false || !(Number(raw.rate) > 0 || Number(raw.bonusRate) > 0)) return null
-    const card = cleanCard({ ...raw, id: 'x', name: 'x' })
+    const card = cleanCard({ ...raw, source: raw.official, id: 'x', name: 'x' })
     if (!card) return null
     const { id: _id, name: _name, ...rest } = card
-    return rest
+    return { card: rest, ...evidence(raw, card.source || '') }
 }
