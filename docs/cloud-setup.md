@@ -189,7 +189,7 @@ Easy Trip 用 Firebase（Authentication＋Firestore）做 Google 登入與跨裝
    ```bash
    gcloud storage buckets update gs://你的bucket --cors-file=cors.json
    ```
-   沒有安裝 gcloud 的話，可以在 [Google Cloud Console](https://console.cloud.google.com/) 右上角開 Cloud Shell，把 `cors.json` 上傳後執行同一行。
+   沒有安裝 gcloud 的話，可以在 [Google Cloud Console](https://console.cloud.google.com/) 右上角開 Cloud Shell，把 `cors.json` 上傳後執行同一行。不知道 bucket 名稱就先跑 `gcloud storage buckets list --format="value(name)"`。
 3. 確認：`gcloud storage buckets describe gs://你的bucket --format="default(cors_config)"`。
 4. 改了網址（換網域、加預覽網址）要重新套一次。
 
