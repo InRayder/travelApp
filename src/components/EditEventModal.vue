@@ -145,12 +145,14 @@
             <input v-model="form.link" class="w-full bg-red-50/50 p-3 rounded-xl outline-none focus:ring-2 focus:ring-red-200 transition-all text-sm text-red-800 placeholder-red-300" placeholder="https://..." data-test="shop-link">
           </div>
 
-          <div v-if="form.category === 'shop'" class="animate-fade-in border border-red-200 bg-red-50/30 p-3 rounded-xl">
-            <label class="text-xs font-bold text-red-500 block mb-2"><font-awesome-icon icon="fa-solid fa-tags" /> 優惠券管理</label>
+          <div v-if="form.category !== 'flight'" class="animate-fade-in border border-red-200 bg-red-50/30 p-3 rounded-xl">
+            <label class="text-xs font-bold text-red-500 block mb-2"><font-awesome-icon icon="fa-solid fa-tags" /> 優惠券、折扣碼</label>
             <div class="space-y-2">
-              <div v-for="(disc, idx) in form.discounts" :key="idx" class="flex gap-2 mb-2">
+              <div v-for="(disc, idx) in form.discounts" :key="idx" class="flex flex-wrap gap-2 mb-2">
                 <input v-model="disc.name" class="w-1/3 bg-white p-2 rounded-lg text-xs outline-none border border-red-100" placeholder="名稱">
-                <input v-model="disc.url" class="flex-1 bg-white p-2 rounded-lg text-xs outline-none border border-red-100" placeholder="連結">
+                <input v-model="disc.url" class="flex-1 min-w-0 bg-white p-2 rounded-lg text-xs outline-none border border-red-100" placeholder="連結">
+                <input v-model="disc.code" class="w-1/3 order-1 bg-white p-2 rounded-lg text-xs outline-none border border-red-100" placeholder="折扣碼（選填）" data-test="discount-code-input">
+                <input v-model="disc.terms" class="flex-1 min-w-0 order-1 bg-white p-2 rounded-lg text-xs outline-none border border-red-100" placeholder="怎麼用（選填）">
                 <button @click="removeDiscount(idx)" class="w-8 h-8 rounded-lg bg-white border border-red-100 text-red-400 flex items-center justify-center hover:bg-red-50"><font-awesome-icon icon="fa-solid fa-trash" /></button>
               </div>
               <button @click="addDiscount" class="w-full py-2 rounded-lg border border-dashed border-red-300 text-red-500 text-xs font-bold hover:bg-red-50">+ 新增優惠券</button>

@@ -4,9 +4,10 @@ import { getFirebase } from './firebase'
 import { getCloudUser, syncState } from './cloudSync'
 import { useAuthStore } from '../stores/auth'
 import { toAccountList, sameAccountList } from '../utils/payment'
+import { applyCloudCards, forgetCards, useCardsOf } from './myCards'
 
 /**
- * 個人收款帳號：登入的人在「設定 → 帳號」填一次，存在 users/{uid}，
+ * 個人收款帳號：登入的人在「設定 → 信用卡與收款帳號」填一次，存在 users/{uid}，
  * 並同步到自己加入的雲端行程的 members[uid].payments，讓旅伴結算時看得到。可以有多組（最多 5 組）。
  * 沒登入或沒綁定帳號的旅伴，仍在記帳頁的「收款帳號」由別人代填（settings.paymentAccounts）。
  */
@@ -21,6 +22,7 @@ export async function loadPayProfile(uid: string | null) {
     payProfile.uid = uid || ''
     payProfile.loaded = false
     payProfile.accounts = []
+    useCardsOf(uid || '')
     if (!uid) return
     try { payProfile.accounts = toAccountList(JSON.parse(localStorage.getItem(cacheKey(uid)) || 'null')) } catch { /* 快取壞掉就略過 */ }
     try {
@@ -30,6 +32,7 @@ export async function loadPayProfile(uid: string | null) {
         if (payProfile.uid !== uid) return
         payProfile.accounts = toAccountList(snap.data()?.payments)
         localStorage.setItem(cacheKey(uid), JSON.stringify(payProfile.accounts))
+        applyCloudCards(uid, snap.data()?.cards).catch(e => console.warn('[myCards] 信用卡同步到帳號失敗', e))
     } catch (e) {
         console.warn('[payProfile] 讀取個人收款帳號失敗', e)
     } finally {
@@ -43,9 +46,9 @@ export async function saveMyPayments(list: PaymentAccount[]) {
     if (!user) throw new Error('請先登入')
     const clean = toAccountList(list)
     const { db } = await getFirebase()
-    const { doc, setDoc, serverTimestamp } = await import('firebase/firestore')
-    // 整份覆寫（不用 merge）：舊版存過的欄位（例如單一帳號的 payment）一起清掉，規則才會通過
-    await setDoc(doc(db, 'users', user.uid), { payments: clean, updatedAt: serverTimestamp() })
+    const { doc, setDoc, serverTimestamp, deleteField } = await import('firebase/firestore')
+    // 只改收款帳號（同一份文件還有信用卡）；舊版的單一帳號 payment 一起清掉，規則才會通過
+    await setDoc(doc(db, 'users', user.uid), { payments: clean, payment: deleteField(), updatedAt: serverTimestamp() }, { merge: true })
     payProfile.accounts = clean
     localStorage.setItem(cacheKey(user.uid), JSON.stringify(clean))
 }
@@ -66,6 +69,7 @@ export async function deleteMyProfile(uid: string) {
     const { doc, deleteDoc } = await import('firebase/firestore')
     await deleteDoc(doc(db, 'users', uid))
     localStorage.removeItem(cacheKey(uid))
+    forgetCards(uid)
 }
 
 const published = new Set<string>()

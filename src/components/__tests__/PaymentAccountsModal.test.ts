@@ -44,7 +44,7 @@ describe('收款帳號視窗', () => {
         const w = mount(PaymentAccountsModal, { props: { isOpen: true, travelers: ['小明'] }, global: { stubs } })
         await w.findAll('button').find(b => b.text() === '到設定修改')!.trigger('click')
         expect(store.isSettingsOpen).toBe(true)
-        expect(store.settingsTab).toBe('account')
+        expect(store.settingsTab).toBe('pay')
         expect(w.emitted('close')).toBeTruthy()
     })
 })

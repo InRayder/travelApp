@@ -87,14 +87,15 @@ describe('省錢分頁', () => {
         await w.find('[data-test="pass-find"]').trigger('click')
         await flushPromises()
         expect(store.passes).toHaveLength(0)
-        // 不用展開就看得到官網
-        expect(w.find('[data-test="pass-site-link"]').attributes('href')).toBe('https://www.jrkyushu.co.jp/')
+        // AI 沒讀過對得上的網頁：直接說，並給「找官網」
+        expect(w.find('[data-test="evidence-none"]').exists()).toBe(true)
+        expect(w.find('[data-test="pass-site-link"]').text()).toBe('找官網')
         expect(w.find('[data-test="savings-amount"]').exists()).toBe(true)
         expect(w.find('[data-test="savings-apply-best"]').exists()).toBe(false)
         expect(w.find('[data-test="savings-check-first"]').exists()).toBe(true)
         await w.find('[data-test="pass-pick"]').trigger('click')
         await flushPromises()
-        expect(w.find('[data-test="pass-source-open"]').attributes('href')).toBe('https://www.jrkyushu.co.jp/')
+        expect(w.find('[data-test="pass-source-find"]').exists()).toBe(true)
         await w.find('[data-test="pass-form"]').trigger('submit')
         expect(store.passes[0]).toMatchObject({ name: '周遊券', price: 5000, coverKeys: ['a:0'] })
         expect(w.find('[data-test="pass-pick"]').exists()).toBe(false)
