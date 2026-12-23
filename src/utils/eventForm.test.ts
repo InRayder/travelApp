@@ -2,6 +2,7 @@ import { describe, it, expect } from 'vitest'
 import type { Day, Event, Transport } from '../stores/types'
 import {
     applyAiTransportSuggestion,
+    fillSegmentTimes,
     calcTransportDuration,
     convertAmount,
     createEmptyEventForm,
@@ -108,6 +109,27 @@ describe('applyAiTransportSuggestion', () => {
         expect(transports.map(t => t.type)).toEqual(['walk', 'public', 'walk', 'taxi'])
         expect(transports[1]).toMatchObject({ arr: '10:05', line: '機場線', company: '', cost: 260 })
         expect(transports[2]).toMatchObject({ arr: '10:10' })
+    })
+
+    it('走路、公車、走路：公車的抵達時間用下一段走路往回推', () => {
+        const transports: Transport[] = [{ type: 'public' }]
+        applyAiTransportSuggestion(transports, 0, {
+            segments: [
+                { type: 'walk', dep: '10:38', duration: 8 },
+                { type: 'public', dep: '10:46', line: '野北・二見ヶ浦線', cost: 200 },
+                { type: 'walk', arr: '11:27', duration: 28 }
+            ]
+        })
+        expect(transports.map(t => [t.dep, t.arr, t.duration])).toEqual([
+            ['10:38', '10:46', 8], ['10:46', '10:59', 13], ['10:59', '11:27', 28]
+        ])
+    })
+
+    it('補時間：跨午夜算對；要等車的上車時間和不夠資料的不亂猜', () => {
+        const times = (list: Parameters<typeof fillSegmentTimes>[0]) => fillSegmentTimes(list).map(s => [s.dep || '', s.arr || ''])
+        expect(times([{ type: 'public', dep: '23:40' }, { type: 'walk', arr: '00:05', duration: 10 }])).toEqual([['23:40', '23:55'], ['23:55', '00:05']])
+        expect(times([{ type: 'walk', dep: '10:00', duration: 5 }, { type: 'public' }])).toEqual([['10:00', '10:05'], ['', '']])
+        expect(times([{ type: 'public', dep: '10:00' }, { type: 'public', dep: '10:30', arr: '10:40' }])).toEqual([['10:00', ''], ['10:30', '10:40']])
     })
 
     it('單段回應就地更新並補算抵達時間', () => {

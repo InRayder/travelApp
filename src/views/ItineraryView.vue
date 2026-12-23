@@ -321,6 +321,7 @@
       :isAdding="isAdding"
       :scrollToTransport="scrollToTransport"
       :dayIndex="currentDayIndex"
+      :insertIndex="insertAtIndex > 0 ? insertAtIndex : undefined"
       @close="closeEditModal"
       @save="saveEdit"
       @delete="deleteEvent"
@@ -389,6 +390,7 @@ import { formatTime, addMinutes, diffMinutes, parseTime, stringifyTime } from '.
 import L from 'leaflet'
 import 'leaflet/dist/leaflet.css'
 import { addBaseLayers, replaceBaseLayers } from '../utils/mapTiles'
+import { escapeHtml } from '../utils/escapeHtml'
 import { useNotificationStore } from '../stores/notification'
 
 const isFooterExpanded = ref(false)
@@ -398,6 +400,7 @@ import Sortable from 'sortablejs'
 import DateSelector from '../components/DateSelector.vue'
 import EventCard from '../components/EventCard.vue'
 import TransportConnector from '../components/TransportConnector.vue'
+import { drawLegLines } from '../utils/legLines'
 import EditEventModal from '../components/EditEventModal.vue'
 import InsertSelectionModal from '../components/InsertSelectionModal.vue'
 import TripCheckModal from '../components/TripCheckModal.vue'
@@ -538,7 +541,8 @@ const viewMode = ref<'list' | 'map'>('list')
 const mapContainer = ref<HTMLElement | null>(null)
 let map: L.Map | null = null
 let markers: L.Marker[] = []
-let polyline: L.Polyline | null = null
+let legLayer: L.LayerGroup | null = null
+let cancelLegs = () => {}
 let baseLayers: L.Layer[] = []
 
 const initMap = () => {
@@ -559,7 +563,9 @@ const updateMap = () => {
   // Clear existing
   markers.forEach(m => map!.removeLayer(m))
   markers = []
-  if (polyline) map.removeLayer(polyline)
+  cancelLegs()
+  if (legLayer) map.removeLayer(legLayer)
+  legLayer = null
   
   const currentDay = days.value[currentDayIndex.value]
   if (!currentDay || !currentDay.events) return
@@ -580,14 +586,15 @@ const updateMap = () => {
       })
       
       const marker = L.marker(latlng, { icon }).addTo(map!)
-        .bindPopup(`<b>${event.time} ${event.title}</b><br>${event.location}`)
+        .bindPopup(`<b>${escapeHtml(event.time)} ${escapeHtml(event.title)}</b><br>${escapeHtml(event.location)}`)
       
       markers.push(marker)
     }
   })
   
   if (latlngs.length > 0) {
-    polyline = L.polyline(latlngs, { color: '#E6B422', weight: 3, dashArray: '5, 10', opacity: 0.7 }).addTo(map)
+    legLayer = L.layerGroup().addTo(map)
+    cancelLegs = drawLegLines(legLayer, currentDay.events, '#C08F00')
     map.fitBounds(L.latLngBounds(latlngs).pad(0.2))
   }
 }
