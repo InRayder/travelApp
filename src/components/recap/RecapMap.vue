@@ -9,6 +9,7 @@ import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import L from 'leaflet'
 import 'leaflet/dist/leaflet.css'
 import { addBaseLayers } from '../../utils/mapTiles'
+import { escapeHtml } from '../../utils/escapeHtml'
 import { useTripStore } from '../../stores/trip'
 import type { RecapDay, RecapSpot } from '../../utils/recap'
 import { dayColor } from './recapColors'
@@ -21,7 +22,6 @@ let map: L.Map | null = null
 let layer: L.LayerGroup | null = null
 
 const label = computed(() => `足跡地圖：${props.days.length} 天、${props.days.reduce((s, d) => s + d.stops.filter(x => x.lat != null).length, 0)} 個地點`)
-const esc = (s: string) => s.replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]!))
 
 function render() {
   if (!map || !layer) return
@@ -36,7 +36,7 @@ function render() {
       const spot = props.spots.find(x => x.id === s.id)
       const rating = spot ? `<br>${spot.up ? `👍 ${spot.up}` : ''}${spot.down ? ` 👎 ${spot.down}` : ''}` : ''
       L.circleMarker([s.lat!, s.lng!], { radius: 6, color: '#fff', weight: 2, fillColor: color, fillOpacity: 1 })
-        .bindPopup(`<b>Day ${d.index + 1}</b>　${esc(s.title)}${rating}`)
+        .bindPopup(`<b>Day ${d.index + 1}</b>　${escapeHtml(s.title)}${rating}`)
         .addTo(layer!)
       all.push([s.lat!, s.lng!])
     })

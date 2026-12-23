@@ -368,7 +368,10 @@ describe('共用行程：邀請與權限', () => {
         await flush(100)
         const main = db.get(`trips/${id}`)
         expect(main.memberIds).toEqual(['u1', 'u2'])
-        expect(main.members.u2).toMatchObject({ role: 'member', canEdit: false, canExpense: true, inviteCode: inv.code })
+        expect(main.members.u2).toMatchObject({ role: 'member', canEdit: false, canExpense: true })
+        // 邀請碼不放在旅伴讀得到的主文件
+        expect(JSON.stringify(main)).not.toContain(inv.code)
+        expect(db.get(`trips/${id}/joins/u2`)).toEqual({ code: inv.code })
         expect(list.activeTripId).toBe(id)
         const meta = list.trips.find(t => t.id === id)!
         expect(meta).toMatchObject({ cloud: true, role: 'member', canEdit: false, canExpense: true, memberCount: 2 })
@@ -430,7 +433,21 @@ describe('共用行程：邀請與權限', () => {
         expect(list.trips.some(t => t.id === id)).toBe(true)
         await removeMember(id, 'u2')
         await flush(100)
+        expect(db.get(`trips/${id}`).joinAfter.u2 >= db.get(`invites/${good.code}`).createdAt).toBe(true)
         expect(list.trips.some(t => t.id === id)).toBe(false)
+    })
+
+    it('擁有者打開行程時，主文件上的舊邀請碼會作廢並清掉', async () => {
+        const { id } = await setupUploaded()
+        await flush(100)
+        const used = await createInvite(id, { canEdit: true, canExpense: true, days: 7 })
+        const unused = await createInvite(id, { canEdit: false, canExpense: false, days: 7 })
+        const main = db.get(`trips/${id}`)
+        remoteWrite(`trips/${id}`, { ...main, memberIds: ['u1', 'u2'], members: { ...main.members, u2: { role: 'member', canEdit: true, canExpense: true, inviteCode: used.code } } })
+        await flush(200)
+        expect(db.get(`trips/${id}`).members.u2).toEqual({ role: 'member', canEdit: true, canExpense: true })
+        expect(db.has(`invites/${used.code}`)).toBe(false)
+        expect(db.has(`invites/${unused.code}`)).toBe(true)
     })
 
     it('擁有者編輯行程主文件時不會蓋掉剛加入的成員', async () => {
