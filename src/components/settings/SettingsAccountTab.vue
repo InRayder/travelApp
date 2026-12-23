@@ -49,7 +49,10 @@
         </div>
       </div>
 
-      <SettingsMyPayment />
+      <button type="button" class="w-full flex items-center gap-2 rounded-2xl border border-gray-100 bg-gray-50 px-4 py-3 text-left text-sm" data-test="account-open-pay" @click="emit('openPay')">
+        <span class="flex-1 text-jp-dark">收款帳號搬到「信用卡與收款帳號」了</span>
+        <font-awesome-icon icon="fa-solid fa-chevron-right" class="text-xs text-[#C9BE9F]" />
+      </button>
 
       <div class="rounded-2xl border border-gray-100 bg-gray-50 p-4 space-y-2">
         <div class="text-xs font-bold text-gray-500">目前行程</div>
@@ -136,7 +139,6 @@
 </template>
 
 <script setup lang="ts">
-import SettingsMyPayment from './SettingsMyPayment.vue'
 import { computed, inject, ref } from 'vue'
 import { useAuthStore } from '../../stores/auth'
 import { useTripListStore } from '../../stores/tripList'
@@ -144,6 +146,7 @@ import { cloudListState, deleteTrip, localOnlyTrips, syncState, uploadLocalTrip,
 import { useTripStore } from '../../stores/trip'
 import { SETTINGS_DIALOG_KEY } from './dialog'
 
+const emit = defineEmits<{ openPay: [] }>()
 const auth = useAuthStore()
 const tripList = useTripListStore()
 const dialog = inject(SETTINGS_DIALOG_KEY, null)

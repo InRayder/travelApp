@@ -5,7 +5,9 @@
 import { reactive } from 'vue'
 import { generateJson, Type, type AiCallConfig, type Schema } from './geminiClient'
 import type { PassLeg } from '../utils/passCalc'
-import { safeUrl } from '../utils/lastTrain'
+import { pagesFor, type SourcePage } from '../utils/aiSources'
+import { groundings } from './grounding'
+import type { Grounding } from '../../shared/grounding'
 
 export interface PassCandidate {
     name: string
@@ -15,10 +17,10 @@ export interface PassCandidate {
     flexible: boolean
     covers: string
     conditions: string
-    /** 官網（營運業者的票券頁）；AI 沒附就空字串 */
+    /** 官網；AI 寫的網址常打不開，所以留空，使用者核對時自己貼 */
     source: string
-    /** 看到票價的網頁，跟官網不同才有 */
-    reference?: string
+    /** 這次真的讀過、對得上的網頁；只給核對用，不會存 */
+    pages: SourcePage[]
     coverKeys: string[]
 }
 
@@ -103,18 +105,16 @@ export async function findPasses(legs: PassLeg[], ctx: PassAiCtx): Promise<PassC
         '只根據查到的資料回答，不確定票價的就不要列。每張票券都要找到官網的票券頁填在 official，讓旅客自己核對還有沒有賣、還能去哪裡。official 和 source 只能填搜尋結果裡真的出現過的網址。全部用台灣繁體中文。',
     ].join('\n')
     const raw = await generateJson<unknown>({ config: ctx.config, prompt, schema: PASS_SCHEMA, useSearch: true, feature: 'pass-find', signal: ctx.signal, quick: true, timeoutMs: PASS_TIMEOUT_MS })
-    return parsePasses(raw, legs, ctx.currency)
+    return parsePasses(raw, legs, ctx.currency, groundings['pass-find'] || null)
 }
 
-export function parsePasses(raw: any, legs: PassLeg[], currency: string): PassCandidate[] {
+export function parsePasses(raw: any, legs: PassLeg[], currency: string, grounding: Grounding | null): PassCandidate[] {
     const out: PassCandidate[] = []
     for (const p of Array.isArray(raw?.passes) ? raw.passes : []) {
         const name = text(p?.name, 60)
         const price = Number(p?.price)
         if (!name || !(price > 0) || out.some(o => o.name === name)) continue
         const cur = text(p.currency, 3).toUpperCase()
-        const official = safeUrl(p.official)
-        const reference = safeUrl(p.source)
         out.push({
             name,
             price,
@@ -123,8 +123,8 @@ export function parsePasses(raw: any, legs: PassLeg[], currency: string): PassCa
             flexible: p.flexible === true,
             covers: text(p.covers, 160),
             conditions: text(p.conditions, 160),
-            source: official,
-            ...(reference && reference !== official ? { reference } : {}),
+            source: '',
+            pages: pagesFor([p.official, p.source], grounding),
             coverKeys: [...new Set((Array.isArray(p.legs) ? p.legs : []).map((i: unknown) => legs[Number(i)]?.key).filter(Boolean))] as string[],
         })
         if (out.length >= 5) break

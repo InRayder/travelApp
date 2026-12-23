@@ -61,12 +61,32 @@ service cloud.firestore {
         && (l.size() < 5 || paymentOk(l[4]));
     }
 
-    // 個人資料（目前只有收款帳號）：只有本人能讀寫
+    // 規則一次最多算 1,000 個運算式，所以每張卡只檢查重點，沒改到的清單也不重查（見下面 users）
+    // 我的信用卡：不能有卡號之類的其他欄位；最多 8 張（跟 src/utils/cards.ts 的 MAX_CARDS 一致）
+    function cardOk(c) {
+      return c.keys().hasOnly(['id', 'name', 'rate', 'fee', 'bonusRate', 'note', 'cap', 'until', 'source', 'checkedAt'])
+        && c.name.size() <= 40
+        && c.get('note', '').size() <= 160;
+    }
+    function cardsOk(l) {
+      return l is list && l.size() <= 8
+        && (l.size() < 1 || cardOk(l[0]))
+        && (l.size() < 2 || cardOk(l[1]))
+        && (l.size() < 3 || cardOk(l[2]))
+        && (l.size() < 4 || cardOk(l[3]))
+        && (l.size() < 5 || cardOk(l[4]))
+        && (l.size() < 6 || cardOk(l[5]))
+        && (l.size() < 7 || cardOk(l[6]))
+        && (l.size() < 8 || cardOk(l[7]));
+    }
+
+    // 個人資料（收款帳號、我的信用卡）：只有本人能讀寫
     match /users/{uid} {
       allow read, delete: if signedIn() && me() == uid;
       allow create, update: if signedIn() && me() == uid
-        && request.resource.data.keys().hasOnly(['payments', 'updatedAt'])
-        && (!('payments' in request.resource.data) || paymentsOk(request.resource.data.payments));
+        && request.resource.data.keys().hasOnly(['payments', 'cards', 'updatedAt'])
+        && (!('payments' in request.resource.data) || request.resource.data.payments == resource.data.payments || paymentsOk(request.resource.data.payments))
+        && (!('cards' in request.resource.data) || request.resource.data.cards == resource.data.cards || cardsOk(request.resource.data.cards));
     }
 
     // 旅行護照：每人每趟一份，存在自己帳號底下，只有本人能讀寫（旅伴看不到）。

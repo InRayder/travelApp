@@ -26,7 +26,7 @@
     <label class="flex flex-col gap-1 text-xs text-[#6E695F]">購買條件、劃位（選填）
       <input v-model="f.conditions" maxlength="160" class="pf" placeholder="例如 要出示護照、指定席限劃 6 次" />
     </label>
-    <label class="flex flex-col gap-1 text-xs text-[#6E695F]">官網（建議填，方便之後核對）
+    <label class="flex flex-col gap-1 text-xs text-[#6E695F]">官網（核對時把網址貼過來，之後好找）
       <span class="flex gap-2">
         <input v-model="f.source" type="url" maxlength="500" class="pf flex-1 min-w-0" placeholder="https://" data-test="pass-source" />
         <a v-if="link" :href="link" target="_blank" rel="noopener noreferrer" class="h-10 px-3 rounded-xl bg-[#F4F0E4] text-xs font-bold text-[#33312D] flex items-center shrink-0" data-test="pass-source-open">打開核對</a>

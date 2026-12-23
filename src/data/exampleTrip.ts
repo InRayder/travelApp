@@ -30,6 +30,8 @@ export const LEGACY_EXAMPLE_FINGERPRINTS = [
     { title: '九州冬季 5 天', eventsHash: '1ybs0tj2a1b:jd', expenses: 8 },
     // 補交通費用之前
     { title: '九州冬季 5 天', eventsHash: '1ybs0tj2a1b:jd', expenses: 22 },
+    // 機票換算匯率修正之前
+    { title: '九州冬季 5 天', eventsHash: '1kaz70hyrfa:jo', expenses: 22 },
 ]
 
 const TRAVELERS = ['我', '小美', '阿凱']
@@ -202,7 +204,7 @@ export const EXAMPLE_TRIP: Partial<TripState> = {
         {
             dateStr: '1/4 (Mon)',
             events: [
-                { title: '抵達福岡機場 (FUK)', location: 'Fukuoka Airport', category: 'flight', time: '08:00', endTime: '11:30', notes: 'IT720 TPE → FUK，入境約 40 分鐘', booking: { status: 'booked', code: 'TW7Q2K' }, cost: 23000, lat: 33.5859, lng: 130.4506, transports: [{ type: 'flight', flightNo: 'IT720', depAirport: 'TPE', arrAirport: 'FUK', dep: '08:00', arr: '11:15', duration: 135, cost: 23000 }] },
+                { title: '抵達福岡機場 (FUK)', location: 'Fukuoka Airport', category: 'flight', time: '08:00', endTime: '11:30', notes: 'IT720 TPE → FUK，入境約 40 分鐘', booking: { status: 'booked', code: 'TW7Q2K' }, cost: 20900, lat: 33.5859, lng: 130.4506, transports: [{ type: 'flight', flightNo: 'IT720', depAirport: 'TPE', arrAirport: 'FUK', dep: '08:00', arr: '11:15', duration: 135, cost: 20900 }] },
                 { title: 'Hotel Hakata（寄放行李）', location: '博多駅東', category: 'stay', time: '12:00', notes: '先寄放行李，15:00 後入住', booking: { status: 'booked', code: 'HKT-0104', freeCancelUntil: '2027-01-01', note: '訂在 Booking.com，三人房' }, cost: 0, lat: 33.5902, lng: 130.4284, bookingLink: 'https://www.booking.com/', stayInfo: { startDate: '2027-01-04', endDate: '2027-01-08', checkIn: '15:00', checkOut: '11:00', notes: '訂房代號 HKT-0104，三人房' }, transports: [{ type: 'public', company: '福岡市地鐵', line: '機場線', direction: '姪濱', dep: '11:40', arr: '11:46', cost: 0, fare: 260, platform: '1', note: '福岡空港 → 博多，2 站', duration: 6, passId: 'pass_subway' }, { type: 'walk', dep: '11:46', arr: '11:55', duration: 9, note: '博多口出站往東' }] },
                 { title: '一蘭拉麵 總本店', location: '中洲', category: 'food', time: '13:00', notes: '一蘭大樓 2 樓味集中座位', cost: 1320, link: 'https://tabelog.com/fukuoka/A4001/A400102/40000130/', lat: 33.5931, lng: 130.4045, linkedGuide: '一蘭', transports: [{ type: 'public', company: '福岡市地鐵', line: '機場線', direction: '姪濱', dep: '12:40', arr: '12:45', cost: 0, fare: 210, note: '博多 → 中洲川端', duration: 5, passId: 'pass_subway' }] },
                 { title: '博多運河城', location: '博多', category: 'shop', time: '14:30', notes: '噴水秀每 30 分鐘一次', cost: 0, lat: 33.5896, lng: 130.4109, discounts: [{ name: '外國旅客優惠券', url: 'https://canalcity.co.jp/ch_t/' }], transports: [{ type: 'walk', dep: '14:15', arr: '14:28', duration: 13 }] },
@@ -250,7 +252,7 @@ export const EXAMPLE_TRIP: Partial<TripState> = {
                 { title: '太宰府天滿宮', location: '太宰府', category: 'fun', time: '10:00', notes: '摸御神牛、梅枝餅', cost: 150, lat: 33.5196, lng: 130.5338, linkedGuide: '太宰府', transports: [{ type: 'public', company: '西鐵', line: '天神大牟田線 → 太宰府線', direction: '太宰府', dep: '09:05', arr: '09:45', cost: 420, duration: 40, note: '西鐵福岡（天神）出發，二日市轉車' }] },
                 { title: '星巴克 太宰府表參道店', location: '太宰府', category: 'food', time: '11:15', notes: '隈研吾設計', cost: 700, lat: 33.5185, lng: 130.5320 },
                 { title: '取行李、最後採購', location: '博多駅', category: 'shop', time: '13:00', notes: '博多阪急地下美食街、明太子', cost: 6000, lat: 33.5897, lng: 130.4207, transports: [{ type: 'taxi', dep: '12:10', arr: '12:45', cost: 2170, duration: 35, note: '整台 ¥6,500 三人分攤，比電車方便' }] },
-                { title: '搭機返台 (TPE)', location: 'Fukuoka Airport', category: 'flight', time: '15:00', endTime: '17:30', notes: 'IT721 FUK → TPE', cost: 23260, lat: 33.5859, lng: 130.4506, transports: [{ type: 'public', company: '福岡市地鐵', line: '機場線', direction: '福岡空港', dep: '14:30', arr: '14:36', cost: 260, duration: 6 }, { type: 'flight', flightNo: 'IT721', depAirport: 'FUK', arrAirport: 'TPE', dep: '16:10', arr: '17:30', duration: 140, cost: 23000 }] }
+                { title: '搭機返台 (TPE)', location: 'Fukuoka Airport', category: 'flight', time: '15:00', endTime: '17:30', notes: 'IT721 FUK → TPE', cost: 21160, lat: 33.5859, lng: 130.4506, transports: [{ type: 'public', company: '福岡市地鐵', line: '機場線', direction: '福岡空港', dep: '14:30', arr: '14:36', cost: 260, duration: 6 }, { type: 'flight', flightNo: 'IT721', depAirport: 'FUK', arrAirport: 'TPE', dep: '16:10', arr: '17:30', duration: 140, cost: 20900 }] }
             ]
         }
     ]

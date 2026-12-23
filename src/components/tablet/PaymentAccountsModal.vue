@@ -8,7 +8,7 @@
           <font-awesome-icon icon="fa-solid fa-xmark" />
         </button>
       </div>
-      <p class="px-5 pb-3 text-[13px] text-[#6E695F]">結算時要轉帳給誰，就會看到他的帳號，可以一鍵複製。已用 Google 帳號綁定的旅伴，由本人在「設定 → 帳號與同步」填寫；沒綁定的才在這裡代填。銀行從清單選（可打中文或代碼篩選），就能產生行動銀行掃了自動帶入的轉帳 QR。</p>
+      <p class="px-5 pb-3 text-[13px] text-[#6E695F]">結算時要轉帳給誰，就會看到他的帳號，可以一鍵複製。已用 Google 帳號綁定的旅伴，由本人在「設定 → 信用卡與收款帳號」填寫；沒綁定的才在這裡代填。銀行從清單選（可打中文或代碼篩選），就能產生行動銀行掃了自動帶入的轉帳 QR。</p>
       <div class="flex-1 overflow-y-auto px-5 pb-4 flex flex-col gap-3">
         <div v-for="name in travelers" :key="name" class="rounded-2xl border border-[#EEE8D8] bg-white p-3.5 flex flex-col gap-2">
           <div class="flex items-center gap-2">
@@ -24,7 +24,7 @@
             <div v-else class="text-xs text-[#9A9488]">由 {{ store.nameOf(name) }} 本人在設定裡維護</div>
           </template>
           <template v-else>
-            <p v-if="name === myTraveler" class="text-xs text-[#6E695F]">建議到 <button type="button" class="font-bold text-[#5B84B1]" @click="openMySettings">設定 → 帳號與同步</button> 填你自己的收款帳號，所有行程都會用到。</p>
+            <p v-if="name === myTraveler" class="text-xs text-[#6E695F]">建議到 <button type="button" class="font-bold text-[#5B84B1]" @click="openMySettings">設定 → 信用卡與收款帳號</button> 填你自己的收款帳號，所有行程都會用到。</p>
             <p v-else-if="linked(name)" class="text-xs text-[#6E695F]">{{ store.nameOf(name) }} 還沒在自己的設定裡填，可以先在這裡代填。</p>
             <div v-for="(acc, k) in draft[name]" :key="k" class="flex flex-col gap-2" :class="k > 0 ? 'pt-2 border-t border-[#F1EDE2]' : ''">
               <div v-if="draft[name].length > 1" class="flex items-center">
@@ -73,7 +73,7 @@ const linked = (name: string) => !!byTraveler.value[name]
 const ownList = (name: string) => byTraveler.value[name]?.payments || []
 function openMySettings() {
   emit('close')
-  store.setSettingsOpen(true, 'account')
+  store.setSettingsOpen(true, 'pay')
 }
 
 watch(() => props.isOpen, (open) => {

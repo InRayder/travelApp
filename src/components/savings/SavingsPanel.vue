@@ -1,5 +1,5 @@
 <template>
-  <!-- 行程體檢的「省錢」分頁：車資整理、票券試算 -->
+  <!-- 行程體檢的「省錢」分頁：票券試算、車資整理、優惠、刷哪張卡 -->
   <div class="flex flex-col gap-4" data-test="savings">
     <div v-if="!legs.length" class="py-10 text-center text-[#6E695F]" data-test="savings-empty">
       <div class="font-bold">還沒有搭車的段落</div>
@@ -96,6 +96,13 @@
         </div>
       </section>
     </template>
+
+    <DealsSection />
+
+    <section v-if="base !== 'TWD'" class="flex flex-col gap-2" data-test="savings-cards">
+      <h4 class="font-black">刷哪張卡</h4>
+      <MyCards />
+    </section>
   </div>
 </template>
 
@@ -104,6 +111,8 @@ import { computed, nextTick, onUnmounted, reactive, ref } from 'vue'
 import SearchSuggestions from '../SearchSuggestions.vue'
 import PassCard, { type Verdict } from './PassCard.vue'
 import PassForm from './PassForm.vue'
+import DealsSection from './DealsSection.vue'
+import MyCards from '../cards/MyCards.vue'
 import type { TransportPass } from '../../stores/types'
 import { useTripStore } from '../../stores/trip'
 import { useNotificationStore } from '../../stores/notification'
