@@ -16,8 +16,8 @@
         </div>
         <p v-if="c.bonusRate" class="mt-1 text-xs text-[#55504A]">加碼通路實拿 {{ netRate(c, true) }}%<template v-if="c.note">：{{ c.note }}</template></p>
         <p v-else-if="c.note" class="mt-1 text-xs text-[#55504A]">{{ c.note }}</p>
-        <p v-if="c.cap && c.rate" class="mt-1 text-xs text-[#6E695F] tabular-nums">每期最多回饋 NT${{ c.cap.toLocaleString() }}，刷到約 NT${{ Math.round(c.cap / c.rate * 100).toLocaleString() }} 就滿了</p>
-        <p v-if="used[c.id]" class="mt-1 text-xs tabular-nums" :class="used[c.id].capped ? 'text-[#B4533A] font-bold' : 'text-[#6E695F]'" data-test="card-used">這趟刷了約 NT${{ twd(used[c.id].spend) }}，回饋約 NT${{ twd(used[c.id].reward) }}{{ used[c.id].capped ? '，已經到上限，換一張刷' : '' }}</p>
+        <p v-if="c.cap && capRate(c)" class="mt-1 text-xs text-[#6E695F] tabular-nums">{{ c.bonusRate ? '加碼' : '回饋' }}每期最多 NT${{ c.cap.toLocaleString() }}，{{ c.bonusRate ? '加碼通路' : '' }}刷到約 NT${{ Math.round(c.cap / capRate(c) * 100).toLocaleString() }} 就滿了</p>
+        <p v-if="used[c.id]" class="mt-1 text-xs tabular-nums" :class="used[c.id].capped ? 'text-[#B4533A] font-bold' : 'text-[#6E695F]'" data-test="card-used">這趟刷了約 NT${{ twd(used[c.id].spend) }}，回饋約 NT${{ twd(used[c.id].reward) }}{{ used[c.id].capped ? `，${c.bonusRate ? '加碼' : ''}已經到上限，換一張刷` : '' }}</p>
         <p v-if="isExpired(c, tripEnd)" class="mt-1 text-xs text-[#B4533A]" data-test="card-expired">活動到 {{ c.until }}，這趟結束前就沒了，再查一次</p>
         <p v-if="c.checkedAt" class="mt-1 text-xs" :class="isStale(c) ? 'text-[#B4533A]' : 'text-[#6E695F]'" data-test="card-checked">{{ c.checkedAt }} 核對的{{ isStale(c) ? '，超過 30 天了，出發前再看一次官網' : '' }}</p>
         <div class="mt-2 flex flex-wrap gap-2">
@@ -40,7 +40,7 @@ import CardForm from './CardForm.vue'
 import PassSiteLink from '../savings/PassSiteLink.vue'
 import { useTripStore } from '../../stores/trip'
 import { myCards, saveCards } from '../../services/myCards'
-import { MAX_CARDS, cashbackByCard, isExpired, netRate, rankCards, type MyCard } from '../../utils/cards'
+import { MAX_CARDS, capRate, cashbackByCard, isExpired, netRate, rankCards, type MyCard } from '../../utils/cards'
 import { STALE_DAYS, checkedDaysAgo } from '../../utils/passCalc'
 import { dayIsoDate } from '../../utils/today'
 

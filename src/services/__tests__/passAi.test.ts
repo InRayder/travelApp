@@ -27,9 +27,8 @@ describe('AI 找票券、補票價', () => {
         ] }) + '\n```', model: 'm', used: 1, limit: 50, grounding })
         const got = await findPasses(legs, ctx)
         expect(got).toHaveLength(2)
-        expect(got[0]).toMatchObject({ price: 15000, currency: 'JPY', days: 3, source: '', reference: 'https://blog.example/pass', coverKeys: ['a:0'] })
-        expect(got[1]).toMatchObject({ currency: 'JPY', days: 1, source: 'https://subway.city.fukuoka.lg.jp/', coverKeys: [] })
-        expect(got[1].reference).toBeUndefined()
+        expect(got[0]).toMatchObject({ price: 15000, currency: 'JPY', days: 3, source: '', pages: [], coverKeys: ['a:0'] })
+        expect(got[1]).toMatchObject({ currency: 'JPY', days: 1, source: '', pages: [], coverKeys: [] })
         expect(groundings['pass-find']).toEqual(grounding)
         const req = proxyGenerate.mock.calls[0][0]
         expect(req.config.tools).toEqual([{ googleSearch: {} }])

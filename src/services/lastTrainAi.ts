@@ -40,7 +40,10 @@ export async function findLastTrain(q: LastTrainQuery): Promise<LastTrain | null
         + '只根據查到的時刻表回答，不要猜；查不到可靠資料就把 found 設為 false。\n'
         + 'source 填你實際看到這個時間的網頁網址，讓使用者可以自己點進去查證；只能填搜尋結果裡真的出現過的網址。'
     const raw = await generateJson<Record<string, unknown>>({ config: q.config, prompt, schema: SCHEMA, useSearch: true, feature: 'last-train', signal: q.signal, timeoutMs: 45_000 })
-    return parseLastTrain(raw)
+    const found = parseLastTrain(raw)
+    // AI 寫的網址常打不開，不存；它真的讀過的網頁由畫面上的來源清單列出
+    if (found) delete found.source
+    return found
 }
 
 export function parseLastTrain(raw: Record<string, unknown> | null | undefined): LastTrain | null {

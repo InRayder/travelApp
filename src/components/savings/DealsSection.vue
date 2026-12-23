@@ -14,7 +14,7 @@
     <template v-if="candidates">
       <div v-for="c in open" :key="c.stopId + c.discount.name" data-test="deal-found">
         <div class="mb-1 text-xs text-[#6E695F]">{{ stopLabel(c.stopId) }}</div>
-        <DiscountItem :discount="c.discount" :quote="c.quote" :reference="c.reference" :place="find(c.stopId)?.event.title">
+        <DiscountItem :discount="c.discount" :quote="c.quote" :pages="c.pages" :place="find(c.stopId)?.event.title">
           <button v-if="store.canEditTrip" type="button" class="h-8 px-3 rounded-full bg-[#E6B422] text-xs font-bold" data-test="deal-save" @click="keep(c)">核對後存進這一站</button>
         </DiscountItem>
       </div>

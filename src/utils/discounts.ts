@@ -20,5 +20,5 @@ export function cleanDiscount(d: Partial<EventDiscount>): EventDiscount | null {
     const code = t(d.code, 40)
     const until = isoDate(d.until)
     const checkedAt = isoDate(d.checkedAt)
-    return { name, url: t(d.url, 500), ...(terms ? { terms } : {}), ...(code ? { code } : {}), ...(until ? { until } : {}), ...(d.official ? { official: true } : {}), ...(checkedAt ? { checkedAt } : {}) }
+    return { name, url: t(d.url, 500), ...(terms ? { terms } : {}), ...(code ? { code } : {}), ...(until ? { until } : {}), ...(checkedAt ? { checkedAt } : {}) }
 }

@@ -9,9 +9,9 @@
     <p v-if="message" class="text-xs" :class="failed ? 'text-red-600' : 'text-[#8A6A06]'" data-test="card-message">{{ message }}</p>
     <div v-if="found" class="rounded-xl bg-[#FFF9E8] px-3 py-2.5 flex flex-col gap-1.5 text-xs text-[#55504A]" data-test="card-verify">
       <div class="font-bold">存之前到銀行官網對這 4 項</div>
-      <div>回饋 %、海外手續費、每期上限、活動到哪一天。也看一下要不要先登錄。</div>
-      <EvidenceNote :quote="found.quote" :reference="found.reference" />
-      <PassSiteLink v-if="site" :pass="{ name: `${f.name.trim()} 信用卡`, source: f.source }" class="self-start" />
+      <div>回饋 %、海外手續費、加碼上限、活動到哪一天。也看一下要不要先登錄。</div>
+      <EvidenceNote :quote="found.quote" :pages="found.pages" />
+      <PassSiteLink v-if="site" :pass="{ name: `${f.name.trim()} 信用卡`, source: '' }" class="self-start" />
     </div>
     <SearchSuggestions v-if="asked" feature="card-lookup" show-sources />
     <div class="flex gap-2">
@@ -26,7 +26,7 @@
       <label class="cf-l flex-1 min-w-0">加碼通路共 %（選填）
         <input v-model="f.bonusRate" type="number" inputmode="decimal" min="0" max="100" step="any" class="cf tabular-nums" placeholder="例如 8" data-test="card-bonus" />
       </label>
-      <label class="cf-l flex-1 min-w-0">每期上限 NT$（選填）
+      <label class="cf-l flex-1 min-w-0">加碼每期上限 NT$（選填）
         <input v-model="f.cap" type="number" inputmode="numeric" min="0" class="cf tabular-nums" placeholder="例如 500" data-test="card-cap" />
       </label>
     </div>
@@ -36,7 +36,7 @@
     <label class="cf-l">活動到哪一天（選填）
       <input v-model="f.until" type="date" class="cf" data-test="card-until" />
     </label>
-    <label class="cf-l">銀行官網（建議填，方便之後核對）
+    <label class="cf-l">銀行官網（核對時把網址貼過來，之後好找）
       <span class="flex gap-2">
         <input v-model="f.source" type="url" maxlength="500" class="cf flex-1 min-w-0" placeholder="https://" data-test="card-source" />
         <a v-if="site" :href="site.url" target="_blank" rel="noopener noreferrer" class="h-10 px-3 rounded-xl bg-[#F4F0E4] text-xs font-bold text-[#33312D] flex items-center shrink-0" data-test="card-site">{{ site.official ? '打開核對' : '找官網' }}</a>
@@ -96,7 +96,7 @@ async function ask() {
     }
     Object.assign(f, { bonusRate: '', cap: '', note: '', until: '', source: '' }, got.card)
     found.value = got
-    message.value = got.card.source ? 'AI 查到的填好了，核對過再存。' : 'AI 查到的填好了，但沒找到銀行官網，請自己找官網核對。'
+    message.value = 'AI 查到的填好了，核對過再存。'
   } catch (e) {
     const err = toAiError(e)
     if (err.kind === 'aborted') return

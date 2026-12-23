@@ -17,7 +17,7 @@ import { myCards } from '../../services/myCards'
 import { useTripStore } from '../../stores/trip'
 
 const global = { stubs: { 'font-awesome-icon': true, transition: false } }
-const reply = (data: unknown) => proxyGenerate.mockResolvedValueOnce({ text: JSON.stringify(data), model: 'm', used: 1, limit: 50, grounding: { sources: [], suggestions: '<a href="https://google.com">建議</a>' } })
+const reply = (data: unknown) => proxyGenerate.mockResolvedValueOnce({ text: JSON.stringify(data), model: 'm', used: 1, limit: 50, grounding: { sources: [{ url: 'https://vertexaisearch.cloud.google.com/r/1', title: 'canalcity.co.jp' }, { url: 'https://vertexaisearch.cloud.google.com/r/2', title: 'bank.tw' }], suggestions: '<a href="https://google.com">建議</a>' } })
 const trip = () => {
     const store = useTripStore()
     store.initBlankTrip('t1', '測試')
@@ -45,9 +45,9 @@ describe('優惠', () => {
         await flushPromises()
         expect(store.days[0].events[0].discounts).toBeUndefined()
         expect(w.find('[data-test="discount-unverified"]').exists()).toBe(true)
-        expect(w.find('[data-test="discount-link"]').attributes('href')).toBe('https://canalcity.co.jp/')
+        expect(w.find('[data-test="evidence-page"]').attributes('href')).toBe('https://vertexaisearch.cloud.google.com/r/1')
         expect(w.find('[data-test="search-suggestion-frame"]').exists()).toBe(true)
-        expect(w.find('[data-test="discount-link"]').text()).toContain('看官網')
+        expect(w.find('[data-test="pass-site-link"]').text()).toBe('找官網')
         expect(w.find('[data-test="evidence-quote"]').text()).toContain('5%OFFクーポン')
         await w.find('[data-test="deal-save"]').trigger('click')
         expect(store.days[0].events[0].discounts![0]).not.toHaveProperty('quote')
@@ -91,10 +91,12 @@ describe('我的信用卡', () => {
         await flushPromises()
         expect((w.find('[data-test="card-bonus"]').element as HTMLInputElement).value).toBe('8')
         expect(w.find('[data-test="card-verify"]').text()).toContain('海外消費 3% 回饋')
-        expect(w.find('[data-test="pass-site-link"]').attributes('href')).toBe('https://bank.tw/')
+        expect(w.find('[data-test="evidence-page"]').attributes('href')).toBe('https://vertexaisearch.cloud.google.com/r/2')
         expect(myCards.cards).toHaveLength(0)
         await w.find('[data-test="card-form"]').trigger('submit')
-        expect(myCards.cards[0]).toMatchObject({ rate: 3, bonusRate: 8, cap: 500, source: 'https://bank.tw/' })
+        expect(myCards.cards[0]).toMatchObject({ rate: 3, bonusRate: 8, cap: 500 })
+        // AI 寫的網址不存，免得之後點進去找不到
+        expect(myCards.cards[0].source).toBeUndefined()
     })
     it('記帳：沒有卡不出現；選了存代號，改台幣就拿掉，別人的卡不動', async () => {
         const store = trip()

@@ -23,8 +23,11 @@ describe('我的信用卡', () => {
         expect(Object.keys(r)).toEqual(['a'])
         expect(r.a).toMatchObject({ spend: 4000, fee: 60, capped: false })
         expect(r.a.reward).toBeCloseTo(220)
-        const big = cashbackByCard([exp({ card: 'a', amount: 200000 })], [a], cur)
-        expect(big.a).toMatchObject({ reward: 500, fee: 600, net: -100, capped: true })
+        const big = cashbackByCard([exp({ card: 'a', amount: 200000, cardBonus: true })], [a], cur)
+        // 40,000 台幣：一般 3% = 1,200 不限，加碼 5% = 2,000 只給 500
+        expect(big.a).toMatchObject({ reward: 1700, fee: 600, net: 1100, capped: true })
+        const noBonus = cashbackByCard([exp({ card: 'n', amount: 200000 })], [{ id: 'n', name: 'N', rate: 3, fee: 1.5, cap: 500 }], cur)
+        expect(noBonus.n).toMatchObject({ reward: 500, net: -100, capped: true })
         expect(sumCashback({})).toBeNull()
         expect(cashbackByCard([exp({ card: 'a' })], [a], { JPY: cur.JPY })).toEqual({})
     })

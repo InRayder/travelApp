@@ -15,6 +15,7 @@
     </button>
     <div class="px-4 pb-3 flex flex-col gap-2">
       <p v-if="pass.covers" class="text-xs text-[#6E695F]" data-test="pass-covers-text">可搭：{{ pass.covers }}</p>
+      <EvidenceNote v-if="pass.pages" :pages="pass.pages" />
       <div class="flex"><PassSiteLink :pass="pass" /></div>
       <div v-if="$slots.main" class="flex"><slot name="main" /></div>
     </div>
@@ -30,7 +31,6 @@
       <p v-if="plan?.missing" class="text-xs text-[#B4533A]" data-test="pass-missing">其中 {{ plan.missing }} 段沒有票價，先當 0 元算。</p>
       <p v-if="pass.conditions" class="text-xs text-[#6E695F]">條件：{{ pass.conditions }}</p>
       <div class="flex flex-wrap gap-2">
-        <a v-if="reference" :href="reference" target="_blank" rel="noopener noreferrer" class="chip max-w-full" data-test="pass-reference-link"><span class="truncate">參考網頁 {{ hostOf(reference) }}</span></a>
         <a :href="searchUrl" target="_blank" rel="noopener noreferrer" class="chip" data-test="pass-search-link">Google 查票價</a>
         <slot name="actions" />
       </div>
@@ -61,15 +61,16 @@
 import { computed, ref } from 'vue'
 import type { TransportPass } from '../../stores/types'
 import PassSiteLink from './PassSiteLink.vue'
-import { STALE_DAYS, checkedDaysAgo, hostOf, type PassLeg, type PassPlan } from '../../utils/passCalc'
-import { safeUrl } from '../../utils/lastTrain'
+import EvidenceNote from './EvidenceNote.vue'
+import type { SourcePage } from '../../utils/aiSources'
+import { STALE_DAYS, checkedDaysAgo, type PassLeg, type PassPlan } from '../../utils/passCalc'
 
 export type Verdict = 'buy' | 'skip' | 'unknown'
 const VERDICT: Record<Verdict, string> = { buy: '建議買', skip: '不用買', unknown: '缺資料' }
 
 const props = defineProps<{
-  /** reference：AI 看到票價的網頁（不是官網時才有） */
-  pass: Omit<TransportPass, 'id' | 'imageUrl'> & { reference?: string }
+  /** pages：AI 找到、還沒存的才有，是它這次讀過的網頁 */
+  pass: Omit<TransportPass, 'id' | 'imageUrl'> & { pages?: SourcePage[] }
   /** 顯示幣別的每人票價 */
   price: number
   plan: PassPlan | null
@@ -95,7 +96,6 @@ const daysText = computed(() => {
 })
 const checkedAgo = computed(() => checkedDaysAgo(props.pass.checkedAt))
 const stale = computed(() => checkedAgo.value !== null && checkedAgo.value > STALE_DAYS)
-const reference = computed(() => safeUrl(props.pass.reference))
 const searchUrl = computed(() => `https://www.google.com/search?q=${encodeURIComponent(`${props.pass.name} 票價`)}`)
 
 function onStart(e: Event) {

@@ -17,7 +17,7 @@ export interface MyCard {
     bonusRate?: number
     /** 哪些通路有加碼、要不要登錄 */
     note?: string
-    /** 每期回饋上限（台幣） */
+    /** 每期回饋上限（台幣）；有加碼時是加碼那部分的上限，一般回饋不限 */
     cap?: number
     /** 活動到哪一天 YYYY-MM-DD */
     until?: string
@@ -61,6 +61,8 @@ export const cleanCards = (raw: unknown): MyCard[] =>
 const round2 = (n: number) => Math.round(n * 100) / 100
 /** 扣掉手續費後實拿 % */
 export const netRate = (c: MyCard, bonus = false) => round2((bonus && c.bonusRate ? c.bonusRate : c.rate) - c.fee)
+/** 上限算的是哪一段的 % */
+export const capRate = (c: MyCard) => round2(c.bonusRate ? Math.max(0, c.bonusRate - c.rate) : c.rate)
 /** 活動在這天之前就結束了 */
 export const isExpired = (c: { until?: string }, date: string) => !!c.until && !!date && c.until < date
 
@@ -79,17 +81,20 @@ export function cashbackByCard(expenses: Expense[], cards: MyCard[], currencies:
     if (!currencies.TWD) return out
     for (const c of cards) {
         let spend = 0
-        let gross = 0
+        let general = 0
+        let extra = 0
         for (const e of expenses) {
             if (e.card !== c.id || e.kind === 'settlement' || e.currency === 'TWD') continue
             const twd = convertAmount(Number(e.amount) || 0, e.currency, 'TWD', currencies)
             spend += twd
-            gross += twd * (e.cardBonus && c.bonusRate ? c.bonusRate : c.rate) / 100
+            general += twd * c.rate / 100
+            if (e.cardBonus && c.bonusRate) extra += twd * (c.bonusRate - c.rate) / 100
         }
         if (!spend) continue
-        const reward = c.cap ? Math.min(c.cap, gross) : gross
+        const limited = c.bonusRate ? extra : general
+        const reward = general + extra - (c.cap ? Math.max(0, limited - c.cap) : 0)
         const fee = spend * c.fee / 100
-        out[c.id] = { spend, reward, fee, net: reward - fee, capped: !!c.cap && gross >= c.cap }
+        out[c.id] = { spend, reward, fee, net: reward - fee, capped: !!c.cap && limited >= c.cap }
     }
     return out
 }
