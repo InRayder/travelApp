@@ -42,6 +42,7 @@
               <div class="flex items-center gap-1 font-mono">
                 <font-awesome-icon icon="fa-regular fa-clock" /> {{ formatTime(transport.dep, store.settings.timeFormat) }}發
               </div>
+              <div v-if="transport.distanceKm" class="text-[10px] text-gray-500 pl-4" data-test="leg-distance">{{ transport.duration }} 分・{{ formatKm(transport.distanceKm) }}</div>
               <div v-if="transport.direction" class="text-[9px] text-gray-400 pl-4">
                 往 {{ transport.direction }}
               </div>
@@ -89,6 +90,7 @@
 import { computed, ref } from 'vue'
 import type { Event, TransportPass } from '../stores/trip.ts'
 import { useTripStore } from '../stores/trip.ts'
+import { formatKm } from '../services/routing'
 import { formatTime } from '../utils/time.ts'
 import PassDisplayModal from './PassDisplayModal.vue'
 import { getTransportIcon, getTransportTitle, getTransportBadge } from '../utils/transportDisplay'
