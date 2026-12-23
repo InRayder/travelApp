@@ -80,6 +80,10 @@
             <div class="max-w-xl">
               <SettingsTripTab v-if="activeTab === 'trip'" />
               <SettingsPassesTab v-else-if="activeTab === 'passes'" />
+              <div v-else-if="activeTab === 'cards'" class="space-y-3">
+                <p class="text-xs text-[#6E695F]">填海外回饋和手續費，就知道這趟主刷哪張。不用也不要填卡號。{{ auth.user ? '存在你的帳號，旅伴看不到。' : '現在存在這台裝置，登入後會帶到你的帳號。' }}</p>
+                <MyCards />
+              </div>
               <SettingsMembersTab v-else-if="activeTab === 'members'" />
               <SettingsAccountTab v-else-if="activeTab === 'account'" />
               <SettingsPrefsTab v-else-if="activeTab === 'prefs'" />
@@ -120,6 +124,8 @@ import { pushState } from '../services/pushReminders'
 import SettingsAccountTab from './settings/SettingsAccountTab.vue'
 import SettingsMembersTab from './settings/SettingsMembersTab.vue'
 import SettingsPassesTab from './settings/SettingsPassesTab.vue'
+import MyCards from './cards/MyCards.vue'
+import { myCards } from '../services/myCards'
 import SettingsSystemTab from './settings/SettingsSystemTab.vue'
 import { useDynamicZIndex, settingsLayer } from '../composables/useZIndex'
 import { useConfirmModal } from '../composables/useConfirmModal'
@@ -153,7 +159,7 @@ const auth = useAuthStore()
 const dialog = useConfirmModal()
 provide(SETTINGS_DIALOG_KEY, dialog)
 
-type ItemId = 'trip' | 'passes' | 'members' | 'account' | 'prefs' | 'notify' | 'ai' | 'system'
+type ItemId = 'trip' | 'passes' | 'cards' | 'members' | 'account' | 'prefs' | 'notify' | 'ai' | 'system'
 interface Item { id: ItemId; name: string; icon: string; bg: string; fg: string; summary: string }
 
 const md = (d: string) => {
@@ -190,6 +196,8 @@ const groups = computed<{ name: string; items: Item[] }[]>(() => {
       items: [
         { id: 'prefs', name: '偏好', icon: 'fa-solid fa-sliders', bg: '#DFE8F2', fg: '#2F5785',
           summary: `${store.settings.currency || 'JPY'} · ${store.settings.timeFormat === '12h' ? '12 小時制' : '24 小時制'}` },
+        { id: 'cards', name: '我的信用卡', icon: 'fa-solid fa-credit-card', bg: '#DFE8F2', fg: '#2F5785',
+          summary: myCards.cards.length ? `${myCards.cards.length} 張 · 海外回饋比較` : '比較海外回饋，不存卡號' },
         { id: 'notify', name: '旅途提醒', icon: 'fa-solid fa-bell', bg: '#F6E3D6', fg: '#8A4B1E',
           summary: pushState.enabled ? (pushState.count ? `已開啟 · ${pushState.count} 則提醒` : '已開啟') : '出門、天氣、記帳提醒' },
         { id: 'ai', name: 'AI 助手', icon: 'fa-solid fa-wand-magic-sparkles', bg: '#EAE1F2', fg: '#5B3F7A',

@@ -184,6 +184,9 @@
               <div class="mt-1 h-1.5 rounded-full rc-track overflow-hidden"><div class="h-full rounded-full rc-bar" :style="{ width: c.pct + '%' }"></div></div>
             </li>
           </ul>
+          <div v-if="cashback" class="mt-3 text-[13px] rc-muted" data-test="recap-cashback">
+            你這趟刷卡回饋約 <b class="rc-body">NT${{ Math.round(cashback.reward).toLocaleString() }}</b>，扣掉海外手續費{{ cashback.net >= 0 ? '實拿' : '還多花' }}約 NT${{ Math.abs(Math.round(cashback.net)).toLocaleString() }}（只有你看得到）
+          </div>
           <div v-if="recap.spend.biggest" class="mt-3 text-[13px] rc-muted">
             最貴的一筆：<b class="rc-body">{{ recap.spend.biggest.title }}</b> {{ money(recap.spend.biggest.amount) }}
           </div>
@@ -296,6 +299,8 @@ import { diary, MOODS } from '../services/diary'
 import { type RecapDay } from '../utils/recap'
 import { useActiveRecap } from '../composables/useActiveRecap'
 import { tripPhase } from '../utils/today'
+import { cashbackByCard, sumCashback } from '../utils/cards'
+import { myCards } from '../services/myCards'
 import RecapMap from '../components/recap/RecapMap.vue'
 import { dayColor } from '../components/recap/recapColors'
 import ConfirmModal from '../components/ConfirmModal.vue'
@@ -369,6 +374,8 @@ const moodLabel = (id: string) => MOODS.find(m => m.id === id)?.label || '日記
 
 const base = computed(() => store.settings.currency || 'JPY')
 const money = (n: number) => `${store.currencies[base.value]?.symbol || ''}${Math.round(n).toLocaleString()}`
+/** 自己刷卡的回饋：只在這個畫面算，不進分享圖卡和 AI 文字 */
+const cashback = computed(() => sumCashback(cashbackByCard(store.expenses, myCards.cards, store.currencies)))
 const budgetDiff = computed(() => recap.value.spend.budgetTotal ? recap.value.spend.budgetTotal - recap.value.spend.total : null)
 
 const shareOpen = ref(false)

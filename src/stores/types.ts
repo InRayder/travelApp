@@ -118,10 +118,24 @@ export interface Event {
         checkOut: string;
         notes?: string;
     };
-    discounts?: { name: string; url: string }[];
+    discounts?: EventDiscount[];
     ticketLink?: string;
     /** 預訂狀態（選填；沒有這欄就是「不用訂」） */
     booking?: Booking;
+}
+
+/** 一站的優惠；url 可以是空字串（例如只有折扣碼） */
+export interface EventDiscount {
+    name: string;
+    url: string;
+    /** 怎麼用、限制 */
+    terms?: string;
+    /** 優惠代碼，沒有人驗證過 */
+    code?: string;
+    /** 到哪一天 YYYY-MM-DD */
+    until?: string;
+    /** 查證日期 YYYY-MM-DD */
+    checkedAt?: string;
 }
 
 /** 一站的預訂狀態：已訂或待訂，日期都是 YYYY-MM-DD */
@@ -183,6 +197,10 @@ export interface Expense {
     customShares?: Record<string, number>;
     /** 'settlement'：結算時「A 已轉帳給 B」的還款紀錄，不算進花費統計 */
     kind?: 'settlement';
+    /** 刷哪張卡：只存卡片代號，卡片資料在付款人自己的帳號（services/myCards.ts） */
+    card?: string;
+    /** 在那張卡的加碼通路刷的 */
+    cardBonus?: boolean;
 }
 
 /** 旅伴的收款帳號（結算時給別人轉帳用） */
