@@ -1,5 +1,11 @@
 <template>
-  <div ref="container" class="w-full h-full relative z-0 isolate" role="img" :aria-label="label"></div>
+  <div class="relative w-full h-full">
+    <div ref="container" class="w-full h-full relative z-0 isolate" role="img" :aria-label="label"></div>
+    <button type="button" class="absolute top-2 right-2 z-10 h-10 px-3.5 rounded-full text-sm font-bold shadow-md"
+      :class="unlocked ? 'bg-[#E6B422] text-[#2E2C29]' : 'bg-white/95 text-[#33312D]'" :aria-pressed="unlocked" data-test="recap-map-lock" @click="toggleLock">
+      <font-awesome-icon :icon="unlocked ? 'fa-solid fa-lock' : 'fa-solid fa-hand'" class="mr-1.5" />{{ unlocked ? '鎖定地圖' : '移動地圖' }}
+    </button>
+  </div>
 </template>
 
 <script setup lang="ts">
@@ -20,6 +26,22 @@ const container = ref<HTMLElement | null>(null)
 const store = useTripStore()
 let map: L.Map | null = null
 let layer: L.LayerGroup | null = null
+/** 預設鎖住：滑過地圖時是捲頁面，不會拖到地圖；點一站看名字照常 */
+const unlocked = ref(false)
+
+function applyLock() {
+  if (!map) return
+  for (const h of [map.dragging, map.touchZoom, map.scrollWheelZoom, map.doubleClickZoom, map.boxZoom, map.keyboard]) {
+    if (unlocked.value) h?.enable()
+    else h?.disable()
+  }
+}
+function toggleLock() {
+  unlocked.value = !unlocked.value
+  applyLock()
+  // 鎖回去就回到看得到整趟的範圍
+  if (!unlocked.value) fitAll()
+}
 
 const label = computed(() => `足跡地圖：${props.days.length} 天、${props.days.reduce((s, d) => s + d.stops.filter(x => x.lat != null).length, 0)} 個地點`)
 
@@ -41,7 +63,13 @@ function render() {
       all.push([s.lat!, s.lng!])
     })
   })
-  if (all.length) map.fitBounds(L.latLngBounds(all), { padding: [24, 24], maxZoom: 13 })
+  bounds = all.length ? L.latLngBounds(all) : null
+  fitAll()
+}
+
+let bounds: L.LatLngBounds | null = null
+function fitAll() {
+  if (bounds) map?.fitBounds(bounds, { padding: [24, 24], maxZoom: 13 })
 }
 
 onMounted(() => {
@@ -49,6 +77,7 @@ onMounted(() => {
   map = L.map(container.value, { zoomControl: false, attributionControl: true }).setView([33.59, 130.42], 9)
   addBaseLayers(map, store.settings.mapStyle)
   layer = L.layerGroup().addTo(map)
+  applyLock()
   render()
 })
 onBeforeUnmount(() => { map?.remove(); map = null })

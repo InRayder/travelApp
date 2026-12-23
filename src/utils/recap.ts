@@ -10,6 +10,7 @@ import type { Category, Currency, Day, Event, Expense, Guide, Transport, TripBud
 import { expensesInCurrency, spendingOnly } from './settlementUtil'
 import { dayIsoDate } from './today'
 import { distanceKm } from '../services/tripCheck'
+import { dayMoves, type DayMoves } from './recapScene'
 
 export type RecapRating = 'up' | 'down'
 
@@ -62,6 +63,8 @@ export interface RecapDay {
     stops: RecapStop[]
     photos: { url: string; by: string }[]
     entries: { uid: string; name: string; mood: string; text: string }[]
+    /** 這天主要搭什麼（圖卡挑素材用） */
+    moves?: DayMoves
 }
 
 export interface RecapSpot {
@@ -159,6 +162,7 @@ export function buildRecap(input: RecapInput): Recap {
             entries: entries
                 .filter(e => e.text?.trim() || e.mood)
                 .map(e => ({ uid: e.uid, name: nameOf(e.uid, e.name), mood: e.mood, text: (e.text || '').trim() })),
+            moves: dayMoves(d.events),
         }
     })
 
