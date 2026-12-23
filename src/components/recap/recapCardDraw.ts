@@ -546,7 +546,23 @@ export function canvasToBlob(canvas: HTMLCanvasElement): Promise<Blob> {
 }
 
 /** 載入圖卡要用的照片；載不到（例如雲端照片沒設 CORS）回傳 null */
-export function loadImage(url: string, timeoutMs = 15_000): Promise<HTMLImageElement | null> {
+export async function loadImage(url: string, timeoutMs = 15_000): Promise<HTMLImageElement | null> {
+    const first = await loadOnce(url, timeoutMs)
+    if (first || !/^https?:/.test(url)) return first
+    // 頁面上先看過這張照片的話，瀏覽器可能拿快取裡「沒有跨網域許可」的那份來用而失敗，重新抓一次
+    try {
+        const res = await fetch(url, { mode: 'cors', cache: 'reload', signal: AbortSignal.timeout(timeoutMs) })
+        if (!res.ok) return null
+        const local = URL.createObjectURL(await res.blob())
+        const im = await loadOnce(local, timeoutMs)
+        URL.revokeObjectURL(local)
+        return im
+    } catch {
+        return null
+    }
+}
+
+function loadOnce(url: string, timeoutMs: number): Promise<HTMLImageElement | null> {
     return new Promise(resolve => {
         const im = new Image()
         if (!url.startsWith('data:')) im.crossOrigin = 'anonymous'

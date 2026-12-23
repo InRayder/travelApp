@@ -8,18 +8,21 @@
           <span class="w-9 h-9 rounded-full bg-[#2E2C29] text-[#F3D06B] flex items-center justify-center"><font-awesome-icon icon="fa-solid fa-share-nodes" /></span>
           <div class="flex-1 min-w-0">
             <h3 class="text-lg font-black leading-tight">分享回顧</h3>
-            <p class="text-xs text-[#6E695F]">做成圖卡或影片，傳到 IG、LINE 或存到相簿</p>
+            <p class="text-xs text-[#6E695F]">做成圖卡、影片，或把內容拿給其他 AI</p>
           </div>
           <button type="button" class="w-9 h-9 rounded-full text-gray-400 hover:text-gray-600" aria-label="關閉" @click="close"><font-awesome-icon icon="fa-solid fa-times" /></button>
         </header>
 
         <div class="flex-1 overflow-y-auto px-5 py-2 flex flex-col gap-4 [&>*]:shrink-0">
-          <div class="grid grid-cols-2 gap-1 p-1 rounded-xl bg-[#F1EADB]" role="radiogroup" aria-label="做成什麼">
+          <div class="grid grid-cols-3 gap-1 p-1 rounded-xl bg-[#F1EADB]" role="radiogroup" aria-label="做成什麼">
             <button v-for="m in MODES" :key="m.id" type="button" role="radio" :aria-checked="mode === m.id"
               class="h-10 rounded-lg text-sm font-bold" :class="mode === m.id ? 'bg-white shadow-sm' : 'text-[#6E695F]'"
               :data-test="`recap-share-mode-${m.id}`" @click="mode = m.id">{{ m.label }}</button>
           </div>
 
+          <RecapExport v-if="mode === 'text'" v-model:showOthers="showOthers" :recap="recap" :travelers="travelers" :dateRange="dateRange" :city="city" :money="money" :myUid="myUid" />
+
+          <template v-else>
           <!-- 做好的影片：先看過再分享 -->
           <section v-if="mode === 'video' && video" ref="videoBox" class="flex flex-col items-center gap-2" data-test="recap-video-done">
             <video :src="video.url" class="w-full max-w-[240px] rounded-2xl bg-black" :style="{ aspectRatio: '9 / 16' }" controls playsinline muted autoplay loop></video>
@@ -117,9 +120,10 @@
             有 {{ missingPhotos }} 張雲端照片沒辦法畫進圖卡，需要管理者先設定照片的跨網域讀取（CORS），圖卡其他內容照常。
           </p>
           <p v-if="error" class="text-sm text-[#B5473A]">{{ error }}</p>
+          </template>
         </div>
 
-        <footer class="px-5 py-3 border-t border-[#EDE6D3] shrink-0 pb-[max(0.75rem,env(safe-area-inset-bottom))]">
+        <footer v-if="mode !== 'text'" class="px-5 py-3 border-t border-[#EDE6D3] shrink-0 pb-[max(0.75rem,env(safe-area-inset-bottom))]">
           <template v-if="mode === 'video'">
             <div v-if="making" class="flex items-center gap-3">
               <div class="flex-1 h-12 rounded-xl bg-[#F1EADB] relative overflow-hidden" role="progressbar" :aria-valuenow="progress" aria-valuemin="0" aria-valuemax="100" aria-label="影片製作進度" data-test="recap-video-progress">
@@ -154,6 +158,7 @@ import type { RecapText } from '../../services/recapAi'
 import { availableCards, cardFileName, CARD_SIZES, CARD_THEMES, themeOf, type CardSize, type CardSpec } from '../../utils/recapCards'
 import { canvasToBlob, COVER_MAP, coverMapKey, loadImage, mapShotKey, renderCard, statsMapBox, type CardData } from './recapCardDraw'
 import { renderMapShot, type MapShot } from './recapMapShot'
+import RecapExport from './RecapExport.vue'
 import RecapLandmarks from './RecapLandmarks.vue'
 import { loadLandmarks } from '../../services/landmarkAi'
 import type { AiCallConfig } from '../../services/geminiClient'
@@ -178,8 +183,8 @@ const { zIndex } = useDynamicZIndex(toRef(props, 'isOpen'))
 
 const THEME_KEY = 'easy_trip_recap_theme_v1'
 const SPEED_KEY = 'easy_trip_recap_speed_v1'
-const MODES = [{ id: 'cards', label: '圖卡' }, { id: 'video', label: '影片' }] as const
-const mode = ref<'cards' | 'video'>('cards')
+const MODES = [{ id: 'cards', label: '圖卡' }, { id: 'video', label: '影片' }, { id: 'text', label: '文字' }] as const
+const mode = ref<'cards' | 'video' | 'text'>('cards')
 const pickedSize = ref<CardSize>('post')
 /** 影片固定直式 */
 const size = computed<CardSize>(() => (mode.value === 'video' ? 'story' : pickedSize.value))
