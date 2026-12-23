@@ -54,11 +54,12 @@
         </template>
         <SearchSuggestions v-if="candidates" feature="pass-find" show-sources />
         <p v-if="candidates && !candidates.length" class="text-sm text-[#6E695F]" data-test="pass-find-none">AI 沒找到適合的票券，單買應該就好。</p>
+        <p v-if="findLoading" class="text-sm text-[#6E695F]" data-test="pass-find-wait">要查好幾個網站，最久約 2 分鐘。可以先關掉去做別的，回來就看得到。</p>
         <p v-if="findError" class="text-sm text-red-600" data-test="pass-find-error">{{ findError }}</p>
         <PassForm v-if="form && !form.id" :initial="form.initial" :save-label="form.initial ? '核對好了，存起來' : undefined" @save="saveForm" @cancel="form = null" />
         <div v-else class="flex gap-2">
           <button v-if="aiAvailable" type="button" class="flex-1 h-11 rounded-xl bg-[#2E2C29] text-white text-sm font-bold disabled:opacity-50" :disabled="findLoading" data-test="pass-find" @click="askPasses">
-            <font-awesome-icon :icon="findLoading ? 'fa-solid fa-spinner' : 'fa-solid fa-wand-magic-sparkles'" :spin="findLoading" class="mr-1" />{{ findLoading ? '找票券中，大約 30 秒…' : candidates ? '再找一次（1 次 AI）' : 'AI 找票券（1 次 AI）' }}
+            <font-awesome-icon :icon="findLoading ? 'fa-solid fa-spinner' : 'fa-solid fa-wand-magic-sparkles'" :spin="findLoading" class="mr-1" />{{ findLoading ? '上網找票券中…' : candidates ? '再找一次（1 次 AI）' : 'AI 找票券（1 次 AI）' }}
           </button>
           <button v-if="store.canEditTrip" type="button" class="h-11 px-4 rounded-xl bg-white border border-[#EDE6D3] text-sm font-bold" :class="aiAvailable ? '' : 'flex-1'" data-test="pass-add" @click="form = {}">自己加一張</button>
         </div>
@@ -90,7 +91,7 @@
         <div v-if="store.canEditTrip && (dirty || (missing.length && aiAvailable))" class="mt-3 flex gap-2">
           <button v-if="dirty" type="button" class="flex-1 h-10 rounded-xl bg-[#E6B422] text-sm font-bold" data-test="savings-fares-save" @click="saveFares">存這些票價</button>
           <button v-else type="button" class="flex-1 h-10 rounded-xl bg-[#2E2C29] text-white text-sm font-bold disabled:opacity-50" :disabled="fareLoading" data-test="savings-ai-fares" @click="askFares">
-            <font-awesome-icon :icon="fareLoading ? 'fa-solid fa-spinner' : 'fa-solid fa-wand-magic-sparkles'" :spin="fareLoading" class="mr-1" />{{ fareLoading ? '查票價中…' : 'AI 補票價（1 次 AI）' }}
+            <font-awesome-icon :icon="fareLoading ? 'fa-solid fa-spinner' : 'fa-solid fa-wand-magic-sparkles'" :spin="fareLoading" class="mr-1" />{{ fareLoading ? '查票價中，最久約 2 分鐘…' : 'AI 補票價（1 次 AI）' }}
           </button>
         </div>
       </section>
@@ -273,22 +274,21 @@ function applyBest() {
   for (const [id, keys] of wanted.value) if (keys.length || store.passes.find(p => p.id === id)?.price) store.bindPassLegs(id, keys)
   notify.add('套用好了，預算改算票券的錢', 'success')
 }
-const findLoading = ref(false)
-const findError = ref('')
+const findLoading = computed(() => passSearch.loadingId === tripId.value)
+const findError = computed(() => (passSearch.tripId === tripId.value ? passSearch.error : ''))
 
 async function askPasses() {
-  findLoading.value = true
-  findError.value = ''
   const id = tripId.value
+  Object.assign(passSearch, { tripId: id, candidates: null, loadingId: id, error: '' })
+  let result: Partial<typeof passSearch>
   try {
-    const got = await findPasses(legs.value, ctx())
-    Object.assign(passSearch, { tripId: id, candidates: got })
+    // 關掉畫面也繼續查，回來就看得到
+    result = { candidates: await findPasses(legs.value, { ...ctx(), signal: undefined }) }
   } catch (e) {
-    const err = toAiError(e)
-    if (err.kind !== 'aborted') findError.value = err.message
-  } finally {
-    findLoading.value = false
+    result = { error: toAiError(e).message }
   }
+  // 查到一半換去別的行程又重查了，就不要蓋掉
+  if (passSearch.loadingId === id) Object.assign(passSearch, result, { loadingId: null })
 }
 function toggleFound(c: PassCandidate, key: string) {
   c.coverKeys = c.coverKeys.includes(key) ? c.coverKeys.filter(k => k !== key) : [...c.coverKeys, key]

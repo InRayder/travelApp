@@ -30,7 +30,7 @@ beforeEach(() => {
     setActivePinia(createPinia())
     proxyGenerate.mockReset()
     Object.assign(aiAccess, { available: true, hasAccess: true })
-    Object.assign(passSearch, { tripId: '', candidates: null })
+    Object.assign(passSearch, { tripId: '', candidates: null, loadingId: null, error: '' })
 })
 
 describe('省錢分頁', () => {
@@ -96,6 +96,23 @@ describe('省錢分頁', () => {
         await w.find('[data-test="pass-form"]').trigger('submit')
         expect(store.passes[0]).toMatchObject({ name: '周遊券', price: 5000, coverKeys: ['a:0'] })
         expect(w.find('[data-test="pass-pick"]').exists()).toBe(false)
+    })
+
+    it('關掉畫面會繼續找，回來看得到；失敗會寫原因', async () => {
+        const { w } = setup()
+        let done!: (v: unknown) => void
+        proxyGenerate.mockReturnValueOnce(new Promise(r => { done = r }))
+        await w.find('[data-test="pass-find"]').trigger('click')
+        expect(w.find('[data-test="pass-find-wait"]').exists()).toBe(true)
+        w.unmount()
+        done({ text: JSON.stringify({ passes: [{ name: '周遊券', price: 5000, currency: 'JPY', days: 3, legs: [0] }] }), model: 'm', used: 1, limit: 50 })
+        await flushPromises()
+        const again = mount(SavingsPanel, { global: { stubs: { 'font-awesome-icon': true } } })
+        expect(again.find('[data-test="pass-card"]').text()).toContain('周遊券')
+        proxyGenerate.mockRejectedValueOnce(new Error('壞了'))
+        await again.find('[data-test="pass-find"]').trigger('click')
+        await flushPromises()
+        expect(again.find('[data-test="pass-find-error"]').exists()).toBe(true)
     })
 
     it('刪掉已套用的票券，車資改回單買', () => {

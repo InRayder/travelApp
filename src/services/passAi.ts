@@ -21,8 +21,11 @@ export interface PassCandidate {
 
 export interface FareGuess { key: string; fare: number; note: string }
 
-/** 這次查到的候選：關掉體檢再打開還在，換行程或重新整理就沒了 */
-export const passSearch = reactive<{ tripId: string; candidates: PassCandidate[] | null }>({ tripId: '', candidates: null })
+/** 上網查好幾張票券常常要一分多鐘；伺服器上限是 140 秒（api/_lib/aiHandler.js） */
+const PASS_TIMEOUT_MS = 130_000
+
+/** 這次查到的候選：關掉體檢會繼續查，再打開還在；換行程或重新整理就沒了 */
+export const passSearch = reactive<{ tripId: string; candidates: PassCandidate[] | null; loadingId: string | null; error: string }>({ tripId: '', candidates: null, loadingId: null, error: '' })
 
 export interface PassAiCtx {
     config?: AiCallConfig
@@ -89,12 +92,13 @@ export async function findPasses(legs: PassLeg[], ctx: PassAiCtx): Promise<PassC
         '這趟的交通段：',
         ...legs.map((l, i) => line(l, i, ctx.dates, ctx.currency)),
         '',
-        `請找 2 到 5 張在 ${ctx.dates[0] || '出發日'} 買得到、能搭到上面任何一段的票券。票價用那時候的現行售價，已經停售或改版的不要列。`,
+        `請找最多 4 張、最常用的，在 ${ctx.dates[0] || '出發日'} 買得到、能搭到上面任何一段的票券。票價用那時候的現行售價，已經停售或改版的不要列。`,
         'legs 只填確定能搭的編號，仔細看業者與不能搭的路線（例如有些 JR 周遊券不能搭新幹線、不同公司的地鐵和私鐵）。',
+        '先看官網，查到票價和範圍就好，搜尋最多 4 次，不用反覆比對。',
         '要不要買由程式計算，你不用判斷划不划算。',
         '只根據查到的資料回答，不確定票價的就不要列。source 只能填搜尋結果裡真的出現過的網址。全部用台灣繁體中文。',
     ].join('\n')
-    const raw = await generateJson<unknown>({ config: ctx.config, prompt, schema: PASS_SCHEMA, useSearch: true, feature: 'pass-find', signal: ctx.signal, timeoutMs: 55_000 })
+    const raw = await generateJson<unknown>({ config: ctx.config, prompt, schema: PASS_SCHEMA, useSearch: true, feature: 'pass-find', signal: ctx.signal, quick: true, timeoutMs: PASS_TIMEOUT_MS })
     return parsePasses(raw, legs, ctx.currency)
 }
 
@@ -128,7 +132,7 @@ export async function guessFares(legs: PassLeg[], ctx: PassAiCtx): Promise<FareG
         '',
         '搭特急或新幹線要含特急費。查不到或看不出起訖站的填 0，不要猜。全部用台灣繁體中文。',
     ].join('\n')
-    const raw = await generateJson<unknown>({ config: ctx.config, prompt, schema: FARE_SCHEMA, useSearch: true, feature: 'pass-fares', signal: ctx.signal, timeoutMs: 55_000 })
+    const raw = await generateJson<unknown>({ config: ctx.config, prompt, schema: FARE_SCHEMA, useSearch: true, feature: 'pass-fares', signal: ctx.signal, quick: true, timeoutMs: PASS_TIMEOUT_MS })
     return parseFares(raw, legs)
 }
 

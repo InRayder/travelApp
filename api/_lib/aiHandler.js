@@ -21,7 +21,8 @@ import {
     redactSecrets, sanitizeGenerateRequest, taipeiDayKey, userDailyLimit
 } from './aiCore.js'
 
-const GEMINI_TIMEOUT_MS = 55_000
+/** 要比 vercel.json 的 maxDuration（150 秒）短；一般功能由前端先逾時，上網查票券這種才會用到這麼久 */
+const GEMINI_TIMEOUT_MS = 140_000
 
 /** 服務帳戶設定哪裡有問題（只說原因，不回傳任何金鑰內容） */
 function adminSetupProblem(e) {

@@ -10,7 +10,7 @@
  * - 錯誤：一律拋出 {@link AiError}，message 已是給使用者看的中文說明，kind 可供程式判斷
  * - 金鑰來源：有填自己的 API Key 就直接呼叫 Gemini；沒填就走 App 提供的 AI（/api/ai，需登入＋邀請碼，見 aiProxy.ts）
  */
-import { GoogleGenAI, Type, type Content, type Schema } from '@google/genai'
+import { GoogleGenAI, ThinkingLevel, Type, type Content, type Schema } from '@google/genai'
 import { buildAiTools, getAiErrorMessage, resolveAiModel, toModelOptions, type AiModelOption } from './aiModels'
 import { AiProxyError, proxyGenerate } from './aiProxy'
 import { setGrounding } from './grounding'
@@ -39,6 +39,8 @@ export interface AiRequestOptions {
     systemInstruction?: string
     /** 是否使用 Google 搜尋；未指定時依使用者設定 */
     useSearch?: boolean
+    /** 少想一點、快一點回：資料查得到、不太需要推理的工作用（模型預設會想很久） */
+    quick?: boolean
     /** 這次搜尋的來源與搜尋建議要記在哪個功能名下，畫面用 <SearchSuggestions :feature> 顯示（用到搜尋就一定要給） */
     feature?: string
     /** 逾時毫秒數，預設 {@link DEFAULT_TIMEOUT_MS} */
@@ -147,6 +149,7 @@ function buildRequest(opts: AiRequestOptions, contents: string | Content[], extr
         config: {
             ...(opts.systemInstruction ? { systemInstruction: opts.systemInstruction } : {}),
             ...(extra.tools?.length ? { tools: extra.tools } : {}),
+            ...(opts.quick ? { thinkingConfig: { thinkingLevel: ThinkingLevel.LOW } } : {}),
             ...(extra.responseMimeType ? { responseMimeType: extra.responseMimeType } : {}),
             ...(extra.responseSchema ? { responseSchema: extra.responseSchema } : {}),
         },
@@ -167,7 +170,11 @@ async function call(opts: AiRequestOptions, contents: string | Content[], extra:
 async function callRaw(opts: AiRequestOptions, contents: string | Content[], extra: CallExtra): Promise<{ text: string; finishReason: string }> {
     // 重問時先清掉上一次的搜尋建議，免得跟新結果對不起來
     if (opts.feature) setGrounding(opts.feature, null)
-    const { grounding, ...res } = await callOnce(opts, contents, extra)
+    const { grounding, ...res } = await callOnce(opts, contents, extra).catch(e => {
+        // 有的模型不能調思考程度，會回 400：改用模型預設再問一次
+        if (opts.quick && toAiError(e).kind === 'bad_request') return callOnce({ ...opts, quick: false }, contents, extra)
+        throw e
+    })
     if (opts.feature) setGrounding(opts.feature, grounding)
     return res
 }

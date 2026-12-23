@@ -32,6 +32,7 @@ describe('AI 找票券、補票價', () => {
         expect(groundings['pass-find']).toEqual(grounding)
         const req = proxyGenerate.mock.calls[0][0]
         expect(req.config.tools).toEqual([{ googleSearch: {} }])
+        expect(req.config.thinkingConfig).toEqual({ thinkingLevel: 'LOW' })
         expect(req.contents).toContain('2027-01-04：博多 → 由布院（JR九州），單買 6130 JPY')
     })
 
@@ -43,6 +44,14 @@ describe('AI 找票券、補票價', () => {
         await expect(guessFares(legs, ctx)).rejects.toThrow()
         expect(groundings['pass-fares']).toBeUndefined()
     })
+})
+
+it('模型不支援調思考程度（400）時，改用預設再問一次', async () => {
+    const { AiProxyError } = await import('../aiProxy')
+    proxyGenerate.mockRejectedValueOnce(new AiProxyError(400, 'bad_request', 'thinking level not supported'))
+    proxyGenerate.mockResolvedValueOnce({ text: '{"fares":[]}', model: 'm', used: 1, limit: 50 })
+    expect(await guessFares(legs, ctx)).toEqual([])
+    expect(proxyGenerate.mock.calls[1][0].config.thinkingConfig).toBeUndefined()
 })
 
 describe('groundingOf', () => {
