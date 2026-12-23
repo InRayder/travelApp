@@ -11,6 +11,7 @@
     </label>
     <p v-if="current && amountTwd" class="mt-1 text-xs text-[#6E695F] tabular-nums" data-test="expense-card-net">扣掉手續費，這筆實拿約 NT${{ Math.round(amountTwd * netRate(current, !!expense.cardBonus) / 100).toLocaleString() }}</p>
   </div>
+  <p v-else-if="unlinked" class="text-xs text-[#6E695F]" data-test="expense-card-unlinked">到「設定 → 成員與邀請」選你是哪一位旅伴，自己付的就能選刷哪張卡。</p>
 </template>
 
 <script setup lang="ts">
@@ -25,10 +26,15 @@ import { dayIsoDate } from '../../utils/today'
 
 const expense = defineModel<Expense>({ required: true })
 const store = useTripStore()
-const { myTraveler } = useTravelerLinks()
+const { myTraveler, members } = useTravelerLinks()
 
 const options = computed(() => rankCards(myCards.cards, store.startDate && store.days.length ? dayIsoDate(store.startDate, store.days.length - 1) : ''))
-const show = computed(() => options.value.length > 0 && expense.value.currency !== 'TWD' && (!myTraveler.value || expense.value.payer === myTraveler.value))
+/** 我是哪位旅伴：共用行程看帳號連動；只在這台裝置的行程用「我」，沒有就第一位（跟付款人預設一樣） */
+const me = computed(() => myTraveler.value || (members.value.length ? '' : store.travelerList.find(t => t.name === '我')?.id || store.travelers[0] || ''))
+const foreign = computed(() => options.value.length > 0 && expense.value.currency !== 'TWD')
+const show = computed(() => foreign.value && !!me.value && expense.value.payer === me.value)
+/** 共用行程還沒選「我是哪一位」：不知道是不是自己付的 */
+const unlinked = computed(() => foreign.value && !me.value)
 const current = computed(() => myCards.cards.find(c => c.id === expense.value.card))
 const amountTwd = computed(() => (store.currencies.TWD ? convertAmount(Number(expense.value.amount) || 0, expense.value.currency, 'TWD', store.currencies) : 0))
 
@@ -36,5 +42,5 @@ function pick(id: string) {
   expense.value.card = expense.value.card === id ? undefined : id
   expense.value.cardBonus = undefined
 }
-defineExpose({ show })
+defineExpose({ show, unlinked })
 </script>

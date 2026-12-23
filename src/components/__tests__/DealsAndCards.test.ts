@@ -97,7 +97,8 @@ describe('我的信用卡', () => {
         expect(myCards.cards[0]).toMatchObject({ rate: 3, bonusRate: 8, cap: 500, source: 'https://bank.tw/' })
     })
     it('記帳：沒有卡不出現；選了存代號，改台幣就拿掉，別人的卡不動', async () => {
-        trip()
+        const store = trip()
+        store.travelers = ['我', '小美']
         const open = async (initialData: any) => {
             const w = mount(ExpenseModal, { props: { isOpen: false, initialData }, global })
             await w.setProps({ isOpen: true })
@@ -114,9 +115,13 @@ describe('我的信用卡', () => {
         await w.find('[data-test="expense-card-option"]').trigger('click')
         await w.find('[data-test="expense-card-bonus"]').setValue(true)
         expect(await saveOf(w)).toMatchObject({ card: 'c1', cardBonus: true })
+        // 改成別人付：卡片收起來，也不會存
+        const other = await open({ ...base, payer: '小美', card: 'c1' })
+        expect(other.find('[data-test="expense-card"]').exists()).toBe(false)
+        expect((await saveOf(other)).card).toBeUndefined()
         const twd = await saveOf(await open({ ...base, currency: 'TWD', card: 'c1', cardBonus: true }))
         expect(twd.card).toBeUndefined()
         expect(twd.cardBonus).toBeUndefined()
-        expect((await saveOf(await open({ ...base, card: '別人的卡' }))).card).toBe('別人的卡')
+        expect((await saveOf(await open({ ...base, payer: '小美', card: '別人的卡' }))).card).toBe('別人的卡')
     })
 })

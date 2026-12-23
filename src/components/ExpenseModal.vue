@@ -429,7 +429,7 @@ const save = () => {
     data.customShares = shares
   }
   // 改成別人付或台幣：自己的卡就不算了（別人選的卡不動）
-  if (!cardPick.value?.show && myCards.cards.some(c => c.id === data.card)) delete data.card
+  if (!cardPick.value?.show && !cardPick.value?.unlinked && myCards.cards.some(c => c.id === data.card)) delete data.card
   if (!data.card || !data.cardBonus) delete data.cardBonus
   emit('save', data)
 }
