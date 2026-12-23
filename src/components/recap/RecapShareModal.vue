@@ -29,9 +29,9 @@
           <!-- 版型 -->
           <section>
             <h4 class="text-sm font-bold mb-2">版型</h4>
-            <div class="grid grid-cols-3 gap-2" role="radiogroup" aria-label="圖卡版型">
+            <div class="grid grid-cols-6 gap-2" role="radiogroup" aria-label="圖卡版型">
               <button v-for="t in CARD_THEMES" :key="t.id" type="button" role="radio" :aria-checked="theme.id === t.id"
-                class="rounded-xl border-2 p-2 text-left bg-white" :class="theme.id === t.id ? 'border-[#E6B422]' : 'border-[#EDE6D3]'"
+                class="rounded-xl border-2 p-2 text-left bg-white" :class="[theme.id === t.id ? 'border-[#E6B422]' : 'border-[#EDE6D3]', t.art ? 'col-span-3' : 'col-span-2']"
                 :data-test="`recap-share-theme-${t.id}`" @click="themeId = t.id">
                 <span class="flex h-6 rounded-md overflow-hidden mb-1.5" aria-hidden="true">
                   <span class="flex-[6]" :style="{ background: t.bg }"></span>
@@ -45,7 +45,7 @@
           </section>
 
           <!-- 封面 -->
-          <section v-if="coverChoices.length > 1">
+          <section v-if="coverChoices.length > 1 && theme.art !== 'railway'">
             <h4 class="text-sm font-bold mb-2">封面用</h4>
             <div class="flex gap-2 overflow-x-auto pb-1" role="radiogroup" aria-label="封面用哪張">
               <button v-for="c in coverChoices" :key="c" type="button" role="radio" :aria-checked="coverPick === c"
@@ -58,12 +58,24 @@
             </div>
           </section>
 
+          <RecapLandmarks v-if="theme.art && !preparing" v-model="landmarks" :recap="recap" :tripId="tripId" :city="city" :aiConfig="aiConfig" />
+
           <!-- 尺寸 -->
           <div v-if="mode === 'cards'" class="grid grid-cols-2 gap-2" role="radiogroup" aria-label="圖卡尺寸">
             <button v-for="(s, key) in CARD_SIZES" :key="key" type="button" role="radio" :aria-checked="size === key"
               class="h-11 rounded-xl border text-sm font-bold" :class="size === key ? 'bg-[#2E2C29] text-white border-[#2E2C29]' : 'bg-white border-[#EDE6D3]'"
               :data-test="`recap-share-size-${key}`" @click="pickedSize = key">{{ s.label }}</button>
           </div>
+
+          <!-- 影片速度 -->
+          <section v-if="mode === 'video'">
+            <h4 class="text-sm font-bold mb-2">速度</h4>
+            <div class="grid grid-cols-3 gap-2" role="radiogroup" aria-label="影片速度">
+              <button v-for="s in VIDEO_SPEEDS" :key="s.id" type="button" role="radio" :aria-checked="speed === s.id"
+                class="h-12 rounded-xl border text-sm font-bold leading-tight" :class="speed === s.id ? 'bg-[#2E2C29] text-white border-[#2E2C29]' : 'bg-white border-[#EDE6D3]'"
+                :data-test="`recap-video-speed-${s.id}`" @click="speed = s.id">{{ s.label }}<span class="block text-[11px] font-normal opacity-80">每張 {{ s.sec }} 秒</span></button>
+            </div>
+          </section>
 
           <!-- 圖卡 -->
           <section>
@@ -87,10 +99,10 @@
           </section>
 
           <p v-if="mode === 'video'" class="text-xs text-[#6E695F]" data-test="recap-video-hint">
-            直式 9:16，每張 {{ VIDEO_CARD_SEC }} 秒。{{ chosen.length > VIDEO_MAX_CARDS ? `影片最多 ${VIDEO_MAX_CARDS} 張，會從你選的 ${chosen.length} 張平均挑。` : '' }}製作時請留在這一頁。
+            直式 9:16。{{ chosen.length > videoMax ? `這個速度最多 ${videoMax} 張（IG 限動一段 60 秒），會從你選的 ${chosen.length} 張平均挑。` : '' }}製作時請留在這一頁。
           </p>
 
-          <label class="flex items-start gap-2 text-sm">
+          <label v-if="theme.art !== 'railway'" class="flex items-start gap-2 text-sm">
             <input v-model="showMap" type="checkbox" class="mt-1 w-4 h-4 accent-[#E6B422]" data-test="recap-share-map" />
             <span>顯示路線地圖<span class="block text-xs text-[#6E695F]">「數字與路線」卡放真的地圖加上每天的路線；關掉就只放數字。</span></span>
           </label>
@@ -120,7 +132,7 @@
               <font-awesome-icon :icon="canShareVideo ? 'fa-solid fa-share-nodes' : 'fa-solid fa-download'" class="mr-2" />{{ canShareVideo ? '分享影片' : '下載影片' }}
             </button>
             <button v-else type="button" class="w-full h-12 rounded-xl bg-[#E6B422] text-[#2E2C29] font-black disabled:opacity-40" :disabled="!chosen.length || preparing" data-test="recap-video-make" @click="makeVideo">
-              <font-awesome-icon icon="fa-solid fa-film" class="mr-2" />做成 {{ Math.round(videoSeconds(chosen.length)) }} 秒影片
+              <font-awesome-icon icon="fa-solid fa-film" class="mr-2" />做成 {{ Math.round(videoSeconds(chosen.length, cardSec)) }} 秒影片
             </button>
           </template>
           <button v-else type="button" class="w-full h-12 rounded-xl bg-[#E6B422] text-[#2E2C29] font-black disabled:opacity-40"
@@ -142,7 +154,11 @@ import type { RecapText } from '../../services/recapAi'
 import { availableCards, cardFileName, CARD_SIZES, CARD_THEMES, themeOf, type CardSize, type CardSpec } from '../../utils/recapCards'
 import { canvasToBlob, COVER_MAP, coverMapKey, loadImage, mapShotKey, renderCard, statsMapBox, type CardData } from './recapCardDraw'
 import { renderMapShot, type MapShot } from './recapMapShot'
-import { pickForVideo, videoSeconds, VIDEO_CARD_SEC, VIDEO_MAX_CARDS } from '../../utils/recapVideoPlan'
+import RecapLandmarks from './RecapLandmarks.vue'
+import { loadLandmarks } from '../../services/landmarkAi'
+import type { AiCallConfig } from '../../services/geminiClient'
+import type { Landmark } from '../../utils/landmarkShapes'
+import { maxCards, pickForVideo, secOf, videoSeconds, VIDEO_SPEEDS, type VideoSpeed } from '../../utils/recapVideoPlan'
 
 const props = defineProps<{
   isOpen: boolean
@@ -153,11 +169,15 @@ const props = defineProps<{
   dateRange: string
   money: (n: number) => string
   myUid: string
+  tripId: string
+  city: string
+  aiConfig: AiCallConfig | null
 }>()
 const emit = defineEmits<{ (e: 'close'): void }>()
 const { zIndex } = useDynamicZIndex(toRef(props, 'isOpen'))
 
 const THEME_KEY = 'easy_trip_recap_theme_v1'
+const SPEED_KEY = 'easy_trip_recap_speed_v1'
 const MODES = [{ id: 'cards', label: '圖卡' }, { id: 'video', label: '影片' }] as const
 const mode = ref<'cards' | 'video'>('cards')
 const pickedSize = ref<CardSize>('post')
@@ -166,10 +186,17 @@ const size = computed<CardSize>(() => (mode.value === 'video' ? 'story' : picked
 const themeId = ref<string>((() => { try { return localStorage.getItem(THEME_KEY) || '' } catch { return '' } })())
 const theme = computed(() => themeOf(themeId.value))
 watch(themeId, v => { try { localStorage.setItem(THEME_KEY, v) } catch { /* 無痕模式存不了就算了 */ } })
+/** 影片速度，記住上次選的 */
+const speed = ref<VideoSpeed>((() => { try { return VIDEO_SPEEDS.find(s => s.id === localStorage.getItem(SPEED_KEY))?.id } catch { return undefined } })() || 'normal')
+watch(speed, v => { try { localStorage.setItem(SPEED_KEY, v) } catch { /* 無痕模式存不了就算了 */ } })
+const cardSec = computed(() => secOf(speed.value))
+const videoMax = computed(() => maxCards(cardSec.value))
 const showOthers = ref(false)
 const showMap = ref(true)
 /** 封面：'map' 或照片網址；空字串代表用預設（第一張日記照片） */
 const coverPick = ref('')
+/** AI 畫的景點（只有拼貼、鐵路用得到） */
+const landmarks = shallowRef<Landmark[]>([])
 const selected = reactive(new Set<string>())
 const thumbs = reactive<Record<string, string>>({})
 const images = new Map<string, HTMLImageElement | null>()
@@ -200,7 +227,7 @@ const canShareVideo = computed(() => canShare('a.mp4', 'video/mp4'))
 
 const cardData = (): CardData => ({
   recap: props.recap, text: props.text, tripTitle: props.tripTitle, travelers: props.travelers,
-  dateRange: props.dateRange, money: props.money, myUid: props.myUid, showOthers: showOthers.value, showMap: showMap.value, maps, images, cover: coverPick.value || undefined,
+  dateRange: props.dateRange, money: props.money, myUid: props.myUid, showOthers: showOthers.value, showMap: showMap.value, maps, images, cover: coverPick.value || undefined, landmarks: landmarks.value,
 })
 
 /** 封面可以選的：地圖＋每天前幾張照片（最多 8 張） */
@@ -219,6 +246,7 @@ function photoUrls(): string[] {
 
 async function prepare() {
   preparing.value = true
+  landmarks.value = loadLandmarks(props.tripId, props.recap)
   error.value = ''
   try {
     const urls = photoUrls().filter(u => !images.has(u))
@@ -229,25 +257,22 @@ async function prepare() {
     urls.forEach((u, i) => images.set(u, loaded[i]))
     missingPhotos.value = [...images.entries()].filter(([u, im]) => !im && !u.startsWith('data:')).length
     if (!selected.size) specs.value.forEach(s => selected.add(s.id))
-    drawThumbs()
+    // 頁碼、左右相連都照「要分享的那一疊」算；沒勾的照全部的順序
+    await drawThumbs()
   } finally {
     preparing.value = false
   }
   scheduleBuild()
 }
 
-/** 頁碼照「要分享的那一疊」算；沒勾的卡片預覽時照全部的順序 */
-function pageOf(s: CardSpec) {
-  const list = chosen.value.length && selected.has(s.id) ? chosen.value : specs.value
-  return { page: Math.max(0, list.findIndex(x => x.id === s.id)), total: list.length }
-}
-
 /** 數字卡的地圖底圖：每種尺寸＋地圖樣式畫一次，畫好再重畫縮圖 */
 function ensureMap(): Promise<void> {
   const jobs: Promise<void>[] = []
-  if (showMap.value && specs.value.some(s => s.kind === 'stats')) jobs.push(mapJob(mapShotKey(size.value, theme.value), statsMapBox(size.value)))
+  if (theme.value.art === 'railway') return Promise.resolve() // 鐵路不放地圖
+  if (showMap.value && specs.value.some(s => s.kind === 'stats')) jobs.push(mapJob(mapShotKey(size.value, theme.value), statsMapBox(size.value, theme.value)))
   const coverIsMap = coverPick.value === 'map' || (!coverPick.value && !props.recap.cover && showMap.value)
-  if (coverIsMap) jobs.push(mapJob(coverMapKey(theme.value), COVER_MAP))
+  if (coverIsMap && theme.value.art) jobs.push(mapJob(mapShotKey(size.value, theme.value), statsMapBox(size.value, theme.value)))
+  else if (coverIsMap) jobs.push(mapJob(coverMapKey(theme.value), COVER_MAP))
   return Promise.all(jobs).then(() => undefined)
 }
 
@@ -263,12 +288,42 @@ function mapJob(key: string, box: { w: number; h: number }): Promise<void> {
   return mapPending.get(key)!
 }
 
-function drawThumbs() {
-  const d = cardData()
-  specs.value.forEach(s => { thumbs[s.id] = renderCard(s, size.value, d, { theme: theme.value, ...pageOf(s), scale: 0.25 }).toDataURL('image/jpeg', 0.8) })
+/** 「桌上拼貼」「一條鐵路」的畫法與字型，選到才載入 */
+let art: typeof import('./styles') | null = null
+const artFonts = new Set<string>()
+async function ensureArt() {
+  const t = theme.value
+  if (!t.art) return
+  art = await import('./styles')
+  // 字型照這趟的字抓；AI 文字更新過就再抓一次
+  const key = `${t.id}:${props.text?.updatedAt || ''}`
+  if (artFonts.has(key)) return
+  await art.loadArtFonts(t, [props.recap, props.text, props.travelers, props.tripTitle])
+  artFonts.add(key)
 }
 
-const buildKey = () => JSON.stringify([size.value, theme.value.id, showOthers.value, showMap.value, coverPick.value, chosen.value.map(s => s.id), props.text?.updatedAt || ''])
+/** 畫 list 裡的第 i 張；鐵路那種左右相連的要知道整疊有哪些 */
+function drawOne(list: CardSpec[], i: number, d: CardData, scale = 1): HTMLCanvasElement {
+  const t = theme.value
+  if (t.art && art) return art.renderArtCard(list, i, size.value, d, t, scale)
+  return renderCard(list[i], size.value, d, { theme: t, page: i, total: list.length, scale })
+}
+
+let thumbRun = 0
+async function drawThumbs() {
+  const run = ++thumbRun
+  await ensureArt()
+  const d = cardData()
+  for (const s of specs.value) {
+    if (run !== thumbRun) return
+    const list = chosen.value.length && selected.has(s.id) ? chosen.value : specs.value
+    thumbs[s.id] = drawOne(list, list.findIndex(x => x.id === s.id), d, 0.25).toDataURL('image/jpeg', 0.8)
+    // 這兩種畫起來比較久，一張一張讓畫面有空更新
+    if (theme.value.art) await new Promise(r => setTimeout(r))
+  }
+}
+
+const buildKey = () => JSON.stringify([size.value, theme.value.id, showOthers.value, showMap.value, coverPick.value, chosen.value.map(s => s.id), props.text?.updatedAt || '', theme.value.art ? landmarks.value : 0])
 
 let timer: ReturnType<typeof setTimeout> | null = null
 function scheduleBuild() {
@@ -283,11 +338,12 @@ async function build(): Promise<File[]> {
   if (ready?.key === key) return ready.files
   building.value = true
   try {
+    await ensureArt()
     const d = cardData()
     const files: File[] = []
     const list = chosen.value
     for (const [i, s] of list.entries()) {
-      const blob = await canvasToBlob(renderCard(s, size.value, d, { theme: theme.value, page: i, total: list.length }))
+      const blob = await canvasToBlob(drawOne(list, i, d))
       files.push(new File([blob], cardFileName(i, s), { type: 'image/png' }))
     }
     if (buildKey() === key) ready = { key, files }
@@ -324,20 +380,22 @@ async function makeVideo() {
   making.value = true
   progress.value = 0
   try {
-    await ensureMap()
+    await Promise.all([ensureMap(), ensureArt()])
     const { renderRecapVideo } = await import('./recapVideo')
-    const list = pickForVideo(chosen.value)
+    const list = pickForVideo(chosen.value, videoMax.value)
+    const sec = cardSec.value
     const d = cardData()
     const t = theme.value
     // total: 1 → 不畫頁碼和「往左滑」的提示
     const blob = await renderRecapVideo({
-      cards: list.length, signal: mine.signal,
+      cards: list.length, sec, signal: mine.signal,
+      ...(t.art && art ? { frame: art.artFrames(list, d, t, sec) } : {}),
       draw: i => renderCard(list[i], 'story', d, { theme: t, page: 0, total: 1 }),
       onProgress: r => { if (job === mine) progress.value = Math.round(r * 100) },
     })
     if (job !== mine) return
     const file = new File([blob], 'easytrip-recap.mp4', { type: 'video/mp4' })
-    video.value = { url: URL.createObjectURL(blob), file, seconds: videoSeconds(list.length) }
+    video.value = { url: URL.createObjectURL(blob), file, seconds: videoSeconds(list.length, sec) }
     await nextTick()
     videoBox.value?.scrollIntoView?.({ block: 'center' })
   } catch (e) {
@@ -353,8 +411,8 @@ async function makeVideo() {
 onBeforeUnmount(clearVideo)
 
 watch(() => props.isOpen, open => { if (open) prepare(); else clearVideo() })
-watch([size, themeId, showOthers, showMap, coverPick, () => chosen.value.map(s => s.id).join()], clearVideo)
-watch([size, themeId, showOthers, showMap, coverPick], () => { if (props.isOpen && !preparing.value) { drawThumbs(); scheduleBuild(); ensureMap() } })
+watch([size, themeId, speed, showOthers, showMap, coverPick, landmarks, () => chosen.value.map(s => s.id).join()], clearVideo)
+watch([size, themeId, showOthers, showMap, coverPick, landmarks], () => { if (props.isOpen && !preparing.value) { drawThumbs(); scheduleBuild(); ensureMap() } })
 watch(() => chosen.value.map(s => s.id).join(), () => { if (props.isOpen && !preparing.value) { drawThumbs(); scheduleBuild() } })
 // 勾了／取消「也放旅伴的」時，語錄卡會出現或消失：新出現的預設勾選
 watch(specs, (now, before) => {

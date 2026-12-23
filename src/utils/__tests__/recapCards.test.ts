@@ -55,15 +55,15 @@ describe('回顧圖卡', () => {
         expect(cardFileName(11, { id: 'day-3', kind: 'day', label: 'Day 4', day: 3 })).toBe('easytrip-12-day-3.png')
     })
 
-    it('三種版型的文字、強調色對底色都達 WCAG AA（4.5:1），也不用純黑純白', () => {
-        expect(CARD_THEMES.length).toBe(3)
-        for (const t of CARD_THEMES) {
+    it('每種版型的文字、強調色對底色都達 WCAG AA（4.5:1），也不用純黑純白', () => {
+        expect(CARD_THEMES.length).toBe(5)
+        for (const t of CARD_THEMES.filter(x => !x.art)) { // 拼貼、鐵路自己畫，不用這組顏色寫字
             for (const c of [t.text, t.body, t.muted, t.accent]) expect(contrastRatio(c, t.bg), `${t.id} ${c}`).toBeGreaterThanOrEqual(4.5)
             expect(contrastRatio(t.body, t.surface), `${t.id} body/surface`).toBeGreaterThanOrEqual(4.5)
             expect(contrastRatio(t.onAccent, t.accent), `${t.id} onAccent`).toBeGreaterThanOrEqual(4.5)
             for (const c of [t.bg, t.text]) expect(['#FFFFFF', '#000000']).not.toContain(c.toUpperCase())
         }
-        expect(themeOf('nope').id).toBe('notebook')
+        expect(themeOf('nope').id).toBe('collage')
         expect(themeOf('night').id).toBe('night')
     })
 

@@ -284,7 +284,8 @@
     </div>
 
     <RecapShareModal :isOpen="shareOpen" :recap="recap" :text="aiText" :tripTitle="recap.title || '我的旅程'" :travelers="travelerNames"
-      :dateRange="dateRange" :money="money" :myUid="diary.myId" @close="shareOpen = false" />
+      :dateRange="dateRange" :money="money" :myUid="diary.myId" :tripId="list.activeTripId" :city="store.settings.destination?.city || ''"
+      :aiConfig="store.settings.aiSettings || null" @close="shareOpen = false" />
     <ConfirmModal :isOpen="dialog.isOpen.value" :title="dialog.title.value" :message="dialog.message.value" :showCancel="dialog.showCancel.value"
       @close="dialog.close" @confirm="dialog.confirm" />
   </div>

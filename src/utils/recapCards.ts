@@ -33,7 +33,9 @@ export type CardSize = keyof typeof CARD_SIZES
  * 文字顏色對 bg 的對比度都要 4.5:1 以上（recapCards.test.ts 會檢查）。
  */
 export interface CardTheme {
-    id: 'notebook' | 'night' | 'breeze'
+    id: 'collage' | 'railway' | 'notebook' | 'night' | 'breeze'
+    /** 整張用畫的、影片會動的風格（components/recap/styles） */
+    art?: 'collage' | 'railway'
     name: string
     desc: string
     bg: string
@@ -51,6 +53,16 @@ export interface CardTheme {
 }
 
 export const CARD_THEMES: CardTheme[] = [
+    {
+        id: 'collage', art: 'collage', name: '桌上拼貼', desc: '照片、紙膠帶、貼紙和手寫字，影片會一件件貼上去',
+        bg: '#24645B', surface: '#FBFCFB', line: '#F8DC6A', text: '#FFFFFF', body: '#FFFFFF', muted: '#FFFFFF', accent: '#F8DC6A', onAccent: '#26313A',
+        photo: 'framed', map: 'positron',
+    },
+    {
+        id: 'railway', art: 'railway', name: '一條鐵路', desc: '一天一站的旅行海報，左右接成一條路線',
+        bg: '#FBF2DF', surface: '#5590A3', line: '#73996A', text: '#1E313B', body: '#1E313B', muted: '#3F535B', accent: '#B5362A', onAccent: '#FFFFFF',
+        photo: 'framed', map: 'positron',
+    },
     {
         id: 'notebook', name: '手帳米白', desc: '米白紙感、圓角相框，像旅行手帳',
         bg: '#F4F1EA', surface: '#E9E3D5', line: '#DCD3C0', text: '#2B2925', body: '#47423B', muted: '#68625A', accent: '#B8430F', onAccent: '#FFF8F0',

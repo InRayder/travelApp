@@ -17,6 +17,7 @@ import type { RecapText } from '../../services/recapAi'
 import { CARD_SIZES, clipChars, clipSentences, projectRoutes, visibleQuotes, wrapText, type CardSize, type CardSpec, type CardTheme } from '../../utils/recapCards'
 import { dayColor } from './recapColors'
 import type { MapShot } from './recapMapShot'
+import type { Landmark } from '../../utils/landmarkShapes'
 
 export interface CardData {
     recap: Recap
@@ -34,6 +35,8 @@ export interface CardData {
     maps: Map<string, MapShot | null>
     /** 封面用哪張照片的網址；'map' 是用地圖當封面（沒給就用第一張日記照片） */
     cover?: string
+    /** AI 畫的當地景點（只有「桌上拼貼」「一條鐵路」會用） */
+    landmarks?: Landmark[]
     /** 照片網址 → 載好的圖（載不到是 null） */
     images: Map<string, HTMLImageElement | null>
 }
@@ -52,10 +55,11 @@ interface Page { ctx: Ctx; h: number; size: CardSize; d: CardData; t: CardTheme;
 
 /** 數字卡上地圖的位置（固定，才能先在背景把地圖畫好） */
 const STATS_MAP_Y = 472
-export function statsMapBox(size: CardSize) {
+export function statsMapBox(size: CardSize, theme: CardTheme) {
+    if (theme.art) return { x: X, y: 0, w: CW, h: size === 'story' ? 900 : 760 }
     return { x: X, y: STATS_MAP_Y, w: CW, h: CARD_SIZES[size].h - BOT - 80 - STATS_MAP_Y }
 }
-export const mapShotKey = (size: CardSize, theme: CardTheme) => `${size}:${theme.map}`
+export const mapShotKey = (size: CardSize, theme: CardTheme) => `${size}:${theme.map}:${statsMapBox(size, theme).h}`
 /** 封面地圖的大小（兩種尺寸一樣，都在中間的正方形裡） */
 export const COVER_MAP = { w: CW, h: Math.round(1012 * 0.56) }
 export const coverMapKey = (theme: CardTheme) => `cover:${theme.map}`
@@ -233,7 +237,7 @@ function drawRoutes(ctx: Ctx, d: CardData, box: { x: number; y: number; w: numbe
 
 // ── 封面（大字報型）：標題與焦點都在中間 1012×1012 的正方形內 ──
 
-function coverTitle(d: CardData): string {
+export function coverTitle(d: CardData): string {
     const ai = d.text?.title || ''
     const n = Array.from(ai).length
     return n && n <= 16 ? ai : clipChars(d.recap.title || '我的旅程', 16)
@@ -308,7 +312,7 @@ function stats(p: Page) {
         return
     }
     head(p.ctx, BODY_TOP)
-    const box = statsMapBox(p.size)
+    const box = statsMapBox(p.size, t)
     // 真的地圖當底圖，路線用地圖自己的投影疊上去
     mapBox(p.ctx, d, t, box, d.maps.get(mapShotKey(p.size, t)))
     frame(p, '旅程數據')

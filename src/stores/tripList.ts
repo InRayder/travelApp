@@ -1,4 +1,5 @@
 import { defineStore } from 'pinia'
+import { LANDMARK_KEY_PREFIX } from '../utils/landmarkShapes'
 import type { TripMeta } from './types'
 import { hashString } from './tripCore/cloudDocs'
 import { EXAMPLE_TRIP, LEGACY_EXAMPLE_FINGERPRINTS } from '../data/exampleTrip'
@@ -165,6 +166,7 @@ export const useTripListStore = defineStore('tripList', {
             this.trips = this.trips.filter(t => t.id !== id)
             localStorage.removeItem(getTripStorageKey(id))
             localStorage.removeItem(EXAMPLE_MARK_PREFIX + id)
+            localStorage.removeItem(LANDMARK_KEY_PREFIX + id)
 
             if (this.activeTripId === id) {
                 this.activeTripId = this.trips[0]?.id || LEGACY_TRIP_ID
@@ -210,14 +212,14 @@ export const useTripListStore = defineStore('tripList', {
                 if (existing) Object.assign(existing, remote)
                 else this.trips.push(remote)
             }
-            removed.forEach(id => localStorage.removeItem(getTripStorageKey(id)))
+            removed.forEach(id => { localStorage.removeItem(getTripStorageKey(id)); localStorage.removeItem(LANDMARK_KEY_PREFIX + id) })
             this.ensureActive()
             this.saveIndex()
             return removed
         },
         /** 登出：清掉這台裝置上的雲端行程快取（雲端資料不受影響），只留本機行程 */
         removeCloudTrips() {
-            this.trips.filter(t => t.cloud).forEach(t => localStorage.removeItem(getTripStorageKey(t.id)))
+            this.trips.filter(t => t.cloud).forEach(t => { localStorage.removeItem(getTripStorageKey(t.id)); localStorage.removeItem(LANDMARK_KEY_PREFIX + t.id) })
             this.trips = this.trips.filter(t => !t.cloud)
             this.ensureActive()
             this.saveIndex()

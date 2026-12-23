@@ -14,8 +14,12 @@ const SIZES = [{ width: 1080, height: 1920, bitrate: 5_000_000 }, { width: 720, 
 
 export async function renderRecapVideo(o: {
     cards: number
-    /** 畫第 i 張圖卡（1080×1920） */
+    /** 一張停幾秒 */
+    sec: number
+    /** 畫第 i 張圖卡（1080×1920）；影片是一張張靜態圖卡淡入 */
     draw: (i: number) => HTMLCanvasElement
+    /** 會動的風格：直接畫第 t 秒的整個畫面（座標 1080×1920），有給就不用 draw */
+    frame?: (ctx: CanvasRenderingContext2D, t: number) => void
     onProgress?: (ratio: number) => void
     signal: AbortSignal
 }): Promise<Blob> {
@@ -39,16 +43,21 @@ export async function renderRecapVideo(o: {
     }
     try {
         await output.start()
-        const frames = Math.round(videoSeconds(o.cards) * VIDEO_FPS)
+        const frames = Math.round(videoSeconds(o.cards, o.sec) * VIDEO_FPS)
         for (let f = 0; f < frames; f++) {
             o.signal.throwIfAborted()
-            const layers = layersAt(f / VIDEO_FPS, o.cards)
-            for (const i of [...live.keys()]) if (i < layers[0].card) release(i)
-            for (const l of layers) {
-                if (!live.has(l.card)) live.set(l.card, o.draw(l.card))
-                const w = width * l.scale, h = height * l.scale
-                ctx.globalAlpha = l.alpha
-                ctx.drawImage(live.get(l.card)!, (width - w) / 2, (height - h) / 2, w, h)
+            if (o.frame) {
+                ctx.setTransform(width / 1080, 0, 0, height / 1920, 0, 0)
+                o.frame(ctx, f / VIDEO_FPS)
+            } else {
+                const layers = layersAt(f / VIDEO_FPS, o.cards, o.sec)
+                for (const i of [...live.keys()]) if (i < layers[0].card) release(i)
+                for (const l of layers) {
+                    if (!live.has(l.card)) live.set(l.card, o.draw(l.card))
+                    const w = width * l.scale, h = height * l.scale
+                    ctx.globalAlpha = l.alpha
+                    ctx.drawImage(live.get(l.card)!, (width - w) / 2, (height - h) / 2, w, h)
+                }
             }
             await source.add(f / VIDEO_FPS, 1 / VIDEO_FPS)
             // 讓畫面有空更新進度、收到「取消」
