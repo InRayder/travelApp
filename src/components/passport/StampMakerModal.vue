@@ -32,19 +32,18 @@
               </figure>
               <figure>
                 <div class="relative">
-                  <canvas ref="stampEl" width="720" height="720" class="block w-full aspect-square rounded-xl bg-white transition-opacity" :class="[moving ? 'opacity-30' : '', erasing ? 'touch-none cursor-crosshair ring-2 ring-[#C99A12]' : '']" :aria-label="`印章預覽${erasing ? '，塗抹可以擦掉線條' : ''}`" data-test="stamp-preview"
-                    @pointerdown="eraseDown" @pointermove="eraseMove" @pointerup="eraseUp" @pointercancel="eraseUp"></canvas>
+                  <canvas ref="stampEl" width="720" height="720" class="block w-full aspect-square rounded-xl bg-white transition-opacity" :class="moving ? 'opacity-30' : ''" role="img" aria-label="印章預覽" data-test="stamp-preview"></canvas>
                   <span v-if="busy" class="absolute inset-0 flex items-center justify-center rounded-xl bg-white/60"><font-awesome-icon icon="fa-solid fa-spinner" spin class="text-xl text-[#C99A12]" /></span>
                 </div>
-                <figcaption class="mt-1.5 text-xs text-[#6E695F]">{{ moving ? '放開後更新' : erasing ? '塗一下就擦掉' : '印章' }}</figcaption>
+                <figcaption class="mt-1.5 text-xs text-[#6E695F]">{{ moving ? '放開後更新' : '印章' }}</figcaption>
               </figure>
             </div>
             <p v-if="empty" class="-mt-3 text-sm text-[#B4533A]" role="alert" data-test="stamp-empty">這個範圍找不到清楚的線條。移到有輪廓的地方，或換一張照片。</p>
 
             <div class="-mt-3 flex flex-wrap gap-2">
               <label class="h-10 px-3 rounded-xl bg-[#F1EDE2] text-sm font-bold flex items-center cursor-pointer">換照片<input type="file" accept="image/*" class="sr-only" @change="onFile" /></label>
-              <button type="button" class="h-10 px-3 rounded-xl text-sm font-bold" :class="erasing ? 'bg-[#2E2C29] text-white' : 'bg-[#F1EDE2]'" :aria-pressed="erasing" data-test="stamp-erase" @click="erasing = !erasing"><font-awesome-icon icon="fa-solid fa-eraser" class="mr-1.5" />擦除</button>
-              <button v-if="strokes.length" type="button" class="h-10 px-3 rounded-xl bg-[#F1EDE2] text-sm font-bold" data-test="stamp-erase-undo" @click="undoErase">退一筆</button>
+              <button type="button" class="h-10 px-3 rounded-xl bg-[#2E2C29] text-white text-sm font-bold disabled:opacity-50" :disabled="moving || busy || !baseArt" data-test="stamp-retouch-open" @click="retouching = true"><font-awesome-icon icon="fa-solid fa-pen" class="mr-1.5" />細修</button>
+              <span class="self-center text-xs text-[#6E695F]">{{ edits.length ? `改了 ${edits.length} 筆` : '放大後畫線、塗黑、擦掉' }}</span>
             </div>
 
             <div>
@@ -53,7 +52,7 @@
               </div>
               <div class="mt-3 grid grid-cols-[auto_minmax(0,1fr)] items-center gap-x-3 gap-y-1 text-sm">
                 <label for="stamp-zoom">放大</label>
-                <input id="stamp-zoom" v-model.number="crop.zoom" type="range" min="1" max="4" step="0.02" class="h-9 accent-[#2E2C29]" @change="schedule(0)" />
+                <input id="stamp-zoom" v-model.number="crop.zoom" type="range" min="1" max="4" step="0.02" class="h-9 accent-[#2E2C29]" @change="nextTick(() => schedule())" />
                 <!-- .lazy：手指放開才更新，拖動途中不重算 -->
                 <template v-for="s in SLIDERS" :key="s.key">
                   <button type="button" class="h-9 flex items-center gap-1.5 text-left" :aria-expanded="hint === s.key" :data-test="`stamp-hint-open-${s.key}`" @click="hint = hint === s.key ? null : s.key">
@@ -66,7 +65,8 @@
               <label class="mt-1 h-10 flex items-center gap-2.5 text-sm"><input v-model="line.cut" type="checkbox" class="w-5 h-5 accent-[#2E2C29]" data-test="stamp-cut" />去掉天空</label>
             </div>
 
-            <StampLookFields v-model="look" :suggestions="suggestions" />
+            <StampLookFields v-model="look" :suggestions="suggestions" @pick="pickStop" />
+            <StampPlaceField v-model="place" :note="placeNote" />
           </template>
           <p v-if="error" class="text-sm text-[#B4533A]" role="alert" data-test="stamp-error">{{ error }}</p>
         </div>
@@ -75,6 +75,7 @@
           <button type="button" class="w-full h-12 rounded-xl bg-[#E6B422] text-[#2E2C29] font-bold disabled:opacity-50" :disabled="moving || busy || saving || empty || !baseArt" data-test="stamp-save" @click="save">{{ saving ? '存檔中…' : '放進印章盒' }}</button>
         </footer>
       </div>
+      <StampRetouchModal v-if="retouching && baseArt" :art="baseArt" :start="artEdits" :photo="cropped" :ink="look.ink" :frame="look.frame" @cancel="retouching = false" @done="applyEdits" />
     </div>
   </transition>
 </template>
@@ -86,10 +87,14 @@ import { useTripStore } from '../../stores/trip'
 import { makeInk, readPhoto } from '../../services/stampMaker'
 import { newStampId, saveStamp, type Stamp } from '../../services/stampBox'
 import type { StampStyle } from '../../utils/stampEngine'
-import { artBox, cropRect, drawStamp, eraseArt, inkToArt, stampFontReady, stampThumb, STAMP_INKS, STAMP_SIZE, type StampLook } from '../../utils/stampDraw'
+import { cropPhoto, cropRect, drawOps, drawStamp, inkToArt, opsToArt, opsToPhoto, stampFontReady, stampThumb, MAX_STAMP_NAME, STAMP_INKS, STAMP_SIZE, type StampLook, type StampOp } from '../../utils/stampDraw'
 import { localIsoDate, tripPhase } from '../../utils/today'
 import StampLineHint, { type StampHintKind } from './StampLineHint.vue'
 import StampLookFields from './StampLookFields.vue'
+import StampRetouchModal from './StampRetouchModal.vue'
+import StampPlaceField from './StampPlaceField.vue'
+import { readPhotoInfo } from '../../utils/photoInfo'
+import { placeFromPhoto, toPlace, type StampPlace, type StampStop } from '../../utils/stampPlace'
 
 const props = defineProps<{ isOpen: boolean }>()
 const emit = defineEmits<{ (e: 'close'): void; (e: 'saved', s: Stamp): void }>()
@@ -102,8 +107,6 @@ const SLIDERS = computed<{ key: 'detail' | 'thick'; label: string; hint: StampHi
   { key: 'detail', label: '線條多寡', hint: 'detail' },
   line.style === 'block' ? { key: 'thick', label: '塗黑多寡', hint: 'dark' } : { key: 'thick', label: '線條粗細', hint: 'thick' },
 ])
-/** 擦除筆刷半徑（線條圖的比例） */
-const BRUSH = .035
 type Point = [number, number]
 
 const photo = shallowRef<HTMLCanvasElement | null>(null)
@@ -113,8 +116,9 @@ const stampEl = ref<HTMLCanvasElement | null>(null)
 const crop = reactive({ cx: .5, cy: .5, zoom: 1 })
 const line = reactive({ style: 'line' as StampStyle, detail: .25, thick: .5, cut: true })
 const look = ref<StampLook>({ name: '', date: '', frame: 'round', ink: STAMP_INKS[0].id })
-const strokes = ref<Point[][]>([])
-const erasing = ref(false)
+/** 細修，座標記在照片上 */
+const edits = shallowRef<StampOp[]>([])
+const retouching = ref(false)
 const reading = ref(false)
 const busy = ref(false)
 /** 範圍正在改、手還沒放開 */
@@ -129,18 +133,46 @@ const phase = computed(() => tripPhase(store.startDate, store.days.length, new D
 /** 目前行程的站名：旅途中先列今天的 */
 const suggestions = computed(() => {
   const p = phase.value, days = p.phase === 'during' ? [store.days[p.dayIndex], ...store.days] : store.days
-  const names = days.flatMap(d => d?.events || []).filter(e => e.category === 'fun').map(e => e.title.trim()).filter(Boolean)
-  return [...new Set(names)].slice(0, 12)
+  const stops = new Map<string, StampStop>()
+  for (const e of days.flatMap(d => d?.events || [])) {
+    const title = e.title.trim()
+    if (e.category === 'fun' && title && !stops.has(title)) stops.set(title, { title, lat: e.lat, lng: e.lng })
+  }
+  return [...stops.values()].slice(0, 12)
 })
+
+// ---- 地點 ----
+const IOS = /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1)
+const place = ref<StampPlace | null>(null)
+const placeNote = ref('')
+/** 自動帶入的字，使用者沒改過的話，換照片時可以跟著換 */
+let autoName = ''
+const shortName = (s: string) => [...s].slice(0, MAX_STAMP_NAME).join('')
+/** 從行程挑：字換成站名；地點也跟著換，但照片讀到的、自己標的比較準，不動 */
+function pickStop(s: StampStop) {
+  look.value = { ...look.value, name: shortName(s.title) }
+  if (!place.value || place.value.source === 'time' || place.value.source === 'trip') place.value = toPlace(s, 'trip') || place.value
+}
+async function applyPhotoInfo(file: File) {
+  const info = await readPhotoInfo(file), found = placeFromPhoto(info, store.days, store.startDate)
+  place.value = found
+  placeNote.value = found ? '' : info.date ? '照片裡沒有位置，只有時間，也對不上目前的行程。可以在地圖上標，或從上面挑行程的站。' : `照片裡沒有位置。${IOS ? '選照片時在「選項」打開「位置」就讀得到，也' : ''}可以在地圖上標，或從上面挑行程的站。`
+  const next = { ...look.value }
+  if (info.date) next.date = info.date
+  if (!next.name || next.name === autoName) next.name = autoName = shortName(found?.name || '')
+  look.value = next
+}
 
 watch(() => props.isOpen, open => {
   if (!open) return
   photo.value = baseArt.value = null
-  strokes.value = []
-  erasing.value = empty.value = saving.value = busy.value = moving.value = false
+  edits.value = []
+  retouching.value = empty.value = saving.value = busy.value = moving.value = false
   hint.value = null
   error.value = ''
   Object.assign(line, { style: 'line', detail: .25, thick: .5, cut: true })
+  place.value = null
+  placeNote.value = autoName = ''
   // 回國後補做的，日期先填那趟的第一天
   look.value = { name: '', date: phase.value.phase === 'after' && store.startDate ? store.startDate : localIsoDate(new Date()), frame: 'round', ink: STAMP_INKS[0].id }
 }, { immediate: true })
@@ -153,8 +185,9 @@ async function onFile(e: Event) {
   reading.value = true
   try {
     const c = await readPhoto(file)
+    await applyPhotoInfo(file)
     baseArt.value = null
-    strokes.value = []
+    edits.value = []
     Object.assign(crop, { cx: .5, cy: .5, zoom: 1 })
     photo.value = c
     await nextTick()
@@ -201,7 +234,6 @@ async function compute(mine: number) {
   }
 }
 watch(line, () => { if (photo.value) schedule() })
-// 範圍變了，之前擦的位置就對不上了
 watch(crop, () => {
   if (!photo.value) return
   // 前一次還沒算完的不要了；放開時（change、photoUp）才重算
@@ -209,7 +241,6 @@ watch(crop, () => {
   turn++
   busy.value = false
   moving.value = true
-  strokes.value = []
   drawPhoto()
 })
 
@@ -219,8 +250,19 @@ function finalArt(): HTMLCanvasElement | null {
   const c = document.createElement('canvas')
   c.width = c.height = base.width
   c.getContext('2d')!.drawImage(base, 0, 0)
-  for (const s of strokes.value) s.forEach((p, i) => eraseArt(c, s[Math.max(0, i - 1)], p, BRUSH))
+  drawOps(c, artEdits.value)
   return c
+}
+
+const cropNow = () => cropRect(photo.value!.width, photo.value!.height, crop.cx, crop.cy, crop.zoom)
+/** 細修換算到現在的範圍 */
+const artEdits = computed(() => (photo.value ? opsToArt(edits.value, cropNow()) : []))
+/** 給細修墊底的照片，打開時才裁 */
+const cropped = computed(() => (retouching.value && photo.value ? cropPhoto(photo.value, crop.cx, crop.cy, crop.zoom) : null))
+function applyEdits(ops: StampOp[]) {
+  edits.value = opsToPhoto(ops, cropNow())
+  retouching.value = false
+  redraw()
 }
 
 let frame = 0
@@ -284,27 +326,6 @@ function photoKey(e: KeyboardEvent) {
   void nextTick(() => { if (moving.value) { clearTimeout(keyTimer); keyTimer = setTimeout(() => { if (moving.value) schedule() }, 400) } })
 }
 
-// ---- 擦除 ----
-let drawing = false
-function artPoint(e: PointerEvent): Point {
-  const box = (e.currentTarget as HTMLElement).getBoundingClientRect(), [x, y, size] = artBox(look.value.frame)
-  return [((e.clientX - box.left) / box.width * STAMP_SIZE - x) / size, ((e.clientY - box.top) / box.height * STAMP_SIZE - y) / size]
-}
-function eraseDown(e: PointerEvent) {
-  if (!erasing.value || !baseArt.value) return
-  drawing = true;
-  (e.currentTarget as HTMLElement).setPointerCapture?.(e.pointerId)
-  strokes.value = [...strokes.value, [artPoint(e)]]
-  redraw()
-}
-function eraseMove(e: PointerEvent) {
-  if (!drawing) return
-  strokes.value[strokes.value.length - 1]?.push(artPoint(e))
-  redraw()
-}
-function eraseUp() { drawing = false }
-function undoErase() { strokes.value = strokes.value.slice(0, -1); redraw() }
-
 async function save() {
   const art = finalArt()
   if (!art || saving.value || busy.value) return
@@ -313,7 +334,7 @@ async function save() {
   try {
     const o = { ...look.value, name: look.value.name.trim() }
     await stampFontReady(o.name)
-    const stamp: Stamp = { ...o, id: newStampId(), art: art.toDataURL('image/png'), image: stampThumb(art, o), createdAt: new Date().toISOString() }
+    const stamp: Stamp = { ...o, id: newStampId(), art: art.toDataURL('image/png'), image: stampThumb(art, o), createdAt: new Date().toISOString(), ...(place.value ? { place: { ...place.value } } : {}) }
     await saveStamp(stamp)
     emit('saved', stamp)
     emit('close')

@@ -12,7 +12,9 @@
           <div class="sticky top-0 z-10 -mx-5 pb-2 bg-[#FDFCF6]">
             <canvas ref="el" width="720" height="720" class="block w-52 aspect-square mx-auto" role="img" :aria-label="`印章：${look.name}`"></canvas>
           </div>
+          <button type="button" class="self-center h-10 px-4 rounded-xl bg-[#F1EDE2] text-sm font-bold" :disabled="!art" data-test="detail-retouch-open" @click="retouching = true"><font-awesome-icon icon="fa-solid fa-pen" class="mr-1.5" />細修線條</button>
           <StampLookFields v-model="look" />
+          <StampPlaceField v-model="place" />
           <p v-if="error" class="text-sm text-[#B4533A]" role="alert">{{ error }}</p>
           <button type="button" class="self-start h-11 text-sm font-bold text-[#B4533A]" data-test="stamp-delete" @click="confirmDelete.open('刪除這顆印章？', '刪掉就找不回來了。', remove)"><font-awesome-icon icon="fa-solid fa-trash" class="mr-1.5" />刪除印章</button>
         </div>
@@ -21,6 +23,7 @@
           <button type="button" class="flex-1 h-12 rounded-xl bg-[#E6B422] text-[#2E2C29] font-bold disabled:opacity-50" :disabled="!dirty || busy" data-test="stamp-update" @click="update">儲存修改</button>
         </footer>
       </div>
+      <StampRetouchModal v-if="retouching && art" :art="art" :start="ops" :ink="look.ink" :frame="look.frame" @cancel="retouching = false" @done="applyOps" />
       <ConfirmModal :isOpen="confirmDelete.isOpen.value" :title="confirmDelete.title.value" :message="confirmDelete.message.value" type="danger" confirmText="刪除" @confirm="confirmDelete.confirm" @close="confirmDelete.close" />
     </div>
   </transition>
@@ -30,10 +33,13 @@
 import { computed, nextTick, ref, shallowRef, watch } from 'vue'
 import ConfirmModal from '../ConfirmModal.vue'
 import StampLookFields from './StampLookFields.vue'
+import StampRetouchModal from './StampRetouchModal.vue'
+import StampPlaceField from './StampPlaceField.vue'
+import type { StampPlace } from '../../utils/stampPlace'
 import { useConfirmModal } from '../../composables/useConfirmModal'
 import { useDynamicZIndex } from '../../composables/useZIndex'
 import { deleteStamp, saveStamp, type Stamp } from '../../services/stampBox'
-import { drawStamp, loadImage, stampFontReady, stampThumb, STAMP_INKS, STAMP_SIZE, type StampLook } from '../../utils/stampDraw'
+import { ART_SIZE, drawOps, drawStamp, loadImage, stampFontReady, stampThumb, STAMP_INKS, STAMP_SIZE, type StampLook, type StampOp } from '../../utils/stampDraw'
 
 const props = defineProps<{ stamp: Stamp | null }>()
 const emit = defineEmits<{ (e: 'close'): void }>()
@@ -43,12 +49,17 @@ const confirmDelete = useConfirmModal()
 const el = ref<HTMLCanvasElement | null>(null)
 const art = shallowRef<HTMLImageElement | null>(null)
 const look = ref<StampLook>({ name: '', date: '', frame: 'round', ink: STAMP_INKS[0].id })
+const place = ref<StampPlace | null>(null)
+/** 這次的細修；存檔時才畫進線條圖 */
+const ops = shallowRef<StampOp[]>([])
+const retouching = ref(false)
 const error = ref('')
 const busy = ref(false)
 /** 分享要在按下去的當下呼叫，所以圖檔先做好 */
 let file: File | null = null
 
-const dirty = computed(() => !!props.stamp && (['name', 'date', 'frame', 'ink'] as const).some(k => look.value[k] !== props.stamp![k]))
+const spot = (p?: StampPlace | null) => (p ? `${p.lat},${p.lng}` : '')
+const dirty = computed(() => !!props.stamp && !!ops.value.length || !!props.stamp && (['name', 'date', 'frame', 'ink'] as const).some(k => look.value[k] !== props.stamp![k]) || !!props.stamp && spot(place.value) !== spot(props.stamp.place))
 const shareable = (() => {
   try {
     return typeof navigator.canShare === 'function' && navigator.canShare({ files: [new File([new Blob()], 'a.png', { type: 'image/png' })] })
@@ -57,12 +68,25 @@ const shareable = (() => {
   }
 })()
 
+function finalArt(): HTMLCanvasElement {
+  const c = document.createElement('canvas')
+  c.width = c.height = ART_SIZE
+  c.getContext('2d')!.drawImage(art.value!, 0, 0, ART_SIZE, ART_SIZE)
+  drawOps(c, ops.value)
+  return c
+}
+function applyOps(next: StampOp[]) {
+  ops.value = next
+  retouching.value = false
+  draw()
+}
+
 function draw() {
   const g = el.value?.getContext('2d')
   file = null
   if (!g || !art.value) return
   g.clearRect(0, 0, STAMP_SIZE, STAMP_SIZE)
-  g.drawImage(drawStamp(art.value, look.value), 0, 0)
+  g.drawImage(drawStamp(finalArt(), look.value), 0, 0)
   const name = `${(look.value.name || '印章').replace(/[\\/:*?"<>|]/g, '_')}.png`
   el.value!.toBlob(b => { if (b) file = new File([b], name, { type: 'image/png' }) }, 'image/png')
 }
@@ -71,6 +95,9 @@ watch(() => props.stamp, async s => {
   if (!s) return
   error.value = ''
   art.value = null
+  ops.value = []
+  retouching.value = false
+  place.value = s.place ? { ...s.place } : null
   look.value = { name: s.name, date: s.date, frame: s.frame, ink: s.ink }
   try {
     const img = await loadImage(s.art)
@@ -94,7 +121,8 @@ async function update() {
   error.value = ''
   try {
     const o = { ...look.value, name: look.value.name.trim() }
-    await saveStamp({ ...props.stamp, ...o, image: stampThumb(art.value, o) })
+    const { place: _old, ...rest } = props.stamp
+    await saveStamp({ ...rest, ...o, ...(ops.value.length ? { art: finalArt().toDataURL('image/png') } : {}), image: stampThumb(finalArt(), o), ...(place.value ? { place: { ...place.value } } : {}) })
     emit('close')
   } catch (e) {
     error.value = (e as Error).message

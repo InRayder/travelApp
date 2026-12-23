@@ -6,7 +6,7 @@
       <input id="stamp-name" :value="modelValue.name" type="text" :maxlength="MAX_STAMP_NAME" placeholder="例如：門司港" class="w-full h-11 px-3 rounded-xl border border-[#EDE6D3] bg-white"
         data-test="stamp-name" @input="set({ name: ($event.target as HTMLInputElement).value })" />
       <div v-if="suggestions?.length" class="mt-2 flex gap-2 overflow-x-auto no-scrollbar" aria-label="從行程挑">
-        <button v-for="s in suggestions" :key="s" type="button" class="shrink-0 h-9 px-3 rounded-full bg-[#F1EDE2] text-sm" data-test="stamp-suggest" @click="set({ name: [...s].slice(0, MAX_STAMP_NAME).join('') })">{{ s }}</button>
+        <button v-for="s in suggestions" :key="s.title" type="button" class="shrink-0 h-9 px-3 rounded-full bg-[#F1EDE2] text-sm" data-test="stamp-suggest" @click="emit('pick', s)">{{ s.title }}</button>
       </div>
     </div>
     <div>
@@ -32,9 +32,10 @@
 </template>
 
 <script setup lang="ts">
+import type { StampStop } from '../../utils/stampPlace'
 import { MAX_STAMP_NAME, STAMP_FRAMES, STAMP_INKS, type StampLook } from '../../utils/stampDraw'
 
-const props = defineProps<{ modelValue: StampLook; suggestions?: string[] }>()
-const emit = defineEmits<{ (e: 'update:modelValue', v: StampLook): void }>()
+const props = defineProps<{ modelValue: StampLook; suggestions?: StampStop[] }>()
+const emit = defineEmits<{ (e: 'update:modelValue', v: StampLook): void; (e: 'pick', s: StampStop): void }>()
 const set = (patch: Partial<StampLook>) => emit('update:modelValue', { ...props.modelValue, ...patch })
 </script>

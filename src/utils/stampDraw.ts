@@ -50,21 +50,42 @@ export function inkToArt(r: StampInk): HTMLCanvasElement {
     return c
 }
 
-/** 擦掉一條線：座標是線條圖的比例（0～1） */
-export function eraseArt(art: HTMLCanvasElement, from: [number, number], to: [number, number], radius: number) {
-    const g = art.getContext('2d')
+/** 細修的一筆：畫線、直線、圈起來塗黑、擦掉。座標和筆寬都是線條圖邊長的比例（0～1） */
+export interface StampOp { kind: 'pen' | 'line' | 'fill' | 'erase'; w: number; pts: [number, number][] }
+
+/** 把細修照順序畫到線條圖上 */
+export function drawOps(art: HTMLCanvasElement, ops: StampOp[]) {
+    const g = art.getContext('2d'), n = art.width
     if (!g) return
-    const n = art.width
-    g.save()
-    g.globalCompositeOperation = 'destination-out'
-    g.lineCap = 'round'
-    g.lineWidth = radius * 2 * n
-    g.beginPath()
-    g.moveTo(from[0] * n, from[1] * n)
-    g.lineTo(to[0] * n + .01, to[1] * n)
-    g.stroke()
-    g.restore()
+    for (const { kind, w, pts } of ops) {
+        if (!pts.length) continue
+        g.save()
+        g.globalCompositeOperation = kind === 'erase' ? 'destination-out' : 'source-over'
+        g.fillStyle = g.strokeStyle = '#000'
+        g.lineCap = g.lineJoin = 'round'
+        g.lineWidth = w * n
+        g.beginPath()
+        g.moveTo(pts[0][0] * n, pts[0][1] * n)
+        if (kind === 'fill' || kind === 'line') pts.slice(1).forEach(p => g.lineTo(p[0] * n, p[1] * n))
+        // 用中點接成曲線，手畫的線比較順
+        else for (let i = 1; i < pts.length; i++) {
+            const a = pts[i - 1], b = pts[i]
+            g.quadraticCurveTo(a[0] * n, a[1] * n, (a[0] + b[0]) / 2 * n, (a[1] + b[1]) / 2 * n)
+        }
+        if (kind === 'fill') { g.closePath(); g.fill() }
+        else {
+            const end = pts[pts.length - 1]
+            g.lineTo(end[0] * n + .01, end[1] * n) // 只點一下也會有一個圓點
+            g.stroke()
+        }
+        g.restore()
+    }
 }
+
+/** 細修記在照片上的位置：換範圍後，畫過的線還是貼著同一個地方 */
+type Crop = { x: number; y: number; size: number }
+export const opsToPhoto = (ops: StampOp[], r: Crop): StampOp[] => ops.map(o => ({ ...o, w: o.w * r.size, pts: o.pts.map(([x, y]) => [r.x + x * r.size, r.y + y * r.size]) }))
+export const opsToArt = (ops: StampOp[], r: Crop): StampOp[] => ops.map(o => ({ ...o, w: o.w / r.size, pts: o.pts.map(([x, y]) => [(x - r.x) / r.size, (y - r.y) / r.size]) }))
 
 /** 線條圖放在章上的位置：[左, 上, 邊長] */
 export const artBox = (frame: StampFrame): [number, number, number] => (frame === 'round' ? [84, 84, 552] : frame === 'post' ? [70, 40, 580] : [30, 30, 660])

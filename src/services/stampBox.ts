@@ -4,6 +4,7 @@
  * 存的是線條圖和文字，不存原本的照片；換名字、日期、外框、印泥色都不用重做。
  */
 import { reactive } from 'vue'
+import type { StampPlace } from '../utils/stampPlace'
 import type { StampLook } from '../utils/stampDraw'
 
 export interface Stamp extends StampLook {
@@ -13,6 +14,8 @@ export interface Stamp extends StampLook {
     /** 清單用的成品小圖（data URL） */
     image: string
     createdAt: string
+    /** 在哪裡拍的（選填） */
+    place?: StampPlace
 }
 
 const DB_NAME = 'easy_trip_stamps'

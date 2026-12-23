@@ -10,12 +10,15 @@
     </div>
     <template v-else-if="stampBox.loaded">
       <button type="button" class="h-12 rounded-xl bg-[#E6B422] text-[#2E2C29] font-bold" data-test="stamp-add" @click="making = true"><font-awesome-icon icon="fa-solid fa-plus" class="mr-1.5" />做一顆印章</button>
+      <!-- 有標地點的印章放在地圖上 -->
+      <div v-if="placed.length" class="h-64 rounded-[18px] overflow-hidden pp-card" data-test="stamp-box-map"><StampMap :stamps="placed" @open="openId = $event" /></div>
       <ul class="grid grid-cols-2 sm:grid-cols-3 gap-3">
         <li v-for="s in stampBox.list" :key="s.id">
           <button type="button" class="w-full rounded-[18px] pp-card p-3 text-center" data-test="stamp-item" @click="openId = s.id">
             <img :src="s.image" alt="" class="w-full aspect-square" />
             <span class="mt-2 block text-sm font-bold truncate">{{ s.name || '沒有名字' }}</span>
             <span class="block text-xs pp-muted">{{ stampDate(s.date) || '沒有日期' }}</span>
+            <span v-if="s.place?.name && s.place.name !== s.name" class="block text-xs pp-muted truncate"><font-awesome-icon icon="fa-solid fa-location-dot" class="mr-1" />{{ s.place.name }}</span>
           </button>
         </li>
       </ul>
@@ -27,16 +30,19 @@
 </template>
 
 <script setup lang="ts">
-import { computed, onMounted, ref } from 'vue'
+import { computed, defineAsyncComponent, onMounted, ref } from 'vue'
 import StampMakerModal from './StampMakerModal.vue'
 import StampDetailModal from './StampDetailModal.vue'
 import { loadStamps, stampBox } from '../../services/stampBox'
 import { stampDate } from '../../utils/stampDraw'
 import { useNotificationStore } from '../../stores/notification'
 
+const StampMap = defineAsyncComponent(() => import('./StampMap.vue'))
+
 const notify = useNotificationStore()
 const making = ref(false)
 const openId = ref('')
+const placed = computed(() => stampBox.list.filter(s => s.place))
 const opened = computed(() => stampBox.list.find(s => s.id === openId.value) || null)
 onMounted(() => { void loadStamps() })
 </script>
