@@ -80,12 +80,9 @@
             <div class="max-w-xl">
               <SettingsTripTab v-if="activeTab === 'trip'" />
               <SettingsPassesTab v-else-if="activeTab === 'passes'" />
-              <div v-else-if="activeTab === 'cards'" class="space-y-3">
-                <p class="text-xs text-[#6E695F]">填海外回饋和手續費，就知道這趟主刷哪張。不用也不要填卡號。{{ auth.user ? '存在你的帳號，旅伴看不到。' : '現在存在這台裝置，登入後會帶到你的帳號。' }}</p>
-                <MyCards />
-              </div>
+              <SettingsWalletTab v-else-if="activeTab === 'wallet'" :focusPay="focusPay" @login="open('account')" />
               <SettingsMembersTab v-else-if="activeTab === 'members'" />
-              <SettingsAccountTab v-else-if="activeTab === 'account'" />
+              <SettingsAccountTab v-else-if="activeTab === 'account'" @openPay="openPay" />
               <SettingsPrefsTab v-else-if="activeTab === 'prefs'" />
               <SettingsAiTab v-else-if="activeTab === 'ai'" />
               <SettingsNotifyTab v-else-if="activeTab === 'notify'" />
@@ -124,8 +121,9 @@ import { pushState } from '../services/pushReminders'
 import SettingsAccountTab from './settings/SettingsAccountTab.vue'
 import SettingsMembersTab from './settings/SettingsMembersTab.vue'
 import SettingsPassesTab from './settings/SettingsPassesTab.vue'
-import MyCards from './cards/MyCards.vue'
+import SettingsWalletTab from './settings/SettingsWalletTab.vue'
 import { myCards } from '../services/myCards'
+import { payProfile } from '../services/payProfile'
 import SettingsSystemTab from './settings/SettingsSystemTab.vue'
 import { useDynamicZIndex, settingsLayer } from '../composables/useZIndex'
 import { useConfirmModal } from '../composables/useConfirmModal'
@@ -159,7 +157,7 @@ const auth = useAuthStore()
 const dialog = useConfirmModal()
 provide(SETTINGS_DIALOG_KEY, dialog)
 
-type ItemId = 'trip' | 'passes' | 'cards' | 'members' | 'account' | 'prefs' | 'notify' | 'ai' | 'system'
+type ItemId = 'trip' | 'passes' | 'wallet' | 'members' | 'account' | 'prefs' | 'notify' | 'ai' | 'system'
 interface Item { id: ItemId; name: string; icon: string; bg: string; fg: string; summary: string }
 
 const md = (d: string) => {
@@ -196,8 +194,8 @@ const groups = computed<{ name: string; items: Item[] }[]>(() => {
       items: [
         { id: 'prefs', name: '偏好', icon: 'fa-solid fa-sliders', bg: '#DFE8F2', fg: '#2F5785',
           summary: `${store.settings.currency || 'JPY'} · ${store.settings.timeFormat === '12h' ? '12 小時制' : '24 小時制'}` },
-        { id: 'cards', name: '我的信用卡', icon: 'fa-solid fa-credit-card', bg: '#DFE8F2', fg: '#2F5785',
-          summary: myCards.cards.length ? `${myCards.cards.length} 張 · 海外回饋比較` : '比較海外回饋，不存卡號' },
+        { id: 'wallet', name: '信用卡與收款帳號', icon: 'fa-solid fa-credit-card', bg: '#DFE8F2', fg: '#2F5785',
+          summary: [myCards.cards.length && `${myCards.cards.length} 張卡`, payProfile.accounts.length && `${payProfile.accounts.length} 組帳號`].filter(Boolean).join(' · ') || '海外回饋、旅伴轉帳給你' },
         { id: 'notify', name: '旅途提醒', icon: 'fa-solid fa-bell', bg: '#F6E3D6', fg: '#8A4B1E',
           summary: pushState.enabled ? (pushState.count ? `已開啟 · ${pushState.count} 則提醒` : '已開啟') : '出門、天氣、記帳提醒' },
         { id: 'ai', name: 'AI 助手', icon: 'fa-solid fa-wand-magic-sparkles', bg: '#EAE1F2', fg: '#5B3F7A',
@@ -215,14 +213,25 @@ const activeTab = ref<ItemId>('trip')
 const detailOpen = ref(false)
 const current = computed(() => allItems.value.find(i => i.id === activeTab.value) || allItems.value[0])
 
+/** 打開「信用卡與收款帳號」時直接捲到收款帳號 */
+const focusPay = ref(false)
+
 const open = (id: ItemId) => {
+  focusPay.value = false
   activeTab.value = id
   detailOpen.value = true
 }
 
+const openPay = () => {
+  open('wallet')
+  focusPay.value = true
+}
+
 // 從別的地方指定要打開哪一項（例如 AI 助手的「設定」按鈕）
 const applyRequested = () => {
+  if (store.settingsTab === 'pay') return openPay()
   const tab = store.settingsTab as ItemId | ''
+  focusPay.value = false
   if (tab && allItems.value.some(i => i.id === tab)) {
     activeTab.value = tab
     detailOpen.value = true

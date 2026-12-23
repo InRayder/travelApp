@@ -7,7 +7,7 @@ import { toAccountList, sameAccountList } from '../utils/payment'
 import { applyCloudCards, forgetCards, useCardsOf } from './myCards'
 
 /**
- * 個人收款帳號：登入的人在「設定 → 帳號」填一次，存在 users/{uid}，
+ * 個人收款帳號：登入的人在「設定 → 信用卡與收款帳號」填一次，存在 users/{uid}，
  * 並同步到自己加入的雲端行程的 members[uid].payments，讓旅伴結算時看得到。可以有多組（最多 5 組）。
  * 沒登入或沒綁定帳號的旅伴，仍在記帳頁的「收款帳號」由別人代填（settings.paymentAccounts）。
  */

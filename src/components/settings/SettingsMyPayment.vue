@@ -4,7 +4,7 @@
       <div class="text-xs font-bold text-gray-500 flex-1">我的收款帳號</div>
       <span v-if="savedHint" class="text-xs text-[#3E5124]">{{ savedHint }}</span>
     </div>
-    <p class="text-xs leading-relaxed text-gray-500">在共用行程裡結算時，要轉帳給你的旅伴會看到這些帳號，所有行程共用，只要填一次。可以填多家銀行（最多 {{ MAX_ACCOUNTS }} 組），對方會自動選跟他同一家的，省手續費。從清單選銀行（可打中文或代碼篩選）就能產生轉帳 QR。</p>
+    <p class="text-xs leading-relaxed text-gray-500">可以填多家銀行（最多 {{ MAX_ACCOUNTS }} 組），對方會自動選跟他同一家的，省手續費。從清單選銀行（可打中文或代碼篩選）就能產生轉帳 QR。</p>
     <div v-for="(acc, i) in list" :key="i" class="rounded-xl border border-gray-200 bg-white p-2.5 space-y-2" :data-test="`my-pay-${i}`">
       <div class="flex items-center gap-2">
         <span class="text-xs font-bold text-gray-400 flex-1">第 {{ i + 1 }} 組</span>

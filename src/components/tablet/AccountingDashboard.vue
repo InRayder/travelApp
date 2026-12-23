@@ -395,7 +395,7 @@ const settlement = computed(() => calculateSettlement(allInBase.value, travelers
 // --- 收款帳號、快速轉帳、標記已轉帳 ---
 const notify = useNotificationStore()
 const accountsOpen = ref(false)
-/** 綁定帳號的旅伴用本人在「設定 → 帳號」填的；沒綁定或本人沒填才用這趟行程代填的 */
+/** 綁定帳號的旅伴用本人在「設定 → 信用卡與收款帳號」填的；沒綁定或本人沒填才用這趟行程代填的 */
 const accountsOf = (name: string): PaymentAccount[] => {
   const own = byTraveler.value[name]?.payments || []
   return own.length ? own : toAccountList(store.settings.paymentAccounts?.[name])

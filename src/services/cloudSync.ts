@@ -50,7 +50,7 @@ export interface MemberInfo {
     joinedAt: string
     /** 這個帳號在行程裡是哪一位旅伴（旅伴 ID；舊資料記名字的會對應回 ID） */
     traveler: string
-    /** 這個帳號自己設定的收款帳號（設定 → 帳號），可以有多組 */
+    /** 這個帳號自己設定的收款帳號（設定 → 信用卡與收款帳號），可以有多組 */
     payments?: PaymentAccount[]
 }
 
