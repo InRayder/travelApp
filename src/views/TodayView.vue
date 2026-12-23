@@ -101,6 +101,7 @@
             <span class="flex-1 min-w-0 text-[15px]" :class="isTaskDone(t.text) ? 'line-through text-[#A39E92]' : ''">{{ t.text }}</span>
             <span v-if="t.from <= 1 && !isTaskDone(t.text)" class="text-[11px] font-bold text-red-500 shrink-0">今天</span>
             <a v-if="t.link" :href="t.link.url" target="_blank" rel="noopener" class="text-xs font-bold text-[#C99A12] shrink-0">{{ t.link.label }}</a>
+            <RouterLink v-if="t.to" :to="{ path: t.to.path, query: t.to.query }" class="text-xs font-bold text-[#C99A12] shrink-0" :data-test="`countdown-go-${t.id}`">{{ t.to.label }}</RouterLink>
           </li>
         </ul>
       </section>

@@ -43,7 +43,7 @@
       <a v-if="item.category === 'fun' && item.ticketLink" :href="item.ticketLink" target="_blank" class="w-9 h-9 flex items-center justify-center rounded-full bg-gray-50 text-jp-gray hover:bg-orange-50 hover:text-orange-600 transition-colors">
         <font-awesome-icon icon="fa-solid fa-ticket" class="text-sm" />
       </a>
-      <button v-if="item.category === 'shop' && item.discounts && item.discounts.length > 0" @click="emit('open-discount', item)" class="w-9 h-9 flex items-center justify-center rounded-full bg-red-50 text-red-500 hover:bg-red-100 transition-colors">
+      <button v-if="item.discounts?.length" aria-label="優惠" @click="emit('open-discount', item)" class="w-9 h-9 flex items-center justify-center rounded-full bg-red-50 text-red-500 hover:bg-red-100 transition-colors">
         <font-awesome-icon icon="fa-solid fa-tags" class="text-sm" />
       </button>
       

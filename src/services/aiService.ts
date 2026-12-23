@@ -60,6 +60,7 @@ export async function generateGuideFromContent(
             config: { apiKey, model: modelName, enableGoogleSearch },
             prompt,
             schema: guideSchema,
+            feature: 'guide-import',
         });
 
         return {
@@ -123,6 +124,7 @@ export async function suggestItineraryPlacement(
         const data = await generateJson<{ dayIndex: number; reason: string; suggestedTime?: string }>({
             config: { apiKey, model: modelName, enableGoogleSearch },
             prompt,
+            feature: 'guide-place',
             schema: placementSchema,
         });
         const dayIndex = Number.isInteger(data.dayIndex) && data.dayIndex >= 0 && data.dayIndex < days.length ? data.dayIndex : -1;

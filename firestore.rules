@@ -61,12 +61,32 @@ service cloud.firestore {
         && (l.size() < 5 || paymentOk(l[4]));
     }
 
-    // 個人資料（目前只有收款帳號）：只有本人能讀寫
+    // 規則一次最多算 1,000 個運算式，所以每張卡只檢查重點，沒改到的清單也不重查（見下面 users）
+    // 我的信用卡：不能有卡號之類的其他欄位；最多 8 張（跟 src/utils/cards.ts 的 MAX_CARDS 一致）
+    function cardOk(c) {
+      return c.keys().hasOnly(['id', 'name', 'rate', 'fee', 'bonusRate', 'note', 'cap', 'until', 'source', 'checkedAt'])
+        && c.name.size() <= 40
+        && c.get('note', '').size() <= 160;
+    }
+    function cardsOk(l) {
+      return l is list && l.size() <= 8
+        && (l.size() < 1 || cardOk(l[0]))
+        && (l.size() < 2 || cardOk(l[1]))
+        && (l.size() < 3 || cardOk(l[2]))
+        && (l.size() < 4 || cardOk(l[3]))
+        && (l.size() < 5 || cardOk(l[4]))
+        && (l.size() < 6 || cardOk(l[5]))
+        && (l.size() < 7 || cardOk(l[6]))
+        && (l.size() < 8 || cardOk(l[7]));
+    }
+
+    // 個人資料（收款帳號、我的信用卡）：只有本人能讀寫
     match /users/{uid} {
       allow read, delete: if signedIn() && me() == uid;
       allow create, update: if signedIn() && me() == uid
-        && request.resource.data.keys().hasOnly(['payments', 'updatedAt'])
-        && (!('payments' in request.resource.data) || paymentsOk(request.resource.data.payments));
+        && request.resource.data.keys().hasOnly(['payments', 'cards', 'updatedAt'])
+        && (!('payments' in request.resource.data) || request.resource.data.payments == resource.data.payments || paymentsOk(request.resource.data.payments))
+        && (!('cards' in request.resource.data) || request.resource.data.cards == resource.data.cards || cardsOk(request.resource.data.cards));
     }
 
     // 旅行護照：每人每趟一份，存在自己帳號底下，只有本人能讀寫（旅伴看不到）。
@@ -177,14 +197,19 @@ service cloud.firestore {
         return same || legacyAdd || idAdd;
       }
 
-      // 用邀請加入：只能把自己加進來，權限要跟邀請一致
+      // 用邀請加入：只能把自己加進來，權限要跟邀請一致。
+      // 邀請碼寫在 joins/{uid}（同一批寫入），不放在旅伴都讀得到的主文件。
+      // joinAfter[uid]：擁有者移除他或改他權限的時間，之後他只能用更新的邀請加入
       function joinWithInvite() {
         let before = resource.data;
         let after = request.resource.data;
         let entry = after.members[me()];
-        let inv = get(/databases/$(database)/documents/invites/$(entry.inviteCode)).data;
+        let code = getAfter(/databases/$(database)/documents/trips/$(tripId)/joins/$(me())).data.code;
+        let inv = get(/databases/$(database)/documents/invites/$(code)).data;
         return signedIn()
           && !(me() in before.memberIds)
+          && !('inviteCode' in entry)
+          && before.get('joinAfter', {}).get(me(), '') <= inv.get('createdAt', '')
           && after.diff(before).affectedKeys().hasOnly(['memberIds', 'members', 'travelers', 'travelerNames'])
           && travelersOk(before, after, entry.get('traveler', ''), entry.get('travelerId', ''))
           && (!('traveler' in entry) || (entry.traveler is string && entry.traveler.size() <= 40))
@@ -254,6 +279,15 @@ service cloud.firestore {
           && after.members.diff(before.members).affectedKeys().hasOnly([me()])
           && mine.diff(before.members[me()]).affectedKeys().hasOnly(['payments'])
           && (!('payments' in mine) || paymentsOk(mine.payments));
+      }
+
+      // 加入時用的邀請碼：只能寫自己的（要是成員，或同一批正要加入）；只有擁有者讀得到，刪除行程時一起刪
+      match /joins/{uid} {
+        allow create, update: if signedIn() && me() == uid
+          && request.resource.data.keys().hasOnly(['code'])
+          && request.resource.data.code is string && request.resource.data.code.size() <= 64
+          && me() in getAfter(/databases/$(database)/documents/trips/$(tripId)).data.memberIds;
+        allow read, delete: if signedIn() && tripData(tripId).ownerId == me();
       }
 
       // 想去池（攻略投票）：每位成員一份，只能寫自己的；擁有者刪除行程時可以一起刪

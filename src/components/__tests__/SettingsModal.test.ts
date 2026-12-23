@@ -1,6 +1,7 @@
 import { describe, it, expect, beforeEach } from 'vitest'
 import { mount, flushPromises } from '@vue/test-utils'
 import { setActivePinia, createPinia } from 'pinia'
+import { useAuthStore } from '../../stores/auth'
 import { useTripStore } from '../../stores/trip'
 import SettingsModal from '../SettingsModal.vue'
 import ConfirmModal from '../ConfirmModal.vue'
@@ -64,6 +65,26 @@ describe('SettingsModal', () => {
         store.setSettingsOpen(true, 'ai')
         const wrapper = await mountSettings()
         expect(wrapper.text()).toContain('Google AI Studio API Key')
+    })
+
+    it('信用卡與收款帳號同一頁：標出誰看得到；沒登入先請登入', async () => {
+        const store = useTripStore()
+        store.setSettingsOpen(true, 'pay')
+        const wrapper = await mountSettings()
+        expect(wrapper.find('[data-test="wallet-cards"]').text()).toContain('只有你看得到')
+        expect(wrapper.find('[data-test="wallet-pay"]').text()).toContain('旅伴看得到')
+        expect(wrapper.find('[data-test="my-payment"]').exists()).toBe(false)
+        await wrapper.find('[data-test="wallet-login"] button').trigger('click')
+        expect(wrapper.find('[data-test="settings-item-account"]').attributes('aria-current')).toBe('page')
+    })
+
+    it('登入後：帳號頁可以跳到收款帳號', async () => {
+        useAuthStore().$patch({ configured: true, ready: true, user: { uid: 'u1', name: 'Ray', email: '', photoURL: '' } } as any)
+        const wrapper = await mountSettings()
+        await wrapper.find('[data-test="settings-item-account"]').trigger('click')
+        expect(wrapper.find('[data-test="my-payment"]').exists()).toBe(false)
+        await wrapper.find('[data-test="account-open-pay"]').trigger('click')
+        expect(wrapper.find('[data-test="my-payment"]').exists()).toBe(true)
     })
 
     it('AI 分頁：輸入 API Key 與切換即時搜尋', async () => {

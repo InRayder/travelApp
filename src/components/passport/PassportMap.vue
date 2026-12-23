@@ -9,6 +9,7 @@ import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import L from 'leaflet'
 import 'leaflet/dist/leaflet.css'
 import { addBaseLayers } from '../../utils/mapTiles'
+import { escapeHtml } from '../../utils/escapeHtml'
 import { useTripStore } from '../../stores/trip'
 import { dayColor } from '../recap/recapColors'
 import type { PassportEntry } from '../../utils/passport'
@@ -21,7 +22,6 @@ let map: L.Map | null = null
 let layer: L.LayerGroup | null = null
 
 const label = computed(() => `足跡地圖：${props.trips.length} 趟旅行`)
-const esc = (s: string) => s.replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]!))
 
 function render() {
   if (!map || !layer) return
@@ -30,7 +30,7 @@ function render() {
   props.trips.forEach(({ entry }, i) => {
     const color = dayColor(i)
     const line: L.LatLngExpression[] = entry.path.map(p => [p.lat, p.lng])
-    const popup = `<b>${esc(entry.title)}</b><br>${esc(entry.start)}・${entry.days} 天`
+    const popup = `<b>${escapeHtml(entry.title)}</b><br>${escapeHtml(entry.start)}・${entry.days} 天`
     if (line.length > 1) L.polyline(line, { color, weight: 3, opacity: 0.85 }).bindPopup(popup).addTo(layer!)
     if (line.length) L.circleMarker(line[0], { radius: 6, color: '#fff', weight: 2, fillColor: color, fillOpacity: 1 }).bindPopup(popup).addTo(layer!)
     all.push(...line)

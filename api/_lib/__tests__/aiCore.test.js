@@ -66,6 +66,11 @@ describe('每日上限', () => {
 })
 
 describe('sanitizeGenerateRequest', () => {
+    it('思考程度只收 LOW、MEDIUM、HIGH', () => {
+        expect(sanitizeGenerateRequest({ contents: 'hi', config: { thinkingConfig: { thinkingLevel: 'LOW', includeThoughts: true } } }, config).config.thinkingConfig).toEqual({ thinkingLevel: 'LOW' })
+        expect(() => sanitizeGenerateRequest({ contents: 'hi', config: { thinkingConfig: { thinkingBudget: 99999 } } }, config)).toThrow()
+    })
+
     it('只留下允許的欄位，模型不在白名單就改用預設', () => {
         const r = sanitizeGenerateRequest({
             model: 'gemini-3.1-pro-preview',

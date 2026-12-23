@@ -38,7 +38,25 @@ export interface Guide {
 export interface TransportPass {
     id: string;
     name: string;
+    /** 票券照片，沒有就空字串 */
     imageUrl: string;
+    /** 每人票價（有填才會算進預算與試算） */
+    price?: number;
+    currency?: string;
+    /** 可以用幾天 */
+    days?: number;
+    /** 任選幾天，不用連續 */
+    flexible?: boolean;
+    /** 哪些業者、路線能搭 */
+    covers?: string;
+    /** 購買條件、要不要劃位 */
+    conditions?: string;
+    /** 官網的票券頁 */
+    source?: string;
+    /** 上次核對票價的日期 YYYY-MM-DD */
+    checkedAt?: string;
+    /** 試算時算「能搭」的交通段（utils/passCalc.ts 的 legKey）；沒有這欄就依 covers 判斷 */
+    coverKeys?: string[];
 }
 
 export interface TransportSchedule {
@@ -64,6 +82,10 @@ export interface Transport {
     company?: string;
     schedules?: TransportSchedule[];
     passId?: string;
+    /** 用票券搭時，原本單買的票價（cost 會是 0，才不會跟票券重複算） */
+    fare?: number;
+    /** 票價是 AI 估的 */
+    fareAi?: boolean;
     duration?: number;
     /** 實際道路的公里數（查路線帶入的步行、開車才有） */
     distanceKm?: number;
@@ -98,10 +120,24 @@ export interface Event {
         checkOut: string;
         notes?: string;
     };
-    discounts?: { name: string; url: string }[];
+    discounts?: EventDiscount[];
     ticketLink?: string;
     /** 預訂狀態（選填；沒有這欄就是「不用訂」） */
     booking?: Booking;
+}
+
+/** 一站的優惠；url 可以是空字串（例如只有折扣碼） */
+export interface EventDiscount {
+    name: string;
+    url: string;
+    /** 怎麼用、限制 */
+    terms?: string;
+    /** 優惠代碼，沒有人驗證過 */
+    code?: string;
+    /** 到哪一天 YYYY-MM-DD */
+    until?: string;
+    /** 查證日期 YYYY-MM-DD */
+    checkedAt?: string;
 }
 
 /** 一站的預訂狀態：已訂或待訂，日期都是 YYYY-MM-DD */
@@ -163,6 +199,10 @@ export interface Expense {
     customShares?: Record<string, number>;
     /** 'settlement'：結算時「A 已轉帳給 B」的還款紀錄，不算進花費統計 */
     kind?: 'settlement';
+    /** 刷哪張卡：只存卡片代號，卡片資料在付款人自己的帳號（services/myCards.ts） */
+    card?: string;
+    /** 在那張卡的加碼通路刷的 */
+    cardBonus?: boolean;
 }
 
 /** 旅伴的收款帳號（結算時給別人轉帳用） */

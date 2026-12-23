@@ -41,6 +41,7 @@
               <h4 class="text-sm font-bold mb-1">沒排進去</h4>
               <p v-for="s in plan.skipped" :key="s.key" class="text-sm text-[#55504A]"><span class="font-bold">{{ s.key }}</span>：{{ s.reason }}</p>
             </section>
+            <SearchSuggestions feature="pool-plan" />
           </template>
           <!-- 經驗回流：這次要不要參考過去的旅行（改了就重新排） -->
           <label v-if="historyTrips && !loading && (plan || error)" class="flex items-start gap-2.5 rounded-xl border border-[#EDE6D3] bg-white px-3 py-2.5" data-test="pool-use-history">
@@ -63,6 +64,7 @@
 </template>
 
 <script setup lang="ts">
+import SearchSuggestions from '../SearchSuggestions.vue'
 import { computed, ref, toRef, watch } from 'vue'
 import { useDynamicZIndex } from '../../composables/useZIndex'
 import { useTripStore } from '../../stores/trip'

@@ -7,22 +7,15 @@
         
         <h3 class="text-lg font-bold text-gray-800 mb-4 flex items-center gap-2">
           <font-awesome-icon icon="fa-solid fa-tags" class="text-red-500" />
-          可用優惠券
+          這一站的優惠
         </h3>
 
         <div class="space-y-3 max-h-[60vh] overflow-y-auto pr-1">
-          <div v-if="discounts && discounts.length > 0" class="space-y-1">
-            <a v-for="(disc, idx) in discounts" :key="idx" :href="disc.url" target="_blank" 
-               class="block bg-red-50 border border-red-100 p-3 rounded-xl hover:bg-red-100 transition-all group relative overflow-hidden">
-              <div class="absolute -right-4 -top-4 w-12 h-12 bg-red-200 rounded-full opacity-20 group-hover:scale-150 transition-transform"></div>
-              <div class="flex justify-between items-center relative z-10">
-                <span class="text-sm font-bold text-red-600">{{ disc.name }}</span>
-                <font-awesome-icon icon="fa-solid fa-arrow-up-right-from-square" class="text-xs text-red-400" />
-              </div>
-            </a>
+          <div v-if="discounts && discounts.length > 0" class="space-y-2">
+            <DiscountItem v-for="(disc, idx) in discounts" :key="idx" :discount="disc" />
           </div>
           <div v-else class="text-center text-gray-400 py-4 text-sm bg-gray-50 rounded-xl border border-dashed border-gray-200">
-            尚無優惠券資訊
+            還沒有優惠
           </div>
         </div>
 
@@ -35,11 +28,13 @@
 <script setup lang="ts">
 
 import { toRef } from 'vue'
+import type { EventDiscount } from '../stores/types'
+import DiscountItem from './savings/DiscountItem.vue'
 import { useDynamicZIndex } from '../composables/useZIndex'
 
 const props = defineProps<{
   isOpen: boolean
-  discounts: { name: string; url: string }[] | undefined
+  discounts: EventDiscount[] | undefined
 }>()
 
 const { zIndex } = useDynamicZIndex(toRef(props, 'isOpen'))

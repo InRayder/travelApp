@@ -9,6 +9,7 @@ import L from 'leaflet'
 import 'leaflet/dist/leaflet.css'
 import { addBaseLayers, replaceBaseLayers } from '../../utils/mapTiles'
 import { drawLegLines } from '../../utils/legLines'
+import { escapeHtml } from '../../utils/escapeHtml'
 import { useTripStore } from '../../stores/trip'
 import type { Event } from '../../stores/trip.ts'
 import { categoryStyle } from './categoryStyle'
@@ -27,7 +28,6 @@ let layer: L.LayerGroup | null = null
 let cancelLegs = () => {}
 let resizeObserver: ResizeObserver | null = null
 
-const escapeHtml = (s: string) => s.replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]!))
 
 const render = (fit: boolean) => {
   if (!map || !layer) return

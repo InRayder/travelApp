@@ -42,6 +42,8 @@
             </div>
           </div>
 
+          <SearchSuggestions v-if="aiReason" feature="guide-place" />
+
           <!-- Form -->
           <div class="grid grid-cols-2 gap-4">
             <div>
@@ -100,6 +102,7 @@
 </template>
 
 <script setup lang="ts">
+import SearchSuggestions from './SearchSuggestions.vue'
 import { ref, watch, toRef } from 'vue'
 import { useTripStore } from '../stores/trip.ts'
 import { suggestItineraryPlacement } from '../services/aiService'

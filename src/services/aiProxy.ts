@@ -5,6 +5,7 @@
  * 狀態（有沒有開通、今天用了幾次）放在 {@link aiAccess}，設定頁與各個 AI 按鈕共用。
  */
 import { reactive } from 'vue'
+import type { Grounding } from '../../shared/grounding'
 import { getFirebase, isCloudConfigured } from './firebase'
 
 export interface AiAccessState {
@@ -103,6 +104,8 @@ export interface ProxyGenerateResult {
     model: string
     used: number
     limit: number
+    /** 搭配 Google 搜尋時的來源與搜尋建議 */
+    grounding?: Grounding | null
 }
 
 /** 代為呼叫 Gemini generateContent；成功後順便更新今天的用量 */
