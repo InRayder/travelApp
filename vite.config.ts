@@ -40,7 +40,13 @@ export default defineConfig({
         // 登入代理（/__/auth）與 API 要真的連到伺服器，不能被離線快取的首頁攔下來
         navigateFallbackDenylist: [/^\/__\//, /^\/api\//, /^\/share-target/],
         // 旅途提醒：收到推播時顯示通知、點通知打開 App（public/push-sw.js）；分享進 App（public/share-sw.js）
-        importScripts: ['push-sw.js', 'share-sw.js']
+        importScripts: ['push-sw.js', 'share-sw.js'],
+        // 圖卡字型分成上百個小檔，不預先下載；用過的留在裝置上，下次不用重抓
+        runtimeCaching: [{
+          urlPattern: /\/assets\/[^/]+\.woff2$/,
+          handler: 'CacheFirst',
+          options: { cacheName: 'card-fonts', expiration: { maxEntries: 300 }, cacheableResponse: { statuses: [200] } }
+        }]
       },
       manifest: {
         name: isPreviewBuild ? 'Easy Trip 測試版' : 'Easy Trip',

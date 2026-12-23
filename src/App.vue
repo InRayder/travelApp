@@ -9,6 +9,10 @@
     <div v-else class="no-print shrink-0 flex"><TabletNav :mode="layoutMode" /></div>
     <div class="view-port flex-1 min-w-0 overflow-hidden relative" @scroll.capture="onViewScroll"> <!-- 內距由視圖處理 (Padding handled by views) -->
       <RouterView />
+      <!-- 頁面還在下載：馬上給提示，不然看起來像沒按到 -->
+      <div v-if="routeLoading" class="no-print absolute inset-0 z-40 flex items-center justify-center bg-[#FDFCF6]/80" role="status" data-test="route-loading">
+        <span class="px-4 h-11 rounded-full bg-white shadow-md text-sm font-bold text-jp-dark flex items-center"><font-awesome-icon icon="fa-solid fa-spinner" spin class="mr-2" />載入中…</span>
+      </div>
       <!-- 共用行程：沒有編輯權限時提示目前的身分 -->
       <div
         v-if="!store.canEditTrip"
@@ -74,6 +78,7 @@ import BottomNav from './components/BottomNav.vue'
 import SettingsModal from './components/SettingsModal.vue'
 import AiAssistantModal from './components/AiAssistantModal.vue'
 import AiSnapModal from './components/AiSnapModal.vue'
+import { useRouteLoading } from './composables/useRouteLoading'
 import { openAiSnap } from './composables/useAiSnap'
 import InstallPrompt from './components/InstallPrompt.vue'
 import OnboardingModal from './components/OnboardingModal.vue'
@@ -106,6 +111,7 @@ const authStore = useAuthStore()
 const { mode: layoutMode, isPhone } = useLayoutMode()
 const route = useRoute()
 const router = useRouter()
+const routeLoading = useRouteLoading(router)
 /** 跨所有旅行的頁面 */
 const isCrossTrip = computed(() => ['/passport', '/help'].includes(route.path))
 const aiAvailable = useAiAvailable()

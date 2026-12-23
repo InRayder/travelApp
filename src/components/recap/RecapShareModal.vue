@@ -86,12 +86,13 @@
               <h4 class="flex-1 text-sm font-bold">要哪幾張 <span class="font-normal text-[#6E695F]">已選 {{ chosen.length }} 張</span></h4>
               <button type="button" class="text-xs font-bold text-[#C99A12]" @click="toggleAll">{{ chosen.length === specs.length ? '全部取消' : '全選' }}</button>
             </div>
-            <div v-if="preparing" class="py-10 text-center text-sm text-[#6E695F]"><font-awesome-icon icon="fa-solid fa-spinner" spin class="mr-1" />準備照片與圖卡…</div>
-            <div v-else class="grid grid-cols-3 sm:grid-cols-4 gap-2">
+            <p v-if="status" class="mb-2 px-3 py-2.5 rounded-xl bg-[#F1EADB] text-sm text-[#33312D]" role="status" data-test="recap-share-status"><font-awesome-icon icon="fa-solid fa-spinner" spin class="mr-1.5" />{{ status }}</p>
+            <div class="grid grid-cols-3 sm:grid-cols-4 gap-2">
               <button v-for="s in specs" :key="s.id" type="button" class="relative rounded-xl overflow-hidden border-2 text-left bg-white"
                 :class="selected.has(s.id) ? 'border-[#E6B422]' : 'border-transparent opacity-60'"
                 :aria-pressed="selected.has(s.id)" :aria-label="`${s.label}圖卡`" :data-test="`recap-share-card-${s.id}`" @click="toggle(s.id)">
                 <img v-if="thumbs[s.id]" :src="thumbs[s.id]" :alt="`${s.label}圖卡預覽`" class="w-full block" :style="{ aspectRatio: `${CARD_SIZES[size].w} / ${CARD_SIZES[size].h}` }" />
+                <span v-else class="w-full block bg-[#F1EADB] animate-pulse" :style="{ aspectRatio: `${CARD_SIZES[size].w} / ${CARD_SIZES[size].h}` }"></span>
                 <span class="absolute top-1.5 right-1.5 w-6 h-6 rounded-full flex items-center justify-center text-[11px]"
                   :class="selected.has(s.id) ? 'bg-[#E6B422] text-[#2E2C29]' : 'bg-black/40 text-white'">
                   <font-awesome-icon :icon="selected.has(s.id) ? 'fa-solid fa-check' : 'fa-solid fa-plus'" />
@@ -142,7 +143,7 @@
           <button v-else type="button" class="w-full h-12 rounded-xl bg-[#E6B422] text-[#2E2C29] font-black disabled:opacity-40"
             :disabled="!chosen.length || preparing || building || sharing" data-test="recap-share-go" @click="go">
             <font-awesome-icon :icon="building || sharing ? 'fa-solid fa-spinner' : canShareFiles ? 'fa-solid fa-share-nodes' : 'fa-solid fa-download'" :spin="building || sharing" class="mr-2" />
-            {{ building ? '產生圖卡中…' : canShareFiles ? `分享 ${chosen.length} 張圖卡` : `下載 ${chosen.length} 張圖卡` }}
+            {{ building ? `產生圖卡中 ${built}/${chosen.length}` : preparing ? '準備中…' : canShareFiles ? `分享 ${chosen.length} 張圖卡` : `下載 ${chosen.length} 張圖卡` }}
           </button>
         </footer>
       </div>
@@ -209,6 +210,19 @@ const maps = new Map<string, MapShot | null>()
 const mapPending = new Map<string, Promise<void>>()
 const preparing = ref(false)
 const building = ref(false)
+/** 正式圖卡做好幾張了 */
+const built = ref(0)
+const photosDone = ref(0)
+const photosTotal = ref(0)
+const fontLoading = ref(false)
+const drawing = ref(0)
+/** 現在在等什麼，讓人知道不是當掉 */
+const status = computed(() => {
+  if (preparing.value && photosDone.value < photosTotal.value) return `載入照片 ${photosDone.value}/${photosTotal.value}…`
+  if (fontLoading.value) return '下載這個版型的字型，第一次比較久…'
+  if (drawing.value) return `畫預覽 ${drawing.value}/${specs.value.length}…`
+  return ''
+})
 const sharing = ref(false)
 const error = ref('')
 const missingPhotos = ref(0)
@@ -249,6 +263,9 @@ function photoUrls(): string[] {
   return [...urls]
 }
 
+/** 準備途中畫好了地圖 */
+let mapArrived = false
+
 async function prepare() {
   preparing.value = true
   landmarks.value = loadLandmarks(props.tripId, props.recap)
@@ -256,9 +273,14 @@ async function prepare() {
   try {
     const urls = photoUrls().filter(u => !images.has(u))
     if (!coverPick.value && props.recap.cover) coverPick.value = props.recap.cover
-    const mapReady = ensureMap()
-    const loaded = await Promise.all(urls.map(u => loadImage(u)))
-    await mapReady
+    photosDone.value = 0
+    photosTotal.value = urls.length
+    // 地圖不等：先畫預覽，地圖好了再補畫；字型和照片一起抓
+    ensureMap()
+    const [loaded] = await Promise.all([
+      Promise.all(urls.map(u => loadImage(u).finally(() => { photosDone.value++ }))),
+      ensureArt(),
+    ])
     urls.forEach((u, i) => images.set(u, loaded[i]))
     missingPhotos.value = [...images.entries()].filter(([u, im]) => !im && !u.startsWith('data:')).length
     if (!selected.size) specs.value.forEach(s => selected.add(s.id))
@@ -267,6 +289,8 @@ async function prepare() {
   } finally {
     preparing.value = false
   }
+  // 畫預覽的途中地圖才好：前面畫過的補上地圖
+  if (mapArrived) { mapArrived = false; drawThumbs() }
   scheduleBuild()
 }
 
@@ -287,7 +311,12 @@ function mapJob(key: string, box: { w: number; h: number }): Promise<void> {
     mapPending.set(key, renderMapShot(props.recap.days.map(d => d.stops), box.w, box.h, theme.value.map).then(shot => {
       maps.set(key, shot)
       mapPending.delete(key)
-      if (props.isOpen && !preparing.value) { drawThumbs(); scheduleBuild() }
+      if (preparing.value) mapArrived = true
+      else if (props.isOpen) {
+        drawThumbs()
+        // 正在做的那一疊本來就會等地圖，不用重來
+        if (!building.value) scheduleBuild()
+      }
     }))
   }
   return mapPending.get(key)!
@@ -303,8 +332,13 @@ async function ensureArt() {
   // 字型照這趟的字抓；AI 文字更新過就再抓一次
   const key = `${t.id}:${props.text?.updatedAt || ''}`
   if (artFonts.has(key)) return
-  await art.loadArtFonts(t, [props.recap, props.text, props.travelers, props.tripTitle])
-  artFonts.add(key)
+  fontLoading.value = true
+  try {
+    await art.loadArtFonts(t, [props.recap, props.text, props.travelers, props.tripTitle])
+    artFonts.add(key)
+  } finally {
+    fontLoading.value = false
+  }
 }
 
 /** 畫 list 裡的第 i 張；鐵路那種左右相連的要知道整疊有哪些 */
@@ -319,13 +353,15 @@ async function drawThumbs() {
   const run = ++thumbRun
   await ensureArt()
   const d = cardData()
-  for (const s of specs.value) {
+  for (const [n, s] of specs.value.entries()) {
     if (run !== thumbRun) return
+    if (theme.value.art) drawing.value = n + 1
     const list = chosen.value.length && selected.has(s.id) ? chosen.value : specs.value
     thumbs[s.id] = drawOne(list, list.findIndex(x => x.id === s.id), d, 0.25).toDataURL('image/jpeg', 0.8)
     // 這兩種畫起來比較久，一張一張讓畫面有空更新
     if (theme.value.art) await new Promise(r => setTimeout(r))
   }
+  if (run === thumbRun) drawing.value = 0
 }
 
 const buildKey = () => JSON.stringify([size.value, theme.value.id, showOthers.value, showMap.value, coverPick.value, chosen.value.map(s => s.id), props.text?.updatedAt || '', theme.value.art ? landmarks.value : 0])
@@ -342,14 +378,16 @@ async function build(): Promise<File[]> {
   const key = buildKey()
   if (ready?.key === key) return ready.files
   building.value = true
+  built.value = 0
   try {
-    await ensureArt()
+    await Promise.all([ensureArt(), ensureMap()])
     const d = cardData()
     const files: File[] = []
     const list = chosen.value
     for (const [i, s] of list.entries()) {
       const blob = await canvasToBlob(drawOne(list, i, d))
       files.push(new File([blob], cardFileName(i, s), { type: 'image/png' }))
+      built.value = i + 1
     }
     if (buildKey() === key) ready = { key, files }
     return files
