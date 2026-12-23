@@ -1,5 +1,5 @@
 <template>
-  <!-- 分享回顧：產生 IG 限動／貼文尺寸的圖卡，勾選要哪幾張，手機用系統分享一次送出，電腦改成下載 -->
+  <!-- 分享回顧：產生 IG 限動／貼文尺寸的圖卡或直式影片，勾選要哪幾張，手機用系統分享送出，電腦改成下載 -->
   <transition name="slide-up">
     <div v-if="isOpen" class="fixed inset-0 flex items-end sm:items-center justify-center" :style="{ zIndex }" data-test="recap-share">
       <div class="absolute inset-0 bg-black/40" @click="close"></div>
@@ -8,12 +8,24 @@
           <span class="w-9 h-9 rounded-full bg-[#2E2C29] text-[#F3D06B] flex items-center justify-center"><font-awesome-icon icon="fa-solid fa-share-nodes" /></span>
           <div class="flex-1 min-w-0">
             <h3 class="text-lg font-black leading-tight">分享回顧</h3>
-            <p class="text-xs text-[#6E695F]">做成圖卡，傳到 IG、LINE 或存到相簿</p>
+            <p class="text-xs text-[#6E695F]">做成圖卡或影片，傳到 IG、LINE 或存到相簿</p>
           </div>
           <button type="button" class="w-9 h-9 rounded-full text-gray-400 hover:text-gray-600" aria-label="關閉" @click="close"><font-awesome-icon icon="fa-solid fa-times" /></button>
         </header>
 
         <div class="flex-1 overflow-y-auto px-5 py-2 flex flex-col gap-4 [&>*]:shrink-0">
+          <div class="grid grid-cols-2 gap-1 p-1 rounded-xl bg-[#F1EADB]" role="radiogroup" aria-label="做成什麼">
+            <button v-for="m in MODES" :key="m.id" type="button" role="radio" :aria-checked="mode === m.id"
+              class="h-10 rounded-lg text-sm font-bold" :class="mode === m.id ? 'bg-white shadow-sm' : 'text-[#6E695F]'"
+              :data-test="`recap-share-mode-${m.id}`" @click="mode = m.id">{{ m.label }}</button>
+          </div>
+
+          <!-- 做好的影片：先看過再分享 -->
+          <section v-if="mode === 'video' && video" ref="videoBox" class="flex flex-col items-center gap-2" data-test="recap-video-done">
+            <video :src="video.url" class="w-full max-w-[240px] rounded-2xl bg-black" :style="{ aspectRatio: '9 / 16' }" controls playsinline muted autoplay loop></video>
+            <p class="text-xs text-[#6E695F]">{{ Math.round(video.seconds) }} 秒・{{ (video.file.size / 1048576).toFixed(1) }} MB・沒有聲音，可以在 IG 或剪映加音樂</p>
+          </section>
+
           <!-- 版型 -->
           <section>
             <h4 class="text-sm font-bold mb-2">版型</h4>
@@ -47,10 +59,10 @@
           </section>
 
           <!-- 尺寸 -->
-          <div class="grid grid-cols-2 gap-2" role="radiogroup" aria-label="圖卡尺寸">
+          <div v-if="mode === 'cards'" class="grid grid-cols-2 gap-2" role="radiogroup" aria-label="圖卡尺寸">
             <button v-for="(s, key) in CARD_SIZES" :key="key" type="button" role="radio" :aria-checked="size === key"
               class="h-11 rounded-xl border text-sm font-bold" :class="size === key ? 'bg-[#2E2C29] text-white border-[#2E2C29]' : 'bg-white border-[#EDE6D3]'"
-              :data-test="`recap-share-size-${key}`" @click="size = key">{{ s.label }}</button>
+              :data-test="`recap-share-size-${key}`" @click="pickedSize = key">{{ s.label }}</button>
           </div>
 
           <!-- 圖卡 -->
@@ -74,6 +86,10 @@
             </div>
           </section>
 
+          <p v-if="mode === 'video'" class="text-xs text-[#6E695F]" data-test="recap-video-hint">
+            直式 9:16，每張 {{ VIDEO_CARD_SEC }} 秒。{{ chosen.length > VIDEO_MAX_CARDS ? `影片最多 ${VIDEO_MAX_CARDS} 張，會從你選的 ${chosen.length} 張平均挑。` : '' }}製作時請留在這一頁。
+          </p>
+
           <label class="flex items-start gap-2 text-sm">
             <input v-model="showMap" type="checkbox" class="mt-1 w-4 h-4 accent-[#E6B422]" data-test="recap-share-map" />
             <span>顯示路線地圖<span class="block text-xs text-[#6E695F]">「數字與路線」卡放真的地圖加上每天的路線；關掉就只放數字。</span></span>
@@ -92,7 +108,22 @@
         </div>
 
         <footer class="px-5 py-3 border-t border-[#EDE6D3] shrink-0 pb-[max(0.75rem,env(safe-area-inset-bottom))]">
-          <button type="button" class="w-full h-12 rounded-xl bg-[#E6B422] text-[#2E2C29] font-black disabled:opacity-40"
+          <template v-if="mode === 'video'">
+            <div v-if="making" class="flex items-center gap-3">
+              <div class="flex-1 h-12 rounded-xl bg-[#F1EADB] relative overflow-hidden" role="progressbar" :aria-valuenow="progress" aria-valuemin="0" aria-valuemax="100" aria-label="影片製作進度" data-test="recap-video-progress">
+                <div class="absolute inset-y-0 left-0 bg-[#E6B422]" :style="{ width: `${progress}%` }"></div>
+                <span class="absolute inset-0 flex items-center justify-center font-black tabular-nums">製作中 {{ progress }}%</span>
+              </div>
+              <button type="button" class="h-12 px-4 rounded-xl border border-[#EDE6D3] bg-white font-bold" data-test="recap-video-cancel" @click="stopVideo">取消</button>
+            </div>
+            <button v-else-if="video" type="button" class="w-full h-12 rounded-xl bg-[#E6B422] text-[#2E2C29] font-black disabled:opacity-40" :disabled="sharing" data-test="recap-video-share" @click="send([video.file])">
+              <font-awesome-icon :icon="canShareVideo ? 'fa-solid fa-share-nodes' : 'fa-solid fa-download'" class="mr-2" />{{ canShareVideo ? '分享影片' : '下載影片' }}
+            </button>
+            <button v-else type="button" class="w-full h-12 rounded-xl bg-[#E6B422] text-[#2E2C29] font-black disabled:opacity-40" :disabled="!chosen.length || preparing" data-test="recap-video-make" @click="makeVideo">
+              <font-awesome-icon icon="fa-solid fa-film" class="mr-2" />做成 {{ Math.round(videoSeconds(chosen.length)) }} 秒影片
+            </button>
+          </template>
+          <button v-else type="button" class="w-full h-12 rounded-xl bg-[#E6B422] text-[#2E2C29] font-black disabled:opacity-40"
             :disabled="!chosen.length || preparing || building || sharing" data-test="recap-share-go" @click="go">
             <font-awesome-icon :icon="building || sharing ? 'fa-solid fa-spinner' : canShareFiles ? 'fa-solid fa-share-nodes' : 'fa-solid fa-download'" :spin="building || sharing" class="mr-2" />
             {{ building ? '產生圖卡中…' : canShareFiles ? `分享 ${chosen.length} 張圖卡` : `下載 ${chosen.length} 張圖卡` }}
@@ -104,13 +135,14 @@
 </template>
 
 <script setup lang="ts">
-import { computed, reactive, ref, toRef, watch } from 'vue'
+import { computed, nextTick, onBeforeUnmount, reactive, ref, shallowRef, toRef, watch } from 'vue'
 import { useDynamicZIndex } from '../../composables/useZIndex'
 import type { Recap } from '../../utils/recap'
 import type { RecapText } from '../../services/recapAi'
 import { availableCards, cardFileName, CARD_SIZES, CARD_THEMES, themeOf, type CardSize, type CardSpec } from '../../utils/recapCards'
 import { canvasToBlob, COVER_MAP, coverMapKey, loadImage, mapShotKey, renderCard, statsMapBox, type CardData } from './recapCardDraw'
 import { renderMapShot, type MapShot } from './recapMapShot'
+import { pickForVideo, videoSeconds, VIDEO_CARD_SEC, VIDEO_MAX_CARDS } from '../../utils/recapVideoPlan'
 
 const props = defineProps<{
   isOpen: boolean
@@ -126,7 +158,11 @@ const emit = defineEmits<{ (e: 'close'): void }>()
 const { zIndex } = useDynamicZIndex(toRef(props, 'isOpen'))
 
 const THEME_KEY = 'easy_trip_recap_theme_v1'
-const size = ref<CardSize>('post')
+const MODES = [{ id: 'cards', label: '圖卡' }, { id: 'video', label: '影片' }] as const
+const mode = ref<'cards' | 'video'>('cards')
+const pickedSize = ref<CardSize>('post')
+/** 影片固定直式 */
+const size = computed<CardSize>(() => (mode.value === 'video' ? 'story' : pickedSize.value))
 const themeId = ref<string>((() => { try { return localStorage.getItem(THEME_KEY) || '' } catch { return '' } })())
 const theme = computed(() => themeOf(themeId.value))
 watch(themeId, v => { try { localStorage.setItem(THEME_KEY, v) } catch { /* 無痕模式存不了就算了 */ } })
@@ -151,14 +187,16 @@ const specs = computed(() => availableCards(props.recap, props.text, { myUid: pr
 const chosen = computed(() => specs.value.filter(s => selected.has(s.id)))
 const hasOthers = computed(() => props.recap.quotes.some(q => q.uid !== props.myUid) || props.recap.days.some(d => d.entries.some(e => e.uid !== props.myUid)))
 
-const canShareFiles = computed(() => {
+function canShare(name: string, type: string) {
   if (typeof navigator === 'undefined' || typeof navigator.share !== 'function' || typeof navigator.canShare !== 'function') return false
   try {
-    return navigator.canShare({ files: [new File([new Blob()], 'a.png', { type: 'image/png' })] })
+    return navigator.canShare({ files: [new File([new Blob()], name, { type })] })
   } catch {
     return false
   }
-})
+}
+const canShareFiles = computed(() => canShare('a.png', 'image/png'))
+const canShareVideo = computed(() => canShare('a.mp4', 'video/mp4'))
 
 const cardData = (): CardData => ({
   recap: props.recap, text: props.text, tripTitle: props.tripTitle, travelers: props.travelers,
@@ -236,6 +274,7 @@ let timer: ReturnType<typeof setTimeout> | null = null
 function scheduleBuild() {
   ready = null
   if (timer) clearTimeout(timer)
+  if (mode.value === 'video') return
   timer = setTimeout(() => { build().catch(e => { console.warn(e); error.value = '圖卡產生失敗，再試一次' }) }, 300)
 }
 
@@ -258,7 +297,63 @@ async function build(): Promise<File[]> {
   }
 }
 
-watch(() => props.isOpen, open => { if (open) prepare() })
+// ── 影片 ──
+const video = shallowRef<{ url: string; file: File; seconds: number } | null>(null)
+const videoBox = ref<HTMLElement | null>(null)
+const making = ref(false)
+const progress = ref(0)
+let job: AbortController | null = null
+
+function stopVideo() {
+  job?.abort()
+  job = null
+  making.value = false
+}
+/** 選項改了、關掉視窗：做到一半的停掉，做好的丟掉 */
+function clearVideo() {
+  stopVideo()
+  if (video.value) URL.revokeObjectURL(video.value.url)
+  video.value = null
+}
+
+async function makeVideo() {
+  clearVideo()
+  error.value = ''
+  const mine = new AbortController()
+  job = mine
+  making.value = true
+  progress.value = 0
+  try {
+    await ensureMap()
+    const { renderRecapVideo } = await import('./recapVideo')
+    const list = pickForVideo(chosen.value)
+    const d = cardData()
+    const t = theme.value
+    // total: 1 → 不畫頁碼和「往左滑」的提示
+    const blob = await renderRecapVideo({
+      cards: list.length, signal: mine.signal,
+      draw: i => renderCard(list[i], 'story', d, { theme: t, page: 0, total: 1 }),
+      onProgress: r => { if (job === mine) progress.value = Math.round(r * 100) },
+    })
+    if (job !== mine) return
+    const file = new File([blob], 'easytrip-recap.mp4', { type: 'video/mp4' })
+    video.value = { url: URL.createObjectURL(blob), file, seconds: videoSeconds(list.length) }
+    await nextTick()
+    videoBox.value?.scrollIntoView?.({ block: 'center' })
+  } catch (e) {
+    if (job !== mine) return
+    console.warn('回顧影片製作失敗', e)
+    error.value = (e as Error)?.name === 'VideoUnsupportedError'
+      ? '這個瀏覽器做不了影片，請更新瀏覽器，或改用「圖卡」。'
+      : '影片沒做完，可能是中途切走了。請留在這一頁再按一次，或少選幾張。'
+  } finally {
+    if (job === mine) { job = null; making.value = false }
+  }
+}
+onBeforeUnmount(clearVideo)
+
+watch(() => props.isOpen, open => { if (open) prepare(); else clearVideo() })
+watch([size, themeId, showOthers, showMap, coverPick, () => chosen.value.map(s => s.id).join()], clearVideo)
 watch([size, themeId, showOthers, showMap, coverPick], () => { if (props.isOpen && !preparing.value) { drawThumbs(); scheduleBuild(); ensureMap() } })
 watch(() => chosen.value.map(s => s.id).join(), () => { if (props.isOpen && !preparing.value) { drawThumbs(); scheduleBuild() } })
 // 勾了／取消「也放旅伴的」時，語錄卡會出現或消失：新出現的預設勾選
@@ -292,7 +387,12 @@ async function go() {
   // 手機分享：檔案要已經做好，才能在按下去的當下叫出系統分享（等太久瀏覽器會拒絕）
   const files = ready?.key === buildKey() ? ready.files : await build()
   if (!files.length) return
-  if (canShareFiles.value && navigator.canShare({ files })) {
+  await send(files)
+}
+
+async function send(files: File[]) {
+  error.value = ''
+  if (canShare(files[0].name, files[0].type) && navigator.canShare({ files })) {
     sharing.value = true
     try {
       await navigator.share({ files, title: props.tripTitle })
