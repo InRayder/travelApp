@@ -5,6 +5,7 @@
 import type { Currency, Day, Event, Transport, TransportPass } from '../stores/types'
 import { convertAmount } from './eventForm'
 import { fareOf, forEachLeg, isPriced } from './passLegs'
+import { safeUrl } from './lastTrain'
 
 export interface PassLeg {
     key: string
@@ -156,4 +157,14 @@ export function checkedDaysAgo(checkedAt: string | undefined, now = new Date()):
     if (!checkedAt) return null
     const t = Date.parse(`${checkedAt}T00:00:00`)
     return Number.isNaN(t) ? null : Math.max(0, Math.floor((now.getTime() - t) / 86_400_000))
+}
+
+export const hostOf = (url: string): string => new URL(url).hostname.replace(/^www\./, '')
+
+/** 票券的官網連結；沒填（或不是 https）就給搜尋官網的連結 */
+export function passSite(pass: { name: string; source?: string }): { official: boolean; url: string; label: string } {
+    const url = safeUrl(pass.source)
+    return url
+        ? { official: true, url, label: `看官網 ${hostOf(url)}` }
+        : { official: false, url: `https://www.google.com/search?q=${encodeURIComponent(`${pass.name} 官網`)}`, label: '找官網' }
 }

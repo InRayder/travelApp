@@ -26,10 +26,11 @@
     <label class="flex flex-col gap-1 text-xs text-[#6E695F]">購買條件、劃位（選填）
       <input v-model="f.conditions" maxlength="160" class="pf" placeholder="例如 要出示護照、指定席限劃 6 次" />
     </label>
-    <label class="flex flex-col gap-1 text-xs text-[#6E695F]">官網（選填）
+    <label class="flex flex-col gap-1 text-xs text-[#6E695F]">官網（建議填，方便之後核對）
       <span class="flex gap-2">
         <input v-model="f.source" type="url" maxlength="500" class="pf flex-1 min-w-0" placeholder="https://" data-test="pass-source" />
         <a v-if="link" :href="link" target="_blank" rel="noopener noreferrer" class="h-10 px-3 rounded-xl bg-[#F4F0E4] text-xs font-bold text-[#33312D] flex items-center shrink-0" data-test="pass-source-open">打開核對</a>
+        <a v-else-if="f.name.trim()" :href="site.url" target="_blank" rel="noopener noreferrer" class="h-10 px-3 rounded-xl bg-[#F4F0E4] text-xs font-bold text-[#33312D] flex items-center shrink-0" data-test="pass-source-find">找官網</a>
       </span>
     </label>
     <button type="button" class="h-10 rounded-xl border border-dashed border-[#D8D2C2] text-sm text-[#6E695F] truncate px-3" @click="pickImage">
@@ -47,6 +48,7 @@ import { computed, reactive } from 'vue'
 import type { TransportPass } from '../../stores/types'
 import { useTripStore } from '../../stores/trip'
 import { safeUrl } from '../../utils/lastTrain'
+import { passSite } from '../../utils/passCalc'
 import { shrinkImageDataUrl } from '../../utils/imageResize'
 import { localIsoDate } from '../../utils/today'
 
@@ -62,6 +64,7 @@ const f = reactive({
 })
 const currencyIds = computed(() => [...new Set([f.currency, base, ...Object.keys(store.currencies)])])
 const link = computed(() => safeUrl(f.source))
+const site = computed(() => passSite({ name: f.name.trim() }))
 
 function save() {
   const price = Math.max(0, Number(f.price) || 0)

@@ -21,14 +21,15 @@ describe('AI 找票券、補票價', () => {
     it('整理候選：編號換回交通段、壞資料丟掉，搜尋建議記在 pass-find', async () => {
         const grounding = { sources: [{ url: 'https://x.jp', title: 'x.jp' }], suggestions: '<div>建議</div>' }
         proxyGenerate.mockResolvedValue({ text: '```json\n' + JSON.stringify({ passes: [
-            { name: '北九州周遊券', price: 15000, currency: 'jpy', days: 3, flexible: false, covers: 'JR九州', conditions: '', source: 'http://not-https.jp', legs: [0, 0, 9] },
+            { name: '北九州周遊券', price: 15000, currency: 'jpy', days: 3, flexible: false, covers: 'JR九州', conditions: '', official: 'http://not-https.jp', source: 'https://blog.example/pass', legs: [0, 0, 9] },
             { name: '免費券', price: 0, days: 1, legs: [1] },
-            { name: '怪幣別', price: 640, currency: '日圓', days: 0, source: 'https://subway.city.fukuoka.lg.jp/', legs: '1' },
+            { name: '怪幣別', price: 640, currency: '日圓', days: 0, official: 'https://subway.city.fukuoka.lg.jp/', source: 'https://subway.city.fukuoka.lg.jp/', legs: '1' },
         ] }) + '\n```', model: 'm', used: 1, limit: 50, grounding })
         const got = await findPasses(legs, ctx)
         expect(got).toHaveLength(2)
-        expect(got[0]).toMatchObject({ price: 15000, currency: 'JPY', days: 3, source: '', coverKeys: ['a:0'] })
-        expect(got[1]).toMatchObject({ currency: 'JPY', days: 1, coverKeys: [] })
+        expect(got[0]).toMatchObject({ price: 15000, currency: 'JPY', days: 3, source: '', reference: 'https://blog.example/pass', coverKeys: ['a:0'] })
+        expect(got[1]).toMatchObject({ currency: 'JPY', days: 1, source: 'https://subway.city.fukuoka.lg.jp/', coverKeys: [] })
+        expect(got[1].reference).toBeUndefined()
         expect(groundings['pass-find']).toEqual(grounding)
         const req = proxyGenerate.mock.calls[0][0]
         expect(req.config.tools).toEqual([{ googleSearch: {} }])

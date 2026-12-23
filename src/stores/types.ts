@@ -51,7 +51,7 @@ export interface TransportPass {
     covers?: string;
     /** 購買條件、要不要劃位 */
     conditions?: string;
-    /** 使用者核對過的網頁 */
+    /** 官網的票券頁 */
     source?: string;
     /** 上次核對票價的日期 YYYY-MM-DD */
     checkedAt?: string;

@@ -13,7 +13,11 @@
       </span>
       <font-awesome-icon icon="fa-solid fa-chevron-down" class="text-xs text-[#C9BF9F] shrink-0 transition-transform" :class="open ? 'rotate-180' : ''" />
     </button>
-    <div v-if="$slots.main" class="px-4 pb-3 flex"><slot name="main" /></div>
+    <div class="px-4 pb-3 flex flex-col gap-2">
+      <p v-if="pass.covers" class="text-xs text-[#6E695F]" data-test="pass-covers-text">可搭：{{ pass.covers }}</p>
+      <div class="flex"><PassSiteLink :pass="pass" /></div>
+      <div v-if="$slots.main" class="flex"><slot name="main" /></div>
+    </div>
 
     <div v-if="open" class="px-4 pb-4 flex flex-col gap-2" data-test="pass-detail">
       <p v-if="!price" class="text-sm text-[#6E695F]">補上票價就能試算。</p>
@@ -24,10 +28,9 @@
         <dt class="font-bold">每人{{ plan.saved >= 0 ? '省' : '多花' }}</dt><dd class="text-right font-bold">{{ money(Math.abs(plan.saved)) }}</dd>
       </dl>
       <p v-if="plan?.missing" class="text-xs text-[#B4533A]" data-test="pass-missing">其中 {{ plan.missing }} 段沒有票價，先當 0 元算。</p>
-      <p v-if="pass.covers" class="text-xs text-[#6E695F]">可搭：{{ pass.covers }}</p>
       <p v-if="pass.conditions" class="text-xs text-[#6E695F]">條件：{{ pass.conditions }}</p>
       <div class="flex flex-wrap gap-2">
-        <a v-if="source" :href="source" target="_blank" rel="noopener noreferrer" class="chip max-w-full" data-test="pass-source-link"><span class="truncate">{{ host }}</span></a>
+        <a v-if="reference" :href="reference" target="_blank" rel="noopener noreferrer" class="chip max-w-full" data-test="pass-reference-link"><span class="truncate">參考網頁 {{ hostOf(reference) }}</span></a>
         <a :href="searchUrl" target="_blank" rel="noopener noreferrer" class="chip" data-test="pass-search-link">Google 查票價</a>
         <slot name="actions" />
       </div>
@@ -57,14 +60,16 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
 import type { TransportPass } from '../../stores/types'
-import { STALE_DAYS, checkedDaysAgo, type PassLeg, type PassPlan } from '../../utils/passCalc'
+import PassSiteLink from './PassSiteLink.vue'
+import { STALE_DAYS, checkedDaysAgo, hostOf, type PassLeg, type PassPlan } from '../../utils/passCalc'
 import { safeUrl } from '../../utils/lastTrain'
 
 export type Verdict = 'buy' | 'skip' | 'unknown'
 const VERDICT: Record<Verdict, string> = { buy: '建議買', skip: '不用買', unknown: '缺資料' }
 
 const props = defineProps<{
-  pass: Omit<TransportPass, 'id' | 'imageUrl'>
+  /** reference：AI 看到票價的網頁（不是官網時才有） */
+  pass: Omit<TransportPass, 'id' | 'imageUrl'> & { reference?: string }
   /** 顯示幣別的每人票價 */
   price: number
   plan: PassPlan | null
@@ -90,8 +95,7 @@ const daysText = computed(() => {
 })
 const checkedAgo = computed(() => checkedDaysAgo(props.pass.checkedAt))
 const stale = computed(() => checkedAgo.value !== null && checkedAgo.value > STALE_DAYS)
-const source = computed(() => safeUrl(props.pass.source))
-const host = computed(() => (source.value ? new URL(source.value).hostname.replace(/^www\./, '') : ''))
+const reference = computed(() => safeUrl(props.pass.reference))
 const searchUrl = computed(() => `https://www.google.com/search?q=${encodeURIComponent(`${props.pass.name} 票價`)}`)
 
 function onStart(e: Event) {

@@ -25,6 +25,7 @@
           </p>
         </div>
       </div>
+      <PassSiteLink :pass="pass" class="mt-4" />
 
     </div>
   </div>
@@ -33,6 +34,7 @@
 <script setup lang="ts">
 import type { TransportPass } from '../stores/trip.ts'
 import { toRef } from 'vue'
+import PassSiteLink from './savings/PassSiteLink.vue'
 import { useDynamicZIndex } from '../composables/useZIndex'
 
 const props = defineProps<{

@@ -9,6 +9,7 @@
         <div class="flex-1 min-w-0">
           <div class="text-sm font-bold truncate">{{ pass.name }}</div>
           <div class="text-xs text-[#8A8478]">{{ detail(pass) }}</div>
+          <PassSiteLink :pass="pass" class="mt-1" />
         </div>
         <template v-if="store.canEditTrip">
           <button type="button" class="w-10 h-10 text-gray-400 hover:text-gray-600" :aria-label="`修改 ${pass.name}`" data-test="pass-row-edit" @click="editing = pass.id"><font-awesome-icon icon="fa-solid fa-pen" /></button>
@@ -29,6 +30,7 @@ import { ref } from 'vue'
 import { useTripStore } from '../../stores/trip'
 import type { TransportPass } from '../../stores/types'
 import PassForm from '../savings/PassForm.vue'
+import PassSiteLink from '../savings/PassSiteLink.vue'
 import { useSettingsDialog } from './dialog'
 
 const store = useTripStore()

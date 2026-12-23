@@ -83,10 +83,12 @@ describe('省錢分頁', () => {
 
     it('AI 找票券：候選不會自動存，核對後按存才進票券，勾選跟著留下', async () => {
         const { store, w } = setup()
-        reply({ passes: [{ name: '周遊券', price: 5000, currency: 'JPY', days: 3, flexible: false, covers: 'JR九州', conditions: '', source: 'https://www.jrkyushu.co.jp/', legs: [0] }] })
+        reply({ passes: [{ name: '周遊券', price: 5000, currency: 'JPY', days: 3, flexible: false, covers: 'JR九州', conditions: '', official: 'https://www.jrkyushu.co.jp/', source: 'https://blog.example/', legs: [0] }] })
         await w.find('[data-test="pass-find"]').trigger('click')
         await flushPromises()
         expect(store.passes).toHaveLength(0)
+        // 不用展開就看得到官網
+        expect(w.find('[data-test="pass-site-link"]').attributes('href')).toBe('https://www.jrkyushu.co.jp/')
         expect(w.find('[data-test="savings-amount"]').exists()).toBe(true)
         expect(w.find('[data-test="savings-apply-best"]').exists()).toBe(false)
         expect(w.find('[data-test="savings-check-first"]').exists()).toBe(true)
@@ -109,6 +111,8 @@ describe('省錢分頁', () => {
         await flushPromises()
         const again = mount(SavingsPanel, { global: { stubs: { 'font-awesome-icon': true } } })
         expect(again.find('[data-test="pass-card"]').text()).toContain('周遊券')
+        // AI 沒附官網就給「找官網」
+        expect(again.find('[data-test="pass-site-link"]').text()).toBe('找官網')
         proxyGenerate.mockRejectedValueOnce(new Error('壞了'))
         await again.find('[data-test="pass-find"]').trigger('click')
         await flushPromises()

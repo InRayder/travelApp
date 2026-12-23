@@ -14,6 +14,10 @@ describe('範例行程「九州冬季 5 天」涵蓋每個功能', () => {
         expect(new Set(events.map(e => e.category))).toEqual(new Set(['fun', 'food', 'shop', 'stay', 'transport', 'flight']))
         expect(new Set(transports.map(t => t.type))).toEqual(new Set(['walk', 'public', 'express', 'ferry', 'taxi', 'drive', 'flight']))
     })
+    it('每張票券都有官網', () => {
+        for (const p of EXAMPLE_TRIP.passes!) expect(p.source, p.name).toMatch(/^https:/)
+    })
+
     it('除了走路，每一段交通都有費用（不用錢的寫 0 並說明）', () => {
         for (const t of transports.filter(t => t.type !== 'walk')) {
             expect(t.cost, t.line || t.type).toBeTypeOf('number')
