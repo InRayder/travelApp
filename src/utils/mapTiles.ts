@@ -116,23 +116,28 @@ export const loadMaplibre = () => Promise.all([
 /**
  * 把指定樣式的底圖加到地圖上。回傳一個圖層群組（陣列形式，方便換樣式時移除）；
  * 向量地圖會在背景載入完成後才放進群組，失敗時改放 OSM 圖磚。
+ * onReady：底圖畫出來（或改用圖磚）時通知，給畫面收掉「載入中」。
  */
-export function addBaseLayers(map: L.Map, id?: string | null): L.Layer[] {
+export function addBaseLayers(map: L.Map, id?: string | null, onReady?: () => void): L.Layer[] {
   const style = getMapStyle(id)
   const group = L.layerGroup().addTo(map)
   if (!style.vectorStyleUrl) {
     osmLayer().addTo(group)
+    onReady?.()
     return [group]
   }
   Promise.all([loadMaplibre(), loadStyle(style.vectorStyleUrl)])
     .then(([[, plugin], glStyle]) => {
       if (!map.hasLayer(group)) return // 載入期間已換樣式或地圖已移除
       // 不支援 WebGL 時 MapLibre 會丟錯，交給下面的 catch 改用點陣圖磚
-      plugin.maplibreGL({ style: glStyle, attributionControl: { customAttribution: OPENFREEMAP_ATTRIBUTION } } as any).addTo(group)
+      const gl = plugin.maplibreGL({ style: glStyle, attributionControl: { customAttribution: OPENFREEMAP_ATTRIBUTION } } as any)
+      gl.addTo(group)
+      if (onReady) gl.getMaplibreMap().once('idle', onReady)
     })
     .catch((e) => {
       console.warn('向量地圖無法顯示，改用 OpenStreetMap 圖磚', e)
       if (map.hasLayer(group)) osmLayer().addTo(group)
+      onReady?.()
     })
   return [group]
 }

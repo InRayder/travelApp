@@ -1,7 +1,10 @@
 <template>
   <div class="relative w-full h-full">
     <div ref="container" class="w-full h-full relative z-0 isolate" role="img" :aria-label="label"></div>
-    <button type="button" class="absolute top-2 right-2 z-10 h-10 px-3.5 rounded-full text-sm font-bold shadow-md"
+    <div v-if="loading" class="absolute inset-0 z-[5] flex items-center justify-center bg-[#F1EADB] text-sm text-[#6E695F] pointer-events-none" role="status" data-test="recap-map-loading">
+      <font-awesome-icon icon="fa-solid fa-spinner" spin class="mr-1.5" />地圖載入中…
+    </div>
+    <button v-if="!loading" type="button" class="absolute top-2 right-2 z-10 h-10 px-3.5 rounded-full text-sm font-bold shadow-md"
       :class="unlocked ? 'bg-[#E6B422] text-[#2E2C29]' : 'bg-white/95 text-[#33312D]'" :aria-pressed="unlocked" data-test="recap-map-lock" @click="toggleLock">
       <font-awesome-icon :icon="unlocked ? 'fa-solid fa-lock' : 'fa-solid fa-hand'" class="mr-1.5" />{{ unlocked ? '鎖定地圖' : '移動地圖' }}
     </button>
@@ -24,6 +27,8 @@ const props = defineProps<{ days: RecapDay[]; spots: RecapSpot[] }>()
 
 const container = ref<HTMLElement | null>(null)
 const store = useTripStore()
+/** 底圖還沒畫出來 */
+const loading = ref(true)
 let map: L.Map | null = null
 let layer: L.LayerGroup | null = null
 /** 預設鎖住：滑過地圖時是捲頁面，不會拖到地圖；點一站看名字照常 */
@@ -72,14 +77,36 @@ function fitAll() {
   if (bounds) map?.fitBounds(bounds, { padding: [24, 24], maxZoom: 13 })
 }
 
-onMounted(() => {
-  if (!container.value) return
+/** 底圖最多等這麼久，之後先露出路線 */
+const MAX_WAIT = 8000
+let observer: IntersectionObserver | null = null
+let timer: ReturnType<typeof setTimeout> | null = null
+
+function start() {
+  if (!container.value || map) return
   map = L.map(container.value, { zoomControl: false, attributionControl: true }).setView([33.59, 130.42], 9)
-  addBaseLayers(map, store.settings.mapStyle)
+  timer = setTimeout(() => { loading.value = false }, MAX_WAIT)
+  addBaseLayers(map, store.settings.mapStyle, () => { loading.value = false })
   layer = L.layerGroup().addTo(map)
   applyLock()
   render()
+}
+
+// 畫地圖很吃力：快捲到時才開始，也讓頁面其他內容先顯示
+onMounted(() => {
+  if (typeof IntersectionObserver === 'undefined') { start(); return }
+  observer = new IntersectionObserver(entries => {
+    if (!entries.some(e => e.isIntersecting)) return
+    observer?.disconnect()
+    timer = setTimeout(start, 100)
+  }, { rootMargin: '200px' })
+  observer.observe(container.value!)
 })
-onBeforeUnmount(() => { map?.remove(); map = null })
+onBeforeUnmount(() => {
+  observer?.disconnect()
+  if (timer) clearTimeout(timer)
+  map?.remove()
+  map = null
+})
 watch(() => [props.days, props.spots], render, { deep: true })
 </script>
