@@ -3,7 +3,7 @@
  * 不依賴 Vue 或 store，方便單獨測試。
  */
 import type { Currency, Day, Event, Transport } from '../stores/types'
-import { addMinutes, diffMinutes } from './time'
+import { addMinutes, diffMinutes, parseTime, stringifyTime } from './time'
 
 export const createEmptyStayInfo = (): NonNullable<Event['stayInfo']> => ({
     startDate: '', endDate: '', checkIn: '', checkOut: '', notes: ''
@@ -141,16 +141,43 @@ export interface AiTransportSuggestion extends Partial<AiTransportSegment> {
 }
 
 /**
+ * 用前後段把缺的時間補齊（回傳新陣列，已經有的時間不動）：
+ * - 出發、抵達、分鐘數有其中兩個就算出第三個
+ * - 下車後接著走路：走路的出發時間就是下車時間，反過來也一樣
+ * 上車時間不用前一段的抵達時間猜，因為中間可能要等車。
+ */
+export function fillSegmentTimes<T extends Pick<AiTransportSegment, 'type' | 'dep' | 'arr' | 'duration'>>(segments: T[]): T[] {
+    const list = segments.map(s => ({ ...s }))
+    const DAY = 24 * 60
+    const shift = (time: string, minutes: number) => stringifyTime((((parseTime(time) + minutes) % DAY) + DAY) % DAY)
+    // 一次補一格，補到沒有東西可補；每次都從最可靠的（同一段自己算）開始
+    const fillOne = (): boolean => {
+        for (const s of list) {
+            if (s.dep && s.duration && !s.arr) { s.arr = shift(s.dep, s.duration); return true }
+            if (s.arr && s.duration && !s.dep) { s.dep = shift(s.arr, -s.duration); return true }
+            if (s.dep && s.arr && s.duration == null) { s.duration = calcTransportDuration(s.dep, s.arr); return true }
+        }
+        for (let i = 1; i < list.length; i++) {
+            const prev = list[i - 1], cur = list[i]
+            if (cur.type !== 'walk') continue
+            if (cur.dep && !prev.arr) { prev.arr = cur.dep; return true }
+            if (prev.arr && !cur.dep) { cur.dep = prev.arr; return true }
+        }
+        return false
+    }
+    while (fillOne());
+    return list
+}
+
+/**
  * 把 AI 推薦的交通套用到表單：
  * - 有 segments 時取代第 index 段並插入後續轉乘段
  * - 只有單段欄位時就地更新第 index 段
- * 有出發時間與時長但缺抵達時間時自動補算。會直接修改 transports。
+ * 缺的時間用前後段補算。會直接修改 transports。
  */
 export function applyAiTransportSuggestion(transports: Transport[], index: number, data: AiTransportSuggestion): void {
     if (Array.isArray(data.segments) && data.segments.length > 0) {
-        const newSegments: Transport[] = data.segments.map(seg => {
-            let arr = seg.arr
-            if (seg.dep && seg.duration && !arr) arr = addMinutes(seg.dep, seg.duration)
+        const newSegments: Transport[] = fillSegmentTimes(data.segments).map(seg => {
             return {
                 type: seg.type,
                 duration: seg.duration,
@@ -162,7 +189,7 @@ export function applyAiTransportSuggestion(transports: Transport[], index: numbe
                 ...(seg.platform ? { platform: seg.platform } : {}),
                 note: seg.note || '',
                 dep: seg.dep || '',
-                arr: arr || '',
+                arr: seg.arr || '',
                 passId: undefined
             }
         })
