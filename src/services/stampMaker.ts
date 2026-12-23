@@ -1,5 +1,5 @@
 /** 照片檔 → 印章線條：讀檔、縮小、丟給 Worker 算。照片不上傳，也不留存。 */
-import { inkWithFallback, runStampEngine, type StampInk, type StampLineOptions, type StampPixels } from '../utils/stampEngine'
+import { inkWithFallback, newStampMemo, runStampEngine, type StampInk, type StampLineOptions, type StampPixels } from '../utils/stampEngine'
 import { ART_SIZE, cropPhoto, loadImage } from '../utils/stampDraw'
 
 const MAX_SIDE = 1600
@@ -26,6 +26,9 @@ export async function readPhoto(file: File): Promise<HTMLCanvasElement> {
 
 let worker: Worker | null | undefined
 let seq = 0
+const memo = newStampMemo()
+/** 照片和範圍沒變就用同一個編號，算過的步驟可以接著用 */
+let last: { photo: HTMLCanvasElement | null; at: string; key: number } = { photo: null, at: '', key: 0 }
 const waiting = new Map<number, (r: StampInk | null) => void>()
 
 function getWorker(): Worker | null {
@@ -48,21 +51,24 @@ function getWorker(): Worker | null {
 }
 
 /** Worker 開不起來（舊瀏覽器）就直接算，會慢一點但結果一樣 */
-async function run(img: StampPixels, o: StampLineOptions): Promise<StampInk> {
+async function run(key: number, img: StampPixels, o: StampLineOptions): Promise<StampInk> {
     const w = getWorker()
     if (w) {
         const r = await new Promise<StampInk | null>(resolve => {
             const id = ++seq
             waiting.set(id, resolve)
-            w.postMessage({ id, img, o })
+            w.postMessage({ id, key, img, o })
         })
         if (r) return r
     }
-    return runStampEngine(img, o)
+    return runStampEngine(img, o, memo, key)
 }
 
 export function makeInk(photo: HTMLCanvasElement, crop: { cx: number; cy: number; zoom: number }, o: StampLineOptions) {
+    const at = `${crop.cx}|${crop.cy}|${crop.zoom}`
+    if (last.photo !== photo || last.at !== at) last = { photo, at, key: last.key + 1 }
+    const { key } = last
     const g = cropPhoto(photo, crop.cx, crop.cy, crop.zoom).getContext('2d')!
     const { width, height, data } = g.getImageData(0, 0, ART_SIZE, ART_SIZE)
-    return inkWithFallback(opts => run({ width, height, data }, opts), o)
+    return inkWithFallback(opts => run(key, { width, height, data }, opts), o)
 }

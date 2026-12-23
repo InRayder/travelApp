@@ -1,5 +1,5 @@
 import { beforeAll, describe, it, expect, vi } from 'vitest'
-import { inkAmount, inkWithFallback, MIN_INK, runStampEngine, type StampInk, type StampLineOptions } from '../stampEngine'
+import { inkAmount, inkWithFallback, MIN_INK, newStampMemo, runStampEngine, type StampInk, type StampLineOptions } from '../stampEngine'
 
 /** 和 App 實際算的大小一樣 */
 const N = 480
@@ -38,6 +38,13 @@ describe('印章線條引擎', { timeout: 60000 }, () => {
         const block = runStampEngine(tower(), { ...OPT, style: 'block' })
         expect(inkAmount(block)).toBeGreaterThan(inkAmount(line))
         expect(block.ink[240 + 245 * N]).toBeGreaterThan(.8)
+    })
+
+    it('接著用算過的步驟，結果和從頭算一樣；換照片會重算', () => {
+        const memo = newStampMemo(), thick = { ...OPT, thick: .9 }
+        runStampEngine(tower(), OPT, memo, 1)
+        expect(runStampEngine(tower(), thick, memo, 1).ink).toEqual(runStampEngine(tower(), thick).ink)
+        expect(inkAmount(runStampEngine(flat(), OPT, memo, 2))).toBeLessThan(MIN_INK)
     })
 
     it('整張同一個顏色：回報做不出來', async () => {

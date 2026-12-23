@@ -19,20 +19,47 @@ type U8 = Uint8Array<ArrayBuffer>
 /** 每個像素 0～1 的墨水濃度 */
 export interface StampInk { ink: F32; w: number; h: number }
 
-function blur(src: ArrayLike<number>, w: number, h: number, s: number): F32 { // 分離式高斯
+/** 分離式高斯模糊；範圍很大時改用三次平均近似，才不會越大越慢 */
+function blur(src: ArrayLike<number>, w: number, h: number, s: number): F32 {
   if (s < .3) return Float32Array.from(src);
-  const r = Math.ceil(s * 2.6), k: number[] = []; let t = 0;
-  for (let i = -r; i <= r; i++) { const v = Math.exp(-i * i / (2 * s * s)); k.push(v); t += v; }
+  if (s > 8) return boxBlur(src, w, h, s);
+  const r = Math.ceil(s * 2.6), k = new Float32Array(r + 1); let t = 0;
+  for (let i = 0; i <= r; i++) { k[i] = Math.exp(-i * i / (2 * s * s)); t += i ? k[i] * 2 : k[i]; }
+  for (let i = 0; i <= r; i++) k[i] /= t;
   const a = new Float32Array(w * h), b = new Float32Array(w * h);
-  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
-    let v = 0; for (let i = -r; i <= r; i++) v += k[i + r] * src[y * w + Math.min(w - 1, Math.max(0, x + i))];
-    a[y * w + x] = v / t;
+  // 每一列先把兩端補長，裡面就不用一直檢查有沒有超出邊界
+  const pad = new Float32Array(w + r * 2);
+  for (let y = 0; y < h; y++) {
+    const o = y * w;
+    for (let x = 0; x < w; x++) pad[x + r] = src[o + x];
+    pad.fill(src[o], 0, r); pad.fill(src[o + w - 1], w + r);
+    for (let x = 0; x < w; x++) { const c = x + r; let v = k[0] * pad[c]; for (let i = 1; i <= r; i++) v += k[i] * (pad[c - i] + pad[c + i]); a[o + x] = v; }
   }
-  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
-    let v = 0; for (let i = -r; i <= r; i++) v += k[i + r] * a[Math.min(h - 1, Math.max(0, y + i)) * w + x];
-    b[y * w + x] = v / t;
+  for (let y = 0; y < h; y++) {
+    const o = y * w;
+    for (let x = 0; x < w; x++) b[o + x] = k[0] * a[o + x];
+    for (let i = 1; i <= r; i++) {
+      const up = Math.max(0, y - i) * w, down = Math.min(h - 1, y + i) * w, f = k[i];
+      for (let x = 0; x < w; x++) b[o + x] += f * (a[up + x] + a[down + x]);
+    }
   }
   return b;
+}
+function boxBlur(src: ArrayLike<number>, w: number, h: number, s: number): F32 {
+  const r = Math.round((Math.sqrt(4 * s * s + 1) - 1) / 2), n = r * 2 + 1;
+  let a: F32 = Float32Array.from(src), b: F32 = new Float32Array(w * h);
+  // len 個像素、間隔 step 的一條線，用滑動總和算平均
+  const line = (o: number, len: number, step: number) => {
+    let v = a[o] * r; for (let i = 0; i <= r; i++) v += a[o + Math.min(len - 1, i) * step];
+    for (let i = 0; i < len; i++) { b[o + i * step] = v / n; v += a[o + Math.min(len - 1, i + r + 1) * step] - a[o + Math.max(0, i - r) * step]; }
+  };
+  for (let k = 0; k < 3; k++) {
+    for (let y = 0; y < h; y++) line(y * w, w, 1);
+    [a, b] = [b, a];
+    for (let x = 0; x < w; x++) line(x, h, w);
+    [a, b] = [b, a];
+  }
+  return a;
 }
 function toLab(img: StampPixels): [F32, F32, F32] {
   const n = img.width * img.height, d = img.data, L = new Float32Array(n), A = new Float32Array(n), B = new Float32Array(n);
@@ -108,35 +135,63 @@ function parts(bin: U8, w: number, h: number) { // 連通區塊
   return { id, out };
 }
 function clean(bin: U8, w: number, h: number, span: number, area: number): U8 { const p = parts(bin, w, h); return bin.map((v, i) => v && p.out[p.id[i]].span >= span && p.out[p.id[i]].n >= area ? 1 : 0); }
+/** 磨掉雜點但保留邊界；權重先算成表，不用每個像素重算指數。src 是 0～1 */
 function bilateral(src: F32, w: number, h: number, r: number, sr: number): F32 {
-  const o = new Float32Array(w * h), ss = 2 * (r / 1.6) ** 2;
-  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
-    const c = src[y * w + x]; let v = 0, t = 0;
-    for (let dy = -r; dy <= r; dy++) { const Y = y + dy; if (Y < 0 || Y >= h) continue;
-      for (let dx = -r; dx <= r; dx++) { const X = x + dx; if (X < 0 || X >= w) continue;
-        const g = src[Y * w + X], k = Math.exp(-(dx * dx + dy * dy) / ss - (g - c) ** 2 / (2 * sr * sr)); v += g * k; t += k; } }
-    o[y * w + x] = v / t;
+  const o = new Float32Array(w * h), ss = 2 * (r / 1.6) ** 2, size = r * 2 + 1, near = new Float32Array(size * size);
+  for (let dy = -r; dy <= r; dy++) for (let dx = -r; dx <= r; dx++) near[(dy + r) * size + dx + r] = Math.exp(-(dx * dx + dy * dy) / ss);
+  const N = 2047, like = new Float32Array(N + 2); for (let i = 0; i < like.length; i++) like[i] = Math.exp(-((i / N) ** 2) / (2 * sr * sr));
+  for (let y = 0; y < h; y++) {
+    const y0 = Math.max(0, y - r), y1 = Math.min(h - 1, y + r);
+    for (let x = 0; x < w; x++) {
+      const c = src[y * w + x], x0 = Math.max(0, x - r), x1 = Math.min(w - 1, x + r); let v = 0, t = 0;
+      for (let Y = y0; Y <= y1; Y++) {
+        let p = Y * w + x0, q = (Y - y + r) * size + x0 - x + r;
+        for (let X = x0; X <= x1; X++, p++, q++) { const g = src[p], d = g > c ? g - c : c - g, k = near[q] * like[d * N + .5 | 0]; v += g * k; t += k; }
+      }
+      o[y * w + x] = v / t;
+    }
   }
   return o;
 }
-/** 照片 → 墨水濃度 */
-export function runStampEngine(img: StampPixels, o: StampLineOptions): StampInk {
+interface Subject { G: F32; fg: U8 }
+interface Lines { G: F32; g1: F32; line: U8 }
+/** 第一步：分出主體，拉開明暗。只和照片、要不要去天空有關 */
+function findSubject(img: StampPixels, cut: boolean): Subject {
   const w = img.width, h = img.height, n = w * h, lab = toLab(img), u = w / 480;
-  const bg = o.cut ? sky(lab, w, h, 0) : new Uint8Array(n);
+  const bg = cut ? sky(lab, w, h, 0) : new Uint8Array(n);
   let fg = clean(bg.map(v => 1 - v), w, h, 40 * u, 900 * u * u);
   const holes = clean(fg.map(v => 1 - v), w, h, 3 * u, 8 * u * u); fg = holes.map(v => 1 - v);
   // 主體內部先拉對比，暗的照片也有線
   const v: number[] = []; for (let i = 0; i < n; i += 7) if (fg[i]) v.push(lab[0][i]); v.sort((a, b) => a - b);
   const lo = v[v.length * .03 | 0] ?? 0, hi = v[v.length * .97 | 0] ?? 100;
-  let G = lab[0].map(x => Math.min(1, Math.max(0, (x - lo) / (hi - lo + 1))));
-  for (let i = 0; i < n; i++) if (!fg[i]) G[i] = 1;
-  const sm = 1 + (1 - o.detail) * 1.6; G = blur(G, w, h, .5 * u); for (let k = 0; k < 2; k++) G = bilateral(G, w, h, Math.round(2 + sm), .13);
-  const s = (.9 + (1 - o.detail) * 1.1) * u, g1 = blur(G, w, h, s), g2 = blur(G, w, h, s * 1.7);
-  const T = .012 + (1 - o.detail) * .03, hard = new Uint8Array(n), weak = new Uint8Array(n);
+  const G = lab[0].map((x, i) => fg[i] ? Math.min(1, Math.max(0, (x - lo) / (hi - lo + 1))) : 1);
+  return { G, fg };
+}
+/** 第二步：抓線條。多了線條多寡 */
+function findLines(a: Subject, w: number, h: number, detail: number): Lines {
+  const n = w * h, u = w / 480, { fg } = a, sm = 1 + (1 - detail) * 1.6;
+  let G = blur(a.G, w, h, .5 * u); for (let k = 0; k < 2; k++) G = bilateral(G, w, h, Math.round(2 + sm), .13);
+  const s = (.9 + (1 - detail) * 1.1) * u, g1 = blur(G, w, h, s), g2 = blur(G, w, h, s * 1.7);
+  const T = .012 + (1 - detail) * .03, hard = new Uint8Array(n), weak = new Uint8Array(n);
   for (let i = 0; i < n; i++) { const d = g2[i] - g1[i]; hard[i] = d > T ? 1 : 0; weak[i] = d > T * .55 ? 1 : 0; }
   const p = parts(weak, w, h), keep = new Uint8Array(p.out.length); for (let i = 0; i < n; i++) if (hard[i]) keep[p.id[i]] = 1;
-  let line = weak.map((x, i) => x && fg[i] && keep[p.id[i]] ? 1 : 0);
-  line = clean(line, w, h, (10 + (1 - o.detail) * 26) * u, 14 * u * u);
+  const line = clean(weak.map((x, i) => x && fg[i] && keep[p.id[i]] ? 1 : 0), w, h, (10 + (1 - detail) * 26) * u, 14 * u * u);
+  return { G, g1, line };
+}
+
+/** 同一張照片、同一個範圍算過的步驟留著：只改粗細或樣式時，不用從頭算 */
+export interface StampMemo { key: number; subjects: Map<boolean, Subject>; lines: Map<string, Lines> }
+export const newStampMemo = (): StampMemo => ({ key: -1, subjects: new Map(), lines: new Map() })
+const MAX_LINES = 4
+
+/** 照片 → 墨水濃度 */
+export function runStampEngine(img: StampPixels, o: StampLineOptions, memo?: StampMemo, key = 0): StampInk {
+  const w = img.width, h = img.height, n = w * h, u = w / 480;
+  if (memo && memo.key !== key) { memo.key = key; memo.subjects.clear(); memo.lines.clear(); }
+  const subject = memo?.subjects.get(o.cut) ?? findSubject(img, o.cut); memo?.subjects.set(o.cut, subject);
+  const id = `${o.cut}|${o.detail}`, found = memo?.lines.get(id) ?? findLines(subject, w, h, o.detail);
+  if (memo) { memo.lines.delete(id); memo.lines.set(id, found); if (memo.lines.size > MAX_LINES) memo.lines.delete(memo.lines.keys().next().value!); }
+  const { fg } = subject, { G, g1 } = found; let line = found.line;
   if (o.style === 'block') {
     const vv: number[] = []; for (let i = 0; i < n; i += 5) if (fg[i]) vv.push(g1[i]); vv.sort((a, b) => a - b); const th = vv[vv.length * (.3 + o.thick * .25) | 0] ?? .4;
     const big = blur(G, w, h, 14 * u); let dark: U8 = Uint8Array.from(g1, (x, i) => fg[i] && x < th * .55 + big[i] * .45 * .95 ? 1 : 0); dark = clean(dark, w, h, 8 * u, 24 * u * u);

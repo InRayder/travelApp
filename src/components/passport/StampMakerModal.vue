@@ -32,11 +32,11 @@
               </figure>
               <figure>
                 <div class="relative">
-                  <canvas ref="stampEl" width="720" height="720" class="block w-full aspect-square rounded-xl bg-white" :class="erasing ? 'touch-none cursor-crosshair ring-2 ring-[#C99A12]' : ''" :aria-label="`印章預覽${erasing ? '，塗抹可以擦掉線條' : ''}`" data-test="stamp-preview"
+                  <canvas ref="stampEl" width="720" height="720" class="block w-full aspect-square rounded-xl bg-white transition-opacity" :class="[moving ? 'opacity-30' : '', erasing ? 'touch-none cursor-crosshair ring-2 ring-[#C99A12]' : '']" :aria-label="`印章預覽${erasing ? '，塗抹可以擦掉線條' : ''}`" data-test="stamp-preview"
                     @pointerdown="eraseDown" @pointermove="eraseMove" @pointerup="eraseUp" @pointercancel="eraseUp"></canvas>
                   <span v-if="busy" class="absolute inset-0 flex items-center justify-center rounded-xl bg-white/60"><font-awesome-icon icon="fa-solid fa-spinner" spin class="text-xl text-[#C99A12]" /></span>
                 </div>
-                <figcaption class="mt-1.5 text-xs text-[#6E695F]">{{ erasing ? '塗一下就擦掉' : '印章' }}</figcaption>
+                <figcaption class="mt-1.5 text-xs text-[#6E695F]">{{ moving ? '放開後更新' : erasing ? '塗一下就擦掉' : '印章' }}</figcaption>
               </figure>
             </div>
             <p v-if="empty" class="-mt-3 text-sm text-[#B4533A]" role="alert" data-test="stamp-empty">這個範圍找不到清楚的線條。移到有輪廓的地方，或換一張照片。</p>
@@ -51,10 +51,17 @@
               <div class="flex bg-[#F1EDE2] p-1 rounded-xl" role="radiogroup" aria-label="樣式">
                 <button v-for="s in STYLES" :key="s.id" type="button" role="radio" :aria-checked="line.style === s.id" class="flex-1 h-10 rounded-lg text-sm font-bold" :class="line.style === s.id ? 'bg-white shadow-sm' : 'text-[#6E695F]'" :data-test="`stamp-style-${s.id}`" @click="line.style = s.id">{{ s.label }}</button>
               </div>
-              <div class="mt-3 grid grid-cols-[auto_1fr] items-center gap-x-3 gap-y-1 text-sm">
-                <label for="stamp-zoom">放大</label><input id="stamp-zoom" v-model.number="crop.zoom" type="range" min="1" max="4" step="0.02" class="h-9 accent-[#2E2C29]" />
-                <label for="stamp-detail">線條多寡</label><input id="stamp-detail" v-model.number="line.detail" type="range" min="0" max="1" step="0.05" class="h-9 accent-[#2E2C29]" />
-                <label for="stamp-thick">線條粗細</label><input id="stamp-thick" v-model.number="line.thick" type="range" min="0" max="1" step="0.05" class="h-9 accent-[#2E2C29]" />
+              <div class="mt-3 grid grid-cols-[auto_minmax(0,1fr)] items-center gap-x-3 gap-y-1 text-sm">
+                <label for="stamp-zoom">放大</label>
+                <input id="stamp-zoom" v-model.number="crop.zoom" type="range" min="1" max="4" step="0.02" class="h-9 accent-[#2E2C29]" @change="schedule(0)" />
+                <!-- .lazy：手指放開才更新，拖動途中不重算 -->
+                <template v-for="s in SLIDERS" :key="s.key">
+                  <button type="button" class="h-9 flex items-center gap-1.5 text-left" :aria-expanded="hint === s.key" :data-test="`stamp-hint-open-${s.key}`" @click="hint = hint === s.key ? null : s.key">
+                    <span class="underline decoration-dotted underline-offset-4">{{ s.label }}</span><font-awesome-icon icon="fa-regular fa-circle-question" class="text-xs text-[#6E695F]" />
+                  </button>
+                  <input v-model.number.lazy="line[s.key]" type="range" min="0" max="1" step="0.05" class="h-9 accent-[#2E2C29]" :aria-label="s.label" :data-test="`stamp-${s.key}`" />
+                  <StampLineHint v-if="hint === s.key" :key="s.hint" :kind="s.hint" class="col-span-2 mb-2" />
+                </template>
               </div>
               <label class="mt-1 h-10 flex items-center gap-2.5 text-sm"><input v-model="line.cut" type="checkbox" class="w-5 h-5 accent-[#2E2C29]" data-test="stamp-cut" />去掉天空</label>
             </div>
@@ -65,7 +72,7 @@
         </div>
 
         <footer v-if="photo" class="px-5 pt-3 pb-[calc(16px+env(safe-area-inset-bottom))] border-t border-[#EDE6D3] shrink-0">
-          <button type="button" class="w-full h-12 rounded-xl bg-[#E6B422] text-[#2E2C29] font-bold disabled:opacity-50" :disabled="busy || saving || empty || !baseArt" data-test="stamp-save" @click="save">{{ saving ? '存檔中…' : '放進印章盒' }}</button>
+          <button type="button" class="w-full h-12 rounded-xl bg-[#E6B422] text-[#2E2C29] font-bold disabled:opacity-50" :disabled="moving || busy || saving || empty || !baseArt" data-test="stamp-save" @click="save">{{ saving ? '存檔中…' : '放進印章盒' }}</button>
         </footer>
       </div>
     </div>
@@ -81,6 +88,7 @@ import { newStampId, saveStamp, type Stamp } from '../../services/stampBox'
 import type { StampStyle } from '../../utils/stampEngine'
 import { artBox, cropRect, drawStamp, eraseArt, inkToArt, stampFontReady, stampThumb, STAMP_INKS, STAMP_SIZE, type StampLook } from '../../utils/stampDraw'
 import { localIsoDate, tripPhase } from '../../utils/today'
+import StampLineHint, { type StampHintKind } from './StampLineHint.vue'
 import StampLookFields from './StampLookFields.vue'
 
 const props = defineProps<{ isOpen: boolean }>()
@@ -89,6 +97,11 @@ const { zIndex } = useDynamicZIndex(toRef(props, 'isOpen'))
 const store = useTripStore()
 
 const STYLES: { id: StampStyle; label: string }[] = [{ id: 'line', label: '細線' }, { id: 'block', label: '版畫' }]
+/** 版畫的第二支滑桿管的是塗黑的範圍，不是線的粗細 */
+const SLIDERS = computed<{ key: 'detail' | 'thick'; label: string; hint: StampHintKind }[]>(() => [
+  { key: 'detail', label: '線條多寡', hint: 'detail' },
+  line.style === 'block' ? { key: 'thick', label: '塗黑多寡', hint: 'dark' } : { key: 'thick', label: '線條粗細', hint: 'thick' },
+])
 /** 擦除筆刷半徑（線條圖的比例） */
 const BRUSH = .035
 type Point = [number, number]
@@ -104,6 +117,9 @@ const strokes = ref<Point[][]>([])
 const erasing = ref(false)
 const reading = ref(false)
 const busy = ref(false)
+/** 範圍正在改、手還沒放開 */
+const moving = ref(false)
+const hint = ref<'detail' | 'thick' | null>(null)
 const saving = ref(false)
 const empty = ref(false)
 const error = ref('')
@@ -121,7 +137,8 @@ watch(() => props.isOpen, open => {
   if (!open) return
   photo.value = baseArt.value = null
   strokes.value = []
-  erasing.value = empty.value = saving.value = busy.value = false
+  erasing.value = empty.value = saving.value = busy.value = moving.value = false
+  hint.value = null
   error.value = ''
   Object.assign(line, { style: 'line', detail: .25, thick: .5, cut: true })
   // 回國後補做的，日期先填那趟的第一天
@@ -157,10 +174,11 @@ function drawPhoto() {
   g.drawImage(p, r.x, r.y, r.size, r.size, 0, 0, 480, 480)
 }
 
-// ---- 算線條：停手 0.15 秒才算，只留最後一次的結果 ----
+// ---- 算線條：手放開才算，只留最後一次的結果 ----
 let timer: ReturnType<typeof setTimeout> | undefined
 let turn = 0
-function schedule(wait = 150) {
+function schedule(wait = 0) {
+  moving.value = false
   clearTimeout(timer)
   const mine = ++turn
   busy.value = true
@@ -186,9 +204,13 @@ watch(line, () => { if (photo.value) schedule() })
 // 範圍變了，之前擦的位置就對不上了
 watch(crop, () => {
   if (!photo.value) return
+  // 前一次還沒算完的不要了；放開時（change、photoUp）才重算
+  clearTimeout(timer)
+  turn++
+  busy.value = false
+  moving.value = true
   strokes.value = []
   drawPhoto()
-  schedule()
 })
 
 function finalArt(): HTMLCanvasElement | null {
@@ -247,12 +269,19 @@ function photoMove(e: PointerEvent) {
     pinch = now
   }
 }
-function photoUp(e: PointerEvent) { touches.delete(e.pointerId); pinch = 0 }
+function photoUp(e: PointerEvent) { 
+  touches.delete(e.pointerId)
+  pinch = 0
+  if (!touches.size && moving.value) schedule()
+}
+let keyTimer: ReturnType<typeof setTimeout> | undefined
 function photoKey(e: KeyboardEvent) {
   const d = ({ ArrowLeft: [-.04, 0], ArrowRight: [.04, 0], ArrowUp: [0, -.04], ArrowDown: [0, .04] } as Record<string, Point>)[e.key]
   if (!d) return
   e.preventDefault()
   moveCrop(d[0], d[1])
+  // 等 watch(crop) 跑完再排；連按方向鍵時只算最後一次
+  void nextTick(() => { if (moving.value) { clearTimeout(keyTimer); keyTimer = setTimeout(() => { if (moving.value) schedule() }, 400) } })
 }
 
 // ---- 擦除 ----
@@ -297,6 +326,7 @@ async function save() {
 
 function close() {
   clearTimeout(timer)
+  clearTimeout(keyTimer)
   turn++
   emit('close')
 }
