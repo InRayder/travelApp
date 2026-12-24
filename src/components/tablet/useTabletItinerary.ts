@@ -1,6 +1,7 @@
 import { useTripStore } from '../../stores/trip.ts'
 import type { Event, Transport } from '../../stores/trip.ts'
 import { formatTime } from '../../utils/time.ts'
+import { fareText } from '../../utils/transportDisplay'
 import { useAiAvailable } from '../../composables/useAiAvailable'
 
 /** 花費摘要（由 ItineraryView 計算後傳入） */
@@ -34,15 +35,15 @@ export function useTabletItinerary() {
   const mapLink = (item: Event) =>
     item.mapUrl || `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(item.location || item.title)}`
 
-  const transportLabel = (t: Transport) => {
+  const transportLabel = (t: Transport, currency?: string) => {
     const name = t.line || t.flightNo || t.company || '交通'
     const parts = [name]
     if (t.duration) parts.push(`${t.duration} 分`)
-    if (t.cost) parts.push(`¥${t.cost.toLocaleString()}`)
+    if (t.cost) parts.push(fareText(t.cost, currency, store))
     return parts.join('・')
   }
   const transitSummary = (item: Event | null | undefined) =>
-    item?.transports?.length ? item.transports.map(transportLabel).join(' → ') : ''
+    item?.transports?.length ? item.transports.map(t => transportLabel(t, item.currency)).join(' → ') : ''
 
   const hasAi = useAiAvailable()
 

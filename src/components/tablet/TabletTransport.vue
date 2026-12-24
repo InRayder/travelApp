@@ -6,7 +6,7 @@
       <span class="flex items-center gap-2 text-[13px]">
         <span class="font-bold">交通</span>
         <span v-if="summary.totalMinutes" class="tabular-nums">{{ summary.totalMinutes }} 分</span>
-        <span v-if="summary.totalCost" class="tabular-nums">・¥{{ summary.totalCost.toLocaleString() }}</span>
+        <span v-if="summary.totalCost" class="tabular-nums">・{{ fareText(summary.totalCost, event.currency, store) }}</span>
         <span class="flex-1"></span>
         <span v-if="slackText" class="text-xs font-bold px-2 py-0.5 rounded-full" :class="slack !== null && slack < 0 ? 'bg-red-100 text-red-700' : 'bg-white text-[#3E6A2E]'">{{ slackText }}</span>
         <font-awesome-icon icon="fa-solid fa-chevron-right" class="text-[11px] text-[#7C96B4]" />
@@ -49,7 +49,7 @@ import { computed, ref } from 'vue'
 import type { Event, Transport, TransportPass } from '../../stores/trip.ts'
 import { useTripStore } from '../../stores/trip.ts'
 import { formatTime, parseTime } from '../../utils/time.ts'
-import { getTransportIcon, getTransportTitle, getTransportBadge, legArrival, summarizeTransports } from '../../utils/transportDisplay'
+import { getTransportIcon, getTransportTitle, getTransportBadge, fareText, legArrival, summarizeTransports } from '../../utils/transportDisplay'
 import PassDisplayModal from '../PassDisplayModal.vue'
 
 const props = withDefaults(defineProps<{ event: Event; index: number; compact?: boolean }>(), { compact: false })
@@ -86,7 +86,7 @@ const details = (t: Transport) => {
   if (t.direction) parts.push(`往 ${t.direction}`)
   if (t.platform) parts.push(`${t.platform} 號月台`)
   if (t.car) parts.push(t.type === 'drive' ? t.car : `${t.car} 車廂`)
-  if (t.cost) parts.push(`¥${t.cost.toLocaleString()}`)
+  if (t.cost) parts.push(fareText(t.cost, props.event.currency, store))
   if (t.note) parts.push(t.note)
   return parts.join('・')
 }

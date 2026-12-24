@@ -17,16 +17,16 @@
       </header>
 
       <!-- 還沒出發／已經回國：倒數或回顧，並可預覽旅途中的樣子 -->
-      <section v-if="!activeDay" class="rounded-[18px] bg-[#2E2C29] text-white px-5 py-5" data-test="today-phase">
-        <template v-if="phase.phase === 'before'">
-          <div class="text-[13px] text-[#E8D9A8]">距離出發</div>
-          <div class="text-[40px] leading-tight font-black tabular-nums">D-{{ phase.daysUntil }}</div>
-          <div class="text-[13px] text-[#D7D2C6]">{{ startLabel }} 出發・共 {{ store.days.length }} 天</div>
-          <RouterLink v-if="todoCount > 0" to="/checklist" class="mt-3 inline-flex items-center gap-1.5 text-[13px] text-[#F3D06B]">
-            <font-awesome-icon icon="fa-solid fa-list-check" />清單還有 {{ todoCount }} 件行前準備沒勾<font-awesome-icon icon="fa-solid fa-chevron-right" class="text-[10px]" />
-          </RouterLink>
-        </template>
-        <template v-else-if="phase.phase === 'after'">
+      <!-- 出發前：阿琵收行李，下面的事勾一件，箱子就關起來一點 -->
+      <section v-if="!activeDay && phase.phase === 'before'" class="rounded-[18px] overflow-hidden bg-[#F6D48A] text-[#3D2E06]" data-test="today-phase">
+        <div class="px-5 pt-4">
+          <div class="text-[13px]">再 <b class="text-[17px] font-black tabular-nums">{{ phase.daysUntil }}</b> 天出發・{{ startLabel }}・共 {{ store.days.length }} 天</div>
+          <div class="text-[22px] leading-snug font-black" data-test="today-packing" aria-live="polite">{{ packingLine }}</div>
+        </div>
+        <SuitcaseScene :left="packing.left" :total="packing.total" class="h-[232px] sm:h-[290px]" />
+      </section>
+      <section v-else-if="!activeDay" class="rounded-[18px] bg-[#2E2C29] text-white px-5 py-5" data-test="today-phase">
+        <template v-if="phase.phase === 'after'">
           <div class="text-[13px] text-[#E8D9A8]">旅程結束了</div>
           <div class="text-[28px] leading-tight font-black">回國第 {{ phase.daysSince }} 天</div>
           <div class="text-[13px] text-[#D7D2C6]">整趟花費 {{ money(tripSpend) }}</div>
@@ -42,18 +42,6 @@
           <div class="text-[28px] leading-tight font-black">還沒有行程日期</div>
           <div class="text-[13px] text-[#D7D2C6]">到「設定 → 行程資訊」填出發日期，旅途中這裡會顯示每天的下一站。</div>
         </template>
-        <div v-if="store.days.length" class="mt-4 pt-4 border-t border-white/10">
-          <div class="text-xs text-[#BDB8AD] mb-2">預覽旅途中的「今天」</div>
-          <div class="flex gap-2 overflow-x-auto no-scrollbar">
-            <button
-              v-for="i in store.days.length" :key="i" type="button"
-              class="shrink-0 h-8 px-3 rounded-full text-[13px] font-bold"
-              :class="previewIndex === i - 1 ? 'bg-[#E6B422] text-[#2E2C29]' : 'bg-white/10 text-white'"
-              :data-test="`today-preview-${i - 1}`"
-              @click="previewIndex = previewIndex === i - 1 ? null : i - 1"
-            >Day {{ i }}</button>
-          </div>
-        </div>
       </section>
 
       <!-- 去年今日：今天剛好是以前某趟旅行的日期 -->
@@ -82,7 +70,7 @@
       <section v-if="!activeDay && (countdownTasks.length || bookingTodo)" class="rounded-[18px] bg-white border border-[#EDE6D3] px-4 py-3" data-test="today-countdown-tasks">
         <div class="flex items-center text-xs text-[#6E695F] mb-1">
           <span class="flex-1">出發前該做的事</span>
-          <span class="tabular-nums">{{ countdownDone }} / {{ countdownTasks.length }}</span>
+          <span class="tabular-nums">{{ packing.total - packing.left }} / {{ packing.total }}</span>
         </div>
         <ul>
           <!-- 預訂總表裡還沒訂的 -->
@@ -107,6 +95,25 @@
             <RouterLink v-if="t.to" :to="{ path: t.to.path, query: t.to.query }" class="text-xs font-bold text-[#C99A12] shrink-0" :data-test="`countdown-go-${t.id}`">{{ t.to.label }}</RouterLink>
           </li>
         </ul>
+      </section>
+
+      <RouterLink v-if="!activeDay && phase.phase === 'before' && todoCount > 0" to="/checklist" class="rounded-[18px] bg-white border border-[#EDE6D3] px-4 py-3 flex items-center gap-3 text-[15px]" data-test="today-checklist">
+        <font-awesome-icon icon="fa-solid fa-list-check" class="text-[#C99A12]" />
+        <span class="flex-1 min-w-0">清單還有 {{ todoCount }} 件行前準備沒勾</span>
+        <font-awesome-icon icon="fa-solid fa-chevron-right" class="text-xs text-[#6E695F]" />
+      </RouterLink>
+
+      <!-- 還沒出發／已經回國：預覽旅途中的樣子 -->
+      <section v-if="!activeDay && store.days.length" class="rounded-[18px] bg-white border border-[#EDE6D3] px-4 py-3">
+        <div class="text-xs text-[#6E695F] mb-2">預覽旅途中的「今天」</div>
+        <div class="flex gap-2 overflow-x-auto no-scrollbar">
+          <button
+            v-for="i in store.days.length" :key="i" type="button"
+            class="shrink-0 h-9 px-3.5 rounded-full text-[13px] font-bold bg-[#F1ECDD] text-[#2E2C29]"
+            :data-test="`today-preview-${i - 1}`"
+            @click="previewIndex = i - 1"
+          >Day {{ i }}</button>
+        </div>
       </section>
 
       <template v-if="activeDay">
@@ -379,6 +386,7 @@ import { useAiAvailable } from '../composables/useAiAvailable'
 import { passportEntries } from '../services/passport'
 import { onThisDay, passportTotals } from '../utils/passport'
 import { localIsoDate } from '../utils/today'
+import SuitcaseScene from '../components/mascot/SuitcaseScene.vue'
 
 const store = useTripStore()
 const aiAvailable = useAiAvailable()
@@ -491,6 +499,14 @@ const staysAndFlightsBooked = computed(() => {
 const BOOKING_TASK = COUNTDOWN_TASKS.find(t => t.id === 'booking')?.text
 const isTaskDone = (text: string) => (text === BOOKING_TASK && staysAndFlightsBooked.value) || preTripItems.value.some(i => i.text === text && i.checked)
 const countdownDone = computed(() => countdownTasks.value.filter(t => isTaskDone(t.text)).length)
+/** 收行李：下面「出發前該做的事」還剩幾件；有待訂的預訂也算一件 */
+const packing = computed(() => {
+  const booking = bookingTodo.value ? 1 : 0, total = countdownTasks.value.length + booking
+  return { total, left: total - countdownDone.value }
+})
+const packingLine = computed(() => packing.value.left ? `還差 ${packing.value.left} 件，箱子才關得起來`
+  : !packing.value.total ? '還早，先好好期待'
+  : phase.value.phase === 'before' && phase.value.daysUntil <= 1 ? '箱子關好了，等出發' : '目前該做的都好了')
 const todoCount = computed(() => (store.checklists.find(c => c.id === 'pre-trip')?.items || []).filter(i => !i.checked).length)
 
 // 天氣：用今天第一個有座標的地點（沒有就用今晚住宿）

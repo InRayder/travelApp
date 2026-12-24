@@ -1,7 +1,13 @@
 import { describe, it, expect } from 'vitest'
-import { summarizeTransports, legArrival, getTransportTitle } from './transportDisplay'
+import { fareText, summarizeTransports, legArrival, getTransportTitle } from './transportDisplay'
 
 describe('transportDisplay', () => {
+  it('車資用那一站的幣別，沒標就用行程預設幣別，不會一律寫日圓', () => {
+    const trip = { settings: { currency: 'TWD' }, currencies: { JPY: { name: '日圓', symbol: '¥', rate: 1 }, TWD: { name: '台幣', symbol: 'NT$', rate: 0.2 } } }
+    expect(fareText(150, 'TWD', trip)).toBe('NT$150')
+    expect(fareText(1500, undefined, trip)).toBe('NT$1,500')
+    expect(fareText(1500, 'JPY', trip)).toBe('¥1,500')
+  })
   it('單段：用 dep + duration 推算抵達', () => {
     expect(legArrival({ type: 'public', dep: '09:02', duration: 40 })).toBe('09:42')
   })

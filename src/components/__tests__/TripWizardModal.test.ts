@@ -124,6 +124,8 @@ describe('AI 開新行程精靈', () => {
         await answerAll(w, 3)
         await w.find('[data-test="wizard-start-plan"]').trigger('click')
         await flushPromises()
+        expect(w.find('[data-test="wizard-progress"]').text()).toContain('排好 1 / 3 天')
+        expect([1, 2, 3].map(d => w.find(`[data-test="planning-day-${d}"]`).attributes('data-state'))).toEqual(['done', 'wait', 'wait'])
         await w.find('[data-test="wizard-adopt-0"]').trigger('click')
         await w.find('[aria-label="關閉"]').trigger('click')
         await flushPromises()

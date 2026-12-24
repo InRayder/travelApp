@@ -48,7 +48,7 @@
                       >
                         <font-awesome-icon icon="fa-solid fa-ticket" /> 票券
                       </button>
-                      <div class="font-bold text-jp-dark">¥{{ (t.cost || 0).toLocaleString() }}</div>
+                      <div class="font-bold text-jp-dark">{{ fareText(t.cost || 0, transportData?.currency, store) }}</div>
                     </div>
                   </div>
                   
@@ -113,6 +113,7 @@
 import type { Transport, TransportPass } from '../stores/trip.ts'
 import { useTripStore } from '../stores/trip.ts'
 import { formatTime } from '../utils/time.ts'
+import { fareText } from '../utils/transportDisplay'
 import PassDisplayModal from './PassDisplayModal.vue'
 import { ref, toRef } from 'vue'
 import { useDynamicZIndex } from '../composables/useZIndex'
@@ -121,7 +122,7 @@ const store = useTripStore()
 
 const props = defineProps<{
   isOpen: boolean
-  transportData: { transports: Transport[], time: string } | null
+  transportData: { transports: Transport[], time: string, currency?: string } | null
 }>()
 
 const { zIndex } = useDynamicZIndex(toRef(props, 'isOpen'))

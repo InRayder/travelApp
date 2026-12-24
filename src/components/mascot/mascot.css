@@ -1,0 +1,41 @@
+/* 阿琵的動作：圖是字串塞進 svg，所以不能用 scoped，全部以 ap- 開頭。只動 transform，不會重排版 */
+.ap-eye { transform-origin: 117px 56px; animation: ap-blink 5.3s linear infinite; }
+.ap-crest { transform-origin: 74px 36px; animation: ap-crest 3.1s ease-in-out infinite; }
+.ap-head { transform-origin: 104px 96px; animation: ap-head 11s ease-in-out infinite; }
+@keyframes ap-blink { 0%, 42%, 46%, 91%, 93.5%, 96%, 100% { transform: none } 44%, 92%, 95% { transform: scaleY(.08) } }
+@keyframes ap-crest { 0%, 100% { transform: rotate(-3deg) } 50% { transform: rotate(5deg) } }
+@keyframes ap-head { 0%, 18%, 100% { transform: none } 23%, 38% { transform: rotate(-7deg) } 43%, 60% { transform: none } 65%, 69% { transform: rotate(5deg) translateY(2px) } 73% { transform: rotate(-1deg) } 77%, 81% { transform: rotate(5deg) translateY(2px) } 87% { transform: none } }
+
+/* 飛：兩節翅膀，外節慢半拍 */
+.ap-flap { transform: rotate(48deg); animation: ap-flap 1s cubic-bezier(.45, .05, .55, .95) infinite; }
+.ap-flap.ap-far { transform: rotate(88deg); animation-name: ap-flap-far; }
+.ap-hand { transform-origin: -54px -10px; animation: ap-hand 1s ease-in-out infinite; }
+.ap-lift { animation: ap-lift 1s ease-in-out infinite; }
+@keyframes ap-flap { 0%, 100% { transform: rotate(56deg) } 46% { transform: rotate(-34deg) } }
+@keyframes ap-flap-far { 0%, 100% { transform: rotate(106deg) } 46% { transform: rotate(-22deg) } }
+@keyframes ap-hand { 0%, 100% { transform: rotate(-4deg) } 22% { transform: rotate(26deg) } 46% { transform: rotate(8deg) } 72% { transform: rotate(-34deg) } }
+@keyframes ap-lift { 0%, 100% { transform: translateY(5px) } 50% { transform: translateY(-6px) } }
+
+/* 站著、坐著揮翅膀 */
+.ap-wave { transform: rotate(24deg); animation: ap-wave 1.8s ease-in-out infinite; }
+.ap-wave.ap-far { transform: rotate(10deg); animation-name: ap-wave-far; }
+.ap-hand2 { transform-origin: -54px -10px; animation: ap-hand2 1.8s ease-in-out infinite; }
+@keyframes ap-wave { 0%, 100% { transform: rotate(34deg) } 50% { transform: rotate(12deg) } }
+@keyframes ap-wave-far { 0%, 100% { transform: rotate(18deg) } 50% { transform: rotate(-4deg) } }
+@keyframes ap-hand2 { 0%, 100% { transform: rotate(-6deg) } 30% { transform: rotate(14deg) } 75% { transform: rotate(-16deg) } }
+
+/* 場景：雲和路往後跑、東西輕輕晃 */
+.ap-drift { animation: ap-drift linear infinite; }
+.ap-road { animation: ap-road 1s linear infinite; }
+.ap-sway { animation: ap-sway 3.4s ease-in-out infinite; }
+.ap-push { animation: ap-push .8s ease-in-out infinite; }
+@keyframes ap-drift { to { transform: translateX(var(--p)) } }
+@keyframes ap-road { to { stroke-dashoffset: 48 } }
+@keyframes ap-sway { 0%, 100% { transform: rotate(-4deg) } 50% { transform: rotate(5deg) } }
+@keyframes ap-push { 0%, 100% { transform: scale(1, 1) } 50% { transform: scale(1.04, .95) } }
+
+/* 捲出畫面就停，省電；手機開了「減少動態效果」就不動 */
+.ap-rest * { animation-play-state: paused !important; }
+@media (prefers-reduced-motion: reduce) {
+  .ap-scene, .ap-scene * { animation: none !important; transition: none !important; }
+}
