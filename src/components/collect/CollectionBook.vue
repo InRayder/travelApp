@@ -1,0 +1,163 @@
+<template>
+  <!-- 圖鑑：去過的地點和美食類型、成就、城市、三國地圖，還沒拿到的先淡淡地擺著 -->
+  <div class="flex flex-col gap-4" data-test="collection">
+    <div v-if="sample" class="rounded-2xl bg-[#FFF4D2] border border-[#EBD48F] pl-4 pr-2 py-2 flex items-center gap-2" data-test="collection-sample">
+      <p class="flex-1 text-sm">這是範例：九州 5 天走完之後的圖鑑。</p>
+      <button type="button" class="shrink-0 h-11 px-3 rounded-xl text-sm font-bold" @click="sampleFacts = null">看我的</button>
+    </div>
+
+    <section v-else-if="!data.stickers.length" class="rounded-[18px] pp-card px-5 py-6 text-center" data-test="collection-empty">
+      <div class="flex justify-center -space-x-3" aria-hidden="true"><StickerArt v-for="s in TEASE" :key="s.id" :info="s" class="w-20" /></div>
+      <h2 class="mt-3 font-bold">還沒開始收集</h2>
+      <p class="mt-1 text-sm pp-muted">旅途中去了神社、吃了拉麵、到了新的城市，就會拿到貼紙。以前走過的行程會自動補上。</p>
+      <button type="button" class="mt-4 h-11 px-5 rounded-xl pp-dark text-sm font-bold" data-test="collection-example" @click="showSample">先看範例圖鑑</button>
+    </section>
+
+    <section class="grid grid-cols-4 gap-2" data-test="collection-totals">
+      <div v-for="t in totals" :key="t.label" class="rounded-2xl pp-card px-2.5 py-3">
+        <div class="text-[22px] font-black leading-none tabular-nums">{{ t.value }}<small v-if="t.of" class="text-xs font-bold pp-muted"> / {{ t.of }}</small></div>
+        <div class="mt-1 text-xs pp-muted whitespace-nowrap">{{ t.label }}</div>
+      </div>
+    </section>
+
+    <section v-if="close.length" class="rounded-[18px] pp-card px-4 py-3 flex flex-col gap-1" data-test="collection-almost">
+      <h2 class="text-sm font-black">快拿到了</h2>
+      <button v-for="a in close" :key="a.id" type="button" class="min-h-14 flex items-center gap-3 text-left" @click="opened = `ach:${a.id}`">
+        <StickerArt :info="infoOf(a)" off class="w-12 shrink-0" />
+        <span class="flex-1 min-w-0"><span class="block text-sm font-bold">{{ a.name }}</span>
+          <span class="mt-1 block h-2 rounded-full bg-[#EDE6D3] overflow-hidden"><span class="block h-full bg-[#E6B422]" :style="{ width: `${a.have! / a.goal! * 100}%` }"></span></span></span>
+        <span class="shrink-0 text-sm pp-muted">{{ left(a) }}</span>
+      </button>
+    </section>
+
+    <div class="flex gap-2 overflow-x-auto no-scrollbar -mx-1 px-1" role="tablist" aria-label="圖鑑分類">
+      <button v-for="s in SECTIONS" :key="s.id" type="button" role="tab" :aria-selected="section === s.id" class="shrink-0 h-11 px-4 rounded-full text-sm font-bold" :class="section === s.id ? 'pp-dark' : 'pp-card'" :data-test="`collection-${s.id}`" @click="section = s.id">{{ s.label }}</button>
+    </div>
+
+    <div v-if="types" class="book" :class="{ four: section === 'food' }">
+      <button v-for="k in types" :key="k.id" type="button" class="cell" :data-test="`card-${k.id}`" @click="opened = k.id">
+        <i v-if="k.all.some(isNew)" class="new">新</i>
+        <StickerArt :info="k.sticker || blank(k.id)" :off="!k.sticker" />
+        <b>{{ k.name }}</b><span>{{ k.all.length ? `${k.all.length} ${unitOf(k.id)}` : NOT_YET[section as 'kind' | 'food'] }}</span>
+      </button>
+    </div>
+
+    <template v-else-if="section === 'ach'">
+      <TripCompanions :trips="sample ? [] : finishedTrips" @pick="setCompanion" />
+      <section v-for="g in achGroups" :key="g.name">
+        <h2 class="mb-2 font-bold">{{ g.name }} <span class="font-normal text-sm pp-muted">{{ g.got }} / {{ g.items.length }}</span></h2>
+        <div class="book six">
+          <button v-for="a in g.items" :key="a.id" type="button" class="cell" :data-test="`ach-card-${a.id}`" @click="opened = `ach:${a.id}`">
+            <i v-if="isNew(a.sticker)" class="new">新</i>
+            <StickerArt :info="a.sticker || infoOf(a)" :off="!a.sticker" />
+            <b class="sr-only">{{ a.name }}</b><span>{{ a.sticker ? (a.times > 1 ? `達成 ${a.times} 次` : day(a.sticker.date)) : a.goal ? left(a) : a.cond }}</span>
+          </button>
+        </div>
+      </section>
+    </template>
+
+    <template v-else-if="section === 'city'">
+      <div v-if="data.cities.length" class="book">
+        <button v-for="c in cities" :key="c.id" type="button" class="cell" data-test="city-card" @click="opened = c.id">
+          <i v-if="isNew(c.sticker)" class="new">新</i>
+          <StickerArt :info="c.sticker" />
+          <b class="sr-only">{{ c.name }}</b><span>{{ COUNTRY_NAMES[c.country] || '' }}・待過 {{ c.days }} 天</span>
+        </button>
+      </div>
+      <p v-else class="rounded-[18px] pp-card px-5 py-8 text-center text-sm pp-muted">第一次去一座城市，就會拿到那座城市的貼紙。</p>
+    </template>
+
+    <CountryMap v-else :key="sample ? 'sample' : 'mine'" :points="data.points" :start="lastCountry" />
+
+    <p v-if="!sample && collectionState.localOnly" class="text-xs pp-muted">目前只存在這台裝置，還沒同步到你的帳號。</p>
+    <StickerSheet :card="card" @close="opened = ''" @pick="pick" />
+  </div>
+</template>
+
+<script setup lang="ts">
+import { computed, onBeforeUnmount, onMounted, ref, shallowRef } from 'vue'
+import { ACHIEVEMENT_GROUPS } from '../../data/achievements'
+import { COUNTRY_NAMES } from '../../data/cities'
+import { collection, collectionState, exampleFacts, EXAMPLE_TODAY, fillPastTrips, finishedTrips, markStickersSeen, newStickers, pickSticker, setCompanion } from '../../services/collection'
+import { loadStamps, stampBox } from '../../services/stampBox'
+import { useNotificationStore } from '../../stores/notification'
+import type { StickerInfo } from '../../utils/badge'
+import { almost, buildCollection, type AchCard, type Picks, type Sticker, type TripFacts } from '../../utils/collection'
+import CountryMap from './CountryMap.vue'
+import StickerArt from './StickerArt.vue'
+import StickerSheet, { type StickerCard } from './StickerSheet.vue'
+import TripCompanions from './TripCompanions.vue'
+
+const SECTIONS = [{ id: 'kind', label: '地點' }, { id: 'food', label: '美食' }, { id: 'ach', label: '成就' }, { id: 'city', label: '城市' }, { id: 'map', label: '地圖' }] as const
+const TEASE: StickerInfo[] = [{ id: 'ach:ferry', name: '', date: '' }, { id: 'food:ramen', name: '一蘭拉麵', date: '' }, { id: 'city:jp:福岡', name: '福岡', date: '' }]
+const section = ref<typeof SECTIONS[number]['id']>('kind')
+
+const sampleFacts = shallowRef<Record<string, TripFacts> | null>(null), samplePicks = ref<Picks>({})
+const sample = computed(() => sampleFacts.value && buildCollection(sampleFacts.value, { today: EXAMPLE_TODAY, picks: samplePicks.value }))
+const data = computed(() => sample.value || collection.value)
+async function showSample() {
+  try { sampleFacts.value = await exampleFacts() } catch (e) {
+    console.warn('[collection] 範例載不到', e)
+    useNotificationStore().add('範例載不到，有網路時再試一次', 'error')
+  }
+}
+
+const got = (l: { sticker: unknown }[]) => l.filter(x => x.sticker).length
+const totals = computed(() => [
+  { label: '地點', value: got(data.value.kinds), of: data.value.kinds.length },
+  { label: '美食', value: got(data.value.foods), of: data.value.foods.length },
+  { label: '成就', value: got(data.value.achievements), of: data.value.achievements.length },
+  { label: data.value.countries.length > 1 ? `城市・${data.value.countries.length} 國` : '城市', value: data.value.cities.length },
+])
+const types = computed(() => (section.value === 'kind' ? data.value.kinds : section.value === 'food' ? data.value.foods : null))
+const NOT_YET = { kind: '還沒去過', food: '還沒吃過' }
+const unitOf = (id: string) => (id.startsWith('food:') ? '家' : '個')
+const blank = (id: string): StickerInfo => ({ id, name: NOT_YET[id.split(':')[0] as 'kind' | 'food'], date: '' })
+const lastCountry = computed(() => data.value.stickers.find(s => s.type === 'city')?.id.split(':')[1])
+const close = computed(() => almost(data.value).slice(0, 2))
+const cities = computed(() => [...data.value.cities].sort((a, b) => b.sticker.date.localeCompare(a.sticker.date)))
+const achGroups = computed(() => ACHIEVEMENT_GROUPS.map(g => {
+  const items = g.items.map(i => data.value.achievements.find(a => a.id === i.id)!)
+  return { name: g.name, items, got: got(items) }
+}))
+const infoOf = (a: AchCard): StickerInfo => ({ id: `ach:${a.id}`, name: a.name, date: '' })
+const left = (a: AchCard) => `還差 ${Math.ceil(a.goal! - (a.have || 0)).toLocaleString()} ${a.unit}`
+const day = (iso: string) => `${Number(iso.slice(0, 4))}/${Number(iso.slice(5, 7))}/${Number(iso.slice(8, 10))}`
+
+// 打開時沒看過的標「新」，離開後就算看過了
+const isNew = (s: Sticker | null) => !!s && !sample.value && newStickers.value.has(s.key)
+onBeforeUnmount(() => markStickersSeen(collection.value.stickers.map(s => s.key)))
+onMounted(() => {
+  if (!stampBox.loaded) void loadStamps()
+  void fillPastTrips()
+})
+
+const opened = ref('')
+const card = computed((): StickerCard | null => {
+  const id = opened.value, d = data.value
+  const t = [...d.kinds, ...d.foods].find(x => x.id === id)
+  if (t) {
+    const food = id.startsWith('food:')
+    return { id, title: t.name, how: food ? `吃一次${t.name}就拿到，貼紙上會寫店名和日期` : `去一次${t.name}就拿到，貼紙上會寫你去的地方和日期`, info: blank(id), sticker: t.sticker, all: t.all, count: t.all.length, countUnit: food ? '家' : '個地方' }
+  }
+  const c = d.cities.find(x => x.id === id)
+  if (c) return { id, title: c.name, how: `第一次去${c.name}就拿到的城市貼紙`, info: c.sticker, sticker: c.sticker, places: c.places, count: c.days, countUnit: '天' }
+  const a = d.achievements.find(x => `ach:${x.id}` === id)
+  return a ? { id, title: a.name, how: [a.cond, a.note].filter(Boolean).join('。'), info: infoOf(a), sticker: a.sticker, count: a.times, countUnit: '次', have: a.have, goal: a.goal, unit: a.unit } : null
+})
+function pick(key: string) {
+  if (!sample.value) return pickSticker(key)
+  const cut = key.indexOf('|')
+  samplePicks.value = { ...samplePicks.value, [key.slice(0, cut)]: key.slice(cut + 1) }
+}
+</script>
+
+<style scoped>
+.book { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px 8px; }
+.cell { position: relative; padding: 2px 4px 4px; border-radius: 16px; text-align: center; line-height: 1.35; }
+.cell b { display: block; margin-top: 4px; font-size: 14px; }
+.cell > span:last-child { display: block; font-size: 12px; color: var(--pp-muted); text-wrap: balance; }
+.cell:focus-visible { outline: 3px solid #2E7DD1; }
+.new { position: absolute; z-index: 1; right: 6px; top: 0; padding: 0 7px; border-radius: 10px; background: #C23B3B; color: #fff; font: 700 12px/20px sans-serif; }
+@media (min-width: 640px) { .book { grid-template-columns: repeat(5, minmax(0, 1fr)); } .book.four { grid-template-columns: repeat(4, minmax(0, 1fr)); } .book.six { grid-template-columns: repeat(6, minmax(0, 1fr)); } }
+</style>

@@ -1,6 +1,7 @@
 /** 把手札裡的一樣東西變成畫面上的元件。版面拖曳要快，所以直接操作 DOM，不經過 Vue */
 import { AP_ARTS } from '../../data/journalArt'
 import { ICON_ARTS } from '../../data/placeIcons'
+import { loadStickerArt, stickerSvg } from '../collect/stickerArt'
 import { fontOf, scalePath, sizeOf, type ItemOf, type JournalItem, type MapPoint } from '../../utils/journal'
 import { coastKeys, mapShapes, mapView, shapesToSvg, ticketShapes, TICKET_H, TICKET_W, type CoastTile } from '../../utils/journalDraw'
 
@@ -115,6 +116,13 @@ function content(i: JournalItem, fileUrl: (id: string) => string): HTMLElement {
             const d = div('jn-icon', iconSvg(i.art))
             d.style.width = `${w}px`; d.style.height = `${h}px`
             d.setAttribute('role', 'img'); d.setAttribute('aria-label', `${iconArt(i.art).name}貼紙`)
+            return d
+        }
+        case 'badge': {
+            const d = div('jn-badge', stickerSvg({ id: i.art, name: i.name, date: i.date, lv: i.lv }))
+            d.style.width = `${w}px`; d.style.height = `${h}px`
+            d.setAttribute('role', 'img'); d.setAttribute('aria-label', `${i.name}貼紙`)
+            if (!d.firstChild) void loadStickerArt().then(draw => { d.innerHTML = draw({ id: i.art, name: i.name, date: i.date, lv: i.lv }) }).catch(e => console.warn('[journal] 貼紙載不到', e))
             return d
         }
         case 'tape': {

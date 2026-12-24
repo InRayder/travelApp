@@ -105,6 +105,7 @@ import { useAiAvailable } from './composables/useAiAvailable'
 import { startDiary } from './services/diary'
 import { startActual } from './services/actual'
 import { startPassport } from './services/passport'
+import { startCollection } from './services/collection'
 
 import { SpeedInsights } from "@vercel/speed-insights/vue"
 
@@ -173,6 +174,8 @@ onMounted(() => {
   startActual()
   // 旅行護照：行程結束後自動整理一份到自己的護照
   startPassport()
+  // 圖鑑：到了新的地方就收集起來
+  startCollection()
   // 個人收款帳號：登入後讀取，並同步到開著的雲端行程
   void installPayProfileSync()
   startIdeaPool()

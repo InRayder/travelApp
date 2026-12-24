@@ -73,6 +73,7 @@
           </div>
 
           <KindField v-if="canHaveKind(form.category)" v-model="form.kind" :title="form.title" :location="form.location" :category="form.category" />
+          <FoodField v-if="form.category === 'food'" v-model="form.dish" :title="form.title" />
 
           <!-- 關聯導覽 (Linked Guide) -->
           <div>
@@ -292,6 +293,7 @@ import GuideModal from './GuideModal.vue'
 import TimeInput from './common/TimeInput.vue'
 import StayInfoFields from './event-edit/StayInfoFields.vue'
 import BookingFields from './event-edit/BookingFields.vue'
+import FoodField from './kind/FoodField.vue'
 import KindField from './kind/KindField.vue'
 import { canHaveKind } from '../utils/placeKind'
 import { bookingSuggested, cleanBooking } from '../utils/booking'
@@ -522,6 +524,7 @@ const save = () => {
   dataToSave.booking = cleanBooking(dataToSave.booking)
   // 改回「自動判斷」時也一樣要拿掉
   dataToSave.kind = dataToSave.kind || undefined
+  dataToSave.dish = dataToSave.category === 'food' ? dataToSave.dish || undefined : undefined
   if (dataToSave.category === 'transport' && dataToSave.transports) {
     dataToSave.cost = sumTransportCost(dataToSave.transports)
   }

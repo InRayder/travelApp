@@ -1,5 +1,6 @@
 /** 把手札的一頁畫成圖片。畫面是 HTML，這裡用 canvas 照同樣的尺寸重畫一次，不用另外裝套件 */
 import { COVERS, fontOf, HAND, isDark, PAGE_H, PAGE_W, scalePath, sizeOf, type JournalItem, type JournalPage } from '../../utils/journal'
+import { loadStickerArt } from '../collect/stickerArt'
 import { mapShapes, shapesToCanvas, ticketShapes, TICKET_H, TICKET_W } from '../../utils/journalDraw'
 import { apArt, apBack, apSvg, iconSvg, itemElement, loadCoast, tintStamp } from './itemDom'
 
@@ -153,6 +154,12 @@ async function drawItem(g: G, i: JournalItem, fileUrl: (id: string) => string, d
         g.fillStyle = '#fff'; g.beginPath(); g.roundRect(0, 0, w, h, Math.min(w, h) / 2); g.fill()
         noShadow(g)
         if (im && n > 0) g.drawImage(im, (w - n) / 2, (h - n) / 2, n, n)
+    } else if (i.t === 'badge') {
+        const im = await svgImage((await loadStickerArt())({ id: i.art, name: i.name, date: i.date, lv: i.lv }))
+        at(w, h)
+        shadow(g, i.s, 3, 5, '#0003')
+        if (im) g.drawImage(im, 0, 0, w, h)
+        noShadow(g)
     } else if (i.t === 'tape') {
         at(w, h)
         drawTape(g, i.art, w, h)

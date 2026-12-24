@@ -158,7 +158,7 @@ export async function backfillPassport(): Promise<BackfillResult> {
         try {
             const trip = normalizeSavedTrip(JSON.parse(raw))
             if (tripPhase(trip.startDate, trip.days.length, now).phase !== 'after') { res.notEnded++; continue }
-            const diaries = meta.cloud ? await cloudDiaries(meta.id) : localDiaries(meta.id)
+            const diaries = await diariesOfTrip(meta.id, !!meta.cloud)
             const myUid = meta.cloud ? passport.uid : 'me'
             const currencies = trip.currencies || createDefaultCurrencies()
             const base = trip.settings.currency || 'JPY'
@@ -181,6 +181,9 @@ export async function backfillPassport(): Promise<BackfillResult> {
     }
     return res
 }
+
+/** 沒開著的行程的日記（整理護照和圖鑑用） */
+export const diariesOfTrip = async (tripId: string, cloud: boolean) => (cloud ? cloudDiaries(tripId) : localDiaries(tripId))
 
 function localDiaries(tripId: string): DiaryEntry[] {
     try {

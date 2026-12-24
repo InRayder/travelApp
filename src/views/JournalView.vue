@@ -34,7 +34,7 @@
       </template>
     </div>
 
-    <JournalPanel v-if="desk && ui && !ui.reading" v-model:showAll="showAll" class="jv-panel" :desk="desk" :fileUrl="fileUrl" :mats="mats" :tripRoute="tripRoute" :stamps="stamps" :whole="dayIndex < 0"
+    <JournalPanel v-if="desk && ui && !ui.reading" v-model:showAll="showAll" class="jv-panel" :desk="desk" :fileUrl="fileUrl" :mats="mats" :tripRoute="tripRoute" :stamps="stamps" :stickers="stickers" :whole="dayIndex < 0"
       :fresh="fresh" :dots="dots" :armed="armed" :busy="busy" :hasFuture="hasFuture" :missing="missing.length"
       @files="addFiles" @photo="addDiaryPhoto" @stamp="armStamp" @makeStamp="making = true" @auto="autoPage" @fillDays="fillDays" />
     <StampMakerModal :isOpen="making" @close="making = false" @saved="onStampMade" />
@@ -54,6 +54,7 @@ import { JournalDesk, type JournalTool } from '../components/journal/desk'
 import { photoFromFile, photoFromUrl, stampFile, type PhotoFile } from '../components/journal/journalFiles'
 import { pageImage } from '../components/journal/journalExport'
 import { loadJournal, markSeen, saveBook, saveJournalFile, seenMaterials } from '../services/journal'
+import { recheckCollection } from '../services/collection'
 import { loadStamps, stampBox, type Stamp } from '../services/stampBox'
 import { useJournalMaterials } from '../composables/useJournalMaterials'
 import { useStampTrips } from '../composables/useStampTrips'
@@ -70,7 +71,7 @@ const ui = computed(() => desk.value?.ui ?? null)
 const error = ref(''), busy = ref(false), making = ref(false), exporting = ref(false), armed = ref(''), showAll = ref(false)
 const files = new Map<string, string>()
 const fileUrl = (id: string) => files.get(id) || ''
-const { materials, dayOfPage, keys } = useJournalMaterials()
+const { materials, dayOfPage, keys, stickers, badgeKeys } = useJournalMaterials()
 
 const deskClass = computed(() => ({
   'jn-draw': ui.value?.tool === 'pen' && !ui.value.locked && !ui.value.reading, 'jn-arm': !!ui.value?.arm,
@@ -116,7 +117,13 @@ async function open() {
 }
 onMounted(open)
 watch(() => store.id, id => { if (id !== tripId) void open() })
-onBeforeUnmount(() => { closed = true; desk.value?.commit(); desk.value?.destroy() })
+onBeforeUnmount(() => {
+  closed = true
+  desk.value?.commit()
+  desk.value?.destroy()
+  // 存好之後，看看是不是每一頁都貼了東西（圖鑑的「手札完成」）
+  void Promise.resolve(saving).then(recheckCollection)
+})
 const back = () => (window.history.state?.back ? router.back() : router.push('/today'))
 
 // ---- 頁 ----
@@ -153,7 +160,7 @@ const before = ref(new Set<string>()), seen = reactive(new Set<string>())
 const fresh = (key: string) => !!key && !before.value.has(key) && keys.value.includes(key)
 const ofTool = computed<Partial<Record<JournalTool, string[]>>>(() => {
   const m = mats.value, k = (l: { key: string }[]) => l.map(x => x.key)
-  return { photo: k(m.photos), text: [...k(m.notes), ...k(m.places)], map: k(m.routes), icon: k(m.tickets) }
+  return { photo: k(m.photos), text: [...k(m.notes), ...k(m.places)], map: k(m.routes), icon: [...k(m.tickets), ...badgeKeys.value] }
 })
 const dots = computed(() => new Set((Object.keys(ofTool.value) as JournalTool[]).filter(t => ofTool.value[t]!.some(k => fresh(k) && !seen.has(k)))))
 // 打開那個分頁就算看過了

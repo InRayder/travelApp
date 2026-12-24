@@ -138,8 +138,8 @@ export async function deleteMyActual(uid: string) {
 
 export const skippedOf = (stops: ActualStops) => new Set(Object.entries(stops).filter(([, r]) => r.s === 'skipped').map(([id]) => id))
 
-/** 沒開著的行程有哪些站沒去（整理旅行護照用）；讀不到就當作都去了 */
-export async function skippedOfTrip(tripId: string, uid: string): Promise<Set<string>> {
+/** 沒開著的行程的紀錄（整理旅行護照和圖鑑用）；讀不到就用這台裝置的 */
+export async function stopsOfTrip(tripId: string, uid: string): Promise<ActualStops> {
     let stops = read(uid || LOCAL, tripId)
     if (uid) {
         try {
@@ -148,5 +148,7 @@ export async function skippedOfTrip(tripId: string, uid: string): Promise<Set<st
             stops = mergeStops((await getDoc(doc(db, 'users', uid, 'actual', tripId))).data()?.stops || {}, stops || {})
         } catch (e) { console.warn('[actual] 讀取失敗', e) }
     }
-    return skippedOf(stops || {})
+    return stops || {}
 }
+/** 沒開著的行程有哪些站沒去；讀不到就當作都去了 */
+export const skippedOfTrip = async (tripId: string, uid: string) => skippedOf(await stopsOfTrip(tripId, uid))
