@@ -5,6 +5,7 @@
 import type { Day, Event, Transport } from '../stores/types'
 import type { DiaryEntry } from '../services/diary'
 import { distanceKm } from '../services/tripCheck'
+import { recorded, type ActualStops } from './actual'
 import { nearestCity } from './passport'
 import { dayIsoDate, localIsoDate, nowMinutes } from './today'
 import { getTransportTitle, legArrival } from './transportDisplay'
@@ -178,13 +179,16 @@ const TICKET: Partial<Record<Transport['type'], TicketInfo['kind']>> = { flight:
  * 那一天可以放的素材。只列已經發生的：那一站的時間過了、車搭了，才會出現。
  * all：還沒到的也列出來（出發前想先排版面）。
  */
-export function materialsOf(input: { days: Day[]; startDate: string; index: number; diaries: DiaryEntry[]; myId: string; now: Date; all?: boolean }): DayMaterials {
-    const { days, startDate, index, diaries, myId, now, all } = input
+export function materialsOf(input: { days: Day[]; startDate: string; index: number; diaries: DiaryEntry[]; myId: string; now: Date; all?: boolean; actual?: ActualStops }): DayMaterials {
+    const { days, startDate, index, diaries, myId, now, all, actual = {} } = input
     const out: DayMaterials = { photos: [], notes: [], places: [], tickets: [], routes: [] }
     const day = days[index]
     if (!day) return out
     const date = ISO.test(startDate) ? dayIsoDate(startDate, index) : '', today = localIsoDate(now)
     const passed = (time?: string) => all || !date || date < today || (date === today && (minutesOf(time) ?? 1441) <= nowMinutes(now))
+    // 按過「到了」的馬上就有；記了「沒去」的不列；沒記的照時間
+    const recOf = (e: Event) => { const r = e.id ? actual[e.id] : undefined; return recorded(r) ? r : null }
+    const went = (e: Event, time = e.time) => { const r = recOf(e); return r ? r.s === 'visited' : passed(time) }
     const mine = diaries.filter(e => e.date === date).sort((a, b) => Number(b.uid === myId) - Number(a.uid === myId))
     for (const e of mine) {
         for (const p of e.photos) out.photos.push({ key: `photo:${p.path || p.url.slice(-60)}`, url: p.url, by: e.name, mine: e.uid === myId })
@@ -192,19 +196,23 @@ export function materialsOf(input: { days: Day[]; startDate: string; index: numb
     }
     const done: Event[] = []
     for (const e of day.events || []) {
-        if (!passed(e.time)) continue
+        if (!went(e)) continue
         done.push(e)
+        const r = recOf(e)
+        if (isStop(e) && r?.a) out.places.push({ key: `arrive:${date}:${e.id}`, label: `${r.a} 到${shortTitle(e.title)}`, draft: text(`${shortTitle(e.title)}\n${date ? `${dots(date)} ` : ''}${r.a} 到`, { font: 'round', size: 34, color: '#B5302A', bg: 'torn' }) })
         if (isStop(e)) out.places.push({ key: `place:${date}:${e.title}`, label: shortTitle(e.title), draft: text(shortTitle(e.title), { font: 'pen', size: 40, bg: 'label' }) })
     }
     for (const e of day.events || []) for (const t of e.transports || []) {
         const kind = TICKET[t.type]
-        if (!kind || !passed(t.dep || e.time)) continue
+        if (!kind || !went(e, t.dep || e.time)) continue
         const title = kind === 'flight' ? t.flightNo || '航班' : t.line || getTransportTitle(t)
         out.tickets.push({
             key: `ticket:${date}:${t.dep || e.time}:${title}`, label: title,
             draft: { t: 'ticket', ticket: { kind, title, from: t.depAirport || '', to: t.arrAirport || t.direction || shortTitle(e.title), dep: t.dep || e.time || '', arr: legArrival(t), date, note: t.company || '' } },
         })
     }
+    // 都有記到達時間就照實際走的順序畫
+    if (done.length && done.every(e => recOf(e)?.a)) done.sort((a, b) => recOf(a)!.a!.localeCompare(recOf(b)!.a!))
     const pts = pointsOf(done)
     if (pts.length) out.routes.push({ key: `route:${date || index}`, label: `${date ? md(date) : `第 ${index + 1} 天`} ${dayCity(day)}`.trim(), draft: { t: 'map', name: `${date ? md(date) : `第 ${index + 1} 天`} ${dayCity(day)}`.trim(), pts, look: 'paper' } })
     return out

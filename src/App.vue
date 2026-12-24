@@ -103,6 +103,7 @@ import { startIdeaPool } from './services/ideaPool'
 import { useLayoutMode } from './composables/useLayoutMode'
 import { useAiAvailable } from './composables/useAiAvailable'
 import { startDiary } from './services/diary'
+import { startActual } from './services/actual'
 import { startPassport } from './services/passport'
 
 import { SpeedInsights } from "@vercel/speed-insights/vue"
@@ -169,6 +170,7 @@ onMounted(() => {
   startBadge()
   store.loadData(tripListStore.activeTripId)
   startDiary()
+  startActual()
   // 旅行護照：行程結束後自動整理一份到自己的護照
   startPassport()
   // 個人收款帳號：登入後讀取，並同步到開著的雲端行程

@@ -1,6 +1,7 @@
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 import { useTripStore } from '../stores/trip'
 import { diary } from '../services/diary'
+import { actual } from '../services/actual'
 import { dayIsoDate } from '../utils/today'
 import { materialsOf, type DayMaterials, type JournalPage } from '../utils/journal'
 
@@ -14,7 +15,7 @@ export function useJournalMaterials() {
     onBeforeUnmount(() => clearInterval(timer))
 
     const entries = computed(() => (diary.tripId === store.id ? Object.values(diary.entries) : []))
-    const day = (index: number, all = false) => materialsOf({ days: store.days, startDate: store.startDate, index, diaries: entries.value, myId: diary.myId, now: now.value, all })
+    const day = (index: number, all = false) => materialsOf({ days: store.days, startDate: store.startDate, index, diaries: entries.value, myId: diary.myId, now: now.value, all, actual: actual.tripId === store.id ? actual.stops : {} })
     /** 某一天的素材；-1 是整趟（封面、沒有日期的頁） */
     function materials(index: number, all = false): DayMaterials {
         if (index >= 0) return day(index, all)

@@ -39,6 +39,8 @@ export interface RecapInput {
     /** 旅伴人數（算每人花費） */
     people: number
     diaries: RecapDiary[]
+    /** 記了「沒去」的站（行程 id）：不算進回顧、足跡和護照 */
+    skipped?: Set<string>
     guides: Record<string, Guide>
     /** 攻略的想去分數（一定要 3 分、想去 1 分），沒有投票功能時可以不給 */
     scoreOf?: (guideId: string) => { score: number; must: number; love: number }
@@ -135,7 +137,9 @@ function dayKm(events: Event[]): number {
     return km
 }
 
-export function buildRecap(input: RecapInput): Recap {
+export function buildRecap(source: RecapInput): Recap {
+    const skipped = source.skipped
+    const input = skipped?.size ? { ...source, days: source.days.map(d => ({ ...d, events: d.events.filter(e => !e.id || !skipped.has(e.id)) })) } : source
     const nameOf = input.nameOf || ((_uid: string, fallback: string) => fallback || '旅伴')
     const dates = input.days.map((_, i) => input.startDate ? dayIsoDate(input.startDate, i) : '')
     const dateSet = new Set(dates.filter(Boolean))

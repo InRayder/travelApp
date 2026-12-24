@@ -11,21 +11,24 @@
           <span>下一站 {{ next.time }}</span>
           <h2 class="max-w-full text-[22px] lg:text-[26px] leading-tight font-black line-clamp-2">{{ next.title }}</h2>
           <span v-if="heroNote" class="max-w-full truncate" data-test="today-hero-note">{{ heroNote }}</span>
-          <span class="mt-1 px-2.5 py-0.5 rounded-xl bg-[#FFFDF6] text-[15px] font-black tabular-nums" data-test="today-leave">{{ leaveText(nowNext.leaveInMinutes) }}</span>
+          <span class="mt-1 px-2.5 py-0.5 rounded-xl bg-[#FFFDF6] text-[15px] font-black tabular-nums" data-test="today-leave">{{ heroChip }}</span>
+          <button v-if="nowNext.here && nowNext.current && canCheckIn" type="button" class="mt-1.5 h-9 max-w-[70%] px-3 rounded-xl border-2 border-[#20303A]/70 bg-[#FFFDF6]/85 text-[13px] font-bold truncate pointer-events-auto" data-test="today-left" @click="emit('leave', nowNext.current)">離開{{ nowNext.current.title }}了</button>
         </template>
         <template v-else>
-          <span>{{ nowNext.current ? '現在，今天最後一站' : day.events.length ? '今天的行程都走完了' : '今天沒有排行程' }}</span>
+          <span>{{ nowNext.current ? nowNext.here ? `${nowNext.here.a || ''} 到，今天最後一站` : '現在，今天最後一站' : day.events.length ? '今天的行程都走完了' : '今天沒有排行程' }}</span>
           <h2 class="max-w-full text-[22px] lg:text-[26px] leading-tight font-black line-clamp-2">{{ nowNext.current ? nowNext.current.title : tomorrowFirst ? `明天 ${tomorrowFirst.time}：${tomorrowFirst.title}` : '好好休息' }}</h2>
         </template>
       </div>
       <div class="absolute inset-x-3 bottom-3 flex gap-2">
         <template v-if="next">
-          <button type="button" class="h-12 px-4 rounded-2xl bg-[#2E2C29] text-[#FFFDF6] font-bold" data-test="today-how" @click="sheet = 'next'">怎麼去</button>
-          <a :href="directionsUrl(next)" target="_blank" rel="noopener" class="flex-1 h-12 rounded-2xl bg-[#E6B422] text-[#2E2C29] font-black flex items-center justify-center gap-2" data-test="today-navigate">
+          <button type="button" class="h-12 px-3.5 rounded-2xl bg-[#2E2C29] text-[#FFFDF6] font-bold" data-test="today-how" @click="sheet = 'next'">怎麼去</button>
+          <a :href="directionsUrl(next)" target="_blank" rel="noopener" class="h-12 rounded-2xl flex items-center justify-center gap-2" :class="canCheckIn ? 'px-3.5 bg-[#FFFDF6] font-bold' : 'flex-1 bg-[#E6B422] text-[#2E2C29] font-black'" data-test="today-navigate">
             <font-awesome-icon icon="fa-solid fa-diamond-turn-right" />導航
           </a>
         </template>
-        <RouterLink v-else :to="{ path: '/', query: { day: String(dayIndex) } }" class="flex-1 h-12 rounded-2xl bg-[#2E2C29] text-[#FFFDF6] font-bold flex items-center justify-center" data-test="today-plan">看整天行程</RouterLink>
+        <button v-if="target && canCheckIn" type="button" class="flex-1 min-w-0 h-12 rounded-2xl bg-[#E6B422] text-[#2E2C29] text-[17px] font-black" :class="near ? 'outline-3 outline-[#2E2C29]' : ''" :aria-label="`到${target.title}了`" data-test="today-arrive" @click="arrive">到了</button>
+        <button v-else-if="nowNext.here && nowNext.current && canCheckIn && !next" type="button" class="flex-1 h-12 rounded-2xl bg-[#E6B422] text-[#2E2C29] font-black" data-test="today-left" @click="emit('leave', nowNext.current)">走了</button>
+        <RouterLink v-if="!next" :to="{ path: '/', query: { day: String(dayIndex) } }" class="flex-1 h-12 rounded-2xl bg-[#2E2C29] text-[#FFFDF6] font-bold flex items-center justify-center" data-test="today-plan">看整天行程</RouterLink>
       </div>
     </section>
 
@@ -61,6 +64,22 @@
       <div class="mt-4 flex gap-2">
         <RouterLink :to="{ path: '/', query: { day: String(dayIndex) } }" class="h-12 px-4 rounded-2xl bg-[#F3ECDA] font-bold flex items-center" data-test="today-plan">整天行程</RouterLink>
         <a :href="directionsUrl(next)" target="_blank" rel="noopener" class="flex-1 h-12 rounded-2xl bg-[#E6B422] text-[#2E2C29] font-black flex items-center justify-center gap-2"><font-awesome-icon icon="fa-solid fa-diamond-turn-right" />導航</a>
+      </div>
+    </template>
+  </TodaySheet>
+
+  <!-- 剛按了「到了」 -->
+  <TodaySheet :isOpen="sheet === 'arrived' && !!arrived" :title="arrived ? `到${arrived.title}了` : ''" data-test="sheet-arrived" @close="sheet = ''">
+    <template v-if="arrived && arrivedRec">
+      <p class="text-[15px]"><b class="tabular-nums">{{ arrivedRec.a }}</b> 到<template v-if="arrivedLate !== null">，{{ arrivedLate ? `比計畫${lateText(arrivedLate)}` : '跟計畫一樣準' }}</template></p>
+      <label class="mt-3 flex items-center gap-3 text-sm text-[#55504A]">早就到了？改時間
+        <input type="time" :value="arrivedRec.a" class="h-11 px-3 rounded-xl border border-[#D8CFBA] bg-white text-base text-[#33312D]" data-test="arrived-time" @change="changeTime" />
+      </label>
+      <p v-if="gains" class="mt-3 rounded-2xl bg-[#E3EEE1] px-3.5 py-3 text-sm text-[#1F3A2E]" data-test="arrived-gains">手札多了可以貼的：{{ gains }}</p>
+      <p v-if="demo" class="mt-3 text-[13px] text-[#6E695F]">現在是預覽，這筆不會存起來。</p>
+      <div class="mt-4 flex gap-2">
+        <button type="button" class="h-12 px-4 rounded-2xl bg-[#F3ECDA] font-bold" data-test="arrived-undo" @click="undo">按錯了，復原</button>
+        <button type="button" class="flex-1 h-12 rounded-2xl bg-[#E6B422] font-black" data-test="arrived-ok" @click="sheet = ''">好</button>
       </div>
     </template>
   </TodaySheet>
@@ -117,8 +136,10 @@ import type { Day, Event, Expense, Transport } from '../../stores/types'
 import type { DayWeather } from '../../services/weather'
 import { pushState } from '../../services/pushReminders'
 import { ideaPool, poolIdOf, poolVisible, rankPool, setPick, tallyOf } from '../../services/ideaPool'
-import { departureTime, directionsUrl, leaveText, type NowNext } from '../../utils/today'
+import { departureTime, directionsUrl, leaveText, nowMinutes } from '../../utils/today'
+import { hm, isHm, lateText, minutesLate, recorded, type ActualStops, type LiveNext } from '../../utils/actual'
 import { getTransportIcon, getTransportTitle, legArrival } from '../../utils/transportDisplay'
+import { parseTime } from '../../utils/time'
 import { getDayLight, lightHint } from '../../utils/sunTimes'
 import { openAiSnap, aiSnap } from '../../composables/useAiSnap'
 import { useAiAvailable } from '../../composables/useAiAvailable'
@@ -138,7 +159,7 @@ const props = defineProps<{
   day: Day
   isoDate: string
   now: Date
-  nowNext: NowNext
+  nowNext: LiveNext
   weather: DayWeather | null
   stay: Event | null
   tomorrowFirst: Event | null
@@ -146,14 +167,23 @@ const props = defineProps<{
   spend: { count: number; total: number }
   planned: number
   money: (n: number) => string
+  /** 實際旅程的紀錄 */
+  stops: ActualStops
+  /** 能不能按「到了」（旅途中，或出發前的預覽） */
+  canCheckIn: boolean
+  /** 預覽：按了不會存 */
+  demo: boolean
+  /** 走到下一站附近了 */
+  near: boolean
 }>()
+const emit = defineEmits<{ arrive: [e: Event, time: string]; leave: [e: Event]; undo: [e: Event] }>()
 
 const store = useTripStore()
 const notify = useNotificationStore()
 const router = useRouter()
 const aiAvailable = useAiAvailable()
 const { has: journalHas, fresh } = useJournalStatus()
-const sheet = ref<'' | 'next' | 'weather' | 'train' | 'stay' | 'vote'>('')
+const sheet = ref<'' | 'next' | 'arrived' | 'weather' | 'train' | 'stay' | 'vote'>('')
 // 換一天（預覽別天、跨日）就把打開的細節收起來，免得停在前一天的內容
 watch(() => props.dayIndex, () => { sheet.value = '' })
 
@@ -182,6 +212,38 @@ const photoTip = computed(() => {
   if (!e || e.category !== 'fun' || !e.lat || !e.lng || !props.isoDate) return ''
   const [y, m, d] = props.isoDate.split('-').map(Number)
   return lightHint(e.time, getDayLight(new Date(y, m - 1, d), e.lat, e.lng)).text
+})
+
+// ---- 到了 ----
+/** 要記的那一站：下一站；最後一站時間過了還沒按，就是現在這一站 */
+const target = computed(() => { const e = next.value || (props.nowNext.here ? null : props.nowNext.current); return e?.id ? e : null })
+const heroChip = computed(() => {
+  if (props.near && props.canCheckIn) return '你在附近，到了嗎？'
+  const e = next.value, over = e ? minutesLate(e.time, hm(props.now)) : 0
+  // 時間過了還沒按到了：告訴他晚多久，比「該出門了」有用
+  return e && over >= 0 && parseTime(e.time) <= nowMinutes(props.now) ? (over ? `比計畫晚 ${over} 分了` : '現在該到了') : leaveText(props.nowNext.leaveInMinutes)
+})
+const arrivedId = ref('')
+const arrived = computed(() => props.day.events.find(e => e.id && e.id === arrivedId.value) || null)
+const arrivedRec = computed(() => { const r = props.stops[arrivedId.value]; return recorded(r) ? r : null })
+const arrivedLate = computed(() => (arrivedRec.value?.a && arrivedRec.value.p ? minutesLate(arrivedRec.value.p, arrivedRec.value.a) : null))
+const arrive = () => {
+  const e = target.value
+  if (!e) return
+  arrivedId.value = e.id!
+  emit('arrive', e, hm(props.now))
+  jump()
+  // 先讓阿琵翻完一圈，再出來講結果
+  timers.push(setTimeout(() => { if (sheet.value === '' && arrivedRec.value) sheet.value = 'arrived' }, 900))
+}
+const changeTime = (ev: globalThis.Event) => { const v = (ev.target as HTMLInputElement).value; if (arrived.value && isHm(v)) emit('arrive', arrived.value, v) }
+const undo = () => { if (arrived.value) emit('undo', arrived.value); sheet.value = '' }
+/** 這一站在手札多出哪些東西（跟 utils/journal 的 materialsOf 一致） */
+const gains = computed(() => {
+  const e = arrived.value
+  if (!e) return ''
+  const stop = e.category !== 'flight' && e.category !== 'transport'
+  return [stop && '地名', stop && '到站時間', e.transports?.some(t => ['flight', 'public', 'express', 'ferry'].includes(t.type)) && '車票', stop && e.lat != null && '走過的路線'].filter(Boolean).join('、')
 })
 
 // ---- 天氣 ----

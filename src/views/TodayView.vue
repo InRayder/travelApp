@@ -121,7 +121,8 @@
         </div>
 
         <TodayBento :dayIndex="dayIndex" :day="activeDay" :isoDate="isoDate" :now="now" :nowNext="nowNext" :weather="weather" :stay="stay"
-          :tomorrowFirst="tomorrowFirst" :place="placeName" :spend="spend" :planned="planned" :money="money" />
+          :tomorrowFirst="tomorrowFirst" :place="placeName" :spend="spend" :planned="planned" :money="money"
+          :stops="stops" :canCheckIn="canCheckIn" :demo="demo" :near="near" @arrive="arrive" @leave="leave" @undo="e => record(e.id!, null)" />
 
         <div class="grid gap-4 md:grid-cols-2 items-start">
         <div class="flex flex-col gap-4 min-w-0">
@@ -138,11 +139,25 @@
             <li v-for="e in sortedEvents" :key="e.id || e.title + e.time" class="flex items-center gap-3 min-h-11 py-1.5 border-b border-[#F4F0E4] last:border-0" :class="statusOf(e) === 'done' ? 'text-[#7A7568]' : ''">
               <span class="w-12 text-sm tabular-nums font-bold shrink-0">{{ e.time }}</span>
               <span class="flex-1 min-w-0 truncate text-[15px]" :class="statusOf(e) === 'done' ? 'line-through' : statusOf(e) === 'later' ? '' : 'font-bold'">{{ e.title }}</span>
-              <span v-if="statusOf(e) === 'now'" class="text-[13px] font-bold text-emerald-700 shrink-0">進行中</span>
+              <span v-if="recOf(e)" class="text-[13px] shrink-0 text-right tabular-nums" data-test="today-actual">
+                <template v-if="recOf(e)!.s === 'skipped'">沒去</template>
+                <template v-else>{{ recOf(e)!.a ? `${recOf(e)!.a} 到` : '去了' }}<b v-if="lateOf(e) !== null" class="ml-1.5" :class="lateOf(e)! > ON_TIME ? 'text-[#B5473A]' : 'text-[#2F6B33]'">{{ lateText(lateOf(e)!) }}</b></template>
+              </span>
+              <span v-else-if="statusOf(e) === 'now'" class="text-[13px] font-bold text-emerald-700 shrink-0">進行中</span>
               <span v-else-if="statusOf(e) === 'next'" class="text-[13px] font-bold text-[#8A6A06] shrink-0">下一站</span>
             </li>
           </ol>
           <div v-if="!sortedEvents.length" class="py-3 text-sm text-[#6E695F]">今天沒有排行程</div>
+          <!-- 忘記按、記錯、沒去：都在這裡補 -->
+          <div v-if="canCheckIn || phase.phase === 'after'" class="pt-2 pb-1 flex flex-col gap-1">
+            <button type="button" class="h-11 rounded-[14px] text-sm font-bold" :class="missed ? 'bg-[#2E2C29] text-white' : 'bg-[#F3ECDA]'" data-test="today-actual-edit" @click="actualOpen = true">
+              <font-awesome-icon icon="fa-solid fa-pen" class="mr-1.5 text-xs" />{{ missed ? `有 ${missed} 站還沒記，補一下` : '補記、改時間、沒去' }}
+            </button>
+            <button v-if="phase.phase === 'during' && nearSupported" type="button" role="switch" :aria-checked="nearOn" class="min-h-11 py-1 flex items-center gap-3 text-left" data-test="today-near" @click="setNear(!nearOn)">
+              <span class="flex-1 min-w-0"><span class="block text-sm font-bold">走到附近時，提醒我按「到了」</span><span class="block text-[12px] text-[#6E695F]">只在看著這頁時用到位置，不會存也不會上傳</span></span>
+              <span class="shrink-0 w-11 h-6 rounded-full p-0.5 transition-colors" :class="nearOn ? 'bg-[#2F6B33]' : 'bg-[#CFC6AF]'"><span class="block w-5 h-5 rounded-full bg-white transition-transform" :class="nearOn ? 'translate-x-5' : ''"></span></span>
+            </button>
+          </div>
         </section>
 
         <!-- 計畫有變：AI 現場重排今天剩下的 -->
@@ -244,6 +259,7 @@
       </template>
     </div>
 
+    <ActualDaySheet v-if="activeDay" :isOpen="actualOpen" :day="activeDay" :date="isoDate" :stops="stops" :demo="demo" @close="actualOpen = false" @set="record" />
     <DiaryModal v-if="activeDay" :isOpen="diaryOpen" :dayIndex="dayIndex" :date="isoDate" @close="diaryOpen = false" />
     <ReplanModal v-if="activeDay" :isOpen="replanOpen" :dayIndex="dayIndex" :nowMin="nowMinutes(now)" :weather="weatherText" :stay="stay"
       :initialReason="replanReason" @close="replanOpen = false" @applied="lastReplan = $event" />
@@ -259,10 +275,16 @@ import DiaryModal from '../components/DiaryModal.vue'
 import { diary, diaryName, entriesOn, MOODS, myEntry, streak, type DiaryEntry } from '../services/diary'
 import ReplanModal from '../components/ReplanModal.vue'
 import JournalCard from '../components/journal/JournalCard.vue'
+import ActualDaySheet from '../components/actual/ActualDaySheet.vue'
+import { actual, setStop } from '../services/actual'
+import { hm, lateText, liveNowNext, minutesLate, ON_TIME, recorded, type ActualStop, type ActualStops } from '../utils/actual'
+import { useNearStop } from '../composables/useNearStop'
+import { useNotificationStore } from '../stores/notification'
+import { useTripListStore } from '../stores/tripList'
 import TodayBento from '../components/today/TodayBento.vue'
 import { REPLAN_REASONS, remainingEvents, type ReplanReason } from '../services/replan'
 import {
-  dayIsoDate, findNowNext, nowMinutes, plannedSpend, spendOn, tomorrowSummary, tonightStay, tripPhase
+  dayIsoDate, nowMinutes, plannedSpend, spendOn, tomorrowSummary, tonightStay, tripPhase
 } from '../utils/today'
 import { fetchDayWeather, type DayWeather } from '../services/weather'
 import { expensesInCurrency } from '../utils/settlementUtil'
@@ -309,8 +331,39 @@ const heading = computed(() => {
 })
 
 const sortedEvents = computed(() => [...(activeDay.value?.events || [])].sort((a, b) => a.time.localeCompare(b.time)))
-const nowNext = computed(() => findNowNext(activeDay.value?.events || [], nowMinutes(now.value)))
+
+// ---- 實際旅程：到了、走了、沒去 ----
+const tripList = useTripListStore()
+/** 預覽和範例行程：按了只是試試看，不存 */
+const demo = computed(() => phase.value.phase === 'before' || (phase.value.phase === 'during' && tripList.isPristineExample(tripList.activeTripId)))
+const demoStops = ref<ActualStops>({})
+watch(previewIndex, () => { demoStops.value = {} })
+const stops = computed<ActualStops>(() => (demo.value ? demoStops.value : actual.tripId === store.id ? actual.stops : {}))
+const canCheckIn = computed(() => !!activeDay.value && phase.value.phase !== 'after')
+const record = (id: string, stop: Omit<ActualStop, 'at'> | null) => {
+  if (demo.value) {
+    const { [id]: _old, ...rest } = demoStops.value
+    demoStops.value = stop ? { ...rest, [id]: { ...stop, at: new Date().toISOString() } } : rest
+  } else if (!setStop(id, stop)) useNotificationStore().add('這台裝置的空間不夠，紀錄沒有存起來', 'error')
+}
+const recOf = (e: Event) => { const r = e.id ? stops.value[e.id] : undefined; return recorded(r) ? r : null }
+const lateOf = (e: Event) => { const r = recOf(e), plan = r?.p || e.time; return r?.a && plan ? minutesLate(plan, r.a) : null }
+const arrive = (e: Event, a: string) => record(e.id!, { s: 'visited', by: 'checkin', d: isoDate.value, p: recOf(e)?.p || e.time, t: e.title, c: e.category, a })
+const leave = (e: Event) => { const r = recOf(e); if (r) { const { at: _at, ...rest } = r; record(e.id!, { ...rest, l: hm(now.value) }) } }
+const actualOpen = ref(false)
+watch(dayIndex, () => { actualOpen.value = false })
+
+const nowNext = computed(() => liveNowNext(activeDay.value?.events || [], nowMinutes(now.value), stops.value))
+/** 晚上或走完時，還有幾站沒記（完全沒用過「到了」的人不催） */
+const missed = computed(() => {
+  const past = sortedEvents.value.filter(e => e.id && !recOf(e) && statusOf(e) === 'done').length
+  return past && sortedEvents.value.some(recOf) && (now.value.getHours() >= 19 || nowNext.value.finished) ? past : 0
+})
+const { on: nearOn, near, supported: nearSupported, set: setNear } = useNearStop(computed(() => nowNext.value.next), computed(() => phase.value.phase === 'during' && !!activeDay.value),
+  () => useNotificationStore().add('沒有位置權限，先關掉了。到瀏覽器設定允許位置後再打開', 'error'))
+
 const statusOf = (e: Event) => {
+  if (recOf(e) && e !== nowNext.value.current) return 'done'
   if (e === nowNext.value.current) return 'now'
   if (e === nowNext.value.next) return 'next'
   const nextIdx = nowNext.value.next ? sortedEvents.value.indexOf(nowNext.value.next) : sortedEvents.value.length

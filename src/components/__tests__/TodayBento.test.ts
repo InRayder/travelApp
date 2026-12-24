@@ -11,24 +11,24 @@ import SettingsPrefsTab from '../settings/SettingsPrefsTab.vue'
 import { useTripStore } from '../../stores/trip'
 import { ideaPool } from '../../services/ideaPool'
 import { aiSnap } from '../../composables/useAiSnap'
-import { findNowNext } from '../../utils/today'
+import { liveNowNext, type ActualStops } from '../../utils/actual'
 import { getOpenPage } from '../../utils/openPage'
 import type { Day, Event } from '../../stores/types'
 
 const stay = { title: 'Hotel Hakata', location: '博多駅東', category: 'stay', time: '15:00', cost: 0, stayInfo: { checkIn: '15:00', notes: '訂房代號 A1' } } as unknown as Event
 const events = [
-    { title: '小倉城', category: 'fun', time: '09:30', cost: 0 },
-    { title: '唐戶市場', location: '下關', category: 'food', time: '13:00', cost: 0, transports: [{ type: 'public', line: '關門渡輪', platform: '1', direction: '唐戶', dep: '12:40', duration: 5 }] },
+    { id: 'e1', title: '小倉城', category: 'fun', time: '09:30', cost: 0 },
+    { id: 'e2', title: '唐戶市場', location: '下關', category: 'food', time: '13:00', cost: 0, transports: [{ type: 'public', line: '關門渡輪', platform: '1', direction: '唐戶', dep: '12:40', duration: 5 }] },
 ] as unknown as Event[]
 
-function setup(o: { ai?: boolean; stay?: Event | null; min?: number; day?: Partial<Day>; planned?: number } = {}) {
+function setup(o: { ai?: boolean; stay?: Event | null; min?: number; day?: Partial<Day>; planned?: number; stops?: ActualStops; checkIn?: boolean; now?: Date } = {}) {
     const store = useTripStore()
     store.initBlankTrip('t1', '九州')
     const day = { dateStr: '1/4', events, ...o.day } as Day
     store.days = [day]
     if (o.ai) store.settings.aiSettings = { apiKey: 'k', model: 'm' } as never
     const w = mount(TodayBento, {
-        props: { dayIndex: 0, day: store.days[0], isoDate: '2027-01-04', now: new Date(2027, 0, 4, 12, 28), nowNext: findNowNext(events, o.min ?? 748), weather: null, stay: o.stay === undefined ? stay : o.stay, tomorrowFirst: null, place: '福岡', spend: { count: 2, total: 5700 }, planned: o.planned ?? 0, money: (n: number) => `¥${n}` },
+        props: { dayIndex: 0, day: store.days[0], isoDate: '2027-01-04', now: o.now ?? new Date(2027, 0, 4, 12, 28), nowNext: liveNowNext(events, o.min ?? 748, o.stops ?? {}), stops: o.stops ?? {}, canCheckIn: !!o.checkIn, demo: false, near: false, weather: null, stay: o.stay === undefined ? stay : o.stay, tomorrowFirst: null, place: '福岡', spend: { count: 2, total: 5700 }, planned: o.planned ?? 0, money: (n: number) => `¥${n}` },
         global: { stubs: { 'font-awesome-icon': true, ExpenseModal: true, transition: false } },
     })
     return { store, w }
@@ -55,6 +55,30 @@ describe('今天的便當格', () => {
         expect(w.find(at('today-transports')).text()).toContain('往 唐戶・1 號月台')
         await w.find(at('today-sheet-close')).trigger('click')
         expect(w.find(at('today-transports')).exists()).toBe(false)
+    })
+
+    it('按「到了」記下現在的時間，跳出來講差多少，可以復原', async () => {
+        vi.useFakeTimers()
+        try {
+            const { w } = setup({ checkIn: true, now: new Date(2027, 0, 4, 13, 6), min: 786 })
+            expect(w.find(at('today-leave')).text()).toBe('比計畫晚 6 分了')
+            await w.find(at('today-arrive')).trigger('click')
+            expect(w.emitted('arrive')![0].slice(1)).toEqual(['13:06'])
+            const stops: ActualStops = { e2: { s: 'visited', a: '13:06', p: '13:00', by: 'checkin', d: '2027-01-04', t: '唐戶市場', at: '1' } }
+            await w.setProps({ stops, nowNext: liveNowNext(events, 786, stops) })
+            await vi.advanceTimersByTimeAsync(1000)
+            const text = w.find(at('sheet-arrived')).text()
+            expect(text).toContain('到唐戶市場了')
+            expect(text).toContain('比計畫晚 6 分')
+            expect(w.find(at('arrived-gains')).text()).toContain('地名、到站時間、車票')
+            await w.find(at('arrived-undo')).trigger('click')
+            expect(w.emitted('undo')).toHaveLength(1)
+            expect(w.find(at('arrived-gains')).exists()).toBe(false)
+        } finally { vi.useRealTimers() }
+    })
+
+    it('回國後看舊的日子沒有「到了」', () => {
+        expect(setup({ min: 786 }).w.find(at('today-arrive')).exists()).toBe(false)
     })
 
     it('走完了就改成看整天行程；沒有住宿也沒有末班車時不出現那兩格', () => {
