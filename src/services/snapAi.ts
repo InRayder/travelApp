@@ -90,7 +90,20 @@ export function receiptToExpense(r: ReceiptResult, ctx: {
     }
 }
 
-export interface MenuItem { original: string; zh: string; price?: string; note?: string }
+/** 菜名旁邊的彩色標籤：點餐前最常要避開的東西 */
+export const MENU_TAGS = {
+    raw: { label: '有生食', color: '#2F6E9E', hint: '含沒煮熟的魚、肉、蛋' },
+    spicy: { label: '會辣', color: '#C4353B', hint: '會辣' },
+    alcohol: { label: '含酒精', color: '#7E4F92', hint: '含酒精，包括酒類飲料和用酒調味沒煮掉的' },
+    shellfish: { label: '含蝦蟹', color: '#9C5518', hint: '含蝦、蟹等甲殼類' },
+    nuts: { label: '含堅果', color: '#75601C', hint: '含花生或堅果' },
+    beef: { label: '含牛', color: '#8A3A33', hint: '含牛肉' },
+    pork: { label: '含豬', color: '#A0476A', hint: '含豬肉' },
+} as const
+export type MenuTag = keyof typeof MENU_TAGS
+const MENU_TAG_IDS = Object.keys(MENU_TAGS) as MenuTag[]
+
+export interface MenuItem { original: string; zh: string; price?: string; note?: string; tags: MenuTag[] }
 export interface MenuResult { kind: string; items: MenuItem[]; summary: string; tips: string[] }
 
 const MENU_SCHEMA: Schema = {
@@ -107,8 +120,9 @@ const MENU_SCHEMA: Schema = {
                     zh: { type: Type.STRING, description: '繁體中文翻譯' },
                     price: { type: Type.STRING, description: '價格（照片上有才填）' },
                     note: { type: Type.STRING, description: '補充：是什麼料理、口味、有生食、會辣、含酒精、過敏原等' },
+                    tags: { type: Type.ARRAY, items: { type: Type.STRING, enum: MENU_TAG_IDS }, description: '這道菜符合的標記，看菜名就能確定或這道菜通常都有才標，沒有就給空陣列。' + MENU_TAG_IDS.map(id => `${id}=${MENU_TAGS[id].hint}`).join('；') },
                 },
-                required: ['original', 'zh'],
+                required: ['original', 'zh', 'tags'],
             },
         },
         tips: { type: Type.ARRAY, items: { type: Type.STRING }, description: '給台灣旅客的建議，例如推薦點什麼、要注意什麼，最多 3 點' },
@@ -119,14 +133,14 @@ const MENU_SCHEMA: Schema = {
 export async function readMenu(image: AiImage, ctx: { config?: AiCallConfig | null; languageName: string; signal?: AbortSignal }): Promise<MenuResult> {
     const prompt = [
         `把照片裡的文字（多半是${ctx.languageName}）翻成繁體中文，給在當地旅行的台灣人看。`,
-        '如果是菜單：每道菜一項，附價格與補充說明（是什麼、有沒有生食、會不會辣、份量）。如果是看板或說明：每段重要文字一項。',
+        '如果是菜單：每道菜一項，附價格與補充說明（是什麼、有沒有生食、會不會辣、份量），有生食、會辣、含酒精、蝦蟹、堅果、牛、豬的在 tags 標出來。如果是看板或說明：每段重要文字一項。',
         '最多 30 項。tips 給最多 3 點實用建議，例如招牌菜、點餐方式、要注意的事。',
     ].join('\n')
     const r = await generateJsonFromImage<MenuResult>({ config: ctx.config, prompt, image, schema: MENU_SCHEMA, signal: ctx.signal, timeoutMs: 45_000 })
     return {
         kind: String(r.kind || ''),
         summary: String(r.summary || ''),
-        items: Array.isArray(r.items) ? r.items.slice(0, 30) : [],
+        items: Array.isArray(r.items) ? r.items.slice(0, 30).map(it => ({ ...it, tags: MENU_TAG_IDS.filter(id => Array.isArray(it.tags) && it.tags.includes(id)) })) : [],
         tips: Array.isArray(r.tips) ? r.tips.slice(0, 3) : [],
     }
 }
