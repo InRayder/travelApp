@@ -7,7 +7,7 @@
     <!-- 跨所有旅行的頁面（旅行護照、使用說明）不顯示目前行程的名稱，免得以為只看這一趟 -->
     <!-- 手札整個畫面都用來編輯，不放導覽；左上角可以返回 -->
     <div v-if="isPhone && !isCrossTrip && !isJournal" class="no-print"><AppHeader /></div>
-    <div v-else-if="!isJournal" class="no-print shrink-0 flex"><TabletNav :mode="layoutMode" /></div>
+    <div v-if="!isPhone && !isJournal" class="no-print shrink-0 flex"><TabletNav :mode="layoutMode" /></div>
     <div class="view-port flex-1 min-w-0 overflow-hidden relative" @scroll.capture="onViewScroll"> <!-- 內距由視圖處理 (Padding handled by views) -->
       <RouterView />
       <!-- 頁面還在下載：馬上給提示，不然看起來像沒按到 -->
@@ -117,6 +117,7 @@ import { useAiAvailable } from './composables/useAiAvailable'
 import { startDiary } from './services/diary'
 import { startActual } from './services/actual'
 import { startPassport } from './services/passport'
+import { startCollection } from './services/collection'
 
 import { SpeedInsights } from "@vercel/speed-insights/vue"
 
@@ -185,6 +186,8 @@ onMounted(() => {
   startActual()
   // 旅行護照：行程結束後自動整理一份到自己的護照
   startPassport()
+  // 圖鑑：到了新的地方就收集起來
+  startCollection()
   // 個人收款帳號：登入後讀取，並同步到開著的雲端行程
   void installPayProfileSync()
   startIdeaPool()

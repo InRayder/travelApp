@@ -27,6 +27,7 @@ import { resolveTravelerId } from '../utils/travelers'
 import { useNotificationStore } from '../stores/notification'
 import { deleteJournal, moveJournal } from './journal'
 import { deleteActual, moveActual } from './actual'
+import { moveFacts } from './collection'
 
 export type SyncStatus = 'idle' | 'loading' | 'syncing' | 'synced' | 'offline' | 'error'
 
@@ -671,6 +672,7 @@ export async function uploadLocalTrip(localId: string): Promise<string> {
             ...meta!, id: newId, ownerId: user.uid, collaborators: [], cloud: true, role: 'owner', updatedAt: now
         })
         moveActual(localId, newId, '', user.uid)
+        moveFacts(localId, newId, '', user.uid)
         await moveJournal(localId, newId).catch(e => console.warn('[journal] 手札沒有跟著搬過去', e))
         if (store.id === localId) {
             store.id = newId
@@ -759,6 +761,7 @@ export async function unsyncTrip(cloudId: string): Promise<string> {
         ...meta, id: localId, ownerId: 'local', collaborators: [], cloud: false, role: undefined, updatedAt: now
     })
     moveActual(cloudId, localId, currentUser?.uid || '', '')
+    moveFacts(cloudId, localId, currentUser?.uid || '', '')
     await moveJournal(cloudId, localId).catch(e => console.warn('[journal] 手札沒有跟著搬過去', e))
     localStorage.removeItem(getTripStorageKey(cloudId))
     if (wasActive) {

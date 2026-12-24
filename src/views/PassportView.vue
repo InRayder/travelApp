@@ -17,7 +17,8 @@
         <button v-for="t in TABS" :key="t.id" type="button" role="tab" :aria-selected="tab === t.id" class="flex-1 h-11 rounded-xl text-sm font-bold" :class="tab === t.id ? 'pp-dark' : ''" :data-test="`passport-tab-${t.id}`" @click="setTab(t.id)">{{ t.label }}</button>
       </div>
 
-      <StampBox v-if="tab === 'stamps'" />
+      <CollectionBook v-if="tab === 'collect'" />
+      <StampBox v-else-if="tab === 'stamps'" />
       <template v-else>
 
       <p v-if="!auth.user && auth.configured" class="text-[13px] pp-muted -mt-2" data-test="passport-login-hint">
@@ -105,6 +106,7 @@
 import { computed, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import PassportMap from '../components/passport/PassportMap.vue'
+import CollectionBook from '../components/collect/CollectionBook.vue'
 import StampBox from '../components/passport/StampBox.vue'
 import { passportEntries, backfillPassport } from '../services/passport'
 import { passportBadges, passportTotals, type PassportEntry } from '../utils/passport'
@@ -121,9 +123,9 @@ const notify = useNotificationStore()
 const router = useRouter()
 const route = useRoute()
 
-const TABS = [{ id: 'trips', label: '旅程' }, { id: 'stamps', label: '印章盒' }] as const
+const TABS = [{ id: 'trips', label: '旅程' }, { id: 'collect', label: '圖鑑' }, { id: 'stamps', label: '印章盒' }] as const
 /** 分頁記在網址（/passport?tab=stamps），重新整理或按返回都會停在同一頁 */
-const tab = computed(() => (route.query.tab === 'stamps' ? 'stamps' : 'trips'))
+const tab = computed(() => TABS.find(t => t.id === route.query.tab)?.id || 'trips')
 const setTab = (id: typeof TABS[number]['id']) => router.replace({ path: '/passport', query: id === 'trips' ? {} : { tab: id } })
 
 /** 新的在上面 */

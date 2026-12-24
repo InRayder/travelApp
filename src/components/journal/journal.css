@@ -74,7 +74,7 @@
 .jn-k-stamp img { width: 230px; height: 230px; pointer-events: none; }
 .jn-map { background: #fff; padding: 9px; box-shadow: 0 1px 2px #0003, 0 6px 12px #0003; }
 .jn-map.jn-sketch { background: none; box-shadow: none; padding: 0; }
-.jn-map svg, .jn-ticket svg, .jn-ap svg, .jn-icon svg { display: block; pointer-events: none; }
+.jn-map svg, .jn-ticket svg, .jn-ap svg, .jn-icon svg, .jn-badge svg { display: block; pointer-events: none; }
 .jn-ticket { filter: drop-shadow(0 4px 5px #0003); }
 .jn-ap { position: relative; }
 .jn-ap img, .jn-ap svg { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
@@ -83,7 +83,8 @@
 .jn-ap .sw { animation: jn-sway 2.6s ease-in-out infinite; }
 .jn-ap .crs { transform-origin: 74px 36px; animation: jn-sway 3.1s ease-in-out infinite; }
 .jn-icon { border-radius: 999px; background: #fff; padding: 18px; box-sizing: border-box; box-shadow: 0 1px 2px #0003, 0 4px 8px #0003; }
-.jn-icon svg { width: 100%; height: 100%; }
+.jn-icon svg, .jn-badge svg { width: 100%; height: 100%; }
+.jn-badge { filter: drop-shadow(0 3px 3px #0003); }
 .jn-tape { opacity: .88; clip-path: polygon(0 0, 2% 12%, 0 25%, 2% 37%, 0 50%, 2% 62%, 0 75%, 2% 87%, 0 100%, 100% 100%, 98% 87%, 100% 75%, 98% 62%, 100% 50%, 98% 37%, 100% 25%, 98% 12%, 100% 0); }
 .jn-tape0 { background: repeating-linear-gradient(90deg, #fff6 0 5px, #0000 5px 16px), repeating-linear-gradient(0deg, #fff6 0 5px, #0000 5px 16px), #E3BD4A; }
 .jn-tape1 { background: radial-gradient(#fff 4px, #0000 4.6px) 0 0/18px 18px, #8DBBD0; }

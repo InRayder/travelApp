@@ -77,5 +77,11 @@ export function markSeen(tripId: string, keys: string[]) {
     if (seen.size !== before) try { localStorage.setItem(SEEN + tripId, JSON.stringify([...seen])) } catch { /* 存不下就算了，下次再標一次 */ }
 }
 
+/** 每一頁都貼了東西（圖鑑的「手札完成」）。只讀書，不讀照片 */
+export async function journalDone(tripId: string): Promise<boolean> {
+    const book = await bookOf(tripId)
+    return !!book && book.pages.length > 1 && book.pages.every(p => p.items.length > 0)
+}
+
 /** 這趟有沒有手札了 */
 export const hasJournal = async (tripId: string) => !!(await bookOf(tripId))

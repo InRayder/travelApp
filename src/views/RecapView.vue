@@ -116,6 +116,8 @@
           </div>
         </section>
 
+        <RecapCollected />
+
         <JournalCard />
 
         <!-- 足跡地圖 -->
@@ -300,6 +302,7 @@
 import ActualCard from '../components/actual/ActualCard.vue'
 import { actual } from '../services/actual'
 import { recorded } from '../utils/actual'
+import RecapCollected from '../components/recap/RecapCollected.vue'
 import JournalCard from '../components/journal/JournalCard.vue'
 import { computed, onBeforeUnmount, reactive, ref, watch } from 'vue'
 import { RouterLink } from 'vue-router'
