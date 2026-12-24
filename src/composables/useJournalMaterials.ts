@@ -3,6 +3,7 @@ import { useTripStore } from '../stores/trip'
 import { diary } from '../services/diary'
 import { actual } from '../services/actual'
 import { dayIsoDate } from '../utils/today'
+import { useTripStickers } from './useTripStickers'
 import { materialsOf, type DayMaterials, type JournalPage } from '../utils/journal'
 
 export const materialKeys = (m: DayMaterials) => [m.photos, m.notes, m.places, m.tickets, m.routes].flatMap(l => l.map(x => x.key))
@@ -31,6 +32,8 @@ export function useJournalMaterials() {
         if (page.date) return store.days.findIndex((_, i) => dayIsoDate(store.startDate, i) === page.date)
         return !store.startDate && position <= store.days.length ? position - 1 : -1
     }
-    const keys = computed(() => materialKeys(materials(-1)))
-    return { materials, dayOfPage, keys }
+    const { ofTrip, all: stickers, isExample } = useTripStickers()
+    const badgeKeys = computed(() => (isExample.value ? [] : ofTrip.value.map(s => `badge:${s.id}`)))
+    const keys = computed(() => [...materialKeys(materials(-1)), ...badgeKeys.value])
+    return { materials, dayOfPage, keys, stickers, badgeKeys }
 }

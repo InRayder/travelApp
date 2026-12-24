@@ -109,6 +109,10 @@
         <div v-if="mats.tickets.length" class="jp-row no-scrollbar" role="group" aria-label="車票">
           <button v-for="m in mats.tickets" :key="m.key" type="button" class="jp-chip" data-test="journal-ticket" @click="desk.add({ ...m.draft, r: -3 })"><font-awesome-icon icon="fa-solid fa-ticket" class="mr-1 text-xs" />{{ m.label }}<i v-if="fresh(m.key)" class="jp-new">新</i></button>
         </div>
+        <div v-if="stickers.length" class="jp-row no-scrollbar" role="group" aria-label="收集到的貼紙">
+          <span class="text-sm font-bold">收集到的</span>
+          <button v-for="s in stickers" :key="s.id" type="button" class="jp-thumb p-1" :aria-label="`${stickerLabel(s.id, s.name)}收集貼紙`" data-test="journal-badge" @click="desk.add({ t: 'badge', art: s.id, name: s.name, date: s.date, r: -4 })"><StickerArt :info="s" /><i v-if="fresh(`badge:${s.id}`)" class="jp-new">新</i></button>
+        </div>
         <div class="jp-row no-scrollbar">
           <button v-for="n in TAPE_COUNT" :key="n" type="button" class="jp-thumb flex items-center" :aria-label="`紙膠帶 ${n}`" data-test="journal-tape" @click="desk.add({ t: 'tape', art: n - 1, r: -6 })"><span class="block w-full h-6" :class="`jn-tape${n - 1}`"></span></button>
           <button v-for="a in ICON_ARTS" :key="a.k" type="button" class="jp-thumb p-1" :aria-label="`${a.name}貼紙`" data-test="journal-icon" @click="desk.add({ t: 'icon', art: a.k })"><JournalThumb :item="sample({ t: 'icon', art: a.k })" :fileUrl="fileUrl" /></button>
@@ -155,13 +159,15 @@ import {
   AP_OPEN, COLOR_NAMES, COVERS, INK_COLORS, isDark, JOURNAL_FONTS, PAPERS, PEN_COLORS, TAPE_COUNT, TEXT_COLORS, text,
   type DayMaterials, type ItemOf, type JournalDraft, type JournalItem, type Material,
 } from '../../utils/journal'
+import { stickerLabel, type Sticker } from '../../utils/collection'
+import StickerArt from '../collect/StickerArt.vue'
 import type { Stamp } from '../../services/stampBox'
 import type { JournalDesk, JournalTool, LayerMove } from './desk'
 import JournalLayers from './JournalLayers.vue'
 import JournalThumb from './JournalThumb.vue'
 
 const props = defineProps<{
-  desk: JournalDesk; fileUrl: (id: string) => string; mats: DayMaterials; tripRoute: Material | null; stamps: Stamp[]
+  desk: JournalDesk; fileUrl: (id: string) => string; mats: DayMaterials; tripRoute: Material | null; stamps: Stamp[]; stickers: Sticker[]
   /** 這一頁不是某一天（封面、自己加的），素材列整趟的 */
   whole: boolean
   fresh: (key: string) => boolean; dots: Set<JournalTool>; armed: string; busy: boolean; hasFuture: boolean; showAll: boolean; missing: number

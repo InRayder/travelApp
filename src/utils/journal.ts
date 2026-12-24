@@ -6,6 +6,7 @@ import type { Day, Event, Transport } from '../stores/types'
 import type { DiaryEntry } from '../services/diary'
 import { distanceKm } from '../services/tripCheck'
 import { recorded, type ActualStops } from './actual'
+import { stickerSize } from './badge'
 import { nearestCity } from './passport'
 import { dayIsoDate, localIsoDate, nowMinutes } from './today'
 import { getTransportTitle, legArrival } from './transportDisplay'
@@ -15,7 +16,7 @@ export const PAGE_H = 960
 /** 一本最多幾頁（含封面） */
 export const MAX_PAGES = 80
 
-export type JournalKind = 'photo' | 'text' | 'stamp' | 'ap' | 'map' | 'icon' | 'tape' | 'ticket' | 'ink'
+export type JournalKind = 'photo' | 'text' | 'stamp' | 'ap' | 'map' | 'icon' | 'badge' | 'tape' | 'ticket' | 'ink'
 export type JournalFont = 'hand' | 'pen' | 'kai' | 'round' | 'bold'
 export interface MapPoint { name: string; lat: number; lng: number }
 export interface TicketInfo { kind: 'flight' | 'rail' | 'ferry'; title: string; from: string; to: string; dep: string; arr: string; date: string; note: string }
@@ -41,6 +42,7 @@ export type JournalItem = Base & (
     | { t: 'ap'; art: string }
     | { t: 'map'; name: string; pts: MapPoint[]; look: 'paper' | 'sketch' }
     | { t: 'icon'; art: string }
+    | { t: 'badge'; /** 收集到的貼紙，代號像 kind:shrine */ art: string; name: string; date: string }
     | { t: 'tape'; art: number }
     | { t: 'ticket'; ticket: TicketInfo }
     | { t: 'ink'; d: string; color: string; size: number; bw: number; bh: number; hl?: boolean }
@@ -277,12 +279,12 @@ export function inkFrom(p: [number, number][], color: string, size: number, hl: 
 }
 
 // ---- 拉長 ----
-/** 哪些可以單獨拉長；阿琵、印章、車票拉了會變形 */
+/** 哪些可以單獨拉長；阿琵、印章、車票、收集貼紙拉了會變形 */
 export const STRETCH: Partial<Record<JournalKind, 'xy' | 'x'>> = { tape: 'xy', photo: 'xy', map: 'xy', icon: 'xy', ink: 'xy', text: 'x' }
 export const MIN_SIZE: Partial<Record<JournalKind, [number, number]>> = { tape: [36, 14], photo: [90, 70], map: [120, 90], icon: [70, 70], ink: [8, 8], text: [70, 0] }
 /** 目前的寬高（不含相框和縮放）；文字的寬要量畫面，用 measured 給 */
 export function sizeOf(i: JournalItem, measured = 200): [number, number] {
-    const d: [number, number] = i.t === 'tape' ? [190, 44] : i.t === 'photo' ? (i.tall ? [225, 285] : [300, 225]) : i.t === 'map' ? [400, 300] : i.t === 'icon' ? [120, 120] : i.t === 'ink' ? [i.bw, i.bh] : i.t === 'ticket' ? [420, 190] : i.t === 'stamp' ? [230, 230] : [measured, 0]
+    const d: [number, number] = i.t === 'tape' ? [190, 44] : i.t === 'photo' ? (i.tall ? [225, 285] : [300, 225]) : i.t === 'map' ? [400, 300] : i.t === 'icon' ? [120, 120] : i.t === 'badge' ? stickerSize(i.art) : i.t === 'ink' ? [i.bw, i.bh] : i.t === 'ticket' ? [420, 190] : i.t === 'stamp' ? [230, 230] : [measured, 0]
     return [i.w ?? d[0], i.h ?? d[1]]
 }
 
@@ -295,6 +297,7 @@ export function itemLabel(i: JournalItem, artName: (t: 'ap' | 'icon', k: string)
         case 'map': return `地圖 ${i.name}`
         case 'ap': return artName('ap', i.art)
         case 'icon': return `貼紙 ${artName('icon', i.art)}`
+        case 'badge': return `貼紙 ${i.name}`
         case 'tape': return '紙膠帶'
         case 'ticket': return `車票 ${i.ticket.title}`
         case 'ink': return i.hl ? '螢光筆' : '手寫筆跡'

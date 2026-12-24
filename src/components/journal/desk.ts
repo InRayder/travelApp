@@ -21,7 +21,7 @@ export interface DeskHooks {
     blocked(): boolean
 }
 
-const TOOL_OF: Partial<Record<JournalItem['t'], JournalTool>> = { photo: 'photo', text: 'text', ...(AP_OPEN ? { ap: 'ap' as const } : {}), map: 'map', icon: 'icon', tape: 'icon', ticket: 'icon', stamp: 'stamp' }
+const TOOL_OF: Partial<Record<JournalItem['t'], JournalTool>> = { photo: 'photo', text: 'text', ...(AP_OPEN ? { ap: 'ap' as const } : {}), map: 'map', icon: 'icon', badge: 'icon', tape: 'icon', ticket: 'icon', stamp: 'stamp' }
 const TOP_KEY = 'easy_trip_journal_top_v1'
 const HIST = 60
 const clamp = (v: number, a: number, b: number) => Math.min(b, Math.max(a, v))

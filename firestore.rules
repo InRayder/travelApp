@@ -133,6 +133,24 @@ service cloud.firestore {
       allow create, update: if signedIn() && me() == uid && actualOk(request.resource.data);
     }
 
+    // 圖鑑：每人每趟一份「去了哪些地方」，只有本人能讀寫
+    // 上限跟 src/utils/collection.ts 的 FACTS_LIMITS 一致
+    function collectionOk(d) {
+      return d.keys().hasOnly(['v', 'title', 'start', 'end', 'places', 'moves', 'hits', 'updatedAt'])
+        && d.v is int
+        && d.title is string && d.title.size() <= 60
+        && d.start is string && d.start.size() <= 10
+        && d.end is string && d.end.size() <= 10
+        && d.places is list && d.places.size() <= 600
+        && d.moves is list && d.moves.size() <= 120
+        && d.hits is map && d.hits.size() <= 60
+        && d.updatedAt is string && d.updatedAt.size() <= 40;
+    }
+    match /users/{uid}/collection/{tripId} {
+      allow read, delete: if signedIn() && me() == uid;
+      allow create, update: if signedIn() && me() == uid && collectionOk(request.resource.data);
+    }
+
     match /trips/{tripId} {
       allow read: if isMemberOf(resource.data);
 
