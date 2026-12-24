@@ -34,9 +34,8 @@
           </label>
           <p class="text-xs text-[#8A8478] -mt-2">會照目前行程的目的地、人數和已訂的住宿排，並避開其他天去過的地方；排好先自動修時間衝突。</p>
 
-          <div v-if="status === 'loading'" class="py-6 flex flex-col items-center gap-3 text-[#6E695F]" data-test="day-ai-loading">
-            <font-awesome-icon icon="fa-solid fa-spinner" spin class="text-2xl text-[#C99A12]" />
-            <span class="text-sm font-bold">{{ split ? '這天內容比較多，拆成兩段重排中…' : '排這一天中…' }}</span>
+          <div v-if="status === 'loading'" ref="waiting" data-test="day-ai-loading">
+            <PlanningCard busy title="阿琵先飛去探路" :notes="[split ? '這天內容比較多，拆成兩段重排中…' : '排這一天中…']" />
           </div>
           <div v-else-if="status === 'error'" class="rounded-xl bg-red-50 text-red-600 text-sm px-4 py-3" data-test="day-ai-error">{{ error }}</div>
           <section v-else-if="status === 'ready'" class="rounded-2xl bg-white border border-[#EDE6D3] overflow-hidden" data-test="day-ai-result">
@@ -77,7 +76,8 @@
 
 <script setup lang="ts">
 import SearchSuggestions from './SearchSuggestions.vue'
-import { computed, ref, toRef, watch } from 'vue'
+import PlanningCard from './mascot/PlanningCard.vue'
+import { computed, nextTick, ref, toRef, watch } from 'vue'
 import { useDynamicZIndex } from '../composables/useZIndex'
 import { useAiAvailable } from '../composables/useAiAvailable'
 import { useTripStore } from '../stores/trip'
@@ -105,6 +105,7 @@ const events = ref<Event[]>([])
 const adjusted = ref(0)
 const error = ref('')
 const split = ref(false)
+const waiting = ref<HTMLElement | null>(null)
 const tried: string[] = []
 let controller: AbortController | null = null
 
@@ -158,6 +159,7 @@ async function run(reroll: boolean) {
   controller = new AbortController()
   status.value = 'loading'
   error.value = ''
+  void nextTick(() => waiting.value?.scrollIntoView?.({ block: 'nearest', behavior: 'smooth' }))
   const a = answers()
   const outline = withBookedStays(quickDayOutline(store.days, props.dayIndex, dest.value.city), a)
   for (let attempt = 0; attempt < 2; attempt++) {

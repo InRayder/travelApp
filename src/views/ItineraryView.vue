@@ -188,13 +188,10 @@
         </div>
 
         <!-- 空狀態 (Empty State) -->
-        <div v-if="!currentDay.events || currentDay.events.length === 0" class="flex flex-col items-center justify-center py-20 text-gray-400">
-          <div class="w-16 h-16 rounded-full bg-gray-100 flex items-center justify-center mb-4 text-2xl text-gray-300">
-            <font-awesome-icon icon="fa-solid fa-calendar-plus" />
-          </div>
-          <p class="text-sm font-bold mb-4">這一天還沒有安排行程</p>
-          <div class="flex flex-col gap-3">
-            <button @click="openAddModal(false)" class="bg-jp-mustard text-white px-6 py-3 rounded-full font-bold shadow-lg hover:bg-yellow-600 transition-all flex items-center gap-2">
+        <div v-if="!currentDay.events || currentDay.events.length === 0" class="flex flex-col items-center justify-center -mt-4 pb-5 text-gray-400">
+          <EmptyDayScene :key="currentDayIndex" class="mb-3" />
+          <div class="flex flex-col gap-2.5">
+            <button @click="openAddModal(false)" class="bg-[#E6B422] text-[#2E2C29] px-6 py-3 rounded-full font-bold hover:bg-[#D9A81B] transition-colors flex items-center justify-center gap-2">
               <font-awesome-icon icon="fa-solid fa-plus" /> 新增第一個行程
             </button>
             
@@ -203,9 +200,9 @@
               v-if="aiAvailable"
               data-test="ai-fill-days"
               @click="openAiFill"
-              class="bg-gradient-to-r from-indigo-500 to-purple-600 text-white px-6 py-3 rounded-full font-bold shadow-lg hover:from-indigo-600 hover:to-purple-700 transition-all flex items-center gap-2"
+              class="bg-[#2E2C29] text-white px-6 py-3 rounded-full font-bold hover:bg-[#45423D] transition-colors flex items-center justify-center gap-2"
             >
-              <font-awesome-icon icon="fa-solid fa-wand-magic-sparkles" /> 用 AI 生成行程
+              <font-awesome-icon icon="fa-solid fa-wand-magic-sparkles" class="text-[#F3D06B]" /> 用 AI 生成行程
             </button>
             
             <!-- 沒有 API Key 時顯示設定提示 -->
@@ -418,6 +415,7 @@ import ItineraryThreePane from '../components/tablet/ItineraryThreePane.vue'
 import ItineraryMapSheet from '../components/tablet/ItineraryMapSheet.vue'
 import TripWizardModal from '../components/TripWizardModal.vue'
 import DayAiModal from '../components/DayAiModal.vue'
+import EmptyDayScene from '../components/mascot/EmptyDayScene.vue'
 import { useLayoutMode } from '../composables/useLayoutMode'
 import { useConfirmModal } from '../composables/useConfirmModal'
 import { useRoute, useRouter } from 'vue-router'

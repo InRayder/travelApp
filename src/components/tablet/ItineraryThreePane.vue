@@ -75,9 +75,8 @@
           </div>
         </div>
 
-        <div v-if="!events.length" class="flex flex-col items-center gap-3 py-12 text-[#6E695F]">
-          <font-awesome-icon icon="fa-solid fa-calendar-plus" class="text-4xl text-[#C9BF9F]" />
-          <p class="font-bold">這一天還沒有安排行程</p>
+        <div v-if="!events.length" class="flex flex-col items-center gap-3 py-6 text-[#6E695F]">
+          <EmptyDayScene :key="currentDayIndex" />
           <button type="button" class="h-11 px-6 rounded-full bg-[#2E2C29] text-white font-bold" @click="emit('add')">新增第一個行程</button>
           <button v-if="hasAi" type="button" class="h-11 px-6 rounded-full bg-[#E6B422] text-[#2E2C29] font-bold flex items-center gap-2" data-test="ai-fill-days" @click="emit('ai-fill')"><font-awesome-icon icon="fa-solid fa-wand-magic-sparkles" />用 AI 生成行程</button>
         </div>
@@ -153,6 +152,7 @@
 <script setup lang="ts">
 import { BADGE_TONE, bookingBadges } from '../../utils/booking'
 import { localIsoDate } from '../../utils/today'
+import EmptyDayScene from '../mascot/EmptyDayScene.vue'
 import ScrollRow from '../ScrollRow.vue'
 import { ref, computed, watch } from 'vue'
 import type { Day, Event } from '../../stores/trip.ts'

@@ -256,11 +256,11 @@
               <span>{{ outlineError }}</span>
               <button type="button" class="self-start font-bold underline" @click="start">再試一次</button>
             </div>
-            <div v-else-if="!outline" class="py-10 flex flex-col items-center gap-3 text-[#6E695F]" data-test="wizard-loading">
-              <font-awesome-icon icon="fa-solid fa-spinner" spin class="text-2xl text-[#C99A12]" />
-              <span class="text-sm font-bold">正在規劃路線…</span>
+            <div v-else-if="!outline" data-test="wizard-loading">
+              <PlanningCard busy title="阿琵先飛去探路" :notes="OUTLINE_NOTES" :days="planIdx.map(i => ({ day: i + 1, state: 'wait' }))" />
             </div>
             <template v-else>
+              <PlanningCard v-if="flew" v-bind="planning" data-test="wizard-progress" />
               <div class="flex items-center gap-2">
                 <span class="text-sm text-[#6E695F] flex-1">每天看一下，喜歡就按「採用」，不喜歡按「換一個」；按 <font-awesome-icon icon="fa-solid fa-pen" class="text-xs" /> 可以先跟 AI 說這天想怎麼排。沒採用的那天會留空白。<template v-if="fill && keptIdx.length">已經排好的天不會動。</template></span>
                 <button type="button" class="text-xs font-bold text-[#C99A12] shrink-0" :disabled="!readyCount" data-test="wizard-adopt-all" @click="adoptAll">全部採用</button>
@@ -395,6 +395,7 @@
 import { collectLegs } from '../utils/passCalc'
 import { useRouter } from 'vue-router'
 import SearchSuggestions from './SearchSuggestions.vue'
+import PlanningCard from './mascot/PlanningCard.vue'
 import { computed, onBeforeUnmount, onMounted, reactive, ref, toRef, watch } from 'vue'
 import ConfirmModal from './ConfirmModal.vue'
 import { useDynamicZIndex } from '../composables/useZIndex'
@@ -533,6 +534,7 @@ watch(() => props.isOpen, open => {
   resetCarry()
   outline.value = null
   outlineError.value = ''
+  flew.value = false
   dayStates.value = []
   sync.value = true
   withChecklist.value = true
@@ -647,7 +649,9 @@ async function resume() {
   if (!outline.value) return start()
   controller?.abort()
   controller = new AbortController()
-  await runDays(dayStates.value.map((x, i) => (x.status === 'loading' ? i : -1)).filter(i => i >= 0))
+  const todo = dayStates.value.map((x, i) => (x.status === 'loading' ? i : -1)).filter(i => i >= 0)
+  flew.value = todo.length > 0
+  await runDays(todo)
 }
 
 // 排行程中關分頁或重新整理：瀏覽器先跳確認（關掉了也沒關係，草稿已存）
@@ -822,6 +826,7 @@ async function start() {
   step.value = RESULT
   outline.value = null
   outlineError.value = ''
+  flew.value = true
   try {
     const o = await planOutline(answers.value, { config: aiConfig(), signal: controller.signal })
     outline.value = o
@@ -851,6 +856,20 @@ const reroll = (i: number) => {
   if (!d || d.status === 'loading') return
   return loadDay(i, d.tried.slice(-12), d.wishOpen ? d.wish?.trim() || '' : '')
 }
+// ---- 等 AI 的時候：阿琵探路的卡片 ----
+/** 這次打開有真的在排才出現；整個過程都留著，下面的內容才不會跳來跳去 */
+const flew = ref(false)
+const OUTLINE_NOTES = ['正在規劃整趟路線…', '順路的地方會排在同一天', '會避開公休日', '最後一天會留時間去機場或車站']
+const planning = computed(() => {
+  const days = planIdx.value.map(i => {
+    const s = dayStates.value[i]?.status
+    return { day: i + 1, state: s === 'ready' ? 'done' as const : s === 'error' ? 'error' as const : 'wait' as const }
+  })
+  const done = days.filter(d => d.state === 'done').length, failed = days.filter(d => d.state === 'error').length
+  if (done + failed < days.length) return { days, busy: true, title: `阿琵還在探路，排好 ${done} / ${days.length} 天`, notes: ['排好的天可以先往下看'] }
+  if (failed) return { days, busy: true, title: `排好 ${done} 天，${failed} 天沒排成功`, notes: ['往下找到那一天，按「再試一次」'] }
+  return { days, busy: false, title: days.length > 1 ? `${days.length} 天都排好了` : '排好了', notes: ['看看喜不喜歡，不喜歡再換'] }
+})
 const readyCount = computed(() => dayStates.value.filter(d => d.status === 'ready').length)
 // 採用的天裡搭車的段數：夠多才問要不要試算票券
 const openSavings = ref(false)
