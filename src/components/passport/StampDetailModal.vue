@@ -15,6 +15,7 @@
           <button type="button" class="self-center h-10 px-4 rounded-xl bg-[#F1EDE2] text-sm font-bold" :disabled="!art" data-test="detail-retouch-open" @click="retouching = true"><font-awesome-icon icon="fa-solid fa-pen" class="mr-1.5" />細修線條</button>
           <StampLookFields v-model="look" />
           <StampPlaceField v-model="place" />
+          <StampTripField v-model="trip" :date="look.date" />
           <p v-if="error" class="text-sm text-[#B4533A]" role="alert">{{ error }}</p>
           <button type="button" class="self-start h-11 text-sm font-bold text-[#B4533A]" data-test="stamp-delete" @click="confirmDelete.open('刪除這顆印章？', '刪掉就找不回來了。', remove)"><font-awesome-icon icon="fa-solid fa-trash" class="mr-1.5" />刪除印章</button>
         </div>
@@ -35,6 +36,8 @@ import ConfirmModal from '../ConfirmModal.vue'
 import StampLookFields from './StampLookFields.vue'
 import StampRetouchModal from './StampRetouchModal.vue'
 import StampPlaceField from './StampPlaceField.vue'
+import StampTripField from './StampTripField.vue'
+import type { StampTrip } from '../../utils/stampGroups'
 import type { StampPlace } from '../../utils/stampPlace'
 import { useConfirmModal } from '../../composables/useConfirmModal'
 import { useDynamicZIndex } from '../../composables/useZIndex'
@@ -50,6 +53,8 @@ const el = ref<HTMLCanvasElement | null>(null)
 const art = shallowRef<HTMLImageElement | null>(null)
 const look = ref<StampLook>({ name: '', date: '', frame: 'round', ink: STAMP_INKS[0].id })
 const place = ref<StampPlace | null>(null)
+/** 屬於哪一趟；undefined 是照日期自動對 */
+const trip = ref<StampTrip | null>()
 /** 這次的細修；存檔時才畫進線條圖 */
 const ops = shallowRef<StampOp[]>([])
 const retouching = ref(false)
@@ -59,7 +64,7 @@ const busy = ref(false)
 let file: File | null = null
 
 const spot = (p?: StampPlace | null) => (p ? `${p.lat},${p.lng}` : '')
-const dirty = computed(() => !!props.stamp && !!ops.value.length || !!props.stamp && (['name', 'date', 'frame', 'ink'] as const).some(k => look.value[k] !== props.stamp![k]) || !!props.stamp && spot(place.value) !== spot(props.stamp.place))
+const dirty = computed(() => !!props.stamp && !!ops.value.length || !!props.stamp && (['name', 'date', 'frame', 'ink'] as const).some(k => look.value[k] !== props.stamp![k]) || !!props.stamp && (spot(place.value) !== spot(props.stamp.place) || trip.value !== props.stamp.trip && (!trip.value || trip.value.id !== props.stamp.trip?.id)))
 const shareable = (() => {
   try {
     return typeof navigator.canShare === 'function' && navigator.canShare({ files: [new File([new Blob()], 'a.png', { type: 'image/png' })] })
@@ -98,6 +103,7 @@ watch(() => props.stamp, async s => {
   ops.value = []
   retouching.value = false
   place.value = s.place ? { ...s.place } : null
+  trip.value = s.trip && { ...s.trip }
   look.value = { name: s.name, date: s.date, frame: s.frame, ink: s.ink }
   try {
     const img = await loadImage(s.art)
@@ -121,8 +127,8 @@ async function update() {
   error.value = ''
   try {
     const o = { ...look.value, name: look.value.name.trim() }
-    const { place: _old, ...rest } = props.stamp
-    await saveStamp({ ...rest, ...o, ...(ops.value.length ? { art: finalArt().toDataURL('image/png') } : {}), image: stampThumb(finalArt(), o), ...(place.value ? { place: { ...place.value } } : {}) })
+    const { place: _place, trip: _trip, ...rest } = props.stamp
+    await saveStamp({ ...rest, ...o, ...(ops.value.length ? { art: finalArt().toDataURL('image/png') } : {}), image: stampThumb(finalArt(), o), ...(place.value ? { place: { ...place.value } } : {}), ...(trip.value !== undefined ? { trip: trip.value && { ...trip.value } } : {}) })
     emit('close')
   } catch (e) {
     error.value = (e as Error).message

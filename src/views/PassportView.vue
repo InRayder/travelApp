@@ -194,12 +194,12 @@ async function backfill() {
   color: var(--pp-text);
 }
 .passport :deep(.pp-card) { background: var(--pp-card); border: 1px solid var(--pp-line); }
-.pp-dark { background: var(--pp-dark); color: #fff; }
+.passport :deep(.pp-dark) { background: var(--pp-dark); color: #fff; }
 .passport :deep(.pp-muted) { color: var(--pp-muted); }
 .passport :deep(.pp-accent) { color: var(--pp-accent); }
 .pp-gold { color: var(--pp-gold); }
 .pp-line { border-color: var(--pp-line); }
-.pp-chip { background: var(--pp-track); }
+.passport :deep(.pp-chip) { background: var(--pp-track); }
 .pp-earned { background: #FFF8E6; border-color: #F1DDB0; }
 .pp-locked { background: var(--pp-card); border-color: var(--pp-line); opacity: .75; }
 </style>

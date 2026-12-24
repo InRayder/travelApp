@@ -67,6 +67,7 @@
 
             <StampLookFields v-model="look" :suggestions="suggestions" @pick="pickStop" />
             <StampPlaceField v-model="place" :note="placeNote" />
+            <StampTripField v-model="trip" :date="look.date" />
           </template>
           <p v-if="error" class="text-sm text-[#B4533A]" role="alert" data-test="stamp-error">{{ error }}</p>
         </div>
@@ -93,7 +94,10 @@ import StampLineHint, { type StampHintKind } from './StampLineHint.vue'
 import StampLookFields from './StampLookFields.vue'
 import StampRetouchModal from './StampRetouchModal.vue'
 import StampPlaceField from './StampPlaceField.vue'
+import StampTripField from './StampTripField.vue'
 import { readPhotoInfo } from '../../utils/photoInfo'
+import { useStampTrips } from '../../composables/useStampTrips'
+import { tripOfStamp, type StampTrip } from '../../utils/stampGroups'
 import { placeFromPhoto, toPlace, type StampPlace, type StampStop } from '../../utils/stampPlace'
 
 const props = defineProps<{ isOpen: boolean }>()
@@ -145,6 +149,9 @@ const suggestions = computed(() => {
 const IOS = /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1)
 const place = ref<StampPlace | null>(null)
 const placeNote = ref('')
+/** 屬於哪一趟；undefined 是照日期自動對 */
+const trip = ref<StampTrip | null>()
+const { trips, activeId } = useStampTrips()
 /** 自動帶入的字，使用者沒改過的話，換照片時可以跟著換 */
 let autoName = ''
 const shortName = (s: string) => [...s].slice(0, MAX_STAMP_NAME).join('')
@@ -152,6 +159,9 @@ const shortName = (s: string) => [...s].slice(0, MAX_STAMP_NAME).join('')
 function pickStop(s: StampStop) {
   look.value = { ...look.value, name: shortName(s.title) }
   if (!place.value || place.value.source === 'time' || place.value.source === 'trip') place.value = toPlace(s, 'trip') || place.value
+  // 站是從目前行程挑的，就算日期對不上也是這一趟
+  const active = trips.value.find(t => t.id === activeId.value)
+  if (active) trip.value = { id: active.id, title: active.title }
 }
 async function applyPhotoInfo(file: File) {
   const info = await readPhotoInfo(file), found = placeFromPhoto(info, store.days, store.startDate)
@@ -172,6 +182,7 @@ watch(() => props.isOpen, open => {
   error.value = ''
   Object.assign(line, { style: 'line', detail: .25, thick: .5, cut: true })
   place.value = null
+  trip.value = undefined
   placeNote.value = autoName = ''
   // 回國後補做的，日期先填那趟的第一天
   look.value = { name: '', date: phase.value.phase === 'after' && store.startDate ? store.startDate : localIsoDate(new Date()), frame: 'round', ink: STAMP_INKS[0].id }
@@ -334,7 +345,9 @@ async function save() {
   try {
     const o = { ...look.value, name: look.value.name.trim() }
     await stampFontReady(o.name)
-    const stamp: Stamp = { ...o, id: newStampId(), art: art.toDataURL('image/png'), image: stampThumb(art, o), createdAt: new Date().toISOString(), ...(place.value ? { place: { ...place.value } } : {}) }
+    // 對得上的行程記下來，之後行程刪了也還知道；對不上就留著，以後再照日期對
+    const at = tripOfStamp({ trip: trip.value, date: o.date }, trips.value, activeId.value)
+    const stamp: Stamp = { ...o, id: newStampId(), art: art.toDataURL('image/png'), image: stampThumb(art, o), createdAt: new Date().toISOString(), ...(place.value ? { place: { ...place.value } } : {}), ...(at ? { trip: { id: at.id, title: at.title } } : trip.value === null ? { trip: null } : {}) }
     await saveStamp(stamp)
     emit('saved', stamp)
     emit('close')

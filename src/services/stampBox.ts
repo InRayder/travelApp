@@ -6,6 +6,7 @@
 import { reactive } from 'vue'
 import type { StampPlace } from '../utils/stampPlace'
 import type { StampLook } from '../utils/stampDraw'
+import type { StampTrip } from '../utils/stampGroups'
 
 export interface Stamp extends StampLook {
     id: string
@@ -16,6 +17,8 @@ export interface Stamp extends StampLook {
     createdAt: string
     /** 在哪裡拍的（選填） */
     place?: StampPlace
+    /** 屬於哪一趟；沒有這欄就照日期自動對，null 是選了「不屬於任何行程」 */
+    trip?: StampTrip | null
 }
 
 const DB_NAME = 'easy_trip_stamps'

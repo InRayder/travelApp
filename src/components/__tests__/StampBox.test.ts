@@ -68,6 +68,33 @@ describe('印章盒', () => {
         expect(w.findAll('[data-test="stamp-item"]').map(x => x.text())).toEqual(['門司港2027.01.04', '小倉城2027.01.04'])
     })
 
+    it('可以只看某一趟或某個國家；印章改走後不會停在空的那一組', async () => {
+        rows.set('a', { ...stamp('a', '東京鐵塔', '2027-01-04T01:00:00Z'), trip: { id: 't1', title: '東京' }, place: { lat: 35.6586, lng: 139.7454, name: '', source: 'map' } })
+        rows.set('b', { ...stamp('b', '景福宮', '2027-01-04T03:00:00Z'), date: '2020-01-01' })
+        route.query = { tab: 'stamps' }
+        const w = mount(PassportView, { global: { stubs: { ...stubs, StampMap: true } } })
+        await vi.waitFor(() => expect(w.findAll('[data-test="stamp-item"]').length).toBe(2))
+        const groups = () => w.findAll('[data-test="stamp-group"]').map(x => x.text())
+        const items = () => w.findAll('[data-test="stamp-item"]').map(x => x.text())
+        expect(groups()).toEqual([])
+        await w.find('[data-test="stamp-mode-trip"]').trigger('click')
+        expect(groups()).toEqual(['東京2027.011', '沒有行程1'])
+        expect(items().join()).toContain('東京鐵塔')
+        expect(w.find('[data-test="stamp-box-map"]').exists()).toBe(true)
+        await w.findAll('[data-test="stamp-group"]')[1].trigger('click')
+        expect(items().join()).toContain('景福宮')
+        expect(w.find('[data-test="stamp-box-map"]').exists()).toBe(false)
+        await saveStamp({ ...stampBox.list.find(s => s.id === 'b')!, trip: { id: 't1', title: '東京' } })
+        await flushPromises()
+        expect(items().length).toBe(2)
+        await w.find('[data-test="stamp-mode-country"]').trigger('click')
+        expect(groups()[0]).toContain('日本')
+        await deleteStamp('a')
+        await deleteStamp('b')
+        await flushPromises()
+        expect(w.find('[data-test="stamp-box-empty"]').exists()).toBe(true)
+    })
+
     it('改同一顆不會變兩顆；刪除後清單跟著少', async () => {
         await saveStamp(stamp('a', '小倉城', '2027-01-04T01:00:00Z'))
         await saveStamp({ ...stamp('a', '小倉', '2027-01-04T01:00:00Z') })
