@@ -8,10 +8,17 @@
           <div class="text-xs pp-muted">我的・跨所有旅行（只有你看得到）</div>
           <h1 class="mt-0.5 text-2xl font-black">旅行護照</h1>
         </div>
-        <button type="button" class="shrink-0 h-9 px-3.5 rounded-full pp-dark text-sm font-bold disabled:opacity-50" :disabled="busy" data-test="passport-backfill" @click="backfill">
+        <button v-if="tab === 'trips'" type="button" class="shrink-0 h-9 px-3.5 rounded-full pp-dark text-sm font-bold disabled:opacity-50" :disabled="busy" data-test="passport-backfill" @click="backfill">
           <font-awesome-icon :icon="busy ? 'fa-solid fa-spinner' : 'fa-solid fa-rotate'" :spin="busy" class="mr-1" />整理過去的行程
         </button>
       </header>
+
+      <div class="flex p-1 rounded-2xl pp-chip" role="tablist" aria-label="旅行護照">
+        <button v-for="t in TABS" :key="t.id" type="button" role="tab" :aria-selected="tab === t.id" class="flex-1 h-11 rounded-xl text-sm font-bold" :class="tab === t.id ? 'pp-dark' : ''" :data-test="`passport-tab-${t.id}`" @click="setTab(t.id)">{{ t.label }}</button>
+      </div>
+
+      <StampBox v-if="tab === 'stamps'" />
+      <template v-else>
 
       <p v-if="!auth.user && auth.configured" class="text-[13px] pp-muted -mt-2" data-test="passport-login-hint">
         雲端行程的護照存在你的帳號裡，登入後才看得到；本機行程的護照存在這台裝置。
@@ -86,14 +93,16 @@
           <p class="px-4 py-3 text-xs pp-muted border-t pp-line">點一趟打開那趟的回顧。只有這台裝置上有的行程打得開。</p>
         </section>
       </template>
+      </template>
     </div>
   </div>
 </template>
 
 <script setup lang="ts">
 import { computed, ref } from 'vue'
-import { useRouter } from 'vue-router'
+import { useRoute, useRouter } from 'vue-router'
 import PassportMap from '../components/passport/PassportMap.vue'
+import StampBox from '../components/passport/StampBox.vue'
 import { passportEntries, backfillPassport } from '../services/passport'
 import { passportBadges, passportTotals, type PassportEntry } from '../utils/passport'
 import { countryFlag } from '../data/cities'
@@ -107,6 +116,12 @@ const list = useTripListStore()
 const store = useTripStore()
 const notify = useNotificationStore()
 const router = useRouter()
+const route = useRoute()
+
+const TABS = [{ id: 'trips', label: '旅程' }, { id: 'stamps', label: '印章盒' }] as const
+/** 分頁記在網址（/passport?tab=stamps），重新整理或按返回都會停在同一頁 */
+const tab = computed(() => (route.query.tab === 'stamps' ? 'stamps' : 'trips'))
+const setTab = (id: typeof TABS[number]['id']) => router.replace({ path: '/passport', query: id === 'trips' ? {} : { tab: id } })
 
 /** 新的在上面 */
 const trips = computed(() => Object.entries(passportEntries.value)
@@ -178,13 +193,13 @@ async function backfill() {
   background: var(--pp-bg);
   color: var(--pp-text);
 }
-.pp-card { background: var(--pp-card); border: 1px solid var(--pp-line); }
-.pp-dark { background: var(--pp-dark); color: #fff; }
-.pp-muted { color: var(--pp-muted); }
-.pp-accent { color: var(--pp-accent); }
+.passport :deep(.pp-card) { background: var(--pp-card); border: 1px solid var(--pp-line); }
+.passport :deep(.pp-dark) { background: var(--pp-dark); color: #fff; }
+.passport :deep(.pp-muted) { color: var(--pp-muted); }
+.passport :deep(.pp-accent) { color: var(--pp-accent); }
 .pp-gold { color: var(--pp-gold); }
 .pp-line { border-color: var(--pp-line); }
-.pp-chip { background: var(--pp-track); }
+.passport :deep(.pp-chip) { background: var(--pp-track); }
 .pp-earned { background: #FFF8E6; border-color: #F1DDB0; }
 .pp-locked { background: var(--pp-card); border-color: var(--pp-line); opacity: .75; }
 </style>
