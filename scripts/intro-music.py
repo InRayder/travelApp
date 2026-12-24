@@ -1,6 +1,6 @@
-"""開場配樂試作：120 BPM、C 大調、25 小節（50 秒）。全部用程式合成，沒有用到別人的取樣。用法：python3 music.py out.wav"""
+"""開場配樂試作：120 BPM、C 大調、26 小節（52 秒）。全部用程式合成，沒有用到別人的取樣。用法：python3 music.py out.wav"""
 import numpy as np,sys,wave
-SR=44100;BPM=120;B=60/BPM;N=int(SR*52);rng=np.random.default_rng(7)
+SR=44100;BPM=120;B=60/BPM;N=int(SR*54);rng=np.random.default_rng(7)
 L=np.zeros(N);R=np.zeros(N)
 def hz(m):return 440*2**((m-69)/12)
 def put(x,t,g=1,pan=0):
@@ -51,7 +51,7 @@ def whoosh(d=.5):
     n=int(d*SR);t=np.linspace(0,1,n);x=np.convolve(rng.normal(size=n),np.ones(9)/9,'same');return x*np.sin(np.pi*t)**2
 CH={'C':(67,60,64,72),'G':(67,62,67,71),'Am':(69,60,64,69),'F':(69,60,65,69),'Dm':(69,62,65,69),'E7':(68,62,64,71)}
 RT={'C':48,'G':43,'Am':45,'F':41,'Dm':50,'E7':40}
-prog=['C','C','F','G']+['C','G','Am','F']*2+['C','E7','Am','F']+['C','G','Am','F']+['Dm','G','C','F','C']  # 25 小節
+prog=['C','C','F','G']+['C','G','Am','F']*2+['C','E7','Am','F']+['C','G','Am','F']+['Dm','G','C','Am','G','C']  # 26 小節
 # 旋律：(拍, 音, 長度拍)
 M1=[(0,79,.5),(.5,76,.5),(1,79,1),(2.5,81,.5),(3,79,1)];M2=[(0,74,.5),(.5,76,.5),(1,79,1),(2.5,76,.5),(3,74,1)]
 M3=[(0,72,.5),(.5,76,.5),(1,81,1),(2.5,79,.5),(3,76,1)];M4=[(0,77,.5),(.5,76,.5),(1,72,1),(2,74,.5),(2.5,76,.5),(3,74,1)]
@@ -59,7 +59,7 @@ def strum(c,t,up=False,g=1):
     ns=CH[c][::-1] if up else CH[c]
     for i,m in enumerate(ns):put(pluck(m,.9),t+i*.011,.16*g,-.25+.1*i)
 for b,c in enumerate(prog):
-    T=b*4*B;last=b==24
+    T=b*4*B;last=b==25
     if b<2:   # 開頭：只有零星撥弦，有點迷路
         for q,i in((0,1),(1.5,2),(2,3),(3.5,0)):put(pluck(CH[c][i],1.2),T+q*B,.3,-.1)
         if b==1:put(whoosh(.9),T+3*B,.25)
@@ -85,19 +85,20 @@ for b,c in enumerate(prog):
     if b in(2,3):
         for q,i in((0,1),(1,2),(2,3),(3,2)):put(glock(CH[c][i]+12),T+q*B,.12,.3)
 # 對畫面的音效（秒）
-for t in(4,8,14,20,24,28,32,38,44):put(whoosh(.45),t-.25,.16)
+for t in(4,8,14,20,24,28,32,40,46):put(whoosh(.45),t-.25,.16)
 for t in(8.45,8.87,9.29,9.71,10.13):put(glock(91),t,.07,-.3)   # 五個泡泡
 for t,m in((14.5,84),(15.1,88),(15.8,91)):put(glock(m),t,.1,-.2)  # 三站
 for i in range(6):put(glock((88,91,93,96,98,100)[i],.6),21.2+i*.2,.05,.2)  # 愛心
 put(glock(96),29.6,.12,.3)  # 綠燈
-put(shutter(),33,.35);put(glock(100),36.45,.12,.2);put(glock(103),36.7,.12,.3)
-put(glock(96),26.5,.12);put(stamp(),41,.6)
+put(shutter(),33,.35);put(glock(100),38.55,.12,.2);put(glock(103),38.8,.12,.3)
+for i in range(4):put(glock((88,91,93,96)[i],.6),34.85+i*.25,.07,.2)  # 菜單備註
+put(glock(96),26.5,.12);put(stamp(),43,.6)
 # 一點點空間感
 for X in(L,R):
     d=np.zeros(N)
     for ms,g in((37,.13),(61,.09),(97,.06)):k=int(ms*SR/1000);d[k:]+=X[:-k]*g
     X+=d
-S=np.stack([L,R],1);S[int(50.6*SR):]*=np.linspace(1,0,N-int(50.6*SR))[:,None]
+S=np.stack([L,R],1);S[int(52.6*SR):]*=np.linspace(1,0,N-int(52.6*SR))[:,None]
 # 手機喇叭放不出的超低音拿掉，免得喇叭破音
 F=np.fft.rfft(S,axis=0);f=np.fft.rfftfreq(N,1/SR);F[f>14000]=0;S=np.fft.irfft(F*(1/np.sqrt(1+(75/np.maximum(f,1))**4))[:,None],N,axis=0)
 # 只把太大聲的瞬間慢慢壓下來（不用削波，削波聽起來會沙沙破破的）
@@ -105,4 +106,4 @@ S/=np.abs(S).max();H=441;pk=np.abs(S).max(1);pk=np.pad(pk,(0,-N%H)).reshape(-1,H
 g=np.minimum(1,.5/np.maximum(pk,1e-6));g=np.array([g[max(0,i-3):i+4].min() for i in range(len(g))])
 g=np.convolve(np.pad(g,3,'edge'),np.ones(7)/7,'valid');S*=np.interp(np.arange(N),np.arange(len(g))*H+H/2,g)[:,None];S*=.6/np.abs(S).max()
 w=wave.open(sys.argv[1],'wb');w.setnchannels(2);w.setsampwidth(2);w.setframerate(SR);w.writeframes((S*32767).astype('<i2').tobytes())
-seg=[20*np.log10(np.sqrt((S[int(a*SR):int((a+2)*SR)]**2).mean())+1e-9) for a in range(0,52,2)];print([round(x,1) for x in seg])
+seg=[20*np.log10(np.sqrt((S[int(a*SR):int((a+2)*SR)]**2).mean())+1e-9) for a in range(0,54,2)];print([round(x,1) for x in seg])

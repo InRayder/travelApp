@@ -1,4 +1,4 @@
-/** 開場影片的內容：10 幕 50 秒，配樂 120 BPM（一小節 2 秒，換幕都落在小節頭，要改時間請連 scripts/intro-music.py 一起改）。
+/** 開場影片的內容：10 幕 52 秒，配樂 120 BPM（一小節 2 秒，換幕都落在小節頭，要改時間請連 scripts/intro-music.py 一起改）。
  * 插圖座標 400×500，下緣貼齊畫面底部；背景往四周多畫，直式橫式都蓋得滿。阿琵和場景沿用 App 的插圖。 */
 import { TD_BOOK, TD_CAMERA, TD_PALS, TD_PURSE, TD_RAINY, TD_TRAIN } from '../today/art'
 import { AP_CHEER, AP_FLYING, AP_LOST, AP_SITTING } from '../mascot/apei'
@@ -113,20 +113,26 @@ export const SCENES:Scene[]=[
   +['2','3','1','2'].map((n,i)=>k('n n'+i,T([63,109,167,213][i],117,n,33,'#F6CF57','middle'))).join('');},
  moves:[drop('.bd',.2,-80),...[0,1,2,3].map((i):Move=>[`.n${i}`,.9+i*.16,.3,{transform:['scaleY(0)','scaleY(1)']},E.out]),['.td-red',1.6,.15,{fill:['#E5575B','#4A2C2E']},E.lin],['.td-green',1.6,.15,{fill:['#33463A','#6FD08C']},E.lin]]},
 
-{id:'snap',t:32,d:6,key:5,bg:'#A8D5C5',ink:INK,title:['拍一下','菜單、帳都搞定'],sub:'誰該給誰多少，自動算',
- art(){const row=(i:number,y:number,j:string,z:string,p:string)=>k('ja j'+i,T(206,y,j,17))+k('zh z'+i,T(206,y,z,17,RED))+T(372,y,p,15,'#6B655B','end');
+{id:'snap',t:32,d:8,key:4.4,bg:'#A8D5C5',ink:INK,title:['拍一下','菜單、帳都搞定'],sub:'生食、酒精標給你看，花費也自動平分',
+ art(){// 原文翻成中文，再貼上備註（App 會標生食、辣度、酒精、過敏原）
+  const row=(i:number,y:number,j:string,z:string,p:string,n:string,f:string)=>(i>1?P(`M20 ${y-31}h324`,'none','#EAE3D2',2):'')+k('ja j'+i,T(20,y,j,22))+k('zh z'+i,T(20,y,z,22,INK))+T(344,y,p,16,'#8A857A','end')+k('nt q'+i,R(190,y-23,82,31,f,15.5)+T(231,y-1.5,n,16,W,'middle'));
   const who=(c:string,x:number,n:string,f:string)=>k('w '+c,R(x,60,112,62,W,14)+C(x+24,91,12,f)+T(x+44,84,n,15,'#6B655B')+T(x+44,107,'¥1,320',17));
   return ground(452,'#86BBA8')
-  +k('mn',at(0,40,1,R(190,0,196,190,W,6)+R(190,0,196,34,RED,6)+T(288,24,'お品書き',18,W,'middle')+row(1,68,'醤油ラーメン','醬油拉麵','1,320')+row(2,104,'餃子','煎餃','480')+row(3,140,'替え玉','加麵','150')+T(206,172,'不辣，可以加蔥',13,'#6B655B')))
-  +k('cm',at(-20,168,1.25,TD_CAMERA))+k('fl',R(-1600,-1500,3600,3600,'#FFFFFF'))
+  +k('cm',at(-20,168,1.25,TD_CAMERA))
+  +k('mn',at(18,2,1,R(0,0,364,292,W,10)+P('M0 40V10A10 10 0 0 1 10 0h344a10 10 0 0 1 10 10v30z',RED)+T(182,28,'お品書き',19,W,'middle')
+   +row(1,76,'刺身盛り合わせ','綜合生魚片','1,580','有生食','#3A80B3')+row(2,124,'辛味噌ラーメン','辣味噌拉麵','1,180','會辣','#D64045')+row(3,172,'梅酒ソーダ','梅酒蘇打','580','含酒精','#8A5A9E')+row(4,220,'エビの天ぷら','炸蝦天婦羅','980','含蝦','#B5651D')
+   +k('tip',R(14,240,336,40,'#FBF0CC',8)+C(36,257,8,MU)+R(32.5,264,7,7,'#8A857A',2)+T(54,266,'不吃生的，可以點天婦羅',17))))
++k('fl',R(-1600,-1500,3600,3600,'#FFFFFF'))
   +k('pu',at(-2,132,1.4,TD_PURSE))+k('tt',R(120,4,160,42,INK,21)+T(200,32,'¥3,960 ÷ 3',21,W,'middle'))+who('w1',20,'小美','#E58AA0')+who('w2',144,'阿凱','#5B84B1')+who('w3',268,'我',MU);},
  moves:[drop('.cm',.15,240),['.td-photo',0,.1,{opacity:[0,0]},E.lin],press('.cm',1),['.fl',.98,.45,{opacity:[0,.95,0]},E.lin],['.mn',1.15,.5,{transform:['translate(-120px,120px) scale(.2)','none'],opacity:[0,1]},E.out],
-  ...[1,2,3].flatMap((i,n):Move[]=>[[`.j${i}`,1.7+n*.22,.2,{transform:['none','scaleY(0)']},E.in],[`.z${i}`,1.88+n*.22,.25,{transform:['scaleY(0)','none']},E.out]]),
-  ['.cm',3,.4,{transform:['none','translate(-1200px,40px)']},E.in],['.mn',3,.35,{transform:['none','translate(120px,260px) scale(.1)'],opacity:[1,0]},E.in],go('.pu',3.2,.5,'translateY(420px)','none',E.back),
-  ['.td-coin',4,.55,{opacity:[0,1,1,0],transform:['translateY(-50px)','translateY(74px)']},E.in],['.td-c2',4.25,.55,{opacity:[0,1,1,0],transform:['translateY(-50px)','translateY(74px)']},E.in],['.td-lid',3.9,1,{transform:['none','rotate(-9deg)','rotate(-9deg)','none']},E.io],
-  pop('.tt',3.6),...[1,2,3].map((i,n)=>pop('.w'+i,4.5+n*.15))]},
+  ['.cm',1.2,.45,{transform:['none','translateY(25px)']},E.io],
+  ...[1,2,3,4].flatMap((i,n):Move[]=>[[`.j${i}`,1.8+n*.18,.18,{transform:['none','scaleY(0)']},E.in],[`.z${i}`,1.96+n*.18,.22,{transform:['scaleY(0)','none']},E.out]]),
+  ...[1,2,3,4].map((i,n)=>pop('.q'+i,2.8+n*.25,.35)),drop('.tip',3.9,24,.4),
+  ['.cm',5.1,.4,{transform:['translateY(25px)','translate(-1200px,25px)']},E.in],['.mn',5.1,.35,{transform:['none','translate(0,260px) scale(.1)'],opacity:[1,0]},E.in],go('.pu',5.3,.5,'translateY(420px)','none',E.back),
+  ['.td-coin',6.1,.55,{opacity:[0,1,1,0],transform:['translateY(-50px)','translateY(74px)']},E.in],['.td-c2',6.35,.55,{opacity:[0,1,1,0],transform:['translateY(-50px)','translateY(74px)']},E.in],['.td-lid',6,1,{transform:['none','rotate(-9deg)','rotate(-9deg)','none']},E.io],
+  pop('.tt',5.7),...[1,2,3].map((i,n)=>pop('.w'+i,6.5+n*.15))]},
 
-{id:'book',t:38,d:6,key:4.6,bg:'#1F4D43',ink:W,title:['回家以後','變成一本手札'],sub:'照片、車票、印章，每天一頁',
+{id:'book',t:40,d:6,key:4.6,bg:'#1F4D43',ink:W,title:['回家以後','變成一本手札'],sub:'照片、車票、印章，每天一頁',
  art(){const b=TD_BOOK,i=b.indexOf('<g transform="rotate(-8 82 194)">'),j=b.indexOf('<g class="td-new">');
   const book=b.slice(0,i),st=b.slice(j).replace('td-new','');
   return ground(486,'#17392F')+k('bk',at(-22,128,1.53,book))
@@ -140,7 +146,7 @@ export const SCENES:Scene[]=[
  moves:[go('.bk',.1,.6,'translateY(320px)','none',E.back),['.ph',.9,.7,{transform:['translate(-80px,-330px) rotate(-50deg)','none'],opacity:[0,1]},E.out],pop('.tp',1.6,.3),['.tc',1.4,.6,{transform:['translate(60px,-330px) rotate(60deg)','none'],opacity:[0,1]},E.out],['.mp',1.9,.6,{transform:['translate(140px,-360px) rotate(-60deg)','none'],opacity:[0,1]},E.out],show('.tx',2.4,.4),
   ['.sm',2.75,.25,{transform:['translateY(-60px) scale(2.4)','none'],opacity:[0,1]},E.in],['.bk',3,.3,{transform:['none','translateY(7px)','none']},E.out],...[1,2,3].map((i,n):Move=>[`.f${i}`,.6+n*.5,4,{transform:['translateY(-160px) rotate(0)','translate(-60px,420px) rotate(320deg)']},E.lin])]},
 
-{id:'bye',t:44,d:6,key:3.4,bg:'#CFE6EE',ink:INK,title:['換你出發'],button:'開始我的旅程',
+{id:'bye',t:46,d:6,key:3.4,bg:'#CFE6EE',ink:INK,title:['換你出發'],button:'開始我的旅程',
  art(){return C(330,120,44,'#F6CF57')+P('M-1600 420C-600 340-300 400 0 360S700 340 2000 410v200H-1600z','#A9C48F')+ground(448,'#EBCB8B')
   +`<g style="--p:-420px;animation:ap-drift 40s linear infinite">${cloud(10,120,1.5)+cloud(430,120,1.5)+cloud(250,190,1)+cloud(670,190,1)}</g>`+k('pl',P('M-1700 60H-70','none',W,5,'stroke-dasharray="2 14"')+plane(-10,56,1))
   +k('p1',at(-26,300,.74,pal(AP_CHEER,'#E58AA0')))+k('p2',at(426,300,.74,`<g transform="scale(-1 1)">${pal(AP_CHEER,'#5B84B1')}</g>`))
@@ -148,7 +154,7 @@ export const SCENES:Scene[]=[
  moves:[drop('.su',.2,-260,.6),['.ap',.7,.6,{transform:['translateY(-330px)','none']},E.back],go('.p1',1.2,.5,'translate(-160px,120px)','none',E.back),go('.p2',1.4,.5,'translate(160px,120px)','none',E.back),go('.pl',1,4.6,'translateX(-900px)','translateX(760px)',E.lin)]},
 ];
 /** 全長（秒） */
-export const TOTAL=50;
+export const TOTAL=52;
 
 /** 封面：阿琵在登機門等，大窗外停著飛機 */
 export const coverArt=()=>ground(440,'#C98F3C')+R(-1600,436,3600,6,'#A87125')
