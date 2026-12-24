@@ -42,7 +42,7 @@ export type JournalItem = Base & (
     | { t: 'ap'; art: string }
     | { t: 'map'; name: string; pts: MapPoint[]; look: 'paper' | 'sketch' }
     | { t: 'icon'; art: string }
-    | { t: 'badge'; /** 收集到的貼紙，代號像 kind:shrine */ art: string; name: string; date: string }
+    | { t: 'badge'; /** 收集到的貼紙，代號像 kind:shrine */ art: string; name: string; date: string; /** 外框等級 */ lv?: number }
     | { t: 'tape'; art: number }
     | { t: 'ticket'; ticket: TicketInfo }
     | { t: 'ink'; d: string; color: string; size: number; bw: number; bh: number; hl?: boolean }

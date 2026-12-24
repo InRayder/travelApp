@@ -18,7 +18,7 @@ const svg = computed(() => {
   const i = props.item
   if (i.t === 'map') return mapThumb(i.pts)
   if (i.t === 'icon') return iconSvg(i.art, 4)
-  if (i.t === 'badge') return stickerSvg({ id: i.art, name: i.name, date: i.date })
+  if (i.t === 'badge') return stickerSvg({ id: i.art, name: i.name, date: i.date, lv: i.lv })
   if (i.t === 'ap') return `<img src="${apBack(i.art)}" alt="">${apSvg(i.art)}`
   if (i.t === 'ticket') return shapesToSvg(ticketShapes(i.ticket), TICKET_W, TICKET_H, '')
   if (i.t === 'ink') return `<svg viewBox="${-i.bw / 2} ${-i.bh / 2} ${i.bw} ${i.bh}"><path d="${i.d}" fill="none" stroke="${i.color}" stroke-width="${Math.max(i.size, i.bw / 16)}" stroke-linecap="round"/></svg>`

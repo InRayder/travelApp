@@ -7,7 +7,7 @@
     </div>
     <ScrollRow wrap-class="mt-3">
       <ul class="flex gap-2 px-4">
-        <li v-for="s in ofTrip" :key="s.id" class="shrink-0 w-24 text-center"><StickerArt :info="s" /><span class="block mt-1 text-xs rc-muted">{{ stickerLabel(s.id, s.name) }}</span></li>
+        <li v-for="s in ofTrip" :key="s.key" class="shrink-0 w-24 text-center"><StickerArt :info="s" /><span class="block mt-1 text-xs rc-muted">{{ stickerLabel(s.id, s.name) }}</span></li>
       </ul>
     </ScrollRow>
   </section>

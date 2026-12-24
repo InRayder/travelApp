@@ -1,4 +1,6 @@
-/** 成就貼紙：24 張。圖在 badgeArt.ts，代號一樣；怎麼算在 utils/collection.ts */
+/** 成就貼紙：36 張。圖在 badgeArt.ts，代號一樣；怎麼算在 utils/collection.ts */
+const COMPANION = '旅程結束後，在圖鑑的「成就」選這趟和誰去'
+
 export const ACHIEVEMENT_GROUPS = [
     { name: '出發和移動', items: [
         { id: 'first', name: '第一次出發', cond: '第一趟旅程開始那天' },
@@ -24,13 +26,29 @@ export const ACHIEVEMENT_GROUPS = [
         { id: 'photos', name: '攝影師', cond: '一趟的日記放了 30 張照片', note: '旅伴放的也算' },
         { id: 'stamps', name: '印章職人', cond: '做了 10 顆旅遊印章', goal: 10, unit: '顆' },
     ] },
+    { name: '和誰一起', items: [
+        { id: 'solo', name: '獨行俠', cond: '一個人走完一趟', note: COMPANION },
+        { id: 'couple', name: '完美伴侶', cond: '和另一半走完一趟', note: COMPANION },
+        { id: 'family', name: '家族旅行', cond: '和家人走完一趟', note: COMPANION },
+        { id: 'friends', name: '好友同行', cond: '和朋友走完一趟', note: COMPANION },
+        { id: 'together', name: '一起出發', cond: '行程裡有旅伴，一起走完一趟' },
+        { id: 'crew', name: '老班底', cond: '和旅伴走完 5 趟', goal: 5, unit: '趟' },
+    ] },
+    { name: '季節和節日', items: [
+        { id: 'sakura', name: '櫻花季', cond: '行程裡有賞櫻，而且去了' },
+        { id: 'maple', name: '賞楓', cond: '行程裡有賞楓，而且去了' },
+        { id: 'snow', name: '賞雪', cond: '行程裡有賞雪或滑雪，而且去了' },
+        { id: 'firework', name: '煙火大會', cond: '行程裡有煙火，而且去了' },
+        { id: 'festival', name: '祭典', cond: '行程裡有祭典或燈會，而且去了' },
+        { id: 'xmas', name: '旅途聖誕', cond: '在旅途中過 12/24 或 12/25' },
+    ] },
     { name: '特別的旅程', items: [
         { id: 'book', name: '手札完成', cond: '一本手札每一頁都貼了東西' },
         { id: 'budget', name: '荷包守門員', cond: '整趟沒有超出預算', note: '要先設預算，也要有記帳' },
-        { id: 'together', name: '一起出發', cond: '和旅伴走完一趟' },
         { id: 'newyear', name: '旅途跨年', cond: '在旅途中跨年' },
-        { id: 'sakura', name: '櫻花季', cond: '行程裡有賞櫻，而且去了' },
         { id: 'seasons', name: '四季旅人', cond: '春夏秋冬都出門過', goal: 4, unit: '季' },
+        { id: 'drive', name: '公路旅行', cond: '行程裡有開車', note: '交通選「開車」，或站名有「自駕」「租車」' },
+        { id: 'long', name: '長途旅行', cond: '一趟玩了 10 天以上' },
     ] },
 ] as const
 

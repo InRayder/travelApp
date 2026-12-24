@@ -9,13 +9,13 @@ vi.mock('firebase/firestore', () => ({
     onSnapshot: (_r: unknown, cb: (s: unknown) => void) => { fs.next = cb; return () => {} }, setDoc: fs.set, deleteDoc: fs.del,
 }))
 
-import { allFacts, collection, exampleFacts, EXAMPLE_TODAY, markStickersSeen, moveFacts, newStickers, saveFacts, startCollection } from '../collection'
+import { allFacts, collection, exampleFacts, EXAMPLE_TODAY, markStickersSeen, finishedTrips, moveFacts, newStickers, pickSticker, saveFacts, setCompanion, startCollection } from '../collection'
 import { useAuthStore } from '../../stores/auth'
 import { buildCollection, type TripFacts } from '../../utils/collection'
 
 const facts = (o: Partial<TripFacts> = {}): TripFacts => ({ v: 1, title: '九州', start: '2026-01-04', end: '2026-01-08', places: [{ n: '太宰府天滿宮', d: '2026-01-08', k: 'shrine' }], moves: [], hits: { first: '2026-01-04' }, updatedAt: '2026-01-09T00:00:00Z', ...o })
 const flush = async () => { for (let i = 0; i < 8; i++) await nextTick(); await new Promise(r => setTimeout(r)) }
-const snap = (docs: Record<string, TripFacts>) => ({ docs: Object.entries(docs).map(([id, d]) => ({ id, data: () => d })), metadata: { fromCache: false, hasPendingWrites: false } })
+const snap = (docs: Record<string, unknown>) => ({ docs: Object.entries(docs).map(([id, d]) => ({ id, data: () => d })), metadata: { fromCache: false, hasPendingWrites: false } })
 const login = (uid: string) => { useAuthStore().user = (uid ? { uid } : null) as never }
 
 beforeEach(() => {
@@ -29,7 +29,7 @@ describe('圖鑑的存取', () => {
     it('本機行程存在這台裝置，不碰雲端', () => {
         startCollection()
         saveFacts('t1', facts(), false)
-        expect(collection.value.kinds.find(k => k.id === 'shrine')!.sticker!.name).toBe('太宰府天滿宮')
+        expect(collection.value.kinds.find(k => k.id === 'kind:shrine')!.sticker!.name).toBe('太宰府天滿宮')
         expect(localStorage.getItem('easy_trip_collection_v1:me')).toContain('太宰府天滿宮')
         expect(fs.set).not.toHaveBeenCalled()
     })
@@ -64,6 +64,29 @@ describe('圖鑑的存取', () => {
         saveFacts('t1', facts({ title: '改名' }), false)
         expect(allFacts.value.t1).toMatchObject({ title: '改名', hits: { book: '2026-01-08' } })
     })
+    it('選了和誰去：拿到成就，重算行程不會不見', () => {
+        startCollection()
+        saveFacts('t1', facts(), false)
+        expect(finishedTrips.value.map(t => t.id)).toEqual(['t1'])
+        setCompanion('t1', 'couple')
+        saveFacts('t1', facts({ title: '改名' }), false)
+        expect(allFacts.value.t1.with).toBe('couple')
+        expect(collection.value.achievements.find(a => a.id === 'couple')!.sticker).toBeTruthy()
+    })
+    it('選擺在外面的貼紙：存到自己帳號，也收得到別台裝置選的', async () => {
+        login('u1')
+        startCollection()
+        await flush()
+        saveFacts('c1', facts({ places: [{ n: '太宰府天滿宮', d: '2026-01-05', k: 'shrine' }, { n: '住吉神社', d: '2026-01-06', k: 'shrine' }] }), true)
+        const shown = () => collection.value.kinds.find(k => k.id === 'kind:shrine')!.sticker!.name
+        pickSticker('kind:shrine|住吉神社')
+        await flush()
+        expect(shown()).toBe('住吉神社')
+        expect(fs.set.mock.calls.find(c => c[0] === 'users/u1/collection/_me')![1]).toMatchObject({ picks: { 'kind:shrine': '住吉神社' } })
+        fs.next!(snap({ _me: { v: 1, picks: { 'kind:shrine': '太宰府天滿宮' }, updatedAt: '2999-01-01' } }))
+        expect(shown()).toBe('太宰府天滿宮')
+        expect(allFacts.value).not.toHaveProperty('_me')
+    })
     it('行程上傳後跟著換 id', async () => {
         login('u1')
         startCollection()
@@ -77,9 +100,9 @@ describe('圖鑑的存取', () => {
         login('')
         startCollection()
         saveFacts('t1', facts(), false)
-        expect(newStickers.value.has('kind:shrine')).toBe(true)
-        markStickersSeen(['kind:shrine'])
-        expect(newStickers.value.has('kind:shrine')).toBe(false)
+        expect(newStickers.value.has('kind:shrine|太宰府天滿宮')).toBe(true)
+        markStickersSeen(['kind:shrine|太宰府天滿宮'])
+        expect(newStickers.value.has('kind:shrine|太宰府天滿宮')).toBe(false)
     })
     it('範例圖鑑有東西可以看，而且不會存起來', async () => {
         startCollection()

@@ -155,7 +155,7 @@ async function drawItem(g: G, i: JournalItem, fileUrl: (id: string) => string, d
         noShadow(g)
         if (im && n > 0) g.drawImage(im, (w - n) / 2, (h - n) / 2, n, n)
     } else if (i.t === 'badge') {
-        const im = await svgImage((await loadStickerArt())({ id: i.art, name: i.name, date: i.date }))
+        const im = await svgImage((await loadStickerArt())({ id: i.art, name: i.name, date: i.date, lv: i.lv }))
         at(w, h)
         shadow(g, i.s, 3, 5, '#0003')
         if (im) g.drawImage(im, 0, 0, w, h)

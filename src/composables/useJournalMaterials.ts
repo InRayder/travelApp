@@ -33,7 +33,7 @@ export function useJournalMaterials() {
         return !store.startDate && position <= store.days.length ? position - 1 : -1
     }
     const { ofTrip, all: stickers, isExample } = useTripStickers()
-    const badgeKeys = computed(() => (isExample.value ? [] : ofTrip.value.map(s => `badge:${s.id}`)))
+    const badgeKeys = computed(() => (isExample.value ? [] : ofTrip.value.map(s => `badge:${s.key}`)))
     const keys = computed(() => [...materialKeys(materials(-1)), ...badgeKeys.value])
     return { materials, dayOfPage, keys, stickers, badgeKeys }
 }

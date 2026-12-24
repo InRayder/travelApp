@@ -119,10 +119,10 @@ function content(i: JournalItem, fileUrl: (id: string) => string): HTMLElement {
             return d
         }
         case 'badge': {
-            const d = div('jn-badge', stickerSvg({ id: i.art, name: i.name, date: i.date }))
+            const d = div('jn-badge', stickerSvg({ id: i.art, name: i.name, date: i.date, lv: i.lv }))
             d.style.width = `${w}px`; d.style.height = `${h}px`
             d.setAttribute('role', 'img'); d.setAttribute('aria-label', `${i.name}貼紙`)
-            if (!d.firstChild) void loadStickerArt().then(draw => { d.innerHTML = draw({ id: i.art, name: i.name, date: i.date }) }).catch(e => console.warn('[journal] 貼紙載不到', e))
+            if (!d.firstChild) void loadStickerArt().then(draw => { d.innerHTML = draw({ id: i.art, name: i.name, date: i.date, lv: i.lv }) }).catch(e => console.warn('[journal] 貼紙載不到', e))
             return d
         }
         case 'tape': {

@@ -5,24 +5,30 @@
  */
 import type { Day, Event, Expense, TripBudget, Currency } from '../stores/types'
 import type { DiaryEntry } from '../services/diary'
+import type { FoodKind } from '../data/foodKinds'
 import type { PlaceKind } from '../data/placeKinds'
+import { FOOD_KINDS } from '../data/foodKinds'
 import { PLACE_KINDS } from '../data/placeKinds'
 import { ACHIEVEMENTS, achievementOf, type AchievementId } from '../data/achievements'
 import { distanceKm } from '../services/tripCheck'
 import { minutesLate, ON_TIME, recorded, type ActualStop, type ActualStops } from './actual'
 import { budgetStatus } from './budget'
 import { nearestCity, type PassportEntry } from './passport'
-import { kindOf, isPlaceKind } from './placeKind'
+import { stickerLevel } from './badge'
+import { foodOf } from './foodKind'
+import { kindOf } from './placeKind'
 import { dayIsoDate, localIsoDate } from './today'
 
-export const FACTS_VERSION = 1
+export const FACTS_VERSION = 2
 /** 上限（firestore.rules 也有一樣的檢查） */
 export const FACTS_LIMITS = { places: 600, moves: 120 }
 
 /** 去過的一個地方 */
-export interface PlaceFact { n: string; d: string; k?: PlaceKind; /** 麵店、咖啡或甜點 */ f?: 'noodle' | 'sweet'; la?: number; ln?: number }
+export interface PlaceFact { n: string; d: string; k?: PlaceKind; /** 美食類型 */ f?: FoodKind; la?: number; ln?: number }
 /** 一天搭了幾段電車、飛了幾公里 */
 export interface MoveFact { d: string; rail: number; fly: number }
+/** 這趟和誰去；none 是不想說 */
+export type Companion = 'solo' | 'couple' | 'family' | 'friends' | 'none'
 export interface TripFacts {
     v: number
     title: string
@@ -32,6 +38,8 @@ export interface TripFacts {
     moves: MoveFact[]
     /** 這趟達成的成就 → 哪一天 */
     hits: Partial<Record<AchievementId, string>>
+    /** 使用者在圖鑑選的，重算時要留著 */
+    with?: Companion
     updatedAt: string
 }
 
@@ -57,13 +65,18 @@ export interface FactsInput {
 
 const ISO = /^\d{4}-\d{2}-\d{2}$/
 const VISIT = new Set<Event['category'] | undefined>(['fun', 'food', 'shop'])
-const NOODLE = /拉麵|ラーメン|ramen|烏龍|うどん|udon|蕎麥|そば|soba|麵(?!包|粉)|米線|米粉|河粉|冬粉|\bpho\b|라멘|국수|냉면|칼국수/i
-const SWEET = /咖啡|珈琲|喫茶|cafe|café|coffee|星巴克|starbucks|甜點|甜品|蛋糕|鬆餅|泡芙|可麗露|可麗餅|甜甜圈|冰淇淋|霜淇淋|刨冰|聖代|パフェ|豆花|下午茶|抹茶|patisserie|dessert|bakery cafe|카페|빙수/i
 const SAKURA = /賞櫻|夜櫻|櫻花(?!蝦)|お花見|桜まつり|sakura|cherry blossom|벚꽃/i
+/** 看站名就知道的季節和節日 */
+const EVENTS: [AchievementId, RegExp][] = [
+    ['maple', /賞楓|(?:楓葉|紅葉|もみじ)(?!饅頭|まんじゅう|鼠)|단풍|autumn (?:leaves|foliage)/i],
+    ['snow', /賞雪|滑雪|玩雪|雪景|雪祭|雪まつり|雪場|樹冰|樹氷|スキー|\bski(?:ing)?\b|snow(?:board| festival)|스키|눈꽃/i],
+    ['firework', /煙火|烟火|花火(?!鍋|丼)|firework|불꽃/i],
+    ['festival', /祭典|[^\s]祭(?![拜壇祀司祖品器])|祭り|まつり|燈會|嘉年華|matsuri|festival(?! ?(?:city|walk))|축제/i],
+]
 const r2 = (n: number) => Math.round(n * 100) / 100
 const clip = (s: string, n: number) => { const c = Array.from((s || '').trim()); return c.length > n ? c.slice(0, n - 1).join('') + '…' : c.join('') }
-/** 寫上貼紙的名字：括號裡的補充拿掉，「渡輪 → 唐戶市場」只留到的地方 */
-const shortName = (s: string) => clip(s.replace(/[（(].*?[）)]/g, '').split(/→|➡️?|⇒/).pop()!.trim() || s, 40)
+/** 寫上貼紙的名字：括號裡的補充拿掉，「渡輪 → 唐戶市場」只留到的地方，「晚餐：牛腸鍋」只留吃的 */
+const shortName = (s: string) => clip(s.replace(/[（(].*?[）)]/g, '').replace(/^\s*(?:早餐|早午餐|午餐|晚餐|宵夜|下午茶)\s*[:：]\s*/, '').split(/→|➡️?|⇒/).pop()!.trim() || s, 40)
 
 /** 飛行距離；機場代號查不到就算 0 */
 export function flightKm(from: string | undefined, to: string | undefined, airports: AirportTable): number {
@@ -92,9 +105,10 @@ export function buildTripFacts(o: FactsInput): TripFacts | null {
         const add = (e: Pick<Event, 'title' | 'category'> & Partial<Event>) => {
             const k = kindOf(e as Event), n = shortName(e.title)
             if (!n || (!VISIT.has(e.category) && !k)) return
-            const text = `${e.title} ${e.location || ''}`, f = e.category !== 'food' ? null : NOODLE.test(e.title) ? 'noodle' as const : SWEET.test(e.title) ? 'sweet' as const : null
+            const f = foodOf(e)
             places.push({ n, d, ...(k ? { k } : {}), ...(f ? { f } : {}), ...(e.lat != null && e.lng != null ? { la: r2(e.lat), ln: r2(e.lng) } : {}) })
-            if (SAKURA.test(text)) hit('sakura', d)
+            if (SAKURA.test(`${e.title} ${e.location || ''}`)) hit('sakura', d)
+            for (const [id, re] of EVENTS) if (re.test(e.title)) hit(id, d)
         }
         went.filter(e => e.category !== 'flight' && e.category !== 'transport').forEach(add)
         extra.forEach(r => add({ title: r.t, category: r.c || 'fun' }))
@@ -103,10 +117,12 @@ export function buildTripFacts(o: FactsInput): TripFacts | null {
         went.flatMap(e => e.transports || []).forEach(t => {
             if (t.type === 'public' || t.type === 'express') rail += isBus(t) ? 0 : 1
             if (t.type === 'ferry') hit('ferry', d)
+            if (t.type === 'drive') hit('drive', d)
             if (t.type === 'walk') walk += t.duration || 0
             if (t.type === 'flight') { hit('fly', d); fly += flightKm(t.depAirport, t.arrAirport, o.airports) }
         })
         if (went.some(e => e.category === 'flight')) hit('fly', d)
+        if (went.some(e => /自駕|租車/.test(e.title))) hit('drive', d)
         if (walk > 120) hit('walker', d)
         if (rail || fly) moves.push({ d, rail, fly })
 
@@ -120,6 +136,7 @@ export function buildTripFacts(o: FactsInput): TripFacts | null {
         if (over && i > 0 && i < o.days.length - 1 && n >= 1 && n <= 2) hit('lazy', d)
         if (visits.filter(e => e.category === 'food').length + extra.filter(r => r.c === 'food').length >= 5) hit('five', d)
         if (i > 0 && d.endsWith('-01-01')) hit('newyear', d)
+        if (/-12-2[45]$/.test(d)) hit('xmas', d)
     })
 
     const dates = o.days.map((_, i) => dayIsoDate(o.startDate, i)), inTrip = o.diaries.filter(e => dates.includes(e.date))
@@ -131,6 +148,7 @@ export function buildTripFacts(o: FactsInput): TripFacts | null {
         const total = budgetStatus(o.budget, o.expenses, o.base, o.currencies).total
         if (total && total.spent > 0 && !total.over) hit('budget', end)
         if (o.people > 1) hit('together', end)
+        if (o.days.length >= 10) hit('long', end)
     }
     return {
         v: FACTS_VERSION, title: clip(o.title || '我的旅程', 60), start: o.startDate, end,
@@ -142,7 +160,7 @@ export function buildTripFacts(o: FactsInput): TripFacts | null {
 const isBus = (t: { company?: string; line?: string; note?: string }) => /巴士|公車|公交|客運|バス|\bbus\b|버스/i.test(`${t.company || ''} ${t.line || ''}`)
 
 /** 內容有沒有變（不看更新時間） */
-export const factsKey = (f: TripFacts) => { const { updatedAt: _u, ...rest } = f; return JSON.stringify([rest.v, rest.title, rest.start, rest.end, rest.places.map(p => [p.n, p.d, p.k, p.f, p.la, p.ln]), rest.moves.map(m => [m.d, m.rail, m.fly]), Object.entries(rest.hits).sort()]) }
+export const factsKey = (f: TripFacts) => { const { updatedAt: _u, ...rest } = f; return JSON.stringify([rest.v, rest.title, rest.start, rest.end, rest.with || '', rest.places.map(p => [p.n, p.d, p.k, p.f, p.la, p.ln]), rest.moves.map(m => [m.d, m.rail, m.fly]), Object.entries(rest.hits).sort()]) }
 
 /** 只有旅行護照、沒有詳細紀錄的舊行程：至少城市和都道府縣算得到 */
 export function factsFromPassport(e: PassportEntry): TripFacts {
@@ -154,27 +172,47 @@ export function factsFromPassport(e: PassportEntry): TripFacts {
 }
 
 // ---- 全部加起來 ----
-/** 貼紙代號：kind:shrine、city:jp:福岡、ach:first */
-export interface Sticker { id: string; type: 'kind' | 'city' | 'ach'; /** 寫在貼紙上的字 */ name: string; /** 第一次拿到的日期 */ date: string; tripId: string; tripTitle: string }
+/** 貼紙代號：kind:shrine、food:ramen、city:jp:福岡、ach:first */
+export interface Sticker {
+    id: string
+    /** 同一種類型每個地方各一張，用這個分辨 */
+    key: string
+    type: 'kind' | 'food' | 'city' | 'ach'
+    /** 寫在貼紙上的字 */
+    name: string
+    /** 第一次拿到的日期 */
+    date: string
+    /** 外框等級 1～4 */
+    lv: number
+    tripId: string
+    tripTitle: string
+}
 export interface CollectedPlace { name: string; date: string; tripId: string; tripTitle: string }
-export interface KindCard { id: PlaceKind; name: string; places: CollectedPlace[]; sticker: Sticker | null }
+/** 地點類型和美食類型：每個去過的地方一張貼紙，sticker 是擺在外面那張 */
+export interface TypeCard { id: string; name: string; all: Sticker[]; sticker: Sticker | null }
 export interface CityCard { id: string; name: string; country: string; places: CollectedPlace[]; days: number; sticker: Sticker }
-export interface AchCard { id: AchievementId; name: string; cond: string; note?: string; sticker: Sticker | null; have?: number; goal?: number; unit?: string }
+/** times：達成幾次 */
+export interface AchCard { id: AchievementId; name: string; cond: string; note?: string; sticker: Sticker | null; times: number; have?: number; goal?: number; unit?: string }
 export interface Collection {
-    kinds: KindCard[]
+    kinds: TypeCard[]
+    foods: TypeCard[]
     cities: CityCard[]
     achievements: AchCard[]
     countries: string[]
-    /** 有座標的地方（畫日本地圖用） */
+    /** 有座標的地方（畫地圖用） */
     points: { lat: number; lng: number; date: string }[]
     /** 拿到的全部貼紙，新的在前面 */
     stickers: Sticker[]
+    /** 擺在外面的：每一種一張 */
+    shown: Sticker[]
 }
+/** 每一種要擺哪一張：貼紙代號 → 地方（nameKey） */
+export type Picks = Record<string, string>
 
 const seasonOf = (iso: string) => Math.floor((Number(iso.slice(5, 7)) % 12) / 3)
-const nameKey = (s: string) => s.toLowerCase().replace(/\s+/g, '')
+export const nameKey = (s: string) => s.toLowerCase().replace(/\s+/g, '')
 
-export function buildCollection(all: Record<string, TripFacts>, extra: { stamps?: string[]; today?: string } = {}): Collection {
+export function buildCollection(all: Record<string, TripFacts>, extra: { stamps?: string[]; today?: string; picks?: Picks } = {}): Collection {
     const today = extra.today || localIsoDate(new Date())
     const trips = Object.entries(all).filter(([, f]) => f.start && f.start <= today).sort((a, b) => a[1].start.localeCompare(b[1].start) || a[0].localeCompare(b[0]))
     const at = (id: string, f: TripFacts, date: string) => ({ date, tripId: id, tripTitle: f.title })
@@ -186,10 +224,16 @@ export function buildCollection(all: Record<string, TripFacts>, extra: { stamps?
         const seen = new Set<string>()
         return list.filter(v => { const k = nameKey(v.p.n); return !!k && !seen.has(k) && !!seen.add(k) }).map(v => ({ name: v.p.n, ...v.where }))
     }
-    const kinds: KindCard[] = PLACE_KINDS.map(k => {
-        const places = unique(visits.filter(v => isPlaceKind(v.p.k) && v.p.k === k.id)), first = places[0]
-        return { id: k.id, name: k.name, places, sticker: first ? { ...first, id: `kind:${k.id}`, type: 'kind', name: first.name } : null }
-    })
+    const typeCards = (type: 'kind' | 'food', list: readonly { id: string; name: string }[], of: (p: PlaceFact) => string | undefined): TypeCard[] => {
+        const by = new Map<string, typeof visits>()
+        for (const v of visits) { const k = of(v.p); if (k) by.set(k, [...(by.get(k) || []), v]) }
+        return list.map(k => {
+            const id = `${type}:${k.id}`, places = unique(by.get(k.id) || []), lv = stickerLevel(places.length)
+            const all = places.map((p): Sticker => ({ ...p, id, key: `${id}|${nameKey(p.name)}`, type, lv }))
+            return { id, name: k.name, all, sticker: all.find(x => x.key === `${id}|${extra.picks?.[id]}`) || all[0] || null }
+        })
+    }
+    const kinds = typeCards('kind', PLACE_KINDS, p => p.k), foods = typeCards('food', FOOD_KINDS, p => p.f)
 
     const byCity = new Map<string, { name: string; country: string; list: typeof visits }>(), points: Collection['points'] = []
     for (const v of visits) {
@@ -202,10 +246,10 @@ export function buildCollection(all: Record<string, TripFacts>, extra: { stamps?
         g.list.push(v)
         byCity.set(key, g)
     }
-    const cities: CityCard[] = [...byCity].map(([id, g]) => ({
-        id, name: g.name, country: g.country, places: unique(g.list), days: new Set(g.list.map(v => v.where.date)).size,
-        sticker: { ...g.list[0].where, id, type: 'city', name: g.name },
-    }))
+    const cities: CityCard[] = [...byCity].map(([id, g]) => {
+        const days = new Set(g.list.map(v => v.where.date)).size
+        return { id, name: g.name, country: g.country, places: unique(g.list), days, sticker: { ...g.list[0].where, id, key: id, type: 'city', name: g.name, lv: stickerLevel(days) } }
+    })
 
     /** 累計型的成就：第幾個達標，就是那天 */
     type Mark = ReturnType<typeof at>
@@ -215,31 +259,45 @@ export function buildCollection(all: Record<string, TripFacts>, extra: { stamps?
         return { have, where }
     }
     const moves = trips.flatMap(([id, f]) => f.moves.map(m => ({ m, where: at(id, f, m.d) }))).sort((a, b) => a.where.date.localeCompare(b.where.date))
-    const food = (f: PlaceFact['f']) => unique(visits.filter(v => v.p.f === f)).map(p => ({ n: 1, where: { date: p.date, tripId: p.tripId, tripTitle: p.tripTitle } }))
-    const seasons = new Set<number>()
-    const seasonMarks = trips.flatMap(([id, f]) => [f.start, f.end].filter(d => d && d <= today).map(d => ({ d, where: at(id, f, d) }))).sort((a, b) => a.d.localeCompare(b.d))
-        .filter(m => !seasons.has(seasonOf(m.d)) && !!seasons.add(seasonOf(m.d))).map(m => ({ n: 1, where: m.where }))
+    const eaten = (...ids: FoodKind[]) => unique(visits.filter(v => v.p.f && ids.includes(v.p.f))).map(p => ({ n: 1, where: { date: p.date, tripId: p.tripId, tripTitle: p.tripTitle } }))
+    // 四季：集滿一輪算 4，第二輪要再各去一次（同一年的同一季只算一次）
+    const seasons = [0, 0, 0, 0], known = new Set<string>()
+    let round = 0
+    const seasonMarks = trips.flatMap(([id, f]) => [f.start, f.end].filter(d => d && d <= today).map(d => ({ d, where: at(id, f, d) }))).sort((a, b) => a.d.localeCompare(b.d)).map(m => {
+        const q = seasonOf(m.d), key = `${Number(m.d.slice(0, 4)) + (m.d.slice(5, 7) === '12' ? 1 : 0)}-${q}`
+        if (!known.has(key)) { known.add(key); seasons[q]++ }
+        const full = Math.min(...seasons), now = full * 4 + seasons.filter(c => c > full).length, n = now - round
+        round = now
+        return { n, where: m.where }
+    })
+    const ended = trips.filter(([, f]) => f.end < today)
     const counted: Partial<Record<AchievementId, { n: number; where: Mark }[]>> = {
         rail: moves.map(m => ({ n: m.m.rail, where: m.where })),
         globe: moves.map(m => ({ n: m.m.fly, where: m.where })),
-        noodle: food('noodle'), sweet: food('sweet'), seasons: seasonMarks,
+        noodle: eaten('ramen', 'noodle'), sweet: eaten('cafe', 'sweet'), seasons: seasonMarks,
+        crew: ended.filter(([, f]) => f.hits.together).map(([id, f]) => ({ n: 1, where: at(id, f, f.end) })),
         stamps: [...(extra.stamps || [])].sort().map(d => ({ n: 1, where: { date: d.slice(0, 10), tripId: '', tripTitle: '' } })),
     }
     const achievements: AchCard[] = ACHIEVEMENTS.map(a => {
         const base = { id: a.id, name: a.name, cond: a.cond, ...(a.note ? { note: a.note } : {}) }
-        const sticker = (w: Mark | null): Sticker | null => (w ? { ...w, id: `ach:${a.id}`, type: 'ach', name: a.name } : null)
+        const card = (w: Mark | null, times: number) => ({ times, sticker: w ? { ...w, id: `ach:${a.id}`, key: `ach:${a.id}`, type: 'ach' as const, name: a.name, lv: stickerLevel(times) } : null })
         if (a.goal) {
             const r = reach(counted[a.id] || [], a.goal)
-            return { ...base, goal: a.goal, unit: a.unit, have: r.have, sticker: sticker(r.where) }
+            return { ...base, goal: a.goal, unit: a.unit, have: r.have, ...card(r.where, Math.floor(r.have / a.goal)) }
         }
-        const first = trips.flatMap(([id, f]) => (f.hits[a.id] ? [at(id, f, f.hits[a.id]!)] : [])).sort((x, y) => x.date.localeCompare(y.date))[0]
-        return { ...base, sticker: sticker(first || null) }
+        const done = COMPANIONS.has(a.id) ? ended.filter(([, f]) => f.with === a.id).map(([id, f]) => at(id, f, f.end)) : trips.flatMap(([id, f]) => (f.hits[a.id] ? [at(id, f, f.hits[a.id]!)] : []))
+        done.sort((x, y) => x.date.localeCompare(y.date))
+        return { ...base, ...card(done[0] || null, done.length) }
     })
 
-    const stickers = [...kinds.flatMap(k => k.sticker || []), ...cities.map(c => c.sticker), ...achievements.flatMap(a => a.sticker || [])]
-        .sort((a, b) => b.date.localeCompare(a.date))
-    return { kinds, cities, achievements, countries: [...new Set(cities.map(c => c.country))], points, stickers }
+    const newest = (l: Sticker[]) => l.sort((a, b) => b.date.localeCompare(a.date))
+    const rest = [...cities.map(c => c.sticker), ...achievements.flatMap(a => a.sticker || [])], types = [...kinds, ...foods]
+    return {
+        kinds, foods, cities, achievements, countries: [...new Set(cities.map(c => c.country))], points,
+        stickers: newest([...types.flatMap(t => t.all), ...rest]), shown: newest([...types.flatMap(t => t.sticker || []), ...rest]),
+    }
 }
+const COMPANIONS = new Set<string>(['solo', 'couple', 'family', 'friends'] satisfies Companion[])
 
 /** 快拿到的成就：做到一半以上、還沒拿到的，最接近的排前面 */
 export const almost = (c: Collection) => c.achievements.filter(a => !a.sticker && a.goal && (a.have || 0) >= a.goal / 2).sort((a, b) => b.have! / b.goal! - a.have! / a.goal!)
@@ -248,11 +306,12 @@ export const almost = (c: Collection) => c.achievements.filter(a => !a.sticker &
 export function stickerLabel(id: string, name = ''): string {
     const [type, a, b] = id.split(':')
     if (type === 'kind') return PLACE_KINDS.find(k => k.id === a)?.name || name
+    if (type === 'food') return FOOD_KINDS.find(k => k.id === a)?.name || name
     return type === 'city' ? b || name : achievementOf(a)?.name || name
 }
 
-// ---- 日本的都道府縣 ----
-export interface Prefecture { c: number; n: string; /** 每一塊是攤平的 [經度, 緯度, …] */ p: number[][] }
+// ---- 台灣、日本、韓國的縣市 ----
+export interface Region { c: number; n: string; /** 每一塊是攤平的 [經度, 緯度, …] */ p: number[][] }
 
 function inside(ring: number[], x: number, y: number): boolean {
     let hit = false
@@ -263,8 +322,8 @@ function inside(ring: number[], x: number, y: number): boolean {
     return hit
 }
 /** 地圖簡化過，海邊的點可能落在海上：找最近的一塊，太遠就不算 */
-export function prefectureOf(lat: number, lng: number, map: Prefecture[]): number | null {
-    if (lat < 23 || lat > 46 || lng < 122 || lng > 147) return null
+export function regionOf(lat: number, lng: number, map: Region[]): number | null {
+    if (lat < 21 || lat > 46 || lng < 117 || lng > 147) return null
     const k = Math.cos(lat * Math.PI / 180)
     let best = { c: 0, d: Infinity }
     for (const f of map) for (const r of f.p) {

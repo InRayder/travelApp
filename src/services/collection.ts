@@ -4,6 +4,7 @@
  *   規則還沒更新、或寫不上去時，照樣留在這台裝置
  * - 旅途中按「到了」、或那天過完，就自動更新；以前的行程打開圖鑑時自動補上
  * - 行程刪掉了，收集到的還在（跟旅行護照一樣）
+ * - 每種類型要擺哪一張（picks）也在同一個地方，雲端的文件叫 _me
  * 範例行程不算，只在「看範例」時算給人看。
  */
 import { computed, reactive, ref, watch } from 'vue'
@@ -20,16 +21,19 @@ import { useTripListStore, getTripStorageKey } from '../stores/tripList'
 import { useTripStore } from '../stores/trip'
 import { normalizeSavedTrip } from '../stores/tripCore/migrations'
 import { createDefaultCurrencies } from '../stores/tripCore/defaults'
-import { buildCollection, buildTripFacts, factsFromPassport, factsKey, FACTS_VERSION, stickerLabel, type AirportTable, type TripFacts } from '../utils/collection'
+import { buildCollection, buildTripFacts, factsFromPassport, factsKey, FACTS_VERSION, stickerLabel, type AirportTable, type Companion, type Picks, type TripFacts } from '../utils/collection'
 import { localIsoDate } from '../utils/today'
 
 const KEY = 'easy_trip_collection_v1:'
 const TOLD_KEY = 'easy_trip_collection_told_v1'
 const SEEN_KEY = 'easy_trip_collection_seen_v1'
+const PICKS_KEY = 'easy_trip_collection_picks_v1:'
+const PICKS_DOC = '_me'
 const LOCAL = 'me'
 type Facts = Record<string, TripFacts>
+interface PickDoc { picks: Picks; updatedAt: string }
 
-const box = reactive({ uid: '', local: {} as Facts, cloud: {} as Facts, localOnly: false })
+const box = reactive({ uid: '', local: {} as Facts, cloud: {} as Facts, picks: { picks: {}, updatedAt: '' } as PickDoc, localOnly: false })
 export const collectionState = box
 
 function readJson<T>(key: string, fallback: T): T {
@@ -37,6 +41,10 @@ function readJson<T>(key: string, fallback: T): T {
         const raw = JSON.parse(localStorage.getItem(key) || 'null')
         return raw && typeof raw === 'object' ? raw : fallback
     } catch { return fallback }
+}
+const readPicks = (uid: string): PickDoc => { const d = readJson<Partial<PickDoc>>(PICKS_KEY + uid, {}); return { picks: d.picks || {}, updatedAt: d.updatedAt || '' } }
+function savePicks(uid: string, d: PickDoc) {
+    try { localStorage.setItem(PICKS_KEY + uid, JSON.stringify(d)) } catch (e) { console.warn('[collection] 這台裝置存不下', e) }
 }
 const read = (uid: string) => readJson<Facts>(KEY + uid, {})
 function save(uid: string, facts: Facts) {
@@ -52,22 +60,23 @@ export const allFacts = computed<Facts>(() => {
     for (const [id, e] of Object.entries(passportEntries.value)) if (!out[id] && !seen.has(key(e))) out[id] = factsFromPassport(e)
     return out
 })
-export const collection = computed(() => buildCollection(allFacts.value, { stamps: stampBox.list.map(s => s.createdAt) }))
+export const collection = computed(() => buildCollection(allFacts.value, { stamps: stampBox.list.map(s => s.createdAt), picks: box.picks.picks }))
 
 // ---- 雲端 ----
 let unsub: (() => void) | null = null
 /** 上次送出的內容：同樣的內容不重送，免得被拒絕時一直重試 */
 const sent = new Map<string, string>()
 
-async function push(uid: string, id: string, f: TripFacts) {
-    const body = factsKey(f)
+const push = (uid: string, id: string, f: TripFacts) => send(uid, id, factsKey(f), f)
+const pushPicks = (uid: string, d: PickDoc) => send(uid, PICKS_DOC, JSON.stringify(d), { v: 1, ...d })
+async function send(uid: string, id: string, body: string, data: object) {
     if (sent.get(id) === body) return
     sent.set(id, body)
     try {
         const { db } = await getFirebase()
         const { doc, setDoc } = await import('firebase/firestore')
         // Firestore 不收 undefined：先轉一次 JSON 拿掉
-        await setDoc(doc(db, 'users', uid, 'collection', id), JSON.parse(JSON.stringify(f)))
+        await setDoc(doc(db, 'users', uid, 'collection', id), JSON.parse(JSON.stringify(data)))
         if (box.uid === uid) box.localOnly = false
     } catch (e) {
         console.warn('[collection] 沒有同步到雲端，先存在這台裝置', e)
@@ -80,7 +89,9 @@ async function watchCloud(uid: string) {
     if (box.uid !== uid) return
     unsub = onSnapshot(col(db, 'users', uid, 'collection'), snap => {
         const cloud: Facts = {}, merged: Facts = { ...box.cloud }
-        snap.docs.forEach(d => { cloud[d.id] = d.data() as TripFacts })
+        let mine: PickDoc | null = null
+        snap.docs.forEach(d => { if (d.id === PICKS_DOC) mine = d.data() as PickDoc; else cloud[d.id] = d.data() as TripFacts })
+        mergePicks(uid, mine, !snap.metadata.fromCache && !snap.metadata.hasPendingWrites)
         for (const [id, f] of Object.entries(cloud)) if (!merged[id] || f.updatedAt >= merged[id].updatedAt) merged[id] = f
         box.cloud = merged
         save(uid, merged)
@@ -91,11 +102,39 @@ async function watchCloud(uid: string) {
     }, e => { console.warn('[collection] 讀取失敗，先用這台裝置的紀錄', e); box.localOnly = true })
 }
 
+/** 比較新的留著；這台裝置比較新就補送 */
+function mergePicks(uid: string, cloud: PickDoc | null, settled: boolean) {
+    if (cloud && cloud.updatedAt > box.picks.updatedAt) {
+        box.picks = { picks: cloud.picks || {}, updatedAt: cloud.updatedAt }
+        savePicks(uid, box.picks)
+    } else if (settled && box.picks.updatedAt && box.picks.updatedAt !== cloud?.updatedAt) void pushPicks(uid, box.picks)
+}
+/** 這種類型外面要擺哪個地方的貼紙；key 是 Sticker.key */
+export function pickSticker(key: string) {
+    const cut = key.indexOf('|'), id = key.slice(0, cut), place = key.slice(cut + 1)
+    if (cut < 0 || box.picks.picks[id] === place) return
+    box.picks = { picks: { ...box.picks.picks, [id]: place }, updatedAt: new Date().toISOString() }
+    savePicks(box.uid || LOCAL, box.picks)
+    if (box.uid) void pushPicks(box.uid, box.picks)
+}
+
+/** 走完的行程和「和誰去」，新的在前面 */
+export const finishedTrips = computed(() => {
+    const today = localIsoDate(new Date())
+    return [...Object.entries(box.cloud), ...Object.entries(box.local)].filter(([id, f]) => f.end && f.end < today && allFacts.value[id] === f)
+        .map(([id, f]) => ({ id, title: f.title, start: f.start, with: f.with, group: !!f.hits.together })).sort((a, b) => b.start.localeCompare(a.start))
+})
+export function setCompanion(id: string, who: Companion) {
+    const cloud = !!box.cloud[id], f = cloud ? box.cloud[id] : box.local[id]
+    if (f) saveFacts(id, { ...f, with: who, updatedAt: new Date().toISOString() }, cloud)
+}
+
 /** 存一趟；內容沒變就不寫 */
 export function saveFacts(id: string, facts: TripFacts, cloud: boolean) {
     const before = cloud ? box.cloud[id] : box.local[id]
     // 手札只存在一台裝置：別台裝置算不到，已經拿到的先留著
     if (before?.hits?.book && !facts.hits.book) facts.hits.book = before.hits.book
+    if (before?.with && !facts.with) facts.with = before.with
     if (before && factsKey(before) === factsKey(facts)) return
     if (cloud) {
         if (!box.uid) return
@@ -130,11 +169,12 @@ async function factsOf(trip: TripLike, o: { id: string; stops: Parameters<typeof
 export function startCollection() {
     const auth = useAuthStore(), list = useTripListStore(), store = useTripStore()
     box.local = read(LOCAL)
+    box.picks = readPicks(LOCAL)
     watch(() => auth.user?.uid || '', uid => {
         unsub?.()
         unsub = null
         sent.clear()
-        Object.assign(box, { uid, cloud: uid ? read(uid) : {}, localOnly: false })
+        Object.assign(box, { uid, cloud: uid ? read(uid) : {}, picks: readPicks(uid || LOCAL), localOnly: false })
         if (uid) watchCloud(uid).catch(e => { console.warn('[collection]', e); box.localOnly = true })
     }, { immediate: true })
 
@@ -172,12 +212,12 @@ const saveSet = (key: string, s: Set<string>) => { try { localStorage.setItem(ke
 function startTelling() {
     const notify = useNotificationStore(), told = readSet(TOLD_KEY)
     let timer: ReturnType<typeof setTimeout> | undefined
-    watch(() => collection.value.stickers.map(s => s.id).join(), () => {
+    watch(() => collection.value.stickers.map(s => s.key).join(), () => {
         clearTimeout(timer)
         timer = setTimeout(() => {
-            const news = collection.value.stickers.filter(s => !told.has(s.id))
+            const news = collection.value.stickers.filter(s => !told.has(s.key))
             if (!news.length) return
-            news.forEach(s => told.add(s.id))
+            news.forEach(s => told.add(s.key))
             saveSet(TOLD_KEY, told)
             const first = stickerLabel(news[0].id, news[0].name)
             notify.add(news.length === 1 ? `拿到新貼紙「${first}」，收在旅行護照的圖鑑` : `拿到 ${news.length} 張新貼紙，收在旅行護照的圖鑑`, 'success', 6000)
@@ -187,7 +227,7 @@ function startTelling() {
 
 /** 看過的貼紙：沒看過的標「新」 */
 const seen = ref(readSet(SEEN_KEY))
-export const newStickers = computed(() => new Set(collection.value.stickers.map(s => s.id).filter(id => !seen.value.has(id))))
+export const newStickers = computed(() => new Set(collection.value.stickers.map(s => s.key).filter(id => !seen.value.has(id))))
 export function markStickersSeen(ids: Iterable<string>) {
     const next = new Set([...seen.value, ...ids])
     if (next.size === seen.value.size) return
@@ -221,7 +261,7 @@ export async function exampleFacts(): Promise<Facts> {
     const trip = normalizeSavedTrip(JSON.parse(JSON.stringify(EXAMPLE_TRIP)))
     trip.days.forEach((d, i) => d.events.forEach((e, j) => { e.id ||= `ex_${i}_${j}` }))
     const facts = await factsOf(trip, { id: 'example', stops: buildExampleActual(trip.days, trip.startDate), diaries: Object.values(buildExampleDiary(trip.days)), myUid: LOCAL, now: new Date(2027, 0, 9, 12) })
-    return facts ? { example: facts } : {}
+    return facts ? { example: { ...facts, with: 'friends' } } : {}
 }
 export const EXAMPLE_TODAY = '2027-01-09'
 
@@ -245,7 +285,9 @@ async function deleteFacts(id: string, uid: string) {
 /** 刪除帳號時：刪掉雲端和這台裝置上屬於這個帳號的圖鑑（本機行程的留著） */
 export async function deleteMyCollection(uid: string) {
     localStorage.removeItem(KEY + uid)
+    localStorage.removeItem(PICKS_KEY + uid)
     box.cloud = {}
+    box.picks = { picks: {}, updatedAt: '' }
     const { db } = await getFirebase()
     const { collection: col, getDocs, deleteDoc } = await import('firebase/firestore')
     const snap = await getDocs(col(db, 'users', uid, 'collection'))

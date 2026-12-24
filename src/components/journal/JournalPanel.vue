@@ -111,7 +111,7 @@
         </div>
         <div v-if="stickers.length" class="jp-row no-scrollbar" role="group" aria-label="收集到的貼紙">
           <span class="text-sm font-bold">收集到的</span>
-          <button v-for="s in stickers" :key="s.id" type="button" class="jp-thumb p-1" :aria-label="`${stickerLabel(s.id, s.name)}收集貼紙`" data-test="journal-badge" @click="desk.add({ t: 'badge', art: s.id, name: s.name, date: s.date, r: -4 })"><StickerArt :info="s" /><i v-if="fresh(`badge:${s.id}`)" class="jp-new">新</i></button>
+          <button v-for="s in stickers" :key="s.key" type="button" class="jp-thumb p-1" :aria-label="`${stickerLabel(s.id, s.name)}收集貼紙，${s.name}`" data-test="journal-badge" @click="desk.add({ t: 'badge', art: s.id, name: s.name, date: s.date, lv: s.lv, r: -4 })"><StickerArt :info="s" /><i v-if="fresh(`badge:${s.key}`)" class="jp-new">新</i></button>
         </div>
         <div class="jp-row no-scrollbar">
           <button v-for="n in TAPE_COUNT" :key="n" type="button" class="jp-thumb flex items-center" :aria-label="`紙膠帶 ${n}`" data-test="journal-tape" @click="desk.add({ t: 'tape', art: n - 1, r: -6 })"><span class="block w-full h-6" :class="`jn-tape${n - 1}`"></span></button>
