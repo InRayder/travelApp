@@ -78,7 +78,7 @@ export const COVERS = [
 export const coverColor = (paper: string) => (COVERS.find(c => c.id === paper) || COVERS[0]).color
 /** 封面和深藍紙：字要用淺色，印章不能用相乘 */
 export const isDark = (paper: string) => paper === 'night' || paper.startsWith('c-')
-/** 阿琵先不開放：等衣櫃做好，這裡改成列出衣櫃裡存的那幾套。畫的程式都留著，已經貼上去的看得到 */
+/** 阿琵先不開放：等衣櫃做好，這裡改成列出衣櫃裡存的那幾套。畫的程式都留著，已經貼上去的換成貼紙（apToSticker） */
 export const AP_OPEN: boolean = false
 export const TAPE_COUNT = 4
 
@@ -128,6 +128,14 @@ export function refreshDays(book: JournalBook, trip: TripLike): JournalBook {
     const dates = new Set(trip.days.map((_, i) => dayIsoDate(trip.startDate, i))), rest = book.pages.slice(1)
     if (rest.some(p => p.items.length) || !rest.some(p => p.date ? !dates.has(p.date) : ISO.test(trip.startDate))) return book
     return { ...book, pages: [book.pages[0], ...newBook(book.tripId, trip).pages.slice(1)] }
+}
+
+const AP_STICKER: Record<string, string> = { station: 'station', kabuto: 'castle', onsen: 'onsen', happi: 'market', taiwan: 'oldtown', sun: 'beach' }
+/** 阿琵還沒開放：試用時貼上去的，原地換成一張地點貼紙 */
+export function apToSticker(book: JournalBook): JournalBook {
+    if (AP_OPEN || !book.pages.some(p => p.items.some(i => i.t === 'ap'))) return book
+    const swap = (i: JournalItem): JournalItem => (i.t === 'ap' ? { ...i, t: 'icon', art: AP_STICKER[i.art] || 'nature', s: i.s * 1.33 } : i)
+    return { ...book, pages: book.pages.map(p => ({ ...p, items: p.items.map(swap) })) }
 }
 
 /** 這本用到的照片和印章檔 */

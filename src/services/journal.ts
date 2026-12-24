@@ -4,7 +4,7 @@
  * 之後要存雲端時，換掉這個檔案就好。
  */
 import { isQuotaError, keepStorage, openIdb } from '../utils/idb'
-import { usedFiles, type JournalBook } from '../utils/journal'
+import { apToSticker, usedFiles, type JournalBook } from '../utils/journal'
 
 interface FileRow { key: string; tripId: string; id: string; data: string }
 const db = openIdb('easy_trip_journal', 1, d => {
@@ -21,7 +21,7 @@ export async function loadJournal(tripId: string): Promise<{ book: JournalBook |
     // 已經沒有任何一頁用到的檔案（刪掉的照片）順手清掉
     const used = usedFiles(book?.pages || []), unused = rows.filter(r => !used.has(r.id))
     if (unused.length) await db.write('files', s => unused.forEach(r => s('files').delete(r.key))).catch(e => console.warn('[journal] 清理失敗', e))
-    return { book: book || null, files: new Map(rows.filter(r => used.has(r.id)).map(r => [r.id, r.data])) }
+    return { book: book ? apToSticker(book) : null, files: new Map(rows.filter(r => used.has(r.id)).map(r => [r.id, r.data])) }
 }
 
 const failed = (e: unknown) => {
