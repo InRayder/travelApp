@@ -1,20 +1,18 @@
 /** 把手札裡的一樣東西變成畫面上的元件。版面拖曳要快，所以直接操作 DOM，不經過 Vue */
-import { AP_ARTS } from '../../data/journalArt'
 import { ICON_ARTS } from '../../data/placeIcons'
+import { dollBox, dollSvg } from '../mascot/doll'
+import { lookOf, outfitLabel } from '../../utils/wardrobe'
+import { apBack } from './apBack'
 import { loadStickerArt, stickerSvg } from '../collect/stickerArt'
 import { fontOf, scalePath, sizeOf, type ItemOf, type JournalItem, type MapPoint } from '../../utils/journal'
 import { coastKeys, mapShapes, mapView, shapesToSvg, ticketShapes, TICKET_H, TICKET_W, type CoastTile } from '../../utils/journalDraw'
 
-const BACKS = import.meta.glob<string>('../../assets/journal/ap-*.webp', { eager: true, query: '?url', import: 'default' })
-export const apBack = (k: string) => BACKS[`../../assets/journal/ap-${k}.webp`] || ''
-export const apArt = (k: string) => AP_ARTS.find(a => a.k === k) || AP_ARTS[0]
 export const iconArt = (k: string) => ICON_ARTS.find(a => a.k === k) || ICON_ARTS[0]
-export const artName = (t: 'ap' | 'icon', k: string) => (t === 'ap' ? apArt(k) : iconArt(k)).name
+export const iconName = (k: string) => iconArt(k).name
 
 let uid = 0
 /** 同一張圖放很多次時，裡面的 id 要不一樣，不然裁切會互相影響 */
 export const ownIds = (svg: string) => { const p = `j${++uid}_`; return svg.replace(/(id="|url\(#)/g, `$1${p}`) }
-export const apSvg = (k: string) => { const a = apArt(k); return `<svg viewBox="${a.box.join(' ')}" width="${a.box[2]}" height="${a.box[3]}" xmlns="http://www.w3.org/2000/svg">${ownIds(a.svg)}</svg>` }
 export const iconSvg = (k: string, pad = 0) => `<svg viewBox="${-pad} ${-pad} ${48 + pad * 2} ${48 + pad * 2}" width="48" height="48" xmlns="http://www.w3.org/2000/svg">${ownIds(iconArt(k).svg)}</svg>`
 
 // ---- 海岸線 ----
@@ -107,9 +105,10 @@ function content(i: JournalItem, fileUrl: (id: string) => string): HTMLElement {
             return d
         }
         case 'ap': {
-            const a = apArt(i.art), d = div('jn-ap', `<img src="${apBack(a.k)}" alt="" draggable="false">${apSvg(a.k)}`)
-            d.style.width = `${a.box[2]}px`; d.style.height = `${a.box[3]}px`
-            d.setAttribute('role', 'img'); d.setAttribute('aria-label', a.name)
+            const on = lookOf(i), box = dollBox(on), d = div('jn-ap', `<img alt="" draggable="false">${dollSvg(on)}`), back = d.querySelector('img')!
+            d.style.width = `${box[2]}px`; d.style.height = `${box[3]}px`
+            d.setAttribute('role', 'img'); d.setAttribute('aria-label', outfitLabel(on))
+            void apBack(on).then(src => { if (src) back.src = src; else back.remove() })
             return d
         }
         case 'icon': {

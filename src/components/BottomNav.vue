@@ -138,7 +138,7 @@ const myItems = computed<MoreItem[]>(() => [
 
 // 判斷是否有「更多」選單內的頁面處於活動狀態
 const isMoreActive = computed(() => {
-  return ['/checklist', '/conversation', '/booklet', '/recap', '/journal', '/passport', '/help', '/share'].includes(route.path)
+  return ['/checklist', '/conversation', '/booklet', '/recap', '/journal', '/passport', '/wardrobe', '/help', '/share'].includes(route.path)
 })
 
 const toggleMoreMenu = () => {
