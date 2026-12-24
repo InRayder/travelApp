@@ -34,8 +34,8 @@
                 <span v-if="transport.duration" class="font-bold">約 {{ transport.duration }} 分</span>
                 <span v-else>-- 分</span>
               </div>
-              <div v-if="transport.cost" class="text-[9px] text-gray-400 pl-0">
-                預估 ¥{{ transport.cost }}
+              <div v-if="transport.cost" class="text-[9px] text-gray-400 pl-0" data-test="leg-cost">
+                預估 {{ fareText(transport.cost, currentEvent.currency, store) }}
               </div>
             </div>
             <div v-else-if="transport.dep" class="flex flex-col">
@@ -93,7 +93,7 @@ import { useTripStore } from '../stores/trip.ts'
 import { formatKm } from '../services/routing'
 import { formatTime } from '../utils/time.ts'
 import PassDisplayModal from './PassDisplayModal.vue'
-import { getTransportIcon, getTransportTitle, getTransportBadge } from '../utils/transportDisplay'
+import { fareText, getTransportIcon, getTransportTitle, getTransportBadge } from '../utils/transportDisplay'
 
 const store = useTripStore()
 

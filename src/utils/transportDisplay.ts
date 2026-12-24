@@ -1,4 +1,4 @@
-import type { Transport } from '../stores/types'
+import type { Currency, Transport } from '../stores/types'
 import { parseTime, stringifyTime } from './time'
 
 /** 交通方式圖示（手機版 TransportConnector 與平板版共用） */
@@ -38,6 +38,10 @@ export const getTransportBadge = (t: Transport) => {
   if (t.type === 'walk') return ''
   return t.company
 }
+
+/** 車資寫成「NT$150」：車資跟著那一站的幣別，那一站沒標就用行程的預設幣別（和行程卡片的金額同一套） */
+export const fareText = (cost: number, currency: string | undefined, trip: { settings: { currency: string }; currencies: Record<string, Currency> }) =>
+  `${trip.currencies[currency || trip.settings.currency]?.symbol || ''}${cost.toLocaleString()}`
 
 /** 單段的抵達時間：有 arr 用 arr，否則用 dep + duration */
 export const legArrival = (t: Transport): string => {

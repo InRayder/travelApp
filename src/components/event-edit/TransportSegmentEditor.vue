@@ -182,7 +182,7 @@
          <div class="flex-1">
            <label class="text-[10px] font-bold text-gray-400 block mb-1">車資 (Cost)</label>
            <div class="relative">
-             <input v-model.number="t.cost" type="number" class="w-full bg-white p-2 pl-5 rounded-lg text-xs outline-none border border-gray-200 font-mono" placeholder="¥" @input="t.fareAi = undefined">
+             <input v-model.number="t.cost" type="number" class="w-full bg-white p-2 pl-5 rounded-lg text-xs outline-none border border-gray-200 font-mono" :placeholder="store.currencies[currency || store.settings.currency]?.symbol" @input="t.fareAi = undefined">
            </div>
            <p v-if="t.fare" class="mt-1 text-[10px] text-gray-400">票券包含，單買 {{ t.fare.toLocaleString() }}</p>
          </div>
@@ -254,6 +254,8 @@ import TimeInput from '../common/TimeInput.vue'
 const props = defineProps<{
   transport: Transport
   index: number
+  /** 這一站的幣別，車資跟著它 */
+  currency?: string
   total: number
   canSuggest: boolean
   aiLoading: boolean

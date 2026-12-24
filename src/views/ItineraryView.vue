@@ -528,7 +528,7 @@ const isAdding = ref(false)
 const insertAtIndex = ref(-1)
 const promotedBackupIdx = ref(-1)
 const activeGuide = ref<any>(null)
-const activeTransport = ref<{ transports: Transport[], time: string } | null>(null)
+const activeTransport = ref<{ transports: Transport[], time: string, currency?: string } | null>(null)
 const activeTransportIndex = ref(-1)
 const activeTransportItem = ref<Event | null>(null)
 const activeDiscountItem = ref<Event | null>(null)
@@ -1097,7 +1097,8 @@ const openTransport = (item: Event, idx: number) => {
   if (t.length === 0) return
   activeTransport.value = {
     transports: t,
-    time: item.time
+    time: item.time,
+    currency: item.currency
   }
   activeTransportIndex.value = idx
   activeTransportItem.value = item
