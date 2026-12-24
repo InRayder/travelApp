@@ -36,9 +36,12 @@ describe('AI 拍拍', () => {
     })
 
     it('菜單翻譯整理結果', async () => {
-        proxyGenerate.mockResolvedValue({ text: JSON.stringify({ kind: '菜單', summary: '拉麵店', items: [{ original: '豚骨ラーメン', zh: '豚骨拉麵', price: '¥980' }], tips: ['a', 'b', 'c', 'd'] }) })
+        proxyGenerate.mockResolvedValue({ text: JSON.stringify({ kind: '菜單', summary: '拉麵店', items: [{ original: '豚骨ラーメン', zh: '豚骨拉麵', price: '¥980', tags: ['pork', '亂寫', 'spicy', 'pork'] }, { original: '水', zh: '水' }], tips: ['a', 'b', 'c', 'd'] }) })
         const m = await readMenu(image, { config: {}, languageName: '日語' })
         expect(m.items[0].zh).toBe('豚骨拉麵')
         expect(m.tips).toHaveLength(3)
+        // 標籤：不認得的丟掉、不重複、沒給就是空的，順序固定
+        expect(m.items.map(i => i.tags)).toEqual([['spicy', 'pork'], []])
+        expect(proxyGenerate.mock.calls[0][0].config.responseSchema.properties.items.items.properties.tags.items.enum).toContain('alcohol')
     })
 })

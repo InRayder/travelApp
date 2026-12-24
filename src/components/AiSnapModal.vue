@@ -64,13 +64,17 @@
                   <div class="flex-1 min-w-0">
                     <div class="font-bold">{{ it.zh }}<span v-if="it.price" class="ml-2 text-sm text-[#C99A12] tabular-nums">{{ it.price }}</span></div>
                     <div class="text-xs text-[#8A8478]">{{ it.original }}</div>
-                    <div v-if="it.note" class="text-xs text-[#55504A] mt-0.5">{{ it.note }}</div>
+                    <div v-if="it.tags.length" class="flex flex-wrap gap-1 mt-1.5" data-test="snap-tags">
+                      <span v-for="t in it.tags" :key="t" class="px-2 py-0.5 rounded-full text-xs font-bold text-white" :style="{ background: MENU_TAGS[t].color }">{{ MENU_TAGS[t].label }}</span>
+                    </div>
+                    <div v-if="it.note" class="text-xs text-[#55504A] mt-1">{{ it.note }}</div>
                   </div>
                   <button type="button" class="w-9 h-9 rounded-full bg-[#F4F0E4] shrink-0" :aria-label="`唸出 ${it.original}`" @click="say(it.original)">
                     <font-awesome-icon icon="fa-solid fa-volume-high" class="text-sm" />
                   </button>
                 </li>
               </ol>
+              <p v-if="menu.items.some(it => it.tags.length)" class="text-xs text-[#6E695F]" data-test="snap-tags-note">標籤是 AI 看菜名判斷的，可能漏標。會過敏或不能吃的，點餐前請再問店家。</p>
             </template>
 
             <div class="flex gap-2">
@@ -97,7 +101,7 @@ import { useNotificationStore } from '../stores/notification'
 import ExpenseModal from './ExpenseModal.vue'
 import { shrinkImageDataUrl } from '../utils/imageResize'
 import { dataUrlToAiImage, toAiError } from '../services/geminiClient'
-import { readMenu, readReceipt, receiptToExpense, type MenuResult } from '../services/snapAi'
+import { MENU_TAGS, readMenu, readReceipt, receiptToExpense, type MenuResult } from '../services/snapAi'
 import { tripPhase } from '../utils/today'
 import { speak } from '../utils/speech'
 

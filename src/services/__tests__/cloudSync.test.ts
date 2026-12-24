@@ -458,8 +458,8 @@ describe('共用行程：邀請與權限', () => {
         db.set(`trips/${id}`, { ...main, memberIds: ['u1', 'u2'], members: { ...main.members, u2: { role: 'member', canEdit: true, canExpense: true } } })
         store.title = '改名'
         store.saveData()
-        await flush(1000)
-        expect(db.get(`trips/${id}`).title).toBe('改名')
+        // 存檔會等 0.8 秒才上傳，電腦忙的時候更久：等到真的上傳了再看
+        await vi.waitFor(() => expect(db.get(`trips/${id}`).title).toBe('改名'), { timeout: 4000 })
         expect(db.get(`trips/${id}`).memberIds).toEqual(['u1', 'u2'])
     })
 })

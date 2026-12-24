@@ -94,6 +94,8 @@ export const useTripStore = defineStore('trip', {
         attractionGuides: {},
         currencies: EXAMPLE_TRIP.currencies || {},
         isOnboardingOpen: false,
+        /** 是重看，不是第一次打開 */
+        onboardingReplay: false,
         isSettingsOpen: false,
         isAiAssistantOpen: false,
         // 空字串：手機版先顯示設定清單；有值：直接打開那一項
@@ -271,16 +273,24 @@ export const useTripStore = defineStore('trip', {
         checkOnboarding() {
             const seen = localStorage.getItem('has_seen_onboarding_v1')
             if (!seen) {
+                this.onboardingReplay = false
                 this.isOnboardingOpen = true
             }
         },
 
-        completeOnboarding() {
-            this.isOnboardingOpen = false
+        /** 開始播就算看過：中途關掉或跳去登入再回來，不會又從頭播 */
+        markOnboardingSeen() {
             localStorage.setItem('has_seen_onboarding_v1', 'true')
         },
 
+        completeOnboarding() {
+            this.isOnboardingOpen = false
+            this.markOnboardingSeen()
+        },
+
+        /** 從設定、使用說明重看 */
         openOnboarding() {
+            this.onboardingReplay = true
             this.isOnboardingOpen = true
         },
 

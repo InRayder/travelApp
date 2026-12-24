@@ -58,7 +58,7 @@
 
     <div class="no-print">
       <InstallPrompt v-if="!store.isOnboardingOpen" />
-      <OnboardingModal :isOpen="store.isOnboardingOpen" @close="store.completeOnboarding()" />
+      <IntroFilm v-if="store.isOnboardingOpen" :replay="store.onboardingReplay" @started="store.markOnboardingSeen()" @close="closeIntro" />
       <CloudMigrationModal v-if="authStore.configured" />
       <JoinTripModal v-if="authStore.configured" />
       <TravelerPickModal v-if="authStore.configured" />
@@ -68,7 +68,7 @@
 </template>
 
 <script setup lang="ts">
-import { computed, onMounted, onBeforeUnmount, watch } from 'vue'
+import { computed, defineAsyncComponent, h, onMounted, onBeforeUnmount, watch } from 'vue'
 import { installPayProfileSync } from './services/payProfile'
 import { RouterView, useRoute, useRouter } from 'vue-router'
 import { tripPhase } from './utils/today'
@@ -83,7 +83,19 @@ import AiSnapModal from './components/AiSnapModal.vue'
 import { useRouteLoading } from './composables/useRouteLoading'
 import { openAiSnap } from './composables/useAiSnap'
 import InstallPrompt from './components/InstallPrompt.vue'
-import OnboardingModal from './components/OnboardingModal.vue'
+// 開場影片只在第一次打開（或重看）時才下載
+const IntroFilm = defineAsyncComponent({
+  loader: () => import('./components/intro/IntroFilm.vue'),
+  delay: 0,
+  // 下載中先鋪同色底，不會先閃過 App 畫面
+  loadingComponent: { render: () => h('div', { class: 'fixed inset-0 z-[10000] bg-[#F3E7CA]' }) },
+  // 下載不到（沒網路）就直接進 App，不擋路
+  onError: (_e, _retry, fail) => { store.isOnboardingOpen = false; fail() }
+})
+const closeIntro = (settings?: string) => {
+  store.completeOnboarding()
+  if (settings) store.setSettingsOpen(true, settings)
+}
 import { previewLabel } from './utils/buildInfo'
 const previewText = previewLabel()
 import GlobalNotification from './components/GlobalNotification.vue'
