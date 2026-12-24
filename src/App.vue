@@ -7,7 +7,7 @@
     <!-- 跨所有旅行的頁面（旅行護照、使用說明）不顯示目前行程的名稱，免得以為只看這一趟 -->
     <!-- 手札整個畫面都用來編輯，不放導覽；左上角可以返回 -->
     <div v-if="isPhone && !isCrossTrip && !isJournal" class="no-print"><AppHeader /></div>
-    <div v-else-if="!isJournal" class="no-print shrink-0 flex"><TabletNav :mode="layoutMode" /></div>
+    <div v-if="!isPhone && !isJournal" class="no-print shrink-0 flex"><TabletNav :mode="layoutMode" /></div>
     <div class="view-port flex-1 min-w-0 overflow-hidden relative" @scroll.capture="onViewScroll"> <!-- 內距由視圖處理 (Padding handled by views) -->
       <RouterView />
       <!-- 頁面還在下載：馬上給提示，不然看起來像沒按到 -->
