@@ -72,6 +72,7 @@ import { computed, onMounted, onBeforeUnmount, watch } from 'vue'
 import { installPayProfileSync } from './services/payProfile'
 import { RouterView, useRoute, useRouter } from 'vue-router'
 import { tripPhase } from './utils/today'
+import { getOpenPage } from './utils/openPage'
 import { useTripStore } from './stores/trip.ts'
 import { useTripListStore } from './stores/tripList.ts'
 import AppHeader from './components/AppHeader.vue'
@@ -173,7 +174,7 @@ onMounted(() => {
   // 個人收款帳號：登入後讀取，並同步到開著的雲端行程
   void installPayProfileSync()
   startIdeaPool()
-  // 旅途中打開 App：首頁直接換成「今天」
+  // 旅途中打開 App：首頁直接換成「今天」（設定 → 偏好可以改成停在行程）
   void router.isReady().then(() => {
     // Android 捷徑：/today?snap=receipt|menu 直接打開 AI 拍拍
     const snap = route.query.snap
@@ -182,7 +183,7 @@ onMounted(() => {
       router.replace({ path: route.path })
       return
     }
-    if (route.path === '/' && !Object.keys(route.query).length
+    if (route.path === '/' && !Object.keys(route.query).length && getOpenPage() === 'today'
       && tripPhase(store.startDate, store.days.length, new Date()).phase === 'during') router.replace('/today')
   })
   // 從邀請連結打開：先處理加入行程，不跳出新手導覽
