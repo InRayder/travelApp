@@ -116,6 +116,8 @@
           </div>
         </section>
 
+        <JournalCard />
+
         <!-- 足跡地圖 -->
         <section v-if="hasMap" class="relative isolate rounded-[18px] overflow-hidden rc-card" data-test="recap-map">
           <div class="h-64 md:h-80"><RecapMap :days="recap.days" :spots="[...recap.favorites, ...recap.letdowns]" /></div>
@@ -292,6 +294,7 @@
 </template>
 
 <script setup lang="ts">
+import JournalCard from '../components/journal/JournalCard.vue'
 import { computed, onBeforeUnmount, reactive, ref, watch } from 'vue'
 import { RouterLink } from 'vue-router'
 import { useTripStore } from '../stores/trip'

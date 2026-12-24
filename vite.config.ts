@@ -46,6 +46,11 @@ export default defineConfig({
           urlPattern: /\/assets\/[^/]+\.woff2$/,
           handler: 'CacheFirst',
           options: { cacheName: 'card-fonts', expiration: { maxEntries: 300 }, cacheableResponse: { statuses: [200] } }
+        }, {
+          // 旅行手札：海岸線（一塊一個小檔）和阿琵的底圖，用過的留著，旅途中沒網路也能用
+          urlPattern: /\/journal\/coast\/[^/]+\.json$|\/assets\/ap-[^/]+\.webp$/,
+          handler: 'CacheFirst',
+          options: { cacheName: 'journal-art', expiration: { maxEntries: 400 }, cacheableResponse: { statuses: [200] } }
         }]
       },
       manifest: {

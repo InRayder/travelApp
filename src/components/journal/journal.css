@@ -1,0 +1,135 @@
+/* 旅行手札：桌面上的東西由 desk.ts、itemDom.ts 直接建立，所以樣式不能用 scoped，全部以 jn- 開頭 */
+@font-face { font-family: Tehand; src: url('../../assets/journal/hand.woff2') format('woff2'); font-display: swap; }
+
+.jn-desk { position: relative; overflow: hidden; touch-action: none; user-select: none; -webkit-user-select: none; background: repeating-linear-gradient(0deg, transparent 0 39px, #2A6555 39px 40px), repeating-linear-gradient(90deg, transparent 0 39px, #2A6555 39px 40px), #1F5748; }
+.jn-desk * { -webkit-tap-highlight-color: transparent; }
+.jn-fit { position: absolute; left: 50%; top: 50%; width: 720px; height: 960px; transform-origin: 0 0; --cover: #2F4A6A; color: #2E2C29; }
+.jn-zooming { will-change: transform; }
+
+/* 紙 */
+.jn-page, .jn-mate, .jn-pg { position: absolute; inset: 0; border-radius: 6px 14px 14px 6px; overflow: hidden; background: #FFFDF6; }
+.jn-page::after, .jn-mate::after, .jn-pg::after { content: ''; position: absolute; inset: 0 auto 0 0; width: 26px; background: linear-gradient(90deg, #0002, #0000); pointer-events: none; }
+.jn-fit [data-p='dot'] { background: #FFFDF6 radial-gradient(#D5CDB8 2.2px, transparent 2.6px) 0 0/30px 30px; }
+.jn-fit [data-p='grid'] { background: linear-gradient(#DCE5E3 1.5px, transparent 1.5px) 0 0/30px 30px, linear-gradient(90deg, #DCE5E3 1.5px, transparent 1.5px) 0 0/30px 30px, #FFFDF6; }
+.jn-fit [data-p='line'] { background: #FFFDF6 linear-gradient(transparent 46px, #CFDDE4 46px 48px) 0 0/48px 48px; }
+.jn-fit [data-p='kraft'] { background: #D3B48A radial-gradient(#C4A273 1.4px, transparent 1.8px) 0 0/13px 17px; }
+.jn-fit [data-p='night'] { background: #2C3F5C radial-gradient(#4A6187 2.2px, transparent 2.6px) 0 0/30px 30px; }
+.jn-fit [data-p='inner'] { background: #E9D9B4 radial-gradient(circle at 50% 50%, #CFA94F 5px, #0000 5.6px) 0 0/44px 44px; }
+.jn-fit [data-p^='c-'] { --c: #2F4A6A; background: linear-gradient(90deg, #0004 0 34px, #0000 34px), linear-gradient(90deg, #0000 34px, #0005 35px 38px, #fff2 40px, #0000 46px), repeating-linear-gradient(0deg, #ffffff0d 0 2px, #0000000f 2px 4px), repeating-linear-gradient(90deg, #ffffff0d 0 2px, #0000000f 2px 4px), var(--c); border-radius: 5px 16px 16px 5px; }
+.jn-fit [data-p='c-red'] { --c: #94432F; }
+.jn-fit [data-p='c-must'] { --c: #C4922F; }
+.jn-fit [data-p='c-milk'] { --c: #B08D70; }
+.jn-fit [data-p='c-ink'] { --c: #33353B; }
+.jn-fit [data-p^='c-']::after { inset: 22px 22px 22px 60px; width: auto; background: none; border: 2px dashed #fff5; border-radius: 8px; }
+.jn-fit [data-p='none'] { background: #17463A; box-shadow: none !important; border: 4px dashed #5E9483; color: #fff; font-size: 34px; text-align: center; }
+.jn-fit [data-p='none']::after { display: none; }
+.jn-fit [data-p='none'] > span { position: absolute; top: 45%; left: 0; right: 0; }
+.jn-mate { width: 720px; height: 960px; padding: 0; border: 0; text-align: left; cursor: pointer; }
+.jn-mate[hidden] { display: none; }
+.jn-mate:focus-visible { outline: 6px solid #E6B422; outline-offset: 4px; }
+
+/* 攤開時的紙邊和書的厚度 */
+.jn-open .jn-page, .jn-open .jn-mate, .jn-pg { border-radius: 0 14px 14px 0; }
+.jn-open .jn-left { border-radius: 14px 0 0 14px !important; }
+.jn-left::after { left: auto !important; right: 0 !important; transform: scaleX(-1); }
+.jn-pg { pointer-events: none; }
+.jn-page, .jn-mate, .jn-flip > .jn-pg { box-shadow: 3px 3px 0 #F1EBDA, 4px 4px 0 #BDB39B, 7px 6px 0 #F1EBDA, 8px 7px 0 #BDB39B, 11px 9px 0 #F1EBDA, 17px 13px 0 var(--cover), 0 20px 40px #0006; }
+.jn-open .jn-page.jn-left, .jn-mate.jn-left, .jn-flip > .jn-pg.jn-left { box-shadow: -3px 3px 0 #F1EBDA, -4px 4px 0 #BDB39B, -7px 6px 0 #F1EBDA, -8px 7px 0 #BDB39B, -11px 9px 0 #F1EBDA, -17px 13px 0 var(--cover), 0 20px 40px #0006; }
+
+/* 翻頁：只動 transform 和 opacity，手機才不會閃 */
+.jn-flip { position: absolute; top: 0; width: 720px; height: 960px; pointer-events: none; }
+.jn-flip * { animation: none !important; }
+.jn-flip > .jn-pg, .jn-mv, .jn-cut, .jn-strip { will-change: transform; }
+.jn-cut, .jn-mv, .jn-strip { position: absolute; left: 0; top: 0; transform-origin: 0 0; }
+.jn-cut { width: 1400px; height: 2800px; overflow: hidden; }
+.jn-cut .jn-pg { box-shadow: none; }
+.jn-mv { width: 720px; height: 960px; }
+.jn-drop { position: absolute; inset: 0; border-radius: 14px; box-shadow: 0 0 10px #0003, 0 0 34px #00000040; }
+.jn-under { position: absolute; inset: 0; overflow: hidden; border-radius: 0 14px 14px 0; }
+.jn-strip { width: 200px; height: 2800px; }
+.jn-cast { background: linear-gradient(90deg, #0000006b, #0000002b 30%, #0000); }
+.jn-roll { background: linear-gradient(90deg, #1b140a57, #1b140a1f 7%, #ffffff33 20%, #1b140a12 42%, #1b140a00); }
+.jn-veil { will-change: opacity; }
+.jn-turning > :is(.jn-page, .jn-mate) * { animation-play-state: paused !important; }
+.jn-turning > :is(.jn-page, .jn-mate, .jn-sel) { visibility: hidden; }
+
+/* 紙上的東西 */
+.jn-it { position: absolute; left: 0; top: 0; transform-origin: 0 0; width: max-content; cursor: grab; touch-action: none; }
+.jn-it > * { display: block; }
+.jn-it img, .jn-it svg { max-width: none; }
+.jn-mate .jn-it, .jn-mate .jn-k-ink path { pointer-events: none !important; }
+.jn-photo { background: #fff; padding: 14px 14px 0; box-shadow: 0 1px 2px #0003, 0 7px 14px #0003; }
+.jn-photo img { display: block; object-fit: cover; pointer-events: none; background: #EFEADB; }
+.jn-photo p { margin: 0; font: 27px/54px Tehand, Iansui, cursive; height: 54px; text-align: center; overflow: hidden; white-space: nowrap; }
+.jn-photo.jn-plain { padding: 0; background: none; }
+.jn-photo.jn-edge { padding: 12px; }
+.jn-photo:is(.jn-plain, .jn-edge) p { display: none; }
+.jn-text { white-space: pre-wrap; overflow-wrap: anywhere; width: max-content; max-width: 600px; line-height: 1.38; padding: 6px 10px; box-sizing: border-box; }
+.jn-text:is(.jn-note, .jn-pink) { background: #F8DD6B; padding: 22px 24px; box-shadow: 0 1px 2px #0002, 0 8px 12px #0003; }
+.jn-text.jn-pink { background: #F3BFCB; }
+.jn-text.jn-label { background: #FBF5E4; padding: 20px 40px; border: 3px solid #2E2C29; box-shadow: 0 0 0 9px #FBF5E4, 0 4px 10px 8px #0003; }
+.jn-text.jn-torn { background: #DCEAEE; padding: 26px; clip-path: polygon(0 4%, 4% 1%, 9% 5%, 15% 2%, 22% 4%, 29% 1%, 37% 5%, 44% 2%, 52% 4%, 60% 1%, 67% 4%, 75% 2%, 83% 5%, 90% 1%, 96% 4%, 100% 2%, 100% 97%, 95% 99%, 89% 95%, 82% 99%, 74% 96%, 66% 99%, 58% 95%, 50% 98%, 42% 95%, 34% 99%, 26% 96%, 18% 99%, 10% 95%, 4% 98%, 0 96%); }
+.jn-k-stamp { mix-blend-mode: multiply; }
+:is([data-p='night'], [data-p^='c-']) > .jn-k-stamp { mix-blend-mode: normal; }
+.jn-k-stamp img { width: 230px; height: 230px; pointer-events: none; }
+.jn-map { background: #fff; padding: 9px; box-shadow: 0 1px 2px #0003, 0 6px 12px #0003; }
+.jn-map.jn-sketch { background: none; box-shadow: none; padding: 0; }
+.jn-map svg, .jn-ticket svg, .jn-ap svg, .jn-icon svg { display: block; pointer-events: none; }
+.jn-ticket { filter: drop-shadow(0 4px 5px #0003); }
+.jn-ap { position: relative; }
+.jn-ap img, .jn-ap svg { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+.jn-ap img { filter: drop-shadow(0 4px 4px #0004); }
+.jn-ap .eye { transform-box: view-box; transform-origin: 117px 56px; animation: jn-blink 5.3s linear infinite; }
+.jn-ap .sw { animation: jn-sway 2.6s ease-in-out infinite; }
+.jn-ap .crs { transform-origin: 74px 36px; animation: jn-sway 3.1s ease-in-out infinite; }
+.jn-icon { border-radius: 999px; background: #fff; padding: 18px; box-sizing: border-box; box-shadow: 0 1px 2px #0003, 0 4px 8px #0003; }
+.jn-icon svg { width: 100%; height: 100%; }
+.jn-tape { opacity: .88; clip-path: polygon(0 0, 2% 12%, 0 25%, 2% 37%, 0 50%, 2% 62%, 0 75%, 2% 87%, 0 100%, 100% 100%, 98% 87%, 100% 75%, 98% 62%, 100% 50%, 98% 37%, 100% 25%, 98% 12%, 100% 0); }
+.jn-tape0 { background: repeating-linear-gradient(90deg, #fff6 0 5px, #0000 5px 16px), repeating-linear-gradient(0deg, #fff6 0 5px, #0000 5px 16px), #E3BD4A; }
+.jn-tape1 { background: radial-gradient(#fff 4px, #0000 4.6px) 0 0/18px 18px, #8DBBD0; }
+.jn-tape2 { background: repeating-linear-gradient(120deg, #E9A3AE 0 12px, #F5CDD3 12px 24px); }
+.jn-tape3 { background: linear-gradient(#fff7 0 14%, #0000 14% 86%, #fff7 86%), #7FA38A; }
+.jn-k-ink { pointer-events: none; }
+.jn-k-ink svg { overflow: visible; pointer-events: none; }
+.jn-k-ink path { pointer-events: stroke; fill: none; stroke-linecap: round; stroke-linejoin: round; cursor: grab; }
+.jn-live { inset: 0; }
+.jn-hl { mix-blend-mode: multiply; opacity: .55; }
+.jn-hit > * { animation: jn-hit .32s cubic-bezier(.2, 1.4, .4, 1); }
+.jn-pop > * { animation: jn-pop .26s ease-out; }
+@keyframes jn-pop { 0%, 100% { transform: none; } 45% { transform: scale(1.07); } }
+@keyframes jn-hit { 0% { transform: scale(1.7); opacity: 0; } 55% { transform: scale(.94); opacity: 1; } 100% { transform: none; } }
+@keyframes jn-blink { 0%, 42%, 46%, 100% { transform: none; } 44% { transform: scaleY(.08); } }
+@keyframes jn-sway { 0%, 100% { transform: rotate(-3deg); } 50% { transform: rotate(4deg); } }
+
+/* 哪些時候不能碰到紙上的東西 */
+.jn-draw .jn-it, .jn-draw .jn-k-ink path, .jn-arm .jn-it, .jn-arm .jn-k-ink path, .jn-view-only .jn-it, .jn-view-only .jn-k-ink path, .jn-it.jn-locked, .jn-it.jn-locked path { pointer-events: none !important; }
+.jn-draw .jn-page { cursor: crosshair; }
+.jn-arm .jn-page { cursor: copy; }
+.jn-view-only :is(.jn-page, .jn-mate) { cursor: grab; }
+.jn-reading .jn-mate { pointer-events: none; }
+.jn-reading [data-p='none'] { visibility: hidden; }
+
+/* 選取框 */
+.jn-sel { position: absolute; left: 0; top: 0; border: 2.5px dashed #2E7DD1; pointer-events: none; display: none; }
+.jn-sel.jn-locked { border-style: solid; border-color: #8a8375; }
+.jn-sel.jn-locked .jn-h { display: none; }
+.jn-h { position: absolute; pointer-events: auto; width: 44px; height: 44px; padding: 0; border-radius: 50%; background: #2E7DD1; border: 3px solid #fff; color: #fff; touch-action: none; box-shadow: 0 2px 5px #0005; display: flex; align-items: center; justify-content: center; }
+.jn-h[hidden] { display: none; }
+.jn-h:focus-visible { outline: 3px solid #E6B422; outline-offset: 2px; }
+.jn-h svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; pointer-events: none; }
+.jn-h-del { left: 0; top: 0; background: #C23B3B; }
+.jn-h-rot { left: 100%; top: 100%; cursor: nwse-resize; }
+.jn-h-x, .jn-h-y { width: 34px; height: 34px; background: #fff; color: #2E7DD1; border: 2px solid #2E7DD1; }
+.jn-h-x svg, .jn-h-y svg { width: 18px; height: 18px; }
+.jn-h-x::after, .jn-h-y::after { content: ''; position: absolute; inset: -6px; }
+.jn-h-x { left: 100%; top: 50%; cursor: ew-resize; }
+.jn-h-y { left: 50%; top: 100%; cursor: ns-resize; }
+
+/* 量文字斷行用，畫面上看不到 */
+.jn-measure { position: fixed; left: 0; top: 0; visibility: hidden; pointer-events: none; }
+
+@media (prefers-reduced-motion: reduce) { .jn-desk * { animation: none !important; } }
+
+/* 縮圖 */
+.jn-thumb { position: relative; display: block; width: 100%; height: 100%; }
+.jn-thumb > * { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; }

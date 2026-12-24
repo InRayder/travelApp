@@ -296,9 +296,9 @@ const confirmDelete = async () => {
 const pendingIsCloud = computed(() => !!tripListStore.trips.find(t => t.id === pendingDeleteId.value)?.cloud)
 const deleteMessage = computed(() => pendingIsCloud.value
   ? ((tripListStore.trips.find(t => t.id === pendingDeleteId.value)?.memberCount || 1) > 1
-    ? '這是共用的雲端行程，刪除後你和所有旅伴的裝置都會一起消失，且無法復原。確定要刪除嗎？'
-    : '這是雲端行程，刪除後所有登入同一帳號的裝置都會一起消失，且無法復原。確定要刪除嗎？')
-  : '確定要刪除這筆行程嗎？此動作將刪除這台裝置上該行程的所有資料且無法復原。')
+    ? '這是共用的雲端行程，刪除後你和所有旅伴的裝置都會一起消失，你的旅行手札也會刪掉，且無法復原。確定要刪除嗎？'
+    : '這是雲端行程，刪除後所有登入同一帳號的裝置都會一起消失，旅行手札也會刪掉，且無法復原。確定要刪除嗎？')
+  : '確定要刪除這筆行程嗎？此動作將刪除這台裝置上該行程的所有資料（包括旅行手札），無法復原。')
 
 const canDelete = (trip: { id: string; cloud?: boolean; role?: string }) => {
   if (trip.cloud) return trip.role === 'owner'

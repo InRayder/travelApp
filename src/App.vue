@@ -5,8 +5,9 @@
   >
     <!-- 手機維持原本的頂部標題與底部導覽；iPad／桌面改用 TabletNav -->
     <!-- 跨所有旅行的頁面（旅行護照、使用說明）不顯示目前行程的名稱，免得以為只看這一趟 -->
-    <div v-if="isPhone && !isCrossTrip" class="no-print"><AppHeader /></div>
-    <div v-else class="no-print shrink-0 flex"><TabletNav :mode="layoutMode" /></div>
+    <!-- 手札整個畫面都用來編輯，不放導覽；左上角可以返回 -->
+    <div v-if="isPhone && !isCrossTrip && !isJournal" class="no-print"><AppHeader /></div>
+    <div v-else-if="!isJournal" class="no-print shrink-0 flex"><TabletNav :mode="layoutMode" /></div>
     <div class="view-port flex-1 min-w-0 overflow-hidden relative" @scroll.capture="onViewScroll"> <!-- 內距由視圖處理 (Padding handled by views) -->
       <RouterView />
       <!-- 頁面還在下載：馬上給提示，不然看起來像沒按到 -->
@@ -15,7 +16,7 @@
       </div>
       <!-- 共用行程：沒有編輯權限時提示目前的身分 -->
       <div
-        v-if="!store.canEditTrip"
+        v-if="!store.canEditTrip && !isJournal"
         class="no-print pointer-events-none absolute bottom-3 left-3 z-30 px-3 py-1.5 rounded-full bg-[#F3E7CA]/95 border border-[#E6B422]/60 text-[11px] font-bold text-jp-dark shadow-sm flex items-center gap-1.5"
         data-test="readonly-badge"
       >
@@ -32,7 +33,7 @@
       data-test="preview-badge"
     >{{ previewText }}</div>
     
-    <div v-if="isPhone" class="no-print"><BottomNav /></div>
+    <div v-if="isPhone && !isJournal" class="no-print"><BottomNav /></div>
     <div class="no-print">
       <SettingsModal :isOpen="store.isSettingsOpen" @close="store.setSettingsOpen(false)" />
       <AiSnapModal v-if="aiAvailable" />
@@ -46,7 +47,7 @@
     
     <!-- AI Assistant FAB -->
     <button
-      v-if="aiAvailable && (isPhone || route.path !== '/')"
+      v-if="aiAvailable && !isJournal && (isPhone || route.path !== '/')"
       @click="store.isAiAssistantOpen = true"
       :class="layoutMode === 'tablet-portrait' ? 'bottom-28 right-6' : 'bottom-24 right-4'"
       class="no-print fixed z-40 w-14 h-14 rounded-full bg-gradient-to-r from-indigo-500 to-purple-600 text-white shadow-lg flex items-center justify-center hover:scale-110 transition-transform cursor-pointer"
@@ -114,6 +115,7 @@ const router = useRouter()
 const routeLoading = useRouteLoading(router)
 /** 跨所有旅行的頁面 */
 const isCrossTrip = computed(() => ['/passport', '/help'].includes(route.path))
+const isJournal = computed(() => route.path === '/journal')
 const aiAvailable = useAiAvailable()
 
 /**
