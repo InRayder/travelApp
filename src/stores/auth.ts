@@ -10,6 +10,7 @@ import { refreshAiAccess } from '../services/aiProxy'
 import { leaveAllSharedTrips } from '../services/members'
 import { deleteMyProfile } from '../services/payProfile'
 import { deleteMyPassport } from '../services/passport'
+import { deleteMyActual } from '../services/actual'
 
 /** 使用者看過「要不要上傳本機行程」的提示後就不再自動跳出（每個帳號記一次） */
 const MIGRATION_PROMPTED_KEY = 'easy_trip_migration_prompted_v1'
@@ -194,6 +195,7 @@ export const useAuthStore = defineStore('auth', {
                 // 個人資料清不掉（例如規則還沒更新）不擋刪除帳號
                 await deleteMyProfile(fbUser.uid).catch(e => console.warn('[auth] 刪除個人資料失敗', e))
                 await deleteMyPassport(fbUser.uid).catch(e => console.warn('[auth] 刪除旅行護照失敗', e))
+                await deleteMyActual(fbUser.uid).catch(e => console.warn('[auth] 刪除實際旅程失敗', e))
                 await fbUser.delete()
                 localStorage.removeItem(MIGRATION_PROMPTED_KEY)
                 localStorage.removeItem(CLOUD_OPENED_KEY)

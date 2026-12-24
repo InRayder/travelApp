@@ -1,6 +1,7 @@
 import { computed } from 'vue'
 import { useTripStore } from '../stores/trip'
 import { diary, diaryName } from '../services/diary'
+import { actual, skippedOf } from '../services/actual'
 import { tallyOf } from '../services/ideaPool'
 import { buildRecap } from '../utils/recap'
 
@@ -18,6 +19,7 @@ export function useActiveRecap() {
         budget: store.settings.budget,
         people: Math.max(1, store.travelers.length),
         diaries: Object.values(diary.entries),
+        skipped: actual.tripId === store.id ? skippedOf(actual.stops) : undefined,
         guides: store.attractionGuides,
         scoreOf: (id) => tallyOf(id),
         nameOf: (uid, fallback) => diaryName(uid, fallback),

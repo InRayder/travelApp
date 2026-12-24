@@ -155,6 +155,9 @@
           </article>
         </section>
 
+        <!-- 計畫和實際：旅途中按「到了」或回來補記 -->
+        <ActualCard v-if="!isPreview || isExample || hasActual" :isExample="isExample" />
+
         <!-- 花費 -->
         <section v-if="recap.spend.count" class="rounded-[18px] rc-card px-4 py-4" data-test="recap-spend">
           <h2 class="text-lg font-black">花了多少</h2>
@@ -294,6 +297,9 @@
 </template>
 
 <script setup lang="ts">
+import ActualCard from '../components/actual/ActualCard.vue'
+import { actual } from '../services/actual'
+import { recorded } from '../utils/actual'
 import JournalCard from '../components/journal/JournalCard.vue'
 import { computed, onBeforeUnmount, reactive, ref, watch } from 'vue'
 import { RouterLink } from 'vue-router'
@@ -347,6 +353,7 @@ function switchTo(id: string) {
   store.loadData(id)
   document.querySelector('.recap')?.scrollTo({ top: 0 })
 }
+const hasActual = computed(() => actual.tripId === store.id && Object.values(actual.stops).some(recorded))
 const isPreview = computed(() => tripPhase(store.startDate, store.days.length, new Date()).phase !== 'after')
 
 const shortDate = (iso: string) => iso ? `${Number(iso.slice(5, 7))}/${Number(iso.slice(8, 10))}` : ''

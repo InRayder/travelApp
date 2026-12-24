@@ -120,6 +120,19 @@ service cloud.firestore {
       allow create, update: if signedIn() && me() == uid && passportOk(request.resource.data);
     }
 
+    // 實際旅程：自己幾點到了哪一站。只有本人能讀寫，旅伴和行程擁有者都看不到
+    // stops 是「行程 id → 紀錄」，最多 600 站（跟 src/services/actual.ts 一致）
+    function actualOk(d) {
+      return d.keys().hasOnly(['v', 'stops', 'updatedAt'])
+        && d.v is int
+        && d.stops is map && d.stops.size() <= 600
+        && d.updatedAt is string && d.updatedAt.size() <= 40;
+    }
+    match /users/{uid}/actual/{tripId} {
+      allow read, delete: if signedIn() && me() == uid;
+      allow create, update: if signedIn() && me() == uid && actualOk(request.resource.data);
+    }
+
     match /trips/{tripId} {
       allow read: if isMemberOf(resource.data);
 

@@ -26,6 +26,7 @@ import { toAccountList } from '../utils/payment'
 import { resolveTravelerId } from '../utils/travelers'
 import { useNotificationStore } from '../stores/notification'
 import { deleteJournal, moveJournal } from './journal'
+import { deleteActual, moveActual } from './actual'
 
 export type SyncStatus = 'idle' | 'loading' | 'syncing' | 'synced' | 'offline' | 'error'
 
@@ -669,6 +670,7 @@ export async function uploadLocalTrip(localId: string): Promise<string> {
         list.replaceWithCloudTrip(localId, {
             ...meta!, id: newId, ownerId: user.uid, collaborators: [], cloud: true, role: 'owner', updatedAt: now
         })
+        moveActual(localId, newId, '', user.uid)
         await moveJournal(localId, newId).catch(e => console.warn('[journal] 手札沒有跟著搬過去', e))
         if (store.id === localId) {
             store.id = newId
@@ -731,6 +733,7 @@ export async function deleteTrip(tripId: string) {
     if (meta.cloud) await deleteCloudTrip(tripId)
     list.deleteTrip(tripId)
     void deleteJournal(tripId).catch(e => console.warn('[journal] 手札沒有刪掉', e))
+    void deleteActual(tripId, meta.cloud ? currentUser?.uid : '').catch(e => console.warn('[actual] 實際紀錄沒有刪掉', e))
     if (store.id !== list.activeTripId) store.loadData(list.activeTripId)
 }
 
@@ -755,6 +758,7 @@ export async function unsyncTrip(cloudId: string): Promise<string> {
     list.replaceWithCloudTrip(cloudId, {
         ...meta, id: localId, ownerId: 'local', collaborators: [], cloud: false, role: undefined, updatedAt: now
     })
+    moveActual(cloudId, localId, currentUser?.uid || '', '')
     await moveJournal(cloudId, localId).catch(e => console.warn('[journal] 手札沒有跟著搬過去', e))
     localStorage.removeItem(getTripStorageKey(cloudId))
     if (wasActive) {
@@ -766,6 +770,7 @@ export async function unsyncTrip(cloudId: string): Promise<string> {
     list.uploadingIds.push(cloudId)
     try {
         await deleteCloudTrip(cloudId)
+        void deleteActual(cloudId, currentUser?.uid).catch(e => console.warn('[actual] 實際紀錄沒有刪掉', e))
     } finally {
         list.uploadingIds = list.uploadingIds.filter(id => id !== cloudId)
     }

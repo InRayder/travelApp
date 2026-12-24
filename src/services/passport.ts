@@ -10,6 +10,7 @@ import { computed, reactive, watch } from 'vue'
 import { getFirebase } from './firebase'
 import { syncState } from './cloudSync'
 import { diary, type DiaryEntry } from './diary'
+import { skippedOfTrip } from './actual'
 import { useTripStore } from '../stores/trip'
 import { useTripListStore, getTripStorageKey } from '../stores/tripList'
 import { useAuthStore } from '../stores/auth'
@@ -164,7 +165,7 @@ export async function backfillPassport(): Promise<BackfillResult> {
             const recap = buildRecap({
                 title: trip.title, startDate: trip.startDate, days: trip.days, expenses: trip.expenses, currencies, base,
                 categories: createDefaultCategories(), budget: trip.settings.budget, people: Math.max(1, trip.travelers.length),
-                diaries, guides: trip.attractionGuides,
+                diaries, guides: trip.attractionGuides, skipped: await skippedOfTrip(meta.id, meta.cloud ? passport.uid : ''),
             })
             if (recap.empty) continue
             const entry = buildPassportEntry({
