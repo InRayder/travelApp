@@ -77,7 +77,8 @@
         <!-- 每趟一列 -->
         <section class="rounded-[18px] pp-card overflow-hidden" data-test="passport-trips">
           <h2 class="px-4 pt-4 pb-2 font-bold">去過的旅行 <span class="font-normal text-sm pp-muted">{{ trips.length }} 趟</span></h2>
-          <button v-for="(t, i) in trips" :key="t.id" type="button" class="w-full px-4 py-3 flex items-center gap-3 text-left border-t pp-line disabled:cursor-default"
+          <div v-for="(t, i) in trips" :key="t.id" class="flex items-center border-t pp-line">
+          <button type="button" class="flex-1 min-w-0 pl-4 pr-2 py-3 flex items-center gap-3 text-left disabled:cursor-default"
             :disabled="!canOpen(t.id)" :data-test="`passport-trip-${i}`" @click="openTrip(t.id)">
             <span class="w-14 h-14 shrink-0 rounded-xl overflow-hidden pp-chip flex items-center justify-center">
               <img v-if="t.entry.cover" :src="t.entry.cover" alt="" class="w-full h-full object-cover" />
@@ -90,7 +91,9 @@
             </span>
             <font-awesome-icon v-if="canOpen(t.id)" icon="fa-solid fa-chevron-right" class="text-xs pp-muted" />
           </button>
-          <p class="px-4 py-3 text-xs pp-muted border-t pp-line">點一趟打開那趟的回顧。只有這台裝置上有的行程打得開。</p>
+          <button v-if="canOpen(t.id)" type="button" class="shrink-0 mr-3 h-11 px-3 rounded-xl pp-chip text-sm font-bold" :aria-label="`打開「${t.entry.title}」的手札`" :data-test="`passport-journal-${i}`" @click="openTrip(t.id, '/journal')">手札</button>
+          </div>
+          <p class="px-4 py-3 text-xs pp-muted border-t pp-line">點一趟打開那趟的回顧，點「手札」翻那趟的手札。只有這台裝置上有的行程打得開。</p>
         </section>
       </template>
       </template>
@@ -150,13 +153,13 @@ const md = (iso: string) => (iso ? `${Number(iso.slice(5, 7))}/${Number(iso.slic
 const range = (e: PassportEntry) => (e.start ? `${e.start.slice(0, 4)}/${md(e.start)}${e.end && e.end !== e.start ? `–${md(e.end)}` : ''}` : '')
 
 const canOpen = (id: string) => list.trips.some(t => t.id === id)
-function openTrip(id: string) {
+function openTrip(id: string, to = '/recap') {
   if (!canOpen(id)) return
   if (id !== list.activeTripId) {
     list.setActiveTrip(id)
     store.loadData(id)
   }
-  router.push('/recap')
+  router.push(to)
 }
 
 const busy = ref(false)

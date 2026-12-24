@@ -65,6 +65,9 @@
         </div>
       </RouterLink>
 
+      <!-- 旅行手札：旅途中和回國後都能貼；出發前從「更多」打開 -->
+      <JournalCard v-if="phase.phase === 'after'" />
+
       <!-- 回國一週後：提醒看看旅行護照 -->
       <RouterLink v-if="showPassportCard" to="/passport" class="rounded-[18px] bg-white border border-[#EDE6D3] px-4 py-3 flex items-center gap-3" data-test="today-passport">
         <span class="w-10 h-10 shrink-0 rounded-full bg-[#2E2C29] text-[#F3D06B] flex items-center justify-center"><font-awesome-icon icon="fa-solid fa-passport" /></span>
@@ -315,6 +318,9 @@
           </div>
         </section>
 
+        <!-- 旅行手札 -->
+        <JournalCard />
+
         <!-- 明天預告 -->
         <section v-if="tomorrow" class="rounded-[18px] bg-white border border-[#EDE6D3] px-4 py-4" data-test="today-tomorrow">
           <div class="flex items-center gap-2">
@@ -356,6 +362,7 @@ import ExpenseModal from '../components/ExpenseModal.vue'
 import DiaryModal from '../components/DiaryModal.vue'
 import { diary, diaryName, entriesOn, MOODS, myEntry, streak, type DiaryEntry } from '../services/diary'
 import ReplanModal from '../components/ReplanModal.vue'
+import JournalCard from '../components/journal/JournalCard.vue'
 import LastTrainCard from '../components/today/LastTrainCard.vue'
 import { REPLAN_REASONS, remainingEvents, type ReplanReason } from '../services/replan'
 import {

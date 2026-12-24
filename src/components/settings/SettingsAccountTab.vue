@@ -181,7 +181,7 @@ const confirmDeleteCloud = (id: string, title: string) => {
     }
   }
   if (dialog) {
-    dialog.open('從雲端刪除行程', `確定要刪除「${title}」嗎？刪除後所有登入同一帳號的裝置都會一起消失，且無法復原。`, () => { void run() })
+    dialog.open('從雲端刪除行程', `確定要刪除「${title}」嗎？刪除後所有登入同一帳號的裝置都會一起消失，旅行手札也會刪掉，且無法復原。`, () => { void run() })
   }
 }
 

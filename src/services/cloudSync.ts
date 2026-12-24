@@ -25,6 +25,7 @@ import type { TripMeta, PaymentAccount } from '../stores/types'
 import { toAccountList } from '../utils/payment'
 import { resolveTravelerId } from '../utils/travelers'
 import { useNotificationStore } from '../stores/notification'
+import { deleteJournal, moveJournal } from './journal'
 
 export type SyncStatus = 'idle' | 'loading' | 'syncing' | 'synced' | 'offline' | 'error'
 
@@ -668,6 +669,7 @@ export async function uploadLocalTrip(localId: string): Promise<string> {
         list.replaceWithCloudTrip(localId, {
             ...meta!, id: newId, ownerId: user.uid, collaborators: [], cloud: true, role: 'owner', updatedAt: now
         })
+        await moveJournal(localId, newId).catch(e => console.warn('[journal] 手札沒有跟著搬過去', e))
         if (store.id === localId) {
             store.id = newId
             store.ownerId = user.uid
@@ -728,6 +730,7 @@ export async function deleteTrip(tripId: string) {
     if (!meta) return
     if (meta.cloud) await deleteCloudTrip(tripId)
     list.deleteTrip(tripId)
+    void deleteJournal(tripId).catch(e => console.warn('[journal] 手札沒有刪掉', e))
     if (store.id !== list.activeTripId) store.loadData(list.activeTripId)
 }
 
@@ -752,6 +755,7 @@ export async function unsyncTrip(cloudId: string): Promise<string> {
     list.replaceWithCloudTrip(cloudId, {
         ...meta, id: localId, ownerId: 'local', collaborators: [], cloud: false, role: undefined, updatedAt: now
     })
+    await moveJournal(cloudId, localId).catch(e => console.warn('[journal] 手札沒有跟著搬過去', e))
     localStorage.removeItem(getTripStorageKey(cloudId))
     if (wasActive) {
         store.id = localId
@@ -781,7 +785,10 @@ export async function deleteAllOwnedCloudTrips(): Promise<number> {
     const { collection, query, where, getDocs } = await import('firebase/firestore')
     const snap = await getDocs(query(collection(db, 'trips'), where('memberIds', 'array-contains', uid)))
     const owned = snap.docs.filter(d => d.data().ownerId === uid).map(d => d.id)
-    for (const id of owned) await deleteCloudTrip(id)
+    for (const id of owned) {
+        await deleteCloudTrip(id)
+        await deleteJournal(id).catch(e => console.warn('[journal] 手札沒有刪掉', e))
+    }
     return owned.length
 }
 

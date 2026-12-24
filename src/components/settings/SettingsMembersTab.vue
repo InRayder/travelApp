@@ -356,7 +356,7 @@ const confirmRemove = (m: MemberInfo) => {
 
 const confirmLeave = () => {
   const title = activeTrip.value?.title || ''
-  dialog.open('退出行程', `確定要退出「${title}」嗎？退出後就看不到這個行程，需要擁有者重新邀請才能再加入。`, () => {
+  dialog.open('退出行程', `確定要退出「${title}」嗎？退出後就看不到這個行程，你的旅行手札也會刪掉，需要擁有者重新邀請才能再加入。`, () => {
     void run(async () => {
       await leaveTrip(activeTrip.value!.id)
       notify.add(`已退出「${title}」`, 'success')

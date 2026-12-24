@@ -124,6 +124,7 @@ const tripItems = computed<MoreItem[]>(() => [
   { to: '/conversation', label: '對話', icon: 'fa-solid fa-comments', test: 'more-conversation', active: 'bg-indigo-50 text-jp-indigo', activeBg: 'bg-indigo-100' },
   { to: '/booklet', label: '旅遊小冊', icon: 'fa-solid fa-book-bookmark', test: 'more-booklet', active: 'bg-teal-50 text-teal-500', activeBg: 'bg-teal-100' },
   { to: '/recap', label: '旅程回顧', icon: 'fa-solid fa-images', test: 'more-recap', ...amber },
+  { to: '/journal', label: '旅行手札', icon: 'fa-solid fa-book-open-reader', test: 'more-journal', ...amber },
   ...(aiAvailable.value ? [{ label: 'AI 拍拍', icon: 'fa-solid fa-camera', test: 'more-ai-snap', action: () => { closeMoreMenu(); openAiSnap('menu') } }] : []),
   { to: '/share', label: '貼上分享', icon: 'fa-solid fa-share-from-square', test: 'more-share', ...amber },
 ])
@@ -137,7 +138,7 @@ const myItems = computed<MoreItem[]>(() => [
 
 // 判斷是否有「更多」選單內的頁面處於活動狀態
 const isMoreActive = computed(() => {
-  return ['/checklist', '/conversation', '/booklet', '/recap', '/passport', '/help', '/share'].includes(route.path)
+  return ['/checklist', '/conversation', '/booklet', '/recap', '/journal', '/passport', '/help', '/share'].includes(route.path)
 })
 
 const toggleMoreMenu = () => {

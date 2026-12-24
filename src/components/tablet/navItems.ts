@@ -11,6 +11,7 @@ export const SECONDARY_NAV = [
   { to: '/conversation', label: '會話', icon: 'fa-solid fa-comments' },
   { to: '/booklet', label: '旅遊小冊', icon: 'fa-solid fa-book' },
   { to: '/recap', label: '旅程回顧', icon: 'fa-solid fa-images' },
+  { to: '/journal', label: '旅行手札', icon: 'fa-solid fa-book-open-reader' },
   { to: '/share', label: '貼上分享', icon: 'fa-solid fa-share-from-square' }
 ]
 /** 跨所有旅行（個人）的功能 */
