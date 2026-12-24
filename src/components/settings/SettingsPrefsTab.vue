@@ -1,6 +1,26 @@
 <template>
   <div class="space-y-4">
     <div class="space-y-3">
+      <!-- 個人習慣，存在這台裝置；不進行程設定，旅伴不會跟著改 -->
+      <div class="text-xs font-bold text-gray-500" id="open-page-label">旅途中打開 App 時</div>
+      <div class="grid grid-cols-2 gap-2" role="radiogroup" aria-labelledby="open-page-label">
+        <button v-for="o in OPEN_PAGES" :key="o.id" type="button" role="radio" :aria-checked="openPage === o.id" :data-test="`open-page-${o.id}`"
+          class="flex items-center gap-2.5 p-2 text-left rounded-xl border-2 transition-all" :class="openPage === o.id ? 'border-[#E6B422] shadow' : 'border-gray-200 hover:border-gray-300'"
+          @click="pickOpenPage(o.id)">
+          <!-- 示意預覽：便當格／時間軸 -->
+          <svg class="block w-9 h-14 shrink-0" viewBox="0 0 54 88" aria-hidden="true">
+            <rect x="1.5" y="1.5" width="51" height="85" rx="9" fill="#FDFCF6" stroke="#2E2C29" stroke-width="3" />
+            <template v-if="o.id === 'today'"><rect x="7" y="10" width="40" height="30" rx="5" fill="#5C9CC4" /><circle cx="37" cy="19" r="5" fill="#F6CF57" /><rect x="7" y="44" width="18" height="17" rx="4" fill="#456B85" /><rect x="29" y="44" width="18" height="17" rx="4" fill="#CBDDC9" /><rect x="7" y="65" width="40" height="15" rx="4" fill="#2E3350" /></template>
+            <template v-else><rect x="7" y="10" width="40" height="9" rx="4" fill="#E6B422" /><path d="M13 27v50" stroke="#D8CFBA" stroke-width="2.5" /><g fill="#2E2C29"><circle cx="13" cy="30" r="3" /><circle cx="13" cy="47" r="3" /><circle cx="13" cy="64" r="3" /></g><g fill="#D8CFBA"><rect x="20" y="25" width="27" height="11" rx="3" /><rect x="20" y="42" width="27" height="11" rx="3" /><rect x="20" y="59" width="27" height="11" rx="3" /></g></template>
+          </svg>
+          <span class="min-w-0">
+            <span class="block text-sm font-bold text-jp-dark">{{ o.label }}</span>
+            <span class="block text-[11px] text-gray-500 leading-snug">{{ o.note }}</span>
+          </span>
+        </button>
+      </div>
+      <p class="text-[11px] text-gray-500">只影響這台裝置，旅伴不會跟著改。從通知或連結打開時，照樣去原本的頁面。</p>
+
       <label class="block text-xs font-bold text-gray-500">預設幣別</label>
       <select :value="store.settings.currency" @change="updateCurrency" class="w-full p-2 rounded-lg bg-gray-50 border border-gray-200 text-sm outline-none focus:border-jp-mustard">
         <option v-for="(info, code) in store.currencies" :key="code" :value="code">
@@ -101,8 +121,19 @@
 import { ref, computed, onMounted, onBeforeUnmount } from 'vue'
 import { useTripStore } from '../../stores/trip'
 import { MAP_STYLES, getMapStyle } from '../../utils/mapTiles'
+import { getOpenPage, setOpenPage, type OpenPage } from '../../utils/openPage'
 
 const store = useTripStore()
+
+const OPEN_PAGES: { id: OpenPage; label: string; note: string }[] = [
+  { id: 'today', label: '先看今天', note: '下一站、天氣、末班車' },
+  { id: 'plan', label: '先看行程', note: '停在行程頁的今天那一天' }
+]
+const openPage = ref(getOpenPage())
+const pickOpenPage = (page: OpenPage) => {
+  setOpenPage(page)
+  openPage.value = page
+}
 
 const currentMapStyle = computed(() => getMapStyle(store.settings.mapStyle).id)
 

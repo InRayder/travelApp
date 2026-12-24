@@ -12,22 +12,9 @@
 </template>
 
 <script setup lang="ts">
-import { computed, ref, watch } from 'vue'
-import { hasJournal, seenMaterials } from '../../services/journal'
-import { useJournalMaterials } from '../../composables/useJournalMaterials'
-import { useTripStore } from '../../stores/trip'
+import { computed } from 'vue'
+import { useJournalStatus } from '../../composables/useJournalStatus'
 
-const store = useTripStore()
-const { keys } = useJournalMaterials()
-const has = ref(false)
-const seen = ref(new Set<string>())
-watch(() => store.id, async id => {
-  has.value = false
-  seen.value = seenMaterials(id)
-  // 打不開（例如無痕視窗）就當作還沒有，點進去會說明原因
-  const got = await hasJournal(id).catch(() => false)
-  if (store.id === id) has.value = got
-}, { immediate: true })
-const fresh = computed(() => keys.value.filter(k => !seen.value.has(k)).length)
+const { has, fresh } = useJournalStatus()
 const note = computed(() => !has.value ? '貼照片、寫字、蓋章、放路線地圖，像真的手帳' : fresh.value ? `多了 ${fresh.value} 樣可以貼` : '接著貼照片、寫字、蓋章')
 </script>

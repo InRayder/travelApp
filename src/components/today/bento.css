@@ -1,0 +1,47 @@
+/* 「今天」便當格的小動作：圖是字串塞進 svg，不能用 scoped，全部以 td- 開頭。只動 transform／opacity。
+ * 格子加上 td-on 就是「按過了」的樣子（燈轉綠、照片跑出來、泡進溫泉） */
+.td-breath { animation: td-breath 2.6s ease-in-out infinite; }
+.td-pom { transform-origin: 100px -10px; animation-duration: 1.9s; }
+@keyframes td-breath { 0%, 100% { transform: none } 50% { transform: translateY(2.5px) } }
+@keyframes td-bob { 0%, 100% { transform: translateY(0) rotate(-1.5deg) } 50% { transform: translateY(-7px) rotate(2deg) } }
+@keyframes td-rattle { 0%, 100% { transform: translateY(0) } 50% { transform: translateY(-2px) } }
+@keyframes td-rise { from { transform: translateY(12px); opacity: 0 } 40% { opacity: .8 } to { transform: translateY(-26px); opacity: 0 } }
+@keyframes td-rain { from { transform: translate(16px, -52px); opacity: 0 } 15%, 80% { opacity: 1 } to { transform: translate(-16px, 52px); opacity: 0 } }
+@keyframes td-fall { from { transform: translateY(-60px); opacity: 0 } 15%, 80% { opacity: 1 } to { transform: translateY(60px); opacity: 0 } }
+@keyframes td-spin { to { transform: rotate(360deg) } }
+@keyframes td-shutter { 0%, 94%, 100% { transform: scaleY(0) } 97% { transform: scaleY(1) } }
+
+/* 點阿琵：後空翻 */
+.td-on .td-jump { animation: td-jump 1.1s cubic-bezier(.3, .7, .4, 1); }
+@keyframes td-jump { 0% { transform: none } 12% { transform: translateY(14px) scale(1.04, .94) } 45% { transform: translateY(-118px) rotate(-200deg) } 62% { transform: translateY(-96px) rotate(-330deg) } 85% { transform: translateY(10px) rotate(-360deg) scale(1.03, .95) } 100% { transform: rotate(-360deg) } }
+/* 手札：有新素材時印章跳一下 */
+.td-new { transform-origin: 206px 190px; }
+.td-on .td-new { animation: td-new 2.4s ease-in-out infinite; }
+@keyframes td-new { 0%, 70%, 100% { transform: none } 80% { transform: scale(1.12) } }
+/* 相機 */
+.td-photo { transform: translateY(24px); transition: transform .7s cubic-bezier(.2, 1.2, .4, 1) .15s; }
+.td-on .td-photo { transform: translateY(-22px); }
+.td-flash { opacity: 0; }
+.td-on .td-flash { animation: td-flash .5s; }
+@keyframes td-flash { 20% { opacity: 1 } }
+/* 錢包：記好一筆就投兩枚硬幣 */
+.td-lid { transform-origin: 78px 158px; }
+.td-on .td-lid { animation: td-lid 1.2s; }
+@keyframes td-lid { 0%, 100% { transform: none } 20%, 65% { transform: rotate(-9deg) } }
+.td-coin { opacity: 0; }
+.td-on .td-coin { animation: td-coin .7s ease-in .15s both; }
+.td-on .td-coin.td-c2 { animation-delay: .35s; }
+@keyframes td-coin { 0% { opacity: 0; transform: translateY(-30px) } 25% { opacity: 1 } 90% { opacity: 1; transform: translateY(74px) } 100% { opacity: 0; transform: translateY(80px) } }
+/* 號誌燈：末班車查好了才轉綠 */
+.td-red { fill: #E5575B; }
+.td-green { fill: #33463A; }
+.td-on .td-red { fill: #4A2C2E; }
+.td-on .td-green { fill: #6FD08C; }
+/* 投票：幾票就探出幾隻 */
+.td-pal { transform: translateY(92px); transition: transform .45s cubic-bezier(.3, 1.7, .5, 1); }
+.td-heart { opacity: 0; transition: opacity .2s .3s; }
+.td-n1 .td-p1, .td-n2 .td-p1, .td-n2 .td-p2, .td-n3 .td-pal { transform: none; }
+.td-n1 .td-p1 .td-heart, .td-n2 .td-p1 .td-heart, .td-n2 .td-p2 .td-heart, .td-n3 .td-heart { opacity: 1; }
+/* 泡湯 */
+.td-dip { transition: transform .5s ease-in-out; }
+.td-on .td-dip { transform: translateY(38px); }
