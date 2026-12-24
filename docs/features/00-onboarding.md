@@ -25,5 +25,5 @@
 
 - 整包在第一次打開或重看時才下載；下載不到就直接進 App。
 - 配樂 120 BPM，換幕落在小節頭。改每一幕的時間要連配樂一起改：
-  `python3 scripts/intro-music.py bgm.wav && ffmpeg -i bgm.wav -t 51.5 -b:a 96k public/intro/bgm.mp3`
+  `python3 scripts/intro-music.py bgm.wav && ffmpeg -i bgm.wav -t 51.5 -b:a 128k public/intro/bgm.mp3`
 - 功能改名或拿掉時，記得看 `scenes.ts` 裡有沒有演到。

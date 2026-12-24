@@ -94,6 +94,7 @@ let last = 0
 let raf = 0
 let timer: ReturnType<typeof setTimeout> | undefined
 let music: HTMLAudioElement | null = null
+let starved = false
 
 function draw() {
   film.value?.at(t, playing.value)
@@ -119,9 +120,25 @@ function tick(now: number) {
   raf = requestAnimationFrame(tick)
 }
 
-/** 畫面的時間為準，音樂慢了（還在下載）或跑掉就跳過去 */
+/** 從現在的畫面往後，音樂已經下載好幾秒；整首都好了就是 Infinity */
+function musicAhead(m: HTMLAudioElement) {
+  for (let i = 0; i < m.buffered.length; i++) {
+    if (m.buffered.start(i) <= t + .1 && m.buffered.end(i) > t) return m.buffered.end(i) >= m.duration - .5 ? Infinity : m.buffered.end(i) - t
+  }
+  return 0
+}
+/** 畫面的時間為準，音樂跑掉就跳過去。網路慢到斷掉時先安靜，存夠 4 秒再接回來，不要一直斷斷續續 */
 function syncMusic() {
-  if (!music || music.paused || music.readyState < 3 || music.seeking) return
+  if (!music || music.paused || music.seeking) return
+  if (music.readyState < 3) starved = true
+  if (starved) {
+    if (musicAhead(music) < 4) {
+      music.muted = true
+      return
+    }
+    starved = false
+    music.muted = muted.value
+  }
   if (Math.abs(music.currentTime - t) > .2) music.currentTime = t
 }
 function playMusic() {
@@ -168,7 +185,7 @@ function flip(by: number) {
 function toggleMute() {
   muted.value = !muted.value
   if (!music) return
-  music.muted = muted.value
+  music.muted = muted.value || starved
   if (music.paused && playing.value && t < TOTAL) playMusic()
 }
 

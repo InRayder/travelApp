@@ -6,18 +6,20 @@ def hz(m):return 440*2**((m-69)/12)
 def put(x,t,g=1,pan=0):
     i=int(t*SR);
     if i>=N:return
-    x=x[:N-i];L[i:i+len(x)]+=x*g*np.cos((pan+1)*np.pi/4);R[i:i+len(x)]+=x*g*np.sin((pan+1)*np.pi/4)
+    x=x[:N-i].copy();k=min(int(.012*SR),len(x)//4);x[-k:]*=np.linspace(1,0,k);x[:44]*=np.linspace(0,1,44)[:len(x)]  # 頭尾收乾淨，不然每個音都會「啪」一下
+    L[i:i+len(x)]+=x*g*np.cos((pan+1)*np.pi/4);R[i:i+len(x)]+=x*g*np.sin((pan+1)*np.pi/4)
 from functools import lru_cache
 @lru_cache(None)
 def pluck(m,d=.9,bright=.5):
     # Karplus-Strong 撥弦，當烏克麗麗
     f=hz(m);p=SR/f-.5;P=int(p);n=int(d*SR);buf=rng.uniform(-1,1,P)
-    k=np.ones(5)/5;buf=np.convolve(np.r_[buf,buf],k,'same')[:P]*(1-bright)+buf*bright
-    out=np.zeros(n);out[:P]=buf
-    for s in range(P,n,P):
-        e=min(s+P,n);a=out[s-P:e-P];b=np.r_[out[s-P-1] if s-P>0 else 0,a[:-1]];out[s:e]=.996*(.5*a+.5*b)
-    r=(P+.5)*f/SR;out=np.interp(np.arange(n)*r,np.arange(n),out,right=0)  # 補足小數週期，音才準
-    out*=np.minimum(1,np.linspace(n/SR/.06,0,n));out-=out.mean();return out/np.abs(out).max()
+    n2=int(n*1.02)+P
+    k=np.ones(5)/5;buf=np.convolve(np.r_[buf,buf],k,'same')[:P]*(1-bright)+buf*bright;buf-=buf.mean()  # 去掉直流，弦停下來才不會跳一格
+    out=np.zeros(n2);out[:P]=buf
+    for s in range(P,n2,P):
+        e=min(s+P,n2);a=out[s-P:e-P];b=np.r_[out[s-P-1] if s-P>0 else 0,a[:-1]];out[s:e]=.996*(.5*a+.5*b)
+    r=(P+.5)*f/SR;out=np.interp(np.arange(n)*r,np.arange(n2),out)  # 補足小數週期，音才準
+    out*=np.minimum(1,np.linspace(n/SR/.06,0,n));return out/np.abs(out).max()
 @lru_cache(None)
 def glock(m,d=1.3):
     t=np.arange(int(d*SR))/SR;f=hz(m);return (np.sin(2*np.pi*f*t)*np.exp(-t*4.5)+.35*np.sin(2*np.pi*f*2.76*t)*np.exp(-t*11)+.12*np.sin(2*np.pi*f*5.4*t)*np.exp(-t*22))
@@ -69,7 +71,7 @@ for b,c in enumerate(prog):
     for q,u,g in((0,0,1),(1,0,.8),(1.5,1,.6),(2.5,1,.7),(3,0,.85),(3.5,1,.6)):strum(c,T+(q+(.04 if q%1 else 0))*B,bool(u),g)
     put(bass(RT[c]),T,.42);put(bass(RT[c]+7),T+2*B,.34)
     if b>=4:
-        for q in(0,2):put(kick(),T+q*B,.42)
+        for q in(0,2):put(kick(),T+q*B,.3)
         for q in range(8):put(shake(),T+q*B/2,.05 if q%2==0 else .09,.45)
     if 4<=b and b not in(14,):
         for q in(1,3):put(clap(),T+q*B,.17,.1)
@@ -96,6 +98,11 @@ for X in(L,R):
     for ms,g in((37,.13),(61,.09),(97,.06)):k=int(ms*SR/1000);d[k:]+=X[:-k]*g
     X+=d
 S=np.stack([L,R],1);S[int(50.6*SR):]*=np.linspace(1,0,N-int(50.6*SR))[:,None]
-S=np.tanh(S/np.abs(S).max()*1.5);S*=.8/np.abs(S).max()
+# 手機喇叭放不出的超低音拿掉，免得喇叭破音
+F=np.fft.rfft(S,axis=0);f=np.fft.rfftfreq(N,1/SR);F[f>14000]=0;S=np.fft.irfft(F*(1/np.sqrt(1+(75/np.maximum(f,1))**4))[:,None],N,axis=0)
+# 只把太大聲的瞬間慢慢壓下來（不用削波，削波聽起來會沙沙破破的）
+S/=np.abs(S).max();H=441;pk=np.abs(S).max(1);pk=np.pad(pk,(0,-N%H)).reshape(-1,H).max(1)
+g=np.minimum(1,.5/np.maximum(pk,1e-6));g=np.array([g[max(0,i-3):i+4].min() for i in range(len(g))])
+g=np.convolve(np.pad(g,3,'edge'),np.ones(7)/7,'valid');S*=np.interp(np.arange(N),np.arange(len(g))*H+H/2,g)[:,None];S*=.6/np.abs(S).max()
 w=wave.open(sys.argv[1],'wb');w.setnchannels(2);w.setsampwidth(2);w.setframerate(SR);w.writeframes((S*32767).astype('<i2').tobytes())
 seg=[20*np.log10(np.sqrt((S[int(a*SR):int((a+2)*SR)]**2).mean())+1e-9) for a in range(0,52,2)];print([round(x,1) for x in seg])

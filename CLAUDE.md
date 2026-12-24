@@ -16,6 +16,7 @@ Easy Trip：Vue 3 `<script setup>` + Pinia + Tailwind 的旅遊規劃 PWA。
 
 - 改 `package.json`（與 `package-lock.json` 開頭兩處）的版號，CHANGELOG 把 Unreleased 移到新版號。
 - major.minor 變了時，對照 CHANGELOG 把 `src/data/helpContent.ts` 整份對過一次，再把 `HELP_REVIEWED_FOR` 改成新版號（沒改測試會失敗）。
+- major.minor 變了時，也看一次開場影片（`src/components/intro/scenes.ts`）：演到的功能有沒有改名、改樣子或拿掉，有沒有值得放進去的新功能。總長維持 69 秒以內，總長變了要改 `scripts/intro-music.py` 重新產生配樂。小版本不用管影片。
 
 ## 寫作
 
