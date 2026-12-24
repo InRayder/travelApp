@@ -13,7 +13,7 @@
         <button v-if="aiAvailable && store.canEditExpenses" type="button" class="h-11 px-3.5 rounded-xl bg-white border border-[#E5DFCE] text-[15px] font-bold flex items-center gap-2" data-test="acc-snap-receipt" :class="locked ? 'opacity-50' : ''" @click="store.guardExpense() && openAiSnap('receipt')">
           <font-awesome-icon :icon="locked ? 'fa-solid fa-lock' : 'fa-solid fa-camera'" />拍收據
         </button>
-        <button type="button" class="h-11 px-[18px] rounded-xl bg-[#2E2C29] text-white text-[15px] font-bold flex items-center gap-2" :class="locked ? 'opacity-50' : ''" data-test="acc-add" :title="locked ? '已結算，記帳鎖住了' : ''" @click="emit('add')">
+        <button type="button" class="h-11 px-[18px] rounded-xl bg-[#2E2C29] text-white text-[15px] font-bold flex items-center gap-2" :class="locked ? 'opacity-50' : ''" data-tour="expense" data-test="acc-add" :title="locked ? '已結算，記帳鎖住了' : ''" @click="emit('add')">
           <font-awesome-icon :icon="locked ? 'fa-solid fa-lock' : 'fa-solid fa-plus'" />記一筆
         </button>
       </header>

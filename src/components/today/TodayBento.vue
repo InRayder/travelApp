@@ -3,7 +3,7 @@
   <div class="grid grid-cols-2 sm:grid-cols-4 gap-2.5 lg:gap-4 auto-rows-[190px] sm:auto-rows-[210px] lg:auto-rows-[236px]" data-test="today-bento">
     <!-- 下一站 -->
     <section ref="heroEl" class="ap-scene relative col-span-2 row-span-2 rounded-[22px] overflow-hidden bg-[#CFE6EE] text-[#20303A]"
-      :class="{ 'ap-rest': !heroAwake, 'td-on': jumping }" data-test="today-next">
+      :class="{ 'ap-rest': !heroAwake, 'td-on': jumping }" data-tour="today" data-test="today-next">
       <svg aria-hidden="true" viewBox="0 0 600 490" preserveAspectRatio="xMidYMax slice" class="absolute inset-x-0 bottom-0 w-full h-[calc(100%-18px)] pointer-events-none" v-html="TD_HERO"></svg>
       <button type="button" class="absolute left-[42%] top-[38%] w-[42%] h-[36%] rounded-3xl focus-visible:outline-3 focus-visible:outline-[#2E2C29]" aria-label="讓阿琵跳一下" data-test="today-jump" @click="jump"></button>
       <div class="absolute left-3.5 right-3.5 top-[11px] flex flex-col items-start text-[13px] leading-snug pointer-events-none">

@@ -362,6 +362,8 @@ export interface TripState {
     attractionGuides: Record<string, Guide>;
     isOnboardingOpen: boolean;
     onboardingReplay: boolean;
+    /** 進 App 後的實際導覽：ask 先問要不要走一圈，on 直接開始 */
+    tour: '' | 'ask' | 'on';
     categories: Category[];
     headerCollapsed: boolean;
     installPromptEvent: any;

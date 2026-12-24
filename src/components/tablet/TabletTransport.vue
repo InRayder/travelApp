@@ -1,7 +1,7 @@
 <template>
   <div>
   <!-- 平板版：兩站之間的交通。不用點開就能看到每段的時間、路線、方向、月台、費用與抵達餘裕；點擊開啟完整交通視窗 -->
-  <div v-if="legs.length" class="rounded-2xl border bg-[#F3F7FB] text-[#26415E] transition-colors" :class="conflict ? 'border-red-400 ring-2 ring-red-200' : 'border-[#D7E3F0] hover:border-[#9DB8D6]'">
+  <div v-if="legs.length" data-tour="transport" class="rounded-2xl border bg-[#F3F7FB] text-[#26415E] transition-colors" :class="conflict ? 'border-red-400 ring-2 ring-red-200' : 'border-[#D7E3F0] hover:border-[#9DB8D6]'">
     <button type="button" class="w-full text-left px-3.5 pt-2.5 pb-2" @click="emit('open', event, index)">
       <span class="flex items-center gap-2 text-[13px]">
         <span class="font-bold">交通</span>

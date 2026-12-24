@@ -3,11 +3,11 @@
   <div class="flex h-full min-h-0 bg-[#FDFCF6] text-[#33312D]">
     <section class="w-[400px] xl:w-[440px] shrink-0 flex flex-col min-h-0 border-r border-[#ECE6D6]" aria-label="行程列表">
       <header class="px-6 pt-[max(24px,env(safe-area-inset-top))] pb-3">
-        <button type="button" class="block w-full text-left" aria-label="切換行程" @click="isTripSwitcherOpen = true">
+        <button type="button" class="block w-full text-left" aria-label="切換行程" data-tour="trip" @click="isTripSwitcherOpen = true">
           <span class="block text-[13px] text-[#6E695F]">{{ days.length }} 天・{{ eventCount }} 個行程・預估 {{ cost.total }}</span>
           <span class="flex items-center gap-2 text-[28px] leading-tight font-black tracking-tight"><span class="truncate">{{ store.title || '我的旅程' }}</span><font-awesome-icon icon="fa-solid fa-chevron-down" class="text-sm text-[#8C877D] shrink-0" /></span>
         </button>
-        <ScrollRow wrap-class="mt-4" row-class="flex gap-2" :active-key="currentDayIndex" role="tablist" aria-label="選擇天數">
+        <ScrollRow data-tour="days" wrap-class="mt-4" row-class="flex gap-2" :active-key="currentDayIndex" role="tablist" aria-label="選擇天數">
           <button
             v-for="(day, i) in days" :key="i" type="button" role="tab" :aria-selected="i === currentDayIndex"
             class="shrink-0 w-[76px] h-14 rounded-[14px] border transition-colors"
@@ -32,11 +32,11 @@
           <font-awesome-icon icon="fa-solid fa-calendar-check" class="text-sm" />
           <span v-if="bookingCount" class="absolute -top-1 -right-1 min-w-[18px] h-[18px] px-1 rounded-full bg-[#E6B422] text-[#2E2C29] text-[11px] font-bold flex items-center justify-center">{{ bookingCount }}</span>
         </button>
-        <button type="button" class="relative w-9 h-9 shrink-0 rounded-full border border-[#DCD4BF] bg-white flex items-center justify-center hover:border-[#E6B422]" data-test="open-trip-check" aria-label="行程體檢" title="行程體檢" @click="emit('check')">
+        <button type="button" class="relative w-9 h-9 shrink-0 rounded-full border border-[#DCD4BF] bg-white flex items-center justify-center hover:border-[#E6B422]" data-tour="check" data-test="open-trip-check" aria-label="行程體檢" title="行程體檢" @click="emit('check')">
           <font-awesome-icon icon="fa-solid fa-stethoscope" class="text-sm" />
           <span v-if="checkCount" class="absolute -top-1 -right-1 min-w-[18px] h-[18px] px-1 rounded-full bg-[#B4533A] text-white text-[11px] font-bold flex items-center justify-center">{{ checkCount }}</span>
         </button>
-        <button type="button" class="h-9 px-3.5 rounded-full border border-[#DCD4BF] bg-white text-sm flex items-center gap-1.5 hover:border-[#E6B422]" @click="emit('add')">
+        <button type="button" class="h-9 px-3.5 rounded-full border border-[#DCD4BF] bg-white text-sm flex items-center gap-1.5 hover:border-[#E6B422]" data-tour="add" @click="emit('add')">
           <font-awesome-icon icon="fa-solid fa-plus" class="text-xs" />新增
         </button>
       </div>
@@ -53,6 +53,7 @@
               <TabletTransport :event="item" :index="idx" @open="(e, i) => emit('open-transport', e, i)" @add="(e, i) => emit('edit', e, i, true)" />
             </div>
             <div
+              data-tour="event"
               class="relative rounded-2xl bg-white border-2 transition-all"
               :class="[idx === selectedIndex ? 'border-[#E6B422] shadow-[0_8px_20px_rgba(120,90,0,0.12)]' : 'border-[#F0EBDD] hover:border-[#E6D9A8]', conflictIds.includes(item.id || '') ? '!border-red-500' : '']"
             >
