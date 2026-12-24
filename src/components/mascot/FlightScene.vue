@@ -18,7 +18,7 @@
 <script setup lang="ts">
 import { ref } from 'vue'
 import { AP_CHEER, AP_FLYING } from './apei'
-import { ICON_ARTS } from '../../data/journalArt'
+import { ICON_ARTS } from '../../data/placeIcons'
 import { useOnScreen } from '../../composables/useOnScreen'
 import './mascot.css'
 

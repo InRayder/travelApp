@@ -149,7 +149,8 @@
 
 <script setup lang="ts">
 import { computed, h, nextTick, ref, watch, type FunctionalComponent } from 'vue'
-import { AP_ARTS, ICON_ARTS } from '../../data/journalArt'
+import { AP_ARTS } from '../../data/journalArt'
+import { ICON_ARTS } from '../../data/placeIcons'
 import {
   AP_OPEN, COLOR_NAMES, COVERS, INK_COLORS, isDark, JOURNAL_FONTS, PAPERS, PEN_COLORS, TAPE_COUNT, TEXT_COLORS, text,
   type DayMaterials, type ItemOf, type JournalDraft, type JournalItem, type Material,

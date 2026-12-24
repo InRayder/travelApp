@@ -1,4 +1,5 @@
 import type { MapStyleId } from '../utils/mapTiles'
+import type { PlaceKind } from '../data/placeKinds'
 /**
  * TravelApp 核心類型定義
  * 從 trip.ts 抽取的介面定義，提高程式碼的模組化和可讀性
@@ -124,6 +125,8 @@ export interface Event {
     ticketLink?: string;
     /** 預訂狀態（選填；沒有這欄就是「不用訂」） */
     booking?: Booking;
+    /** 地點類型（水族館、神社…）。沒有這欄就照名稱自動判斷，'none' 是使用者說不算；一律用 utils/placeKind 的 kindOf 讀 */
+    kind?: PlaceKind | 'none';
 }
 
 /** 一站的優惠；url 可以是空字串（例如只有折扣碼） */

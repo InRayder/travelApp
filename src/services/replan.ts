@@ -5,6 +5,7 @@
 import { generateJson, Type, type AiCallConfig, type Schema } from './geminiClient'
 import type { Event } from '../stores/types'
 import { foodLinkFor, isJapanTrip } from '../utils/foodLink'
+import { aiKind, KIND_ENUM, KIND_HINT } from '../utils/placeKind'
 import { upgradeTabelogLinks } from './tabelogLookup'
 
 export type ReplanReason = 'late' | 'rain' | 'tired' | 'custom'
@@ -61,6 +62,7 @@ const SCHEMA: Schema = {
                     link: { type: Type.STRING, description: '餐廳的官網（日本不用填）；不確定留空，不要編' },
                     location: { type: Type.STRING },
                     category: { type: Type.STRING, enum: ['fun', 'food', 'shop'] },
+                    kind: { type: Type.STRING, enum: KIND_ENUM, description: KIND_HINT },
                     notes: { type: Type.STRING },
                 },
                 required: ['time', 'title', 'location', 'category', 'notes'],
@@ -119,6 +121,7 @@ export function normalizeReplan(raw: any, remaining: Event[], currency: string, 
             currency,
             notes: String(a?.notes || '').slice(0, 300),
         }
+        Object.assign(ev, aiKind(a?.kind, ev))
         const end = fix(a?.endTime)
         if (end && end > time) ev.endTime = end
         if (ev.category === 'food') {

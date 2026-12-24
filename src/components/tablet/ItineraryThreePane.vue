@@ -61,6 +61,7 @@
                 <span class="flex flex-col gap-1 min-w-0">
                   <span class="flex items-center gap-2">
                     <span class="text-xs font-bold px-2 py-0.5 rounded-full" :style="chipStyle(item.category)">{{ categoryLabel(item.category) }}</span>
+                    <KindChip v-if="kindOf(item)" :kind="kindOf(item)!" />
                     <span class="text-[13px] text-[#6E695F]">{{ costText(item) }}</span>
                     <span v-for="b in badgesOf(item)" :key="b.text" class="text-[11px] font-bold px-1.5 py-0.5 rounded truncate" :class="BADGE_TONE[b.tone]" data-test="booking-badge">{{ b.text }}</span>
                   </span>
@@ -110,6 +111,7 @@
         </button>
         <div class="flex items-center gap-2 pr-12 text-[13px] text-[#6E695F]">
           <span class="text-xs font-bold px-2 py-0.5 rounded-full" :style="chipStyle(selected.category)">{{ categoryLabel(selected.category) }}</span>
+          <KindChip v-if="kindOf(selected)" :kind="kindOf(selected)!" button @click="emit('kinds')" />
           Day {{ currentDayIndex + 1 }}・{{ time(selected.time) }}<template v-if="selected.endTime"> – {{ time(selected.endTime) }}</template>
         </div>
         <h3 class="text-[22px] leading-tight font-black">{{ selected.title }}</h3>
@@ -166,6 +168,8 @@ import { useTabletItinerary, type CostSummary } from './useTabletItinerary'
 import { useSortableList } from './useSortableList'
 import { openAiSnap } from '../../composables/useAiSnap'
 import { placeLink } from '../../utils/foodLink'
+import { kindOf } from '../../utils/placeKind'
+import KindChip from '../kind/KindChip.vue'
 
 const props = defineProps<{
   days: Day[]
@@ -187,6 +191,7 @@ const emit = defineEmits<{
   (e: 'ai-fill'): void
   (e: 'check'): void
   (e: 'bookings'): void
+  (e: 'kinds'): void
   (e: 'edit', item: Event, index: number, scrollToTransport?: boolean): void
   (e: 'open-guide', item: Event): void
   (e: 'open-expense', item: Event): void

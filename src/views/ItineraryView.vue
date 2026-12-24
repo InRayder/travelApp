@@ -14,6 +14,7 @@
       :bookingCount="bookingTodoCount"
       @check="checkOpen = true"
       @bookings="bookingsOpen = true"
+      @kinds="kindsOpen = true"
       @reorder="handleTabletReorder"
       @insert="openInsertModal"
       @delete-day="confirmTabletDeleteDay"
@@ -45,6 +46,7 @@
       :bookingCount="bookingTodoCount"
       @check="checkOpen = true"
       @bookings="bookingsOpen = true"
+      @kinds="kindsOpen = true"
       @reorder="handleTabletReorder"
       @insert="openInsertModal"
       @delete-day="confirmTabletDeleteDay"
@@ -181,6 +183,7 @@
                   @open-guide="openGuide"
                   @open-expense="openExpense"
                   @open-discount="openDiscount"
+                  @kinds="kindsOpen = true"
                 />
               </div>
             </div>
@@ -328,6 +331,7 @@
     <TripCheckModal :isOpen="checkOpen" :initialTab="checkTab" @close="closeCheck" @go="goToIssue" />
     <DayAiModal :isOpen="dayAiOpen" :dayIndex="currentDayIndex" @close="dayAiOpen = false" @more="openFullFill" />
     <TripWizardModal fill :isOpen="aiFillOpen" @close="aiFillOpen = false" />
+    <KindSheet :isOpen="kindsOpen" @close="kindsOpen = false" @go="(d, id) => { kindsOpen = false; goToIssue(d, id) }" />
     <BookingsModal :isOpen="bookingsOpen" :initialFilter="bookingsFilter" @close="bookingsOpen = false" @go="goToBooking" />
 
     <InsertSelectionModal
@@ -402,6 +406,7 @@ import EditEventModal from '../components/EditEventModal.vue'
 import InsertSelectionModal from '../components/InsertSelectionModal.vue'
 import TripCheckModal from '../components/TripCheckModal.vue'
 import BookingsModal from '../components/BookingsModal.vue'
+import KindSheet from '../components/kind/KindSheet.vue'
 import { listBookings, type BookingFilter } from '../utils/booking'
 import { localChecks } from '../services/tripCheck'
 import { dislikedFor } from '../services/experience'
@@ -744,6 +749,8 @@ watch(() => route.query.savings, v => {
   checkOpen.value = true
   router.replace({ query: {} })
 }, { immediate: true })
+/** 這趟有哪些地點類型（點行程上的類型圖示打開） */
+const kindsOpen = ref(false)
 const checkWarnCount = computed(() => [...localChecks(store.days), ...dislikedChecks(store.days, dislikedFor({ id: store.id || '', title: store.title, startDate: store.startDate }))].filter(i => i.level === 'warn').length)
 // 預訂總表（今天頁的「還有 N 筆待訂」會帶 ?bookings=todo 過來）
 const bookingsOpen = ref(false)

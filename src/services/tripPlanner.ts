@@ -11,6 +11,7 @@ import type { Event, Guide, Transport } from '../stores/types'
 import { historyPrompt } from '../utils/experience'
 import { bookedBrief, fixedForDay, mergeFixed, stayOnNight, type Booked } from './bookings'
 import { foodLinkFor, isJapanTrip } from '../utils/foodLink'
+import { aiKind, KIND_ENUM, KIND_HINT } from '../utils/placeKind'
 import { upgradeTabelogLinks } from './tabelogLookup'
 import { settleDay, WALK_LIMIT_MIN } from './tripCheck'
 
@@ -162,6 +163,7 @@ const DAY_SCHEMA: Schema = {
                     localName: { type: Type.STRING, description: '餐廳才填：當地原文店名（日本寫日文店名，含分店名），用來搜尋 Tabelog' },
                     location: { type: Type.STRING, description: '可在 Google 地圖搜尋到的名稱或地址' },
                     category: { type: Type.STRING, enum: [...CATEGORIES] },
+                    kind: { type: Type.STRING, enum: KIND_ENUM, description: KIND_HINT },
                     cost: { type: Type.NUMBER, description: '每人預估花費（當地幣別），不確定填 0' },
                     notes: { type: Type.STRING, description: '一兩句重點：必吃、公休、要預約、怎麼玩' },
                     transportType: { type: Type.STRING, enum: [...TRANSPORT_TYPES], description: '從上一站到這裡的交通方式；第一站也填（從住宿出發）' },
@@ -385,6 +387,7 @@ export function normalizeDay(raw: any, currency: string, ctx: DayCtx = {}): Plan
             currency,
             notes: str(e?.notes, 400),
         }
+        Object.assign(ev, aiKind(e?.kind, ev))
         const end = fixTime(e?.endTime)
         if (end && end > time) ev.endTime = end
         const c = coordsOf(e?.lat, e?.lng)

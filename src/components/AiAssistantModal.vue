@@ -315,6 +315,7 @@ import { buildDayDiffs } from '../utils/itineraryDiff'
 import type { Event } from '../stores/types'
 import { experience, historyFor, pastTripCount } from '../services/experience'
 import { historyPrompt } from '../utils/experience'
+import { aiKind, KIND_ENUM } from '../utils/placeKind'
 import { foodLinkFor, isJapanTrip, tabelogSearchUrl } from '../utils/foodLink'
 import { upgradeTabelogLinks } from '../services/tabelogLookup'
 
@@ -486,6 +487,7 @@ const getSystemInstruction = () => {
         "location": "Location",
         "time": "HH:MM",
         "category": "fun" | "food" | "shop" | "stay" | "transport",
+        "kind": "${KIND_ENUM.join('" | "')}", // only if the place itself is one of these, otherwise omit
         "cost": number,
         "notes": "Description",
         "localName": "Restaurants only: the shop name in the local language (Japanese name incl. branch in Japan)",
@@ -589,6 +591,12 @@ const snapshotDays = (dayIndexes: number[]) =>
 
 const isJapan = () => isJapanTrip({ destId: store.destination.id, country: store.destination.country, currency: store.settings.currency })
 
+/** AI 回傳的類型只收看得懂的；原本選好的優先 */
+const withKind = (evt: any, mine?: Event['kind']) => {
+  const { kind, ...rest } = evt || {}
+  return { ...rest, ...(mine ? { kind: mine } : aiKind(kind, rest)) }
+}
+
 const applyModifyDays = (msg: ChatMessage) => {
   const data = msg.pendingAction
   const diffs = getDayDiffs(data)
@@ -613,10 +621,11 @@ const applyModifyDays = (msg: ChatMessage) => {
     }))
   }
 
-  // 3. 套用 AI 的新行程（全能模式：直接替換 events 列表）
+  // 3. 套用 AI 的新行程（全能模式：直接替換 events 列表）；自己選過的地點類型，AI 沒帶回來也要留著
+  const kinds = new Map(store.days.flatMap(d => d.events || []).map(e => [e.id, e.kind] as const))
   validMods.forEach((mod: any) => {
     store.days[mod.dayIndex].events = (mod.events || []).map((evt: any) => ({
-      ...evt,
+      ...withKind(evt, kinds.get(evt.id)),
       // 新排進來的日本餐廳沒連結：補 Tabelog 搜尋
       ...(evt.category === 'food' && !evt.link && isJapan() && evt.title ? { link: foodLinkFor({ japan: true, title: String(evt.title) }) } : {}),
       id: evt.id || crypto.randomUUID(),
@@ -684,7 +693,7 @@ const confirmAction = async (msgIndex: number) => {
       : ''
     const newEvent = {
         id: crypto.randomUUID(),
-        ...ev,
+        ...withKind(ev),
         ...(link ? { link } : {}),
         transports: []
     }

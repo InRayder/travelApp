@@ -146,6 +146,7 @@ const apply = () => {
       title: p.key,
       location: guide.location?.name || p.key,
       category: p.category,
+      ...(p.kind ? { kind: p.kind } : {}),
       time: p.time,
       cost: 0,
       notes: p.reason,

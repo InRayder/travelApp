@@ -5,6 +5,7 @@
 import { historyPrompt } from '../utils/experience'
 import { generateJson, Type, type AiCallConfig, type Schema } from './geminiClient'
 import type { Day, Event, Guide } from '../stores/types'
+import { aiKind, KIND_ENUM, KIND_HINT } from '../utils/placeKind'
 
 export interface PoolCandidate {
     key: string
@@ -18,6 +19,7 @@ export interface PoolPlacement {
     dayIndex: number
     time: string
     category: Event['category']
+    kind?: Event['kind']
     reason: string
 }
 
@@ -38,6 +40,7 @@ const SCHEMA: Schema = {
                     dayIndex: { type: Type.INTEGER, description: '排在第幾天（0 起算）' },
                     time: { type: Type.STRING, description: 'HH:MM' },
                     category: { type: Type.STRING, enum: ['fun', 'food', 'shop'] },
+                    kind: { type: Type.STRING, enum: KIND_ENUM, description: KIND_HINT },
                     reason: { type: Type.STRING, description: '為什麼排這天這時間，30 字以內' },
                 },
                 required: ['id', 'dayIndex', 'time', 'category', 'reason'],
@@ -71,11 +74,13 @@ export function normalizePoolPlan(raw: any, candidates: PoolCandidate[], dayCoun
         const m = /^([01]?\d|2[0-3]):([0-5]\d)$/.exec(String(p?.time || '').trim())
         if (!c || used.has(id) || !Number.isInteger(p?.dayIndex) || p.dayIndex < 0 || p.dayIndex >= dayCount || !m) continue
         used.add(id)
+        const category = ['fun', 'food', 'shop'].includes(p?.category) ? p.category : 'fun'
         placements.push({
             key: c.key,
             dayIndex: p.dayIndex,
             time: `${m[1].padStart(2, '0')}:${m[2]}`,
-            category: ['fun', 'food', 'shop'].includes(p?.category) ? p.category : 'fun',
+            category,
+            ...aiKind(p?.kind, { title: c.key, location: c.guide.location?.name, category }),
             reason: String(p?.reason || '').slice(0, 80),
         })
     }
