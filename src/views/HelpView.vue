@@ -33,6 +33,9 @@
           <div class="text-sm text-[#6E695F]">每個功能在哪裡、怎麼用、要注意什麼</div>
           <h1 class="mt-0.5 text-2xl md:text-[30px] font-black">使用說明</h1>
           <p class="mt-1 text-xs text-[#8A8375]">{{ appName }} v{{ appVersion }}</p>
+          <button type="button" class="mt-3 h-11 px-4 rounded-full bg-[#2E2C29] text-white text-sm font-bold inline-flex items-center gap-2" data-test="help-intro" @click="store.openOnboarding()">
+            <font-awesome-icon icon="fa-solid fa-circle-play" class="text-[#E6B422]" />看 50 秒開場影片
+          </button>
         </header>
 
         <!-- 搜尋＋篩選 -->
@@ -204,11 +207,13 @@ import { computed, nextTick, onMounted, ref, watch } from 'vue'
 import { useRoute } from 'vue-router'
 import ScrollRow from '../components/ScrollRow.vue'
 import pkg from '../../package.json'
+import { useTripStore } from '../stores/trip'
 import { HELP_SECTIONS, HELP_TAGS, allHelpFeatures, matchesHelp, type HelpTag } from '../data/helpContent'
 
 const appName = 'Easy Trip'
 const appVersion = pkg.version
 
+const store = useTripStore()
 const route = useRoute()
 const scroller = ref<HTMLElement | null>(null)
 const query = ref('')

@@ -1,6 +1,7 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { mount, flushPromises } from '@vue/test-utils'
 import { reactive } from 'vue'
+import { createPinia, setActivePinia } from 'pinia'
 
 const route = reactive({ query: {} as Record<string, string>, path: '/help' })
 vi.mock('vue-router', () => ({ useRoute: () => route, RouterLink: { template: '<a><slot /></a>' } }))
@@ -8,7 +9,7 @@ import HelpView from '../HelpView.vue'
 
 const stubs = { 'font-awesome-icon': true, ScrollRow: { template: '<div><slot /></div>' }, RouterLink: { template: '<a><slot /></a>' } }
 
-beforeEach(() => { route.query = {} })
+beforeEach(() => { route.query = {}; setActivePinia(createPinia()) })
 
 describe('使用說明頁', () => {
     it('列出章節，點開一項看到入口與 AI 次數', async () => {

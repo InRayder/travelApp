@@ -1,38 +1,29 @@
-# 新手導覽 (Onboarding Tour)
+# 開場影片 (Intro Film)
 
-## 1. 說明文檔 (Feature Specification)
+第一次打開 App 時播放，取代原本的 6 頁導覽視窗。吉祥物阿琵帶路，10 幕 50 秒。
 
-### 1.1 功能概述
-新手導覽 (Onboarding Tour) 是使用者初次進入 App 時自動觸發的引導介面。其主要目的是降低使用者的學習曲線，快速展示本應用程式的核心價值，並提供操作範例與 PWA 安裝指引。
+## 流程
 
-### 1.2 核心頁面與使用情境
-1. **歡迎頁**：向使用者展示品牌形象，說明這是一款專為日本自由行設計的工具。
-2. **核心功能介紹**：簡單列出四大主軸（行程規劃、交通管理、記帳分帳、日語對話）。
-3. **AI 智慧助手說明**：介紹整合在系統內的 AI 助理，說明其在生成攻略、規劃行程與翻譯上的用途，並提醒需於「設定」配置 API Key 才能啟用。
-4. **範例資料提示**：告知使用者目前看到的列表預設為「範例資料」，並可透過設定清空或引入自己的 Excel 資料。
-5. **安裝應用程式教學**：推廣 PWA，提供安裝按鈕（對於支援 Web App Manifest 的瀏覽器）或 iOS 的分享加入主畫面教學。
+1. **封面**：登機證。瀏覽器要有人按過才能出聲，所以按「出發」才開始播；也可以「靜音看」或「直接進 App」。
+2. **影片**：上面 10 格進度，隨時可以開關聲音、略過。切到別的 App 會暫停，回來接著播。
+3. **停在最後一幕**，按「開始我的旅程」往下。
+4. **出發前三件事**：Google 登入（沒設定 Firebase 時不出現）、加到主畫面、開通 AI。
 
----
+- 從邀請連結打開不播。開始播就算看過（`localStorage` 的 `has_seen_onboarding_v1`，沿用舊導覽的記號，舊用戶不會突然看到）。
+- 重看：使用說明最上面，或「設定 → 備份與資料」。重看時播完直接關掉，不再問三件事。
+- 手機開了「減少動態效果」：沒有音樂，改成 10 張圖自己翻。
 
-## 2. 技術規格文檔 (Technical Specification)
+## 程式
 
-### 2.1 對應元件
-- **路徑/位置**：`src/components/OnboardingModal.vue`
-- **觸發方式**：通常於首頁掛載時（如 `App.vue` 或 `ItineraryView.vue`），判斷全域狀態檔中是否儲存過「已完成看清導覽」的 Flag (`isFirstVisit` 或相關狀態)。
+| 檔案 | 做什麼 |
+| --- | --- |
+| `src/components/intro/scenes.ts` | 10 幕的時間、文字、插圖、動作，還有封面的圖 |
+| `src/components/intro/film.ts` | 把每一幕排進畫面，照時間播（Web Animations） |
+| `src/components/intro/IntroFilm.vue` | 封面、播放控制、音樂、出發前三件事 |
+| `src/components/intro/intro.css` | 版面。用容器單位，直式和橫式各一套 |
+| `public/intro/bgm.mp3` | 配樂，由 `scripts/intro-music.py` 合成，沒有用到別人的素材 |
 
-### 2.2 核心技術實作
-1. **畫面切換邏輯 (Slider)**：
-   - 藉由 Vue 響應式變數 `currentSlide` 來控制顯示哪一個頁面的內容。
-   - 使用 Vue 的 `<transition-group name="slide">` 搭配 CSS keyframes 來實現平滑的左右滑動切換特效。
-2. **安裝 PWA 狀態偵測 (PWA Install Prompt)**：
-   - 使用 `@vite-plugin-pwa`。
-   - 在 Pinia Store 或 Composables 中監聽 `beforeinstallprompt` 事件，並將 Event 儲存起來。
-   - 當走到第 5 頁時，判斷 `canInstall` 是否為 True：若存在該事件，則顯示原生安裝按鈕；若是 iOS 瀏覽器，則因為不支援 `beforeinstallprompt`，會自動回退 (Fallback) 顯示手動「加入主畫面」的教學。
-3. **層級控制 (Z-Index)**：
-   - 提供 `useDynamicZIndex` 的 Composable 確保此 Modal 彈出時，永遠位於最上層覆蓋住其他頁面元件 (例如 Map)。
-
-### 2.3 狀態管理 (Pinia)
-- **Store**：`useTripStore` (`src/stores/trip.ts`)
-- **相關狀態**：
-  - `installPromptEvent`：存取 PWA 的 `beforeinstallprompt` 提供呼叫。
-  - 後續可能會將 `hasSeenOnboarding` 狀態寫入 local storage 以免重複出現。
+- 整包在第一次打開或重看時才下載；下載不到就直接進 App。
+- 配樂 120 BPM，換幕落在小節頭。改每一幕的時間要連配樂一起改：
+  `python3 scripts/intro-music.py bgm.wav && ffmpeg -i bgm.wav -t 51.5 -b:a 96k public/intro/bgm.mp3`
+- 功能改名或拿掉時，記得看 `scenes.ts` 裡有沒有演到。

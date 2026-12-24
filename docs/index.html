@@ -51,7 +51,7 @@
       <a class="sidebar-link" href="#feature-tree">功能結構樹</a>
       <a class="sidebar-link" href="#tech-stack">技術棧</a>
       <p class="px-3 text-xs font-bold text-slate-400 uppercase tracking-wider mt-4 mb-1">功能模組</p>
-      <a class="sidebar-link" href="#onboarding">🚀 新手導覽</a>
+      <a class="sidebar-link" href="#onboarding">🚀 開場影片</a>
       <a class="sidebar-link" href="#itinerary">🗺️ 行程規劃</a>
       <a class="sidebar-link" href="#guides">📖 深度導覽</a>
       <a class="sidebar-link" href="#accounting">💰 記帳分帳</a>
@@ -153,7 +153,7 @@ graph TD
       <div class="card p-6 overflow-x-auto">
         <ul class="tree text-sm leading-7 whitespace-pre font-mono text-slate-700">
 <li>📦 <b>Easy Trip</b>
-  ├─ 🚀 <a href="#onboarding" class="text-teal-700 hover:underline">新手導覽</a>（歡迎 / 功能介紹 / AI 助手 / 範例資料 / PWA 安裝）
+  ├─ 🚀 <a href="#onboarding" class="text-teal-700 hover:underline">開場影片</a>（開場影片 / 出發前三件事）
   ├─ 🗺️ <a href="#itinerary" class="text-teal-700 hover:underline">行程規劃</a> /
   │    ├─ 清單模式（時間軸）／地圖模式（Leaflet）
   │    ├─ 拖曳排序 + 時間自動重算
@@ -198,39 +198,35 @@ graph TD
     <!-- ============ ONBOARDING ============ -->
     <section id="onboarding" class="feature-anchor space-y-5">
       <div class="flex items-center justify-between flex-wrap gap-3">
-        <h2 class="section-title">🚀 新手導覽 Onboarding Tour</h2>
-        <span class="badge badge-brand">OnboardingModal.vue</span>
+        <h2 class="section-title">🚀 開場影片 Intro Film</h2>
+        <span class="badge badge-brand">IntroFilm.vue</span>
       </div>
       <div class="grid md:grid-cols-2 gap-6 items-start">
         <div class="card p-5 space-y-3">
-          <p class="text-sm text-slate-700">使用者初次進入 App 時自動彈出的 5 頁導覽，降低學習曲線並教學 PWA 安裝方式。</p>
+          <p class="text-sm text-slate-700">使用者初次進入 App 時播放 50 秒的開場影片，看完可以直接登入、安裝 PWA、開通 AI。</p>
           <ol class="text-sm text-slate-600 list-decimal list-inside space-y-1">
-            <li>歡迎頁：品牌形象與定位介紹</li>
-            <li>核心功能介紹：行程 / 交通 / 記帳 / 對話 四大主軸</li>
-            <li>AI 智慧助手說明：提醒需在設定輸入 API Key</li>
-            <li>範例資料提示：告知目前為 Demo 資料，可於設定清空</li>
-            <li>安裝應用程式教學：原生安裝按鈕或 iOS 手動加入主畫面</li>
+            <li>封面：按登機證的「出發」才播，也能靜音看或直接進 App</li>
+            <li>影片：阿琵帶路 10 幕，隨時可以靜音、略過</li>
+            <li>出發前三件事：Google 登入、加到主畫面、開通 AI</li>
           </ol>
           <div class="pt-2">
             <p class="font-semibold text-slate-800 text-sm mb-1">關鍵實作</p>
             <ul class="text-sm text-slate-600 list-disc list-inside space-y-1">
-              <li><code>currentSlide</code> 響應式變數 + <code>&lt;transition-group name="slide"&gt;</code> 做滑動特效</li>
-              <li>監聽 <code>beforeinstallprompt</code>，iOS 不支援則自動 fallback 顯示手動教學</li>
-              <li>使用 <code>useZIndex</code> composable 確保 Modal 永遠最上層</li>
+              <li>插圖和動作寫在 <code>scenes.ts</code>，用 Web Animations 播，不是影片檔</li>
+              <li>第一次打開才下載；下載不到就直接進 App</li>
+              <li>開了「減少動態效果」改成自己翻的靜態圖</li>
             </ul>
           </div>
         </div>
-        <img src="screenshots/onboarding-1.png" alt="新手導覽" class="rounded-2xl border border-slate-200 shadow-sm w-full object-cover max-h-80" />
+        <img src="screenshots/onboarding-1.png" alt="開場影片" class="rounded-2xl border border-slate-200 shadow-sm w-full object-contain max-h-96" />
       </div>
       <div class="mermaid">
 graph LR
-  A["App 掛載"] --> B{"是否已看過導覽?"}
-  B -- 否 --> C["顯示 OnboardingModal"]
-  C --> D["1.歡迎"] --> E["2.功能介紹"] --> F["3.AI助手說明"] --> G["4.範例資料"] --> H["5.PWA安裝"]
-  H --> I{"beforeinstallprompt 存在?"}
-  I -- 是 --> J["顯示原生安裝按鈕"]
-  I -- 否(iOS) --> K["顯示加入主畫面教學"]
-  B -- 是 --> L["直接進入 App"]
+  A["App 掛載"] --> B{"看過了?"}
+  B -- 否 --> C["封面"] --> D["影片 50 秒"] --> E["出發前三件事"] --> F["進 App"]
+  C -- 直接進 App --> F
+  D -- 略過 --> E
+  B -- 是 --> F
       </div>
     </section>
 

@@ -358,6 +358,7 @@ export interface TripState {
     currencies: Record<string, Currency>;
     attractionGuides: Record<string, Guide>;
     isOnboardingOpen: boolean;
+    onboardingReplay: boolean;
     categories: Category[];
     headerCollapsed: boolean;
     installPromptEvent: any;

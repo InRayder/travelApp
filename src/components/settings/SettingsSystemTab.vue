@@ -85,7 +85,7 @@
 
       </div>
       <button @click="openOnboarding" class="w-full py-3 rounded-xl bg-orange-50 border border-orange-100 text-orange-600 font-bold hover:bg-orange-100 flex items-center justify-center gap-2 text-sm">
-        <font-awesome-icon icon="fa-solid fa-circle-info" /> 重看導覽介紹
+        <font-awesome-icon icon="fa-solid fa-circle-play" /> 重看開場影片
       </button>
       <button @click="showAiHelper = !showAiHelper" class="w-full py-3 rounded-xl bg-gradient-to-r from-purple-50 to-blue-50 border border-purple-100 text-purple-700 font-bold hover:from-purple-100 hover:to-blue-100 flex items-center justify-center gap-2 text-sm">
         <font-awesome-icon icon="fa-solid fa-wand-magic-sparkles" /> AI 行程轉換助手
