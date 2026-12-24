@@ -78,6 +78,8 @@ export const COVERS = [
 export const coverColor = (paper: string) => (COVERS.find(c => c.id === paper) || COVERS[0]).color
 /** 封面和深藍紙：字要用淺色，印章不能用相乘 */
 export const isDark = (paper: string) => paper === 'night' || paper.startsWith('c-')
+/** 阿琵先不開放：等衣櫃做好，這裡改成列出衣櫃裡存的那幾套。畫的程式都留著，已經貼上去的看得到 */
+export const AP_OPEN: boolean = false
 export const TAPE_COUNT = 4
 
 // ---- 開一本新的 ----
@@ -109,7 +111,9 @@ export function newBook(tripId: string, trip: TripLike): JournalBook {
     const title = trip.title.trim() || '我的旅行', size = Math.max(44, Math.min(92, Math.floor(560 / Math.max(1, [...title].length))))
     const items = [place(text(title, { size, bg: 'label' }), 378, 240)]
     if (dated) items.push(place(text(last && last !== trip.startDate ? `${dots(trip.startDate)} – ${last.slice(0, 4) === trip.startDate.slice(0, 4) ? dots(last).slice(5) : dots(last)}` : dots(trip.startDate), { font: 'pen', color: '#FFFFFF', size: 34 }), 378, 390))
-    items.push(place({ t: 'ap', art: 'station' }, 360, 680, 1.5), place({ t: 'tape', art: 0 }, 160, 834, 1, -24))
+    // 封面放整趟的路線；站還沒有座標就放一張車站貼紙
+    const pts = tripPoints(trip.days)
+    items.push(place(pts.length > 1 ? { t: 'map', name: '整趟路線', pts, look: 'paper' } : { t: 'icon', art: 'station' }, 378, 660, pts.length > 1 ? 1.15 : 2, -3), place({ t: 'tape', art: 0 }, pts.length > 1 ? 378 : 300, pts.length > 1 ? 484 : 548, 1, pts.length > 1 ? -5 : -24))
     const pages: JournalPage[] = [{ id: newId('p'), name: '封面', cover: true, paper: 'c-navy', items }]
     trip.days.slice(0, MAX_PAGES - 1).forEach((d, i) => {
         const date = dated ? dayIsoDate(trip.startDate, i) : ''
@@ -211,8 +215,8 @@ export function wrapNote(s: string, width = 13): string {
     return [...out, line].join('\n')
 }
 
-/** 自動排一頁，不用 AI：標題、照片、日記、路線、車票、阿琵各挑一點，排在不同的角落 */
-export function autoLayout(o: { title: string; /** 深色的紙 */ dark?: boolean; materials: DayMaterials; photos: { file: string; tall: boolean }[]; stamps: ItemOf<'stamp'>[]; ap?: string }): JournalItem[] {
+/** 自動排一頁，不用 AI：標題、照片、日記、路線、車票各挑一點，排在不同的角落 */
+export function autoLayout(o: { title: string; /** 深色的紙 */ dark?: boolean; materials: DayMaterials; photos: { file: string; tall: boolean }[]; stamps: ItemOf<'stamp'>[] }): JournalItem[] {
     const { title, materials: m, photos } = o, items: JournalItem[] = []
     const photo = (p: { file: string; tall: boolean }): JournalDraft => ({ t: 'photo', file: p.file, tall: p.tall, cap: '', frame: 'pola' })
     // 半形字大約是一半寬；名字長就縮小，才不會超出紙
@@ -232,7 +236,8 @@ export function autoLayout(o: { title: string; /** 深色的紙 */ dark?: boolea
     else if (m.tickets[0]) items.push(place(m.tickets[0].draft, 210, 868, .8, 3))
     if (o.stamps[0]) items.push(place(o.stamps[0], 612, 108, .72, -10))
     else if (m.places[0]) items.push(place({ ...m.places[0].draft }, none ? 200 : 560, none ? 566 : 516, .62, -2))
-    items.push(place({ t: 'ap', art: o.ap || 'plain' }, 560, 856, .92))
+    if (m.tickets[1]) items.push(place(m.tickets[1].draft, photos[2] ? 520 : 540, 872, .74, -4))
+    else if (m.places.length > 1) items.push(place(m.places[m.places.length - 1].draft, 540, 860, .62, 3))
     return items
 }
 

@@ -139,7 +139,7 @@
       </label>
     </div>
 
-    <nav class="jp-nav" aria-label="手札工具">
+    <nav class="jp-nav" :style="{ '--tabs': TOOLS.length }" aria-label="手札工具">
       <button v-for="t in TOOLS" :key="t.id" type="button" class="jp-tab" :aria-pressed="ui.tool === t.id" :data-test="`journal-tool-${t.id}`" @click="desk.setTool(t.id)">
         <span class="relative"><font-awesome-icon :icon="t.icon" class="text-lg" /><i v-if="dots.has(t.id)" class="jp-dot" aria-label="有新的"></i></span>{{ t.label }}
       </button>
@@ -151,7 +151,7 @@
 import { computed, h, nextTick, ref, watch, type FunctionalComponent } from 'vue'
 import { AP_ARTS, ICON_ARTS } from '../../data/journalArt'
 import {
-  COLOR_NAMES, COVERS, INK_COLORS, isDark, JOURNAL_FONTS, PAPERS, PEN_COLORS, TAPE_COUNT, TEXT_COLORS, text,
+  AP_OPEN, COLOR_NAMES, COVERS, INK_COLORS, isDark, JOURNAL_FONTS, PAPERS, PEN_COLORS, TAPE_COUNT, TEXT_COLORS, text,
   type DayMaterials, type ItemOf, type JournalDraft, type JournalItem, type Material,
 } from '../../utils/journal'
 import type { Stamp } from '../../services/stampBox'
@@ -172,7 +172,7 @@ const emit = defineEmits<{
 
 const TOOLS: { id: JournalTool; label: string; icon: string }[] = [
   { id: 'photo', label: '照片', icon: 'fa-solid fa-image' }, { id: 'text', label: '文字', icon: 'fa-solid fa-font' }, { id: 'pen', label: '畫筆', icon: 'fa-solid fa-pen' }, { id: 'stamp', label: '印章', icon: 'fa-solid fa-stamp' },
-  { id: 'ap', label: '阿琵', icon: 'fa-solid fa-crow' }, { id: 'map', label: '地圖', icon: 'fa-solid fa-map' }, { id: 'icon', label: '貼紙', icon: 'fa-solid fa-note-sticky' }, { id: 'paper', label: '紙張', icon: 'fa-solid fa-file-lines' },
+  ...(AP_OPEN ? [{ id: 'ap' as const, label: '阿琵', icon: 'fa-solid fa-crow' }] : []), { id: 'map', label: '地圖', icon: 'fa-solid fa-map' }, { id: 'icon', label: '貼紙', icon: 'fa-solid fa-note-sticky' }, { id: 'paper', label: '紙張', icon: 'fa-solid fa-file-lines' },
 ]
 const MOVES: { id: LayerMove; label: string }[] = [{ id: 'top', label: '最上層' }, { id: 'up', label: '上移' }, { id: 'down', label: '下移' }, { id: 'bottom', label: '最下層' }]
 const FRAMES: { id: ItemOf<'photo'>['frame']; label: string }[] = [{ id: 'pola', label: '拍立得' }, { id: 'edge', label: '白邊' }, { id: 'plain', label: '無框' }]
@@ -238,7 +238,7 @@ watch(() => [ui.tool, ui.cur], () => { if (optsEl.value) optsEl.value.scrollTop 
 .jp-new { position: absolute; right: 3px; top: 3px; padding: 0 5px; border-radius: 9px; background: #C23B3B; color: #fff; font: 700 11px/18px sans-serif; }
 .jp-chip .jp-new { position: static; margin-left: 6px; }
 .jp-dot { position: absolute; right: -8px; top: -4px; width: 9px; height: 9px; border-radius: 50%; background: #C23B3B; }
-.jp-nav { display: grid; grid-template-columns: repeat(8, 1fr); padding: 4px 6px calc(6px + env(safe-area-inset-bottom)); border-top: 1.5px solid #DDD6C4; }
+.jp-nav { display: grid; grid-template-columns: repeat(var(--tabs), 1fr); padding: 4px 6px calc(6px + env(safe-area-inset-bottom)); border-top: 1.5px solid #DDD6C4; }
 .jp-tab { min-height: 52px; border-radius: 12px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; font-size: 12px; color: #6B665C; }
 .jp-tab[aria-pressed='true'] { background: #E6B422; color: #2E2C29; font-weight: 700; }
 .jp :is(button, input, textarea):focus-visible, .jp label:focus-within { outline: 3px solid #2E7DD1; outline-offset: 1px; }

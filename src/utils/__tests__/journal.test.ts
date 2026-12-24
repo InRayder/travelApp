@@ -24,6 +24,13 @@ describe('開一本手札', () => {
         expect(b.pages.map(p => p.date)).toEqual([undefined, '2027-01-04', '2027-01-05'])
         expect(b.pages[0].items.some(i => i.t === 'text' && i.text === '九州')).toBe(true)
     })
+    it('封面放整趟路線，沒有座標就放貼紙；阿琵還沒開放，都不會出現', () => {
+        const kinds = (t: typeof trip) => newBook('t', t).pages[0].items.map(i => i.t)
+        expect(kinds(trip)).toContain('map')
+        expect(kinds({ ...trip, days: [day([])] })).toContain('icon')
+        const auto = autoLayout({ title: 'a', materials: get('2027-01-05T12:00'), photos: [], stamps: [] })
+        expect([...kinds(trip), ...auto.map(i => i.t)]).not.toContain('ap')
+    })
     it('還沒填日期也能開', () => {
         const b = newBook('t1', { ...trip, startDate: '' })
         expect(b.pages[1].name).toMatch(/^第 1 天/)
