@@ -3,6 +3,10 @@
  * 產生可以直接匯入本 App 的 JSON。從 SettingsModal 抽出，內容未變更。
  */
 
+import { PLACE_KINDS } from './placeKinds'
+
+const KIND_UNION = PLACE_KINDS.map(k => `'${k.id}'`).join(' | ')
+
 export const SHARED_SCHEMA_DEF = `
 interface TripData {
   title: string; // 旅遊標題 (例如 "東京 5 天 4 夜")
@@ -78,6 +82,7 @@ interface Event {
   lng?: number; // 地理座標：經度 (選填)
   mapUrl?: string; // Google Maps 連結 (選填)
   category: 'fun' | 'food' | 'shop' | 'stay' | 'transport' | 'flight'; // 活動類別
+  kind?: ${KIND_UNION}; // 地點類型：這站「本身」就是這種地點才填，都不是就不要這個欄位 (選填)
   time: string; // 開始時間 (格式：HH:MM)
   endTime?: string; // 結束時間 (格式：HH:MM，選填)
   duration?: number; // 持續時間 (單位：分鐘，選填)

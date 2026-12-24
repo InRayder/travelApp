@@ -1,5 +1,6 @@
 /** 把手札裡的一樣東西變成畫面上的元件。版面拖曳要快，所以直接操作 DOM，不經過 Vue */
-import { AP_ARTS, ICON_ARTS } from '../../data/journalArt'
+import { AP_ARTS } from '../../data/journalArt'
+import { ICON_ARTS } from '../../data/placeIcons'
 import { fontOf, scalePath, sizeOf, type ItemOf, type JournalItem, type MapPoint } from '../../utils/journal'
 import { coastKeys, mapShapes, mapView, shapesToSvg, ticketShapes, TICKET_H, TICKET_W, type CoastTile } from '../../utils/journalDraw'
 

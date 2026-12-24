@@ -66,6 +66,7 @@
             <span class="block text-[13px] text-[#E8D9A8] truncate">{{ categoryLabel(selected.category) }}・{{ selected.location }}・{{ costText(selected) }}</span>
             <span class="block text-[19px] font-bold truncate">{{ selected.title }}</span>
           </span>
+          <KindChip v-if="kindOf(selected)" :kind="kindOf(selected)!" button @click="emit('kinds')" />
           <span class="flex gap-2">
             <a v-if="selectedLink" :href="selected.link" target="_blank" rel="noopener" class="dark-btn" :aria-label="selectedLink.label" :title="selectedLink.label" data-test="event-place-link"><font-awesome-icon :icon="selectedLink.icon" /></a>
             <a v-if="selected.bookingLink" :href="selected.bookingLink" target="_blank" rel="noopener" class="dark-btn" aria-label="訂房" title="訂房"><font-awesome-icon icon="fa-solid fa-calendar-check" /></a>
@@ -101,6 +102,7 @@
               <span class="w-6 h-6 rounded-full text-white text-xs font-bold flex items-center justify-center" :style="{ background: categoryStyle(item.category).pin }">{{ idx + 1 }}</span>
               <span class="font-bold tabular-nums">{{ time(item.time) }}</span>
               <span class="text-xs font-bold px-2 py-0.5 rounded-full" :style="{ background: categoryStyle(item.category).tint, color: categoryStyle(item.category).color }">{{ categoryLabel(item.category) }}</span>
+              <KindChip v-if="kindOf(item)" :kind="kindOf(item)!" />
             </span>
             <span class="font-bold truncate w-full">{{ item.title }}</span>
             <span class="text-[13px] text-[#6E695F] truncate w-full">{{ item.location }}</span>
@@ -137,6 +139,8 @@ import TripMap from './TripMap.vue'
 import { openAiSnap } from '../../composables/useAiSnap'
 import { placeLink } from '../../utils/foodLink'
 import { categoryStyle } from './categoryStyle'
+import { kindOf } from '../../utils/placeKind'
+import KindChip from '../kind/KindChip.vue'
 import { useTabletItinerary, type CostSummary } from './useTabletItinerary'
 import TabletDayExtras from './TabletDayExtras.vue'
 import TabletStayInfo from './TabletStayInfo.vue'
@@ -162,6 +166,7 @@ const emit = defineEmits<{
   (e: 'add'): void
   (e: 'check'): void
   (e: 'bookings'): void
+  (e: 'kinds'): void
   (e: 'edit', item: Event, index: number, scrollToTransport?: boolean): void
   (e: 'open-guide', item: Event): void
   (e: 'open-expense', item: Event): void

@@ -72,6 +72,8 @@
             <input v-model="form.title" class="w-full bg-gray-50 p-3 rounded-xl outline-none focus:ring-2 focus:ring-jp-mustard transition-all" placeholder="行程名稱">
           </div>
 
+          <KindField v-if="canHaveKind(form.category)" v-model="form.kind" :title="form.title" :location="form.location" :category="form.category" />
+
           <!-- 關聯導覽 (Linked Guide) -->
           <div>
             <label class="text-xs font-bold text-gray-500 block mb-1">關聯深度導覽 (Guide Link)</label>
@@ -290,6 +292,8 @@ import GuideModal from './GuideModal.vue'
 import TimeInput from './common/TimeInput.vue'
 import StayInfoFields from './event-edit/StayInfoFields.vue'
 import BookingFields from './event-edit/BookingFields.vue'
+import KindField from './kind/KindField.vue'
+import { canHaveKind } from '../utils/placeKind'
 import { bookingSuggested, cleanBooking } from '../utils/booking'
 import TransportSegmentEditor from './event-edit/TransportSegmentEditor.vue'
 import LegRoutePanel from './event-edit/LegRoutePanel.vue'
@@ -516,6 +520,8 @@ const save = () => {
   const dataToSave = { ...form.value }
   // 改回「不用訂」時留 undefined，更新時才會把舊的預訂拿掉
   dataToSave.booking = cleanBooking(dataToSave.booking)
+  // 改回「自動判斷」時也一樣要拿掉
+  dataToSave.kind = dataToSave.kind || undefined
   if (dataToSave.category === 'transport' && dataToSave.transports) {
     dataToSave.cost = sumTransportCost(dataToSave.transports)
   }
