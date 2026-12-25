@@ -31,6 +31,9 @@
             <input type="file" accept="image/*" class="hidden" data-test="share-paste-file" @change="onPickImageGo" />
           </label>
         </div>
+        <button type="button" class="mt-2 w-full h-12 rounded-2xl bg-white border border-[#E4DCC6] text-sm font-bold flex items-center justify-center gap-2" data-test="share-order" @click="openOrderImport()">
+          <font-awesome-icon icon="fa-solid fa-file-import" />匯入訂單（PDF、行事曆檔、確認信）
+        </button>
         <p v-if="clipboardNote" class="mt-2 text-xs text-[#A05A2C]" data-test="share-clipboard-note">{{ clipboardNote }}</p>
         <textarea
           v-model="pasteText"
@@ -189,6 +192,7 @@ import AddToItineraryModal from '../components/AddToItineraryModal.vue'
 import { useTripStore } from '../stores/trip'
 import { useNotificationStore } from '../stores/notification'
 import { useAiAvailable } from '../composables/useAiAvailable'
+import { openOrderImport } from '../composables/useOrderImport'
 import { openAiSnap } from '../composables/useAiSnap'
 import { shrinkImageDataUrl } from '../utils/imageResize'
 import { toAiError } from '../services/geminiClient'
@@ -456,7 +460,9 @@ onMounted(async () => {
   if (route.query.inbox) c = await takeShareInbox().catch(() => null)
   if (!c) c = sharedFromQuery(route.query as Record<string, unknown>)
   if (route.query.inbox || route.query.title || route.query.text || route.query.url) void router.replace({ query: {} })
-  if (c) await setContent(c)
+  // PDF、行事曆檔：交給「匯入訂單」
+  if (c?.file) openOrderImport(c.file)
+  else if (c) await setContent(c)
 })
 
 // AI 晚一點才開通（登入狀態載入完）時補判斷一次

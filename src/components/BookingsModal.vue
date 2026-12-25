@@ -42,6 +42,9 @@
               {{ it.booking.code }}<font-awesome-icon icon="fa-regular fa-copy" class="text-[#8A8478]" />
             </button>
           </div>
+          <button v-if="store.canEditTrip" type="button" class="min-h-12 px-4 rounded-xl border border-dashed border-[#CDBF97] text-sm font-bold flex items-center justify-center gap-2" data-test="bookings-import" @click="openOrderImport()">
+            <font-awesome-icon icon="fa-solid fa-file-import" />匯入訂單<span class="font-normal text-[#6E695F]">PDF、行事曆檔、確認信</span>
+          </button>
           <TicketGroups v-if="filter === 'all'" class="mt-2" />
         </div>
       </div>
@@ -56,6 +59,7 @@ import { useTripStore } from '../stores/trip'
 import { useNotificationStore } from '../stores/notification'
 import { BADGE_TONE, bookingBadges, bookingSummary, filterBookings, listBookings, overdue, shortDate, type BookingFilter, type BookingItem } from '../utils/booking'
 import { localIsoDate } from '../utils/today'
+import { openOrderImport } from '../composables/useOrderImport'
 import { tickets } from '../services/tickets'
 import TicketGroups from './ticket/TicketGroups.vue'
 

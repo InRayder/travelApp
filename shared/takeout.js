@@ -66,11 +66,13 @@ const DAY = 1440
 
 const TW_AIRPORTS = ['TPE', 'TSA', 'KHH', 'RMQ', 'TNN']
 
+/** 機場在哪個時區：台灣的機場用台灣時間，其他當作在目的地 */
+export const airportZone = (code, tz) => TW_AIRPORTS.includes(String(code || '').trim().toUpperCase()) ? HOME_ZONE : tz
+
 /** 航班的起飛、抵達各用當地時間；其他都用目的地時區 */
 function zonesOf(e, tz) {
     const f = (e.transports || []).find(t => t.type === 'flight')
-    const at = (code) => TW_AIRPORTS.includes(String(code || '').trim().toUpperCase()) ? HOME_ZONE : tz
-    return f ? [at(f.depAirport), at(f.arrAirport)] : [tz, tz]
+    return f ? [airportZone(f.depAirport, tz), airportZone(f.arrAirport, tz)] : [tz, tz]
 }
 
 /** 這一站的開始、結束（UTC 毫秒）；沒填時間回傳 null */

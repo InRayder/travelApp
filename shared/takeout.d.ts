@@ -7,6 +7,8 @@ export type OutEvent = Pick<Event, 'id' | 'title' | 'location' | 'lat' | 'lng' |
 export function outEvent(e: Event, opts?: { notes?: boolean }): OutEvent
 export function legText(t: OutTransport): string
 
+export function airportZone(code: string | undefined, tz: string): string
+
 export interface TripForCalendar {
     title: string
     startDate: string
