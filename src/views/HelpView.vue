@@ -34,7 +34,7 @@
           <h1 class="mt-0.5 text-2xl md:text-[30px] font-black">使用說明</h1>
           <p class="mt-1 text-xs text-[#8A8375]">{{ appName }} v{{ appVersion }}</p>
           <button type="button" class="mt-3 h-11 px-4 rounded-full bg-[#2E2C29] text-white text-sm font-bold inline-flex items-center gap-2" data-test="help-intro" @click="store.openOnboarding()">
-            <font-awesome-icon icon="fa-solid fa-circle-play" class="text-[#E6B422]" />看 52 秒開場影片
+            <font-awesome-icon icon="fa-solid fa-circle-play" class="text-[#E6B422]" />看 62 秒開場影片
           </button>
         </header>
 

@@ -79,9 +79,9 @@
 .jn-ap { position: relative; }
 .jn-ap img, .jn-ap svg { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
 .jn-ap img { filter: drop-shadow(0 4px 4px #0004); }
-.jn-ap .eye { transform-box: view-box; transform-origin: 117px 56px; animation: jn-blink 5.3s linear infinite; }
-.jn-ap .sw { animation: jn-sway 2.6s ease-in-out infinite; }
-.jn-ap .crs { transform-origin: 74px 36px; animation: jn-sway 3.1s ease-in-out infinite; }
+/* 阿琵的動作在 mascot.css。白邊是一張不會動的圖，所以頭和手上的東西動小一點，才不會跑出白邊 */
+.jn-ap .ap-head { animation-name: jn-ap-head; }
+.jn-ap .ap-swing { animation-name: jn-ap-swing; }
 .jn-icon { border-radius: 999px; background: #fff; padding: 18px; box-sizing: border-box; box-shadow: 0 1px 2px #0003, 0 4px 8px #0003; }
 .jn-icon svg, .jn-badge svg { width: 100%; height: 100%; }
 .jn-badge { filter: drop-shadow(0 3px 3px #0003); }
@@ -99,8 +99,8 @@
 .jn-pop > * { animation: jn-pop .26s ease-out; }
 @keyframes jn-pop { 0%, 100% { transform: none; } 45% { transform: scale(1.07); } }
 @keyframes jn-hit { 0% { transform: scale(1.7); opacity: 0; } 55% { transform: scale(.94); opacity: 1; } 100% { transform: none; } }
-@keyframes jn-blink { 0%, 42%, 46%, 100% { transform: none; } 44% { transform: scaleY(.08); } }
-@keyframes jn-sway { 0%, 100% { transform: rotate(-3deg); } 50% { transform: rotate(4deg); } }
+@keyframes jn-ap-head { 0%, 18%, 43%, 60%, 85%, 100% { transform: none; } 24%, 37% { transform: rotate(-3deg); } 66%, 78% { transform: rotate(2.5deg); } }
+@keyframes jn-ap-swing { 0%, 100% { transform: rotate(-2.5deg); } 50% { transform: rotate(3deg); } }
 
 /* 哪些時候不能碰到紙上的東西 */
 .jn-draw .jn-it, .jn-draw .jn-k-ink path, .jn-arm .jn-it, .jn-arm .jn-k-ink path, .jn-view-only .jn-it, .jn-view-only .jn-k-ink path, .jn-it.jn-locked, .jn-it.jn-locked path { pointer-events: none !important; }

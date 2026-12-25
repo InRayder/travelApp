@@ -24,7 +24,7 @@ beforeEach(() => {
 afterEach(() => vi.useRealTimers())
 
 describe('開場影片', () => {
-    it('10 幕頭尾相接、落在小節上，插圖沒有會撞名的 id，每個動作都找得到對象', () => {
+    it('每一幕頭尾相接、落在小節上，插圖沒有會撞名的 id，每個動作都找得到對象', () => {
         let t = 0
         for (const s of SCENES) {
             expect(s.t, s.id).toBe(t)
@@ -32,7 +32,10 @@ describe('開場影片', () => {
             expect(s.key, s.id).toBeLessThan(s.d)
             const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg')
             svg.innerHTML = s.art()
-            expect(svg.querySelector('[id]'), s.id).toBeNull()
+            // 貼紙的裁切要用 id：同一頁再畫一次也不能重複
+            const ids = (x: string) => [...x.matchAll(/ id="([^"]+)"/g)].map(m => m[1])
+            const both = [...ids(svg.innerHTML), ...ids(s.art())]
+            expect(new Set(both).size, s.id).toBe(both.length)
             expect(svg.innerHTML, s.id).not.toMatch(/undefined|NaN/)
             for (const [q] of s.moves) expect(svg.querySelector(q), `${s.id} ${q}`).toBeTruthy()
             t += s.d

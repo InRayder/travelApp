@@ -1,7 +1,10 @@
-/** 開場影片的內容：10 幕 52 秒，配樂 120 BPM（一小節 2 秒，換幕都落在小節頭，要改時間請連 scripts/intro-music.py 一起改）。
+/** 開場影片的內容：12 幕 62 秒，配樂 120 BPM（一小節 2 秒，換幕都落在小節頭，要改時間請連 scripts/intro-music.py 一起改）。
  * 插圖座標 400×500，下緣貼齊畫面底部；背景往四周多畫，直式橫式都蓋得滿。阿琵和場景沿用 App 的插圖。 */
 import { TD_BOOK, TD_CAMERA, TD_PALS, TD_PURSE, TD_RAINY, TD_TRAIN } from '../today/art'
 import { AP_CHEER, AP_FLYING, AP_LOST, AP_SITTING } from '../mascot/apei'
+import { dollInner, wearThumb } from '../mascot/doll'
+import { badgeSvg } from '../../utils/badgeSvg'
+import type { Outfit } from '../../utils/wardrobe'
 
 /** [選擇器, 開始秒, 長度秒, 影格, 緩動] */
 export type Move = [string, number, number, PropertyIndexedKeyframes, string]
@@ -146,7 +149,29 @@ export const SCENES:Scene[]=[
  moves:[go('.bk',.1,.6,'translateY(320px)','none',E.back),['.ph',.9,.7,{transform:['translate(-80px,-330px) rotate(-50deg)','none'],opacity:[0,1]},E.out],pop('.tp',1.6,.3),['.tc',1.4,.6,{transform:['translate(60px,-330px) rotate(60deg)','none'],opacity:[0,1]},E.out],['.mp',1.9,.6,{transform:['translate(140px,-360px) rotate(-60deg)','none'],opacity:[0,1]},E.out],show('.tx',2.4,.4),
   ['.sm',2.75,.25,{transform:['translateY(-60px) scale(2.4)','none'],opacity:[0,1]},E.in],['.bk',3,.3,{transform:['none','translateY(7px)','none']},E.out],...[1,2,3].map((i,n):Move=>[`.f${i}`,.6+n*.5,4,{transform:['translateY(-160px) rotate(0)','translate(-60px,420px) rotate(320deg)']},E.lin])]},
 
-{id:'bye',t:46,d:6,key:3.4,bg:'#CFE6EE',ink:INK,title:['換你出發'],button:'開始我的旅程',
+{id:'collect',t:46,d:6,key:4.8,bg:'#F6CF57',ink:INK,title:['去過的地方','變成貼紙'],sub:'地點、美食、成就，越去外框越高級',
+ art(){// 一頁圖鑑：先是空格，再一張一張貼上去；水族館那張最後升成金框
+  const st=(id:string,name:string,lv=1)=>badgeSvg({id,name,date:'2027-01-06',lv}).replace('<svg ','<svg x="-63" y="-67" ');
+  const slot=(i:number,id:string,name:string)=>{const x=[78,200,322][i%3],y=i<3?88:226;return at(x,y,.92,k('o o'+i,`<circle r="48" fill="#F3EBD8" stroke="#CFC6B1" stroke-width="3" stroke-dasharray="3 8" stroke-linecap="round"/>`+T(0,13,'?',38,'#CFC6B1','middle'))+k('s s'+i,st(id,name)));};
+  return ground(440,'#E3B53E')+R(10,12,380,296,W,16)+R(10,12,380,296,'none',16,'stroke="#E9DDBF" stroke-width="3"')
+  +slot(0,'kind:shrine','太宰府天滿宮')+slot(1,'food:ramen','博多拉麵')+slot(2,'kind:onsen','由布院溫泉')+slot(3,'ach:rail','鐵道迷')+slot(4,'kind:aquarium','海之中道')+slot(5,'city:jp:福岡','福岡')
+  +at(200,226,.92,k('up',st('kind:aquarium','海之中道',3)))
+  +k('tg',at(200,308,1,R(-62,-17,124,34,RED,17)+T(0,6.5,'第 5 次，金框',16,W,'middle')))
+  +k('ap',at(120,322,.78,AP_CHEER));},
+ moves:[...[0,1,2,3,4,5].map((i):Move=>[`.s${i}`,.7+i*.45,.4,{transform:['translateY(-40px) scale(1.7) rotate(-14deg)','none'],opacity:[0,1]},E.out]),...[0,1,2,3,4,5].map((i):Move=>[`.o${i}`,1+i*.45,.12,{opacity:[1,0]},E.lin]),
+  go('.ap',.2,.6,'translateY(200px)','none',E.back),['.s4',4,.2,{opacity:[1,0]},E.lin],['.up',4,.5,{transform:['scale(.7) rotate(-20deg)','none'],opacity:[0,1]},E.back],pop('.tg',4.3,.35)]},
+
+{id:'dress',t:52,d:4,key:3.2,bg:'#BFD8AE',ink:INK,title:['收集越多','阿琵越會穿'],sub:'22 件裝扮、12 個背景，隨你搭',
+ art(){const hang=(x:number,slot:string,id:string,w:number)=>P(`M${x} 34v14`,'none','#8A6138',3)+wearThumb(slot,id).replace('<svg ',`<svg x="${x-w/2}" y="48" width="${w}" height="${w}" preserveAspectRatio="xMidYMin meet" `);
+  const look=(n:number,on:Outfit)=>k('lk k'+n,`<g>${dollInner(on,true)}</g>`);
+  return ground(462,'#8FA177')+R(-1600,24,3600,10,'#8A6138',0)
+  +hang(36,'hat','knit',62)+hang(104,'neck','lei',58)+hang(296,'hat','station',62)+hang(366,'hand','bag',52)
+  +C(200,296,168,'#F3E7CA')+k('c1',C(200,296,168,'#A9D3DD'))+k('c2',C(200,296,168,'#F2B8A8'))
+  +at(74,216,1.26,look(0,{hat:'bamboo',neck:'scarf'})+look(1,{hat:'sailor',face:'shade',neck:'scarf',feet:'slip'})+look(2,{hat:'kabuto',neck:'omamori',hand:'lamp',feet:'geta'}));},
+ moves:[go('.k0',.15,.55,'translateY(260px)','none',E.back),
+  ...[1,2].flatMap((n):Move[]=>[pop('.c'+n,n*1.15+.1,.5),[`.k${n-1}`,n*1.15+.1,.12,{opacity:[1,0]},E.lin],[`.k${n}`,n*1.15+.1,.5,{transform:['translateY(-16px) scale(.7,1.08)','translateY(-10px) scale(1.06,.96)','none'],opacity:[0,1,1]},E.out]])]},
+
+{id:'bye',t:56,d:6,key:3.4,bg:'#CFE6EE',ink:INK,title:['換你出發'],button:'開始我的旅程',
  art(){return C(330,120,44,'#F6CF57')+P('M-1600 420C-600 340-300 400 0 360S700 340 2000 410v200H-1600z','#A9C48F')+ground(448,'#EBCB8B')
   +`<g style="--p:-420px;animation:ap-drift 40s linear infinite">${cloud(10,120,1.5)+cloud(430,120,1.5)+cloud(250,190,1)+cloud(670,190,1)}</g>`+k('pl',P('M-1700 60H-70','none',W,5,'stroke-dasharray="2 14"')+plane(-10,56,1))
   +k('p1',at(-26,300,.74,pal(AP_CHEER,'#E58AA0')))+k('p2',at(426,300,.74,`<g transform="scale(-1 1)">${pal(AP_CHEER,'#5B84B1')}</g>`))
@@ -154,7 +179,7 @@ export const SCENES:Scene[]=[
  moves:[drop('.su',.2,-260,.6),['.ap',.7,.6,{transform:['translateY(-330px)','none']},E.back],go('.p1',1.2,.5,'translate(-160px,120px)','none',E.back),go('.p2',1.4,.5,'translate(160px,120px)','none',E.back),go('.pl',1,4.6,'translateX(-900px)','translateX(760px)',E.lin)]},
 ];
 /** 全長（秒） */
-export const TOTAL=52;
+export const TOTAL=62;
 
 /** 封面：阿琵在登機門等，大窗外停著飛機 */
 export const coverArt=()=>ground(440,'#C98F3C')+R(-1600,436,3600,6,'#A87125')
