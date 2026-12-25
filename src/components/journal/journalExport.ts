@@ -2,7 +2,10 @@
 import { COVERS, fontOf, HAND, isDark, PAGE_H, PAGE_W, scalePath, sizeOf, type JournalItem, type JournalPage } from '../../utils/journal'
 import { loadStickerArt } from '../collect/stickerArt'
 import { mapShapes, shapesToCanvas, ticketShapes, TICKET_H, TICKET_W } from '../../utils/journalDraw'
-import { apArt, apBack, apSvg, iconSvg, itemElement, loadCoast, tintStamp } from './itemDom'
+import { lookOf } from '../../utils/wardrobe'
+import { dollBox, dollSvg } from '../mascot/doll'
+import { apBack } from './apBack'
+import { iconSvg, itemElement, loadCoast, tintStamp } from './itemDom'
 
 const SCALE = 2
 type G = CanvasRenderingContext2D
@@ -141,12 +144,12 @@ async function drawItem(g: G, i: JournalItem, fileUrl: (id: string) => string, d
         noShadow(g)
         shapesToCanvas(g, rest)
     } else if (i.t === 'ap') {
-        const a = apArt(i.art), [back, front] = await Promise.all([image(apBack(a.k)), svgImage(apSvg(a.k))])
-        at(a.box[2], a.box[3])
+        const on = lookOf(i), box = dollBox(on), [back, front] = await Promise.all([apBack(on).then(image), svgImage(dollSvg(on))])
+        at(box[2], box[3])
         shadow(g, i.s, 4, 6, '#0004')
-        if (back) g.drawImage(back, 0, 0, a.box[2], a.box[3])
+        if (back) g.drawImage(back, 0, 0, box[2], box[3])
         noShadow(g)
-        if (front) g.drawImage(front, 0, 0, a.box[2], a.box[3])
+        if (front) g.drawImage(front, 0, 0, box[2], box[3])
     } else if (i.t === 'icon') {
         const im = await svgImage(iconSvg(i.art)), n = Math.min(w, h) - 36
         at(w, h)

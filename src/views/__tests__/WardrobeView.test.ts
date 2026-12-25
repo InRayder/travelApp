@@ -1,0 +1,86 @@
+// @vitest-environment jsdom
+import { flushPromises, mount } from '@vue/test-utils'
+import { createPinia, setActivePinia } from 'pinia'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+
+vi.mock('../../services/firebase', () => ({ isCloudConfigured: false, firebaseConfig: {}, getFirebase: async () => ({ db: {}, app: {}, auth: {} }) }))
+
+import WardrobeView from '../WardrobeView.vue'
+import { collectionState } from '../../services/collection'
+import { looks, owned, removeLook, startWardrobe, wear, wearing } from '../../services/wardrobe'
+import { useNotificationStore } from '../../stores/notification'
+import type { TripFacts } from '../../utils/collection'
+
+const castles = (n: number): TripFacts => ({ v: 1, title: '城', start: '2026-07-01', end: '2026-07-02', places: Array.from({ length: n }, (_, i) => ({ n: `城 ${i}`, d: '2026-07-01', k: 'castle' })), moves: [], hits: {}, updatedAt: '' })
+const open = () => mount(WardrobeView, { global: { stubs: { RouterLink: { template: '<a><slot /></a>' }, 'font-awesome-icon': true } } })
+const t = (q: string) => `[data-test="${q}"]`
+
+beforeEach(() => {
+    localStorage.clear()
+    setActivePinia(createPinia())
+    collectionState.local = {}
+    looks.value.forEach(l => removeLook(l.id))
+    wear({ on: { hat: 'bamboo' }, bg: 'sea' })
+})
+
+describe('阿琵的衣櫃', () => {
+    it('點一件穿上，再點一次脫下，並且存在這台裝置', async () => {
+        const w = open()
+        await w.find(t('gear-hat:bamboo')).trigger('click')
+        expect(wearing.value.on.hat).toBeUndefined()
+        await w.find(t('wardrobe-tab-feet')).trigger('click')
+        await w.find(t('gear-feet:slip')).trigger('click')
+        expect(wearing.value.on).toEqual({ feet: 'slip' })
+        expect(JSON.parse(localStorage.getItem('easy_trip_wardrobe_v1:me')!).on).toEqual({ feet: 'slip' })
+    })
+    it('沒拿到的只能試穿，不會留下來', async () => {
+        collectionState.local = { a: castles(2) }
+        const w = open()
+        await w.find(t('gear-hat:kabuto')).trigger('click')
+        expect(w.find(t('wardrobe-trial')).text()).toContain('現在 2 / 3')
+        expect(w.find(t('gear-hat:kabuto')).attributes('aria-pressed')).toBe('true')
+        expect(w.find(t('wardrobe-save')).exists()).toBe(false)
+        expect(wearing.value.on.hat).toBe('bamboo')
+        await w.find(t('wardrobe-untry')).trigger('click')
+        expect(w.find(t('gear-hat:bamboo')).attributes('aria-pressed')).toBe('true')
+    })
+    it('存一套、改名字、換回來、刪掉', async () => {
+        const w = open()
+        await w.find(t('wardrobe-save')).trigger('click')
+        await flushPromises()
+        await w.find(t('wardrobe-name')).setValue('夏天的海')
+        expect(looks.value.map(l => [l.name, l.on, l.bg])).toEqual([['夏天的海', { hat: 'bamboo' }, 'sea']])
+        // 一樣的不重複存
+        await w.find(t('wardrobe-save')).trigger('click')
+        expect(looks.value).toHaveLength(1)
+        await w.find(t('wardrobe-clear')).trigger('click')
+        expect(wearing.value.on).toEqual({})
+        await w.find(t('wardrobe-look')).trigger('click')
+        expect(wearing.value.on).toEqual({ hat: 'bamboo' })
+        removeLook(looks.value[0].id)
+        await flushPromises()
+        expect(w.find(t('wardrobe-looks')).exists()).toBe(false)
+    })
+    it('隨便搭只會用到有的', async () => {
+        const w = open()
+        for (let i = 0; i < 20; i++) {
+            await w.find(t('wardrobe-shuffle')).trigger('click')
+            for (const [slot, id] of Object.entries(wearing.value.on)) expect(owned.value.has(`${slot}:${id}`)).toBe(true)
+            expect(owned.value.has(`bg:${wearing.value.bg}`)).toBe(true)
+        }
+    })
+    it('拿到新裝扮時通知一次，一開始就有的不通知', async () => {
+        vi.useFakeTimers()
+        startWardrobe()
+        await vi.advanceTimersByTimeAsync(3000)
+        const notify = useNotificationStore()
+        expect(notify.notifications).toHaveLength(0)
+        collectionState.local = { a: castles(3) }
+        await vi.advanceTimersByTimeAsync(3000)
+        expect(notify.notifications.map(n => n.message)).toEqual(['阿琵的衣櫃多了「武士頭盔」'])
+        collectionState.local = { a: castles(4) }
+        await vi.advanceTimersByTimeAsync(3000)
+        expect(notify.notifications).toHaveLength(1)
+        vi.useRealTimers()
+    })
+})
