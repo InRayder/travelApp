@@ -10,7 +10,7 @@
 
       <div class="mt-3 grid gap-4 md:grid-cols-[minmax(0,1fr)_minmax(0,1.1fr)] md:gap-6 md:items-start">
         <div class="sticky top-0 z-10 -mx-1.5 px-1.5 bg-[#FDFCF6] pt-1 pb-2 md:top-4">
-          <DollStage ref="stage" :on="shown.on" :bg="shown.bg" class="h-[clamp(180px,32vh,300px)] md:h-auto md:aspect-[362/280] rounded-[22px]" />
+          <DollStage ref="stage" data-tour="wardrobe" :on="shown.on" :bg="shown.bg" class="h-[clamp(180px,32vh,300px)] md:h-auto md:aspect-[362/280] rounded-[22px]" />
           <p v-if="trial" class="mt-2 min-h-11 rounded-2xl bg-[#FFF4D2] px-3.5 py-2 text-sm flex items-center gap-2" role="status" data-test="wardrobe-trial">
             <span class="flex-1">試穿「{{ trial.name }}」。{{ trial.how }}就能收進衣櫃<template v-if="trial.goal > 1">，現在 {{ trial.have }} / {{ trial.goal }}</template></span>
             <button type="button" class="shrink-0 h-9 px-3 rounded-xl font-bold bg-white" data-test="wardrobe-untry" @click="trial = null">脫下</button>
@@ -76,12 +76,13 @@ import { BACKS, SLOTS, WEARS, type Gear, type Slot } from '../data/wardrobe'
 import { collection, fillPastTrips } from '../services/collection'
 import { looks, markGearSeen, newGear, owned, removeLook, renameLook, saveLook, wear, wearing } from '../services/wardrobe'
 import { useNotificationStore } from '../stores/notification'
+import { useTripStore } from '../stores/trip'
 import { cleanOutfit, MAX_LOOKS, NAME_MAX, outfitKey, progress, wearKey, type Outfit, type SavedLook } from '../utils/wardrobe'
 
 type Tab = Slot | 'bg'
 const TABS: { id: Tab; name: string }[] = [...SLOTS, { id: 'bg', name: '背景' }]
 const TOTAL = WEARS.length + BACKS.length
-const ask = useConfirmModal(), notify = useNotificationStore()
+const ask = useConfirmModal(), notify = useNotificationStore(), store = useTripStore()
 const stage = ref<InstanceType<typeof DollStage> | null>(null)
 const tab = ref<Tab>('hat')
 
@@ -150,5 +151,6 @@ const askRemove = (l: SavedLook) => ask.open('刪除這一套？', `「${l.name}
 const isNew = (key: string) => newGear.value.has(key)
 const fresh = (t: Tab) => [...newGear.value].some(k => k.startsWith(`${t}:`))
 onMounted(() => { void fillPastTrips(); tab.value = TABS.find(t => fresh(t.id))?.id || 'hat' })
-onBeforeUnmount(() => markGearSeen(owned.value))
+// 導覽只是路過，新拿到的還是要標「新」
+onBeforeUnmount(() => store.tour || markGearSeen(owned.value))
 </script>

@@ -104,8 +104,9 @@ async function open() {
     got.files.forEach((v, k) => files.set(k, v))
     const book = refreshDays(got.book || newBook(id, store), store), today = book.pages.findIndex(p => p.date === localIsoDate(new Date()))
     // 第一次打開時每樣都是新的，不用標；之後多出來的才標
-    if (!got.book) { markSeen(id, keys.value); save(book) }
-    before.value = seenMaterials(id)
+    // 導覽中只是看看，不幫忙存一本
+    if (!got.book && !store.tour) { markSeen(id, keys.value); save(book) }
+    before.value = got.book || !store.tour ? seenMaterials(id) : new Set(keys.value)
     seen.clear()
     // 旅途中直接翻到今天那一頁
     desk.value = new JournalDesk(deskEl.value, book, got.book && today > 0 ? today : 0, { fileUrl, save, blocked: () => making.value })
@@ -117,6 +118,8 @@ async function open() {
 }
 onMounted(open)
 watch(() => store.id, id => { if (id !== tripId) void open() })
+// 導覽停在這一頁就結束：重新打開，變回一般的手札
+watch(() => store.tour, t => { if (!t) void open() })
 onBeforeUnmount(() => {
   closed = true
   desk.value?.commit()
@@ -166,7 +169,7 @@ const dots = computed(() => new Set((Object.keys(ofTool.value) as JournalTool[])
 // 打開那個分頁就算看過了
 watch([() => ui.value?.tool, ofTool], () => {
   const got = ui.value && !ui.value.reading && ofTool.value[ui.value.tool]?.filter(k => keys.value.includes(k))
-  if (!got || !got.length) return
+  if (!got || !got.length || store.tour) return
   got.forEach(k => seen.add(k))
   markSeen(tripId, got)
 }, { immediate: true })

@@ -1,5 +1,5 @@
 <template>
-  <div class="px-4 pb-2 bg-jp-cream z-10 shrink-0 shadow-sm relative">
+  <div class="px-4 pb-2 bg-jp-cream z-10 shrink-0 shadow-sm relative" data-tour="days">
     <ScrollRow row-class="flex gap-3 pb-2 pt-2 snap-x px-1 select-none" :active-key="currentDayIndex">
       <div v-for="(day, index) in days" :key="index"
            :aria-selected="currentDayIndex === index"

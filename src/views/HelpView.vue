@@ -33,9 +33,14 @@
           <div class="text-sm text-[#6E695F]">每個功能在哪裡、怎麼用、要注意什麼</div>
           <h1 class="mt-0.5 text-2xl md:text-[30px] font-black">使用說明</h1>
           <p class="mt-1 text-xs text-[#8A8375]">{{ appName }} v{{ appVersion }}</p>
-          <button type="button" class="mt-3 h-11 px-4 rounded-full bg-[#2E2C29] text-white text-sm font-bold inline-flex items-center gap-2" data-test="help-intro" @click="store.openOnboarding()">
-            <font-awesome-icon icon="fa-solid fa-circle-play" class="text-[#E6B422]" />看 52 秒開場影片
-          </button>
+          <div class="mt-3 flex flex-wrap gap-2">
+            <button type="button" class="h-11 px-4 rounded-full bg-[#2E2C29] text-white text-sm font-bold inline-flex items-center gap-2" data-test="help-tour" @click="store.startTour()">
+              <font-awesome-icon icon="fa-solid fa-flag" class="text-[#E6B422]" />帶我走一圈
+            </button>
+            <button type="button" class="h-11 px-4 rounded-full bg-white border border-[#DCD4BF] text-sm font-bold inline-flex items-center gap-2" data-test="help-intro" @click="store.openOnboarding()">
+              <font-awesome-icon icon="fa-solid fa-circle-play" class="text-[#B8860B]" />看 52 秒開場影片
+            </button>
+          </div>
         </header>
 
         <!-- 搜尋＋篩選 -->

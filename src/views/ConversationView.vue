@@ -79,6 +79,7 @@
           <ConversationCard 
             v-for="phrase in currentCategory.phrases" 
             :key="phrase.id" 
+            data-tour="phrase"
             :phrase="phrase" 
             :isCustom="selectedCategory === 'custom'"
             @edit="handleEditPhrase"
