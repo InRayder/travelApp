@@ -139,9 +139,9 @@ const RESERVE_CATS = ['food', 'fun', 'shop']
 
 /**
  * 算出整趟行程的提醒（只留還沒到、60 天內的，最多 200 則）：
- * - morning 07:30：今天天氣（伺服器送出時查）與第一站
+ * - morning 07:30：今天天氣（伺服器送出時查）與第一站；在日本的最後一天多一句退稅
  * - leave：每站出發前 N 分鐘
- * - evening 21:30：記帳、今天最喜歡哪一站
+ * - evening 21:30：記帳、今天最喜歡哪一站；在日本的最後一晚改提醒把退稅的東西放一起
  * - checkout：退房前 45 分鐘（沒填時間 09:30）
  * - lastTrain：回住宿的末班前 40 分鐘（「今天」頁查到的末班，或回住宿那段交通的班次表）
  * - reserve：已訂、有時間的餐廳／景點：前一天 20:00 與開始前 60 分鐘
@@ -162,6 +162,8 @@ export function buildReminders(days, startDate, timeZone, prefs, now = Date.now(
         const all = Array.isArray(day?.events) ? day.events : []
         const events = all.filter(e => e && e.time).sort((a, b) => String(a.time).localeCompare(String(b.time)))
         const tag = `Day ${i + 1}`
+        // 日本退稅要在託運行李前辦：回國前一晚（收行李時）和當天早上提醒
+        const taxDay = timeZone === ZONES.jp ? days.length - 1 - i : -1
 
         if (p.morning) {
             const first = events[0]
@@ -169,7 +171,8 @@ export function buildReminders(days, startDate, timeZone, prefs, now = Date.now(
             out.push({
                 id: `m-${date}`, kind: 'morning', at: zonedToUtc(date, 7 * 60 + 30, timeZone),
                 title: `早安！${tag}`,
-                body: first ? `第一站 ${first.time} ${first.title}，共 ${events.length} 站` : '今天沒有排行程，自由活動',
+                body: (first ? `第一站 ${first.time} ${first.title}，共 ${events.length} 站` : '今天沒有排行程，自由活動')
+                    + (taxDay === 0 ? '。有要退稅的，託運行李前先辦' : ''),
                 url: '/today', ...(spot ? { lat: spot.lat, lng: spot.lng } : {}), date,
             })
         }
@@ -193,7 +196,7 @@ export function buildReminders(days, startDate, timeZone, prefs, now = Date.now(
             out.push({
                 id: `e-${date}`, kind: 'evening', at: zonedToUtc(date, 21 * 60 + 30, timeZone),
                 title: '今天辛苦了',
-                body: '記一下今天的花費，順便選出今天最喜歡的一站吧',
+                body: taxDay === 1 ? '明天回國，要退稅的東西、收據和護照先放一起，託運行李前要辦' : '記一下今天的花費，順便選出今天最喜歡的一站吧',
                 url: '/today',
             })
         }

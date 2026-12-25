@@ -17,11 +17,18 @@ describe('旅途提醒', () => {
         }] as never
         const r = buildReminders(days, '2027-01-04', 'Asia/Tokyo', DEFAULT_PREFS, Date.UTC(2026, 11, 1))
         expect(r.map(x => x.kind)).toEqual(['morning', 'leave', 'leave', 'evening', 'recap'])
-        expect(r[0]).toMatchObject({ body: '第一站 09:17 由布院之森，共 2 站', lat: 33.26, date: '2027-01-04' })
+        expect(r[0]).toMatchObject({ body: '第一站 09:17 由布院之森，共 2 站。有要退稅的，託運行李前先辦', lat: 33.26, date: '2027-01-04' })
         expect(new Date(r[1].at).toISOString()).toBe('2027-01-04T00:02:00.000Z')
         expect(r[1].body).toBe('下一站：由布院之森（特急 由布院之森 09:17）')
         const later = buildReminders(days, '2027-01-04', 'Asia/Tokyo', DEFAULT_PREFS, Date.UTC(2027, 0, 4, 2))
         expect(later.map(x => x.kind)).toEqual(['leave', 'evening', 'recap'])
+    })
+    it('日本回國前一晚和當天早上提醒退稅，其他國家不會', () => {
+        const days = ['1/6', '1/7', '1/8'].map(d => ({ dateStr: d, events: [{ title: '博多', time: '10:00' }] })) as never
+        const taxed = (tz: string) => buildReminders(days, '2027-01-06', tz, DEFAULT_PREFS, Date.UTC(2026, 11, 20))
+            .filter(x => x.body.includes('退稅')).map(x => `${x.kind} ${new Date(x.at).toISOString()}`)
+        expect(taxed('Asia/Tokyo')).toEqual(['evening 2027-01-07T12:30:00.000Z', 'morning 2027-01-07T22:30:00.000Z'])
+        expect(taxed('Asia/Seoul')).toEqual([])
     })
     it('可以關掉某種提醒', () => {
         const days = [{ dateStr: '1/4', events: [{ title: 'A', time: '10:00' }] }] as never

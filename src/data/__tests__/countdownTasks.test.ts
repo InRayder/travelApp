@@ -14,6 +14,11 @@ describe('出發倒數任務', () => {
         expect(ids[0]).toBe('checkin')
         expect(ids).toContain('kr-etas')
         expect(ids).not.toContain('vjw')
+        expect(ids).not.toContain('tax-refund')
+    })
+    it('日本出發前 7 天才提醒退稅新制', () => {
+        expect(tasksFor(8, 'jp').map(t => t.id)).not.toContain('tax-refund')
+        expect(tasksFor(7, 'jp').map(t => t.id)).toContain('tax-refund')
     })
     it('還很久（D-90）沒有任務', () => {
         expect(tasksFor(90, 'jp')).toEqual([])
