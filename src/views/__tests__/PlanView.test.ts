@@ -1,0 +1,119 @@
+import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
+import { enableAutoUnmount, flushPromises, mount } from '@vue/test-utils'
+import { createPinia, setActivePinia } from 'pinia'
+import { createMemoryHistory, createRouter } from 'vue-router'
+
+const uploadLocalTrip = vi.fn(async () => 'cloud-id')
+vi.mock('../../services/cloudSync', () => ({ uploadLocalTrip: (...a: unknown[]) => uploadLocalTrip(...(a as [])), deleteTrip: vi.fn() }))
+
+import PlanView from '../PlanView.vue'
+import { useAuthStore } from '../../stores/auth'
+import { useTripStore } from '../../stores/trip'
+import { useTripListStore } from '../../stores/tripList'
+
+enableAutoUnmount(afterEach)
+const Blank = { template: '<div />' }
+const open = async () => {
+    const router = createRouter({ history: createMemoryHistory(), routes: [{ path: '/', component: Blank }, { path: '/plan', component: PlanView }, { path: '/checklist', component: Blank }] })
+    await router.push('/plan')
+    const w = mount(PlanView, { global: { plugins: [router], stubs: { 'font-awesome-icon': true, PlanMap: true, FlightScene: true, MapScene: true, TripWizardModal: true, transition: false } } })
+    const el = (n: string) => w.find(`[data-test="${n}"]`)
+    const tap = async (n: string) => { await el(n).trigger('click'); await flushPromises() }
+    return { w, router, el, tap, step: () => el('plan-view').attributes('data-step') }
+}
+const blank = async (p: Awaited<ReturnType<typeof open>>, title: string, sync?: boolean) => {
+    await p.tap('plan-blank')
+    if (sync !== undefined) await p.el('sync-new-trip').setValue(sync)
+    await p.w.find('input[placeholder="輸入行程名稱"]').setValue(title)
+    await p.w.findAll('button').find(b => b.text() === '建立')!.trigger('click')
+    await flushPromises()
+}
+
+beforeEach(() => {
+    localStorage.clear()
+    setActivePinia(createPinia())
+    uploadLocalTrip.mockClear()
+})
+
+describe('五步規劃', () => {
+    it('從頭走到尾，建立行程、清單，草稿清掉', async () => {
+        const p = await open()
+        await p.tap('plan-begin')
+        await p.tap('plan-next')
+        expect(p.step()).toBe('pick')
+        expect(p.el('plan-next').attributes('disabled')).toBeDefined()
+        for (const id of ['f-hakata1', 'f-dazaifu1', 'f-dazaifu2']) await p.tap(`plan-spot-${id}`)
+        await p.tap('plan-next')
+        expect(p.step()).toBe('days')
+        await p.tap('plan-next')
+        await p.tap('plan-next')
+        expect(p.step()).toBe('check')
+        await p.tap('plan-next')
+        expect(p.step()).toBe('done')
+        const store = useTripStore()
+        expect(store.days).toHaveLength(4)
+        expect(store.days.flatMap(d => d.events).filter(e => e.title.includes('太宰府') || e.title.includes('運河城'))).toHaveLength(2)
+        expect(store.checklists.length).toBeGreaterThan(0)
+        expect(useTripListStore().trips.some(t => t.title === '福岡 4 天')).toBe(true)
+        expect(localStorage.getItem('easytrip_plan_draft_v1')).toBeNull()
+        expect(uploadLocalTrip).not.toHaveBeenCalled()
+    })
+    it('換天可以復原', async () => {
+        const p = await open()
+        await p.tap('plan-begin')
+        await p.tap('plan-next')
+        for (const id of ['f-hakata1', 'f-dazaifu1']) await p.tap(`plan-spot-${id}`)
+        await p.tap('plan-next')
+        const before = p.w.findAll('[data-test^="plan-day-"]').map(d => d.text())
+        const from = p.w.findAll('[data-test^="plan-day-"]').findIndex(d => d.find('[data-test^="plan-swap-"]').exists())
+        await p.tap(`plan-swap-${from}`)
+        const to = document.querySelector(`[data-test="plan-to-${from === 3 ? 0 : 3}"]`) as HTMLElement
+        to.click()
+        await flushPromises()
+        expect(p.w.findAll('[data-test^="plan-day-"]').map(d => d.text())).not.toEqual(before)
+        await p.tap('plan-undo')
+        expect(p.w.findAll('[data-test^="plan-day-"]').map(d => d.text())).toEqual(before)
+    })
+    it('排到一半離開，下次可以接著排', async () => {
+        const a = await open()
+        await a.tap('plan-begin')
+        await a.tap('plan-next')
+        await a.tap('plan-spot-f-hakata1')
+        await a.tap('plan-leave')
+        expect(a.router.currentRoute.value.path).toBe('/')
+        const b = await open()
+        expect(b.el('plan-resume').text()).toContain('挑了 1 個地方')
+        await b.tap('plan-resume')
+        expect(b.step()).toBe('days')
+    })
+    it('沒有開始過，直接打開中間的步驟會回到開始', async () => {
+        const p = await open()
+        await p.router.push('/plan?step=check')
+        await flushPromises()
+        expect(p.step()).toBe('start')
+    })
+})
+
+describe('空白行程', () => {
+    it('未登入時不顯示同步選項，也不上傳', async () => {
+        const p = await open()
+        await p.tap('plan-blank')
+        expect(p.el('sync-new-trip').exists()).toBe(false)
+        await blank(p, '京都')
+        expect(uploadLocalTrip).not.toHaveBeenCalled()
+        expect(p.router.currentRoute.value.path).toBe('/')
+    })
+    it('登入後預設同步到雲端', async () => {
+        useAuthStore().user = { uid: 'u1' } as never
+        await blank(await open(), '大阪')
+        expect(uploadLocalTrip).toHaveBeenCalledTimes(1)
+    })
+    it('取消勾選後只留在這台裝置', async () => {
+        useAuthStore().user = { uid: 'u1' } as never
+        await blank(await open(), '沖繩', false)
+        expect(uploadLocalTrip).not.toHaveBeenCalled()
+        const trip = useTripListStore().trips.find(t => t.title === '沖繩')
+        expect(trip).toBeTruthy()
+        expect(trip!.cloud).toBeFalsy()
+    })
+})
