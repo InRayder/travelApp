@@ -6,7 +6,9 @@
     data-tour="more"
     class="w-20 shrink-0 bg-[#2E2C29] flex flex-col items-center gap-1.5 py-5 pt-[max(20px,env(safe-area-inset-top))] overflow-y-auto hide-scrollbar"
   >
-    <button type="button" class="w-11 h-11 rounded-[14px] bg-[#E6B422] text-[#2E2C29] font-black mb-3 shrink-0" aria-label="切換行程" @click="isTripSwitcherOpen = true">ET</button>
+    <button type="button" class="w-14 h-14 rounded-2xl overflow-hidden mb-3 shrink-0" aria-label="切換行程" data-test="nav-trips" @click="isTripSwitcherOpen = true">
+      <NavAvatar />
+    </button>
     <RouterLink v-for="item in items" :key="item.to" :to="item.to" custom v-slot="{ navigate, isExactActive }">
       <button type="button" class="rail-item" :data-tour="`nav:${item.to}`" :class="isExactActive ? 'is-active' : ''" :aria-current="isExactActive ? 'page' : undefined" @click="navigate">
         <font-awesome-icon :icon="item.icon" class="text-lg" />{{ item.label }}
@@ -61,6 +63,7 @@
 import { ref, computed } from 'vue'
 import { RouterLink, useRoute } from 'vue-router'
 import { useTripStore } from '../../stores/trip.ts'
+import NavAvatar from './NavAvatar.vue'
 import TripSwitcherModal from '../TripSwitcherModal.vue'
 import type { LayoutMode } from '../../composables/useLayoutMode'
 import { MY_NAV, PRIMARY_NAV, SECONDARY_NAV } from './navItems'
