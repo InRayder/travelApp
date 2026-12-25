@@ -48,7 +48,8 @@
                 <!-- eslint-disable-next-line vue/no-v-html -- 都是 App 自己畫的圖 -->
                 <span class="block rounded-xl overflow-hidden [&>svg]:w-full [&>svg]:h-full" :class="[tab === 'bg' ? 'aspect-[362/280]' : 'aspect-square p-2 bg-[#F6F1E3]', g.owned ? '' : tab === 'bg' ? 'opacity-75' : 'opacity-50']" v-html="g.art"></span>
                 <b class="mt-1.5 block text-sm">{{ g.name }}</b>
-                <span class="block text-xs leading-snug text-[#6E695F] text-balance">{{ g.owned && g.need ? '已收集' : g.how }}</span>
+                <span class="block text-xs leading-snug text-[#6E695F] text-balance">{{ g.how }}</span>
+                <span v-if="g.owned && g.need" class="block text-xs font-bold text-[#4C7A34]"><font-awesome-icon icon="fa-solid fa-check" class="mr-1" />已收集</span>
                 <span v-if="!g.owned && g.goal > 1" class="block text-xs text-[#6E695F] tabular-nums">{{ g.have }} / {{ g.goal }}</span>
                 <i v-if="isNew(g.key)" class="absolute right-1.5 top-1.5 px-1.5 rounded-full bg-[#C23B3B] text-white text-xs leading-5 font-bold not-italic">新</i>
                 <span v-else-if="!g.owned" class="absolute right-2 top-2 w-6 h-6 rounded-full bg-[#2E2C29]/70 text-white text-[11px] flex items-center justify-center"><font-awesome-icon icon="fa-solid fa-lock" /><span class="sr-only">還沒拿到，可以試穿</span></span>

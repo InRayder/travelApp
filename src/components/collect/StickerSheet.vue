@@ -7,7 +7,7 @@
         <button type="button" class="absolute right-3 top-3 w-11 h-11 rounded-full text-[#6E695F]" aria-label="關閉" @click="emit('close')"><font-awesome-icon icon="fa-solid fa-times" /></button>
         <StickerArt :info="card.sticker || card.info" :off="!card.sticker" class="w-44 mx-auto" />
         <h3 class="mt-3 text-center text-xl font-black">{{ card.title }}</h3>
-        <p class="mt-1 text-center text-sm text-[#5F5B52]" data-test="sticker-how">{{ card.how }}</p>
+        <p class="mt-1 text-center text-sm text-[#5F5B52]" data-test="sticker-how"><b>完成條件：</b>{{ card.how }}</p>
         <p v-if="card.sticker" class="mt-3 text-center text-sm font-bold" data-test="sticker-got">
           {{ dateText(card.sticker.date) }} 拿到<template v-if="card.sticker.tripTitle">・{{ card.sticker.tripTitle }}</template>
         </p>

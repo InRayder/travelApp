@@ -57,7 +57,8 @@
           <button v-for="a in g.items" :key="a.id" type="button" class="cell" :data-test="`ach-card-${a.id}`" @click="opened = `ach:${a.id}`">
             <i v-if="isNew(a.sticker)" class="new">新</i>
             <StickerArt :info="a.sticker || infoOf(a)" :off="!a.sticker" />
-            <b class="sr-only">{{ a.name }}</b><span>{{ a.sticker ? (a.times > 1 ? `達成 ${a.times} 次` : day(a.sticker.date)) : a.goal ? left(a) : a.cond }}</span>
+            <b class="sr-only">{{ a.name }}</b><span v-if="a.sticker || a.goal" class="font-bold">{{ !a.sticker ? left(a) : a.times > 1 ? `達成 ${a.times} 次` : day(a.sticker.date) }}</span>
+            <span data-test="ach-cond">{{ a.cond }}</span>
           </button>
         </div>
       </section>
@@ -190,9 +191,10 @@ function pick(key: string) {
 
 <style scoped>
 .book { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px 8px; }
-.cell { position: relative; padding: 2px 4px 4px; border-radius: 16px; text-align: center; line-height: 1.35; }
+.cell { position: relative; align-self: start; padding: 2px 4px 4px; border-radius: 16px; text-align: center; line-height: 1.35; }
 .cell b { display: block; margin-top: 4px; font-size: 14px; }
-.cell > span:last-child { display: block; font-size: 12px; color: var(--pp-muted); text-wrap: balance; }
+.cell > span:not(.sticker, .sr-only) { display: block; font-size: 12px; text-wrap: balance; }
+.cell > span:last-child { color: var(--pp-muted); }
 .cell:focus-visible { outline: 3px solid #2E7DD1; }
 .new { position: absolute; z-index: 1; right: 6px; top: 0; padding: 0 7px; border-radius: 10px; background: #C23B3B; color: #fff; font: 700 12px/20px sans-serif; }
 @media (min-width: 640px) { .book { grid-template-columns: repeat(5, minmax(0, 1fr)); } .book.four { grid-template-columns: repeat(4, minmax(0, 1fr)); } .book.six { grid-template-columns: repeat(6, minmax(0, 1fr)); } }
