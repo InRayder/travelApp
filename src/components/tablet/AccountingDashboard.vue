@@ -91,7 +91,7 @@
               <button type="button" data-expense-row class="w-full flex items-center gap-3 px-4 py-3 text-left hover:bg-[#FBF8EF]" @click="emit('edit', row.exp, row.idx)">
                 <span class="shrink-0 w-2.5 h-2.5 rounded-full" :style="{ background: categoryStyle(row.exp.category).pin }"></span>
                 <span class="flex-1 min-w-0">
-                  <span class="block font-bold truncate">{{ row.exp.title }}</span>
+                  <span class="flex items-center gap-1.5 min-w-0"><span class="font-bold truncate">{{ row.exp.title }}</span><span v-if="isRefund(row.exp)" class="shrink-0 px-1.5 rounded bg-[#E3EEE1] text-[#1F5A3A] text-[11px] font-bold">退稅</span></span>
                   <span class="block text-xs text-[#6E695F] truncate">{{ shortDate(row.exp.date) }}・{{ nm(row.exp.payer) }} 付・{{ splitText(row.exp) }}</span>
                 </span>
                 <span class="shrink-0 font-bold tabular-nums">{{ money(row.exp) }}</span>
@@ -122,7 +122,7 @@
                   <td class="px-2 py-3">
                     <span class="flex items-center gap-2">
                       <span class="shrink-0 w-2.5 h-2.5 rounded-full" :style="{ background: categoryStyle(row.exp.category).pin }"></span>
-                      <span class="font-bold">{{ row.exp.title }}</span>
+                      <span class="font-bold">{{ row.exp.title }}</span><span v-if="isRefund(row.exp)" class="shrink-0 px-1.5 rounded bg-[#E3EEE1] text-[#1F5A3A] text-xs font-bold">退稅</span>
                     </span>
                   </td>
                   <td class="px-2 py-3 whitespace-nowrap">{{ nm(row.exp.payer) }}</td>
@@ -140,6 +140,7 @@
         </section>
 
         <div class="flex flex-col gap-4">
+          <RefundCard v-if="showRefund" @open="refundOpen = true" />
           <BudgetCard v-if="store.canEditTrip || hasBudget(store.settings.budget)" />
 
           <section v-if="byCategory.length" class="rounded-[20px] bg-white border border-[#EEE8D8] px-5 py-[18px]">
@@ -283,6 +284,7 @@
         </div>
       </div>
     </div>
+    <RefundSheet :isOpen="refundOpen" @close="refundOpen = false" />
     <PaymentAccountsModal :isOpen="accountsOpen" :travelers="travelers" @close="accountsOpen = false" />
     <TransferQrModal
       :isOpen="!!qrTransfer"
@@ -315,6 +317,9 @@ import { convertAmount } from '../../utils/eventForm'
 import { categoryStyle } from './categoryStyle'
 import BudgetCard from '../budget/BudgetCard.vue'
 import { hasBudget } from '../../utils/budget'
+import RefundCard from '../refund/RefundCard.vue'
+import RefundSheet from '../refund/RefundSheet.vue'
+import { isRefund } from '../../utils/taxRefund'
 
 withDefaults(defineProps<{ compact?: boolean }>(), { compact: false })
 const statsOpen = ref(false)
@@ -451,6 +456,10 @@ async function quickTransfer(t: SettlementTransfer) {
 // --- 結算鎖定 ---
 const lock = computed(() => store.settlement)
 const locked = computed(() => !!lock.value)
+
+// ---- 日本退稅 ----
+const refundOpen = ref(false)
+const showRefund = computed(() => store.destination.id === 'jp' || store.expenses.some(isRefund))
 const lockTransfers = computed<SettlementTransfer[]>(() => (lock.value?.transfers || []).map(t => ({ from: t.from, to: t.to, amount: t.amount })))
 const lockCurrency = computed(() => lock.value?.currency || base.value)
 const lockMoney = (n: number) => (store.currencies[lockCurrency.value]?.symbol || '') + Math.round(n || 0).toLocaleString()

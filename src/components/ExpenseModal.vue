@@ -61,6 +61,7 @@
           </div>
 
           <ExpenseCardPick ref="cardPick" v-model="form" />
+          <ExpenseRefundPick v-model="form" />
 
           <!-- Split Method -->
           <div class="bg-gray-50 p-4 rounded-xl border border-gray-100">
@@ -157,6 +158,7 @@
           </section>
 
           <ExpenseCardPick ref="cardPick" v-model="form" />
+          <ExpenseRefundPick v-model="form" />
 
           <!-- 誰付錢／分給誰 並排 -->
           <div class="grid grid-cols-2 gap-4 items-start">
@@ -228,6 +230,7 @@ import { useDynamicZIndex } from '../composables/useZIndex'
 import { useLayoutMode } from '../composables/useLayoutMode'
 import { tripPhase } from '../utils/today'
 import ExpenseCardPick from './cards/ExpenseCardPick.vue'
+import ExpenseRefundPick from './refund/ExpenseRefundPick.vue'
 import { myCards } from '../services/myCards'
 
 const props = defineProps<{
@@ -431,6 +434,8 @@ const save = () => {
   // 改成別人付或台幣：自己的卡就不算了（別人選的卡不動）
   if (!cardPick.value?.show && !cardPick.value?.unlinked && myCards.cards.some(c => c.id === data.card)) delete data.card
   if (!data.card || !data.cardBonus) delete data.cardBonus
+  // 改成不是日圓就不算退稅
+  if (!data.refund?.by || data.currency !== 'JPY') delete data.refund
   emit('save', data)
 }
 </script>

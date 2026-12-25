@@ -235,6 +235,14 @@ await t('passport: wrong type rejected', assertFails(setDoc(doc(owner, 'users/u1
 await t('passport: others cannot delete', assertFails(deleteDoc(doc(bob, 'users/u1/passport/t1'))))
 await t('passport: owner deletes (account delete)', assertSucceeds(deleteDoc(doc(owner, 'users/u1/passport/t1'))))
 
+// 退稅進度：只有本人能讀寫自己的 users/{uid}/refunds
+const rf = (o = {}) => ({ v: 1, marks: { e1: { ok: '2027-01-08', at: '2027-01-08T00:00:00Z' } }, updatedAt: '2027-01-08T00:00:00Z', ...o })
+await t('refunds: owner writes own', assertSucceeds(setDoc(doc(owner, 'users/u1/refunds/t1'), rf())))
+await t('refunds: owner reads own', assertSucceeds(getDoc(doc(owner, 'users/u1/refunds/t1'))))
+await t('refunds: others cannot read', assertFails(getDoc(doc(bob, 'users/u1/refunds/t1'))))
+await t('refunds: others cannot write', assertFails(setDoc(doc(bob, 'users/u1/refunds/t2'), rf())))
+await t('refunds: bad keys rejected', assertFails(setDoc(doc(owner, 'users/u1/refunds/t3'), rf({ evil: 1 }))))
+await t('refunds: wrong type rejected', assertFails(setDoc(doc(owner, 'users/u1/refunds/t3'), rf({ marks: [] }))))
 // 實際旅程：只有本人能讀寫自己的 users/{uid}/actual
 const act = (extra = {}) => ({ v: 1, stops: { e1: { s: 'visited', a: '13:06', by: 'checkin', d: '2027-01-07', t: '下關', at: now } }, updatedAt: now, ...extra })
 await t('actual: owner writes own', assertSucceeds(setDoc(doc(owner, 'users/u1/actual/t1'), act())))

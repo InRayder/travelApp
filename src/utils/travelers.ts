@@ -59,13 +59,15 @@ function mapExpenses(expenses: Expense[], to: (v: string) => string): { expenses
         const split = (e.split || []).map(to)
         const involved = e.involved?.map(to)
         const shares = e.customShares ? Object.fromEntries(Object.entries(e.customShares).map(([k, v]) => [to(k), v])) : undefined
-        const same = payer === e.payer && split.every((v, i) => v === e.split?.[i])
+        const by = e.refund && to(e.refund.by)
+        const same = payer === e.payer && by === e.refund?.by && split.every((v, i) => v === e.split?.[i])
             && (!involved || involved.every((v, i) => v === e.involved![i]))
             && (!shares || Object.keys(shares).every((k, i) => k === Object.keys(e.customShares!)[i]))
         if (same) return e
         changed = true
         const next: Expense = { ...e, payer, split }
         if (involved) next.involved = involved
+        if (by) next.refund = { by }
         if (shares) next.customShares = shares
         return next
     })
