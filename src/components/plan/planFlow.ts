@@ -10,6 +10,7 @@ import { findPreset } from '../../data/destinations'
 import { useLayoutMode } from '../../composables/useLayoutMode'
 import { passportEntries } from '../../services/passport'
 import { distanceKm } from '../../services/tripCheck'
+import type { FillItem } from '../../services/planFill'
 import type { PolishResult } from '../../services/planPolish'
 import { clearWizardDraft, loadWizardDraft, saveWizardDraft } from '../../services/wizardDraft'
 import { carryOverWishes, normName, sameName } from '../../utils/experience'
@@ -61,6 +62,8 @@ export interface PlanDraft {
     notes: PlanNotes
     /** AI 補好、還沒決定要不要的 */
     ai: PolishResult | null
+    /** AI 推薦、還沒決定要不要加的站 */
+    fill: FillItem[] | null
     listText: string
     /** 清單裡自己改過的類型、搜尋到的位置，用名字對 */
     listKinds: Record<string, ListKind>
@@ -72,7 +75,7 @@ export interface PlanDraft {
 const nextMonth = () => dayIsoDate(localIsoDate(new Date()), 30)
 export const emptyDraft = (): PlanDraft => ({
     begun: false, cityId: 'fukuoka', other: { country: 'jp', name: '' }, startDate: nextMonth(), days: 4, arr: null, dep: null, hotel: { name: '' },
-    pace: 1, picks: {}, moved: {}, stay: {}, order: {}, extra: [], over: {}, notes: { food: {}, points: {}, tips: {} }, ai: null,
+    pace: 1, picks: {}, moved: {}, stay: {}, order: {}, extra: [], over: {}, notes: { food: {}, points: {}, tips: {} }, ai: null, fill: null,
     listText: '', listKinds: {}, listPlaces: {}, orders: [],
 })
 const clone = <T>(v: T): T => JSON.parse(JSON.stringify(v))
@@ -269,15 +272,29 @@ export function createPlanFlow() {
     })
     const freeTime = (id: string) => act(`${nameOf(id)}不固定時間了`, () => { const x = d.extra.find(e => e.id === id); if (x) delete x.at; if (d.over[id]) delete d.over[id].at })
 
+    const idOf = (name: string) => `x-${normName(name) || crypto.randomUUID()}`
     /** 自己加一站（搜尋到的、上次沒去成的）；同名的更新位置就好 */
     const addStop = (x: Partial<PlanStop> & { name: string }): string => {
-        const id = x.id || `x-${normName(x.name) || crypto.randomUUID()}`
+        const id = x.id || idOf(x.name)
         const row: AddedStop = { min: 60, category: 'fun', ...x, id, area: areaFor(x, city.value), city: cityKey.value }
         const i = d.extra.findIndex(e => e.id === id)
         if (i < 0) d.extra.push(row)
         else d.extra[i] = { ...d.extra[i], ...row }
         d.picks[id] ||= 1
         return id
+    }
+    /** 採用 AI 推薦的站：原本排好的都固定在那天，只加新的 */
+    const addFill = (list: FillItem[]) => {
+        act(`加了 ${list.length} 站`, () => {
+            const m = plan.value.pinned()
+            for (const { day, stop, why } of list) {
+                if (all.value.some(x => x.id === stop.id)) d.picks[stop.id] ||= 1
+                else addStop({ ...stop, note: `${why ? `${why}。` : ''}AI 推薦的，去之前先確認有沒有開` })
+                m[stop.id] = day
+            }
+            d.moved = m
+        })
+        d.fill = null
     }
     const removeStop = (id: string) => act(`刪掉「${nameOf(id)}」`, () => { setWant(id, 0); d.extra = d.extra.filter(x => x.id !== id) })
 
@@ -381,7 +398,7 @@ export function createPlanFlow() {
     return {
         d, screen, stepIndex, go, back, search, searchFor, toast, closeToast, say, undo, layout,
         city, cityName, country, preset, center, home, homeName, setOther,
-        all, added, wishIds, wishOnly, areaName, plan, meals, placed, score, ready, date, day, curDay, openStop,
+        all, added, input, idOf, addFill, wishIds, wishOnly, areaName, plan, meals, placed, score, ready, date, day, curDay, openStop,
         cyclePick, setPace, move, swapDays, redo, shift, addStay, applyFix, addTip, freeTime, addStop, removeStop, matchSpot, applyList, addPlaces, addOrders, removeOrder, openImport, importFromPick, nameOf,
         begin, clear, saveNow,
     }
@@ -404,6 +421,8 @@ export interface ListImportHost extends Pick<PlanFlow, 'center' | 'importFromPic
 const IMPORT_KEY: InjectionKey<ListImportHost> = Symbol('list-import')
 export const provideListImport = (h: ListImportHost) => provide(IMPORT_KEY, h)
 export const useListImportHost = (): ListImportHost => inject(IMPORT_KEY, null) || usePlanFlow()
+
+export const PACES = ['悠閒', '剛好', '充實']
 
 /** 共用樣式 */
 export const CARD = 'bg-white border border-[#EEE8D8] rounded-[20px]'

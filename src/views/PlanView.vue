@@ -72,6 +72,7 @@ import PlanListPaste from '../components/plan/PlanListPaste.vue'
 import PlanImport from '../components/plan/PlanImport.vue'
 import PlanSearch from '../components/plan/PlanSearch.vue'
 import { BTN_MAIN, createPlanFlow, providePlanFlow, STEPS } from '../components/plan/planFlow'
+import { useAiAvailable } from '../composables/useAiAvailable'
 import { withWait } from '../composables/useWait'
 import { buildTemplate, CATEGORY_IDS, CATEGORY_ORDER, detectCtx } from '../data/checklistTemplates'
 import { uploadLocalTrip } from '../services/cloudSync'
@@ -89,6 +90,7 @@ const { d, plan } = f
 const router = useRouter()
 const store = useTripStore(), tripList = useTripListStore(), auth = useAuthStore(), notify = useNotificationStore()
 
+const aiAvailable = useAiAvailable()
 const wide = computed(() => !f.layout.isPhone.value)
 const portrait = computed(() => f.layout.mode.value === 'tablet-portrait')
 const inSteps = computed(() => f.stepIndex.value >= 0)
@@ -115,7 +117,7 @@ const foot = computed<{ text: string; warn?: boolean }>(() => {
   const p = plan.value
   switch (f.screen.value) {
     case 'dates': return d.cityId === 'other' && !d.other.name.trim() ? { text: '先填去哪個城市' } : { text: '之後改日期，排好的站會留著' }
-    case 'pick': return { text: p.P.length ? '挑多了也沒關係，放不下的會先進備案' : '先挑 1 個就能往下' }
+    case 'pick': return { text: p.P.length ? aiAvailable.value ? '只挑必去的也可以，下一步能請 AI 補' : '挑多了也沒關係，放不下的會先進備案' : '先挑 1 個就能往下' }
     case 'days': return p.loose.length ? { text: `${p.loose.length} 站還沒有位置，選一天就能放進去`, warn: true }
       : { text: p.out.length ? `${p.out.length} 站在備案，其他 ${f.placed.value.length} 站都分好了` : `全部 ${f.placed.value.length} 站都分好了` }
     case 'times': return p.bad ? { text: `還有 ${p.bad} 站要處理，也可以先往下`, warn: true } : { text: '每一天都沒問題' }
