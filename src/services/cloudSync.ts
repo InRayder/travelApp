@@ -28,6 +28,7 @@ import { useNotificationStore } from '../stores/notification'
 import { backupJournals, deleteJournal, deleteJournalCloud, journalId, moveJournal, pullJournal } from './journal'
 import { deleteActual, moveActual } from './actual'
 import { deleteRefunds, moveRefunds } from './refunds'
+import { deleteTickets, moveTickets } from './tickets'
 import { moveFacts } from './collection'
 
 export type SyncStatus = 'idle' | 'loading' | 'syncing' | 'synced' | 'offline' | 'error'
@@ -680,6 +681,7 @@ export async function uploadLocalTrip(localId: string): Promise<string> {
         })
         moveActual(localId, newId, '', user.uid)
         moveRefunds(localId, newId, '', user.uid)
+        await moveTickets(localId, newId, user.uid).catch(e => console.warn('[tickets] 票券沒有跟著搬過去', e))
         moveFacts(localId, newId, '', user.uid)
         await moveJournal(localId, journalId(newId, user.uid)).catch(e => console.warn('[journal] 手札沒有跟著搬過去', e))
         void backupJournals(user.uid, [newId]).catch(e => console.warn('[journal] 手札還沒備份', e))
@@ -747,6 +749,7 @@ export async function deleteTrip(tripId: string) {
     if (meta.cloud) void deleteJournalCloud(tripId, currentUser?.uid || '').catch(e => console.warn('[journal] 雲端的手札沒有刪掉', e))
     void deleteActual(tripId, meta.cloud ? currentUser?.uid : '').catch(e => console.warn('[actual] 實際紀錄沒有刪掉', e))
     void deleteRefunds(tripId, meta.cloud ? currentUser?.uid : '').catch(e => console.warn('[refunds] 退稅進度沒有刪掉', e))
+    void deleteTickets(tripId, currentUser?.uid).catch(e => console.warn('[tickets] 票券沒有刪掉', e))
     if (store.id !== list.activeTripId) store.loadData(list.activeTripId)
 }
 
@@ -777,6 +780,7 @@ export async function unsyncTrip(cloudId: string): Promise<string> {
     })
     moveActual(cloudId, localId, currentUser?.uid || '', '')
     moveRefunds(cloudId, localId, currentUser?.uid || '', '')
+    await moveTickets(cloudId, localId, uid).catch(e => console.warn('[tickets] 票券沒有跟著搬過去', e))
     moveFacts(cloudId, localId, currentUser?.uid || '', '')
     await moveJournal(journalId(cloudId, currentUser?.uid || ''), localId).catch(e => console.warn('[journal] 手札沒有跟著搬過去', e))
     localStorage.removeItem(getTripStorageKey(cloudId))

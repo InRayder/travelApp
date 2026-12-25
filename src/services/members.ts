@@ -24,6 +24,7 @@ import { useTripStore } from '../stores/trip'
 import { deleteJournal, journalId } from './journal'
 import { deleteActual } from './actual'
 import { deleteRefunds } from './refunds'
+import { deleteTickets } from './tickets'
 import { INVITE_PARAM } from './inviteLink'
 import { isLegacyTravelers, newTravelerId } from '../utils/travelers'
 
@@ -282,6 +283,7 @@ export async function leaveTrip(tripId: string) {
     void deleteJournal(journalId(tripId, user.uid)).catch(e => console.warn('[journal] 手札沒有刪掉', e))
     void deleteActual(tripId, user.uid).catch(e => console.warn('[actual] 實際紀錄沒有刪掉', e))
     void deleteRefunds(tripId, user.uid).catch(e => console.warn('[refunds] 退稅進度沒有刪掉', e))
+    void deleteTickets(tripId, user.uid).catch(e => console.warn('[tickets] 票券沒有刪掉', e))
     if (store.id !== list.activeTripId) store.loadData(list.activeTripId)
     await syncActiveTrip()
 }

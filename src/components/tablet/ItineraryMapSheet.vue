@@ -70,7 +70,8 @@
           <span class="flex gap-2">
             <a v-if="selectedLink" :href="selected.link" target="_blank" rel="noopener" class="dark-btn" :aria-label="selectedLink.label" :title="selectedLink.label" data-test="event-place-link"><font-awesome-icon :icon="selectedLink.icon" /></a>
             <a v-if="selected.bookingLink" :href="selected.bookingLink" target="_blank" rel="noopener" class="dark-btn" aria-label="訂房" title="訂房"><font-awesome-icon icon="fa-solid fa-calendar-check" /></a>
-            <a v-if="selected.ticketLink" :href="selected.ticketLink" target="_blank" rel="noopener" class="dark-btn" aria-label="票券" title="票券"><font-awesome-icon icon="fa-solid fa-ticket" /></a>
+            <a v-if="selected.ticketLink" :href="selected.ticketLink" target="_blank" rel="noopener" class="dark-btn" aria-label="購票" title="購票"><font-awesome-icon icon="fa-solid fa-ticket" /></a>
+            <button v-if="selected.id" type="button" class="dark-btn" :class="ticketsOf(selected.id).length ? 'is-on' : ''" :aria-label="ticketLabel(selected)" :title="ticketLabel(selected)" data-test="event-tickets" @click="openTickets(selected)"><font-awesome-icon icon="fa-solid fa-qrcode" /></button>
             <button type="button" class="dark-btn" aria-label="記帳" @click="emit('open-expense', selected)"><font-awesome-icon icon="fa-solid fa-calculator" /></button>
             <button v-if="selected.category === 'food'" type="button" class="dark-btn" aria-label="拍菜單翻譯" title="拍菜單翻譯" @click="openAiSnap('menu')"><font-awesome-icon icon="fa-solid fa-language" /></button>
             <button v-if="guideKey(selected)" type="button" class="dark-btn" aria-label="攻略" @click="emit('open-guide', selected)"><font-awesome-icon icon="fa-solid fa-book-open" /></button>
@@ -138,6 +139,8 @@ import { ref, computed } from 'vue'
 import type { Day, Event } from '../../stores/trip.ts'
 import TripMap from './TripMap.vue'
 import { openAiSnap } from '../../composables/useAiSnap'
+import { openTickets, ticketLabel } from '../../composables/useTickets'
+import { ticketsOf } from '../../services/tickets'
 import { placeLink } from '../../utils/foodLink'
 import { categoryStyle } from './categoryStyle'
 import { kindOf } from '../../utils/placeKind'
@@ -211,4 +214,5 @@ const cycleSheet = () => { sheet.value = ((sheet.value + 1) % 3) as 0 | 1 | 2 }
   display: flex; align-items: center; justify-content: center;
 }
 .dark-btn:hover { background: rgba(255, 255, 255, .2); }
+.dark-btn.is-on { background: #F3D06B; color: #2E2C29; }
 </style>

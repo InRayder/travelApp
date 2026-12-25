@@ -41,9 +41,13 @@
       <a v-if="item.category === 'stay' && item.bookingLink" :href="item.bookingLink" target="_blank" class="w-9 h-9 flex items-center justify-center rounded-full bg-gray-50 text-jp-gray hover:bg-blue-50 hover:text-blue-600 transition-colors">
         <font-awesome-icon icon="fa-solid fa-calendar-check" class="text-sm" />
       </a>
-      <a v-if="item.category === 'fun' && item.ticketLink" :href="item.ticketLink" target="_blank" class="w-9 h-9 flex items-center justify-center rounded-full bg-gray-50 text-jp-gray hover:bg-orange-50 hover:text-orange-600 transition-colors">
+      <a v-if="item.category === 'fun' && item.ticketLink" :href="item.ticketLink" target="_blank" class="w-9 h-9 flex items-center justify-center rounded-full bg-gray-50 text-jp-gray hover:bg-orange-50 hover:text-orange-600 transition-colors" title="購票" aria-label="購票">
         <font-awesome-icon icon="fa-solid fa-ticket" class="text-sm" />
       </a>
+      <button v-if="item.id" type="button" @click="openTickets(item)" class="relative w-9 h-9 flex items-center justify-center rounded-full transition-colors" :class="tickets.length ? 'bg-[#2E2C29] text-[#F3D06B]' : 'bg-gray-50 text-jp-gray hover:bg-amber-50 hover:text-amber-600'" :title="ticketLabel(item)" :aria-label="ticketLabel(item)" data-test="event-tickets">
+        <font-awesome-icon icon="fa-solid fa-qrcode" class="text-sm" />
+        <span v-if="tickets.length > 1" class="absolute -top-1 -right-1 min-w-4 h-4 px-1 rounded-full bg-[#E6B422] text-[#2E2C29] text-[10px] leading-4 font-bold text-center">{{ tickets.length }}</span>
+      </button>
       <button v-if="item.discounts?.length" aria-label="優惠" @click="emit('open-discount', item)" class="w-9 h-9 flex items-center justify-center rounded-full bg-red-50 text-red-500 hover:bg-red-100 transition-colors">
         <font-awesome-icon icon="fa-solid fa-tags" class="text-sm" />
       </button>
@@ -101,6 +105,8 @@ import { useTripStore } from '../stores/trip.ts'
 import type { Event } from '../stores/trip.ts'
 import { formatTime } from '../utils/time.ts'
 import { openAiSnap } from '../composables/useAiSnap'
+import { openTickets, ticketLabel } from '../composables/useTickets'
+import { ticketsOf } from '../services/tickets'
 import { BADGE_TONE, bookingBadges } from '../utils/booking'
 import { localIsoDate } from '../utils/today'
 import { foodLinkLabel } from '../utils/foodLink'
@@ -174,6 +180,7 @@ const getGuideKey = (item: Event) => {
     return null;
 }
 
+const tickets = computed(() => ticketsOf(props.item.id))
 // 預訂狀態標籤
 const kind = computed(() => kindOf(props.item))
 const badges = computed(() => bookingBadges(props.item.booking, localIsoDate(new Date())))
