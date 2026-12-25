@@ -98,7 +98,7 @@
               class="p-3 rounded-2xl shadow-sm text-sm max-w-[85%] break-words"
               :class="msg.role === 'user' ? 'bg-jp-dark text-white rounded-tr-none' : 'bg-white text-gray-700 rounded-tl-none border border-gray-100'"
             >
-              <div v-if="msg.role === 'model'" v-html="md.render(msg.text)" class="markdown-body"></div>
+              <div v-if="msg.role === 'model'" v-html="renderAiMarkdown(msg.text)" class="markdown-body"></div>
               <div v-else class="whitespace-pre-wrap">{{ msg.text }}</div>
               <SearchSuggestions v-if="msg.grounding" :grounding="msg.grounding" class="mt-2" />
 
@@ -307,7 +307,7 @@ import { useConversationStore } from '../stores/conversations'
 import { TIME_ADJUSTMENT_AI_DOCS } from '../utils/TimeAdjustmentUtil'
 import { chat, toAiError } from '../services/geminiClient'
 import ConfirmModal from './ConfirmModal.vue'
-import MarkdownIt from 'markdown-it'
+import { renderAiMarkdown } from '../utils/aiMarkdown'
 import { useDynamicZIndex } from '../composables/useZIndex'
 import { useAiAvailable } from '../composables/useAiAvailable'
 import { useLayoutMode } from '../composables/useLayoutMode'
@@ -318,11 +318,6 @@ import { historyPrompt } from '../utils/experience'
 import { aiKind, KIND_ENUM } from '../utils/placeKind'
 import { foodLinkFor, isJapanTrip, tabelogSearchUrl } from '../utils/foodLink'
 import { upgradeTabelogLinks } from '../services/tabelogLookup'
-
-const md = new MarkdownIt({
-  breaks: true,
-  linkify: true
-})
 
 const props = defineProps<{
   isOpen: boolean
