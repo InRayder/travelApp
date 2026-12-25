@@ -40,6 +40,7 @@
       <AiSnapModal v-if="aiAvailable" />
       <TicketBox />
       <OrderImportModal />
+      <TripListImport v-if="listImportOpen || listImportUsed" />
       <AiAssistantModal 
       v-if="aiAvailable"
       :isOpen="store.isAiAssistantOpen"
@@ -87,6 +88,7 @@ import SettingsModal from './components/SettingsModal.vue'
 import AiAssistantModal from './components/AiAssistantModal.vue'
 import AiSnapModal from './components/AiSnapModal.vue'
 import OrderImportModal from './components/orders/OrderImportModal.vue'
+import { listImportOpen } from './composables/useListImport'
 import TicketBox from './components/ticket/TicketBox.vue'
 import { useRouteLoading } from './composables/useRouteLoading'
 import { startWait } from './composables/useWait'
@@ -94,6 +96,10 @@ import WaitOverlay from './components/WaitOverlay.vue'
 import { openAiSnap } from './composables/useAiSnap'
 import InstallPrompt from './components/InstallPrompt.vue'
 // 開場影片只在第一次打開（或重看）時才下載
+/** 按了才載入；用過就留著，關閉動畫才做得完 */
+const TripListImport = defineAsyncComponent(() => import('./components/plan/TripListImport.vue'))
+const listImportUsed = ref(false)
+watch(listImportOpen, open => { if (open) listImportUsed.value = true })
 const IntroFilm = defineAsyncComponent({
   loader: () => import('./components/intro/IntroFilm.vue'),
   delay: 0,

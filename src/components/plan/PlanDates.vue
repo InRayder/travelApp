@@ -1,6 +1,15 @@
 <template>
   <div class="grid gap-5" :class="!wide ? '' : portrait ? '' : 'grid-cols-[minmax(0,.44fr)_minmax(0,.56fr)] h-full'">
     <div class="flex flex-col gap-3.5 min-w-0">
+      <section :class="CARD" class="p-4 flex flex-col gap-2" data-test="plan-orders">
+        <button type="button" :class="BTN_SUB" class="!h-12 w-full" data-test="plan-order-import" @click="openOrderImportFor({ take: f.addOrders, country: f.country.value })"><font-awesome-icon icon="fa-solid fa-file-import" />{{ d.orders.length ? '再匯入訂單' : '匯入訂單，自動填下面' }}</button>
+        <p v-if="!d.orders.length" class="text-sm text-[#5F5A50]">訂好機票或飯店了？選確認信的 PDF、行事曆檔或截圖，日期、班機和住宿會自動填好。</p>
+        <div v-for="o in d.orders" :key="o.id" class="flex items-center gap-2 min-h-11" data-test="plan-order">
+          <span class="flex-1 min-w-0 text-[15px]"><strong class="block truncate">{{ orderName(o) }}</strong><span class="text-[13px] text-[#5F5A50]">{{ orderWhen(o) }}</span></span>
+          <button type="button" class="w-11 h-11 shrink-0 rounded-xl text-[#5F5A50]" :aria-label="`拿掉 ${orderName(o)}`" @click="f.removeOrder(o.id)"><font-awesome-icon icon="fa-solid fa-xmark" /></button>
+        </div>
+        <p v-if="d.orders.length" class="text-[13px] text-[#6E695F]">班號、確認碼會在建立行程時放進去。</p>
+      </section>
       <div role="group" aria-label="去哪裡" class="flex gap-2">
         <button v-for="c in SPOT_CITIES" :key="c.id" type="button" class="flex-1" :class="chip(d.cityId === c.id)" :aria-pressed="d.cityId === c.id" :data-test="`plan-city-${c.id}`" @click="d.cityId = c.id">{{ c.name }}</button>
         <button type="button" class="flex-1" :class="chip(d.cityId === 'other')" :aria-pressed="d.cityId === 'other'" data-test="plan-city-other" @click="d.cityId = 'other'">其他</button>
@@ -72,6 +81,8 @@ import TimeInput from '../common/TimeInput.vue'
 import { CITIES } from '../../data/cities'
 import { DESTINATION_PRESETS } from '../../data/destinations'
 import { SPOT_CITIES } from '../../data/spots'
+import { openOrderImportFor } from '../../composables/useOrderImport'
+import type { OrderDraft } from '../../utils/orders'
 import { clock, MAX_PLAN_DAYS, MIN_DAY, overNewYear, spanText, WEEK, weekdayOf } from '../../utils/stepPlan'
 import { parseTime, stringifyTime } from '../../utils/time'
 import { BTN_ROUND, BTN_SUB, CARD, chip, dayColor, INPUT, usePlanFlow } from './planFlow'
@@ -89,6 +100,10 @@ const date = computed({ get: () => d.startDate, set: v => { if (/^\d{4}-\d{2}-\d
 const flights = [{ key: 'arr', name: '去程', note: '抵達', start: 690 }, { key: 'dep', name: '回程', note: '起飛', start: 900 }] as const
 const setTime = (key: 'arr' | 'dep', v?: string) => { if (v) d[key] = parseTime(v) }
 const setHotel = (name: string) => { if (name !== d.hotel.name) d.hotel = { name } }
+
+const md = (iso: string) => iso.slice(5).split('-').map(Number).join('/')
+const orderName = (o: OrderDraft) => o.kind === 'flight' ? [o.flightNo, [o.from, o.to].filter(Boolean).join(' → ')].filter(Boolean).join('　') : o.title
+const orderWhen = (o: OrderDraft) => o.kind === 'stay' ? `${md(o.date)} 到 ${md(o.endDate)}` : `${md(o.date)} ${o.time}`.trim()
 
 const AXIS = [8, 11, 14, 17, 20]
 const pos = (m: number) => (m / 60 - 8) / 14 * 100

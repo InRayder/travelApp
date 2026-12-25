@@ -75,10 +75,12 @@ import { BTN_MAIN, createPlanFlow, providePlanFlow, STEPS } from '../components/
 import { withWait } from '../composables/useWait'
 import { buildTemplate, CATEGORY_IDS, CATEGORY_ORDER, detectCtx } from '../data/checklistTemplates'
 import { uploadLocalTrip } from '../services/cloudSync'
+import { savePending } from '../services/orders'
 import { useAuthStore } from '../stores/auth'
 import { useNotificationStore } from '../stores/notification'
 import { useTripStore } from '../stores/trip'
 import { useTripListStore } from '../stores/tripList'
+import { placeOrders } from '../utils/planOrders'
 import { buildTrip } from '../utils/planTrip'
 
 const f = createPlanFlow()
@@ -157,15 +159,16 @@ async function create() {
   creating = true
   try {
     const p = f.preset.value, name = `${f.cityName.value} ${d.days} 天`
-    const { days, backups } = buildTrip(plan.value, {
+    const built = buildTrip(plan.value, {
       startDate: d.startDate, arr: d.arr, dep: d.dep, city: f.cityName.value, hotel: { ...d.hotel, name: d.hotel.name.trim() },
       currency: p?.currency, japan: f.country.value === 'jp', notes: d.notes,
     })
-    doneText.value = `${d.days} 天、${f.placed.value.length} 站都放好了${backups.length ? `，${backups.length} 站在備案。` : '。'}`
+    doneText.value = `${d.days} 天、${f.placed.value.length} 站都放好了${built.backups.length ? `，${built.backups.length} 站在備案。` : '。'}`
+    const { days, backups, left } = placeOrders({ days: built.days.map(events => ({ dateStr: '', events })), backups: built.backups, startDate: d.startDate }, d.orders)
     const id = tripList.createTrip(name)
     store.initBlankTrip(id, name)
     store.applyPlannedTrip({
-      startDate: d.startDate, days, guides: {},
+      startDate: d.startDate, days: days.map(x => x.events), guides: {},
       destination: p ? { id: p.id, country: p.country, city: f.cityName.value, language: p.language, languageName: p.languageName }
         : { id: 'custom', country: '', city: f.cityName.value, language: 'en-US', languageName: '英語' },
     })
@@ -173,6 +176,10 @@ async function create() {
     const items = buildTemplate(detectCtx({ dest: store.settings.destination?.id || 'custom', startDate: store.startDate, days: store.days, people: store.travelers.length }))
     store.addChecklistTemplate(CATEGORY_ORDER.map(c => ({ id: CATEGORY_IDS[c], name: c, items: items.filter(i => i.category === c).map(i => i.text) })))
     await upload(id)
+    if (left.length) {
+      savePending(store.id, left)
+      notify.add(`${left.length} 筆訂單的日期不在行程裡，先留著。到「預訂」→「匯入訂單」可以改`, 'warning')
+    }
     // 先換頁再清草稿，免得中間閃一下開始頁
     await f.go('done', true)
     f.clear()

@@ -33,6 +33,7 @@
         </div>
         <p v-if="!backups.length" class="text-center text-[13px] text-[#8C877D] py-3">尚未設定備案</p>
         <button type="button" class="h-10 rounded-xl border border-dashed border-[#C9BF9F] text-sm text-[#55504A]" @click="emit('add')">＋ 新增備案</button>
+        <button v-if="store.canEditTrip" type="button" class="h-10 rounded-xl border border-dashed border-[#C9BF9F] text-sm text-[#55504A]" data-test="backup-import-list" @click="openListImport"><font-awesome-icon icon="fa-solid fa-map-location-dot" class="mr-1.5" />匯入 Google 地圖清單</button>
       </div>
     </div>
   </div>
@@ -40,6 +41,8 @@
 
 <script setup lang="ts">
 import { ref } from 'vue'
+import { openListImport } from '../../composables/useListImport'
+import { useTripStore } from '../../stores/trip'
 import type { Event } from '../../stores/trip.ts'
 import { categoryStyle } from './categoryStyle'
 import type { CostSummary } from './useTabletItinerary'
@@ -51,6 +54,7 @@ const emit = defineEmits<{
   (e: 'promote', index: number): void
   (e: 'delete', index: number): void
 }>()
+const store = useTripStore()
 const open = ref(!!props.defaultOpen)
 </script>
 

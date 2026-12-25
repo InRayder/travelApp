@@ -117,6 +117,9 @@
                   <input type="file" accept="image/*" class="hidden" data-test="wizard-paste-file" @change="onBookingImage" />
                 </label>
               </div>
+              <button v-if="!fill" type="button" class="h-10 rounded-xl border border-[#EDE6D3] text-sm font-bold flex items-center justify-center" :disabled="parsing" data-test="wizard-order-import" @click="openOrderImportFor({ take: takeOrders, country: form.destId })">
+                <font-awesome-icon icon="fa-solid fa-file-import" class="mr-1.5" />匯入 PDF 或行事曆檔
+              </button>
               <p v-if="parseMsg" class="text-xs" :class="parseError ? 'text-red-600' : 'text-[#4F6234]'" data-test="wizard-paste-msg">{{ parseMsg }}</p>
             </div>
 
@@ -422,6 +425,10 @@ import {
 } from '../services/tripPlanner'
 import type { Event, Guide } from '../stores/types'
 import { tripToBooked } from '../utils/tripBooked'
+import { mergeOrders, ordersToBooked, placeOrders, tripFromOrders } from '../utils/planOrders'
+import type { OrderDraft } from '../utils/orders'
+import { openOrderImportFor } from '../composables/useOrderImport'
+import { savePending } from '../services/orders'
 
 /** fill：在目前的行程補排空白的天（已經排好的天不動），不是開新行程 */
 const props = defineProps<{ isOpen: boolean; fill?: boolean }>()
@@ -459,6 +466,8 @@ const form = reactive({
   note: '',
   pace: 'normal' as Pace,
   booked: emptyBooked(),
+  /** 匯入的訂單，建立行程時補上確認碼 */
+  orders: [] as OrderDraft[],
   /** 經驗回流：要帶進來的沒去成地方（比對用的 key） */
   carryPicked: [] as string[],
   /** 這次要不要參考過去的旅行 */
@@ -527,11 +536,15 @@ const prefillFromTrip = () => {
   prefilledBooked.value = hasBooked(form.booked)
 }
 
+let ordersUsed = false
 watch(() => props.isOpen, open => {
   if (!open) return
   step.value = 0
   form.useHistory = true
   if (props.fill) prefillFromTrip()
+  // 上次建立時用掉的訂單，不要再放進下一趟
+  if (ordersUsed) form.orders = []
+  ordersUsed = false
   resetCarry()
   outline.value = null
   outlineError.value = ''
@@ -742,6 +755,16 @@ async function readBooking(image?: AiImage) {
     parsing.value = false
   }
 }
+/** 匯入訂單核對好的：填進下面的欄位，日期、天數跟著改 */
+function takeOrders(list: OrderDraft[]) {
+  form.orders = mergeOrders(form.orders, list)
+  Object.assign(form.booked, ordersToBooked(form.orders, form.booked))
+  const t = tripFromOrders(form.orders, form)
+  if (t.startDate) form.startDate = t.startDate
+  if (t.days) form.days = Math.min(MAX_DAYS, t.days)
+  parseError.value = false
+  parseMsg.value = `帶進 ${list.length} 筆訂單，請確認一下`
+}
 async function onBookingImage(ev: globalThis.Event) {
   const input = ev.target as HTMLInputElement
   const file = input.files?.[0]
@@ -935,12 +958,13 @@ async function create() {
       if (!Object.keys(guides).some(k => sameName(k, w.name))) guides[w.name] = wishToGuide(w, i)
     })
     const p = preset.value
+    const { days, left } = placeOrders({ days: dayStates.value.map(d => ({ dateStr: '', events: d.adopted ? d.events : [] })), backups: [], startDate: form.startDate }, form.orders, true)
     store.applyPlannedTrip({
       startDate: form.startDate,
       destination: p
         ? { id: p.id, country: p.country, city: form.city.trim(), language: p.language, languageName: p.languageName }
         : { id: 'custom', country: form.country.trim(), city: form.city.trim(), language: 'en-US', languageName: '英語' },
-      days: dayStates.value.map(d => (d.adopted ? d.events : [])),
+      days: days.map(d => d.events),
       guides,
       travelerCount: answers.value.travelerCount,
     })
@@ -955,6 +979,11 @@ async function create() {
       }
     }
     clearWizardDraft(draftKey())
+    ordersUsed = true
+    if (left.length) {
+      savePending(store.id, left)
+      notify.add(`還有 ${left.length} 筆訂單要你看一下放哪裡，到「預訂」→「匯入訂單」`, 'info')
+    }
     notify.add(`已建立「${name}」`, 'success')
     if (ctx && aiAvailable.value) supplementChecklist(store.id || id, ctx)
     emit('created', id)

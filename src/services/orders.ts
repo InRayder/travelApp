@@ -88,6 +88,9 @@ function load(): Record<string, OrderDraft[]> {
     }
 }
 
+/** 建立行程途中匯入的，還沒有行程 id */
+export const NEW_TRIP = '_new'
+
 /** 行程 id → 待確認的訂單，只存在這台裝置 */
 export const pendingOrders = ref(load())
 
@@ -101,7 +104,7 @@ export function savePending(tripId: string, orders: OrderDraft[]) {
 
 /** 行程刪掉了，留著的訂單也清掉 */
 export function prunePending(tripIds: string[]) {
-    for (const id of Object.keys(pendingOrders.value)) if (!tripIds.includes(id)) savePending(id, [])
+    for (const id of Object.keys(pendingOrders.value)) if (id !== NEW_TRIP && !tripIds.includes(id)) savePending(id, [])
 }
 
 /** 登出、刪除帳號時清掉 */

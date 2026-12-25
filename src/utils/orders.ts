@@ -2,6 +2,7 @@
  * 匯入訂單的規則（純函式）：遮個資、讀行事曆檔、找行程裡已經有的、放進行程。
  * 讀檔案在 services/orderFile.ts，AI 整理在 services/orders.ts。
  */
+import { guessPlace } from './placeCategory'
 import { airportZone } from '../../shared/takeout.js'
 import { destinationTimeZone, validTimeZone, zonedToUtc } from '../../shared/reminders.js'
 import type { Booking, Day, Event } from '../stores/types'
@@ -138,7 +139,7 @@ export function ordersFromIcs(ics: string, destinationId: string): OrderDraft[] 
         if (end && end.date > start.date && (!start.time || /飯店|酒店|旅館|旅店|民宿|住宿|入住|hotel|hostel|\binn\b|check.?in|airbnb|ホテル/i.test(about))) {
             out.push({ ...emptyOrder('stay', start.date), ...base, title, time: start.time, endDate: end.date, endTime: end.time })
         } else {
-            out.push({ ...emptyOrder('other', start.date), ...base, title, time: start.time, endTime: end && end.date === start.date ? end.time : '' })
+            out.push({ ...emptyOrder('other', start.date), ...base, category: guessPlace(title).kind === 'food' ? 'food' : 'fun', title, time: start.time, endTime: end && end.date === start.date ? end.time : '' })
         }
     }
     return out.slice(0, 200)
@@ -146,7 +147,7 @@ export function ordersFromIcs(ics: string, destinationId: string): OrderDraft[] 
 
 // ---------- 跟行程比對 ----------
 
-export interface TripDays { days: Day[]; startDate: string }
+export interface TripDays { days: Day[]; startDate: string; /** 還在建立行程，先不管日期在不在行程裡 */ anyDate?: boolean }
 
 /** 這個日期是行程的第幾天；不在行程裡回傳 -1 */
 export function dayIndexOf(trip: TripDays, date: string): number {
@@ -159,7 +160,7 @@ export function dayIndexOf(trip: TripDays, date: string): number {
 export function orderProblem(o: OrderDraft, trip: TripDays): string {
     if (o.kind === 'flight' ? !o.flightNo && !(o.from && o.to) : !o.title.trim()) return o.kind === 'flight' ? '要填航班編號，或從哪裡到哪裡' : '要填名稱'
     if (!DATE.test(o.date)) return '要填日期'
-    if (dayIndexOf(trip, o.date) < 0) return '日期不在這趟行程裡'
+    if (!trip.anyDate && dayIndexOf(trip, o.date) < 0) return '日期不在這趟行程裡'
     if (o.kind === 'stay' && !(DATE.test(o.endDate) && o.endDate > o.date)) return '退房日要在入住日之後'
     if (o.kind === 'flight' && !o.time) return '要填起飛時間'
     return ''
@@ -167,7 +168,7 @@ export function orderProblem(o: OrderDraft, trip: TripDays): string {
 
 const flightKey = (s?: string) => (s || '').toUpperCase().replace(/[^A-Z0-9]/g, '').replace(/^([A-Z0-9]{2})0+(?=\d)/, '$1')
 const nameKey = (s: string) => s.toLowerCase().normalize('NFKC').replace(/[（(【[].*?[)）\]】]/g, '').replace(/[^\p{L}\p{N}]/gu, '')
-function sameName(a: string, b: string): boolean {
+export function sameName(a: string, b: string): boolean {
     const [x, y] = [nameKey(a), nameKey(b)].sort((p, q) => p.length - q.length)
     return x.length >= 2 && y.includes(x)
 }
@@ -207,7 +208,7 @@ function bookingOf(o: OrderDraft, old?: Booking): Booking {
 
 const minutesOf = (t: string) => Number(t.slice(0, 2)) * 60 + Number(t.slice(3))
 
-function flightLeg(o: OrderDraft) {
+export function flightLeg(o: OrderDraft) {
     return { type: 'flight' as const, ...(o.flightNo ? { flightNo: o.flightNo } : {}), ...(o.from ? { depAirport: o.from } : {}), ...(o.to ? { arrAirport: o.to } : {}), dep: o.time, ...(o.endTime ? { arr: o.endTime } : {}) }
 }
 

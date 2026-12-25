@@ -308,6 +308,7 @@
                   </div>
                   <div v-if="!store.backups || store.backups.length === 0" class="text-center py-4 text-[10px] text-gray-300 border border-dashed border-gray-100 rounded-lg">尚未設定備案</div>
                 </div>
+                <button v-if="store.canEditTrip" type="button" class="mt-2 w-full min-h-11 rounded-lg border border-dashed border-gray-300 text-xs font-bold text-gray-600" data-test="backup-import-list" @click.stop="openListImport"><font-awesome-icon icon="fa-solid fa-map-location-dot" class="mr-1.5" />匯入 Google 地圖清單</button>
               </div>
             </div>
           </div>
@@ -421,6 +422,7 @@ import TransportModal from '../components/TransportModal.vue'
 import DiscountModal from '../components/DiscountModal.vue'
 import ConfirmModal from '../components/ConfirmModal.vue'
 import ItineraryThreePane from '../components/tablet/ItineraryThreePane.vue'
+import { openListImport } from '../composables/useListImport'
 import ItineraryMapSheet from '../components/tablet/ItineraryMapSheet.vue'
 import TripWizardModal from '../components/TripWizardModal.vue'
 import DayAiModal from '../components/DayAiModal.vue'
