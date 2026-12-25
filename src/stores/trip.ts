@@ -15,6 +15,7 @@ import { loadDeviceAiSettings, resolveAiSettings, saveDeviceAiSettings, stripAiS
 import { saveHooks } from './tripCore/saveHooks'
 import { useNotificationStore } from './notification'
 import { budgetStatus, crossedBudget } from '../utils/budget'
+import { withRates } from '../utils/rates'
 import { migrateTravelers, newTravelerId, resolveTravelerId, travelerList, type TravelerRef } from '../utils/travelers'
 import { findPreset, resolveDestination, type ResolvedDestination } from '../data/destinations'
 import { cleanLastTrain } from '../utils/lastTrain'
@@ -805,9 +806,18 @@ export const useTripStore = defineStore('trip', {
         updateCurrencyRate(code: string, rate: number) {
             if (!this.guardEdit()) return
             if (this.currencies[code]) {
-                this.currencies[code].rate = rate
+                const { at: _at, ...rest } = this.currencies[code]
+                this.currencies[code] = { ...rest, rate, manual: true }
                 this.saveData()
             }
+        },
+        /** 換上查到的匯率（services/rates）；自己填過的由呼叫的人先擋 */
+        applyRates(date: string, rates: Record<string, number>) {
+            if (!this.canEditTrip) return
+            const next = withRates(this.currencies, date, rates)
+            if (!next) return
+            this.currencies = next
+            this.saveData()
         },
         /** 自動找到的封面圖：一次寫入多篇（只補還沒有圖的） */
         setGuideImages(images: Record<string, { url: string; credit: string; page: string }>) {
@@ -951,6 +961,16 @@ export const useTripStore = defineStore('trip', {
             this.backups = clone(snapshot.backups)
             this.validateConflicts(dayIndex)
             this.saveData()
+        },
+        /** 雨天對調：換掉幾天的站和備案。回傳原本的內容，給「復原」用 */
+        replaceStops(days: Day[], backups: Event[]): { days: Day[]; backups: Event[] } | null {
+            if (!this.guardEdit()) return null
+            const before = { days: clone(this.days), backups: clone(this.backups) }
+            this.days = clone(days)
+            this.backups = clone(backups)
+            this.days.forEach((d, i) => { sortEventsByTime(d.events); this.validateConflicts(i) })
+            this.saveData()
+            return before
         },
         moveEventToBackup(dayIndex: number, eventId: string) {
             if (!this.guardEdit()) return

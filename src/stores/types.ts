@@ -226,7 +226,12 @@ export interface PaymentAccount {
 export interface Currency {
     name: string;
     symbol: string;
+    /** 1 日圓等於多少 */
     rate: number;
+    /** 自動更新的是哪一天的匯率 */
+    at?: string;
+    /** 自己填的，不自動更新 */
+    manual?: boolean;
 }
 
 // ============================================

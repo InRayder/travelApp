@@ -41,6 +41,10 @@
             >
           </div>
         </div>
+        <div v-if="store.currencies['TWD'] && rateBase !== 'TWD'" class="flex items-center gap-3">
+          <p class="flex-1 min-w-0 text-xs text-gray-600 leading-relaxed" data-test="rate-note">{{ rateNote }}</p>
+          <button v-if="store.canEditTrip && !store.settlement" type="button" class="shrink-0 h-11 px-3 rounded-lg bg-white border border-gray-200 text-xs font-bold disabled:opacity-50" :disabled="rateBusy" data-test="rate-refresh" @click="refreshRate">{{ rateBusy ? '查詢中…' : isManualRate(store.currencies) ? '改用自動匯率' : '現在更新' }}</button>
+        </div>
       </div>
 
       <label class="block text-xs font-bold text-gray-500">時間格式</label>
@@ -118,6 +122,10 @@
 </template>
 
 <script setup lang="ts">
+import { isManualRate, rateDate } from '../../utils/rates'
+import { getRates } from '../../services/rates'
+import { tripPhase } from '../../utils/today'
+import { useNotificationStore } from '../../stores/notification'
 import { ref, computed, onMounted, onBeforeUnmount } from 'vue'
 import { useTripStore } from '../../stores/trip'
 import { MAP_STYLES, getMapStyle } from '../../utils/mapTiles'
@@ -151,6 +159,24 @@ const updateTwdRate = (e: Event) => {
   const val = parseFloat((e.target as HTMLInputElement).value)
   const base = store.currencies[rateBase.value]?.rate || 1
   if (!isNaN(val) && val > 0) store.updateCurrencyRate('TWD', val * base)
+}
+
+const rateNote = computed(() => {
+  if (store.settlement) return '已經結算，匯率不會再變。'
+  if (isManualRate(store.currencies)) return '你自己填的，不會自動更新。'
+  const at = rateDate(store.currencies)
+  if (!at) return '還沒更新過。'
+  const [, m, d] = at.split('-').map(Number)
+  const phase = tripPhase(store.startDate, store.days.length, new Date()).phase
+  return `${m}/${d} 的匯率，來自 Frankfurter。${phase === 'before' || phase === 'empty' ? '出發前每天更新，出發後就固定。' : '出發後就固定，帳才不會一直變。'}`
+})
+const rateBusy = ref(false)
+const refreshRate = async () => {
+  rateBusy.value = true
+  const r = await getRates(true)
+  rateBusy.value = false
+  if (!r) { useNotificationStore().add('查不到匯率，先用原本的。等一下再試', 'warning'); return }
+  store.applyRates(r.date, r.rates)
 }
 
 const updateVoice = (e: Event) => {
