@@ -120,8 +120,5 @@ export default defineConfig({
         }
       }
     }
-  },
-  server: {
-    host: true  // 監聽所有網路介面，允許手機等外部裝置訪問
   }
 })

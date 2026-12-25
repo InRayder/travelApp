@@ -55,7 +55,7 @@ npm install
 ```bash
 npm run dev
 ```
-> 提示：開發伺服器預設會監聽所有網路介面 (`host: true`)，允許同區網下的手機或外部設備連線測試。
+> 提示：預設只有這台電腦連得到。要用同一個 Wi-Fi 的手機測試，改跑 `npm run dev -- --host`，測完就關掉；公用網路不要這樣開。
 
 ### 4. 建置生產版本 (Build for Production)
 ```bash
