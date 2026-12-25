@@ -86,6 +86,7 @@
               <SettingsPrefsTab v-else-if="activeTab === 'prefs'" />
               <SettingsAiTab v-else-if="activeTab === 'ai'" />
               <SettingsNotifyTab v-else-if="activeTab === 'notify'" />
+              <SettingsServicesTab v-else-if="activeTab === 'services'" @login="open('account')" @close="emit('close')" />
               <SettingsSystemTab v-else-if="activeTab === 'system'" @close="emit('close')" />
             </div>
           </div>
@@ -117,6 +118,7 @@ import SettingsTripTab from './settings/SettingsTripTab.vue'
 import SettingsPrefsTab from './settings/SettingsPrefsTab.vue'
 import SettingsAiTab from './settings/SettingsAiTab.vue'
 import SettingsNotifyTab from './settings/SettingsNotifyTab.vue'
+import { calendarState } from '../services/calendarFeed'
 import { pushState } from '../services/pushReminders'
 import SettingsAccountTab from './settings/SettingsAccountTab.vue'
 import SettingsMembersTab from './settings/SettingsMembersTab.vue'
@@ -124,6 +126,7 @@ import SettingsPassesTab from './settings/SettingsPassesTab.vue'
 import SettingsWalletTab from './settings/SettingsWalletTab.vue'
 import { myCards } from '../services/myCards'
 import { payProfile } from '../services/payProfile'
+import SettingsServicesTab from './settings/SettingsServicesTab.vue'
 import SettingsSystemTab from './settings/SettingsSystemTab.vue'
 import { useDynamicZIndex, settingsLayer } from '../composables/useZIndex'
 import { useConfirmModal } from '../composables/useConfirmModal'
@@ -157,7 +160,7 @@ const auth = useAuthStore()
 const dialog = useConfirmModal()
 provide(SETTINGS_DIALOG_KEY, dialog)
 
-type ItemId = 'trip' | 'passes' | 'wallet' | 'members' | 'account' | 'prefs' | 'notify' | 'ai' | 'system'
+type ItemId = 'trip' | 'passes' | 'wallet' | 'members' | 'account' | 'prefs' | 'notify' | 'ai' | 'services' | 'system'
 interface Item { id: ItemId; name: string; icon: string; bg: string; fg: string; summary: string }
 
 const md = (d: string) => {
@@ -200,6 +203,8 @@ const groups = computed<{ name: string; items: Item[] }[]>(() => {
           summary: pushState.enabled ? (pushState.count ? `已開啟 · ${pushState.count} 則提醒` : '已開啟') : '出門、天氣、記帳提醒' },
         { id: 'ai', name: 'AI 助手', icon: 'fa-solid fa-wand-magic-sparkles', bg: '#EAE1F2', fg: '#5B3F7A',
           summary: ai?.apiKey ? `自己的 API Key · ${ai.model || '預設模型'}` : aiAccess.hasAccess ? `App 提供 · 今天 ${aiAccess.used}/${aiAccess.limit} 次` : '尚未開通' },
+        { id: 'services', name: '已連接的服務', icon: 'fa-solid fa-plug', bg: '#E3ECD6', fg: '#3E5124',
+          summary: calendarState.loaded && calendarState.feeds.length ? `行事曆 ${calendarState.feeds.length} 條網址` : '行事曆訂閱，隨時可以中斷' },
         { id: 'system', name: '備份與資料', icon: 'fa-solid fa-box-archive', bg: '#EEEEEE', fg: '#5A5348',
           summary: '匯出、匯入、範例行程' }
       ]

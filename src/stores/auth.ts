@@ -16,6 +16,7 @@ import { deleteMyTickets } from '../services/tickets'
 import { deleteMyCollection } from '../services/collection'
 import { backupJournals, claimJournals, deleteMyJournals } from '../services/journal'
 import { deleteMyStamps } from '../services/stampBox'
+import { forgetCalendarLinks, revokeAllFeeds } from '../services/calendarFeed'
 import { clearRouteCache } from '../services/routing'
 
 /** 使用者看過「要不要上傳本機行程」的提示後就不再自動跳出（每個帳號記一次） */
@@ -211,6 +212,7 @@ export const useAuthStore = defineStore('auth', {
                 await deleteMyCollection(fbUser.uid).catch(e => console.warn('[auth] 刪除圖鑑失敗', e))
                 await deleteMyJournals(fbUser.uid).catch(e => console.warn('[auth] 刪除手札失敗', e))
                 await deleteMyStamps(fbUser.uid).catch(e => console.warn('[auth] 刪除印章失敗', e))
+                await revokeAllFeeds().catch(e => console.warn('[auth] 中斷行事曆網址失敗', e))
                 await fbUser.delete()
                 clearRouteCache()
                 localStorage.removeItem(MIGRATION_PROMPTED_KEY)
@@ -234,6 +236,7 @@ export const useAuthStore = defineStore('auth', {
             const store = useTripStore()
             list.removeCloudTrips()
             clearSyncRecords()
+            forgetCalendarLinks()
             store.loadData(list.activeTripId)
         }
     }
