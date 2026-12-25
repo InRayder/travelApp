@@ -44,7 +44,7 @@
               </span>
               <span class="text-[15px]" :class="item.checked ? 'text-[#8C877D] line-through' : ''">{{ item.text }}</span>
             </button>
-            <a v-if="item.link" :href="item.link" target="_blank" rel="noopener" class="shrink-0 w-9 h-9 rounded-lg text-[#8A6A00] hover:bg-[#F3ECD9] flex items-center justify-center" aria-label="打開連結" data-test="item-link">
+            <a v-if="webUrl(item.link)" :href="webUrl(item.link)" target="_blank" rel="noopener" class="shrink-0 w-9 h-9 rounded-lg text-[#8A6A00] hover:bg-[#F3ECD9] flex items-center justify-center" aria-label="打開連結" data-test="item-link">
               <font-awesome-icon icon="fa-solid fa-arrow-up-right-from-square" class="text-xs" />
             </a>
             <OwnerChip v-if="ownerFor(category.name, item.owner)" :owner="item.owner" :label="item.text" @set="o => store.setChecklistOwner(category.id, item.id, o)" />
@@ -157,7 +157,7 @@
             >
               {{ item.text }}
             </span>
-            <a v-if="item.link" :href="item.link" target="_blank" rel="noopener" class="w-8 h-8 flex items-center justify-center text-jp-mustard" aria-label="打開連結" data-test="item-link">
+            <a v-if="webUrl(item.link)" :href="webUrl(item.link)" target="_blank" rel="noopener" class="w-8 h-8 flex items-center justify-center text-jp-mustard" aria-label="打開連結" data-test="item-link">
               <font-awesome-icon icon="fa-solid fa-arrow-up-right-from-square" class="text-xs" />
             </a>
             <OwnerChip v-if="ownerFor(activeCategory!.name, item.owner)" :owner="item.owner" :label="item.text" @set="o => store.setChecklistOwner(activeCategory!.id, item.id, o)" />
@@ -228,6 +228,7 @@
 </template>
 
 <script setup lang="ts">
+import { webUrl } from '../utils/discounts'
 import { shouldSubmitOnEnter } from '../utils/ime'
 import { ref, computed, watch } from 'vue'
 import { useTripStore } from '../stores/trip.ts'

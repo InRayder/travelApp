@@ -10,6 +10,8 @@ on:
     - cron: '*/5 * * * *'
   workflow_dispatch:
 
+permissions: {}
+
 jobs:
   tick:
     runs-on: ubuntu-latest

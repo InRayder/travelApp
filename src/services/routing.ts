@@ -65,6 +65,9 @@ function writeCache(key: string, route: Route) {
     }
 }
 
+/** 登出時清掉：裡面有走過的座標，不留給下一個用這個瀏覽器的人 */
+export const clearRouteCache = () => localStorage.removeItem(CACHE_KEY)
+
 async function request(mode: RouteMode, a: LatLng, b: LatLng): Promise<Route> {
     const controller = new AbortController()
     const timer = setTimeout(() => controller.abort(), TIMEOUT_MS)

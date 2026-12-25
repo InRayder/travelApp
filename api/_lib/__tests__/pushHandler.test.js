@@ -67,7 +67,7 @@ function call(action, { uid, body, secret } = {}) {
     })
 }
 
-const SUB = { endpoint: 'https://push.example.com/abcdefghijk', keys: { p256dh: 'B'.repeat(87), auth: 'a'.repeat(22) } }
+const SUB = { endpoint: 'https://fcm.googleapis.com/fcm/send/abcdefghijk', keys: { p256dh: 'B'.repeat(87), auth: 'a'.repeat(22) } }
 const remindersOf = (uid) => [...store.entries()].filter(([p, d]) => p.startsWith('pushReminders/') && d.uid === uid).map(([, d]) => d)
 
 beforeEach(() => {

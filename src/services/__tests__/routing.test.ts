@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { getRoute, googleTransitUrl, legRouteMode, setRouteGapForTest } from '../routing'
+import { clearRouteCache, getRoute, googleTransitUrl, legRouteMode, setRouteGapForTest } from '../routing'
 import type { Event } from '../../stores/types'
 
 const A = { lat: 33.5902, lng: 130.4207 }
@@ -24,6 +24,15 @@ describe('實際路線', () => {
         expect((f.mock.calls[0] as any[])[0]).toContain('/routed-foot/route/v1/driving/130.42070,33.59020;130.40450,33.59310')
         expect(await getRoute('walk', A, B)).toEqual(r)
         expect(f).toHaveBeenCalledTimes(1)
+    })
+
+    it('登出清掉後會重新查', async () => {
+        const f = mockFetch(async () => ({ ok: true, json: async () => reply }))
+        await getRoute('walk', A, B)
+        clearRouteCache()
+        expect(localStorage.length).toBe(0)
+        await getRoute('walk', A, B)
+        expect(f).toHaveBeenCalledTimes(2)
     })
 
     it('同時查同一段只送一次；失敗回 null 而且不會存，下次再查', async () => {

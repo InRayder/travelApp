@@ -7,12 +7,23 @@ import { HORIZON_DAYS, MAX_REMINDERS, REMINDER_KINDS, zonedParts } from '../../s
 
 export { MAX_REMINDERS }
 
+/** 瀏覽器用的推播服務：Chrome／Edge／Samsung、Firefox、Safari、Windows */
+const PUSH_HOSTS = /^(fcm\.googleapis\.com|android\.googleapis\.com|jmt17\.google\.com|([a-z0-9-]+\.)*push\.services\.mozilla\.com|([a-z0-9-]+\.)*push\.apple\.com|([a-z0-9-]+\.)*notify\.windows\.com)$/
+
+function isPushEndpoint(endpoint) {
+    try {
+        const u = new URL(endpoint)
+        return u.protocol === 'https:' && !u.port && !u.username && !u.password && PUSH_HOSTS.test(u.hostname)
+    } catch { return false }
+}
+
 /** 只接受瀏覽器 PushSubscription 的 JSON（https 端點、p256dh、auth） */
 export function sanitizeSubscription(sub) {
     const endpoint = String(sub?.endpoint || '')
     const p256dh = String(sub?.keys?.p256dh || '')
     const auth = String(sub?.keys?.auth || '')
     if (!/^https:\/\/[^\s]{10,1000}$/.test(endpoint)) return null
+    if (!isPushEndpoint(endpoint)) return null
     if (!/^[A-Za-z0-9_-]{40,200}$/.test(p256dh) || !/^[A-Za-z0-9_-]{8,60}$/.test(auth)) return null
     return { endpoint, keys: { p256dh, auth } }
 }

@@ -70,7 +70,7 @@
         <div class="relative h-[220px] flex items-end text-white bg-gradient-to-br overflow-hidden" :class="current.guide.color">
           <div v-if="current.guide.thumbnail_url" class="absolute inset-0 bg-cover bg-center" :style="{ backgroundImage: `url('${current.guide.thumbnail_url}')` }"></div>
           <div class="absolute inset-0 bg-gradient-to-t from-black/55 via-black/10 to-transparent"></div>
-          <a v-if="current.guide.thumbnail_url && current.guide.thumbnail_credit" :href="current.guide.thumbnail_page || undefined" target="_blank" rel="noopener"
+          <a v-if="current.guide.thumbnail_url && current.guide.thumbnail_credit" :href="webUrl(current.guide.thumbnail_page) || undefined" target="_blank" rel="noopener"
             class="absolute top-2 right-3 z-10 text-[11px] text-white/80 bg-black/30 rounded px-1.5 py-0.5 max-w-[60%] truncate">{{ current.guide.thumbnail_credit }}</a>
           <div class="relative w-full max-w-[760px] mx-auto px-8 pb-7">
             <div class="text-sm opacity-90 flex items-center gap-1.5">
@@ -95,7 +95,7 @@
             <a v-if="current.guide.location?.name" :href="mapUrl(current.guide)" target="_blank" rel="noopener" class="h-11 w-11 rounded-xl border border-[#E5DFCE] bg-white flex items-center justify-center" aria-label="導航" title="導航">
               <font-awesome-icon icon="fa-solid fa-diamond-turn-right" />
             </a>
-            <a v-if="current.guide.original_url" :href="current.guide.original_url" target="_blank" rel="noopener" class="h-11 px-4 rounded-xl border border-[#E5DFCE] bg-white flex items-center gap-2 text-[15px]">
+            <a v-if="webUrl(current.guide.original_url)" :href="webUrl(current.guide.original_url)" target="_blank" rel="noopener" class="h-11 px-4 rounded-xl border border-[#E5DFCE] bg-white flex items-center gap-2 text-[15px]">
               <font-awesome-icon v-if="current.guide.media_type === 'instagram'" :icon="['fab', 'instagram']" class="text-pink-600" />
               <font-awesome-icon v-else-if="current.guide.media_type === 'youtube'" :icon="['fab', 'youtube']" class="text-red-600" />
               <font-awesome-icon v-else icon="fa-solid fa-globe" class="text-blue-500" />原始連結
@@ -154,6 +154,7 @@
 </template>
 
 <script setup lang="ts">
+import { webUrl } from '../../utils/discounts'
 import { computed, ref, watch } from 'vue'
 import type { Guide } from '../../stores/types'
 import GuideVotes from '../pool/GuideVotes.vue'

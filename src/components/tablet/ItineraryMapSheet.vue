@@ -68,9 +68,9 @@
           </span>
           <KindChip v-if="kindOf(selected)" :kind="kindOf(selected)!" button @click="emit('kinds')" />
           <span class="flex gap-2">
-            <a v-if="selectedLink" :href="selected.link" target="_blank" rel="noopener" class="dark-btn" :aria-label="selectedLink.label" :title="selectedLink.label" data-test="event-place-link"><font-awesome-icon :icon="selectedLink.icon" /></a>
-            <a v-if="selected.bookingLink" :href="selected.bookingLink" target="_blank" rel="noopener" class="dark-btn" aria-label="訂房" title="訂房"><font-awesome-icon icon="fa-solid fa-calendar-check" /></a>
-            <a v-if="selected.ticketLink" :href="selected.ticketLink" target="_blank" rel="noopener" class="dark-btn" aria-label="購票" title="購票"><font-awesome-icon icon="fa-solid fa-ticket" /></a>
+            <a v-if="selectedLink" :href="webUrl(selected.link)" target="_blank" rel="noopener" class="dark-btn" :aria-label="selectedLink.label" :title="selectedLink.label" data-test="event-place-link"><font-awesome-icon :icon="selectedLink.icon" /></a>
+            <a v-if="webUrl(selected.bookingLink)" :href="webUrl(selected.bookingLink)" target="_blank" rel="noopener" class="dark-btn" aria-label="訂房" title="訂房"><font-awesome-icon icon="fa-solid fa-calendar-check" /></a>
+            <a v-if="webUrl(selected.ticketLink)" :href="webUrl(selected.ticketLink)" target="_blank" rel="noopener" class="dark-btn" aria-label="購票" title="購票"><font-awesome-icon icon="fa-solid fa-ticket" /></a>
             <button v-if="selected.id" type="button" class="dark-btn" :class="ticketsOf(selected.id).length ? 'is-on' : ''" :aria-label="ticketLabel(selected)" :title="ticketLabel(selected)" data-test="event-tickets" @click="openTickets(selected)"><font-awesome-icon icon="fa-solid fa-qrcode" /></button>
             <button type="button" class="dark-btn" aria-label="記帳" @click="emit('open-expense', selected)"><font-awesome-icon icon="fa-solid fa-calculator" /></button>
             <button v-if="selected.category === 'food'" type="button" class="dark-btn" aria-label="拍菜單翻譯" title="拍菜單翻譯" @click="openAiSnap('menu')"><font-awesome-icon icon="fa-solid fa-language" /></button>
@@ -135,6 +135,7 @@
 </template>
 
 <script setup lang="ts">
+import { webUrl } from '../../utils/discounts'
 import ScrollRow from '../ScrollRow.vue'
 import { ref, computed } from 'vue'
 import type { Day, Event } from '../../stores/trip.ts'

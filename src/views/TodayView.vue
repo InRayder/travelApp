@@ -239,7 +239,7 @@
             </div>
             <p v-if="e.text" class="text-[15px] mt-0.5">「{{ e.text }}」</p>
             <div v-if="e.photos.length" class="mt-2 grid grid-cols-3 gap-1.5">
-              <a v-for="p in e.photos" :key="p.url" :href="p.url" target="_blank" rel="noopener" class="aspect-square rounded-lg overflow-hidden bg-black/5">
+              <a v-for="p in e.photos" :key="p.url" :href="photoUrl(p.url)" target="_blank" rel="noopener" class="aspect-square rounded-lg overflow-hidden bg-black/5">
                 <img :src="p.url" alt="日記照片" class="w-full h-full object-cover" loading="lazy" />
               </a>
             </div>
@@ -282,6 +282,7 @@
 </template>
 
 <script setup lang="ts">
+import { photoUrl } from '../utils/discounts'
 import { openTickets } from '../composables/useTickets'
 import { ticketsOf } from '../services/tickets'
 import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
