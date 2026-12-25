@@ -1,6 +1,7 @@
 /** 把手札裡的一樣東西變成畫面上的元件。版面拖曳要快，所以直接操作 DOM，不經過 Vue */
 import { ICON_ARTS } from '../../data/placeIcons'
 import { dollBox, dollSvg } from '../mascot/doll'
+import '../mascot/mascot.css'
 import { lookOf, outfitLabel } from '../../utils/wardrobe'
 import { apBack } from './apBack'
 import { loadStickerArt, stickerSvg } from '../collect/stickerArt'
@@ -105,7 +106,7 @@ function content(i: JournalItem, fileUrl: (id: string) => string): HTMLElement {
             return d
         }
         case 'ap': {
-            const on = lookOf(i), box = dollBox(on), d = div('jn-ap', `<img alt="" draggable="false">${dollSvg(on)}`), back = d.querySelector('img')!
+            const on = lookOf(i), box = dollBox(on), d = div('jn-ap', `<img alt="" draggable="false">${dollSvg(on, true)}`), back = d.querySelector('img')!
             d.style.width = `${box[2]}px`; d.style.height = `${box[3]}px`
             d.setAttribute('role', 'img'); d.setAttribute('aria-label', outfitLabel(on))
             void apBack(on).then(src => { if (src) back.src = src; else back.remove() })

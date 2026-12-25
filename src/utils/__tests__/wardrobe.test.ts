@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { BACKDROPS } from '../../components/mascot/backdropArt'
 import { backdropStill } from '../../components/mascot/backdrop'
+import { itemElement } from '../../components/journal/itemDom'
 import { dollBox, dollInner, dollSvg, swapHat, wearThumb } from '../../components/mascot/doll'
 import { DOLL_PARTS, PART_BOX, THUMB_BOX } from '../../components/mascot/wardrobeArt'
 import { TD_BOOK, TD_HERO } from '../../components/today/art'
@@ -69,13 +70,15 @@ describe('阿琵的圖', () => {
             expect(backdropStill(b.id), b.name).not.toContain('class=')
         }
     })
-    it('同一頁兩隻的 id 不會撞；貼紙不帶動畫', () => {
+    it('同一頁兩隻的 id 不會撞；手札上的會動，縮圖和存成圖片的不動', () => {
         const ids = (s: string) => [...s.matchAll(/id="([^"]+)"/g)].map(m => m[1])
         const a = ids(dollInner({ hand: 'bag', body: 'yukata' })), b = ids(dollInner({ hand: 'bag', body: 'yukata' }))
         expect(a.length).toBeGreaterThan(0)
         expect(a.some(x => b.includes(x))).toBe(false)
         expect(dollSvg({ hat: 'knit' })).not.toContain('class=')
         expect(dollInner({ hat: 'knit' }, true)).toContain('class=')
+        const e = itemElement({ id: 'a', t: 'ap', x: 0, y: 0, r: 0, s: 1, on: { hat: 'knit' } }, () => '')
+        for (const c of ['ap-eye', 'ap-crest', 'ap-head', 'ap-arm']) expect(e.querySelector(`.jn-ap .${c}`), c).toBeTruthy()
     })
     it('撐傘時貼紙範圍變大', () => {
         expect(dollBox({ hand: 'umbrella' })[3]).toBeGreaterThan(dollBox({})[3])

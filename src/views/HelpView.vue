@@ -38,7 +38,7 @@
               <font-awesome-icon icon="fa-solid fa-flag" class="text-[#E6B422]" />帶我走一圈
             </button>
             <button type="button" class="h-11 px-4 rounded-full bg-white border border-[#DCD4BF] text-sm font-bold inline-flex items-center gap-2" data-test="help-intro" @click="store.openOnboarding()">
-              <font-awesome-icon icon="fa-solid fa-circle-play" class="text-[#B8860B]" />看 52 秒開場影片
+              <font-awesome-icon icon="fa-solid fa-circle-play" class="text-[#B8860B]" />看 62 秒開場影片
             </button>
           </div>
         </header>

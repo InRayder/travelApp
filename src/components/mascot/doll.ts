@@ -6,7 +6,7 @@ import { DOLL_PARTS, PART_BOX, THUMB_BOX } from './wardrobeArt'
 let uid = 0
 /** 同一頁放很多隻時，裡面的 id 要不一樣，不然裁切會互相影響 */
 const ownIds = (svg: string) => { const p = `ap${++uid}_`; return svg.replace(/(id="|url\(#)/g, `$1${p}`) }
-/** 手札和縮圖不會動 */
+/** 縮圖、白邊和存成圖片用的不會動 */
 const still = (svg: string) => svg.replace(/ class="[^"]*"/g, '')
 
 /** 穿好的阿琵，不含外層的 svg */
@@ -25,9 +25,9 @@ export function dollBox(on: Outfit): [number, number, number, number] {
     }
     return [b[0] - 9, b[1] - 9, b[2] - b[0] + 18, b[3] - b[1] + 18]
 }
-export function dollSvg(on: Outfit): string {
+export function dollSvg(on: Outfit, moving = false): string {
     const box = dollBox(on)
-    return `<svg viewBox="${box.join(' ')}" width="${box[2]}" height="${box[3]}" xmlns="http://www.w3.org/2000/svg">${dollInner(on)}</svg>`
+    return `<svg viewBox="${box.join(' ')}" width="${box[2]}" height="${box[3]}" xmlns="http://www.w3.org/2000/svg">${dollInner(on, moving)}</svg>`
 }
 
 /** 一件裝扮的縮圖，只畫那一件 */

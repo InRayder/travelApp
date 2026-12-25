@@ -11,7 +11,7 @@ export interface Film {
   destroy: () => void
 }
 
-/** 在 root 裡建好 10 幕。插圖裡本來就會動的部分（眨眼、拍翅、下雨）交給 CSS，暫停時由外層的 if-paused 停住 */
+/** 在 root 裡建好每一幕。插圖裡本來就會動的部分（眨眼、拍翅、下雨）交給 CSS，暫停時由外層的 if-paused 停住 */
 export function makeFilm(root: HTMLElement): Film {
   const scenes = SCENES.map(s => {
     const el = document.createElement('div')
