@@ -56,15 +56,17 @@ import { pageImage } from '../components/journal/journalExport'
 import { loadJournal, markSeen, saveBook, saveJournalFile, seenMaterials } from '../services/journal'
 import { recheckCollection } from '../services/collection'
 import { loadStamps, stampBox, type Stamp } from '../services/stampBox'
+import { useJournalId } from '../composables/useJournalId'
 import { useJournalMaterials } from '../composables/useJournalMaterials'
 import { useStampTrips } from '../composables/useStampTrips'
 import { tripOfStamp } from '../utils/stampGroups'
+import { useAuthStore } from '../stores/auth'
 import { useTripStore } from '../stores/trip'
 import { useNotificationStore } from '../stores/notification'
 import { autoLayout, isDark, MAX_PAGES, newBook, refreshDays, tripPoints, type ItemOf, type JournalBook, type JournalDraft, type JournalPage, type Material } from '../utils/journal'
 import { localIsoDate, dayIsoDate } from '../utils/today'
 
-const store = useTripStore(), notify = useNotificationStore(), router = useRouter()
+const store = useTripStore(), auth = useAuthStore(), notify = useNotificationStore(), router = useRouter()
 const deskEl = ref<HTMLElement | null>(null), tabsEl = ref<HTMLElement | null>(null)
 const desk = shallowRef<JournalDesk | null>(null)
 const ui = computed(() => desk.value?.ui ?? null)
@@ -79,6 +81,8 @@ const deskClass = computed(() => ({
 }))
 
 // ---- 打開、存檔 ----
+const journal = useJournalId()
+/** 打開的這本的手札代號 */
 let tripId = '', latest: JournalBook | null = null, saving: Promise<void> | null = null, closed = false
 /** 一次只存一份，途中又改了就接著存最新的 */
 function save(book: JournalBook) {
@@ -96,8 +100,12 @@ async function open() {
   desk.value = null
   files.clear()
   error.value = ''
-  tripId = store.id
+  tripId = journal.value
   const id = tripId
+  if (!id) {
+    if (auth.ready) error.value = '登入之後才能打開這趟的手札。'
+    return
+  }
   try {
     const [got] = await Promise.all([loadJournal(id), loadStamps()])
     if (closed || id !== tripId || !deskEl.value) return
@@ -117,7 +125,7 @@ async function open() {
   }
 }
 onMounted(open)
-watch(() => store.id, id => { if (id !== tripId) void open() })
+watch([journal, () => auth.ready], ([id]) => { if (!id || id !== tripId) void open() })
 // 導覽停在這一頁就結束：重新打開，變回一般的手札
 watch(() => store.tour, t => { if (!t) void open() })
 onBeforeUnmount(() => {
