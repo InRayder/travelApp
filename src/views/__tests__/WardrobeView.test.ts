@@ -44,6 +44,12 @@ describe('阿琵的衣櫃', () => {
         await w.find(t('wardrobe-untry')).trigger('click')
         expect(w.find(t('gear-hat:bamboo')).attributes('aria-pressed')).toBe('true')
     })
+    it('收集到的也看得到怎麼拿到', () => {
+        collectionState.local = { a: castles(3) }
+        const text = open().find(t('gear-hat:kabuto')).text()
+        expect(text).toContain('去過 3 座城堡')
+        expect(text).toContain('已收集')
+    })
     it('存一套、改名字、換回來、刪掉', async () => {
         const w = open()
         await w.find(t('wardrobe-save')).trigger('click')
