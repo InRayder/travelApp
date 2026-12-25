@@ -143,7 +143,7 @@
       </label>
     </div>
 
-    <nav class="jp-nav" :style="{ '--tabs': TOOLS.length }" aria-label="手札工具">
+    <nav class="jp-nav" data-tour="journal" :style="{ '--tabs': TOOLS.length }" aria-label="手札工具">
       <button v-for="t in TOOLS" :key="t.id" type="button" class="jp-tab" :aria-pressed="ui.tool === t.id" :data-test="`journal-tool-${t.id}`" @click="desk.setTool(t.id)">
         <span class="relative"><font-awesome-icon :icon="t.icon" class="text-lg" /><i v-if="dots.has(t.id)" class="jp-dot" aria-label="有新的"></i></span>{{ t.label }}
       </button>

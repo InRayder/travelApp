@@ -1,6 +1,6 @@
 <template>
   <!-- 圖鑑：去過的地點和美食類型、成就、城市、三國地圖，還沒拿到的先淡淡地擺著 -->
-  <div class="flex flex-col gap-4" data-test="collection">
+  <div class="flex flex-col gap-4" data-test="collection" :data-tour-wait="store.tour && loading ? '' : undefined">
     <div v-if="sample" class="rounded-2xl bg-[#FFF4D2] border border-[#EBD48F] pl-4 pr-2 py-2 flex items-center gap-2" data-test="collection-sample">
       <p class="flex-1 text-sm">這是範例：九州 5 天走完之後的圖鑑。</p>
       <button type="button" class="shrink-0 h-11 px-3 rounded-xl text-sm font-bold" @click="sampleFacts = null">看我的</button>
@@ -27,7 +27,7 @@
       <font-awesome-icon icon="fa-solid fa-chevron-right" class="shrink-0 pp-muted" />
     </RouterLink>
 
-    <section v-if="close.length" class="rounded-[18px] pp-card px-4 py-3 flex flex-col gap-1" data-test="collection-almost">
+    <section v-if="close.length" class="rounded-[18px] pp-card px-4 py-3 flex flex-col gap-1" data-tour="almost" data-test="collection-almost">
       <h2 class="text-sm font-black">快拿到了</h2>
       <button v-for="a in close" :key="a.id" type="button" class="min-h-14 flex items-center gap-3 text-left" @click="opened = `ach:${a.id}`">
         <StickerArt :info="infoOf(a)" off class="w-12 shrink-0" />
@@ -38,11 +38,11 @@
     </section>
 
     <div class="flex gap-2 overflow-x-auto no-scrollbar -mx-1 px-1" role="tablist" aria-label="圖鑑分類">
-      <button v-for="s in SECTIONS" :key="s.id" type="button" role="tab" :aria-selected="section === s.id" class="shrink-0 h-11 px-4 rounded-full text-sm font-bold" :class="section === s.id ? 'pp-dark' : 'pp-card'" :data-test="`collection-${s.id}`" @click="section = s.id">{{ s.label }}</button>
+      <button v-for="s in SECTIONS" :key="s.id" type="button" role="tab" :aria-selected="section === s.id" class="shrink-0 h-11 px-4 rounded-full text-sm font-bold" :class="section === s.id ? 'pp-dark' : 'pp-card'" :data-tour="`co-${s.id}`" :data-test="`collection-${s.id}`" @click="section = s.id">{{ s.label }}</button>
     </div>
 
     <div v-if="types" class="book" :class="{ four: section === 'food' }">
-      <button v-for="k in types" :key="k.id" type="button" class="cell" :data-test="`card-${k.id}`" @click="opened = k.id">
+      <button v-for="k in types" :key="k.id" type="button" class="cell" :data-tour="k === firstGot ? 'sticker' : undefined" :data-test="`card-${k.id}`" @click="opened = k.id">
         <i v-if="k.all.some(isNew)" class="new">新</i>
         <StickerArt :info="k.sticker || blank(k.id)" :off="!k.sticker" />
         <b>{{ k.name }}</b><span>{{ k.all.length ? `${k.all.length} ${unitOf(k.id)}` : NOT_YET[section as 'kind' | 'food'] }}</span>
@@ -51,7 +51,7 @@
 
     <template v-else-if="section === 'ach'">
       <TripCompanions :trips="sample ? [] : finishedTrips" @pick="setCompanion" />
-      <section v-for="g in achGroups" :key="g.name">
+      <section v-for="(g, n) in achGroups" :key="g.name" :data-tour="n ? undefined : 'ach'">
         <h2 class="mb-2 font-bold">{{ g.name }} <span class="font-normal text-sm pp-muted">{{ g.got }} / {{ g.items.length }}</span></h2>
         <div class="book six">
           <button v-for="a in g.items" :key="a.id" type="button" class="cell" :data-test="`ach-card-${a.id}`" @click="opened = `ach:${a.id}`">
@@ -74,7 +74,7 @@
       <p v-else class="rounded-[18px] pp-card px-5 py-8 text-center text-sm pp-muted">第一次去一座城市，就會拿到那座城市的貼紙。</p>
     </template>
 
-    <CountryMap v-else :key="sample ? 'sample' : 'mine'" :points="data.points" :start="lastCountry" />
+    <CountryMap v-else :key="sample ? 'sample' : 'mine'" :points="data.points" :start="lastCountry" :info="tripInfo" @open="emit('open', $event)" />
 
     <p v-if="!sample && collectionState.localOnly" class="text-xs pp-muted">目前只存在這台裝置，還沒同步到你的帳號。</p>
     <StickerSheet :card="card" @close="opened = ''" @pick="pick" />
@@ -85,14 +85,17 @@
 import { RouterLink } from 'vue-router'
 import { BACKS, WEARS } from '../../data/wardrobe'
 import { newGear, owned, wearing } from '../../services/wardrobe'
-import { defineAsyncComponent, computed, onBeforeUnmount, onMounted, ref, shallowRef } from 'vue'
+import { defineAsyncComponent, computed, onBeforeUnmount, onMounted, ref, shallowRef, watch } from 'vue'
 import { ACHIEVEMENT_GROUPS } from '../../data/achievements'
 import { COUNTRY_NAMES } from '../../data/cities'
-import { collection, collectionState, exampleFacts, EXAMPLE_TODAY, fillPastTrips, finishedTrips, markStickersSeen, newStickers, pickSticker, setCompanion } from '../../services/collection'
+import { allFacts, collection, collectionState, exampleFacts, EXAMPLE_TODAY, fillPastTrips, finishedTrips, markStickersSeen, newStickers, pickSticker, setCompanion } from '../../services/collection'
+import { passportEntries } from '../../services/passport'
 import { loadStamps, stampBox } from '../../services/stampBox'
 import { useNotificationStore } from '../../stores/notification'
+import { useTripStore } from '../../stores/trip'
+import { useTripListStore } from '../../stores/tripList'
 import type { StickerInfo } from '../../utils/badge'
-import { almost, buildCollection, type AchCard, type Picks, type Sticker, type TripFacts } from '../../utils/collection'
+import { almost, buildCollection, type AchCard, type Companion, type Picks, type Sticker, type TripFacts } from '../../utils/collection'
 import CountryMap from './CountryMap.vue'
 import StickerArt from './StickerArt.vue'
 import StickerSheet, { type StickerCard } from './StickerSheet.vue'
@@ -108,12 +111,23 @@ const GEAR_TOTAL = WEARS.length + BACKS.length
 const sampleFacts = shallowRef<Record<string, TripFacts> | null>(null), samplePicks = ref<Picks>({})
 const sample = computed(() => sampleFacts.value && buildCollection(sampleFacts.value, { today: EXAMPLE_TODAY, picks: samplePicks.value }))
 const data = computed(() => sample.value || collection.value)
+const store = useTripStore(), loading = ref(false)
 async function showSample() {
+  loading.value = true
   try { sampleFacts.value = await exampleFacts() } catch (e) {
     console.warn('[collection] 範例載不到', e)
     useNotificationStore().add('範例載不到，有網路時再試一次', 'error')
-  }
+  } finally { loading.value = false }
+  // 載入途中導覽就結束了：回到自己的
+  if (byTour && !store.tour) sampleFacts.value = null
 }
+// 「帶我走一圈」一律用範例介紹，走完換回自己的
+let byTour = false
+watch(() => store.tour, on => {
+  byTour = !!on
+  if (on) void showSample()
+  else sampleFacts.value = null
+}, { immediate: true })
 
 const got = (l: { sticker: unknown }[]) => l.filter(x => x.sticker).length
 const totals = computed(() => [
@@ -123,6 +137,7 @@ const totals = computed(() => [
   { label: data.value.countries.length > 1 ? `城市・${data.value.countries.length} 國` : '城市', value: data.value.cities.length },
 ])
 const types = computed(() => (section.value === 'kind' ? data.value.kinds : section.value === 'food' ? data.value.foods : null))
+const firstGot = computed(() => types.value?.find(k => k.sticker) || types.value?.[0])
 const NOT_YET = { kind: '還沒去過', food: '還沒吃過' }
 const unitOf = (id: string) => (id.startsWith('food:') ? '家' : '個')
 const blank = (id: string): StickerInfo => ({ id, name: NOT_YET[id.split(':')[0] as 'kind' | 'food'], date: '' })
@@ -139,11 +154,19 @@ const day = (iso: string) => `${Number(iso.slice(0, 4))}/${Number(iso.slice(5, 7
 
 // 打開時沒看過的標「新」，離開後就算看過了
 const isNew = (s: Sticker | null) => !!s && !sample.value && newStickers.value.has(s.key)
-onBeforeUnmount(() => markStickersSeen(collection.value.stickers.map(s => s.key)))
+onBeforeUnmount(() => store.tour || markStickersSeen(collection.value.stickers.map(s => s.key)))
 onMounted(() => {
   if (!stampBox.loaded) void loadStamps()
   void fillPastTrips()
 })
+
+// 地圖點一個縣市，列出去過的每一趟
+const emit = defineEmits<{ open: [tripId: string] }>()
+const list = useTripListStore()
+const WHO: Partial<Record<Companion, string>> = { solo: '一個人', couple: '和另一半', family: '和家人', friends: '和朋友' }
+const tripInfo = computed(() => Object.fromEntries(Object.entries(sampleFacts.value || allFacts.value).map(([id, f]) => [id, {
+  cover: sample.value ? undefined : passportEntries.value[id]?.cover, who: f.with && WHO[f.with], open: !sample.value && list.trips.some(t => t.id === id),
+}])))
 
 const opened = ref('')
 const card = computed((): StickerCard | null => {

@@ -13,6 +13,16 @@
 - 重看：使用說明最上面，或「設定 → 備份與資料」。重看時播完直接關掉，不再問三件事。
 - 手機開了「減少動態效果」：沒有音樂，改成 12 張圖自己翻。
 
+## 進 App 後：帶我走一圈
+
+影片關掉後（看完、略過、直接進 App 都算），阿琵問要不要走一圈。答應就在真的畫面上圈出按鈕，自動換頁。21 步分三段：排行程、出門用、收集，說明卡上面可以直接跳段。
+
+- 狀態記在 `localStorage` 的 `app_tour_v1`：第一次看影片時變 `pending`，問過就是 `done`。舊用戶沒有這個記號，不會自動出現。
+- 影片中途關掉或登入時整頁重新載入，下次打開會接著問。
+- 圈起來的地方只會往下一步，不會真的按到下面的按鈕。
+- 步驟寫在 `src/components/tour/steps.ts`，用元件上的 `data-tour` 找位置。**改版面時別把 `data-tour` 弄丟**；找不到的步驟會自動略過。`tap` 只能放切分頁的按鈕，不能放會改資料的。
+- 圖鑑在導覽中一律顯示範例，也不會把「新」貼紙算成看過；手札在導覽中只是看看，不會幫忙存一本。
+
 ## 程式
 
 | 檔案 | 做什麼 |
@@ -20,6 +30,8 @@
 | `src/components/intro/scenes.ts` | 12 幕的時間、文字、插圖、動作，還有封面的圖 |
 | `src/components/intro/film.ts` | 把每一幕排進畫面，照時間播（Web Animations） |
 | `src/components/intro/IntroFilm.vue` | 封面、播放控制、音樂、出發前三件事 |
+| `src/components/tour/TourGuide.vue` | 操作導覽：換頁、圈出按鈕、說明卡 |
+| `src/components/tour/place.ts` | 說明卡放哪裡才不會蓋到圈起來的地方 |
 | `src/components/intro/intro.css` | 版面。用容器單位，直式和橫式各一套 |
 | `public/intro/bgm.mp3` | 配樂，由 `scripts/intro-music.py` 合成，沒有用到別人的素材 |
 

@@ -1,6 +1,6 @@
 <template>
   <!-- 想去池：想去（愛心）／一定要；compact 用在列表卡片上 -->
-  <div class="flex flex-col gap-1.5" data-test="guide-votes">
+  <div class="flex flex-col gap-1.5" data-tour="votes" data-test="guide-votes">
     <div class="flex gap-2">
       <button type="button" class="flex items-center gap-1.5 rounded-full font-bold border transition-colors"
         :class="[compact ? 'h-8 px-2.5 text-xs' : 'h-10 px-3.5 text-sm', tally.mine === 'love' ? 'bg-[#FDE2E4] border-[#F4A9B0] text-[#C0394B]' : 'bg-white border-[#E5DFCE] text-[#55504A]']"

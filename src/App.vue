@@ -57,8 +57,10 @@
     </button>
 
     <div class="no-print">
-      <InstallPrompt v-if="!store.isOnboardingOpen" />
+      <InstallPrompt v-if="!store.isOnboardingOpen && !store.tour" />
       <IntroFilm v-if="store.isOnboardingOpen" :replay="store.onboardingReplay" @started="store.markOnboardingSeen()" @close="closeIntro" />
+      <TourGuide v-if="store.tour && !store.isOnboardingOpen && !store.isSettingsOpen" :ask="store.tour === 'ask'" @close="closeTour" />
+      <TripSwitcherModal :isOpen="tripsOpen" @close="tripsOpen = false" />
       <CloudMigrationModal v-if="authStore.configured" />
       <JoinTripModal v-if="authStore.configured" />
       <TravelerPickModal v-if="authStore.configured" />
@@ -68,7 +70,7 @@
 </template>
 
 <script setup lang="ts">
-import { computed, defineAsyncComponent, h, onMounted, onBeforeUnmount, watch } from 'vue'
+import { computed, defineAsyncComponent, h, onMounted, onBeforeUnmount, ref, watch } from 'vue'
 import { installPayProfileSync } from './services/payProfile'
 import { RouterView, useRoute, useRouter } from 'vue-router'
 import { tripPhase } from './utils/today'
@@ -77,6 +79,7 @@ import { useTripStore } from './stores/trip.ts'
 import { useTripListStore } from './stores/tripList.ts'
 import AppHeader from './components/AppHeader.vue'
 import BottomNav from './components/BottomNav.vue'
+import TripSwitcherModal from './components/TripSwitcherModal.vue'
 import SettingsModal from './components/SettingsModal.vue'
 import AiAssistantModal from './components/AiAssistantModal.vue'
 import AiSnapModal from './components/AiSnapModal.vue'
@@ -95,6 +98,18 @@ const IntroFilm = defineAsyncComponent({
 const closeIntro = (settings?: string) => {
   store.completeOnboarding()
   if (settings) store.setSettingsOpen(true, settings)
+  // 去設定開通 AI 的話，等設定關掉才出現
+  store.askTour()
+}
+// 實際導覽：要用時才下載；下載不到就算了，不擋路
+const TourGuide = defineAsyncComponent({
+  loader: () => import('./components/tour/TourGuide.vue'),
+  onError: (_e, _retry, fail) => { store.tour = ''; fail() }
+})
+const tripsOpen = ref(false)
+const closeTour = (openTrips: boolean) => {
+  store.endTour()
+  tripsOpen.value = openTrips
 }
 import { previewLabel } from './utils/buildInfo'
 const previewText = previewLabel()

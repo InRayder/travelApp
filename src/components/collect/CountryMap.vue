@@ -8,20 +8,39 @@
     <p v-else-if="!map" class="py-8 text-center text-sm text-[#6E695F]">地圖載入中…</p>
     <div v-else class="md:grid md:grid-cols-[minmax(0,1fr)_200px] md:gap-5">
       <div>
-        <svg :viewBox="`0 0 ${spec.w} ${spec.h}`" class="block w-full max-w-[440px] max-h-[70dvh] mx-auto" role="img" :aria-label="`${spec.name}地圖，去過 ${visited.length} 個${spec.unit}`">
-          <path v-for="s in shapes" :key="s.c" :d="s.d" :fill="picked === s.c ? '#C77F12' : first.has(s.c) ? '#3E8E63' : '#E0D7C0'" stroke="#fff" stroke-width=".9" stroke-linejoin="round" class="cursor-pointer" @click="toggle(s.c)"><title>{{ s.n }}</title></path>
+        <svg :viewBox="`0 0 ${spec.w} ${spec.h}`" data-tour="map" class="scroll-mb-28 block w-full max-w-[440px] max-h-[70dvh] mx-auto" role="img" :aria-label="`${spec.name}地圖，去過 ${visited.length} 個${spec.unit}`">
+          <path v-for="s in shapes" :key="s.c" :d="s.d" :fill="picked === s.c ? '#C77F12' : colorOf(s.c)" stroke="#fff" stroke-width=".9" stroke-linejoin="round" class="cursor-pointer" @click="toggle(s.c)"><title>{{ s.n }}</title></path>
           <template v-for="b in spec.insets" :key="b.c">
             <path :d="b.frame" fill="none" stroke="#CFC7B3" stroke-width="1.5" stroke-dasharray="4 4" />
             <text v-if="b.label" :x="b.label[1]" :y="b.label[2]" font-size="13" font-weight="700" fill="#6E695F" text-anchor="middle">{{ b.label[0] }}</text>
           </template>
         </svg>
-        <p class="mt-2 min-h-5 text-center text-sm" aria-live="polite" data-test="map-picked">{{ pickedText }}</p>
+        <div class="mt-2 flex flex-wrap justify-center gap-x-3 gap-y-1 text-xs text-[#6E695F]" data-test="map-legend">
+          <span v-for="(l, i) in LEVELS" :key="l" class="inline-flex items-center gap-1.5"><i class="w-3.5 h-3.5 rounded" :style="{ background: COLORS[i + 1] }"></i>{{ l }}</span>
+        </div>
+        <div class="mt-3" aria-live="polite">
+          <p class="min-h-5 text-center text-sm" :class="{ 'font-bold': pickedTrips.length }" data-test="map-picked">{{ pickedText }}</p>
+          <!-- 照片、旅伴、花費都在那趟的回顧裡，這裡只帶路 -->
+          <ul v-if="pickedTrips.length" class="mt-2 rounded-2xl border border-[#EDE6D3] divide-y divide-[#F1EBDB]">
+            <li v-for="t in pickedTrips" :key="t.id">
+              <component :is="info?.[t.id]?.open ? 'button' : 'div'" :type="info?.[t.id]?.open ? 'button' : undefined" class="w-full min-h-14 px-3 py-2.5 flex items-center gap-3 text-left" data-test="map-trip" @click="info?.[t.id]?.open && emit('open', t.id)">
+                <img v-if="info?.[t.id]?.cover" :src="info[t.id].cover" alt="" class="w-11 h-11 shrink-0 rounded-lg object-cover" />
+                <span class="flex-1 min-w-0">
+                  <span class="block text-sm font-bold truncate">{{ t.title }}</span>
+                  <span class="block text-xs text-[#6E695F]">{{ dateText(t.date) }}<template v-if="info?.[t.id]?.who">・{{ info[t.id].who }}</template></span>
+                  <span v-if="t.places.length" class="block text-xs text-[#6E695F] line-clamp-2">{{ t.places.slice(0, 3).join('、') }}{{ t.places.length > 3 ? `，共 ${t.places.length} 個地方` : '' }}</span>
+                </span>
+                <span v-if="info?.[t.id]?.open" class="shrink-0 text-xs font-bold text-[#8A6A06]">看回顧<font-awesome-icon icon="fa-solid fa-chevron-right" class="ml-1" /></span>
+              </component>
+            </li>
+          </ul>
+        </div>
       </div>
-      <div>
+      <div class="mt-4 md:mt-0">
         <h3 class="text-sm font-black">去過的地方 <span class="font-normal text-[#6E695F]">{{ visited.length }} / {{ map.length }}</span></h3>
         <p v-if="!visited.length" class="mt-1 text-sm text-[#6E695F]">去{{ spec.name }}玩過，那個{{ spec.unit }}就會塗上顏色。</p>
         <ul class="mt-2 flex flex-wrap md:flex-col gap-1.5">
-          <li v-for="v in visited" :key="v.c"><button type="button" class="min-h-11 px-3 rounded-xl text-sm font-bold text-left" :class="picked === v.c ? 'bg-[#C77F12] text-white' : 'bg-[#E4F0E8] text-[#234F38]'" :aria-pressed="picked === v.c" @click="toggle(v.c)">{{ v.n }}</button></li>
+          <li v-for="v in visited" :key="v.c"><button type="button" class="min-h-11 px-3 rounded-xl text-sm font-bold text-left" :class="picked === v.c ? 'bg-[#C77F12] text-white' : 'bg-[#E4F0E8] text-[#234F38]'" :aria-pressed="picked === v.c" @click="toggle(v.c)">{{ v.n }}<span v-if="trips.get(v.c)!.length > 1" class="ml-1.5 font-normal">{{ trips.get(v.c)!.length }} 趟</span></button></li>
         </ul>
       </div>
     </div>
@@ -30,12 +49,13 @@
 
 <script setup lang="ts">
 import { computed, ref, shallowReactive, watch } from 'vue'
-import { regionOf, type Region } from '../../utils/collection'
+import { drawOrder, tripsByRegion, visitLevel, type MapPoint, type Region } from '../../utils/collection'
 
 interface Inset { /** 哪一個縣市 */ c: number; lng: number; lat: number; zoom: number; x: number; y: number; frame: string; label?: [string, number, number] }
 interface MapSpec { id: 'tw' | 'jp' | 'kr'; name: string; unit: string; load: () => Promise<{ default: unknown }>; /** 左上角的經緯度 */ left: number; top: number; scale: number; k: number; w: number; h: number; insets: Inset[] }
 
-const props = defineProps<{ points: { lat: number; lng: number; date: string }[]; /** 先看哪一國 */ start?: string }>()
+const props = defineProps<{ points: MapPoint[]; /** 先看哪一國 */ start?: string; /** 每一趟：封面、和誰去、這台裝置打不打得開 */ info?: Record<string, { cover?: string; who?: string; open: boolean }> }>()
+const emit = defineEmits<{ open: [tripId: string] }>()
 
 // 太遠或太小的島，放大移到角落的框裡
 const MAPS: MapSpec[] = [
@@ -57,23 +77,20 @@ watch(spec, async s => {
   try { maps[s.id] = (await s.load()).default as Region[] } catch { if (country.value === s.id) failed.value = true }
 }, { immediate: true })
 
-const shapes = computed(() => (map.value || []).map(f => {
+const shapes = computed(() => drawOrder(map.value || []).map(f => {
   const s = spec.value, box = s.insets.find(i => i.c === f.c)
   const xy = (lng: number, lat: number) => (box ? [box.x + (lng - box.lng) * s.k * s.scale * box.zoom, box.y + (box.lat - lat) * s.scale * box.zoom] : [(lng - s.left) * s.k * s.scale, (s.top - lat) * s.scale])
   return { c: f.c, n: f.n, d: f.p.map(r => { let d = ''; for (let i = 0; i < r.length; i += 2) { const [x, y] = xy(r[i], r[i + 1]); d += `${i ? 'L' : 'M'}${x.toFixed(1)} ${y.toFixed(1)}` } return `${d}Z` }).join('') }
 }))
-/** 縣市 → 第一次去的日期 */
-const first = computed(() => {
-  const out = new Map<number, string>()
-  for (const p of props.points) {
-    const c = map.value && regionOf(p.lat, p.lng, map.value)
-    if (c && (!out.has(c) || p.date < out.get(c)!)) out.set(c, p.date)
-  }
-  return out
-})
-const visited = computed(() => (map.value || []).filter(f => first.value.has(f.c)))
+const COLORS = ['#E0D7C0', '#A9D3B4', '#6DB287', '#3B8A5E', '#1D5A3B'], LEVELS = ['去過 1 趟', '2 趟', '3～4 趟', '5 趟以上']
+/** 縣市 → 去過的每一趟 */
+const trips = computed(() => tripsByRegion(props.points, map.value || []))
+const colorOf = (c: number) => COLORS[visitLevel(trips.value.get(c)?.length || 0)]
+const visited = computed(() => (map.value || []).filter(f => trips.value.has(f.c)))
+const dateText = (d: string) => `${Number(d.slice(0, 4))}/${Number(d.slice(5, 7))}/${Number(d.slice(8, 10))}`
+const pickedTrips = computed(() => trips.value.get(picked.value) || [])
 const pickedText = computed(() => {
-  const f = map.value?.find(x => x.c === picked.value), d = f && first.value.get(f.c)
-  return !f ? `點一個${spec.value.unit}看看` : d ? `${f.n}：${Number(d.slice(0, 4))}/${Number(d.slice(5, 7))}/${Number(d.slice(8, 10))} 第一次去` : `${f.n}：還沒去過`
+  const f = map.value?.find(x => x.c === picked.value), l = pickedTrips.value
+  return !f ? `點一個${spec.value.unit}看看` : l.length ? `${f.n}：去過 ${l.length} 趟${l.length > 1 ? `，第一次是 ${dateText(l[l.length - 1].date)}` : ''}` : `${f.n}：還沒去過`
 })
 </script>

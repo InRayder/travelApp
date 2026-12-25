@@ -16,6 +16,7 @@
           class="font-bold flex items-center gap-2 w-full text-inherit"
           @click="isTripSwitcherOpen = true"
           aria-label="切換行程"
+          data-tour="trip"
         >
           <span>{{ store.title || '我的旅程' }}</span>
           <span class="text-xs font-normal text-gray-400 px-2 py-0.5 bg-gray-100 rounded-full bg-opacity-50">
