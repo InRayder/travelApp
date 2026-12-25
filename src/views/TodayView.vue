@@ -64,6 +64,8 @@
         <font-awesome-icon icon="fa-solid fa-chevron-right" class="text-xs text-[#6E695F]" />
       </RouterLink>
 
+      <!-- 明天就出發：先看第一天的地方有沒有警報 -->
+      <AlertCard v-if="!activeDay && phase.phase === 'before' && phase.daysUntil === 1" :now="now" :today="-1" />
       <RainCard v-if="!activeDay && phase.phase === 'before'" :now="now" />
 
       <!-- 出發倒數：這個時間點該做的事（勾了會寫進清單的「行前準備」） -->
@@ -130,6 +132,8 @@
           <button type="button" class="mt-2 w-full h-12 rounded-2xl bg-[#1F5A3A] text-white font-black" data-test="today-refund-open" @click="refundOpen = true">{{ refundPeople.length ? '打開退稅清單' : '看怎麼辦' }}</button>
           <a :href="TAX_REFUND_URL" target="_blank" rel="noopener" class="min-h-11 -mb-2 inline-flex items-center gap-1.5 text-[13px] font-bold text-[#8A6A06]">看觀光廳說明（日文）<font-awesome-icon icon="fa-solid fa-arrow-up-right-from-square" class="text-[11px]" /></a>
         </section>
+
+        <AlertCard :now="now" :today="dayIndex" :preview="phase.phase !== 'during'" />
 
         <TodayBento :dayIndex="dayIndex" :day="activeDay" :isoDate="isoDate" :now="now" :nowNext="nowNext" :weather="weather" :stay="stay"
           :tomorrowFirst="tomorrowFirst" :place="placeName" :spend="spend" :planned="planned" :money="money"
@@ -300,6 +304,7 @@ import { useNearStop } from '../composables/useNearStop'
 import { useNotificationStore } from '../stores/notification'
 import { useTripListStore } from '../stores/tripList'
 import TodayBento from '../components/today/TodayBento.vue'
+import AlertCard from '../components/alerts/AlertCard.vue'
 import RainCard from '../components/rain/RainCard.vue'
 import { REPLAN_REASONS, remainingEvents, type ReplanReason } from '../services/replan'
 import {
