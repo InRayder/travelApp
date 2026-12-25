@@ -91,6 +91,7 @@
         <TabletStayInfo v-if="selected?.category === 'stay' && selected.stayInfo" class="mb-3" :info="selected.stayInfo" />
         <TabletTransport v-if="selected && selectedIndex > 0" class="mb-3" :event="selected" :index="selectedIndex" @open="(e, i) => emit('open-transport', e, i)" @add="(e, i) => emit('edit', e, i, true)" />
 
+        <OrderBar :dayIndex="currentDayIndex" class="mb-3" />
         <div ref="listEl" class="grid grid-cols-2 gap-2.5">
           <div
             v-for="(item, idx) in events" :key="item.id || idx"
@@ -145,6 +146,7 @@ import { placeLink } from '../../utils/foodLink'
 import { categoryStyle } from './categoryStyle'
 import { kindOf } from '../../utils/placeKind'
 import KindChip from '../kind/KindChip.vue'
+import OrderBar from '../order/OrderBar.vue'
 import { useTabletItinerary, type CostSummary } from './useTabletItinerary'
 import TabletDayExtras from './TabletDayExtras.vue'
 import TabletStayInfo from './TabletStayInfo.vue'

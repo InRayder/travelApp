@@ -18,7 +18,7 @@ const ids = (l: { id: string }[]) => l.map(s => s.id)
 describe('回顧圖卡', () => {
     it('範例行程：封面、數字、每天、愛店雷點、花費、小結、獎項、語錄（一人一張）', () => {
         expect(ids(availableCards(recap, EXAMPLE_RECAP_TEXT, { myUid: 'me' }))).toEqual(
-            ['cover', 'stats', 'day-0', 'day-1', 'day-2', 'day-3', 'day-4', 'ratings', 'spend', 'summary', 'awards', 'quote-me'])
+            ['cover', 'stats', 'day-0', 'day-1', 'day-2', 'day-3', 'day-4', 'day-5', 'ratings', 'spend', 'summary', 'awards', 'quote-me'])
         const all = ids(availableCards(recap, EXAMPLE_RECAP_TEXT, { myUid: 'me', showOthers: true })).filter(i => i.startsWith('quote-'))
         expect(all.length).toBeGreaterThan(1)
     })

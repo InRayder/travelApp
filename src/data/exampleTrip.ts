@@ -1,18 +1,19 @@
 /**
- * 範例行程：九州冬季 5 天（福岡出發，含由布院、糸島、北九州）
+ * 範例行程：九州冬季 6 天（福岡出發，含由布院、糸島、北九州）
  *
  * 目的：新使用者打開就能看到每個功能都有資料。之後每加一個功能，這裡也要跟著補，
  * 也當作手動測試的劇本。涵蓋：
  * - 行程：6 種類別、7 種交通方式（步行、大眾運輸、特急／新幹線、船、計程車、自駕、飛機）、
  *   多段轉乘、班次表、周遊券、住宿資訊、訂房／門票連結、優惠券、景點導覽連結、備案、
  *   預訂狀態（機票已訂、飯店已訂附免費取消期限、牛腸鍋待訂附截止日）
+ * - 排順路：1/8 福岡市區的順序故意來回繞，行程上面會出現「看順序」
  * - 攻略：想去／已排程／已去過三種狀態（還沒排進行程的「想去」會出現在旅程回顧的「下次還想去」）
  * - 記帳：日圓與台幣、均分與自訂分攤、三位旅伴（會產生結算建議）
  * - 清單：冬季行李與行前待辦，部分已勾選；共用物品指定誰帶（一項還沒指定）
  * - 目的地：日本・福岡（會話、AI、幣別跟著目的地）
  * - 行前預算：總預算＋各類別（交通超支、餐飲快用完）
  * - 想去池：旅伴的想去／一定要與留言（data/examplePool.ts，第一次打開範例才放）
- * - 一分鐘日記：五天都有自己與旅伴的示範（data/exampleDiary.ts，第一次打開範例才放）
+ * - 一分鐘日記：六天都有自己與旅伴的示範（data/exampleDiary.ts，第一次打開範例才放）
  *
  * 範例行程本身不能有時間衝突（TimeAdjustmentUtil.test.ts 會檢查）。
  * 班次與票價為示意，實際以官網為準。
@@ -32,6 +33,8 @@ export const LEGACY_EXAMPLE_FINGERPRINTS = [
     { title: '九州冬季 5 天', eventsHash: '1ybs0tj2a1b:jd', expenses: 22 },
     // 機票換算匯率修正之前
     { title: '九州冬季 5 天', eventsHash: '1kaz70hyrfa:jo', expenses: 22 },
+    // 加福岡市區那天之前
+    { title: '九州冬季 5 天', eventsHash: 'de71fjd6wk:jo', expenses: 22 },
 ]
 
 const TRAVELERS = ['我', '小美', '阿凱']
@@ -124,10 +127,10 @@ const EXPENSES: Expense[] = [
     { id: 'ex_ferry', title: '關門聯絡船', amount: 1200, currency: 'JPY', category: 'transport', date: '1/7', payer: '小美', split: [], splitMethod: 'average', involved: [...TRAVELERS] },
     { id: 'ex_castle', title: '小倉城門票', amount: 1050, currency: 'JPY', category: 'fun', date: '1/7', payer: '阿凱', split: [], splitMethod: 'average', involved: [...TRAVELERS] },
     { id: 'ex_tanga', title: '旦過市場大學丼', amount: 3000, currency: 'JPY', category: 'food', date: '1/7', payer: '阿凱', split: [], splitMethod: 'average', involved: [...TRAVELERS] },
-    { id: 'ex_umegae', title: '梅枝餅 ×3', amount: 450, currency: 'JPY', category: 'food', date: '1/8', payer: '我', split: [], splitMethod: 'average', involved: [...TRAVELERS] },
-    { id: 'ex_starbucks', title: '星巴克 太宰府', amount: 2100, currency: 'JPY', category: 'food', date: '1/8', payer: '小美', split: [], splitMethod: 'average', involved: [...TRAVELERS] },
-    { id: 'ex_taxi2', title: '計程車（太宰府 → 博多）', amount: 6500, currency: 'JPY', category: 'transport', date: '1/8', payer: '我', split: [], splitMethod: 'average', involved: [...TRAVELERS] },
-    { id: 'ex_souvenir', title: '明太子伴手禮', amount: 1200, currency: 'TWD', category: 'shop', date: '1/8', payer: '小美', split: [], splitMethod: 'custom', customShares: { '我': 0, '小美': 600, '阿凱': 600 } },
+    { id: 'ex_umegae', title: '梅枝餅 ×3', amount: 450, currency: 'JPY', category: 'food', date: '1/9', payer: '我', split: [], splitMethod: 'average', involved: [...TRAVELERS] },
+    { id: 'ex_starbucks', title: '星巴克 太宰府', amount: 2100, currency: 'JPY', category: 'food', date: '1/9', payer: '小美', split: [], splitMethod: 'average', involved: [...TRAVELERS] },
+    { id: 'ex_taxi2', title: '計程車（太宰府 → 博多）', amount: 6500, currency: 'JPY', category: 'transport', date: '1/9', payer: '我', split: [], splitMethod: 'average', involved: [...TRAVELERS] },
+    { id: 'ex_souvenir', title: '明太子伴手禮', amount: 1200, currency: 'TWD', category: 'shop', date: '1/9', payer: '小美', split: [], splitMethod: 'custom', customShares: { '我': 0, '小美': 600, '阿凱': 600 } },
 ]
 
 const CHECKLISTS: ChecklistCategory[] = [
@@ -178,7 +181,7 @@ const CHECKLISTS: ChecklistCategory[] = [
 ]
 
 export const EXAMPLE_TRIP: Partial<TripState> = {
-    title: '九州冬季 5 天',
+    title: '九州冬季 6 天',
     startDate: '2027-01-04',
     travelers: [...TRAVELERS],
     settings: {
@@ -205,7 +208,7 @@ export const EXAMPLE_TRIP: Partial<TripState> = {
             dateStr: '1/4 (Mon)',
             events: [
                 { title: '抵達福岡機場 (FUK)', location: 'Fukuoka Airport', category: 'flight', time: '08:00', endTime: '11:30', notes: 'IT720 TPE → FUK，入境約 40 分鐘', booking: { status: 'booked', code: 'TW7Q2K' }, cost: 20900, lat: 33.5859, lng: 130.4506, transports: [{ type: 'flight', flightNo: 'IT720', depAirport: 'TPE', arrAirport: 'FUK', dep: '08:00', arr: '11:15', duration: 135, cost: 20900 }] },
-                { title: 'Hotel Hakata（寄放行李）', location: '博多駅東', category: 'stay', time: '12:00', notes: '先寄放行李，15:00 後入住', booking: { status: 'booked', code: 'HKT-0104', freeCancelUntil: '2027-01-01', note: '訂在 Booking.com，三人房' }, cost: 0, lat: 33.5902, lng: 130.4284, bookingLink: 'https://www.booking.com/', stayInfo: { startDate: '2027-01-04', endDate: '2027-01-08', checkIn: '15:00', checkOut: '11:00', notes: '訂房代號 HKT-0104，三人房' }, transports: [{ type: 'public', company: '福岡市地鐵', line: '機場線', direction: '姪濱', dep: '11:40', arr: '11:46', cost: 0, fare: 260, platform: '1', note: '福岡空港 → 博多，2 站', duration: 6, passId: 'pass_subway' }, { type: 'walk', dep: '11:46', arr: '11:55', duration: 9, note: '博多口出站往東' }] },
+                { title: 'Hotel Hakata（寄放行李）', location: '博多駅東', category: 'stay', time: '12:00', notes: '先寄放行李，15:00 後入住', booking: { status: 'booked', code: 'HKT-0104', freeCancelUntil: '2027-01-01', note: '訂在 Booking.com，三人房' }, cost: 0, lat: 33.5902, lng: 130.4284, bookingLink: 'https://www.booking.com/', stayInfo: { startDate: '2027-01-04', endDate: '2027-01-09', checkIn: '15:00', checkOut: '11:00', notes: '訂房代號 HKT-0104，三人房' }, transports: [{ type: 'public', company: '福岡市地鐵', line: '機場線', direction: '姪濱', dep: '11:40', arr: '11:46', cost: 0, fare: 260, platform: '1', note: '福岡空港 → 博多，2 站', duration: 6, passId: 'pass_subway' }, { type: 'walk', dep: '11:46', arr: '11:55', duration: 9, note: '博多口出站往東' }] },
                 { title: '一蘭拉麵 總本店', location: '中洲', category: 'food', time: '13:00', notes: '一蘭大樓 2 樓味集中座位', cost: 1320, link: 'https://tabelog.com/fukuoka/A4001/A400102/40000130/', lat: 33.5931, lng: 130.4045, linkedGuide: '一蘭', transports: [{ type: 'public', company: '福岡市地鐵', line: '機場線', direction: '姪濱', dep: '12:40', arr: '12:45', cost: 0, fare: 210, note: '博多 → 中洲川端', duration: 5, passId: 'pass_subway' }] },
                 { title: '博多運河城', location: '博多', category: 'shop', time: '14:30', notes: '噴水秀每 30 分鐘一次', cost: 0, lat: 33.5896, lng: 130.4109, discounts: [{ name: '外國旅客優惠券', url: 'https://canalcity.co.jp/ch_t/' }], transports: [{ type: 'walk', dep: '14:15', arr: '14:28', duration: 13 }] },
                 { title: '天神地下街', location: '天神', category: 'shop', time: '16:30', notes: '冬季折扣季', cost: 5000, lat: 33.5900, lng: 130.4000, linkedGuide: '天神', transports: [{ type: 'public', company: '西鐵巴士', line: '100 円循環巴士', direction: '天神', dep: '16:00', arr: '16:15', cost: 150, duration: 15 }] },
@@ -246,7 +249,19 @@ export const EXAMPLE_TRIP: Partial<TripState> = {
             ]
         },
         {
+            // 順序故意來回繞：示範「一鍵排順路」
             dateStr: '1/8 (Fri)',
+            events: [
+                { title: '櫛田神社', location: '博多', category: 'fun', time: '09:30', endTime: '10:15', notes: '博多的總鎮守，看飾山笠', cost: 0, lat: 33.5930, lng: 130.4105 },
+                { title: '福岡市博物館', location: '百道濱', category: 'fun', time: '11:00', endTime: '12:00', notes: '國寶金印', cost: 200, lat: 33.5898, lng: 130.3531, transports: [{ type: 'public', company: '福岡市地鐵', line: '機場線', direction: '姪濱', dep: '10:25', arr: '10:40', cost: 260, duration: 15, note: '祇園 → 西新，下車走 15 分鐘' }] },
+                { title: '午餐：博多烏龍麵', location: '博多駅', category: 'food', time: '12:45', endTime: '13:30', notes: '牛蒡天婦羅烏龍麵', cost: 800, lat: 33.5905, lng: 130.4190 },
+                { title: '大濠公園', location: '大濠', category: 'fun', time: '14:05', endTime: '15:00', notes: '沿著湖走一圈', cost: 0, lat: 33.5860, lng: 130.3763 },
+                { title: '東長寺', location: '博多', category: 'fun', time: '15:30', endTime: '16:10', notes: '木造福岡大佛', cost: 0, lat: 33.5952, lng: 130.4141 },
+                { title: '晚餐：水炊鍋', location: '中洲川端', category: 'food', time: '18:30', endTime: '20:00', notes: '雞湯鍋，最後加飯煮雜炊', cost: 4000, lat: 33.5940, lng: 130.4070 }
+            ]
+        },
+        {
+            dateStr: '1/9 (Sat)',
             events: [
                 { title: '退房', location: 'Hotel Hakata', category: 'stay', time: '08:30', notes: '行李寄放櫃台', cost: 0, lat: 33.5902, lng: 130.4284 },
                 { title: '太宰府天滿宮', location: '太宰府', category: 'fun', time: '10:00', notes: '摸御神牛、梅枝餅', cost: 150, lat: 33.5196, lng: 130.5338, linkedGuide: '太宰府', transports: [{ type: 'public', company: '西鐵', line: '天神大牟田線 → 太宰府線', direction: '太宰府', dep: '09:05', arr: '09:45', cost: 420, duration: 40, note: '西鐵福岡（天神）出發，二日市轉車' }] },

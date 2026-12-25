@@ -1,5 +1,5 @@
 /**
- * 範例行程的一分鐘日記：五天都有自己和旅伴寫的，讓新使用者看得到「今天」頁的日記長怎樣。
+ * 範例行程的一分鐘日記：六天都有自己和旅伴寫的，讓新使用者看得到「今天」頁的日記長怎樣。
  * 讚／雷用行程標題對應（範例行程的 id 是載入時才產生的）。
  */
 import type { DiaryEntry, Rating } from '../services/diary'
@@ -43,10 +43,15 @@ export const EXAMPLE_DIARY: ExampleDiary[] = [
         photos: [], ratings: { '關門海峽渡輪 → 唐戶市場': 'down', '旦過市場': 'up' } },
     { date: '2027-01-07', uid: 'ex_mei', name: '小美', mood: 'calm', text: '小倉城頂樓吹風看市區，旁邊庭園好安靜，是今天最喜歡的一段。',
         photos: [], ratings: { '小倉城': 'up' } },
-    // 1/8 回家
-    { date: '2027-01-08', uid: 'me', name: '我', mood: 'tired', text: '最後一天腳好痠。太宰府的梅枝餅剛烤好最好吃，計程車三人分攤其實很划算。',
+    // 1/8 福岡市區
+    { date: '2027-01-08', uid: 'me', name: '我', mood: 'calm', text: '最後一個整天留給福岡市區。大濠公園沿著湖走一圈，風很冷但很放鬆，晚上水炊鍋的湯喝到見底。',
+        photos: [], ratings: { '大濠公園': 'up', '晚餐：水炊鍋': 'up' } },
+    { date: '2027-01-08', uid: 'ex_kai', name: '阿凱', mood: 'tired', text: '博多和百道濱來回跑了兩趟，下次先排順路再出門。金印比想像中小很多。',
+        photos: [], ratings: { '福岡市博物館': 'up', '東長寺': 'up' } },
+    // 1/9 回家
+    { date: '2027-01-09', uid: 'me', name: '我', mood: 'tired', text: '最後一天腳好痠。太宰府的梅枝餅剛烤好最好吃，計程車三人分攤其實很划算。',
         photos: [], ratings: { '太宰府天滿宮': 'up', '取行李、最後採購': 'down' } },
-    { date: '2027-01-08', uid: 'ex_mei', name: '小美', mood: 'good', text: '隈研吾的星巴克木頭好美，買了明太子當伴手禮，下次想去柳川坐暖桌船。',
+    { date: '2027-01-09', uid: 'ex_mei', name: '小美', mood: 'good', text: '隈研吾的星巴克木頭好美，買了明太子當伴手禮，下次想去柳川坐暖桌船。',
         photos: [], ratings: { '星巴克 太宰府表參道店': 'up', '太宰府天滿宮': 'up' } },
 ]
 

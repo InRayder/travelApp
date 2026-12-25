@@ -24,13 +24,13 @@ describe('旅行護照', () => {
         expect(entry.countryName).toBe('日本')
         expect(entry.cities[0]).toBe('福岡')
         expect(entry.cities).toEqual(expect.arrayContaining(['由布院', '北九州']))
-        expect(entry.days).toBe(5)
+        expect(entry.days).toBe(6)
         expect(entry.path.length).toBeGreaterThan(5)
         expect(entry.path.length).toBeLessThanOrEqual(300)
         const myLikes = diaries.filter(d => d.uid === 'me').flatMap(d => Object.values(d.ratings || {})).filter(r => r === 'up').length
         expect(entry.liked.length).toBeLessThanOrEqual(myLikes)
         expect(entry.spendTwd).toBeGreaterThan(0)
-        expect(entry.moments.length).toBe(5)
+        expect(entry.moments.length).toBe(6)
         expect(entry.moments[0].date).toBe(recap.startDate)
     })
 
@@ -58,7 +58,7 @@ describe('旅行護照', () => {
         const list = [entry, kr]
         const t = passportTotals(list)
         expect(t.countries).toBe(2)
-        expect(t.days).toBe(11)
+        expect(t.days).toBe(12)
         const b = passportBadges(list)
         expect(b.filter(x => x.kind === 'country').map(x => x.label)).toEqual(['日本', '韓國'])
         expect(b.some(x => x.kind === 'city' && x.label === '首爾')).toBe(true)

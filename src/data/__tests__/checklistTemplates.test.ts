@@ -22,7 +22,7 @@ describe('智慧清單範本', () => {
 
     it('從行程猜情境：九州範例有溫泉', () => {
         const c = detectCtx({ dest: 'jp', startDate: '2027-01-04', days: EXAMPLE_TRIP.days as Day[], people: 3 })
-        expect(c).toMatchObject({ season: 'winter', days: 5, people: 3, onsen: true, flight: true })
+        expect(c).toMatchObject({ season: 'winter', days: 6, people: 3, onsen: true, flight: true })
     })
 
     it('依目的地、季節、旅伴推薦', () => {

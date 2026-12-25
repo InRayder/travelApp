@@ -7,7 +7,7 @@ describe('範例行程的一分鐘日記', () => {
         const titles = new Set((EXAMPLE_TRIP.days || []).flatMap(d => d.events.map(e => e.title)))
         for (const d of EXAMPLE_DIARY) {
             Object.keys(d.ratings).forEach(t => expect(titles, t).toContain(t))
-            expect(d.date >= '2027-01-04' && d.date <= '2027-01-08').toBe(true)
+            expect(d.date >= '2027-01-04' && d.date <= '2027-01-09').toBe(true)
         }
     })
 

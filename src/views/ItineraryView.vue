@@ -125,6 +125,8 @@
           </div>
         </div>
 
+        <OrderBar :dayIndex="currentDayIndex" class="mx-4 mb-4" />
+
         <!-- 拖曳容器 (Draggable Container) -->
         <div ref="eventsList" class="sortable-list">
           <div v-for="(item, idx) in currentDay.events" :key="item.id" class="flex flex-col relative event-wrapper group" :data-id="idx">
@@ -330,6 +332,7 @@
     />
 
     <TripCheckModal :isOpen="checkOpen" :initialTab="checkTab" @close="closeCheck" @go="goToIssue" />
+    <OrderModal />
     <DayAiModal :isOpen="dayAiOpen" :dayIndex="currentDayIndex" @close="dayAiOpen = false" @more="openFullFill" />
     <TripWizardModal fill :isOpen="aiFillOpen" @close="aiFillOpen = false" />
     <KindSheet :isOpen="kindsOpen" @close="kindsOpen = false" @go="(d, id) => { kindsOpen = false; goToIssue(d, id) }" />
@@ -421,6 +424,8 @@ import ItineraryThreePane from '../components/tablet/ItineraryThreePane.vue'
 import ItineraryMapSheet from '../components/tablet/ItineraryMapSheet.vue'
 import TripWizardModal from '../components/TripWizardModal.vue'
 import DayAiModal from '../components/DayAiModal.vue'
+import OrderBar from '../components/order/OrderBar.vue'
+import OrderModal from '../components/order/OrderModal.vue'
 import EmptyDayScene from '../components/mascot/EmptyDayScene.vue'
 import { useLayoutMode } from '../composables/useLayoutMode'
 import { useConfirmModal } from '../composables/useConfirmModal'

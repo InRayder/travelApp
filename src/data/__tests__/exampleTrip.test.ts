@@ -1,13 +1,14 @@
 import { describe, it, expect } from 'vitest'
 import { EXAMPLE_TRIP } from '../exampleTrip'
+import { suggestOrder } from '../../utils/routeOrder'
 
 const events = (EXAMPLE_TRIP.days || []).flatMap(d => d.events)
 const transports = events.flatMap(e => e.transports || [])
 
-describe('範例行程「九州冬季 5 天」涵蓋每個功能', () => {
-    it('從 2027/1/4 出發、5 天、目的地福岡', () => {
+describe('範例行程「九州冬季 6 天」涵蓋每個功能', () => {
+    it('從 2027/1/4 出發、6 天、目的地福岡', () => {
         expect(EXAMPLE_TRIP.startDate).toBe('2027-01-04')
-        expect(EXAMPLE_TRIP.days).toHaveLength(5)
+        expect(EXAMPLE_TRIP.days).toHaveLength(6)
         expect(EXAMPLE_TRIP.settings?.destination?.city).toBe('福岡')
     })
     it('用到所有行程類別與交通方式', () => {
@@ -50,5 +51,12 @@ describe('範例行程「九州冬季 5 天」涵蓋每個功能', () => {
         const items = (EXAMPLE_TRIP.checklists || []).flatMap(c => c.items)
         expect(items.some(i => i.checked)).toBe(true)
         expect(items.some(i => !i.checked)).toBe(true)
+    })
+    it('只有福岡市區那天故意繞路，會建議排順路', () => {
+        const hotel = { lat: 33.5902, lng: 130.4284 }
+        const plans = EXAMPLE_TRIP.days!.map(d => suggestOrder(d.events.map((e, i) => ({ ...e, id: String(i) })), { from: hotel, to: hotel }))
+        expect(plans.map(p => !!p)).toEqual([false, false, false, false, true, false])
+        expect(plans[4]!.savedKm).toBeGreaterThan(5)
+        expect(plans[4]!.cleared).toBeGreaterThan(0)
     })
 })
