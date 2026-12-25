@@ -21,12 +21,12 @@
         </div>
 
         <div class="flex-1 overflow-y-auto px-5 py-2 flex flex-col gap-2">
-          <div v-if="!items.length" class="py-8 text-center text-sm text-[#6E695F] flex flex-col items-center gap-2" data-test="bookings-empty">
+          <div v-if="!items.length && !tickets.list.length" class="py-8 text-center text-sm text-[#6E695F] flex flex-col items-center gap-2" data-test="bookings-empty">
             <font-awesome-icon icon="fa-solid fa-calendar-check" class="text-3xl text-[#C9BF9F]" />
             <p>還沒有標預訂的行程。</p>
             <p class="text-xs">編輯住宿、機票、門票或餐廳時，在「預訂」選已訂或待訂，就會列在這裡。</p>
           </div>
-          <p v-else-if="!shown.length" class="py-8 text-center text-sm text-[#6E695F]">{{ filter === 'todo' ? '都訂好了 🎉' : '7 天內沒有到期的免費取消。' }}</p>
+          <p v-else-if="items.length && !shown.length" class="py-8 text-center text-sm text-[#6E695F]">{{ filter === 'todo' ? '都訂好了 🎉' : '7 天內沒有到期的免費取消。' }}</p>
           <div v-for="it in shown" :key="`${it.dayIndex}:${it.event.id}`" class="rounded-xl bg-white border px-3 py-2.5 flex gap-3"
             :class="isOverdue(it) ? 'border-[#E9C4B6]' : 'border-[#EDE6D3]'" :data-test="`booking-${it.event.id}`">
             <button type="button" class="flex-1 min-w-0 text-left" @click="emit('go', it.dayIndex, it.event.id)">
@@ -42,6 +42,7 @@
               {{ it.booking.code }}<font-awesome-icon icon="fa-regular fa-copy" class="text-[#8A8478]" />
             </button>
           </div>
+          <TicketGroups v-if="filter === 'all'" class="mt-2" />
         </div>
       </div>
     </div>
@@ -55,6 +56,8 @@ import { useTripStore } from '../stores/trip'
 import { useNotificationStore } from '../stores/notification'
 import { BADGE_TONE, bookingBadges, bookingSummary, filterBookings, listBookings, overdue, shortDate, type BookingFilter, type BookingItem } from '../utils/booking'
 import { localIsoDate } from '../utils/today'
+import { tickets } from '../services/tickets'
+import TicketGroups from './ticket/TicketGroups.vue'
 
 const props = defineProps<{ isOpen: boolean; initialFilter?: BookingFilter }>()
 const emit = defineEmits<{ (e: 'close'): void; (e: 'go', dayIndex: number, eventId?: string): void }>()

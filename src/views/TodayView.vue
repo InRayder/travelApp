@@ -148,6 +148,7 @@
             <li v-for="e in sortedEvents" :key="e.id || e.title + e.time" class="flex items-center gap-3 min-h-11 py-1.5 border-b border-[#F4F0E4] last:border-0" :class="statusOf(e) === 'done' ? 'text-[#7A7568]' : ''">
               <span class="w-12 text-sm tabular-nums font-bold shrink-0">{{ e.time }}</span>
               <span class="flex-1 min-w-0 truncate text-[15px]" :class="statusOf(e) === 'done' ? 'line-through' : statusOf(e) === 'later' ? '' : 'font-bold'">{{ e.title }}</span>
+              <button v-if="ticketsOf(e.id).length" type="button" class="shrink-0 w-11 h-11 -my-1.5 rounded-full text-[#8A6A06]" :aria-label="`出示${e.title}的票券`" data-test="today-row-ticket" @click="openTickets(e)"><font-awesome-icon icon="fa-solid fa-qrcode" /></button>
               <span v-if="recOf(e)" class="text-[13px] shrink-0 text-right tabular-nums" data-test="today-actual">
                 <template v-if="recOf(e)!.s === 'skipped'">沒去</template>
                 <template v-else>{{ recOf(e)!.a ? `${recOf(e)!.a} 到` : '去了' }}<b v-if="lateOf(e) !== null" class="ml-1.5" :class="lateOf(e)! > ON_TIME ? 'text-[#B5473A]' : 'text-[#2F6B33]'">{{ lateText(lateOf(e)!) }}</b></template>
@@ -277,6 +278,8 @@
 </template>
 
 <script setup lang="ts">
+import { openTickets } from '../composables/useTickets'
+import { ticketsOf } from '../services/tickets'
 import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
 import { RouterLink } from 'vue-router'
 import { useTripStore } from '../stores/trip.ts'

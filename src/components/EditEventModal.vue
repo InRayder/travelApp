@@ -143,6 +143,10 @@
             v-model="form.booking"
             :suggested="bookingSuggested(form)"
           />
+          <button v-if="!isAdding && form.id" type="button" class="w-full min-h-11 px-3 rounded-xl border border-[#E9DDB4] bg-[#FFFBEF] flex items-center gap-2 text-xs font-bold text-[#8A6A06]" data-test="edit-tickets" @click="openTickets(form, 'edit')">
+            <font-awesome-icon icon="fa-solid fa-qrcode" />{{ ticketsOf(form.id).length ? `票券截圖 ${ticketsOf(form.id).length} 張` : '放票券截圖（門票、訂房、登機證）' }}
+            <font-awesome-icon icon="fa-solid fa-chevron-right" class="ml-auto text-[10px]" />
+          </button>
           <div v-if="form.category === 'shop'" class="animate-fade-in">
             <label class="text-xs font-bold text-red-500 block mb-1"><font-awesome-icon icon="fa-solid fa-store" /> 店家官網</label>
             <input v-model="form.link" class="w-full bg-red-50/50 p-3 rounded-xl outline-none focus:ring-2 focus:ring-red-200 transition-all text-sm text-red-800 placeholder-red-300" placeholder="https://..." data-test="shop-link">
@@ -292,6 +296,8 @@ import FoodField from './kind/FoodField.vue'
 import KindField from './kind/KindField.vue'
 import { canHaveKind } from '../utils/placeKind'
 import { bookingSuggested, cleanBooking } from '../utils/booking'
+import { openTickets } from '../composables/useTickets'
+import { ticketsOf } from '../services/tickets'
 import TransportSegmentEditor from './event-edit/TransportSegmentEditor.vue'
 import LegRoutePanel from './event-edit/LegRoutePanel.vue'
 import EventLocationFields from './event-edit/EventLocationFields.vue'
