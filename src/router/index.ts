@@ -72,6 +72,11 @@ const router = createRouter({
             component: () => import('../views/ShareView.vue')
         },
         {
+            path: '/takeout',
+            name: 'takeout',
+            component: () => import('../views/TakeoutView.vue')
+        },
+        {
             path: '/help',
             name: 'help',
             component: () => import('../views/HelpView.vue')

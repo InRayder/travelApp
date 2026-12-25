@@ -126,6 +126,7 @@ const tripItems = computed<MoreItem[]>(() => [
   { to: '/recap', label: '旅程回顧', icon: 'fa-solid fa-images', test: 'more-recap', ...amber },
   { to: '/journal', label: '旅行手札', icon: 'fa-solid fa-book-open-reader', test: 'more-journal', ...amber },
   ...(aiAvailable.value ? [{ label: 'AI 拍拍', icon: 'fa-solid fa-camera', test: 'more-ai-snap', action: () => { closeMoreMenu(); openAiSnap('menu') } }] : []),
+  { to: '/takeout', label: '帶出去', icon: 'fa-solid fa-paper-plane', test: 'more-takeout', ...amber },
   { to: '/share', label: '貼上分享', icon: 'fa-solid fa-share-from-square', test: 'more-share', ...amber },
 ])
 /** 跨旅程（個人）的功能 */
@@ -138,7 +139,7 @@ const myItems = computed<MoreItem[]>(() => [
 
 // 判斷是否有「更多」選單內的頁面處於活動狀態
 const isMoreActive = computed(() => {
-  return ['/checklist', '/conversation', '/booklet', '/recap', '/journal', '/passport', '/wardrobe', '/help', '/share'].includes(route.path)
+  return ['/checklist', '/conversation', '/booklet', '/recap', '/journal', '/passport', '/wardrobe', '/help', '/share', '/takeout'].includes(route.path)
 })
 
 const toggleMoreMenu = () => {

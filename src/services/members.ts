@@ -15,6 +15,7 @@
  * 全部在瀏覽器端完成，不需要 Cloud Functions（免費方案可用）。
  */
 import type { DocumentData } from 'firebase/firestore'
+import { revokeTripFeeds } from './calendarFeed'
 import { getFirebase } from './firebase'
 import { notifyCompanions } from './pushReminders'
 import { reactive } from 'vue'
@@ -284,6 +285,7 @@ export async function leaveTrip(tripId: string) {
     void deleteActual(tripId, user.uid).catch(e => console.warn('[actual] 實際紀錄沒有刪掉', e))
     void deleteRefunds(tripId, user.uid).catch(e => console.warn('[refunds] 退稅進度沒有刪掉', e))
     void deleteTickets(tripId, user.uid).catch(e => console.warn('[tickets] 票券沒有刪掉', e))
+    void revokeTripFeeds(tripId).catch(e => console.warn('[calendar] 行事曆網址沒有中斷', e))
     if (store.id !== list.activeTripId) store.loadData(list.activeTripId)
     await syncActiveTrip()
 }
