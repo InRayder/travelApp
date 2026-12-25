@@ -33,14 +33,14 @@
           <button v-for="(l, i) in lists" :key="i" type="button" class="max-w-full truncate" :class="chip(use.has(i))" :aria-pressed="use.has(i)" data-test="plan-import-list" @click="flip(i)">{{ l.name }} {{ l.places.length }}</button>
         </div>
       </div>
-      <div v-if="cities.length" role="group" aria-labelledby="imp-city">
+      <div v-if="cities.length && !f.trip" role="group" aria-labelledby="imp-city">
         <h2 id="imp-city" class="text-base font-bold mb-2">這趟去哪裡</h2>
         <div class="flex flex-wrap gap-2">
           <button v-for="c in cities" :key="c.name" type="button" :class="chip(c.name === city?.name)" :aria-pressed="c.name === city?.name" data-test="plan-import-city" @click="pickCity(c)">{{ c.name }} {{ c.near }}</button>
         </div>
       </div>
       <section v-if="city && (lost.length || finding)" :class="CARD" class="p-4 flex flex-col gap-2.5">
-        <p class="text-[15px]" role="status" data-test="plan-import-lost">{{ finding ? `正在找位置，${finding.done} / ${finding.all}` : `${lost.length} 個還沒有位置，找到了才能自動分天。` }}</p>
+        <p class="text-[15px]" role="status" data-test="plan-import-lost">{{ finding ? `正在找位置，${finding.done} / ${finding.all}` : `${lost.length} 個還沒有位置，${f.trip ? '找到了才會出現在地圖上' : '找到了才能自動分天'}。` }}</p>
         <button v-if="finding" type="button" :class="BTN_SUB" @click="stopFind">先停</button>
         <button v-else type="button" :class="BTN_SUB" data-test="plan-import-find" @click="find"><font-awesome-icon icon="fa-solid fa-magnifying-glass" />幫我找位置</button>
         <p v-if="findNote" class="text-sm text-[#5F5A50]">{{ findNote }}</p>
@@ -80,7 +80,8 @@
         </div>
       </section>
     </div>
-    <div v-if="!wide" class="sticky bottom-[calc(-1*max(24px,env(safe-area-inset-bottom)))] -mb-[max(24px,env(safe-area-inset-bottom))] -mx-5 px-5 pt-2.5 pb-[max(16px,env(safe-area-inset-bottom))] bg-[#FDFCF6]">
+    <div v-if="!wide" class="sticky pt-2.5 pb-[max(16px,env(safe-area-inset-bottom))] bg-[#FDFCF6]"
+      :class="f.trip ? 'bottom-[calc(-20px-env(safe-area-inset-bottom))] -mb-[calc(20px+env(safe-area-inset-bottom))] -mx-4 px-4' : 'bottom-[calc(-1*max(24px,env(safe-area-inset-bottom)))] -mb-[max(24px,env(safe-area-inset-bottom))] -mx-5 px-5'">
       <button type="button" :class="BTN_MAIN" :disabled="!chosen.length || !!finding" data-test="plan-import-add" @click="add">{{ addText }}</button>
     </div>
   </div>
@@ -98,7 +99,7 @@ import { distanceKm } from '../../services/tripCheck'
 import { MAX_IMPORT, readGmapsFiles, type GmapsList, type GmapsPlace } from '../../utils/gmapsList'
 import { guessPlace } from '../../utils/placeCategory'
 import type { PlanStop, Point } from '../../utils/stepPlan'
-import { BTN_MAIN, BTN_SUB, CARD, chip, usePlanFlow } from './planFlow'
+import { BTN_MAIN, BTN_SUB, CARD, chip, useListImportHost } from './planFlow'
 
 type Kind = PlanStop['category']
 interface Row extends GmapsPlace { key: string; kind: Kind; sub: string; far: boolean; /** 飯店、車站先不加 */ skip: boolean; /** 照名字看不出類型 */ unsure: boolean }
@@ -116,7 +117,7 @@ const KIND_CLASS: Record<Kind, string> = { fun: 'bg-[#FAF0D2] text-[#6B4F00]', f
 /** 離這趟的城市多遠以內算同一趟 */
 const TRIP_KM = 120
 
-const f = usePlanFlow()
+const f = useListImportHost()
 const wide = computed(() => !f.layout.isPhone.value)
 const portrait = computed(() => f.layout.mode.value === 'tablet-portrait')
 const lists = ref<GmapsList[]>([]), busy = ref(false), error = ref('')
@@ -185,10 +186,10 @@ const rows = computed<Row[]>(() => {
       seen.add(key)
       const guess = guessPlace(p.name, l.name), at = p.lat != null ? p : found[key]
       const kind = kinds[key] || aiKinds[key] || guess.kind
-      const odd = guess.other === 'stay' ? '看起來是住宿，先不加' : guess.other === 'transport' ? '看起來是車站或機場，先不加' : ''
+      const odd = f.trip?.has(p.name, at || {}) ? '這趟已經有了' : guess.other === 'stay' ? '看起來是住宿，先不加' : guess.other === 'transport' ? '看起來是車站或機場，先不加' : ''
       out.push({
         ...p, ...(at ? { lat: at.lat, lng: at.lng } : {}), key, kind, skip: !!odd, unsure: !guess.sure && !aiKinds[key],
-        far: !!(at && city.value && distanceKm(city.value, at as Point)! >= TRIP_KM),
+        far: !!at && (f.trip ? !f.trip.near(at as Point) : !!city.value && distanceKm(city.value, at as Point)! >= TRIP_KM),
         sub: [odd && on[key] === undefined ? odd : '', at ? '' : '還沒有位置', p.note || ''].filter(Boolean).join('，'),
       })
     }
@@ -201,14 +202,14 @@ const groups = computed(() => {
   const near = rows.value.filter(r => !r.far && !r.unsure), unsure = rows.value.filter(r => !r.far && r.unsure), far = rows.value.filter(r => r.far)
   return [
     { id: 'unsure', title: `看不出類型的 ${unsure.length} 個`, rows: unsure },
-    { id: 'near', title: `${unsure.length ? '其他' : ''}想去的地方，選了 ${near.filter(isOn).length} / ${near.length}`, rows: near },
-    { id: 'far', title: `離${city.value?.name}太遠，先不加`, rows: far },
+    { id: 'near', title: `${unsure.length ? '其他' : ''}${f.trip ? '這趟附近的' : '想去的地方'}，選了 ${near.filter(isOn).length} / ${near.length}`, rows: near },
+    { id: 'far', title: `離${f.trip ? '這趟行程' : city.value?.name}太遠，先不加`, rows: far },
   ].filter(g => g.rows.length)
 })
 const picked = computed(() => rows.value.filter(isOn))
 const chosen = computed(() => picked.value.slice(0, MAX_IMPORT))
 const over = computed(() => picked.value.length > MAX_IMPORT)
-const addText = computed(() => (chosen.value.length ? `${chosen.value.length} 個全部加進想去的地方` : use.size ? '先選要加的地方' : '先選清單'))
+const addText = computed(() => (chosen.value.length ? `${chosen.value.length} 個全部加進${f.trip ? '備案' : '想去的地方'}` : use.size ? '先選要加的地方' : '先選清單'))
 
 // ---- 沒有位置的，用名稱找 ----
 const lost = computed(() => chosen.value.filter(r => r.lat == null))
@@ -229,7 +230,7 @@ async function find() {
       if (best && near && distanceKm(near, best)! < TRIP_KM) { found[r.key] = { lat: best.lat, lng: best.lng }; hit++ }
       finding.value.done++
     }
-    findNote.value = hit === todo.length ? '' : `找到 ${hit} 個，其他的查不到，分天時自己選放哪天。`
+    findNote.value = hit === todo.length ? '' : `找到 ${hit} 個，其他的查不到${f.trip ? '，加進去後可以自己改地點' : '，分天時自己選放哪天'}。`
   } catch (e) {
     if (!c.signal.aborted) { console.warn('[plan] 找位置失敗', e); findNote.value = '搜尋服務沒有回應，等一下再試，或先加進去。' }
   } finally {

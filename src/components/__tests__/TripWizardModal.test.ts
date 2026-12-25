@@ -21,6 +21,8 @@ vi.mock('../../services/checklistAi', async (importOriginal) => {
 })
 vi.mock('../../services/cloudSync', () => ({ uploadLocalTrip: vi.fn(async () => 'cloud-id') }))
 
+import { orderImport } from '../../composables/useOrderImport'
+import { emptyOrder } from '../../utils/orders'
 import TripWizardModal from '../TripWizardModal.vue'
 import { AiError } from '../../services/geminiClient'
 import { aiAccess } from '../../services/aiProxy'
@@ -303,6 +305,22 @@ describe('AI 開新行程精靈', () => {
         expect(a).toMatchObject({ startDate: '2027-01-04', days: 5 })
         expect(a.booked.inbound.flightNo).toBe('IT721')
         expect(a.booked.stays[0].name).toBe('Hotel Hakata')
+    })
+
+    it('匯入 PDF、行事曆檔：核對好的帶進航班、住宿、日期', async () => {
+        const w = await mountWizard()
+        await w.find('[data-test="wizard-next"]').trigger('click')
+        await w.find('[data-test="wizard-order-import"]').trigger('click')
+        orderImport.planning!.take([
+            { ...emptyOrder('flight', '2027-01-04'), flightNo: 'IT720', from: 'TPE', to: 'FUK', time: '08:00', endTime: '11:15' },
+            { ...emptyOrder('flight', '2027-01-08'), flightNo: 'IT721', from: 'FUK', to: 'TPE', time: '16:10' },
+            { ...emptyOrder('stay', '2027-01-04'), title: 'Hotel Hakata', endDate: '2027-01-08' },
+        ])
+        await flushPromises()
+        expect((w.find('[data-test="wizard-outbound-arr"]').element as HTMLInputElement).value).toBe('11:15')
+        expect((w.find('[data-test="wizard-stay-name-0"]').element as HTMLInputElement).value).toBe('Hotel Hakata')
+        expect(w.find('[data-test="wizard-paste-msg"]').text()).toContain('3 筆')
+        orderImport.open = false
     })
 
     it('還沒開通 AI 時提示去設定，不能開始排', async () => {

@@ -1,13 +1,13 @@
 <template>
   <TodaySheet :isOpen="orderImport.open" title="匯入訂單" data-test="order-import" @close="close">
-    <p v-if="!store.canEditTrip" class="pb-4 text-[15px] leading-relaxed text-[#55504A]" data-test="order-readonly">你在這趟行程沒有編輯權限，不能匯入訂單。</p>
+    <p v-if="!planning && !store.canEditTrip" class="pb-4 text-[15px] leading-relaxed text-[#55504A]" data-test="order-readonly">你在這趟行程沒有編輯權限，不能匯入訂單。</p>
 
     <!-- 選檔案 -->
     <template v-else-if="step === 'pick'">
       <button v-if="orders.length" type="button" class="mb-3 w-full min-h-12 px-4 rounded-2xl bg-[#FFF4D6] border border-[#E6B422] text-left text-sm font-bold flex items-center gap-2" data-test="order-resume" @click="step = 'review'">
-        <span class="flex-1">上次還有 {{ orders.length }} 筆沒放進行程</span>接著看<font-awesome-icon icon="fa-solid fa-chevron-right" class="text-xs" />
+        <span class="flex-1">上次還有 {{ orders.length }} 筆沒{{ planning ? '帶進去' : '放進行程' }}</span>接著看<font-awesome-icon icon="fa-solid fa-chevron-right" class="text-xs" />
       </button>
-      <p class="text-[15px] leading-relaxed text-[#55504A]">放進「{{ store.title || '我的行程' }}」。看過再放，不會直接改行程。</p>
+      <p class="text-[15px] leading-relaxed text-[#55504A]">{{ planning ? '看過之後，日期、航班和住宿會帶進新行程。' : `放進「${store.title || '我的行程'}」。看過再放，不會直接改行程。` }}</p>
       <label class="mt-3 min-h-20 px-4 rounded-2xl border-2 border-dashed border-[#CDBF97] bg-white flex items-center gap-3 focus-within:outline-3 focus-within:outline-[#2E2C29]" :class="busy ? 'opacity-60' : 'cursor-pointer'">
         <span class="w-11 h-11 rounded-xl bg-[#F7DEDC] text-[#8E2A2C] flex items-center justify-center shrink-0"><font-awesome-icon :icon="busy ? 'fa-solid fa-spinner' : 'fa-solid fa-file-pdf'" :spin="busy" /></span>
         <span><strong class="block">{{ busy ? '讀取中…' : aiAvailable ? '選 PDF、行事曆檔或截圖' : '選 PDF 或行事曆檔' }}</strong><span class="text-[13px] text-[#6E695F]">機票、訂房、票券都可以</span></span>
@@ -38,7 +38,7 @@
 
     <!-- 核對 -->
     <template v-else-if="step === 'review'">
-      <p class="text-[15px] leading-relaxed text-[#55504A]" data-test="order-count">{{ byHand ? '填好再放進行程。' : `找到 ${orders.length} 筆。對一下原本的訂單，沒問題再放進去。` }}</p>
+      <p class="text-[15px] leading-relaxed text-[#55504A]" data-test="order-count">{{ byHand ? '填好再按下面的按鈕。' : `找到 ${orders.length} 筆。對一下原本的訂單，沒問題再放進去。` }}</p>
       <p v-if="skipped" class="mt-1 text-[13px] text-[#6E695F]">另外 {{ skipped }} 筆不在 {{ tripRange(trip) }}，沒有列出來。</p>
       <details v-if="byHand && (text || image)" open class="mt-2 text-[13px]">
         <summary class="min-h-9 font-bold cursor-pointer">看原文</summary>
@@ -52,7 +52,7 @@
         <span class="text-[#6E695F]">加一筆</span>
         <button v-for="(label, k) in ADD" :key="k" type="button" class="h-10 px-3 rounded-xl bg-white border border-[#E4DCC6]" :data-test="`order-add-${k}`" @click="manual(k)">{{ label }}</button>
       </div>
-      <button type="button" class="btn btn-main" :disabled="!ready" data-test="order-apply" @click="apply">放進行程（{{ ready }} 筆）</button>
+      <button type="button" class="btn btn-main" :disabled="!ready" data-test="order-apply" @click="apply">{{ planning ? '帶進新行程' : '放進行程' }}（{{ ready }} 筆）</button>
       <button type="button" class="btn text-[#6E695F]" data-test="order-discard" @click="discard">{{ asking ? '確定全部不要？' : '全部不要' }}</button>
     </template>
 
@@ -75,7 +75,7 @@ import { useAiAvailable } from '../../composables/useAiAvailable'
 import { orderImport } from '../../composables/useOrderImport'
 import { dataUrlToAiImage, toAiError } from '../../services/geminiClient'
 import { orderFileKind, readPdf } from '../../services/orderFile'
-import { pendingOrders, prunePending, readOrders, savePending } from '../../services/orders'
+import { NEW_TRIP, pendingOrders, prunePending, readOrders, savePending } from '../../services/orders'
 import { useTripStore } from '../../stores/trip'
 import { useTripListStore } from '../../stores/tripList'
 import type { Day, Event } from '../../stores/types'
@@ -88,9 +88,12 @@ const ADD: Record<OrderKind, string> = { flight: '航班', stay: '住宿', other
 
 const store = useTripStore()
 const aiAvailable = useAiAvailable()
-const trip = computed(() => ({ days: store.days, startDate: store.startDate }))
-const orders = computed(() => pendingOrders.value[store.id] || [])
-const put = (list: OrderDraft[]) => { savePending(store.id, list); asking.value = false }
+/** 建立行程途中打開的：還沒有行程可以對日期 */
+const planning = computed(() => orderImport.planning)
+const tripId = computed(() => planning.value ? NEW_TRIP : store.id)
+const trip = computed(() => planning.value ? { days: [], startDate: '', anyDate: true } : { days: store.days, startDate: store.startDate })
+const orders = computed(() => pendingOrders.value[tripId.value] || [])
+const put = (list: OrderDraft[]) => { savePending(tripId.value, list); asking.value = false }
 const ready = computed(() => orders.value.filter(o => o.keep && !orderProblem(o, trip.value)).length)
 
 const step = ref<'pick' | 'check' | 'review' | 'done'>('pick')
@@ -119,10 +122,10 @@ watch(() => orderImport.open, open => {
   prunePending([store.id, ...useTripListStore().trips.map(t => t.id)])
   const file = orderImport.file
   orderImport.file = null
-  if (file && store.canEditTrip) void take(file)
+  if (file && (planning.value || store.canEditTrip)) void take(file)
 }, { immediate: true })
 // 開著的時候換了行程（例如雲端清單更新），不要把訂單放到別趟
-watch(() => store.id, () => { if (orderImport.open) restart() })
+watch(tripId, () => { if (orderImport.open) restart() })
 
 function useText(value: string) {
   error.value = ''
@@ -147,20 +150,20 @@ const readUrl = (f: Blob) => new Promise<string>((resolve, reject) => {
 async function take(file: File) {
   error.value = ''
   busy.value = true
-  const forTrip = store.id
+  const forTrip = tripId.value
   try {
     const kind = orderFileKind(file)
     if (kind === 'ics') {
-      const all = ordersFromIcs(await file.text(), store.settings.destination?.id || 'jp')
-      if (store.id !== forTrip) return
+      const all = ordersFromIcs(await file.text(), planning.value?.country || store.settings.destination?.id || 'jp')
+      if (tripId.value !== forTrip) return
       if (!all.length) throw new Error('這個行事曆檔裡沒有看得懂的預訂')
-      const inTrip = all.filter(o => dayIndexOf(trip.value, o.date) >= 0)
+      const inTrip = all.filter(o => planning.value || dayIndexOf(trip.value, o.date) >= 0)
       if (!inTrip.length) throw new Error(`裡面的 ${all.length} 筆都不在這趟的日期（${tripRange(trip.value)}）`)
       addOrders(inTrip)
       skipped.value = all.length - inTrip.length
     } else if (kind === 'pdf') {
       const r = await readPdf(file)
-      if (store.id !== forTrip) return
+      if (tripId.value !== forTrip) return
       text.value = r.text
       image.value = r.image
       scanned.value = !r.text
@@ -190,13 +193,13 @@ function addOrders(list: OrderDraft[]) {
 async function askAi() {
   error.value = ''
   busy.value = true
-  const run = controller = new AbortController(), forTrip = store.id
+  const run = controller = new AbortController(), forTrip = tripId.value
   try {
     const list = await readOrders(
       text.value ? { text: masked.value.text } : { image: dataUrlToAiImage(image.value) },
-      { config: store.settings.aiSettings || null, year: Number(store.startDate.slice(0, 4)) || new Date().getFullYear(), signal: run.signal },
+      { config: store.settings.aiSettings || null, year: (!planning.value && Number(store.startDate.slice(0, 4))) || new Date().getFullYear(), signal: run.signal },
     )
-    if (run.signal.aborted || store.id !== forTrip) return
+    if (run.signal.aborted || tripId.value !== forTrip) return
     if (!list.length) { error.value = '沒讀到航班、住宿或其他預訂。可以按「自己填」。'; return }
     addOrders(list)
   } catch (e) {
@@ -210,7 +213,7 @@ async function askAi() {
 function manual(kind: OrderKind) {
   error.value = ''
   if (step.value !== 'review') byHand.value = true
-  const o = emptyOrder(kind, store.startDate)
+  const o = emptyOrder(kind, planning.value ? '' : store.startDate)
   fresh.value.add(o.id)
   put([...orders.value, o])
   step.value = 'review'
@@ -231,6 +234,13 @@ const canUndo = computed(() => !!last.value && last.value.id === store.id && las
 
 function apply() {
   const used = orders.value.filter(o => o.keep && !orderProblem(o, trip.value))
+  if (planning.value) {
+    const { take } = planning.value
+    put([])
+    close()
+    take(used)
+    return
+  }
   const r = applyOrders(used, trip.value)
   const before = store.replaceStops(r.days, store.backups)
   if (!before) return

@@ -14,10 +14,13 @@ import type { PolishResult } from '../../services/planPolish'
 import { clearWizardDraft, loadWizardDraft, saveWizardDraft } from '../../services/wizardDraft'
 import { carryOverWishes, normName, sameName } from '../../utils/experience'
 import type { ListItem, ListKind, ParsedList } from '../../utils/listPaste'
+import type { OrderDraft } from '../../utils/orders'
+import { mergeOrders, tripFromOrders } from '../../utils/planOrders'
 import type { PlanNotes } from '../../utils/planTrip'
 import { guessFood } from '../../utils/foodKind'
 import { mealsOf } from '../../utils/planTrip'
 import { areaFor, computePlan, dayText, MAX_PLAN_DAYS, scorePlan, type Pace, type PlanStop, type Point, type Want } from '../../utils/stepPlan'
+import { parseTime } from '../../utils/time'
 import { dayIsoDate, localIsoDate } from '../../utils/today'
 
 export const PLAN_DRAFT_KEY = 'easytrip_plan_draft_v1'
@@ -62,13 +65,15 @@ export interface PlanDraft {
     /** 清單裡自己改過的類型、搜尋到的位置，用名字對 */
     listKinds: Record<string, ListKind>
     listPlaces: Record<string, Point>
+    /** 匯入的訂單，建立行程時放進去 */
+    orders: OrderDraft[]
 }
 
 const nextMonth = () => dayIsoDate(localIsoDate(new Date()), 30)
 export const emptyDraft = (): PlanDraft => ({
     begun: false, cityId: 'fukuoka', other: { country: 'jp', name: '' }, startDate: nextMonth(), days: 4, arr: null, dep: null, hotel: { name: '' },
     pace: 1, picks: {}, moved: {}, stay: {}, order: {}, extra: [], over: {}, notes: { food: {}, points: {}, tips: {} }, ai: null,
-    listText: '', listKinds: {}, listPlaces: {},
+    listText: '', listKinds: {}, listPlaces: {}, orders: [],
 })
 const clone = <T>(v: T): T => JSON.parse(JSON.stringify(v))
 const UNDO_KEYS = ['picks', 'moved', 'stay', 'order', 'pace', 'extra', 'over'] as const
@@ -312,7 +317,7 @@ export function createPlanFlow() {
             addStop({ ...x, ...(branch ? { id: `x-${key}-${at.lat.toFixed(3)},${at.lng.toFixed(3)}` } : {}), category: kind, ...(note ? { note } : {}), ...(isMeal(x.name, kind) ? { eat: true } : {}) })
         }
     })
-    const addListItem = (it: ListItem, kind: PlanStop['category'], p?: Point): string => {
+    const addListItem = (it: Pick<ListItem, 'name' | 'at' | 'cost' | 'min'>, kind: PlanStop['category'], p?: Point): string => {
         const known = p ? undefined : matchSpot(it.name)
         const fixed = { ...(it.at !== undefined ? { at: it.at } : {}), ...(it.cost ? { cost: it.cost } : {}) }
         if (known) {
@@ -325,6 +330,38 @@ export function createPlanFlow() {
         const id = addStop({ name: it.name, ...p, category: kind, min: it.min || 60, ...fixed, ...(eat ? { eat: true, ...(/晚餐|宵夜/.test(it.name) ? { open: 18 * 60 } : {}) } : {}) })
         if (it.min) delete d.stay[id]
         return id
+    }
+
+    // ---- 匯入的訂單 ----
+    /** 日期、班機時間、住宿照訂單填；票券和訂位變成固定在那天的一站 */
+    const addOrders = (list: OrderDraft[]) => {
+        d.orders = mergeOrders(d.orders, list)
+        const t = tripFromOrders(d.orders, d)
+        if (t.startDate) d.startDate = t.startDate
+        if (t.days) d.days = t.days
+        if (t.arr !== undefined) d.arr = t.arr
+        if (t.dep !== undefined) d.dep = t.dep
+        if (t.hotel && t.hotel !== d.hotel.name) d.hotel = { name: t.hotel }
+        // 已經在挑地方的就不換城市
+        const moved = !!t.city && t.city.name !== cityName.value && !Object.keys(d.picks).length && (d.cityId !== 'other' || !d.other.name.trim())
+        if (moved) setOther(t.city!.name, t.city!.country)
+        for (const o of d.orders) {
+            const day = o.kind === 'other' ? Math.round((Date.parse(o.date) - Date.parse(d.startDate)) / 86400000) : -1
+            if (day < 0 || day >= d.days) continue
+            const name = o.title.trim(), id = addListItem({ name, ...(o.time ? { at: parseTime(o.time) } : {}) }, o.category === 'transport' ? 'fun' : o.category)
+            unplace(id)
+            d.moved[id] = day
+        }
+        say(`帶進 ${list.length} 筆訂單${moved ? `，去${t.city!.name}` : ''}，日期和時間看一下對不對`)
+    }
+    const removeOrder = (id: string) => {
+        const o = d.orders.find(x => x.id === id)
+        d.orders = d.orders.filter(x => x.id !== id)
+        if (o?.kind !== 'other') return
+        const spot = matchSpot(o.title), stop = spot?.id || `x-${normName(o.title)}`
+        setWant(stop, 0)
+        if (spot) delete d.over[stop]?.at
+        else d.extra = d.extra.filter(x => x.id !== stop)
     }
 
     // ---- 草稿 ----
@@ -345,7 +382,7 @@ export function createPlanFlow() {
         d, screen, stepIndex, go, back, search, searchFor, toast, closeToast, say, undo, layout,
         city, cityName, country, preset, center, home, homeName, setOther,
         all, added, wishIds, wishOnly, areaName, plan, meals, placed, score, ready, date, day, curDay, openStop,
-        cyclePick, setPace, move, swapDays, redo, shift, addStay, applyFix, addTip, freeTime, addStop, removeStop, matchSpot, applyList, addPlaces, openImport, importFromPick, nameOf,
+        cyclePick, setPace, move, swapDays, redo, shift, addStay, applyFix, addTip, freeTime, addStop, removeStop, matchSpot, applyList, addPlaces, addOrders, removeOrder, openImport, importFromPick, nameOf,
         begin, clear, saveNow,
     }
 }
@@ -353,6 +390,20 @@ export type PlanFlow = ReturnType<typeof createPlanFlow>
 const KEY: InjectionKey<PlanFlow> = Symbol('plan-flow')
 export const providePlanFlow = (f: PlanFlow) => provide(KEY, f)
 export const usePlanFlow = () => inject(KEY)!
+
+/** 匯入 Google 地圖清單的畫面要用的：五步規劃，或已經建好的行程（加進備案） */
+export interface ListImportHost extends Pick<PlanFlow, 'center' | 'importFromPick' | 'cityName' | 'country' | 'setOther' | 'go' | 'addPlaces'> {
+    layout: Pick<PlanFlow['layout'], 'isPhone' | 'mode'>
+    trip?: {
+        /** 在這趟會去的範圍裡 */
+        near: (p: Point) => boolean
+        /** 行程或備案裡已經有了 */
+        has: (name: string, p: Partial<Point>) => boolean
+    }
+}
+const IMPORT_KEY: InjectionKey<ListImportHost> = Symbol('list-import')
+export const provideListImport = (h: ListImportHost) => provide(IMPORT_KEY, h)
+export const useListImportHost = (): ListImportHost => inject(IMPORT_KEY, null) || usePlanFlow()
 
 /** 共用樣式 */
 export const CARD = 'bg-white border border-[#EEE8D8] rounded-[20px]'

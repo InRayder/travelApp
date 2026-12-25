@@ -12,6 +12,9 @@ vi.mock('../../services/planSort', () => ({ sortPlaces: (...a: unknown[]) => sor
 import PlanView from '../PlanView.vue'
 import { useAuthStore } from '../../stores/auth'
 import { useTripStore } from '../../stores/trip'
+import { orderImport } from '../../composables/useOrderImport'
+import { forgetPending, pendingOrders } from '../../services/orders'
+import { emptyOrder } from '../../utils/orders'
 import { useTripListStore } from '../../stores/tripList'
 
 enableAutoUnmount(afterEach)
@@ -60,6 +63,59 @@ describe('五步規劃', () => {
         expect(useTripListStore().trips.some(t => t.title === '福岡 4 天')).toBe(true)
         expect(localStorage.getItem('easytrip_plan_draft_v1')).toBeNull()
         expect(uploadLocalTrip).not.toHaveBeenCalled()
+    })
+    const order = (kind: 'flight' | 'stay' | 'other', date: string, x: object) => ({ ...emptyOrder(kind, date), ...x })
+    const TRIP = [
+        order('flight', '2027-01-04', { flightNo: 'IT240', from: 'TPE', to: 'KIX', time: '08:00', endTime: '11:30', code: 'ABC123' }),
+        order('flight', '2027-01-07', { flightNo: 'IT241', from: 'KIX', to: 'TPE', time: '16:00', endTime: '18:10' }),
+        order('stay', '2027-01-04', { title: '難波飯店', endDate: '2027-01-06', place: '大阪市中央區 1-1', code: 'H1' }),
+        order('stay', '2027-01-06', { title: '梅田旅館', endDate: '2027-01-07' }),
+        order('other', '2027-01-05', { title: '相撲早餐秀', time: '10:00', code: 'T9' }),
+    ]
+    it('匯入訂單：日期、班機、住宿、城市自動填，建立後每筆只有一站、有確認碼', async () => {
+        const p = await open()
+        await p.tap('plan-begin')
+        await p.tap('plan-order-import')
+        orderImport.planning!.take(TRIP)
+        await flushPromises()
+        expect((p.el('plan-start-date').element as HTMLInputElement).value).toBe('2027-01-04')
+        expect(p.el('plan-days').text()).toBe('4 天')
+        expect(p.el('plan-city-osaka').attributes('aria-pressed')).toBe('true')
+        expect((p.el('plan-hotel').element as HTMLInputElement).value).toBe('難波飯店')
+        expect(p.w.findAll('[data-test="plan-order"]')).toHaveLength(5)
+        for (let i = 0; i < 5; i++) await p.tap('plan-next')
+        expect(p.step()).toBe('done')
+        const store = useTripStore(), on = (i: number, c: string) => store.days[i].events.filter(e => e.category === c)
+        expect(store.days.map((_, i) => on(i, 'flight').length)).toEqual([1, 0, 0, 1])
+        expect(on(0, 'flight')[0]).toMatchObject({ booking: { code: 'ABC123' }, transports: [{ flightNo: 'IT240' }] })
+        expect(store.days.flatMap(d => d.events).filter(e => e.category === 'stay').map(e => [e.title, e.stayInfo?.endDate, e.booking?.code || ''])).toEqual([['難波飯店', '2027-01-06', 'H1'], ['梅田旅館', '2027-01-07', '']])
+        expect(store.days.flatMap(d => d.events).filter(e => e.title === '相撲早餐秀')).toMatchObject([{ time: '10:00', booking: { code: 'T9' } }])
+        expect(store.days[1].events.some(e => e.title === '相撲早餐秀')).toBe(true)
+        expect(pendingOrders.value).toEqual({})
+    })
+    it('匯入後改了日期：放不進去的訂單留著，不會不見', async () => {
+        const p = await open()
+        await p.tap('plan-begin')
+        await p.tap('plan-order-import')
+        orderImport.planning!.take(TRIP)
+        await flushPromises()
+        await p.el('plan-start-date').setValue('2027-02-04')
+        for (let i = 0; i < 5; i++) await p.tap('plan-next')
+        expect(pendingOrders.value[useTripStore().id]).toHaveLength(5)
+        forgetPending()
+    })
+    it('拿掉訂單，票券那一站也拿掉', async () => {
+        const p = await open()
+        await p.tap('plan-begin')
+        await p.tap('plan-order-import')
+        orderImport.planning!.take([TRIP[4]])
+        await flushPromises()
+        await p.tap('plan-next')
+        expect(p.el('plan-meter').text()).toContain('1 個')
+        await p.tap('plan-step-dates')
+        await p.w.find('[aria-label="拿掉 相撲早餐秀"]').trigger('click')
+        await p.tap('plan-next')
+        expect(p.el('plan-meter').text()).toContain('0 個')
     })
     it('換天可以復原', async () => {
         const p = await open()

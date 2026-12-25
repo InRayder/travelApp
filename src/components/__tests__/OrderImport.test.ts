@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { enableAutoUnmount, flushPromises, mount } from '@vue/test-utils'
 import { createPinia, setActivePinia } from 'pinia'
-import { openOrderImport, orderImport } from '../../composables/useOrderImport'
+import { openOrderImport, openOrderImportFor, orderImport } from '../../composables/useOrderImport'
 import { forgetPending, normalizeOrders } from '../../services/orders'
 import { useTripStore } from '../../stores/trip'
 import OrderImportModal from '../orders/OrderImportModal.vue'
@@ -47,6 +47,22 @@ describe('匯入訂單', () => {
         expect(store.days[0].events.map(e => e.title)).toEqual(['午餐'])
         expect(w.findAll(t('order-row'))).toHaveLength(1)
         expect(ai.prompts).toEqual([])
+    })
+
+    it('建立行程時：不管日期全部列出來，交出去，不動目前的行程', async () => {
+        const { store, w } = setup()
+        const take = vi.fn()
+        openOrderImportFor({ take, country: 'jp' })
+        await flushPromises()
+        const input = w.find(t('order-file'))
+        Object.defineProperty(input.element, 'files', { value: [icsFile()], configurable: true })
+        await input.trigger('change')
+        await flushPromises()
+        expect(w.findAll(t('order-row'))).toHaveLength(2)
+        await w.find(t('order-apply')).trigger('click')
+        expect(take.mock.calls[0][0].map((o: { title: string }) => o.title)).toEqual(['壽司', '明年'])
+        expect(store.days[0].events).toHaveLength(1)
+        expect(orderImport.open).toBe(false)
     })
 
     it('放好後又改過行程，就不能復原', async () => {
