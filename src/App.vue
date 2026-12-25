@@ -134,6 +134,7 @@ import { useLayoutMode } from './composables/useLayoutMode'
 import { useAiAvailable } from './composables/useAiAvailable'
 import { startDiary } from './services/diary'
 import { startActual } from './services/actual'
+import { startStamps } from './services/stampBox'
 import { startPassport } from './services/passport'
 import { startWardrobe } from './services/wardrobe'
 import { startCollection } from './services/collection'
@@ -204,6 +205,7 @@ onMounted(() => {
   store.loadData(tripListStore.activeTripId)
   startDiary()
   startActual()
+  startStamps()
   // 旅行護照：行程結束後自動整理一份到自己的護照
   startPassport()
   // 圖鑑：到了新的地方就收集起來

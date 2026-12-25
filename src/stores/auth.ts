@@ -12,7 +12,8 @@ import { deleteMyProfile } from '../services/payProfile'
 import { deleteMyPassport } from '../services/passport'
 import { deleteMyActual } from '../services/actual'
 import { deleteMyCollection } from '../services/collection'
-import { claimJournals, deleteMyJournals } from '../services/journal'
+import { backupJournals, claimJournals, deleteMyJournals } from '../services/journal'
+import { deleteMyStamps } from '../services/stampBox'
 
 /** 使用者看過「要不要上傳本機行程」的提示後就不再自動跳出（每個帳號記一次） */
 const MIGRATION_PROMPTED_KEY = 'easy_trip_migration_prompted_v1'
@@ -94,7 +95,9 @@ export const useAuthStore = defineStore('auth', {
             const store = useTripStore()
             try {
                 const cloudTrips = await watchCloudTrips()
-                void claimJournals(cloudTrips.map(t => t.id), user.uid).catch(e => console.warn('[journal] 舊手札沒有歸到帳號，下次再試', e))
+                void claimJournals(cloudTrips.map(t => t.id), user.uid)
+                    .then(() => backupJournals(user.uid, cloudTrips.map(t => t.id)))
+                    .catch(e => console.warn('[journal] 舊手札沒有歸到帳號，下次再試', e))
                 // 這台裝置第一次登入、雲端上已經有行程（例如在另一台電腦上傳過）：
                 // 直接打開最近更新的雲端行程，不要停在這台裝置的範例或本機行程
                 if (cloudNotOpenedYet && cloudTrips.length > 0 && !list.activeTrip?.cloud) {
@@ -201,6 +204,7 @@ export const useAuthStore = defineStore('auth', {
                 await deleteMyActual(fbUser.uid).catch(e => console.warn('[auth] 刪除實際旅程失敗', e))
                 await deleteMyCollection(fbUser.uid).catch(e => console.warn('[auth] 刪除圖鑑失敗', e))
                 await deleteMyJournals(fbUser.uid).catch(e => console.warn('[auth] 刪除手札失敗', e))
+                await deleteMyStamps(fbUser.uid).catch(e => console.warn('[auth] 刪除印章失敗', e))
                 await fbUser.delete()
                 localStorage.removeItem(MIGRATION_PROMPTED_KEY)
                 localStorage.removeItem(CLOUD_OPENED_KEY)
