@@ -157,7 +157,7 @@ async function changeNotes(on: boolean) {
 
 function download() {
   const ics = tripToIcs(
-    { title: store.title, startDate: store.startDate, destinationId: store.settings.destination?.id || 'jp', days: store.days },
+    { title: store.title, startDate: store.startDate, destinationId: store.destination.id, days: store.days },
     { tripId: tripList.activeTripId.replace(/[^\w-]/g, ''), homeZone: Intl.DateTimeFormat().resolvedOptions().timeZone },
   )
   const href = URL.createObjectURL(new Blob([ics], { type: 'text/calendar;charset=utf-8' }))

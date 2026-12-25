@@ -56,7 +56,7 @@ const store = useTripStore()
 const auth = useAuthStore()
 const notify = useNotificationStore()
 
-const trip = () => ({ days: store.days, startDate: store.startDate, destinationId: store.settings.destination?.id || 'jp', title: store.title, cloudId: syncState.tripId })
+const trip = () => ({ days: store.days, startDate: store.startDate, destinationId: store.destination.id, title: store.title, cloudId: syncState.tripId })
 const canEnable = computed(() => pushSupported() && !needsInstallForPush() && !!auth.user)
 
 type ToggleKey = ReminderKind | 'companions'
