@@ -5,6 +5,7 @@ import { itemElement } from '../../components/journal/itemDom'
 import { dollBox, dollInner, dollSvg, swapHat, wearThumb } from '../../components/mascot/doll'
 import { DOLL_PARTS, PART_BOX, THUMB_BOX } from '../../components/mascot/wardrobeArt'
 import { TD_BOOK, TD_HERO } from '../../components/today/art'
+import { PLACE_SCENES } from '../../components/today/placeScenes'
 import { ACHIEVEMENTS } from '../../data/achievements'
 import { BACKS, WEARS } from '../../data/wardrobe'
 import { buildCollection, type TripFacts } from '../collection'
@@ -84,7 +85,7 @@ describe('阿琵的圖', () => {
         expect(dollBox({ hand: 'umbrella' })[3]).toBeGreaterThan(dollBox({})[3])
     })
     it('今天頁換得掉斗笠', () => {
-        for (const scene of [TD_HERO, TD_BOOK]) {
+        for (const scene of [TD_HERO, TD_BOOK, ...Object.values(PLACE_SCENES).map(s => s.art)]) {
             expect(swapHat(scene, 'bamboo')).toBe(scene)
             expect(swapHat(scene).length).toBeLessThan(scene.length)
             expect(swapHat(scene, 'knit')).not.toBe(swapHat(scene))

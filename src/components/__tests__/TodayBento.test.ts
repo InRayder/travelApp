@@ -57,6 +57,11 @@ describe('今天的便當格', () => {
         expect(w.find(at('today-transports')).exists()).toBe(false)
     })
 
+    it('大格的圖跟著下一站換', () => {
+        expect(setup().w.find(at('today-next')).attributes('data-scene')).toBe('food')
+        expect(setup({ min: 540 }).w.find(at('today-next')).attributes('data-scene')).toBe('castle')
+    })
+
     it('按「到了」記下現在的時間，跳出來講差多少，可以復原', async () => {
         vi.useFakeTimers()
         try {
