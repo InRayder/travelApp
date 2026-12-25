@@ -21,7 +21,7 @@ import { reactive } from 'vue'
 import { getCloudUser, syncActiveTrip, watchCloudTrips } from './cloudSync'
 import { useTripListStore } from '../stores/tripList'
 import { useTripStore } from '../stores/trip'
-import { deleteJournal } from './journal'
+import { deleteJournal, journalId } from './journal'
 import { deleteActual } from './actual'
 import { INVITE_PARAM } from './inviteLink'
 import { isLegacyTravelers, newTravelerId } from '../utils/travelers'
@@ -278,7 +278,7 @@ export async function leaveTrip(tripId: string) {
     await dropMember(tripId, user.uid)
     const store = useTripStore()
     list.deleteTrip(tripId)
-    void deleteJournal(tripId).catch(e => console.warn('[journal] 手札沒有刪掉', e))
+    void deleteJournal(journalId(tripId, user.uid)).catch(e => console.warn('[journal] 手札沒有刪掉', e))
     void deleteActual(tripId, user.uid).catch(e => console.warn('[actual] 實際紀錄沒有刪掉', e))
     if (store.id !== list.activeTripId) store.loadData(list.activeTripId)
     await syncActiveTrip()

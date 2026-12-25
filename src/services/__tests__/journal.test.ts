@@ -6,6 +6,7 @@ const stores: Record<string, Map<string, any>> = { books: new Map(), files: new 
 let failWith: { name: string } | null = null
 const req = (result: unknown) => { const r: any = { result }; setTimeout(() => r.onsuccess?.()); return r }
 const store = (n: string) => ({
+    getAllKeys: () => req([...stores[n].keys()]),
     get: (k: string) => req(stores[n].get(k)),
     index: () => ({ getAll: (trip: string) => req([...stores[n].values()].filter(r => r.tripId === trip)) }),
     put: (v: any) => { if (!failWith) stores[n].set(n === 'books' ? v.tripId : v.key, v) },
@@ -17,7 +18,7 @@ vi.stubGlobal('indexedDB', { open: () => req({ transaction: () => {
     return tx
 } }) })
 
-import { deleteJournal, hasJournal, loadJournal, markSeen, moveJournal, saveBook, saveJournalFile, seenMaterials } from '../journal'
+import { claimJournals, deleteJournal, deleteMyJournals, hasJournal, journalDone, journalId, loadJournal, markSeen, moveJournal, saveBook, saveJournalFile, seenMaterials } from '../journal'
 import type { JournalBook } from '../../utils/journal'
 
 const book = (tripId: string, file = 'f1') => ({ tripId, v: 1, updatedAt: '', pages: [{ id: 'p', name: '封面', paper: 'dot', items: [{ id: 'i', t: 'photo', file, cap: '', frame: 'pola', x: 1, y: 1, s: 1, r: 0 }] }] }) as JournalBook
@@ -61,6 +62,49 @@ describe('手札存在這台裝置', () => {
         await deleteJournal('a')
         expect([...stores.books.keys()]).toEqual(['b'])
         expect([...stores.files.keys()]).toEqual(['b/f1'])
+    })
+    it('同一趟、不同帳號各有一本：看不到、改不到、也刪不到別人的', async () => {
+        const a = journalId('t', 'ann'), b = journalId('t', 'bob')
+        await saveJournalFile(a, 'f1', 'ann')
+        await saveBook(book(a))
+        expect(await hasJournal(b)).toBe(false)
+        expect((await loadJournal(b)).book).toBeNull()
+        await saveJournalFile(b, 'f1', 'bob')
+        await saveBook(book(b))
+        expect((await loadJournal(a)).files.get('f1')).toBe('ann')
+        await deleteJournal(b)
+        expect(await hasJournal(a)).toBe(true)
+        expect((await loadJournal(a)).files.get('f1')).toBe('ann')
+    })
+    it('以前沒記帳號的手札，歸給第一個登入的帳號，照片和看過的紀錄都在', async () => {
+        await saveJournalFile('old', 'f1', 'data:1')
+        await saveBook(book('old'))
+        markSeen('old', ['x'])
+        await claimJournals(['old', 'none'], 'cat')
+        const mine = journalId('old', 'cat')
+        const got = await loadJournal(mine)
+        expect(got.book?.tripId).toBe(mine)
+        expect(got.files.get('f1')).toBe('data:1')
+        expect([...seenMaterials(mine)]).toEqual(['x'])
+        expect(await hasJournal(journalId('old', 'dan'))).toBe(false)
+        expect([...stores.books.keys()]).toEqual([mine])
+    })
+    it('舊手札同時被好幾個地方讀，也只搬一次；沒先登入搬過，打開時也會搬', async () => {
+        await saveJournalFile('old2', 'f1', 'data:1')
+        await saveBook(book('old2'))
+        const id = journalId('old2', 'eve')
+        const [has, got] = await Promise.all([hasJournal(id), loadJournal(id), journalDone(id)])
+        expect(has).toBe(true)
+        expect(got.files.get('f1')).toBe('data:1')
+        expect(stores.files.size).toBe(1)
+    })
+    it('刪除帳號：只刪這個帳號的，本機行程和別人的留著', async () => {
+        for (const id of [journalId('t', 'u1'), journalId('t', 'u12'), 'local']) { await saveJournalFile(id, 'f1', 'd'); await saveBook(book(id)); markSeen(id, ['x']) }
+        await deleteMyJournals('u1')
+        expect([...stores.books.keys()]).toEqual(['u12:t', 'local'])
+        expect([...stores.files.keys()]).toEqual(['u12:t/f1', 'local/f1'])
+        expect(seenMaterials('u1:t').size).toBe(0)
+        expect(seenMaterials('u12:t').size).toBe(1)
     })
     it('空間不夠時講清楚', async () => {
         failWith = { name: 'QuotaExceededError' }

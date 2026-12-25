@@ -12,7 +12,7 @@ import { getFirebase } from './firebase'
 import { actual, stopsOfTrip } from './actual'
 import { syncState } from './cloudSync'
 import { diary, type DiaryEntry } from './diary'
-import { journalDone } from './journal'
+import { journalDone, journalId } from './journal'
 import { diariesOfTrip, passportEntries } from './passport'
 import { stampBox } from './stampBox'
 import { useAuthStore } from '../stores/auth'
@@ -156,8 +156,8 @@ const bump = ref(0)
 export const recheckCollection = () => { bump.value++ }
 
 type TripLike = Pick<ReturnType<typeof normalizeSavedTrip>, 'title' | 'startDate' | 'days' | 'expenses' | 'travelers' | 'settings'> & { currencies?: ReturnType<typeof normalizeSavedTrip>['currencies'] }
-async function factsOf(trip: TripLike, o: { id: string; stops: Parameters<typeof buildTripFacts>[0]['actual']; diaries: DiaryEntry[]; myUid: string; now?: Date }) {
-    const [table, done] = await Promise.all([loadAirports(), journalDone(o.id).catch(() => false)])
+async function factsOf(trip: TripLike, o: { /** 手札代號 */ journal: string; stops: Parameters<typeof buildTripFacts>[0]['actual']; diaries: DiaryEntry[]; myUid: string; now?: Date }) {
+    const [table, done] = await Promise.all([loadAirports(), journalDone(o.journal).catch(() => false)])
     return buildTripFacts({
         title: trip.title, startDate: trip.startDate, days: trip.days, actual: o.stops, diaries: o.diaries, myUid: o.myUid,
         people: Math.max(1, trip.travelers.length), budget: trip.settings.budget, expenses: trip.expenses,
@@ -196,7 +196,7 @@ export function startCollection() {
             const r = ready.value
             if (!r) return
             try {
-                const facts = await factsOf(store, { id: r.id, stops: actual.stops, diaries: Object.values(diary.entries), myUid: diary.myId })
+                const facts = await factsOf(store, { journal: journalId(r.id, r.cloud ? box.uid : ''), stops: actual.stops, diaries: Object.values(diary.entries), myUid: diary.myId })
                 if (facts && ready.value?.id === r.id) saveFacts(r.id, facts, r.cloud)
             } catch (e) { console.warn('[collection] 沒有算好', e) }
         }, 1500)
@@ -249,7 +249,7 @@ export async function fillPastTrips(): Promise<void> {
             const trip = normalizeSavedTrip(JSON.parse(raw)), uid = meta.cloud ? box.uid : ''
             if (!trip.startDate || trip.startDate > today) continue
             const [stops, diaries] = await Promise.all([stopsOfTrip(meta.id, uid), diariesOfTrip(meta.id, !!meta.cloud)])
-            const facts = await factsOf(trip, { id: meta.id, stops, diaries, myUid: uid || LOCAL })
+            const facts = await factsOf(trip, { journal: journalId(meta.id, uid), stops, diaries, myUid: uid || LOCAL })
             if (facts) saveFacts(meta.id, facts, !!meta.cloud)
         } catch (e) { console.warn('[collection] 整理失敗', meta.id, e) }
     }
@@ -260,7 +260,7 @@ export async function exampleFacts(): Promise<Facts> {
     const [{ EXAMPLE_TRIP }, { buildExampleActual }, { buildExampleDiary }] = await Promise.all([import('../data/exampleTrip'), import('../data/exampleActual'), import('../data/exampleDiary')])
     const trip = normalizeSavedTrip(JSON.parse(JSON.stringify(EXAMPLE_TRIP)))
     trip.days.forEach((d, i) => d.events.forEach((e, j) => { e.id ||= `ex_${i}_${j}` }))
-    const facts = await factsOf(trip, { id: 'example', stops: buildExampleActual(trip.days, trip.startDate), diaries: Object.values(buildExampleDiary(trip.days)), myUid: LOCAL, now: new Date(2027, 0, 9, 12) })
+    const facts = await factsOf(trip, { journal: 'example', stops: buildExampleActual(trip.days, trip.startDate), diaries: Object.values(buildExampleDiary(trip.days)), myUid: LOCAL, now: new Date(2027, 0, 9, 12) })
     return facts ? { example: { ...facts, with: 'friends' } } : {}
 }
 export const EXAMPLE_TODAY = '2027-01-09'
