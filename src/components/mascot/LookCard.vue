@@ -7,8 +7,9 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import type { Outfit } from '../../utils/wardrobe'
-import { backdrop, dollInner } from './doll'
+import { backdropStill } from './backdrop'
+import { dollInner } from './doll'
 
 const props = defineProps<{ on: Outfit; bg: string }>()
-const art = computed(() => `${backdrop(props.bg)}<g transform="translate(87 66) scale(.9)">${dollInner(props.on)}</g>`)
+const art = computed(() => `${backdropStill(props.bg)}<g transform="translate(87 66) scale(.9)">${dollInner(props.on)}</g>`)
 </script>

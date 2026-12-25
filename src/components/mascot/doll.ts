@@ -1,7 +1,6 @@
 /** 把阿琵和身上的裝扮疊成一張 SVG */
 import { WEARS } from '../../data/wardrobe'
 import type { Outfit } from '../../utils/wardrobe'
-import { BACKDROPS } from './backdropArt'
 import { DOLL_PARTS, PART_BOX, THUMB_BOX } from './wardrobeArt'
 
 let uid = 0
@@ -36,8 +35,6 @@ export function wearThumb(slot: string, id: string): string {
     const key = `${slot}:${id}`, art = DOLL_PARTS.filter(([when]) => { const w = when.split('&'); return w.includes(key) && !w.includes('worn') && !w.includes('arm:hold') }).map(p => p[1]).join('')
     return `<svg viewBox="${THUMB_BOX[id]}" aria-hidden="true">${ownIds(still(art))}</svg>`
 }
-export const backdropThumb = (id: string) => `<svg viewBox="0 0 362 280" aria-hidden="true">${backdrop(id)}</svg>`
-export const backdrop = (id: string, moving = false) => { const art = BACKDROPS[id] || BACKDROPS.meadow; return moving ? art : still(art) }
 
 /** 今天頁的插圖畫好時戴斗笠：換成現在戴的那頂，沒戴就拿掉 */
 export function swapHat(scene: string, hat?: string): string {

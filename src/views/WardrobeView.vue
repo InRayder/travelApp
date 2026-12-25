@@ -46,7 +46,7 @@
             <div class="mt-3 grid gap-2.5" :class="tab === 'bg' ? 'grid-cols-2 lg:grid-cols-3' : 'grid-cols-3 lg:grid-cols-4'">
               <button v-for="g in items" :key="g.key" type="button" class="relative flex flex-col rounded-2xl bg-white p-1.5 pb-2 text-center ring-1" :class="g.on ? 'ring-3 ring-[#E6B422]' : 'ring-[#EDE6D3]'" :aria-pressed="g.on" :data-test="`gear-${g.key}`" @click="pick(g)">
                 <!-- eslint-disable-next-line vue/no-v-html -- 都是 App 自己畫的圖 -->
-                <span class="block rounded-xl overflow-hidden [&>svg]:w-full [&>svg]:h-full" :class="[tab === 'bg' ? 'aspect-[362/280]' : 'aspect-square p-2 bg-[#F6F1E3]', g.owned ? '' : 'opacity-50']" v-html="g.art"></span>
+                <span class="block rounded-xl overflow-hidden [&>svg]:w-full [&>svg]:h-full" :class="[tab === 'bg' ? 'aspect-[362/280]' : 'aspect-square p-2 bg-[#F6F1E3]', g.owned ? '' : tab === 'bg' ? 'opacity-75' : 'opacity-50']" v-html="g.art"></span>
                 <b class="mt-1.5 block text-sm">{{ g.name }}</b>
                 <span class="block text-xs leading-snug text-[#6E695F] text-balance">{{ g.owned && g.need ? '已收集' : g.how }}</span>
                 <span v-if="!g.owned && g.goal > 1" class="block text-xs text-[#6E695F] tabular-nums">{{ g.have }} / {{ g.goal }}</span>
@@ -69,7 +69,8 @@ import { RouterLink } from 'vue-router'
 import ConfirmModal from '../components/ConfirmModal.vue'
 import DollStage from '../components/mascot/DollStage.vue'
 import LookCard from '../components/mascot/LookCard.vue'
-import { backdropThumb, wearThumb } from '../components/mascot/doll'
+import { backdropThumb } from '../components/mascot/backdrop'
+import { wearThumb } from '../components/mascot/doll'
 import { useConfirmModal } from '../composables/useConfirmModal'
 import { BACKS, SLOTS, WEARS, type Gear, type Slot } from '../data/wardrobe'
 import { collection, fillPastTrips } from '../services/collection'

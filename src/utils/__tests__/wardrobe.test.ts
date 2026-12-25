@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { BACKDROPS } from '../../components/mascot/backdropArt'
+import { backdropStill } from '../../components/mascot/backdrop'
 import { dollBox, dollInner, dollSvg, swapHat, wearThumb } from '../../components/mascot/doll'
 import { DOLL_PARTS, PART_BOX, THUMB_BOX } from '../../components/mascot/wardrobeArt'
 import { TD_BOOK, TD_HERO } from '../../components/today/art'
@@ -61,7 +62,12 @@ describe('阿琵的圖', () => {
             expect(THUMB_BOX[w.id], w.name).toBeTruthy()
             expect(wearThumb(w.slot, w.id), w.name).toMatch(/<(path|rect|circle|ellipse)/)
         }
-        for (const b of BACKS) expect(BACKDROPS[b.id], b.name).toBeTruthy()
+        for (const b of BACKS) {
+            expect(BACKDROPS[b.id], b.name).toHaveLength(2)
+            // 每個背景都有會動的東西，小圖則完全不動
+            expect(BACKDROPS[b.id][1], b.name).toContain('class="wb-')
+            expect(backdropStill(b.id), b.name).not.toContain('class=')
+        }
     })
     it('同一頁兩隻的 id 不會撞；貼紙不帶動畫', () => {
         const ids = (s: string) => [...s.matchAll(/id="([^"]+)"/g)].map(m => m[1])

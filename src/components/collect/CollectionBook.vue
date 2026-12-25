@@ -21,7 +21,7 @@
     </section>
 
     <RouterLink v-if="!sample" to="/wardrobe" class="rounded-[18px] pp-card p-2.5 pr-4 flex items-center gap-3" data-test="collection-wardrobe">
-      <LookCard :on="wearing.on" :bg="wearing.bg" class="w-[72px] shrink-0 rounded-xl" />
+      <span class="w-[72px] h-[72px] shrink-0 rounded-xl overflow-hidden bg-[#CFE0CF]"><LookCard :on="wearing.on" :bg="wearing.bg" class="w-full" /></span>
       <span class="flex-1 min-w-0"><b class="block">阿琵的衣櫃<i v-if="newGear.size" class="ml-1.5 px-1.5 rounded-full bg-[#C23B3B] text-white text-xs leading-5 not-italic align-middle inline-block">{{ newGear.size }} 樣新的</i></b>
         <span class="block text-sm pp-muted">裝扮和背景 {{ owned.size }} / {{ GEAR_TOTAL }}</span></span>
       <font-awesome-icon icon="fa-solid fa-chevron-right" class="shrink-0 pp-muted" />
@@ -83,10 +83,9 @@
 
 <script setup lang="ts">
 import { RouterLink } from 'vue-router'
-import LookCard from '../mascot/LookCard.vue'
 import { BACKS, WEARS } from '../../data/wardrobe'
 import { newGear, owned, wearing } from '../../services/wardrobe'
-import { computed, onBeforeUnmount, onMounted, ref, shallowRef } from 'vue'
+import { defineAsyncComponent, computed, onBeforeUnmount, onMounted, ref, shallowRef } from 'vue'
 import { ACHIEVEMENT_GROUPS } from '../../data/achievements'
 import { COUNTRY_NAMES } from '../../data/cities'
 import { collection, collectionState, exampleFacts, EXAMPLE_TODAY, fillPastTrips, finishedTrips, markStickersSeen, newStickers, pickSticker, setCompanion } from '../../services/collection'
@@ -103,6 +102,8 @@ const SECTIONS = [{ id: 'kind', label: '地點' }, { id: 'food', label: '美食'
 const TEASE: StickerInfo[] = [{ id: 'ach:ferry', name: '', date: '' }, { id: 'food:ramen', name: '一蘭拉麵', date: '' }, { id: 'city:jp:福岡', name: '福岡', date: '' }]
 const section = ref<typeof SECTIONS[number]['id']>('kind')
 
+// 背景的圖比較大，圖鑑先出來再載入
+const LookCard = defineAsyncComponent(() => import('../mascot/LookCard.vue'))
 const GEAR_TOTAL = WEARS.length + BACKS.length
 const sampleFacts = shallowRef<Record<string, TripFacts> | null>(null), samplePicks = ref<Picks>({})
 const sample = computed(() => sampleFacts.value && buildCollection(sampleFacts.value, { today: EXAMPLE_TODAY, picks: samplePicks.value }))
