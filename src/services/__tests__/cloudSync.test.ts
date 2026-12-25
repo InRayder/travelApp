@@ -117,6 +117,7 @@ vi.mock('../firebase', () => ({
 import { useTripStore } from '../../stores/trip'
 import { useTripListStore, LEGACY_TRIP_ID } from '../../stores/tripList'
 import { setCloudUser, uploadLocalTrip, syncActiveTrip, stopTripSync, refreshCloudTrips, watchCloudTrips, syncState, deleteTrip, localOnlyTrips, unsyncTrip, deleteAllOwnedCloudTrips } from '../cloudSync'
+import { useNotificationStore } from '../../stores/notification'
 import { useAuthStore } from '../../stores/auth'
 import { createInvite, joinTrip, revokeInvite, updateMemberPerms, removeMember, leaveTrip, listInvites } from '../members'
 import { syncState as membersSyncState } from '../cloudSync'
@@ -129,12 +130,19 @@ const flush = async (ms = 0) => {
 
 const user = { uid: 'u1', name: '我', photoURL: '', provider: 'google.com' }
 
+/** 換一組新的 store。提醒 5 秒後會自己關，關的時候 pinia 會切回舊的 store，正在等上傳的測試就傳不出去：測試裡的提醒不自動關 */
+function freshPinia() {
+    setActivePinia(createPinia())
+    const notify = useNotificationStore(), add = notify.add
+    notify.add = (message, type) => add(message, type, 0)
+}
+
 beforeEach(() => {
     stopTripSync()
     db.clear()
     listeners = []
     localStorage.clear()
-    setActivePinia(createPinia())
+    freshPinia()
 })
 
 async function setupUploaded() {
@@ -216,7 +224,7 @@ describe('cloudSync', () => {
         stopTripSync()
         // 模擬另一台裝置：清空本機
         localStorage.clear()
-        setActivePinia(createPinia())
+        freshPinia()
         const list = useTripListStore()
         list.loadIndex()
         setCloudUser(user)
@@ -252,7 +260,7 @@ describe('cloudSync', () => {
         setCloudUser(null)
         // 另一台裝置：有自己的本機範例行程，從沒登入過
         localStorage.clear()
-        setActivePinia(createPinia())
+        freshPinia()
         const listB = useTripListStore()
         listB.loadIndex()
         const storeB = useTripStore()
@@ -347,7 +355,7 @@ async function switchToUser2() {
     stopTripSync()
     setCloudUser(null)
     localStorage.clear()
-    setActivePinia(createPinia())
+    freshPinia()
     const list = useTripListStore()
     list.loadIndex()
     const store = useTripStore()
@@ -458,20 +466,13 @@ describe('共用行程：邀請與權限', () => {
         db.set(`trips/${id}`, { ...main, memberIds: ['u1', 'u2'], members: { ...main.members, u2: { role: 'member', canEdit: true, canExpense: true } } })
         store.title = '改名'
         store.saveData()
-        // 存檔會等 0.8 秒才上傳，電腦忙的時候更久：等到真的上傳了再看
-        await vi.waitFor(() => expect(db.get(`trips/${id}`).title).toBe('改名'), { timeout: 4000 })
+        await flush(1000)
+        expect(db.get(`trips/${id}`).title).toBe('改名')
         expect(db.get(`trips/${id}`).memberIds).toEqual(['u1', 'u2'])
     })
 })
 
-// 放在最後：這個測試會跳出提醒，提醒的計時器會在之後才觸發
 describe('結算鎖定', () => {
-    // 前面測試的提醒會在 5 秒後自動關閉，關閉時 pinia 會切回舊的 store；等它們都結束再開始
-    beforeEach(async () => {
-        await new Promise(r => setTimeout(r, 5100))
-        setActivePinia(createPinia())
-    }, 10000)
-
     it('結算鎖定跟著雲端主文件；鎖定時本機記帳的修改會還原，不會一直上傳失敗', async () => {
         const { store, id } = await setupUploaded()
         const lock = { lockedAt: '2026-09-15T00:00:00Z', currency: 'JPY', transfers: [{ from: '我', to: '小美', amount: 100 }], paid: {} }
