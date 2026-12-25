@@ -109,7 +109,7 @@
                 </button>
 
                 <!-- Original Link -->
-                <a v-if="guide.original_url" :href="guide.original_url" target="_blank" @click.stop class="w-8 h-8 rounded-full bg-white border border-gray-200 flex items-center justify-center text-gray-400 hover:text-jp-dark hover:border-jp-dark transition-colors">
+                <a v-if="webUrl(guide.original_url)" :href="webUrl(guide.original_url)" target="_blank" @click.stop class="w-8 h-8 rounded-full bg-white border border-gray-200 flex items-center justify-center text-gray-400 hover:text-jp-dark hover:border-jp-dark transition-colors">
                     <font-awesome-icon icon="fa-solid fa-arrow-up-right-from-square" class="text-xs" />
                 </a>
                 <!-- Navigate -->
@@ -172,6 +172,7 @@
 </template>
 
 <script setup lang="ts">
+import { webUrl } from '../utils/discounts'
 import { computed, ref, onUnmounted } from 'vue'
 import { useTripStore } from '../stores/trip.ts'
 import { storeToRefs } from 'pinia'

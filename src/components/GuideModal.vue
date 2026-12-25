@@ -11,7 +11,7 @@
           <div v-if="displayData.thumbnail_url" class="absolute inset-0 bg-cover bg-center transition-opacity duration-500 z-0" :style="{ backgroundImage: `url('${displayData.thumbnail_url}')` }">
             <div class="absolute inset-0 bg-black/30"></div>
           </div>
-          <a v-if="displayData.thumbnail_url && displayData.thumbnail_credit" :href="displayData.thumbnail_page || undefined" target="_blank" rel="noopener"
+          <a v-if="displayData.thumbnail_url && displayData.thumbnail_credit" :href="webUrl(displayData.thumbnail_page) || undefined" target="_blank" rel="noopener"
             class="absolute bottom-1.5 right-2 z-20 text-[10px] text-white/80 bg-black/30 rounded px-1.5 py-0.5 max-w-[70%] truncate" data-test="guide-image-credit">{{ displayData.thumbnail_credit }}</a>
 
           <div class="absolute inset-0 flex items-center justify-center text-white/20">
@@ -75,7 +75,7 @@
           </div>
 
           <!-- 外部連結 (External Link) -->
-          <a v-if="displayData.original_url" :href="displayData.original_url" target="_blank" class="block w-full py-4 bg-gray-900 text-white text-center rounded-xl font-bold shadow-lg shadow-gray-200 hover:bg-gray-800 transition-colors">
+          <a v-if="webUrl(displayData.original_url)" :href="webUrl(displayData.original_url)" target="_blank" class="block w-full py-4 bg-gray-900 text-white text-center rounded-xl font-bold shadow-lg shadow-gray-200 hover:bg-gray-800 transition-colors">
             <font-awesome-icon icon="fa-solid fa-globe" class="mr-2" /> 訪問官方網站 / 更多資訊
           </a>
           <GuideComments v-if="guide && !isNew && poolVisible" class="mt-8" :pool-id="poolIdOf(guide.title, guide.data)" />
@@ -200,6 +200,7 @@
 </template>
 
 <script setup lang="ts">
+import { webUrl } from '../utils/discounts'
 import { ref, computed, watch, toRef } from 'vue'
 import type { Guide } from '../stores/trip.ts'
 import { useDynamicZIndex } from '../composables/useZIndex'

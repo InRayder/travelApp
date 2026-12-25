@@ -15,6 +15,7 @@
 </template>
 
 <script setup lang="ts">
+import { webUrl } from '../utils/discounts'
 import { computed } from 'vue'
 import type { Grounding } from '../../shared/grounding'
 import { groundings } from '../services/grounding'
@@ -29,6 +30,6 @@ const props = defineProps<{
 
 const items = computed(() => (props.grounding ? [props.grounding] : [props.feature || []].flat().map(f => groundings[f]).filter(Boolean)))
 const withHtml = computed(() => items.value.filter(g => g.suggestions))
-const sources = computed(() => items.value.flatMap(g => g.sources))
+const sources = computed(() => items.value.flatMap(g => g.sources).filter(s => webUrl(s.url)))
 const wrap = (html: string) => `<!doctype html><html><head><meta charset="utf-8"><base target="_blank"><style>body{margin:0}</style></head><body>${html}</body></html>`
 </script>

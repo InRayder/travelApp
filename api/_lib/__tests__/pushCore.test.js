@@ -6,6 +6,12 @@ describe('旅途提醒（伺服器）', () => {
         const ok = { endpoint: 'https://fcm.googleapis.com/fcm/send/abcdef123', keys: { p256dh: 'B'.repeat(87), auth: 'a'.repeat(22) } }
         expect(sanitizeSubscription(ok)).toEqual(ok)
         expect(sanitizeSubscription({ ...ok, endpoint: 'http://evil' })).toBeNull()
+        for (const good of ['https://updates.push.services.mozilla.com/wpush/v2/abc', 'https://web.push.apple.com/QAbcdefgh', 'https://wns2-by3p.notify.windows.com/w/?token=abc']) {
+            expect(sanitizeSubscription({ ...ok, endpoint: good }), good).not.toBeNull()
+        }
+        for (const bad of ['https://push.example.com/abcdefghijk', 'https://fcm.googleapis.com.example.com/abcdef', 'https://fcm.googleapis.com:8443/abcdef', 'https://evilpush.apple.com.tw/abcdef']) {
+            expect(sanitizeSubscription({ ...ok, endpoint: bad }), bad).toBeNull()
+        }
         expect(sanitizeSubscription({ endpoint: ok.endpoint, keys: { p256dh: 'x', auth: 'y' } })).toBeNull()
     })
     it('提醒：過期、太遠、未知種類、外部網址都擋掉', () => {

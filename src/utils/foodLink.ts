@@ -5,6 +5,7 @@
  * 所以日本的餐廳一律用「Tabelog 搜尋店名」的連結：一定打得開，第一筆通常就是那家店。
  * 使用者自己貼的 Tabelog 網址不受影響。
  */
+import { webUrl } from './discounts'
 
 /** 這趟是不是去日本：目的地是日本，或幣別是日圓 */
 export function isJapanTrip(opts: { destId?: string; country?: string; currency?: string; place?: string }): boolean {
@@ -51,8 +52,8 @@ export function foodLinkLabel(link: string): string {
 
 /** 行程一站的連結按鈕：餐廳是 Tabelog／官網、購物是店家官網，其他就叫「連結」 */
 export function placeLink(ev: { category?: string; link?: string }): { label: string; icon: string } | null {
-    if (!ev.link) return null
-    if (ev.category === 'food') return { label: foodLinkLabel(ev.link), icon: 'fa-solid fa-utensils' }
+    if (!webUrl(ev.link)) return null
+    if (ev.category === 'food') return { label: foodLinkLabel(ev.link!), icon: 'fa-solid fa-utensils' }
     if (ev.category === 'shop') return { label: '官網', icon: 'fa-solid fa-store' }
     return { label: '連結', icon: 'fa-solid fa-link' }
 }

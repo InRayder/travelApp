@@ -16,6 +16,7 @@ import { deleteMyTickets } from '../services/tickets'
 import { deleteMyCollection } from '../services/collection'
 import { backupJournals, claimJournals, deleteMyJournals } from '../services/journal'
 import { deleteMyStamps } from '../services/stampBox'
+import { clearRouteCache } from '../services/routing'
 
 /** 使用者看過「要不要上傳本機行程」的提示後就不再自動跳出（每個帳號記一次） */
 const MIGRATION_PROMPTED_KEY = 'easy_trip_migration_prompted_v1'
@@ -155,6 +156,7 @@ export const useAuthStore = defineStore('auth', {
             const { auth } = await getFirebase()
             const { signOut } = await import('firebase/auth')
             await signOut(auth)
+            clearRouteCache()
         },
         /** 刪除帳號前是否需要再選一次 Google 帳號（Firebase 規定最近幾分鐘內登入過才能刪） */
         async needsReauthForDelete(): Promise<boolean> {
@@ -210,6 +212,7 @@ export const useAuthStore = defineStore('auth', {
                 await deleteMyJournals(fbUser.uid).catch(e => console.warn('[auth] 刪除手札失敗', e))
                 await deleteMyStamps(fbUser.uid).catch(e => console.warn('[auth] 刪除印章失敗', e))
                 await fbUser.delete()
+                clearRouteCache()
                 localStorage.removeItem(MIGRATION_PROMPTED_KEY)
                 localStorage.removeItem(CLOUD_OPENED_KEY)
                 return true

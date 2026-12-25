@@ -3,6 +3,8 @@
  * 只接受一般網址（http/https、網域名稱、預設埠），不接受 IP、localhost 等內部位址。
  */
 
+import { BlockList, isIPv6 } from 'node:net'
+
 export const MAX_BYTES = 600_000
 export const UA = 'EasyTripLinkPreview/1.0 (+https://github.com/InRayder/travelApp)'
 
@@ -15,10 +17,30 @@ export function checkUrl(raw) {
     if (u.protocol !== 'https:' && u.protocol !== 'http:') return null
     if (u.username || u.password) return null
     if (u.port && u.port !== '80' && u.port !== '443') return null
-    const host = u.hostname.toLowerCase()
+    const host = u.hostname.toLowerCase().replace(/\.$/, '')
     if (!host.includes('.') || IPV4.test(host) || host.startsWith('[') || host.includes(':')) return null
     if (/(^|\.)(localhost|local|internal|intranet|lan|home|corp)$/.test(host)) return null
     return u
+}
+
+const PRIVATE = new BlockList()
+for (const [net, bits] of [['0.0.0.0', 8], ['10.0.0.0', 8], ['100.64.0.0', 10], ['127.0.0.0', 8], ['169.254.0.0', 16], ['172.16.0.0', 12], ['192.0.0.0', 24], ['192.168.0.0', 16], ['198.18.0.0', 15], ['224.0.0.0', 3]]) PRIVATE.addSubnet(net, bits, 'ipv4')
+// IPv6 只有 2000::/3 是一般網路；裡面會轉到 IPv4 的 6to4、Teredo 也不收
+const PUBLIC6 = new BlockList()
+PUBLIC6.addSubnet('2000::', 3, 'ipv6')
+const TUNNEL6 = new BlockList()
+TUNNEL6.addSubnet('2002::', 16, 'ipv6')
+TUNNEL6.addSubnet('2001::', 32, 'ipv6')
+
+/** 是不是一般網路上的位址（不是內部網路、本機、雲端主機的內部服務） */
+export function isPublicIp(ip) {
+    return isIPv6(ip) ? PUBLIC6.check(ip, 'ipv6') && !TUNNEL6.check(ip, 'ipv6') : !PRIVATE.check(ip, 'ipv4')
+}
+
+/** 網域實際指到哪裡：每一個位址都要是一般網路上的 */
+export async function resolvesPublic(u, lookup) {
+    const list = await lookup(u.hostname, { all: true })
+    return list.length > 0 && list.every(x => isPublicIp(x.address))
 }
 
 export function isInstagram(u) {

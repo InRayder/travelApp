@@ -129,7 +129,7 @@ t('信箱沒驗證不算管理者', r.body.isAdmin === false)
     return res
   }
   // 假的推播端點（送出會失敗，但不影響排程邏輯）
-  const subscription = { endpoint: 'https://push.invalid/fake-endpoint-123456', keys: { p256dh: 'B' + 'A'.repeat(86), auth: 'a'.repeat(22) } }
+  const subscription = { endpoint: 'https://fake-endpoint.notify.windows.com/w/123456', keys: { p256dh: 'B' + 'A'.repeat(86), auth: 'a'.repeat(22) } }
   const now = Date.now()
   r = await pcall('config', null, undefined, 'GET')
   t('推播：取得公鑰', r.code === 200 && r.body.publicKey === keys.publicKey)
