@@ -7,15 +7,16 @@
           <input id="plan-q" v-model="q" :class="INPUT" class="!h-[52px] !rounded-2xl !border-2 !border-[#2E2C29]" enterkeyhint="search" maxlength="300" data-test="plan-q" />
           <button type="submit" :class="BTN_MAIN" class="!w-[92px] shrink-0" :disabled="!q.trim() || busy" data-test="plan-q-go"><font-awesome-icon :icon="busy ? 'fa-solid fa-spinner' : 'fa-solid fa-magnifying-glass'" :spin="busy" />搜尋</button>
         </div>
-        <p class="mt-2 text-[13px] text-[#6E695F]">日文或英文名稱比較好找。也可以貼 Google 地圖的完整網址，或「33.59, 130.42」這種座標。</p>
+        <p class="mt-2 text-[13px] font-semibold text-[#5F5A50]" data-test="plan-source">搜尋來源：<a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener" class="underline">OpenStreetMap</a>，不是 Google 地圖，小店可能找不到。</p>
+        <p class="mt-1 text-[13px] text-[#6E695F]">日文或英文名稱比較好找。也可以貼 Google 地圖的完整網址，或「33.59, 130.42」這種座標。</p>
       </div>
       <div v-if="results.length" class="flex flex-col gap-2.5" data-test="plan-results">
         <button v-for="(r, i) in results" :key="i" type="button" :class="CARD" class="w-full p-3.5 flex items-center gap-3 text-left" @click="choose(r)">
           <span class="w-11 h-11 shrink-0 rounded-[14px] bg-[#FAF0D2] text-[#7A5B00] flex items-center justify-center"><font-awesome-icon icon="fa-solid fa-location-dot" /></span>
           <span class="flex-1 min-w-0"><span class="block text-base font-bold leading-snug">{{ r.name }}</span><span class="block text-[13px] text-[#6E695F] line-clamp-2">{{ r.address }}</span></span>
+          <span class="shrink-0 text-[12px] font-semibold text-[#6E695F]">{{ r.own ? 'App 裡已有' : 'OpenStreetMap' }}</span>
           <font-awesome-icon icon="fa-solid fa-chevron-right" class="text-[#8C8575]" />
         </button>
-        <p v-if="asked" class="text-[13px] text-[#6E695F]">地點資料來自 <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener" class="underline">OpenStreetMap</a></p>
       </div>
       <section v-if="message" :class="CARD" class="p-4" role="status" data-test="plan-none">
         <h2 class="text-[17px] font-bold mb-1">{{ message.title }}</h2>
@@ -51,7 +52,7 @@ import { spanText, type PlanStop } from '../../utils/stepPlan'
 import { BTN_MAIN, BTN_ROUND, BTN_SUB, CARD, chip, INPUT, usePlanFlow } from './planFlow'
 import type { MapPin } from './PlanMap.vue'
 
-interface Hit { id?: string; name: string; address: string; lat?: number; lng?: number }
+interface Hit { /** App 裡本來就有的，不是搜尋來的 */ own?: boolean; id?: string; name: string; address: string; lat?: number; lng?: number }
 const PlanMap = defineAsyncComponent(() => import('./PlanMap.vue'))
 const KINDS = [{ id: 'fun', name: '景點' }, { id: 'food', name: '吃' }, { id: 'shop', name: '逛街' }] as const
 const f = usePlanFlow()
@@ -60,7 +61,7 @@ const wide = computed(() => !f.layout.isPhone.value)
 const portrait = computed(() => f.layout.mode.value === 'tablet-portrait')
 const target = f.searchFor.value
 const q = ref(target.kind === 'list' ? target.name : target.kind === 'hotel' ? d.hotel.name : target.kind === 'city' ? d.other.name : '')
-const busy = ref(false), asked = ref(false), results = ref<Hit[]>([]), picked = ref<Hit | null>(null)
+const busy = ref(false), results = ref<Hit[]>([]), picked = ref<Hit | null>(null)
 const message = ref<{ title: string; text: string; add?: boolean } | null>(null)
 const kind = ref<PlanStop['category']>('fun'), min = ref(60)
 let ctl: AbortController | null = null
@@ -71,7 +72,6 @@ async function run() {
   if (!text || busy.value) return
   results.value = []
   message.value = null
-  asked.value = false
   const at = pointFromText(text)
   if (at) return choose({ name: placeName(text), address: '', ...at })
   if (/^https?:/i.test(text)) {
@@ -81,13 +81,12 @@ async function run() {
   // App 裡就有的先列，不用上網
   const key = normName(text)
   const own: Hit[] = target.kind === 'stop' && key ? [...f.all.value, ...f.wishOnly.value].filter(x => [x.name, x.local].some(n => n && normName(n).includes(key)))
-    .slice(0, 4).map(x => ({ id: x.id, name: x.name, address: x.local || f.areaName(x.area), lat: x.lat, lng: x.lng })) : []
+    .slice(0, 4).map(x => ({ own: true, id: x.id, name: x.name, address: x.local || f.areaName(x.area), lat: x.lat, lng: x.lng })) : []
   results.value = own
   busy.value = true
   ctl = new AbortController()
   try {
     const found = await searchPlaces(text, { country: f.country.value, near: target.kind === 'city' ? null : f.center.value, signal: ctl.signal })
-    asked.value = found.length > 0
     results.value = [...own, ...found]
     if (!results.value.length) message.value = { title: '找不到這個地點', text: '小店或新開的店可能查不到。換成日文名稱試試，或把 Google 地圖的完整網址貼過來。', add: true }
   } catch (e) {
