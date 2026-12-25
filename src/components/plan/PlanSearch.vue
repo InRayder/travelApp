@@ -47,7 +47,7 @@
 import { computed, defineAsyncComponent, onBeforeUnmount, ref, watch } from 'vue'
 import { pointFromText, searchPlaces } from '../../services/placeSearch'
 import { normName } from '../../utils/experience'
-import { guessListKind } from '../../utils/listPaste'
+import { guessPlace } from '../../utils/placeCategory'
 import { spanText, type PlanStop } from '../../utils/stepPlan'
 import { BTN_MAIN, BTN_ROUND, BTN_SUB, CARD, chip, INPUT, usePlanFlow } from './planFlow'
 import type { MapPin } from './PlanMap.vue'
@@ -105,8 +105,7 @@ const placeName = (url: string) => {
 const choose = (r?: Hit) => {
   if (!r) return
   picked.value = { ...r, name: r.name || (target.kind === 'list' ? target.name : '') }
-  const k = guessListKind(r.name)
-  kind.value = k === 'food' || k === 'shop' ? k : 'fun'
+  kind.value = guessPlace(r.name).kind
   min.value = f.all.value.find(x => x.id === r.id)?.min || 60
 }
 watch(q, () => { message.value = null })

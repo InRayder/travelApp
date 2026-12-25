@@ -15,6 +15,7 @@ import { clearWizardDraft, loadWizardDraft, saveWizardDraft } from '../../servic
 import { carryOverWishes, normName, sameName } from '../../utils/experience'
 import type { ListItem, ListKind, ParsedList } from '../../utils/listPaste'
 import type { PlanNotes } from '../../utils/planTrip'
+import { guessFood } from '../../utils/foodKind'
 import { mealsOf } from '../../utils/planTrip'
 import { areaFor, computePlan, dayText, MAX_PLAN_DAYS, scorePlan, type Pace, type PlanStop, type Point, type Want } from '../../utils/stepPlan'
 import { dayIsoDate, localIsoDate } from '../../utils/today'
@@ -294,7 +295,7 @@ export function createPlanFlow() {
         }
         for (const i in order) d.order[i] = [...(d.order[i] || []), ...order[i]]
     }
-    const isMeal = (name: string, kind: PlanStop['category']) => kind === 'food' && !SNACK.test(name)
+    const isMeal = (name: string, kind: PlanStop['category']) => kind === 'food' && !SNACK.test(name) && !['cafe', 'sweet'].includes(guessFood({ title: name, category: 'food' }) || '')
     /** 一次加很多個（Google 地圖清單）；熱門景點裡有的就用那筆，位置比較準 */
     const addPlaces = (list: NewPlace[]) => act(`加了 ${list.length} 個想去的地方`, () => {
         for (const { kind, note, ...x } of list) {

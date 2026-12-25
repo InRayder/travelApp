@@ -46,6 +46,11 @@
         <p v-if="findNote" class="text-sm text-[#5F5A50]">{{ findNote }}</p>
         <p class="text-[13px] text-[#6E695F]">一個約 1 到 3 秒，會用名稱問 <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener" class="underline">OpenStreetMap</a>。不找也能先加。</p>
       </section>
+      <section v-if="aiAvailable && picked.length" :class="CARD" class="p-4 flex flex-col gap-2.5" data-test="plan-import-ai">
+        <p class="text-[15px]" role="status">{{ sorting ? 'AI 正在分類' : sortNote || '景點、吃、逛街是照店名猜的，錯的點一下就能改。' }}</p>
+        <button v-if="sorting" type="button" :class="BTN_SUB" @click="stopSort">先停</button>
+        <button v-else type="button" :class="BTN_SUB" data-test="plan-import-sort" @click="sort"><font-awesome-icon icon="fa-solid fa-wand-magic-sparkles" />請 AI 重新分類，用 1 次 AI</button>
+      </section>
       <div class="flex flex-col gap-2" :class="wide && !portrait ? '' : 'order-last'">
         <button v-if="wide" type="button" :class="BTN_MAIN" :disabled="!chosen.length || !!finding" data-test="plan-import-add" @click="add">{{ addText }}</button>
         <button type="button" :class="BTN_SUB" @click="reset">換一個檔案</button>
@@ -59,6 +64,10 @@
         <div class="flex items-center gap-2 mb-1.5">
           <h2 class="flex-1 text-base font-bold">{{ g.title }}</h2>
           <button type="button" class="min-h-11 px-2 text-sm font-bold text-[#7A5B00] underline underline-offset-4" @click="setAll(g.rows)">{{ g.rows.every(isOn) ? '全部不加' : '全部加' }}</button>
+        </div>
+        <div v-if="g.id === 'unsure'" role="group" aria-label="看不出類型的，全部改成" class="flex items-center gap-2 mb-2">
+          <span class="text-sm text-[#5F5A50]">全部當成</span>
+          <button v-for="(n, k) in KIND_NAME" :key="k" type="button" class="flex-1" :class="chip(g.rows.every(r => r.kind === k))" :aria-pressed="g.rows.every(r => r.kind === k)" :data-test="`plan-import-as-${k}`" @click="g.rows.forEach(r => { kinds[r.key] = k })">{{ n }}</button>
         </div>
         <div :class="CARD" class="px-2">
           <div v-for="(r, i) in g.rows" :key="r.key" class="flex items-center gap-2 min-h-[60px]" :class="i ? 'border-t border-[#F0EADB]' : ''" data-test="plan-import-row">
@@ -80,15 +89,19 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, reactive, ref } from 'vue'
 import { CITIES } from '../../data/cities'
+import { useAiAvailable } from '../../composables/useAiAvailable'
+import { toAiError } from '../../services/geminiClient'
+import { sortPlaces } from '../../services/planSort'
+import { useTripStore } from '../../stores/trip'
 import { searchPlaces } from '../../services/placeSearch'
 import { distanceKm } from '../../services/tripCheck'
 import { MAX_IMPORT, readGmapsFiles, type GmapsList, type GmapsPlace } from '../../utils/gmapsList'
-import { guessListKind } from '../../utils/listPaste'
+import { guessPlace } from '../../utils/placeCategory'
 import type { PlanStop, Point } from '../../utils/stepPlan'
 import { BTN_MAIN, BTN_SUB, CARD, chip, usePlanFlow } from './planFlow'
 
 type Kind = PlanStop['category']
-interface Row extends GmapsPlace { key: string; kind: Kind; sub: string; far: boolean; /** 飯店、車站先不加 */ skip: boolean }
+interface Row extends GmapsPlace { key: string; kind: Kind; sub: string; far: boolean; /** 飯店、車站先不加 */ skip: boolean; /** 照名字看不出類型 */ unsure: boolean }
 interface City extends Point { name: string; country: string; near: number }
 
 const HOW = [
@@ -100,8 +113,6 @@ const HOW = [
 const KIND_NAME: Record<Kind, string> = { fun: '景點', food: '吃', shop: '逛街' }
 const NEXT: Record<Kind, Kind> = { fun: 'food', food: 'shop', shop: 'fun' }
 const KIND_CLASS: Record<Kind, string> = { fun: 'bg-[#FAF0D2] text-[#6B4F00]', food: 'bg-[#FBE8E8] text-[#9A2C31]', shop: 'bg-[#EAF1E1] text-[#46572F]' }
-/** 美食清單裡混了景點，名字看得出來的還是景點 */
-const SIGHT = /(神社|神宮|[寺廟塔城]$|公園|博物館|美術館|水族館)/
 /** 離這趟的城市多遠以內算同一趟 */
 const TRIP_KM = 120
 
@@ -109,7 +120,7 @@ const f = usePlanFlow()
 const wide = computed(() => !f.layout.isPhone.value)
 const portrait = computed(() => f.layout.mode.value === 'tablet-portrait')
 const lists = ref<GmapsList[]>([]), busy = ref(false), error = ref('')
-const use = reactive(new Set<number>()), on = reactive<Record<string, boolean>>({}), kinds = reactive<Record<string, Kind>>({}), found = reactive<Record<string, Point>>({})
+const use = reactive(new Set<number>()), on = reactive<Record<string, boolean>>({}), kinds = reactive<Record<string, Kind>>({}), aiKinds = reactive<Record<string, Kind>>({}), found = reactive<Record<string, Point>>({})
 const city = ref<City | null>(null), cityChosen = ref(false)
 const flip = (i: number) => { if (!use.delete(i)) use.add(i); guessCity() }
 const allLists = () => { if (use.size === lists.value.length) use.clear(); else lists.value.forEach((_, i) => use.add(i)); guessCity() }
@@ -168,16 +179,15 @@ const rows = computed<Row[]>(() => {
   const seen = new Set<string>(), out: Row[] = []
   lists.value.forEach((l, i) => {
     if (!use.has(i)) return
-    const byList = guessListKind(l.name)
     for (const p of l.places) {
       const key = `${p.name}|${p.lat?.toFixed(3) ?? ''}`
       if (seen.has(key)) continue
       seen.add(key)
-      const guess = guessListKind(p.name), at = p.lat != null ? p : found[key]
-      const kind = kinds[key] || (guess === 'food' || guess === 'shop' ? guess : SIGHT.test(p.name) ? 'fun' : byList === 'food' || byList === 'shop' ? byList : 'fun')
-      const odd = guess === 'stay' ? '看起來是住宿，先不加' : guess === 'transport' ? '看起來是車站或機場，先不加' : ''
+      const guess = guessPlace(p.name, l.name), at = p.lat != null ? p : found[key]
+      const kind = kinds[key] || aiKinds[key] || guess.kind
+      const odd = guess.other === 'stay' ? '看起來是住宿，先不加' : guess.other === 'transport' ? '看起來是車站或機場，先不加' : ''
       out.push({
-        ...p, ...(at ? { lat: at.lat, lng: at.lng } : {}), key, kind, skip: !!odd,
+        ...p, ...(at ? { lat: at.lat, lng: at.lng } : {}), key, kind, skip: !!odd, unsure: !guess.sure && !aiKinds[key],
         far: !!(at && city.value && distanceKm(city.value, at as Point)! >= TRIP_KM),
         sub: [odd && on[key] === undefined ? odd : '', at ? '' : '還沒有位置', p.note || ''].filter(Boolean).join('，'),
       })
@@ -188,9 +198,10 @@ const rows = computed<Row[]>(() => {
 const isOn = (r: Row) => on[r.key] ?? (!r.far && !r.skip)
 const setAll = (list: Row[]) => { const to = !list.every(isOn); list.forEach(r => { on[r.key] = to }) }
 const groups = computed(() => {
-  const near = rows.value.filter(r => !r.far), far = rows.value.filter(r => r.far)
+  const near = rows.value.filter(r => !r.far && !r.unsure), unsure = rows.value.filter(r => !r.far && r.unsure), far = rows.value.filter(r => r.far)
   return [
-    { id: 'near', title: `想去的地方，選了 ${near.filter(isOn).length} / ${near.length}`, rows: near },
+    { id: 'unsure', title: `看不出類型的 ${unsure.length} 個`, rows: unsure },
+    { id: 'near', title: `${unsure.length ? '其他' : ''}想去的地方，選了 ${near.filter(isOn).length} / ${near.length}`, rows: near },
     { id: 'far', title: `離${city.value?.name}太遠，先不加`, rows: far },
   ].filter(g => g.rows.length)
 })
@@ -226,12 +237,38 @@ async function find() {
   }
 }
 
+// ---- 請 AI 分類：自己改過的不動 ----
+const aiAvailable = useAiAvailable(), store = useTripStore()
+const sorting = ref(false), sortNote = ref('')
+let sortCtl: AbortController | null = null
+const stopSort = () => { sortCtl?.abort(); sortCtl = null; sorting.value = false }
+onBeforeUnmount(stopSort)
+async function sort() {
+  const list = [...chosen.value], my = sortCtl = new AbortController()
+  sorting.value = true
+  sortNote.value = ''
+  try {
+    const out = await sortPlaces(list.map(r => r.name), { city: city.value?.name, config: store.settings.aiSettings || null, signal: my.signal })
+    if (sortCtl !== my) return
+    list.forEach((r, i) => { if (out[i]) aiKinds[r.key] = out[i]! })
+    const left = out.filter(k => !k).length
+    sortNote.value = left ? `分好了，有 ${left} 個 AI 也認不出來。` : '分好了，錯的點一下就能改。'
+  } catch (e) {
+    const err = toAiError(e)
+    if (sortCtl === my && err.kind !== 'aborted') sortNote.value = err.message
+  } finally {
+    if (sortCtl === my) { sortCtl = null; sorting.value = false }
+  }
+}
+
 const reset = () => {
+  sortNote.value = ''
   stopFind()
+  stopSort()
   lists.value = []
   use.clear()
   cityChosen.value = false
-  for (const r of [on, kinds, found]) for (const k in r) delete r[k]
+  for (const r of [on, kinds, aiKinds, found]) for (const k in r) delete r[k]
   city.value = null
   findNote.value = ''
 }

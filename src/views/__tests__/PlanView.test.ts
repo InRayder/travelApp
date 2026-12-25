@@ -6,6 +6,9 @@ import { createMemoryHistory, createRouter } from 'vue-router'
 const uploadLocalTrip = vi.fn(async () => 'cloud-id')
 vi.mock('../../services/cloudSync', () => ({ uploadLocalTrip: (...a: unknown[]) => uploadLocalTrip(...(a as [])), deleteTrip: vi.fn() }))
 
+const sortPlaces = vi.fn()
+vi.mock('../../services/planSort', () => ({ sortPlaces: (...a: unknown[]) => sortPlaces(...a) }))
+
 import PlanView from '../PlanView.vue'
 import { useAuthStore } from '../../stores/auth'
 import { useTripStore } from '../../stores/trip'
@@ -120,6 +123,23 @@ describe('五步規劃', () => {
         expect(p.el('plan-meter').text()).toContain('2 個')
         await p.tap('plan-undo')
         expect(p.el('plan-meter').text()).toContain('0 個')
+    })
+    it('看不出類型的可以一次改；AI 分類不動自己改過的', async () => {
+        useTripStore().settings.aiSettings = { apiKey: 'k' } as never
+        sortPlaces.mockResolvedValueOnce(['shop', 'shop', null])
+        const p = await open()
+        await p.tap('plan-import')
+        await choose(p, [new File([pin('蔦', 33.59, 130.41) + pin('Path', 33.6, 130.41) + pin('櫛田神社', 33.593, 130.41)], '東京.csv')])
+        const unsure = () => p.el('plan-import-unsure')
+        expect(unsure().findAll('[data-test="plan-import-row"]')).toHaveLength(2)
+        await unsure().findAll('[data-test="plan-import-row"]')[0].findAll('button')[1].trigger('click')
+        await p.tap('plan-import-sort')
+        expect(sortPlaces).toHaveBeenCalledTimes(1)
+        expect(unsure().exists()).toBe(false)
+        const row = (n: string) => p.w.findAll('[data-test="plan-import-row"]').find(r => r.text().includes(n))!.text()
+        expect(row('蔦')).toContain('吃')
+        expect(row('Path')).toContain('逛街')
+        expect(row('櫛田神社')).toContain('景點')
     })
     it('檔案裡有很多清單，可以只選一張', async () => {
         const p = await open()
