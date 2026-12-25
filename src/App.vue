@@ -39,6 +39,7 @@
       <SettingsModal :isOpen="store.isSettingsOpen" @close="store.setSettingsOpen(false)" />
       <AiSnapModal v-if="aiAvailable" />
       <TicketBox />
+      <OrderImportModal />
       <AiAssistantModal 
       v-if="aiAvailable"
       :isOpen="store.isAiAssistantOpen"
@@ -85,6 +86,7 @@ import TripSwitcherModal from './components/TripSwitcherModal.vue'
 import SettingsModal from './components/SettingsModal.vue'
 import AiAssistantModal from './components/AiAssistantModal.vue'
 import AiSnapModal from './components/AiSnapModal.vue'
+import OrderImportModal from './components/orders/OrderImportModal.vue'
 import TicketBox from './components/ticket/TicketBox.vue'
 import { useRouteLoading } from './composables/useRouteLoading'
 import { startWait } from './composables/useWait'

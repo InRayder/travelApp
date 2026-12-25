@@ -36,6 +36,7 @@
     "maplibre-gl": "^5.24.1",
     "markdown-it": "^14.4.0",
     "mediabunny": "^1.66.8",
+    "pdfjs-dist": "^6.5.438",
     "pinia": "^3.0.4",
     "pinia-plugin-persistedstate": "^4.7.1",
     "qrcode": "^1.5.4",

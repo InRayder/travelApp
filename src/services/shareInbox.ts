@@ -9,6 +9,7 @@
  */
 import { Type, generateJson, generateJsonFromImage, dataUrlToAiImage, type AiCallConfig, type Schema } from './geminiClient'
 import type { Guide } from '../stores/types'
+import { orderFileKind } from './orderFile'
 
 export const SHARE_CACHE = 'share-inbox'
 export const SHOPPING_CATEGORY = '購物清單'
@@ -22,6 +23,8 @@ export interface SharedContent {
     /** 伺服器讀到的網頁標題、說明（連結預覽） */
     pageTitle?: string
     pageDescription?: string
+    /** 分享進來的 PDF、行事曆檔：交給「匯入訂單」 */
+    file?: File
 }
 
 export type ShareKind = 'guide' | 'itinerary' | 'shopping' | 'expense' | 'menu'
@@ -247,15 +250,20 @@ export async function takeShareInbox(): Promise<SharedContent | null> {
     const metaRes = await cache.match('/share-inbox/meta')
     if (!metaRes) return null
     const meta = await metaRes.json().catch(() => null) as any
-    let image = ''
+    let image = '', file: File | undefined
     const fileKey = meta?.files?.[0]?.key
     if (fileKey) {
         const f = await cache.match(fileKey)
-        if (f) image = await blobToDataUrl(await f.blob())
+        if (f) {
+            const blob = await f.blob(), info = meta.files[0]
+            const given = new File([blob], String(info.name || ''), { type: String(info.type || blob.type) })
+            if (orderFileKind(given) === 'image') image = await blobToDataUrl(blob)
+            else file = given
+        }
     }
     for (const req of await cache.keys()) await cache.delete(req)
     if (!meta) return null
-    return { title: String(meta.title || ''), text: String(meta.text || ''), url: String(meta.url || ''), image }
+    return { title: String(meta.title || ''), text: String(meta.text || ''), url: String(meta.url || ''), image, ...(file ? { file } : {}) }
 }
 
 /** 內容裡除了網址幾乎沒有字（IG、YouTube 分享常常只給網址） */

@@ -17,6 +17,7 @@ import { deleteMyCollection } from '../services/collection'
 import { backupJournals, claimJournals, deleteMyJournals } from '../services/journal'
 import { deleteMyStamps } from '../services/stampBox'
 import { forgetCalendarLinks, revokeAllFeeds } from '../services/calendarFeed'
+import { forgetPending } from '../services/orders'
 import { clearRouteCache } from '../services/routing'
 
 /** 使用者看過「要不要上傳本機行程」的提示後就不再自動跳出（每個帳號記一次） */
@@ -237,6 +238,7 @@ export const useAuthStore = defineStore('auth', {
             list.removeCloudTrips()
             clearSyncRecords()
             forgetCalendarLinks()
+            forgetPending()
             store.loadData(list.activeTripId)
         }
     }

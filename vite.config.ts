@@ -1,9 +1,10 @@
 import { fileURLToPath, URL } from 'node:url'
 
-import { defineConfig } from 'vite'
+import { defineConfig, type Plugin } from 'vite'
 import vue from '@vitejs/plugin-vue'
 import { VitePWA } from 'vite-plugin-pwa'
 import path from 'path'
+import { readdirSync, readFileSync } from 'node:fs'
 
 // 預覽版（Vercel 的 PR 預覽部署，或本機設 PREVIEW_BUILD=1）：App 名稱、圖示、頁首都標「測試版」，裝到手機不會跟正式版搞混
 const isPreviewBuild = (!!process.env.VERCEL_ENV && process.env.VERCEL_ENV !== 'production') || process.env.PREVIEW_BUILD === '1'
@@ -14,6 +15,22 @@ const buildInfo = {
 }
 const iconDir = isPreviewBuild ? 'preview/' : ''
 
+/** 匯入訂單讀 PDF 用的中日韓字碼表，讀到才下載。build 時放到 /pdf-cmaps/，開發時直接從套件拿 */
+const cmapDir = path.resolve(__dirname, 'node_modules/pdfjs-dist/cmaps')
+const pdfCmaps = (): Plugin => ({
+  name: 'pdf-cmaps',
+  configureServer(server) {
+    server.middlewares.use('/pdf-cmaps', (req, res, next) => {
+      const file = path.basename(req.url || '')
+      if (!/^[\w-]+\.bcmap$/.test(file)) return next()
+      try { res.end(readFileSync(path.join(cmapDir, file))) } catch { next() }
+    })
+  },
+  generateBundle() {
+    for (const f of readdirSync(cmapDir).filter(f => f.endsWith('.bcmap'))) this.emitFile({ type: 'asset', fileName: `pdf-cmaps/${f}`, source: readFileSync(path.join(cmapDir, f)) })
+  }
+})
+
 // https://vite.dev/config/
 export default defineConfig({
   define: {
@@ -21,6 +38,7 @@ export default defineConfig({
   },
   plugins: [
     vue(),
+    pdfCmaps(),
     {
       // 預覽版：主畫面名稱（iPhone 讀 apple-mobile-web-app-title、title）與 iPhone 圖示換成測試版
       name: 'preview-build-html',
@@ -37,6 +55,8 @@ export default defineConfig({
       workbox: {
         // @google/genai 使 index 主 chunk 略超過預設 2MB 上限，故放寬快取限制
         maximumFileSizeToCacheInBytes: 3 * 1024 * 1024,
+        // 讀 PDF 的套件很大又很少用，匯入訂單時才下載
+        globIgnores: ['**/vendor-pdf-*.js'],
         // 登入代理（/__/auth）與 API 要真的連到伺服器，不能被離線快取的首頁攔下來
         navigateFallbackDenylist: [/^\/__\//, /^\/api\//, /^\/share-target/],
         // 旅途提醒：收到推播時顯示通知、點通知打開 App（public/push-sw.js）；分享進 App（public/share-sw.js）
@@ -68,7 +88,7 @@ export default defineConfig({
             title: 'title',
             text: 'text',
             url: 'url',
-            files: [{ name: 'files', accept: ['image/*'] }]
+            files: [{ name: 'files', accept: ['image/*', 'application/pdf', '.pdf', 'text/calendar', '.ics'] }]
           }
         },
         // Android 長按 App 圖示的捷徑（iOS 不支援）
@@ -114,6 +134,7 @@ export default defineConfig({
         manualChunks(id) {
           if (!id.includes('node_modules')) return
           if (id.includes('/@google/genai/')) return 'vendor-genai'
+          if (id.includes('/pdfjs-dist/')) return 'vendor-pdf'
           if (id.includes('/@fortawesome/')) return 'vendor-icons'
           if (id.includes('/leaflet/') || id.includes('/sortablejs/') || id.includes('/markdown-it/')) return 'vendor-ui'
           if (/\/node_modules\/(@vue|vue|vue-router|pinia|pinia-plugin-persistedstate)\//.test(id)) return 'vendor-vue'
