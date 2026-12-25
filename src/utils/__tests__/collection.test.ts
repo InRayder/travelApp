@@ -8,7 +8,7 @@ import taiwan from '../../data/taiwanMap.json'
 import type { Day, Event } from '../../stores/types'
 import type { ActualStops } from '../actual'
 import { badgeSvg } from '../badgeSvg'
-import { almost, buildCollection, buildTripFacts, factsFromPassport, factsKey, regionOf, type FactsInput, type Region, type TripFacts } from '../collection'
+import { almost, drawOrder, tripsByRegion, visitLevel, buildCollection, buildTripFacts, factsFromPassport, factsKey, regionOf, type FactsInput, type Region, type TripFacts } from '../collection'
 
 let n = 0
 const ev = (title: string, o: Partial<Event> = {}): Event => ({ id: `e${++n}`, title, location: '', category: 'fun', time: '10:00', cost: 0, ...o })
@@ -169,6 +169,19 @@ describe('都道府縣', () => {
 
 describe('台灣、韓國的縣市', () => {
     const at = (map: unknown, la: number, ln: number) => (map as Region[]).find(m => m.c === regionOf(la, ln, map as Region[]))?.n
+    it('被包住的市畫在外圍的縣上面，不會看不到', () => {
+        const order = (map: unknown) => drawOrder(map as Region[]).map(r => r.n)
+        const tw = order(taiwan), kr = order(korea)
+        expect([tw.length, kr.length]).toEqual([22, 17])
+        for (const [list, city, around] of [[tw, '台北市', '新北市'], [tw, '嘉義市', '嘉義縣'], [kr, '首爾', '京畿道'], [kr, '大邱', '慶尚北道'], [kr, '光州', '全羅南道']] as const) expect(list.indexOf(city), city).toBeGreaterThan(list.indexOf(around))
+    })
+    it('每個縣市列出去過的每一趟，新的在前面；同一趟只算一次', () => {
+        const p = (tripId: string, date: string, name: string, lat = 25.03, lng = 121.57) => ({ tripId, tripTitle: tripId, date, name, lat, lng })
+        const got = tripsByRegion([p('A', '2026-01-02', '台北 101'), p('A', '2026-01-01', '龍山寺'), p('A', '2026-01-02', '台北 101'), p('B', '2026-05-01', ''), p('B', '2026-05-02', '九份', 25.11, 121.85)], taiwan as Region[])
+        expect(got.get(1)).toEqual([{ id: 'B', title: 'B', date: '2026-05-01', places: [] }, { id: 'A', title: 'A', date: '2026-01-01', places: ['台北 101', '龍山寺'] }])
+        expect(got.get(3)?.map(t => t.id)).toEqual(['B'])
+        expect([0, 1, 2, 3, 4, 5, 9].map(visitLevel)).toEqual([0, 1, 2, 3, 3, 4, 4])
+    })
     it('22 個和 17 個都在', () => { expect([taiwan.length, korea.length]).toEqual([22, 17]) })
     it.each([['台北 101', 25.03, 121.57, '台北市'], ['九份', 25.11, 121.85, '新北市'], ['日月潭', 23.86, 120.92, '南投縣'], ['墾丁', 21.95, 120.8, '屏東縣'], ['嘉義車站', 23.48, 120.44, '嘉義市'], ['阿里山', 23.51, 120.8, '嘉義縣'], ['小琉球', 22.34, 120.37, '屏東縣'], ['蘭嶼', 22.05, 121.55, '台東縣'], ['馬公', 23.57, 119.57, '澎湖縣'], ['金門', 24.43, 118.32, '金門縣'], ['南竿', 26.16, 119.95, '連江縣'], ['太魯閣', 24.16, 121.62, '花蓮縣']])('%s', (_n, la, ln, name) => { expect(at(taiwan, la, ln)).toBe(name) })
     it.each([['首爾塔', 37.55, 126.99, '首爾'], ['仁川機場', 37.46, 126.44, '仁川'], ['水原', 37.28, 127.01, '京畿道'], ['海雲台', 35.16, 129.16, '釜山'], ['慶州', 35.84, 129.21, '慶尚北道'], ['全州', 35.82, 127.15, '全羅北道'], ['城山日出峰', 33.46, 126.94, '濟州道'], ['江陵', 37.75, 128.9, '江原道']])('%s', (_n, la, ln, name) => { expect(at(korea, la, ln)).toBe(name) })

@@ -50,7 +50,7 @@ export const TOUR_STEPS: TourStep[] = [
   { ...BOOK, id: 'sticker', tap: 'co-kind', at: ['sticker', 'co-kind', 'co-food'], title: '去過就有一張貼紙', text: '20 種地點、12 種美食，貼紙上寫著店名和日期。同一種去越多次，外框會從銀框、金框升到星空框。' },
   { ...BOOK, id: 'ach', tap: 'co-ach', at: ['ach', 'co-ach'], title: '還有 36 張成就貼紙', text: '像是鐵道迷、早起的鳥、賞楓、賞雪。灰色的還沒拿到，點一下看條件和還差多少。' },
   { ...BOOK, id: 'almost', at: ['almost'], title: '快拿到的會排在這', text: '排下一趟時看一眼，順路就能多收一張。' },
-  { ...BOOK, id: 'map', tap: 'co-map', end: true, at: ['map', 'co-map'], title: '去過的縣市會上色', text: '有台灣、日本、韓國三張地圖。第一次去的城市，也會多一張城市貼紙。' },
+  { ...BOOK, id: 'map', tap: 'co-map', end: true, at: ['map', 'co-map'], title: '去過的縣市會上色', text: '有台灣、日本、韓國三張地圖，去越多趟顏色越深。點一下，看是哪幾趟去的。' },
   { id: 'stamp', part: 'collect', route: '/passport', tab: 'stamps', at: ['stamp'], title: '把照片做成印章', text: '選一張塔、城或鳥居的照片，就會變成線條印章，可以加上地名和日期。照片不會上傳。' },
   { id: 'journal', part: 'collect', route: '/journal', at: ['journal'], title: '最後貼進「旅行手札」', text: '每一趟都有一本。收集到的貼紙、印章、照片、車票都能貼，不知道怎麼排，就按「紙張」裡的「自動排這一頁」。' },
 ]

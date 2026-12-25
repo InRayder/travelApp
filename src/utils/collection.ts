@@ -193,6 +193,7 @@ export interface TypeCard { id: string; name: string; all: Sticker[]; sticker: S
 export interface CityCard { id: string; name: string; country: string; places: CollectedPlace[]; days: number; sticker: Sticker }
 /** times：達成幾次 */
 export interface AchCard { id: AchievementId; name: string; cond: string; note?: string; sticker: Sticker | null; times: number; have?: number; goal?: number; unit?: string }
+export interface MapPoint { lat: number; lng: number; date: string; /** 地方的名字，只有護照足跡的舊行程是空的 */ name: string; tripId: string; tripTitle: string }
 export interface Collection {
     kinds: TypeCard[]
     foods: TypeCard[]
@@ -200,7 +201,7 @@ export interface Collection {
     achievements: AchCard[]
     countries: string[]
     /** 有座標的地方（畫地圖用） */
-    points: { lat: number; lng: number; date: string }[]
+    points: MapPoint[]
     /** 拿到的全部貼紙，新的在前面 */
     stickers: Sticker[]
     /** 擺在外面的：每一種一張 */
@@ -239,7 +240,7 @@ export function buildCollection(all: Record<string, TripFacts>, extra: { stamps?
     for (const v of visits) {
         if (v.p.la == null || v.p.ln == null) continue
         const pt = { lat: v.p.la, lng: v.p.ln }
-        points.push({ ...pt, date: v.where.date })
+        points.push({ ...pt, name: v.p.n, ...v.where })
         const c = nearestCity(pt)
         if (!c) continue
         const key = `city:${c.country}:${c.name}`, g = byCity.get(key) || { ...c, list: [] }
@@ -321,6 +322,32 @@ function inside(ring: number[], x: number, y: number): boolean {
     }
     return hit
 }
+/** 去過一個縣市的一趟 */
+export interface RegionTrip { id: string; title: string; date: string; /** 在這個縣市去了哪些地方，照日期排 */ places: string[] }
+/** 每個縣市去過哪幾趟，新的在前面 */
+export function tripsByRegion(points: MapPoint[], map: Region[]): Map<number, RegionTrip[]> {
+    const out = new Map<number, RegionTrip[]>()
+    for (const p of points) {
+        const c = regionOf(p.lat, p.lng, map)
+        if (!c) continue
+        const list = out.get(c) || []
+        let t = list.find(x => x.id === p.tripId)
+        if (!t) { t = { id: p.tripId, title: p.tripTitle, date: p.date, places: [] }; list.push(t) }
+        if (p.date < t.date) t.date = p.date
+        if (p.name && !t.places.includes(p.name)) t.places.push(p.name)
+        out.set(c, list)
+    }
+    out.forEach(l => l.sort((a, b) => b.date.localeCompare(a.date)))
+    return out
+}
+/** 市常常整個被縣包住（台北市在新北市裡）：大的先畫，小的才不會被蓋掉 */
+export function drawOrder(map: Region[]): Region[] {
+    const area = (r: Region) => Math.max(...r.p.map(ring => { let s = 0; for (let i = 0, j = ring.length - 2; i < ring.length; j = i, i += 2) s += ring[j] * ring[i + 1] - ring[i] * ring[j + 1]; return Math.abs(s) }))
+    return map.map(r => ({ r, a: area(r) })).sort((x, y) => y.a - x.a).map(x => x.r)
+}
+/** 去過幾趟 → 顏色深淺 1～4 */
+export const visitLevel = (trips: number) => (trips >= 5 ? 4 : trips >= 3 ? 3 : trips)
+
 /** 地圖簡化過，海邊的點可能落在海上：找最近的一塊，太遠就不算 */
 export function regionOf(lat: number, lng: number, map: Region[]): number | null {
     if (lat < 21 || lat > 46 || lng < 117 || lng > 147) return null

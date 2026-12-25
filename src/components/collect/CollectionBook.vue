@@ -67,7 +67,7 @@
       <p v-else class="rounded-[18px] pp-card px-5 py-8 text-center text-sm pp-muted">第一次去一座城市，就會拿到那座城市的貼紙。</p>
     </template>
 
-    <CountryMap v-else :key="sample ? 'sample' : 'mine'" :points="data.points" :start="lastCountry" />
+    <CountryMap v-else :key="sample ? 'sample' : 'mine'" :points="data.points" :start="lastCountry" :info="tripInfo" @open="emit('open', $event)" />
 
     <p v-if="!sample && collectionState.localOnly" class="text-xs pp-muted">目前只存在這台裝置，還沒同步到你的帳號。</p>
     <StickerSheet :card="card" @close="opened = ''" @pick="pick" />
@@ -78,12 +78,14 @@
 import { computed, onBeforeUnmount, onMounted, ref, shallowRef, watch } from 'vue'
 import { ACHIEVEMENT_GROUPS } from '../../data/achievements'
 import { COUNTRY_NAMES } from '../../data/cities'
-import { collection, collectionState, exampleFacts, EXAMPLE_TODAY, fillPastTrips, finishedTrips, markStickersSeen, newStickers, pickSticker, setCompanion } from '../../services/collection'
+import { allFacts, collection, collectionState, exampleFacts, EXAMPLE_TODAY, fillPastTrips, finishedTrips, markStickersSeen, newStickers, pickSticker, setCompanion } from '../../services/collection'
+import { passportEntries } from '../../services/passport'
 import { loadStamps, stampBox } from '../../services/stampBox'
 import { useNotificationStore } from '../../stores/notification'
 import { useTripStore } from '../../stores/trip'
+import { useTripListStore } from '../../stores/tripList'
 import type { StickerInfo } from '../../utils/badge'
-import { almost, buildCollection, type AchCard, type Picks, type Sticker, type TripFacts } from '../../utils/collection'
+import { almost, buildCollection, type AchCard, type Companion, type Picks, type Sticker, type TripFacts } from '../../utils/collection'
 import CountryMap from './CountryMap.vue'
 import StickerArt from './StickerArt.vue'
 import StickerSheet, { type StickerCard } from './StickerSheet.vue'
@@ -144,6 +146,14 @@ onMounted(() => {
   if (!stampBox.loaded) void loadStamps()
   void fillPastTrips()
 })
+
+// 地圖點一個縣市，列出去過的每一趟
+const emit = defineEmits<{ open: [tripId: string] }>()
+const list = useTripListStore()
+const WHO: Partial<Record<Companion, string>> = { solo: '一個人', couple: '和另一半', family: '和家人', friends: '和朋友' }
+const tripInfo = computed(() => Object.fromEntries(Object.entries(sampleFacts.value || allFacts.value).map(([id, f]) => [id, {
+  cover: sample.value ? undefined : passportEntries.value[id]?.cover, who: f.with && WHO[f.with], open: !sample.value && list.trips.some(t => t.id === id),
+}])))
 
 const opened = ref('')
 const card = computed((): StickerCard | null => {
