@@ -222,7 +222,7 @@ const handleDeleteAccount = async () => {
     else if (auth.error) dialog?.openAlert(auth.error)
   }
   const count = cloudTrips.value.filter(t => t.role === 'owner').length
-  let msg = `確定要刪除帳號嗎？你建立的 ${count} 個雲端行程會一起刪除，所有裝置都會消失，且無法復原。`
+  let msg = `確定要刪除帳號嗎？你建立的 ${count} 個雲端行程會一起刪除，所有裝置都會消失；這台裝置上你的旅行手札也會刪掉，且無法復原。`
   if (await auth.needsReauthForDelete()) {
     msg += `\n\n為了確認是你本人，按「確定」後會開啟 Google 帳號視窗，請選擇目前登入的帳號（${auth.user?.name || ''}）。這不是重新登入，選完就會開始刪除。`
   }

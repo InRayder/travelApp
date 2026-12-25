@@ -25,7 +25,7 @@ import type { TripMeta, PaymentAccount } from '../stores/types'
 import { toAccountList } from '../utils/payment'
 import { resolveTravelerId } from '../utils/travelers'
 import { useNotificationStore } from '../stores/notification'
-import { deleteJournal, moveJournal } from './journal'
+import { deleteJournal, journalId, moveJournal } from './journal'
 import { deleteActual, moveActual } from './actual'
 import { moveFacts } from './collection'
 
@@ -673,7 +673,7 @@ export async function uploadLocalTrip(localId: string): Promise<string> {
         })
         moveActual(localId, newId, '', user.uid)
         moveFacts(localId, newId, '', user.uid)
-        await moveJournal(localId, newId).catch(e => console.warn('[journal] 手札沒有跟著搬過去', e))
+        await moveJournal(localId, journalId(newId, user.uid)).catch(e => console.warn('[journal] 手札沒有跟著搬過去', e))
         if (store.id === localId) {
             store.id = newId
             store.ownerId = user.uid
@@ -734,7 +734,7 @@ export async function deleteTrip(tripId: string) {
     if (!meta) return
     if (meta.cloud) await deleteCloudTrip(tripId)
     list.deleteTrip(tripId)
-    void deleteJournal(tripId).catch(e => console.warn('[journal] 手札沒有刪掉', e))
+    void deleteJournal(journalId(tripId, (meta.cloud && currentUser?.uid) || '')).catch(e => console.warn('[journal] 手札沒有刪掉', e))
     void deleteActual(tripId, meta.cloud ? currentUser?.uid : '').catch(e => console.warn('[actual] 實際紀錄沒有刪掉', e))
     if (store.id !== list.activeTripId) store.loadData(list.activeTripId)
 }
@@ -762,7 +762,7 @@ export async function unsyncTrip(cloudId: string): Promise<string> {
     })
     moveActual(cloudId, localId, currentUser?.uid || '', '')
     moveFacts(cloudId, localId, currentUser?.uid || '', '')
-    await moveJournal(cloudId, localId).catch(e => console.warn('[journal] 手札沒有跟著搬過去', e))
+    await moveJournal(journalId(cloudId, currentUser?.uid || ''), localId).catch(e => console.warn('[journal] 手札沒有跟著搬過去', e))
     localStorage.removeItem(getTripStorageKey(cloudId))
     if (wasActive) {
         store.id = localId
@@ -795,7 +795,7 @@ export async function deleteAllOwnedCloudTrips(): Promise<number> {
     const owned = snap.docs.filter(d => d.data().ownerId === uid).map(d => d.id)
     for (const id of owned) {
         await deleteCloudTrip(id)
-        await deleteJournal(id).catch(e => console.warn('[journal] 手札沒有刪掉', e))
+        await deleteJournal(journalId(id, uid)).catch(e => console.warn('[journal] 手札沒有刪掉', e))
     }
     return owned.length
 }
