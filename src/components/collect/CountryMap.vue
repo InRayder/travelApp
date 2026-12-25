@@ -8,7 +8,7 @@
     <p v-else-if="!map" class="py-8 text-center text-sm text-[#6E695F]">地圖載入中…</p>
     <div v-else class="md:grid md:grid-cols-[minmax(0,1fr)_200px] md:gap-5">
       <div>
-        <svg :viewBox="`0 0 ${spec.w} ${spec.h}`" class="block w-full max-w-[440px] max-h-[70dvh] mx-auto" role="img" :aria-label="`${spec.name}地圖，去過 ${visited.length} 個${spec.unit}`">
+        <svg :viewBox="`0 0 ${spec.w} ${spec.h}`" data-tour="map" class="scroll-mb-28 block w-full max-w-[440px] max-h-[70dvh] mx-auto" role="img" :aria-label="`${spec.name}地圖，去過 ${visited.length} 個${spec.unit}`">
           <path v-for="s in shapes" :key="s.c" :d="s.d" :fill="picked === s.c ? '#C77F12' : first.has(s.c) ? '#3E8E63' : '#E0D7C0'" stroke="#fff" stroke-width=".9" stroke-linejoin="round" class="cursor-pointer" @click="toggle(s.c)"><title>{{ s.n }}</title></path>
           <template v-for="b in spec.insets" :key="b.c">
             <path :d="b.frame" fill="none" stroke="#CFC7B3" stroke-width="1.5" stroke-dasharray="4 4" />

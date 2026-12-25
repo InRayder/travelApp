@@ -62,7 +62,7 @@
                 <span class="flex flex-col gap-1 min-w-0">
                   <span class="flex items-center gap-2">
                     <span class="text-xs font-bold px-2 py-0.5 rounded-full" :style="chipStyle(item.category)">{{ categoryLabel(item.category) }}</span>
-                    <KindChip v-if="kindOf(item)" :kind="kindOf(item)!" />
+                    <KindChip v-if="kindOf(item)" data-tour="kind" :kind="kindOf(item)!" />
                     <span class="text-[13px] text-[#6E695F]">{{ costText(item) }}</span>
                     <span v-for="b in badgesOf(item)" :key="b.text" class="text-[11px] font-bold px-1.5 py-0.5 rounded truncate" :class="BADGE_TONE[b.tone]" data-test="booking-badge">{{ b.text }}</span>
                   </span>

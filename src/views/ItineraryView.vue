@@ -795,6 +795,12 @@ onMounted(() => {
   nextTick(() => initMap())
 })
 
+// 已經在這一頁時網址換了 ?day=N（導覽會用到），也跟著翻過去
+watch(() => route.query.day, d => {
+  const n = Number(d)
+  if (d !== undefined && d !== null && store.days[n]) currentDayIndex.value = n
+})
+
 onUnmounted(() => {
   store.setHeaderCollapsed(false)
 })

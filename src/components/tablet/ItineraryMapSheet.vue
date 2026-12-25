@@ -103,7 +103,7 @@
               <span class="w-6 h-6 rounded-full text-white text-xs font-bold flex items-center justify-center" :style="{ background: categoryStyle(item.category).pin }">{{ idx + 1 }}</span>
               <span class="font-bold tabular-nums">{{ time(item.time) }}</span>
               <span class="text-xs font-bold px-2 py-0.5 rounded-full" :style="{ background: categoryStyle(item.category).tint, color: categoryStyle(item.category).color }">{{ categoryLabel(item.category) }}</span>
-              <KindChip v-if="kindOf(item)" :kind="kindOf(item)!" />
+              <KindChip v-if="kindOf(item)" data-tour="kind" :kind="kindOf(item)!" />
             </span>
             <span class="font-bold truncate w-full">{{ item.title }}</span>
             <span class="text-[13px] text-[#6E695F] truncate w-full">{{ item.location }}</span>

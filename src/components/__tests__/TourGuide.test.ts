@@ -6,11 +6,14 @@ import { readFileSync, readdirSync } from 'node:fs'
 import { join } from 'node:path'
 import { reactive } from 'vue'
 
-const route = reactive({ path: '/help' })
-const push = vi.fn(async (p: string) => { route.path = p })
+const route = reactive<{ path: string; query: Record<string, string> }>({ path: '/help', query: {} })
+const push = vi.fn(async (p: string | { path: string; query: Record<string, string> }) => {
+    route.path = typeof p === 'string' ? p : p.path
+    route.query = typeof p === 'string' ? {} : p.query
+})
 vi.mock('vue-router', () => ({ useRoute: () => route, useRouter: () => ({ push }) }))
 import TourGuide from '../tour/TourGuide.vue'
-import { TOUR_STEPS } from '../tour/steps'
+import { TOUR_PARTS, TOUR_STEPS } from '../tour/steps'
 import { placeCard } from '../tour/place'
 import { useTripStore } from '../../stores/trip'
 
@@ -31,6 +34,7 @@ beforeEach(() => {
     localStorage.clear()
     setActivePinia(createPinia())
     route.path = '/help'
+    route.query = {}
     push.mockClear()
 })
 afterEach(() => { spots.forEach(e => e.remove()); spots = []; vi.useRealTimers() })
@@ -38,8 +42,10 @@ afterEach(() => { spots.forEach(e => e.remove()); spots = []; vi.useRealTimers()
 describe('帶我走一圈', () => {
     it('每一步要圈的地方，元件上都有對應的 data-tour', () => {
         const all = files('src').map(f => readFileSync(f, 'utf8')).join('\n')
-        for (const s of TOUR_STEPS) for (const n of s.at) {
+        for (const s of TOUR_STEPS) for (const n of [...s.at, ...(s.tap ? [s.tap] : [])]) {
             if (n.startsWith('nav:')) expect(all).toContain(':data-tour="`nav:${item.to}`"')
+            else if (n.startsWith('co-')) expect(all).toContain(':data-tour="`co-${s.id}`"')
+            else if (n === 'sticker' || n === 'ach') expect(all).toContain(`'${n}'`)
             else expect(all, n).toContain(`data-tour="${n}"`)
         }
     })
@@ -73,6 +79,33 @@ describe('帶我走一圈', () => {
         expect(title()).toContain('換你出發')
         await w.get('[data-test="tour-next"]').trigger('click')
         expect(w.emitted('close')).toEqual([[true]])
+        w.unmount()
+    })
+
+    it('三段連在一起排；按段落直接跳過去，會切分頁、等範例載好才圈', async () => {
+        expect([...new Set(TOUR_STEPS.map(s => s.part))]).toEqual(TOUR_PARTS.map(p => p.id))
+        expect(TOUR_STEPS.map(s => s.part).filter((p, i, l) => p !== l[i - 1])).toHaveLength(TOUR_PARTS.length)
+        put('trip', 'passport', 'sticker', 'co-kind')
+        const tapped = vi.fn()
+        spots[3].addEventListener('click', tapped)
+        const w = mount(TourGuide)
+        await settle()
+        expect(w.get('[data-test="tour-count"]').text()).toBe('1/8')
+        await w.get('[data-test="tour-part-collect"]').trigger('click'); await settle()
+        expect([route.path, route.query.tab]).toEqual(['/passport', 'collect'])
+        expect(w.get('[data-test="tour-title"]').text()).toContain('旅行護照')
+        const wait = document.createElement('i')
+        wait.dataset.tourWait = ''
+        document.body.append(wait)
+        await w.get('[data-test="tour-next"]').trigger('click'); await vi.advanceTimersByTimeAsync(600)
+        expect(tapped).toHaveBeenCalledTimes(1)
+        expect(w.get('[data-test="tour-title"]').text()).toContain('旅行護照')
+        wait.remove(); await settle()
+        expect(w.get('[data-test="tour-title"]').text()).toContain('去過就有一張貼紙')
+        expect(tapped).toHaveBeenCalledTimes(1)
+        await w.get('[data-test="tour-back"]').trigger('click'); await settle()
+        await w.get('[data-test="tour-back"]').trigger('click'); await settle()
+        expect([route.path, w.get('[data-test="tour-title"]').text()]).toEqual(['/', '這是你的行程'])
         w.unmount()
     })
 

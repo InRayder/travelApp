@@ -8,8 +8,13 @@
 
     <section ref="card" class="tour-card absolute rounded-3xl bg-[#FFFDF6] text-[#2E2C29] shadow-2xl px-5 pt-5 pb-4" :class="{ 'tour-hide': busy }" :style="{ left: `${pos.x}px`, top: `${pos.y}px`, width: `${cardWidth}px` }" data-test="tour-card">
       <svg class="absolute right-3 -top-[52px] w-[74px] h-[70px] pointer-events-none" viewBox="0 0 220 210" aria-hidden="true" v-html="mode === 'end' ? AP_CHEER : AP_FOUND"></svg>
+      <!-- 三段，想看哪段直接按 -->
+      <div v-if="mode === 'step'" class="-mt-2 mb-1 -ml-2 mr-14 flex" role="group" aria-label="看哪一段">
+        <button v-for="p in TOUR_PARTS" :key="p.id" type="button" class="h-11 px-1 flex items-center" :aria-current="p.id === part.id ? 'step' : undefined" :data-test="`tour-part-${p.id}`" @click.stop="jump(p.id)">
+          <span class="h-7 px-2.5 rounded-full text-[13px] font-bold flex items-center whitespace-nowrap" :class="p.id === part.id ? 'bg-[#F6E3A6] text-[#5A4300]' : 'text-[#6E695F]'">{{ p.label }}<span v-if="p.id === part.id" class="ml-1.5 tabular-nums" data-test="tour-count">{{ part.now }}/{{ part.all }}</span></span>
+        </button>
+      </div>
       <div aria-live="polite">
-        <div v-if="mode === 'step'" class="text-xs font-bold text-[#8A6A06] tabular-nums" data-test="tour-count">{{ at + 1 }} / {{ TOUR_STEPS.length }}</div>
         <h2 class="mt-0.5 pr-16 text-xl leading-snug font-black" data-test="tour-title">{{ words.title }}</h2>
         <p class="mt-1.5 text-[15px] leading-relaxed text-[#55504A]">{{ words.text }}</p>
       </div>
@@ -26,11 +31,13 @@
 <script setup lang="ts">
 import { computed, nextTick, onBeforeUnmount, onMounted, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
+import { useTripStore } from '../../stores/trip'
 import { useTripListStore } from '../../stores/tripList'
 import { useDynamicZIndex } from '../../composables/useZIndex'
 import { useLayoutMode } from '../../composables/useLayoutMode'
+import { kindOf } from '../../utils/placeKind'
 import { AP_CHEER, AP_FOUND } from '../mascot/apei'
-import { TOUR_STEPS } from './steps'
+import { TOUR_PARTS, TOUR_STEPS, type TourPart } from './steps'
 import { placeCard, type Box } from './place'
 import '../mascot/mascot.css'
 
@@ -41,6 +48,7 @@ const emit = defineEmits<{ close: [openTrips: boolean] }>()
 
 const router = useRouter()
 const route = useRoute()
+const store = useTripStore()
 const tripList = useTripListStore()
 const { mode: layout, isPhone, width, height } = useLayoutMode()
 const { zIndex } = useDynamicZIndex(ref(true))
@@ -60,11 +68,17 @@ let run = 0
 
 const onExample = tripList.isPristineExample(tripList.activeTripId)
 const words = computed(() => {
-  if (mode.value === 'ask') return { title: '要我帶你走一圈嗎？', text: `${TOUR_STEPS.length} 個地方，一分鐘就看完。之後想看，在「使用說明」最上面。` }
+  if (mode.value === 'ask') return { title: '要我帶你走一圈嗎？', text: '分三段：排行程、出門用、收集，兩分鐘看完。只想看哪段可以直接跳，之後想看在「使用說明」最上面。' }
   if (mode.value === 'end') return { title: '走完了，換你出發', text: onExample ? '現在看的是範例行程，可以隨便點。準備好了，就開一趟自己的。' : '忘了怎麼用，「使用說明」裡每個功能都有寫。' }
   const s = TOUR_STEPS[at.value]
   if (layout.value === 'tablet-landscape' && s.wide) return { title: s.wide.title || s.title, text: s.wide.text }
   return { title: s.title, text: !isPhone.value && s.tablet || s.text }
+})
+
+/** 現在是哪一段、那段的第幾步 */
+const part = computed(() => {
+  const id = TOUR_STEPS[at.value].part, list = TOUR_STEPS.filter(s => s.part === id)
+  return { id, label: TOUR_PARTS.find(p => p.id === id)!.label, now: list.indexOf(TOUR_STEPS[at.value]) + 1, all: list.length }
 })
 
 const cardWidth = computed(() => Math.min(340, width.value - 24))
@@ -101,17 +115,21 @@ const wait = (ms: number) => new Promise(r => setTimeout(r, ms))
 /** 切到第 i 步：換頁、等畫面出來、捲到看得到。回傳 false＝這一步沒有東西可以圈 */
 async function show(i: number, mine: number) {
   const s = TOUR_STEPS[i]
-  const moved = route.path !== s.route
-  if (moved) await router.push(s.route).catch(() => {})
-  let el: HTMLElement | null = null
+  const kindDay = s.kindDay && !(route.path === s.route && find(s.at[0])) ? store.days.findIndex(d => d.events.some(e => kindOf(e))) : -1
+  const moved = route.path !== s.route || (!!s.tab && route.query.tab !== s.tab) || kindDay > 0
+  if (moved) await router.push(s.tab ? { path: s.route, query: { tab: s.tab } } : kindDay > 0 ? { path: s.route, query: { day: String(kindDay) } } : s.route).catch(() => {})
+  let el: HTMLElement | null = null, tapped = !s.tap
   // 換頁要等畫面出來（最多約 2 秒，還在下載就等滿），同一頁沒有就是沒有
-  for (let n = 0; n < 30 && !(el = find(s.at[0])); n++) {
-    if (n >= (moved ? 12 : 3) && !document.querySelector('[data-test="route-loading"]')) break
+  for (let n = 0; n < 30; n++) {
+    if (!tapped) { const t = find(s.tap!); if (t) { t.click(); tapped = true; await nextTick() } }
+    const loading = !!document.querySelector('[data-test="route-loading"], [data-tour-wait]')
+    if (tapped && !loading && (el = find(s.at[0]))) break
+    if (n >= (moved ? 12 : 3) && !loading) break
     await wait(60)
     if (mine !== run) return true
   }
   if (!el) return false
-  el.scrollIntoView?.({ block: 'center', inline: 'nearest' })
+  el.scrollIntoView?.({ block: s.end ? 'end' : 'center', inline: 'nearest' })
   await nextTick()
   if (mine !== run) return true
   targets = s.at.map(find).filter((x): x is HTMLElement => !!x)
@@ -139,6 +157,8 @@ async function goTo(i: number, dir: 1 | -1) {
 
 function finish() {
   mode.value = 'end'
+  // 走完回到行程，不停在手札裡
+  if (route.path !== '/') void router.push('/').catch(() => {})
   targets = []
   delete document.documentElement.dataset.tourStep
 }
@@ -149,6 +169,9 @@ function move(dir: 1 | -1) {
   if (seen.length < 2) return
   seen.pop()
   void goTo(seen[seen.length - 1], -1)
+}
+function jump(id: TourPart) {
+  if (!busy.value && id !== part.value.id) void goTo(TOUR_STEPS.findIndex(s => s.part === id), 1)
 }
 function next() {
   if (busy.value) return
