@@ -6,6 +6,7 @@ import OrderModal from '../order/OrderModal.vue'
 import TripCheckModal from '../TripCheckModal.vue'
 import { orderBox } from '../../composables/useRouteOrder'
 import { useTripStore } from '../../stores/trip'
+import { actual } from '../../services/actual'
 
 const global = { stubs: { 'font-awesome-icon': true, transition: false } }
 const ev = (id: string, time: string, endTime: string, lng: number) => ({ id, title: id, location: '', category: 'fun', time, endTime, cost: 0, lat: 33.5, lng })
@@ -36,6 +37,11 @@ describe('排順路畫面', () => {
         store.updateEvent(0, 'a', { title: '改名' })
         await bar.vm.$nextTick()
         expect(bar.find('[data-test="order-undo"]').exists()).toBe(false)
+    })
+    it('還沒到的那天有示範的「到了」紀錄（範例行程），照樣建議', () => {
+        Object.assign(actual, { tripId: 't1', stops: Object.fromEntries([...'abcd'].map(id => [id, { s: 'visited', a: '09:00', at: '' }])) })
+        expect(setup().bar.find('[data-test="order-bar"]').exists()).toBe(true)
+        Object.assign(actual, { tripId: '', stops: {} })
     })
     it('收起來後行程頁不再出現，體檢裡還看得到', async () => {
         const { bar } = setup()

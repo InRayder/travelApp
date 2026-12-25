@@ -27,12 +27,14 @@ export function useRouteOrder() {
         if (!events || !store.canEditTrip) return null
         const now = new Date(), phase = tripPhase(store.startDate, store.days.length, now)
         if (phase.phase === 'after' || (phase.phase === 'during' && day < phase.dayIndex)) return null
+        const isToday = phase.phase === 'during' && day === phase.dayIndex
         const stay = (i: number) => store.startDate ? tonightStay(store.days, dayIsoDate(store.startDate, i)) : null
         return suggestOrder(events, {
             from: stay(day - 1),
             to: stay(day),
-            nowMin: phase.phase === 'during' && day === phase.dayIndex ? nowMinutes(now) : undefined,
-            keep: e => actual.tripId === store.id && actual.stops[e.id!] ? '已經記錄了' : ticketsOf(e.id).length ? '有票' : null,
+            nowMin: isToday ? nowMinutes(now) : undefined,
+            // 還沒到的日子不看「到了」的紀錄：範例行程一開始就放了整趟的示範紀錄
+            keep: e => isToday && actual.tripId === store.id && actual.stops[e.id!] ? '已經記錄了' : ticketsOf(e.id).length ? '有票' : null,
         })
     }
     const plans = computed(() => store.days.map((_, i) => planFor(i)))

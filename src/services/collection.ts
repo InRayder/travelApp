@@ -274,10 +274,10 @@ export async function exampleFacts(): Promise<Facts> {
     const [{ EXAMPLE_TRIP }, { buildExampleActual }, { buildExampleDiary }] = await Promise.all([import('../data/exampleTrip'), import('../data/exampleActual'), import('../data/exampleDiary')])
     const trip = normalizeSavedTrip(JSON.parse(JSON.stringify(EXAMPLE_TRIP)))
     trip.days.forEach((d, i) => d.events.forEach((e, j) => { e.id ||= `ex_${i}_${j}` }))
-    const facts = await factsOf(trip, { journal: 'example', stops: buildExampleActual(trip.days, trip.startDate), diaries: Object.values(buildExampleDiary(trip.days)), myUid: LOCAL, now: new Date(2027, 0, 9, 12) })
+    const facts = await factsOf(trip, { journal: 'example', stops: buildExampleActual(trip.days, trip.startDate), diaries: Object.values(buildExampleDiary(trip.days)), myUid: LOCAL, now: new Date(2027, 0, 10, 12) })
     return facts ? { example: { ...facts, with: 'friends' } } : {}
 }
-export const EXAMPLE_TODAY = '2027-01-09'
+export const EXAMPLE_TODAY = '2027-01-10'
 
 /** 本機行程上傳、或雲端行程改回本機後 id 會換，紀錄要跟著走。uid 空字串是本機 */
 export function moveFacts(from: string, to: string, fromUid: string, toUid: string) {

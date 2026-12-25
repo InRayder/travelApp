@@ -52,8 +52,8 @@ describe('findNowNext（範例 Day 2 由布院）', () => {
 describe('今晚住哪、今天花費、導航', () => {
     it('入住到退房前一晚都算，退房那天不算', () => {
         expect(tonightStay(days, '2027-01-04')?.title).toContain('Hotel Hakata')
-        expect(tonightStay(days, '2027-01-07')?.title).toContain('Hotel Hakata')
-        expect(tonightStay(days, '2027-01-08')).toBeNull()
+        expect(tonightStay(days, '2027-01-08')?.title).toContain('Hotel Hakata')
+        expect(tonightStay(days, '2027-01-09')).toBeNull()
     })
     it('今天花費換算成預設幣別', () => {
         const currencies = { JPY: { name: '', symbol: '¥', rate: 1 }, TWD: { name: '', symbol: 'NT$', rate: 0.2 } }

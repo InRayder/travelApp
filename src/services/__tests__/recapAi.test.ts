@@ -32,7 +32,7 @@ describe('旅程回顧：AI 文字', () => {
         expect(p).toContain('阿凱（超開心）：「屋台的明太子玉子燒必點')
         expect(p).toContain('整趟花費 ¥')
         expect(p).toContain('旅伴：我、小美、阿凱')
-        expect(p).toContain('剛好 5 句')
+        expect(p).toContain('剛好 6 句')
         expect(p).not.toContain('diary-ramen')
     })
 
@@ -52,7 +52,7 @@ describe('旅程回顧：AI 文字', () => {
         proxyGenerate.mockResolvedValue({ text: JSON.stringify({ title: '冬天的九州', summary: '很好吃', days: ['a'], awards: [] }) })
         const r = await writeRecapText(input, { config: { enableGoogleSearch: true } })
         expect(r.title).toBe('冬天的九州')
-        expect(r.days).toHaveLength(5)
+        expect(r.days).toHaveLength(6)
         expect(proxyGenerate).toHaveBeenCalledTimes(1)
         expect(proxyGenerate.mock.calls[0][0].config.tools).toBeUndefined()
         proxyGenerate.mockResolvedValue({ text: JSON.stringify({ title: '', summary: '', days: [], awards: [] }) })
