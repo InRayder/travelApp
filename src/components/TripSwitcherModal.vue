@@ -87,47 +87,15 @@
       <!-- New Trip -->
       <div class="p-3 border-t border-gray-100 shrink-0 flex flex-col gap-2">
         <button
-          @click="isWizardOpen = true"
-          class="w-full py-2.5 rounded-xl bg-[#2E2C29] text-white text-sm font-bold flex items-center justify-center gap-2"
-          data-test="open-trip-wizard"
+          @click="openPlan"
+          class="w-full py-3 rounded-xl bg-[#2E2C29] text-white text-sm font-bold flex items-center justify-center gap-2"
+          data-test="new-trip"
         >
-          <font-awesome-icon icon="fa-solid fa-wand-magic-sparkles" class="text-[#F3D06B]" />
-          AI 幫我排一趟
-        </button>
-        <button
-          @click="openCreate"
-          class="w-full py-2.5 rounded-xl border-2 border-dashed border-gray-200 text-gray-500 text-sm font-bold hover:border-[#E6B422] hover:text-jp-mustard transition-colors flex items-center justify-center gap-2"
-        >
-          <font-awesome-icon icon="fa-solid fa-plus" />
+          <font-awesome-icon icon="fa-solid fa-plus" class="text-[#F3D06B]" />
           新增行程
         </button>
       </div>
     </div>
-
-    <InputModal
-      :isOpen="isInputOpen"
-      title="新增行程"
-      placeholder="輸入行程名稱"
-      confirm-text="建立"
-      @close="isInputOpen = false"
-      @confirm="handleCreate"
-    >
-      <label
-        v-if="authStore.isSignedIn"
-        class="flex items-start gap-3 text-left mb-6 px-4 py-3 rounded-xl border cursor-pointer transition-colors"
-        :class="syncNewTrip ? 'border-[#E6B422] bg-[#F3E7CA]/40' : 'border-gray-200 bg-gray-50'"
-      >
-        <input v-model="syncNewTrip" type="checkbox" class="mt-0.5 w-4 h-4 accent-[#E6B422]" data-test="sync-new-trip" />
-        <span class="text-sm">
-          <span class="block font-bold text-gray-800">同步到雲端</span>
-          <span class="block text-xs text-gray-500 mt-0.5">
-            {{ syncNewTrip ? '登入同一帳號的其他裝置也看得到' : '只存在這台裝置，之後可以在清單上傳' }}
-          </span>
-        </span>
-      </label>
-    </InputModal>
-
-    <TripWizardModal :isOpen="isWizardOpen" @close="isWizardOpen = false" @created="emit('close')" />
 
     <ConfirmModal
       :isOpen="isConfirmOpen"
@@ -158,9 +126,7 @@ import { useTripStore } from '../stores/trip.ts'
 import { useTripListStore, getTripStorageKey } from '../stores/tripList.ts'
 import { useRouter } from 'vue-router'
 import { tripPhase } from '../utils/today'
-import InputModal from './InputModal.vue'
 import ConfirmModal from './ConfirmModal.vue'
-import TripWizardModal from './TripWizardModal.vue'
 import { useAuthStore } from '../stores/auth'
 import { useNotificationStore } from '../stores/notification'
 import { deleteTrip, unsyncTrip, uploadLocalTrip } from '../services/cloudSync'
@@ -183,14 +149,6 @@ const authStore = useAuthStore()
 const notify = useNotificationStore()
 const uploadingId = ref<string | null>(null)
 
-const isInputOpen = ref(false)
-const isWizardOpen = ref(false)
-const syncNewTrip = ref(true)
-
-const openCreate = () => {
-  syncNewTrip.value = true
-  isInputOpen.value = true
-}
 const isConfirmOpen = ref(false)
 const pendingDeleteId = ref<string | null>(null)
 
@@ -232,18 +190,10 @@ const handleSwitch = (id: string) => {
   emit('close')
 }
 
-const handleCreate = async (title: string) => {
-  const id = tripListStore.createTrip(title)
-  store.initBlankTrip(id, title)
-  // 登入中且勾選「同步到雲端」才上傳，否則只留在這台裝置
-  if (authStore.isSignedIn && syncNewTrip.value) {
-    try {
-      await withWait('正在建立行程', () => uploadLocalTrip(id), '同步到雲端，好了就能用')
-    } catch (e) {
-      console.error(e)
-      notify.add('新行程暫時只存在這台裝置，稍後可在行程清單上傳', 'warning')
-    }
-  }
+/** 一步一步排、貼清單、AI 排、空白行程，都從這一頁開始 */
+const openPlan = () => {
+  emit('close')
+  router.push('/plan')
 }
 
 const handleUpload = async (id: string) => {
