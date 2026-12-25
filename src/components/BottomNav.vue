@@ -6,11 +6,11 @@
     :style="layer(1)"
   >
     <RouterLink v-for="item in items" :key="item.to" :to="item.to" custom v-slot="{ navigate, isExactActive }">
-      <button type="button" class="tab-item" :class="isExactActive && !store.isSettingsOpen ? 'is-active' : ''" :aria-current="isExactActive ? 'page' : undefined" @click="go(navigate)">
+      <button type="button" class="tab-item" :data-tour="`nav:${item.to}`" :class="isExactActive && !store.isSettingsOpen ? 'is-active' : ''" :aria-current="isExactActive ? 'page' : undefined" @click="go(navigate)">
         <font-awesome-icon :icon="item.icon" class="text-lg" />{{ item.label }}
       </button>
     </RouterLink>
-    <button type="button" class="tab-item" :class="isMoreActive || isMoreMenuOpen || store.isSettingsOpen ? 'is-active' : ''" :aria-expanded="isMoreMenuOpen" @click="toggleMoreMenu">
+    <button type="button" class="tab-item" data-tour="more" :class="isMoreActive || isMoreMenuOpen || store.isSettingsOpen ? 'is-active' : ''" :aria-expanded="isMoreMenuOpen" @click="toggleMoreMenu">
       <font-awesome-icon icon="fa-solid fa-ellipsis" class="text-lg" />更多
     </button>
   </nav>
@@ -138,7 +138,7 @@ const myItems = computed<MoreItem[]>(() => [
 
 // 判斷是否有「更多」選單內的頁面處於活動狀態
 const isMoreActive = computed(() => {
-  return ['/checklist', '/conversation', '/booklet', '/recap', '/journal', '/passport', '/help', '/share'].includes(route.path)
+  return ['/checklist', '/conversation', '/booklet', '/recap', '/journal', '/passport', '/wardrobe', '/help', '/share'].includes(route.path)
 })
 
 const toggleMoreMenu = () => {

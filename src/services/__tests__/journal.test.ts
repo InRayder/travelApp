@@ -37,13 +37,11 @@ describe('手札存在這台裝置', () => {
         expect(await hasJournal('t1')).toBe(true)
         expect(await hasJournal('t2')).toBe(false)
     })
-    it('之前貼的阿琵，打開時在原地換成貼紙', async () => {
+    it('貼上去的阿琵連同那一套一起存', async () => {
         const b = book('t1')
-        b.pages[0].items.push({ id: 'a', t: 'ap', art: 'station', x: 360, y: 680, s: 1.5, r: 2 })
+        b.pages[0].items.push({ id: 'a', t: 'ap', on: { hat: 'station' }, name: '鐵道迷', x: 360, y: 680, s: 1.5, r: 2 })
         await saveBook(b)
-        const items = (await loadJournal('t1')).book!.pages[0].items
-        expect(items.map(i => i.t)).toEqual(['photo', 'icon'])
-        expect(items[1]).toMatchObject({ id: 'a', art: 'station', x: 360, y: 680, r: 2 })
+        expect((await loadJournal('t1')).book!.pages[0].items[1]).toMatchObject({ t: 'ap', on: { hat: 'station' }, name: '鐵道迷' })
     })
     it('行程換了 id（上傳、取消同步），手札跟著走', async () => {
         await saveJournalFile('a', 'f1', 'data:1')

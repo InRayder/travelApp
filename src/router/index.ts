@@ -57,6 +57,11 @@ const router = createRouter({
             component: () => import('../views/PassportView.vue')
         },
         {
+            path: '/wardrobe',
+            name: 'wardrobe',
+            component: () => import('../views/WardrobeView.vue')
+        },
+        {
             path: '/share',
             name: 'share',
             component: () => import('../views/ShareView.vue')

@@ -139,7 +139,7 @@
 
 .timeline-insert-zone:hover .timeline-insert-btn {
     opacity: 1;
-    transform: scale(1);
+    scale: 1; /* Tailwind 4 的 scale-50 用的是 scale，不是 transform */
 }
 
 /* Mobile Modal Fixes */

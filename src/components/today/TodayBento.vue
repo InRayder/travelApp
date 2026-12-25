@@ -3,8 +3,8 @@
   <div class="grid grid-cols-2 sm:grid-cols-4 gap-2.5 lg:gap-4 auto-rows-[190px] sm:auto-rows-[210px] lg:auto-rows-[236px]" data-test="today-bento">
     <!-- 下一站 -->
     <section ref="heroEl" class="ap-scene relative col-span-2 row-span-2 rounded-[22px] overflow-hidden bg-[#CFE6EE] text-[#20303A]"
-      :class="{ 'ap-rest': !heroAwake, 'td-on': jumping }" data-test="today-next">
-      <svg aria-hidden="true" viewBox="0 0 600 490" preserveAspectRatio="xMidYMax slice" class="absolute inset-x-0 bottom-0 w-full h-[calc(100%-18px)] pointer-events-none" v-html="TD_HERO"></svg>
+      :class="{ 'ap-rest': !heroAwake, 'td-on': jumping }" data-tour="today" data-test="today-next">
+      <svg aria-hidden="true" viewBox="0 0 600 490" preserveAspectRatio="xMidYMax slice" class="absolute inset-x-0 bottom-0 w-full h-[calc(100%-18px)] pointer-events-none" v-html="scenes.hero"></svg>
       <button type="button" class="absolute left-[42%] top-[38%] w-[42%] h-[36%] rounded-3xl focus-visible:outline-3 focus-visible:outline-[#2E2C29]" aria-label="讓阿琵跳一下" data-test="today-jump" @click="jump"></button>
       <div class="absolute left-3.5 right-3.5 top-[11px] flex flex-col items-start text-[13px] leading-snug pointer-events-none">
         <template v-if="next">
@@ -35,7 +35,7 @@
     <BentoTile :scene="sky.scene" :bg="sky.bg" :ink="sky.ink" label="今天天氣" :value="weather ? `${weather.min}°–${weather.max}°` : '還不知道'" :sub="weatherNote"
       data-test="today-weather" @click="sheet = 'weather'" />
 
-    <BentoTile :scene="TD_BOOK" bg="#CBDDC9" ink="#1F3A2E" label="旅行手札" :value="journalHas ? (fresh ? '有新素材' : `第 ${dayIndex + 1} 天`) : '做一本'"
+    <BentoTile :scene="scenes.book" bg="#CBDDC9" ink="#1F3A2E" label="旅行手札" :value="journalHas ? (fresh ? '有新素材' : `第 ${dayIndex + 1} 天`) : '做一本'"
       :sub="journalHas ? (fresh ? `多了 ${fresh} 樣可以貼` : '打開繼續寫') : '貼照片、寫字、蓋章'" :badge="journalHas && fresh ? fresh : undefined" :on="journalHas && fresh > 0" to="/journal" data-test="today-journal" />
 
     <BentoTile v-if="hasTrain" class="col-span-2" long :scene="TD_TRAIN" bg="#2E3350" ink="#FFFDF6" label="回住宿的末班車" :value="day.lastTrain?.time || '還沒查'" :sub="trainNote"
@@ -128,7 +128,7 @@
 </template>
 
 <script setup lang="ts">
-import { computed, onBeforeUnmount, ref, watch } from 'vue'
+import { computed, onBeforeUnmount, ref, shallowRef, watch } from 'vue'
 import { RouterLink, useRouter } from 'vue-router'
 import { useTripStore } from '../../stores/trip'
 import { useNotificationStore } from '../../stores/notification'
@@ -144,6 +144,7 @@ import { getDayLight, lightHint } from '../../utils/sunTimes'
 import { openAiSnap, aiSnap } from '../../composables/useAiSnap'
 import { useAiAvailable } from '../../composables/useAiAvailable'
 import { useJournalStatus } from '../../composables/useJournalStatus'
+import { wearing } from '../../services/wardrobe'
 import { useOnScreen } from '../../composables/useOnScreen'
 import ExpenseModal from '../ExpenseModal.vue'
 import GuideVotes from '../pool/GuideVotes.vue'
@@ -188,6 +189,15 @@ const sheet = ref<'' | 'next' | 'arrived' | 'weather' | 'train' | 'stay' | 'vote
 watch(() => props.dayIndex, () => { sheet.value = '' })
 
 // ---- 下一站 ----
+// 阿琵在今天頁也戴衣櫃裡現在那頂帽子；戴斗笠時不用載入衣櫃的圖
+const scenes = shallowRef({ hero: TD_HERO, book: TD_BOOK })
+watch(() => wearing.value.on.hat, async hat => {
+  if (hat === 'bamboo') { scenes.value = { hero: TD_HERO, book: TD_BOOK }; return }
+  try {
+    const { swapHat } = await import('../mascot/doll')
+    if (wearing.value.on.hat === hat) scenes.value = { hero: swapHat(TD_HERO, hat), book: swapHat(TD_BOOK, hat) }
+  } catch (e) { console.warn('[today] 帽子載不到', e) }
+}, { immediate: true })
 const heroEl = ref<HTMLElement | null>(null)
 const heroAwake = useOnScreen(heroEl)
 const jumping = ref(false)

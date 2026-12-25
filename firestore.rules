@@ -154,9 +154,18 @@ service cloud.firestore {
         && d.picks is map && d.picks.size() <= 60
         && d.updatedAt is string && d.updatedAt.size() <= 40;
     }
+    // _wardrobe：阿琵現在穿的、背景、存起來的幾套
+    function wardrobeOk(d) {
+      return d.keys().hasOnly(['v', 'on', 'bg', 'saved', 'updatedAt'])
+        && d.v is int
+        && d.on is map && d.on.size() <= 7
+        && d.bg is string && d.bg.size() <= 20
+        && d.saved is list && d.saved.size() <= 12
+        && d.updatedAt is string && d.updatedAt.size() <= 40;
+    }
     match /users/{uid}/collection/{tripId} {
       allow read, delete: if signedIn() && me() == uid;
-      allow create, update: if signedIn() && me() == uid && (tripId == '_me' ? picksOk(request.resource.data) : collectionOk(request.resource.data));
+      allow create, update: if signedIn() && me() == uid && (tripId == '_me' ? picksOk(request.resource.data) : tripId == '_wardrobe' ? wardrobeOk(request.resource.data) : collectionOk(request.resource.data));
     }
 
     match /trips/{tripId} {

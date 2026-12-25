@@ -88,9 +88,9 @@
       <!-- 阿琵 -->
       <template v-else-if="ui.tool === 'ap'">
         <div class="jp-row no-scrollbar">
-          <button v-for="a in AP_ARTS" :key="a.k" type="button" class="jp-thumb p-1.5" :aria-label="a.name" :aria-pressed="sel?.t === 'ap' && sel.art === a.k" data-test="journal-ap" @click="sel?.t === 'ap' ? desk.patch({ art: a.k }) : desk.add({ t: 'ap', art: a.k })"><JournalThumb :item="sample({ t: 'ap', art: a.k })" :fileUrl="fileUrl" /></button>
+          <button v-for="l in apLooks" :key="l.id" type="button" class="jp-ap" :aria-pressed="sel?.t === 'ap' && outfitKey(lookOf(sel)) === outfitKey(l.on)" data-test="journal-ap" @click="sel?.t === 'ap' ? desk.patch({ on: l.on, name: l.name }) : desk.add({ t: 'ap', on: l.on, name: l.name })"><span class="jp-thumb p-1.5"><JournalThumb :item="sample({ t: 'ap', on: l.on })" :fileUrl="fileUrl" /></span><span class="block truncate">{{ l.name || '現在穿的' }}</span></button>
         </div>
-        <p class="jp-note">{{ sel?.t === 'ap' ? '點其他裝扮，直接幫這隻換裝。' : '黑面琵鷺「阿琵」，跟你一起旅行。' }}</p>
+        <p class="jp-note">{{ sel?.t === 'ap' ? '點其他套，直接幫這隻換裝。' : looks.length ? '衣櫃裡存好的穿搭都在這裡。' : '在衣櫃存幾套穿搭，這裡就能選。' }}<RouterLink to="/wardrobe" class="ml-1 inline-block py-2 font-bold underline" data-test="journal-wardrobe">打開衣櫃</RouterLink></p>
       </template>
 
       <!-- 地圖 -->
@@ -143,7 +143,7 @@
       </label>
     </div>
 
-    <nav class="jp-nav" :style="{ '--tabs': TOOLS.length }" aria-label="手札工具">
+    <nav class="jp-nav" data-tour="journal" :style="{ '--tabs': TOOLS.length }" aria-label="手札工具">
       <button v-for="t in TOOLS" :key="t.id" type="button" class="jp-tab" :aria-pressed="ui.tool === t.id" :data-test="`journal-tool-${t.id}`" @click="desk.setTool(t.id)">
         <span class="relative"><font-awesome-icon :icon="t.icon" class="text-lg" /><i v-if="dots.has(t.id)" class="jp-dot" aria-label="有新的"></i></span>{{ t.label }}
       </button>
@@ -153,16 +153,18 @@
 
 <script setup lang="ts">
 import { computed, h, nextTick, ref, watch, type FunctionalComponent } from 'vue'
-import { AP_ARTS } from '../../data/journalArt'
+import { RouterLink } from 'vue-router'
 import { ICON_ARTS } from '../../data/placeIcons'
 import {
-  AP_OPEN, COLOR_NAMES, COVERS, INK_COLORS, isDark, JOURNAL_FONTS, PAPERS, PEN_COLORS, TAPE_COUNT, TEXT_COLORS, text,
+  COLOR_NAMES, COVERS, INK_COLORS, isDark, JOURNAL_FONTS, PAPERS, PEN_COLORS, TAPE_COUNT, TEXT_COLORS, text,
   type DayMaterials, type ItemOf, type JournalDraft, type JournalItem, type Material,
 } from '../../utils/journal'
 import { stickerLabel, type Sticker } from '../../utils/collection'
 import StickerArt from '../collect/StickerArt.vue'
 import type { Stamp } from '../../services/stampBox'
 import type { JournalDesk, JournalTool, LayerMove } from './desk'
+import { looks, wearing } from '../../services/wardrobe'
+import { lookOf, outfitKey } from '../../utils/wardrobe'
 import JournalLayers from './JournalLayers.vue'
 import JournalThumb from './JournalThumb.vue'
 
@@ -179,7 +181,7 @@ const emit = defineEmits<{
 
 const TOOLS: { id: JournalTool; label: string; icon: string }[] = [
   { id: 'photo', label: '照片', icon: 'fa-solid fa-image' }, { id: 'text', label: '文字', icon: 'fa-solid fa-font' }, { id: 'pen', label: '畫筆', icon: 'fa-solid fa-pen' }, { id: 'stamp', label: '印章', icon: 'fa-solid fa-stamp' },
-  ...(AP_OPEN ? [{ id: 'ap' as const, label: '阿琵', icon: 'fa-solid fa-crow' }] : []), { id: 'map', label: '地圖', icon: 'fa-solid fa-map' }, { id: 'icon', label: '貼紙', icon: 'fa-solid fa-note-sticky' }, { id: 'paper', label: '紙張', icon: 'fa-solid fa-file-lines' },
+  { id: 'ap', label: '阿琵', icon: 'fa-solid fa-crow' }, { id: 'map', label: '地圖', icon: 'fa-solid fa-map' }, { id: 'icon', label: '貼紙', icon: 'fa-solid fa-note-sticky' }, { id: 'paper', label: '紙張', icon: 'fa-solid fa-file-lines' },
 ]
 const MOVES: { id: LayerMove; label: string }[] = [{ id: 'top', label: '最上層' }, { id: 'up', label: '上移' }, { id: 'down', label: '下移' }, { id: 'bottom', label: '最下層' }]
 const FRAMES: { id: ItemOf<'photo'>['frame']; label: string }[] = [{ id: 'pola', label: '拍立得' }, { id: 'edge', label: '白邊' }, { id: 'plain', label: '無框' }]
@@ -198,6 +200,10 @@ const ui = props.desk.ui
 // 手札的內容不是響應式的，每次變動 rev 會加一，靠它重新拿一份
 const sel = computed(() => { void ui.rev; const i = ui.sel ? props.desk.selected : null; return i ? { ...i } : null })
 const page = computed(() => { void ui.rev; void ui.cur; return { ...props.desk.page } })
+/** 現在穿的排第一；跟存好的一樣就不重複 */
+const apLooks = computed(() => [
+  ...(looks.value.some(l => outfitKey(l.on) === outfitKey(wearing.value.on)) ? [] : [{ id: 'now', name: '', on: wearing.value.on }]), ...looks.value,
+])
 const count = computed(() => { void ui.rev; return props.desk.pages.length })
 const routes = computed(() => [...props.mats.routes, ...(props.tripRoute ? [props.tripRoute] : [])])
 const sample = (d: JournalDraft) => ({ id: '', x: 0, y: 0, s: 1, r: 0, ...d }) as JournalItem
@@ -240,7 +246,9 @@ watch(() => [ui.tool, ui.cur], () => { if (optsEl.value) optsEl.value.scrollTop 
 .jp-color { width: 40px; height: 40px; border-radius: 50%; background: var(--c); border: 4px solid #fff; box-shadow: 0 0 0 1.5px #CFC7B3; }
 .jp-color[aria-pressed='true'] { box-shadow: 0 0 0 3px #2E2C29; }
 .jp-thumb { position: relative; width: 76px; height: 76px; border-radius: 12px; border: 1.5px solid #DDD6C4; background: #fff; overflow: hidden; }
-.jp-thumb[aria-pressed='true'] { border-color: #2E2C29; box-shadow: 0 0 0 2px #2E2C29; }
+.jp-ap { width: 76px; font-size: 12px; line-height: 1.5; }
+.jp-ap .jp-thumb { display: block; }
+.jp-thumb[aria-pressed='true'], .jp-ap[aria-pressed='true'] .jp-thumb { border-color: #2E2C29; box-shadow: 0 0 0 2px #2E2C29; }
 .jp-note { font-size: 13px; line-height: 1.5; color: #6B665C; }
 .jp-new { position: absolute; right: 3px; top: 3px; padding: 0 5px; border-radius: 9px; background: #C23B3B; color: #fff; font: 700 11px/18px sans-serif; }
 .jp-chip .jp-new { position: static; margin-left: 6px; }
@@ -256,6 +264,7 @@ watch(() => [ui.tool, ui.cur], () => { if (optsEl.value) optsEl.value.scrollTop 
   .jp-nav { padding-inline: 40px; }
   .jp-tab { font-size: 14px; min-height: 58px; }
   .jp-thumb { width: 92px; height: 92px; }
+  .jp-ap { width: 92px; }
 }
 @media (max-height: 640px) and (max-width: 899px) {
   .jp-opts, .jp.is-layer .jp-opts { height: 128px; }

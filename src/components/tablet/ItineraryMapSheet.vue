@@ -9,21 +9,21 @@
       <div class="flex items-center gap-2.5">
         <div class="flex-1 min-w-0">
           <div class="text-[13px] text-[#6E695F]">{{ days.length }} 天・預估 {{ tripTotal }}</div>
-          <h1 class="text-[22px] font-black truncate">{{ store.title || '我的旅程' }}</h1>
+          <h1 data-tour="trip" class="text-[22px] font-black truncate">{{ store.title || '我的旅程' }}</h1>
         </div>
         <button type="button" class="relative w-11 h-11 rounded-xl border border-[#DCD4BF] bg-white flex items-center justify-center" aria-label="預訂總表" data-test="open-bookings" @click="emit('bookings')">
           <font-awesome-icon icon="fa-solid fa-calendar-check" />
           <span v-if="bookingCount" class="absolute -top-1.5 -right-1.5 min-w-[18px] h-[18px] px-1 rounded-full bg-[#E6B422] text-[#2E2C29] text-[11px] font-bold flex items-center justify-center">{{ bookingCount }}</span>
         </button>
-        <button type="button" class="relative w-11 h-11 rounded-xl border border-[#DCD4BF] bg-white flex items-center justify-center" aria-label="行程體檢" data-test="open-trip-check" @click="emit('check')">
+        <button type="button" class="relative w-11 h-11 rounded-xl border border-[#DCD4BF] bg-white flex items-center justify-center" aria-label="行程體檢" data-tour="check" data-test="open-trip-check" @click="emit('check')">
           <font-awesome-icon icon="fa-solid fa-stethoscope" />
           <span v-if="checkCount" class="absolute -top-1.5 -right-1.5 min-w-[18px] h-[18px] px-1 rounded-full bg-[#B4533A] text-white text-[11px] font-bold flex items-center justify-center">{{ checkCount }}</span>
         </button>
-        <button type="button" class="w-11 h-11 rounded-xl bg-[#2E2C29] text-white flex items-center justify-center" aria-label="新增行程" @click="emit('add')">
+        <button type="button" class="w-11 h-11 rounded-xl bg-[#2E2C29] text-white flex items-center justify-center" aria-label="新增行程" data-tour="add" @click="emit('add')">
           <font-awesome-icon icon="fa-solid fa-plus" />
         </button>
       </div>
-      <ScrollRow wrap-class="mt-3" row-class="flex gap-2" :active-key="currentDayIndex" role="tablist" aria-label="選擇天數">
+      <ScrollRow data-tour="days" wrap-class="mt-3" row-class="flex gap-2" :active-key="currentDayIndex" role="tablist" aria-label="選擇天數">
         <button
           v-for="(day, i) in days" :key="i" type="button" role="tab" :aria-selected="i === currentDayIndex"
           class="shrink-0 h-11 px-4 rounded-xl border text-sm whitespace-nowrap"
@@ -93,6 +93,7 @@
         <div ref="listEl" class="grid grid-cols-2 gap-2.5">
           <div
             v-for="(item, idx) in events" :key="item.id || idx"
+            data-tour="event"
             class="sortable-item relative rounded-2xl bg-white border-2 transition-colors"
             :class="[idx === selectedIndex ? 'border-[#E6B422]' : 'border-[#EEE8D8] hover:border-[#E6D9A8]', conflictIds.includes(item.id || '') ? '!border-red-500' : '']"
           >
@@ -102,7 +103,7 @@
               <span class="w-6 h-6 rounded-full text-white text-xs font-bold flex items-center justify-center" :style="{ background: categoryStyle(item.category).pin }">{{ idx + 1 }}</span>
               <span class="font-bold tabular-nums">{{ time(item.time) }}</span>
               <span class="text-xs font-bold px-2 py-0.5 rounded-full" :style="{ background: categoryStyle(item.category).tint, color: categoryStyle(item.category).color }">{{ categoryLabel(item.category) }}</span>
-              <KindChip v-if="kindOf(item)" :kind="kindOf(item)!" />
+              <KindChip v-if="kindOf(item)" data-tour="kind" :kind="kindOf(item)!" />
             </span>
             <span class="font-bold truncate w-full">{{ item.title }}</span>
             <span class="text-[13px] text-[#6E695F] truncate w-full">{{ item.location }}</span>

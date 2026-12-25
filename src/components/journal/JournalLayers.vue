@@ -6,7 +6,7 @@
       <li v-for="i in rows" :key="i.id" class="lay-row" :class="{ on: i.id === desk.ui.sel, dragging: drag?.id === i.id }" data-test="journal-layer">
         <button type="button" class="flex-1 min-w-0 h-12 px-2 flex items-center gap-2.5 text-left" :aria-pressed="i.id === desk.ui.sel" @click="desk.pick(i.id)">
           <span class="lay-thumb"><JournalThumb :item="i" :fileUrl="fileUrl" /></span>
-          <span class="truncate text-sm font-bold">{{ itemLabel(i, artName) }}</span>
+          <span class="truncate text-sm font-bold">{{ itemLabel(i, iconName) }}</span>
         </button>
         <button type="button" class="w-11 h-11 shrink-0" :class="i.lk ? 'text-[#B5302A]' : 'text-[#8A8375]'" :aria-pressed="!!i.lk" :aria-label="i.lk ? '解鎖' : '鎖住'" @click="desk.toggleLock(i.id)"><font-awesome-icon :icon="i.lk ? 'fa-solid fa-lock' : 'fa-solid fa-lock-open'" /></button>
         <button type="button" class="w-11 h-11 shrink-0 touch-none cursor-grab text-[#6B665C]" aria-label="拖曳換順序，也可用上下鍵"
@@ -21,7 +21,7 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
 import { itemLabel } from '../../utils/journal'
-import { artName } from './itemDom'
+import { iconName } from './itemDom'
 import type { JournalDesk } from './desk'
 import JournalThumb from './JournalThumb.vue'
 

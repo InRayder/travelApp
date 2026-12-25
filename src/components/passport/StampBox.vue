@@ -6,10 +6,10 @@
       <font-awesome-icon icon="fa-solid fa-stamp" class="text-3xl pp-accent" />
       <h2 class="mt-3 font-bold">把去過的地方做成印章</h2>
       <p class="mt-1 text-sm pp-muted">選一張塔、城或鳥居的照片，就會變成線條印章。</p>
-      <button type="button" class="mt-4 h-12 px-6 rounded-xl bg-[#E6B422] text-[#2E2C29] font-bold" data-test="stamp-add" @click="making = true">做第一顆</button>
+      <button type="button" class="mt-4 h-12 px-6 rounded-xl bg-[#E6B422] text-[#2E2C29] font-bold" data-tour="stamp" data-test="stamp-add" @click="making = true">做第一顆</button>
     </div>
     <template v-else-if="stampBox.loaded">
-      <button type="button" class="h-12 rounded-xl bg-[#E6B422] text-[#2E2C29] font-bold" data-test="stamp-add" @click="making = true"><font-awesome-icon icon="fa-solid fa-plus" class="mr-1.5" />做一顆印章</button>
+      <button type="button" class="h-12 rounded-xl bg-[#E6B422] text-[#2E2C29] font-bold" data-tour="stamp" data-test="stamp-add" @click="making = true"><font-awesome-icon icon="fa-solid fa-plus" class="mr-1.5" />做一顆印章</button>
       <!-- 顯示哪些：全部、某一趟、某個國家 -->
       <div class="flex flex-col gap-2.5" data-test="stamp-filter">
         <div class="flex p-1 rounded-2xl pp-chip" role="group" aria-label="印章怎麼分">

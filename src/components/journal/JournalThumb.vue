@@ -11,7 +11,9 @@ import { computed } from 'vue'
 import { fontOf, type JournalItem } from '../../utils/journal'
 import { shapesToSvg, ticketShapes, TICKET_H, TICKET_W } from '../../utils/journalDraw'
 import { stickerSvg } from '../collect/stickerArt'
-import { apBack, apSvg, iconSvg, mapThumb } from './itemDom'
+import { lookOf } from '../../utils/wardrobe'
+import { dollSvg } from '../mascot/doll'
+import { iconSvg, mapThumb } from './itemDom'
 
 const props = defineProps<{ item: JournalItem; fileUrl: (id: string) => string }>()
 const svg = computed(() => {
@@ -19,7 +21,7 @@ const svg = computed(() => {
   if (i.t === 'map') return mapThumb(i.pts)
   if (i.t === 'icon') return iconSvg(i.art, 4)
   if (i.t === 'badge') return stickerSvg({ id: i.art, name: i.name, date: i.date, lv: i.lv })
-  if (i.t === 'ap') return `<img src="${apBack(i.art)}" alt="">${apSvg(i.art)}`
+  if (i.t === 'ap') return dollSvg(lookOf(i))
   if (i.t === 'ticket') return shapesToSvg(ticketShapes(i.ticket), TICKET_W, TICKET_H, '')
   if (i.t === 'ink') return `<svg viewBox="${-i.bw / 2} ${-i.bh / 2} ${i.bw} ${i.bh}"><path d="${i.d}" fill="none" stroke="${i.color}" stroke-width="${Math.max(i.size, i.bw / 16)}" stroke-linecap="round"/></svg>`
   return ''

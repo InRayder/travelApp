@@ -96,6 +96,7 @@ export const useTripStore = defineStore('trip', {
         isOnboardingOpen: false,
         /** 是重看，不是第一次打開 */
         onboardingReplay: false,
+        tour: '',
         isSettingsOpen: false,
         isAiAssistantOpen: false,
         // 空字串：手機版先顯示設定清單；有值：直接打開那一項
@@ -275,11 +276,15 @@ export const useTripStore = defineStore('trip', {
             if (!seen) {
                 this.onboardingReplay = false
                 this.isOnboardingOpen = true
+            } else if (localStorage.getItem('app_tour_v1') === 'pending') {
+                // 影片看到一半就關掉，或登入時整頁重新載入：接著問要不要走一圈
+                this.tour = 'ask'
             }
         },
 
         /** 開始播就算看過：中途關掉或跳去登入再回來，不會又從頭播 */
         markOnboardingSeen() {
+            if (!localStorage.getItem('has_seen_onboarding_v1')) localStorage.setItem('app_tour_v1', 'pending')
             localStorage.setItem('has_seen_onboarding_v1', 'true')
         },
 
@@ -292,6 +297,19 @@ export const useTripStore = defineStore('trip', {
         openOnboarding() {
             this.onboardingReplay = true
             this.isOnboardingOpen = true
+        },
+
+        /** 第一次進 App（剛看完或跳過開場影片）才問，重看影片不會 */
+        askTour() {
+            if (localStorage.getItem('app_tour_v1') === 'pending') this.tour = 'ask'
+        },
+        /** 從使用說明、設定重看 */
+        startTour() {
+            this.tour = 'on'
+        },
+        endTour() {
+            this.tour = ''
+            localStorage.setItem('app_tour_v1', 'done')
         },
 
         loadData(tripId?: string) {

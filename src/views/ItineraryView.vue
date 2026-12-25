@@ -73,7 +73,7 @@
         <font-awesome-icon icon="fa-solid fa-calendar-check" />預訂
         <span v-if="bookingTodoCount" class="min-w-[16px] h-4 px-1 rounded-full bg-[#E6B422] text-[#2E2C29] text-[10px] flex items-center justify-center">{{ bookingTodoCount }}</span>
       </button>
-      <button type="button" class="absolute right-3 top-1/2 -translate-y-1/2 h-8 px-2.5 rounded-full border border-gray-200 text-xs font-bold text-gray-600 flex items-center gap-1" data-test="open-trip-check" aria-label="行程體檢" @click="checkOpen = true">
+      <button type="button" class="absolute right-3 top-1/2 -translate-y-1/2 h-8 px-2.5 rounded-full border border-gray-200 text-xs font-bold text-gray-600 flex items-center gap-1" data-tour="check" data-test="open-trip-check" aria-label="行程體檢" @click="checkOpen = true">
         <font-awesome-icon icon="fa-solid fa-stethoscope" />體檢
         <span v-if="checkWarnCount" class="min-w-[16px] h-4 px-1 rounded-full bg-[#B4533A] text-white text-[10px] flex items-center justify-center">{{ checkWarnCount }}</span>
       </button>
@@ -166,7 +166,7 @@
                 <div class="absolute top-3 bottom-[-1.5rem] timeline-line lower-line z-0"></div>
                 
                 <div class="w-3 h-3 bg-white border-2 border-gray-300 rounded-full z-10 relative mt-2 transition-transform duration-200" :class="{ 'scale-125 border-jp-mustard': isDragging }"></div>
-                <div class="absolute -bottom-4 left-1/2 -translate-x-1/2 z-30 timeline-insert-btn opacity-0 transition-all duration-200 transform scale-50">
+                <div class="absolute -bottom-4 left-1/2 -translate-x-1/2 z-30 timeline-insert-btn opacity-0 transition-all duration-200 transform scale-50" data-tour="add">
                   <button @click.stop="openInsertModal(idx)" class="w-8 h-8 rounded-full bg-jp-mustard text-white flex items-center justify-center shadow-lg hover:scale-110" title="在此處插入行程">
                     <font-awesome-icon icon="fa-solid fa-plus" class="text-xs" />
                   </button>
@@ -176,6 +176,7 @@
               <!-- 內容欄位 (Content Column) -->
               <div class="flex-1 pb-4 pr-4 min-w-0">
                 <EventCard 
+                  data-tour="event"
                   :item="item" 
                   :index="idx"
                   :class="{ 'ring-2 ring-red-500 ring-offset-2 rounded-xl': store.eventConflictIds.includes(item.id || '') }"
@@ -792,6 +793,12 @@ onMounted(() => {
   if (Number.isInteger(q) && q >= 0 && q < store.days.length) currentDayIndex.value = q
   else if (phase.phase === 'during') currentDayIndex.value = phase.dayIndex
   nextTick(() => initMap())
+})
+
+// 已經在這一頁時網址換了 ?day=N（導覽會用到），也跟著翻過去
+watch(() => route.query.day, d => {
+  const n = Number(d)
+  if (d !== undefined && d !== null && store.days[n]) currentDayIndex.value = n
 })
 
 onUnmounted(() => {
