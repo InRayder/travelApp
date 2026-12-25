@@ -43,6 +43,7 @@ function stopEvent(x: PlanStop, o: BuildInput, time: string): Event {
         title: x.name,
         location: x.local || x.name,
         ...point(x),
+        ...(x.mapUrl ? { mapUrl: x.mapUrl } : {}),
         category: x.category,
         time,
         cost: x.cost || 0,

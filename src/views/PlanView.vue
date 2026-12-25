@@ -24,6 +24,7 @@
       <PlanTimes v-else-if="f.screen.value === 'times'" />
       <PlanCheck v-else-if="f.screen.value === 'check'" v-model:sync="sync" />
       <PlanListPaste v-else-if="f.screen.value === 'list'" />
+      <PlanImport v-else-if="f.screen.value === 'import'" />
       <PlanSearch v-else-if="f.screen.value === 'search'" />
       <PlanDone v-else :summary="doneText" />
     </main>
@@ -68,6 +69,7 @@ import PlanTimes from '../components/plan/PlanTimes.vue'
 import PlanCheck from '../components/plan/PlanCheck.vue'
 import PlanDone from '../components/plan/PlanDone.vue'
 import PlanListPaste from '../components/plan/PlanListPaste.vue'
+import PlanImport from '../components/plan/PlanImport.vue'
 import PlanSearch from '../components/plan/PlanSearch.vue'
 import { BTN_MAIN, createPlanFlow, providePlanFlow, STEPS } from '../components/plan/planFlow'
 import { withWait } from '../composables/useWait'
@@ -92,8 +94,8 @@ const inSteps = computed(() => f.stepIndex.value >= 0)
 const fixedHeight = computed(() => ['pick', 'days', 'times'].includes(f.screen.value))
 const step = computed(() => STEPS[f.stepIndex.value])
 const title = computed(() => step.value ? (step.value.id === 'check' && !f.ready.value ? '最後檢查' : step.value.title)
-  : { start: '想怎麼開始', list: '我已經有清單了', search: { stop: '搜尋地點', hotel: '住在哪裡', city: '去哪裡', list: '找出這一站的位置' }[f.searchFor.value.kind], done: '行程建好了' }[f.screen.value as 'start' | 'list' | 'search' | 'done'])
-const sub = computed(() => f.screen.value === 'start' || f.screen.value === 'list' ? '新的行程' : `${f.cityName.value} ${d.days} 天`)
+  : { start: '想怎麼開始', list: '我已經有清單了', import: '匯入 Google 地圖清單', search: { stop: '搜尋地點', hotel: '住在哪裡', city: '去哪裡', list: '找出這一站的位置' }[f.searchFor.value.kind], done: '行程建好了' }[f.screen.value as 'start' | 'list' | 'import' | 'search' | 'done'])
+const sub = computed(() => f.screen.value === 'start' || f.screen.value === 'list' || (f.screen.value === 'import' && !f.importFromPick.value) ? '新的行程' : `${f.cityName.value} ${d.days} 天`)
 
 const mainEl = ref<HTMLElement | null>(null)
 watch(f.screen, () => { void nextTick(() => { if (mainEl.value) mainEl.value.scrollTop = 0 }) })

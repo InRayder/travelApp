@@ -13,7 +13,7 @@
           <input :value="d.other.name" list="plan-cities" aria-label="城市" placeholder="城市，例如 京都" maxlength="30" :class="INPUT" data-test="plan-other-city" @change="f.setOther(($event.target as HTMLInputElement).value.trim())" />
           <datalist id="plan-cities"><option v-for="c in cities" :key="c" :value="c" /></datalist>
         </div>
-        <p class="text-sm text-[#5F5A50]">這裡還沒有整理好的熱門景點，下一步用搜尋或貼清單加。</p>
+        <p class="text-sm text-[#5F5A50]">{{ f.added.value.length ? `已經有 ${f.added.value.length} 個想去的地方，下一步可以再加。` : '這裡還沒有整理好的熱門景點，下一步用搜尋或貼清單加。' }}</p>
         <button v-if="d.other.name && !f.center.value" type="button" :class="BTN_SUB" data-test="plan-find-city" @click="f.search({ kind: 'city' })"><font-awesome-icon icon="fa-solid fa-magnifying-glass" />找出「{{ d.other.name }}」的位置</button>
       </section>
 

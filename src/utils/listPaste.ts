@@ -32,7 +32,7 @@ const MAX_ITEMS = 80
 export function guessListKind(name: string): ListKind {
     if (/(飯店|酒店|旅館|民宿|check.?in|入住|退房|ホテル|旅館|\bhotel\b|\bhostel\b|\binn\b)/i.test(name)) return 'stay'
     if (/(機場|空港|航班|班機|新幹線|搭車|搭船|轉車|\bflight\b|\bairport\b|→)/i.test(name)) return 'transport'
-    if (/(早餐|午餐|晚餐|宵夜|餐廳|食堂|居酒屋|屋台|拉麵|烏龍|烏冬|蕎麥|壽司|燒肉|咖哩|火鍋|[^\s]鍋|丼|串燒|咖啡|甜點|鬆餅|蛋糕|小吃|夜市|市場|吃|ラーメン|うどん|寿司|\bcafe\b|\brestaurant\b)/i.test(name)) return 'food'
+    if (/(早餐|午餐|晚餐|宵夜|餐廳|食堂|居酒屋|屋台|拉麵|烏龍|烏冬|蕎麥|壽司|燒肉|咖哩|火鍋|[^\s]鍋|丼|串燒|咖啡|甜點|鬆餅|蛋糕|小吃|夜市|市場|吃|ラーメン|うどん|寿司|鮨|焼肉|焼鳥|とんかつ|カレー|珈琲|喫茶|美食|\bcafe\b|\bcoffee\b|\bbakery\b|\bramen\b|\bsushi\b|\brestaurant\b)/i.test(name)) return 'food'
     if (/(百貨|商店|購物|商場|地下街|運河城|藥妝|唐吉|outlet|逛街|\bmall\b|\bshop)/i.test(name)) return 'shop'
     return 'fun'
 }

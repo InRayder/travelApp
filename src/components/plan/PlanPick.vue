@@ -12,10 +12,11 @@
 
     <div :class="wide && !portrait ? 'order-1 min-h-0 grid grid-rows-[auto_minmax(0,1fr)] gap-3.5' : 'contents'">
       <div class="flex flex-col gap-3 md:flex-row md:items-center">
-        <div class="flex gap-2 md:shrink-0">
-          <button type="button" :class="BTN_SUB" class="flex-1 md:flex-none !h-12 !px-4" data-test="plan-search" @click="f.search({ kind: 'stop' })"><font-awesome-icon icon="fa-solid fa-magnifying-glass" />搜尋地點</button>
+        <div class="flex flex-wrap gap-2 md:shrink-0">
+          <button type="button" :class="BTN_SUB" class="flex-1 md:flex-none !h-12 !px-2.5 md:!px-4 whitespace-nowrap" data-test="plan-search" @click="f.search({ kind: 'stop' })"><font-awesome-icon icon="fa-solid fa-magnifying-glass" />搜尋地點</button>
           <button v-if="wishCount" type="button" class="flex-1 md:flex-none !min-h-12" :class="chip(onlyWish)" :aria-pressed="onlyWish" data-test="plan-wish" @click="onlyWish = !onlyWish">上次沒去成 {{ wishCount }}</button>
-          <button type="button" :class="BTN_SUB" class="flex-1 md:flex-none !h-12 !px-4" @click="f.go('list')">貼清單</button>
+          <button type="button" :class="BTN_SUB" class="flex-1 md:flex-none !h-12 !px-2.5 md:!px-4 whitespace-nowrap" @click="f.go('list')">貼清單</button>
+          <button type="button" :class="BTN_SUB" class="flex-1 md:flex-none !h-12 !px-2.5 md:!px-4 whitespace-nowrap" data-test="plan-pick-import" @click="f.openImport()">Google 地圖清單</button>
         </div>
         <p class="text-sm text-[#5F5A50]">點一下是「想去」，再點一下是「一定要」，第三下取消。</p>
       </div>
@@ -26,7 +27,7 @@
       </div>
 
       <div :class="wide ? 'min-h-0 overflow-y-auto pr-1' : ''">
-        <p v-if="!groups.length" class="py-8 text-center text-[#5F5A50]" data-test="plan-pick-empty">{{ f.cityName.value }}還沒有整理好的景點，用上面的「搜尋地點」或「貼清單」加進來。</p>
+        <p v-if="!groups.length" class="py-8 text-center text-[#5F5A50]" data-test="plan-pick-empty">{{ f.cityName.value }}還沒有整理好的景點，用上面的「搜尋地點」、「貼清單」或「Google 地圖清單」加進來。</p>
         <div :class="wide ? (portrait || f.layout.width.value < 1300 ? 'columns-2 gap-4' : 'columns-3 gap-4') : 'flex flex-col gap-4'">
           <section v-for="g in groups" :key="g.id" class="break-inside-avoid md:pb-4">
             <div class="flex items-baseline gap-2 mb-2"><h2 class="text-[17px] font-bold">{{ g.name }}</h2><span class="text-[13px] text-[#6E695F]">{{ g.note }}</span></div>

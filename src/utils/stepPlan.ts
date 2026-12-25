@@ -33,6 +33,8 @@ export interface PlanStop {
     /** 約好的時間（貼清單時寫了幾點） */
     at?: number
     cost?: number
+    /** Google 地圖上的那一頁（匯入清單時帶進來） */
+    mapUrl?: string
 }
 
 export interface PlanInput {

@@ -4,6 +4,7 @@
  * - 找出「正在進行」與「下一站」，算出幾分鐘後要出門
  * - 今晚住哪、今天花了多少
  */
+import { isRoughPoint } from './gmapsPoint'
 import type { Currency, Day, Event, Expense, Transport } from '../stores/types'
 import { parseTime } from './time'
 import { expensesInCurrency } from './settlementUtil'
@@ -102,7 +103,7 @@ const TRAVEL_MODE: Record<string, string> = { walk: 'walking', drive: 'driving',
 
 /** 一鍵導航：開 Google Maps 路線，交通方式依這站的第一段交通 */
 export function directionsUrl(e: Event): string {
-    const dest = e.lat && e.lng ? `${e.lat},${e.lng}` : (e.location || e.title)
+    const dest = e.lat && e.lng && !isRoughPoint(e) ? `${e.lat},${e.lng}` : (e.location || e.title)
     const first: Transport | undefined = e.transports?.[0]
     const mode = (first && TRAVEL_MODE[first.type]) || 'transit'
     return `https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(dest)}&travelmode=${mode}`

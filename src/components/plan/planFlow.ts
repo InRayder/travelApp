@@ -28,15 +28,15 @@ export const STEPS = [
     { id: 'check', name: '檢查', title: '快好了' },
 ] as const
 export type StepId = (typeof STEPS)[number]['id']
-export type ScreenId = 'start' | StepId | 'list' | 'search' | 'done'
-const SCREENS: ScreenId[] = ['start', 'dates', 'pick', 'days', 'times', 'check', 'list', 'search', 'done']
+export type ScreenId = 'start' | StepId | 'list' | 'import' | 'search' | 'done'
+const SCREENS: ScreenId[] = ['start', 'dates', 'pick', 'days', 'times', 'check', 'list', 'import', 'search', 'done']
 
 /** 一天一個顏色，清單和地圖用同一套 */
 const DAY_COLORS = ['#2F6E9E', '#B4482F', '#4F6B3A', '#7A4FA3', '#8A5F0A', '#22706C']
 export const dayColor = (i: number) => DAY_COLORS[i % DAY_COLORS.length]
 
 export interface AddedStop extends PlanStop { /** 哪一趟城市的（換城市時先藏起來） */ city: string; /** 上次沒去成 */ wish?: boolean }
-type Over = Partial<Pick<PlanStop, 'at' | 'cost' | 'category'>>
+type Over = Partial<Pick<PlanStop, 'at' | 'cost' | 'category' | 'note' | 'mapUrl'>>
 export interface PlanDraft {
     begun: boolean
     cityId: string
@@ -73,7 +73,10 @@ const clone = <T>(v: T): T => JSON.parse(JSON.stringify(v))
 const UNDO_KEYS = ['picks', 'moved', 'stay', 'order', 'pace', 'extra', 'over'] as const
 
 /** 這些字開頭或結尾的不是一間店，算不上一餐 */
-const SNACK = /(咖啡|甜點|鬆餅|蛋糕|市場|商店街|\bcafe\b)/i
+const SNACK = /(咖啡|甜點|鬆餅|蛋糕|市場|商店街|珈琲|喫茶|\bcafe\b|\bcoffee\b|\bbakery\b)/i
+
+/** 匯入的一個地方 */
+export interface NewPlace extends Partial<Point> { name: string; kind: PlanStop['category']; note?: string; mapUrl?: string }
 
 export type SearchFor = { kind: 'stop' } | { kind: 'hotel' } | { kind: 'city' } | { kind: 'list'; name: string }
 
@@ -101,10 +104,14 @@ export function createPlanFlow() {
     }
     const back = () => {
         if (screen.value === 'search') return router.back()
+        if (screen.value === 'import' && importFromPick.value) return go('pick')
         if (stepIndex.value > 0) return go(STEPS[stepIndex.value - 1].id)
         if (screen.value === 'start') return router.push('/')
         return go('start')
     }
+    /** 從「挑選」進去匯入的，加完要回到「挑選」 */
+    const importFromPick = ref(false)
+    const openImport = () => { importFromPick.value = true; return go('import') }
     const search = (f: SearchFor) => { searchFor.value = f; return go('search') }
 
     const say = (text: string, undo = false) => {
@@ -128,6 +135,10 @@ export function createPlanFlow() {
     const city = computed<SpotCity | undefined>(() => SPOT_CITIES.find(c => c.id === d.cityId))
     const cityName = computed(() => city.value?.name || d.other.name.trim() || '這趟')
     const cityKey = computed(() => city.value?.id || `${d.other.country}:${d.other.name.trim()}`)
+    // 先加了地方才填城市：填好後把那些地方一起帶過去
+    watch(cityKey, (now, was) => {
+        if (was.endsWith(':')) d.extra.forEach(x => { if (x.city === was) { x.city = now; x.area = areaFor(x, city.value) } })
+    }, { flush: 'sync' })
     const country = computed(() => (city.value ? 'jp' : d.other.country))
     const preset = computed(() => findPreset(country.value))
     const center = computed<Point | null>(() => {
@@ -283,6 +294,23 @@ export function createPlanFlow() {
         }
         for (const i in order) d.order[i] = [...(d.order[i] || []), ...order[i]]
     }
+    const isMeal = (name: string, kind: PlanStop['category']) => kind === 'food' && !SNACK.test(name)
+    /** 一次加很多個（Google 地圖清單）；熱門景點裡有的就用那筆，位置比較準 */
+    const addPlaces = (list: NewPlace[]) => act(`加了 ${list.length} 個想去的地方`, () => {
+        for (const { kind, note, ...x } of list) {
+            const at = x.lat != null && x.lng != null ? { lat: x.lat, lng: x.lng } : null, key = normName(x.name)
+            const known = city.value?.spots.find(s => (!at || distanceKm(at, s)! < 3) && [s.name, s.local].some(n => normName(n) === key))
+            if (known) {
+                d.picks[known.id] ||= 1
+                d.over[known.id] = { ...d.over[known.id], ...(note ? { note } : {}), ...(x.mapUrl ? { mapUrl: x.mapUrl } : {}) }
+                continue
+            }
+            // 同名的分店不能疊成同一個
+            const same = d.extra.find(e => e.id === `x-${key}` && e.city === cityKey.value)
+            const branch = same?.lat != null && at && distanceKm(same as Point, at)! > .3
+            addStop({ ...x, ...(branch ? { id: `x-${key}-${at.lat.toFixed(3)},${at.lng.toFixed(3)}` } : {}), category: kind, ...(note ? { note } : {}), ...(isMeal(x.name, kind) ? { eat: true } : {}) })
+        }
+    })
     const addListItem = (it: ListItem, kind: PlanStop['category'], p?: Point): string => {
         const known = p ? undefined : matchSpot(it.name)
         const fixed = { ...(it.at !== undefined ? { at: it.at } : {}), ...(it.cost ? { cost: it.cost } : {}) }
@@ -292,7 +320,7 @@ export function createPlanFlow() {
             if (it.min) d.stay[known.id] = it.min
             return known.id
         }
-        const eat = kind === 'food' && !SNACK.test(it.name)
+        const eat = isMeal(it.name, kind)
         const id = addStop({ name: it.name, ...p, category: kind, min: it.min || 60, ...fixed, ...(eat ? { eat: true, ...(/晚餐|宵夜/.test(it.name) ? { open: 18 * 60 } : {}) } : {}) })
         if (it.min) delete d.stay[id]
         return id
@@ -304,6 +332,7 @@ export function createPlanFlow() {
     watch(d, () => { clearTimeout(saveTimer); saveTimer = setTimeout(saveNow, 300) }, { deep: true })
     onScopeDispose(() => { saveNow(); clearTimeout(toastTimer) })
     const begin = (to: ScreenId) => {
+        importFromPick.value = false
         Object.assign(d, emptyDraft(), { begun: true })
         day.value = 0
         snap = null
@@ -315,7 +344,7 @@ export function createPlanFlow() {
         d, screen, stepIndex, go, back, search, searchFor, toast, closeToast, say, undo, layout,
         city, cityName, country, preset, center, home, homeName, setOther,
         all, added, wishIds, wishOnly, areaName, plan, meals, placed, score, ready, date, day, curDay, openStop,
-        cyclePick, setPace, move, swapDays, redo, shift, addStay, applyFix, addTip, freeTime, addStop, removeStop, matchSpot, applyList, nameOf,
+        cyclePick, setPace, move, swapDays, redo, shift, addStay, applyFix, addTip, freeTime, addStop, removeStop, matchSpot, applyList, addPlaces, openImport, importFromPick, nameOf,
         begin, clear, saveNow,
     }
 }
