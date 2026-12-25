@@ -72,7 +72,7 @@ export const SCENES:Scene[]=[
   +k('pl',plane(76,96,1.1))+k('ap',at(96,150,1,`<g class="ap-lift">${AP_FLYING}</g>`,-8));},
  moves:[['.ln',.1,1.1,{strokeDashoffset:[1,0]},E.out],go('.ap',.1,1.3,'translate(-1000px,300px)','none',E.out),go('.pl',.5,1.6,'translate(-1050px,60px)','none',E.out),go('.ap',3.3,.7,'none','translate(420px,-160px)',E.in),go('.pl',3.2,.8,'none','translate(480px,-80px)',E.in)]},
 
-{id:'ai',t:8,d:6,key:4.6,bg:NAVY,ink:W,title:['回答 5 題','AI 排好整趟'],sub:'時間、交通、花費，每天都有',
+{id:'ai',t:8,d:6,key:4.6,bg:NAVY,ink:W,title:['回答 5 題','AI 排好整趟'],sub:'不想用 AI，也能五步自己排',
  art(){const tk=(c:string,y:number,d:string,p:string,t1:string,t2:string)=>k('tk '+c,R(28,y,344,84,W,12)+C(28,y+42,10,NAVY)+C(372,y+42,10,NAVY)+P(`M112 ${y+12}v60`,'none','#D8D2C4',3,'stroke-dasharray="1 8"')+T(70,y+36,'Day',15,'#8A857A','middle')+T(70,y+63,d,27,INK,'middle')+T(128,y+36,p,21)+T(128,y+63,t1,14,'#6B655B')+T(260,y+63,t2,14,'#6B655B'))+k('ck'+c.slice(-1),tick(340,y+26,1.05));
   const chip=(c:string,x:number,y:number,w:number,t:string,f:string)=>k('cp '+c,R(x,y,w,38,f,19)+T(x+w/2,y+26,t,18,INK,'middle'));
   return ground(456,'#223C5B')+tk('t1',110,'1','福岡','11:40 抵達','¥3,960')+tk('t2',206,'2','由布院','9:15 出發','¥5,200')+tk('t3',302,'3','門司港','10:05 出發','¥4,100')

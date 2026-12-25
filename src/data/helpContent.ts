@@ -8,7 +8,7 @@
  */
 
 /** 這份說明最後一次整份對過的版本（major.minor） */
-export const HELP_REVIEWED_FOR = '0.9'
+export const HELP_REVIEWED_FOR = '0.10'
 
 export type HelpTag = 'ai' | 'companions' | 'login' | 'edit' | 'setup'
 

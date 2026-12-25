@@ -2,7 +2,7 @@
   <!-- 圖鑑：去過的地點和美食類型、成就、城市、三國地圖，還沒拿到的先淡淡地擺著 -->
   <div class="flex flex-col gap-4" data-test="collection" :data-tour-wait="store.tour && loading ? '' : undefined">
     <div v-if="sample" class="rounded-2xl bg-[#FFF4D2] border border-[#EBD48F] pl-4 pr-2 py-2 flex items-center gap-2" data-test="collection-sample">
-      <p class="flex-1 text-sm">這是範例：九州 5 天走完之後的圖鑑。</p>
+      <p class="flex-1 text-sm">這是範例：九州 6 天走完之後的圖鑑。</p>
       <button type="button" class="shrink-0 h-11 px-3 rounded-xl text-sm font-bold" @click="sampleFacts = null">看我的</button>
     </div>
 
