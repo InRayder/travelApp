@@ -39,3 +39,42 @@
 @media (prefers-reduced-motion: reduce) {
   .ap-scene, .ap-scene * { animation: none !important; transition: none !important; }
 }
+
+/* 衣櫃：呼吸、拍一下翅膀、手上的東西輕輕晃。週期互相錯開，看起來不會一直重複 */
+.ap-breath { animation: ap-breath 2.6s ease-in-out infinite; }
+.ap-arm { transform-origin: 108px 120px; animation: ap-arm 7.3s ease-in-out infinite; }
+.ap-swing { animation: ap-sway 2.6s ease-in-out infinite; }
+.ap-pom { transform-origin: 100px -10px; animation: ap-sway 1.9s ease-in-out infinite; }
+.ap-hop { transform-origin: 100px 204px; animation: ap-hop 17s ease-in-out 3s infinite; }
+@keyframes ap-breath { 0%, 100% { transform: none } 50% { transform: translateY(2.5px) } }
+@keyframes ap-arm { 0%, 54%, 70%, 100% { transform: none } 57%, 63% { transform: rotate(13deg) } 60%, 66% { transform: rotate(-3deg) } }
+@keyframes ap-hop { 0%, 88%, 100% { transform: none } 89.5%, 93% { transform: scale(1.03, .96) } 91%, 94.5% { transform: translateY(-9px) } 96% { transform: scale(1.02, .98) } }
+/* 換裝時的反應：點頭、轉身、跳一下、踏步 */
+.ap-do { transform-origin: 100px 204px; }
+.ap-do-jump { animation: ap-do-jump .6s ease-in-out; }
+.ap-do-nod { animation: ap-do-nod .8s ease-in-out; }
+.ap-do-step { animation: ap-do-step .9s ease-in-out; }
+.ap-do-twist { animation: ap-do-twist .8s ease-in-out; }
+@keyframes ap-do-jump { 0%, 100% { transform: none } 18% { transform: scale(1.06, .9) } 50% { transform: translateY(-22px) scale(.97, 1.04) } 82% { transform: scale(1.05, .93) } }
+@keyframes ap-do-nod { 0%, 100% { transform: none } 25% { transform: rotate(4deg) scale(1.02, .97) } 50% { transform: rotate(-3deg) } 75% { transform: rotate(3deg) } }
+@keyframes ap-do-step { 0%, 40%, 80%, 100% { transform: none } 20% { transform: translate(-5px, -9px) rotate(-4deg) } 60% { transform: translate(5px, -9px) rotate(4deg) } }
+@keyframes ap-do-twist { 0%, 50%, 100% { transform: none } 25% { transform: scaleX(.86) rotate(-3deg) } 75% { transform: scaleX(.9) rotate(3deg) } }
+/* 背景 */
+.wb-cl { animation: wb-x 16s ease-in-out infinite alternate; }
+.wb-wv { animation: wb-x 5s ease-in-out infinite alternate; }
+.wb-sw { animation: wb-x 7s ease-in-out infinite alternate; }
+.wb-sw2 { animation: wb-x 13s ease-in-out infinite alternate-reverse; }
+.wb-bob { animation: wb-y 3.4s ease-in-out infinite alternate; }
+.wb-fly { animation: wb-fly 9s ease-in-out infinite alternate; }
+.wb-steam { animation: wb-steam 3s ease-in-out infinite alternate; }
+.wb-bub { animation: wb-bub 6s linear infinite; }
+.wb-fl { animation: wb-snow 7s linear infinite; }
+.wb-tw1 { animation: wb-tw 2.6s ease-in-out infinite alternate; }
+.wb-tw2 { animation: wb-tw 3.7s ease-in-out infinite alternate-reverse; }
+@keyframes wb-x { to { transform: translateX(12px) } }
+@keyframes wb-y { to { transform: translateY(4px) } }
+@keyframes wb-fly { from { transform: translate(-14px, 5px) } to { transform: translate(10px, -4px) } }
+@keyframes wb-steam { from { opacity: .35; transform: translateY(5px) } to { opacity: .9; transform: translateY(-4px) } }
+@keyframes wb-bub { 0% { opacity: 0; transform: translateY(20px) } 20%, 70% { opacity: 1 } to { opacity: 0; transform: translateY(-70px) } }
+@keyframes wb-snow { 0% { opacity: 0; transform: translateY(-24px) } 15%, 80% { opacity: 1 } to { opacity: 0; transform: translateY(80px) } }
+@keyframes wb-tw { from { opacity: .35 } }

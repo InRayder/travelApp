@@ -1,0 +1,90 @@
+import { describe, expect, it } from 'vitest'
+import { BACKDROPS } from '../../components/mascot/backdropArt'
+import { backdropStill } from '../../components/mascot/backdrop'
+import { dollBox, dollInner, dollSvg, swapHat, wearThumb } from '../../components/mascot/doll'
+import { DOLL_PARTS, PART_BOX, THUMB_BOX } from '../../components/mascot/wardrobeArt'
+import { TD_BOOK, TD_HERO } from '../../components/today/art'
+import { ACHIEVEMENTS } from '../../data/achievements'
+import { BACKS, WEARS } from '../../data/wardrobe'
+import { buildCollection, type TripFacts } from '../collection'
+import { cleanName, cleanOutfit, cleanWardrobe, emptyWardrobe, lookOf, MAX_LOOKS, outfitKey, ownedGear, progress } from '../wardrobe'
+
+const facts = (o: Partial<TripFacts> = {}): TripFacts => ({ v: 1, title: '九州', start: '2026-07-04', end: '2026-07-08', places: [], moves: [], hits: {}, updatedAt: '', ...o })
+const castle = (n: number) => Array.from({ length: n }, (_, i) => ({ n: `城 ${i}`, d: '2026-07-04', k: 'castle' as const }))
+const collect = (...f: TripFacts[]) => buildCollection(Object.fromEntries(f.map((x, i) => [`t${i}`, x])), {})
+
+describe('衣櫃', () => {
+    it('什麼都沒收集時，只有一開始就有的', () => {
+        const own = ownedGear(collect())
+        expect(own.size).toBe([...WEARS, ...BACKS].filter(g => !g.need).length)
+        expect(['hat:bamboo', 'bg:mountain', 'bg:sea', 'bg:city'].every(k => own.has(k))).toBe(true)
+    })
+    it('夠了才解鎖，沒夠時看得到現在幾個', () => {
+        const need = WEARS.find(w => w.id === 'kabuto')!.need!
+        expect(progress(need, collect(facts({ places: castle(2) })))).toEqual({ have: 2, goal: 3 })
+        expect(ownedGear(collect(facts({ places: castle(2) }))).has('hat:kabuto')).toBe(false)
+        expect(ownedGear(collect(facts({ places: castle(3) }))).has('hat:kabuto')).toBe(true)
+    })
+    it('去過京都有和傘；冬天出門有雪國', () => {
+        const kyoto = { n: '清水寺', d: '2026-01-05', la: 34.9949, ln: 135.785 }
+        const own = ownedGear(collect(facts({ start: '2026-01-04', end: '2026-01-06', places: [kyoto] })))
+        expect(own.has('hand:wagasa')).toBe(true)
+        expect(own.has('bg:snow')).toBe(true)
+        expect(ownedGear(collect(facts({ places: [{ ...kyoto, d: '2026-07-05' }] }))).has('bg:snow')).toBe(false)
+    })
+    it('條件用到的成就都存在', () => {
+        const ids = new Set(ACHIEVEMENTS.map(a => a.id))
+        for (const g of [...WEARS, ...BACKS]) if (g.need && 'ach' in g.need) expect(ids.has(g.need.ach), g.name).toBe(true)
+    })
+    it('存檔亂掉也讀得回來', () => {
+        expect(cleanWardrobe(null)).toEqual(emptyWardrobe())
+        const w = cleanWardrobe({ on: { hat: 'evil', feet: 'boots', x: 1 }, bg: 5, saved: [null, { id: 1, name: '  ', on: { hat: 'knit' }, bg: 'sea' }, ...Array(20).fill({})] })
+        expect(w.on).toEqual({ feet: 'boots' })
+        expect(w.bg).toBe('meadow')
+        expect(w.saved.length).toBe(MAX_LOOKS)
+        expect(w.saved[0]).toEqual({ id: '1', name: '穿搭 1', on: { hat: 'knit' }, bg: 'sea' })
+    })
+    it('還沒拿到的會拿掉；同一套不管順序都一樣；名字太長會截', () => {
+        expect(cleanOutfit({ hat: 'kabuto', feet: 'slip' }, new Set(['feet:slip']))).toEqual({ feet: 'slip' })
+        expect(outfitKey({ hat: 'knit', feet: 'slip' })).toBe(outfitKey({ feet: 'slip', hat: 'knit' }))
+        expect(cleanName('一二三四五六七八九十一二三')).toHaveLength(12)
+        expect(lookOf({ art: 'station' })).toEqual({ hat: 'station', back: 'pack' })
+        expect(lookOf({ art: '沒有這套' })).toEqual({})
+    })
+})
+
+describe('阿琵的圖', () => {
+    it('每件裝扮都有圖、有範圍、有縮圖；每個背景都有圖', () => {
+        for (const w of WEARS) {
+            expect(DOLL_PARTS.some(([when]) => when.split('&').includes(`${w.slot}:${w.id}`)), w.name).toBe(true)
+            // 衣服都在身體範圍裡，不用另外撐大
+            if (w.slot !== 'body') expect(PART_BOX[`${w.slot}:${w.id}`], w.name).toHaveLength(4)
+            expect(THUMB_BOX[w.id], w.name).toBeTruthy()
+            expect(wearThumb(w.slot, w.id), w.name).toMatch(/<(path|rect|circle|ellipse)/)
+        }
+        for (const b of BACKS) {
+            expect(BACKDROPS[b.id], b.name).toHaveLength(2)
+            // 每個背景都有會動的東西，小圖則完全不動
+            expect(BACKDROPS[b.id][1], b.name).toContain('class="wb-')
+            expect(backdropStill(b.id), b.name).not.toContain('class=')
+        }
+    })
+    it('同一頁兩隻的 id 不會撞；貼紙不帶動畫', () => {
+        const ids = (s: string) => [...s.matchAll(/id="([^"]+)"/g)].map(m => m[1])
+        const a = ids(dollInner({ hand: 'bag', body: 'yukata' })), b = ids(dollInner({ hand: 'bag', body: 'yukata' }))
+        expect(a.length).toBeGreaterThan(0)
+        expect(a.some(x => b.includes(x))).toBe(false)
+        expect(dollSvg({ hat: 'knit' })).not.toContain('class=')
+        expect(dollInner({ hat: 'knit' }, true)).toContain('class=')
+    })
+    it('撐傘時貼紙範圍變大', () => {
+        expect(dollBox({ hand: 'umbrella' })[3]).toBeGreaterThan(dollBox({})[3])
+    })
+    it('今天頁換得掉斗笠', () => {
+        for (const scene of [TD_HERO, TD_BOOK]) {
+            expect(swapHat(scene, 'bamboo')).toBe(scene)
+            expect(swapHat(scene).length).toBeLessThan(scene.length)
+            expect(swapHat(scene, 'knit')).not.toBe(swapHat(scene))
+        }
+    })
+})

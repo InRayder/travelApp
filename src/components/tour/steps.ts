@@ -51,6 +51,7 @@ export const TOUR_STEPS: TourStep[] = [
   { ...BOOK, id: 'ach', tap: 'co-ach', at: ['ach', 'co-ach'], title: '還有 36 張成就貼紙', text: '像是鐵道迷、早起的鳥、賞楓、賞雪。灰色的還沒拿到，點一下看條件和還差多少。' },
   { ...BOOK, id: 'almost', at: ['almost'], title: '快拿到的會排在這', text: '排下一趟時看一眼，順路就能多收一張。' },
   { ...BOOK, id: 'map', tap: 'co-map', end: true, at: ['map', 'co-map'], title: '去過的縣市會上色', text: '有台灣、日本、韓國三張地圖，去越多趟顏色越深。點一下，看是哪幾趟去的。' },
+  { id: 'wardrobe', part: 'collect', route: '/wardrobe', at: ['wardrobe'], title: '收集越多，我穿越多', text: '圖鑑會解鎖裝扮和背景，在圖鑑上面的「阿琵的衣櫃」換。還沒拿到的，也可以先試穿。' },
   { id: 'stamp', part: 'collect', route: '/passport', tab: 'stamps', at: ['stamp'], title: '把照片做成印章', text: '選一張塔、城或鳥居的照片，就會變成線條印章，可以加上地名和日期。照片不會上傳。' },
   { id: 'journal', part: 'collect', route: '/journal', at: ['journal'], title: '最後貼進「旅行手札」', text: '每一趟都有一本。收集到的貼紙、印章、照片、車票都能貼，不知道怎麼排，就按「紙張」裡的「自動排這一頁」。' },
 ]

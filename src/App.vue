@@ -132,6 +132,7 @@ import { useAiAvailable } from './composables/useAiAvailable'
 import { startDiary } from './services/diary'
 import { startActual } from './services/actual'
 import { startPassport } from './services/passport'
+import { startWardrobe } from './services/wardrobe'
 import { startCollection } from './services/collection'
 
 import { SpeedInsights } from "@vercel/speed-insights/vue"
@@ -144,7 +145,7 @@ const route = useRoute()
 const router = useRouter()
 const routeLoading = useRouteLoading(router)
 /** 跨所有旅行的頁面 */
-const isCrossTrip = computed(() => ['/passport', '/help'].includes(route.path))
+const isCrossTrip = computed(() => ['/passport', '/wardrobe', '/help'].includes(route.path))
 const isJournal = computed(() => route.path === '/journal')
 const aiAvailable = useAiAvailable()
 
@@ -203,6 +204,8 @@ onMounted(() => {
   startPassport()
   // 圖鑑：到了新的地方就收集起來
   startCollection()
+  // 收集到新裝扮時說一聲
+  startWardrobe()
   // 個人收款帳號：登入後讀取，並同步到開著的雲端行程
   void installPayProfileSync()
   startIdeaPool()

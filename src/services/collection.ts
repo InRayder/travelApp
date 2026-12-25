@@ -4,10 +4,10 @@
  *   規則還沒更新、或寫不上去時，照樣留在這台裝置
  * - 旅途中按「到了」、或那天過完，就自動更新；以前的行程打開圖鑑時自動補上
  * - 行程刪掉了，收集到的還在（跟旅行護照一樣）
- * - 每種類型要擺哪一張（picks）也在同一個地方，雲端的文件叫 _me
+ * - 每種類型要擺哪一張（_me）、阿琵的衣櫃（_wardrobe，services/wardrobe.ts）也放在這裡，用 myDoc 存
  * 範例行程不算，只在「看範例」時算給人看。
  */
-import { computed, reactive, ref, watch } from 'vue'
+import { computed, reactive, ref, watch, shallowRef, type ShallowRef } from 'vue'
 import { getFirebase } from './firebase'
 import { actual, stopsOfTrip } from './actual'
 import { syncState } from './cloudSync'
@@ -27,24 +27,20 @@ import { localIsoDate } from '../utils/today'
 const KEY = 'easy_trip_collection_v1:'
 const TOLD_KEY = 'easy_trip_collection_told_v1'
 const SEEN_KEY = 'easy_trip_collection_seen_v1'
-const PICKS_KEY = 'easy_trip_collection_picks_v1:'
-const PICKS_DOC = '_me'
 const LOCAL = 'me'
 type Facts = Record<string, TripFacts>
-interface PickDoc { picks: Picks; updatedAt: string }
 
-const box = reactive({ uid: '', local: {} as Facts, cloud: {} as Facts, picks: { picks: {}, updatedAt: '' } as PickDoc, localOnly: false })
+const box = reactive({ uid: '', local: {} as Facts, cloud: {} as Facts, localOnly: false })
 export const collectionState = box
+/** 雲端上 _ 開頭的文件（不是行程） */
+let cloudDocs: { mine: Record<string, unknown>; settled: boolean } = { mine: {}, settled: false }
+const myDocs: { load(): void; merge(): void; forget(uid: string): void }[] = []
 
 function readJson<T>(key: string, fallback: T): T {
     try {
         const raw = JSON.parse(localStorage.getItem(key) || 'null')
         return raw && typeof raw === 'object' ? raw : fallback
     } catch { return fallback }
-}
-const readPicks = (uid: string): PickDoc => { const d = readJson<Partial<PickDoc>>(PICKS_KEY + uid, {}); return { picks: d.picks || {}, updatedAt: d.updatedAt || '' } }
-function savePicks(uid: string, d: PickDoc) {
-    try { localStorage.setItem(PICKS_KEY + uid, JSON.stringify(d)) } catch (e) { console.warn('[collection] 這台裝置存不下', e) }
 }
 const read = (uid: string) => readJson<Facts>(KEY + uid, {})
 function save(uid: string, facts: Facts) {
@@ -60,7 +56,7 @@ export const allFacts = computed<Facts>(() => {
     for (const [id, e] of Object.entries(passportEntries.value)) if (!out[id] && !seen.has(key(e))) out[id] = factsFromPassport(e)
     return out
 })
-export const collection = computed(() => buildCollection(allFacts.value, { stamps: stampBox.list.map(s => s.createdAt), picks: box.picks.picks }))
+export const collection = computed(() => buildCollection(allFacts.value, { stamps: stampBox.list.map(s => s.createdAt), picks: picks.data.value.picks }))
 
 // ---- 雲端 ----
 let unsub: (() => void) | null = null
@@ -68,7 +64,6 @@ let unsub: (() => void) | null = null
 const sent = new Map<string, string>()
 
 const push = (uid: string, id: string, f: TripFacts) => send(uid, id, factsKey(f), f)
-const pushPicks = (uid: string, d: PickDoc) => send(uid, PICKS_DOC, JSON.stringify(d), { v: 1, ...d })
 async function send(uid: string, id: string, body: string, data: object) {
     if (sent.get(id) === body) return
     sent.set(id, body)
@@ -89,9 +84,10 @@ async function watchCloud(uid: string) {
     if (box.uid !== uid) return
     unsub = onSnapshot(col(db, 'users', uid, 'collection'), snap => {
         const cloud: Facts = {}, merged: Facts = { ...box.cloud }
-        let mine: PickDoc | null = null
-        snap.docs.forEach(d => { if (d.id === PICKS_DOC) mine = d.data() as PickDoc; else cloud[d.id] = d.data() as TripFacts })
-        mergePicks(uid, mine, !snap.metadata.fromCache && !snap.metadata.hasPendingWrites)
+        const mine: Record<string, unknown> = {}
+        snap.docs.forEach(d => { if (d.id.startsWith('_')) mine[d.id] = d.data(); else cloud[d.id] = d.data() as TripFacts })
+        cloudDocs = { mine, settled: !snap.metadata.fromCache && !snap.metadata.hasPendingWrites }
+        myDocs.forEach(d => d.merge())
         for (const [id, f] of Object.entries(cloud)) if (!merged[id] || f.updatedAt >= merged[id].updatedAt) merged[id] = f
         box.cloud = merged
         save(uid, merged)
@@ -102,20 +98,36 @@ async function watchCloud(uid: string) {
     }, e => { console.warn('[collection] 讀取失敗，先用這台裝置的紀錄', e); box.localOnly = true })
 }
 
-/** 比較新的留著；這台裝置比較新就補送 */
-function mergePicks(uid: string, cloud: PickDoc | null, settled: boolean) {
-    if (cloud && cloud.updatedAt > box.picks.updatedAt) {
-        box.picks = { picks: cloud.picks || {}, updatedAt: cloud.updatedAt }
-        savePicks(uid, box.picks)
-    } else if (settled && box.picks.updatedAt && box.picks.updatedAt !== cloud?.updatedAt) void pushPicks(uid, box.picks)
+/** 自己帳號底下的一份文件（貼紙要擺哪張、衣櫃）：先存這台裝置，比較新的留著，這台裝置比較新就補送 */
+export function myDoc<T extends object>(id: `_${string}`, key: string, clean: (raw: unknown) => T) {
+    const data = shallowRef(clean(null)) as ShallowRef<T>
+    let at = ''
+    const push = () => { if (box.uid) void send(box.uid, id, at + JSON.stringify(data.value), { v: 1, ...data.value, updatedAt: at }) }
+    const store = () => { try { localStorage.setItem(key + (box.uid || LOCAL), JSON.stringify({ ...data.value, updatedAt: at })) } catch (e) { console.warn('[collection] 這台裝置存不下', e) } }
+    const doc = {
+        load() {
+            const raw = readJson<{ updatedAt?: string } | null>(key + (box.uid || LOCAL), null)
+            data.value = clean(raw)
+            at = raw?.updatedAt || ''
+            doc.merge()
+        },
+        merge() {
+            const cloud = cloudDocs.mine[id] as { updatedAt?: string } | undefined
+            if (cloud?.updatedAt && cloud.updatedAt > at) { data.value = clean(cloud); at = cloud.updatedAt; store() }
+            else if (cloudDocs.settled && at && at !== cloud?.updatedAt) push()
+        },
+        set(v: T) { data.value = clean(v); at = new Date().toISOString(); store(); push() },
+        forget(uid: string) { localStorage.removeItem(key + uid); data.value = clean(null); at = '' },
+    }
+    myDocs.push(doc)
+    doc.load()
+    return { data, set: doc.set }
 }
+const picks = myDoc<{ picks: Picks }>('_me', 'easy_trip_collection_picks_v1:', raw => ({ picks: { ...(raw as { picks?: Picks } | null)?.picks } }))
 /** 這種類型外面要擺哪個地方的貼紙；key 是 Sticker.key */
 export function pickSticker(key: string) {
-    const cut = key.indexOf('|'), id = key.slice(0, cut), place = key.slice(cut + 1)
-    if (cut < 0 || box.picks.picks[id] === place) return
-    box.picks = { picks: { ...box.picks.picks, [id]: place }, updatedAt: new Date().toISOString() }
-    savePicks(box.uid || LOCAL, box.picks)
-    if (box.uid) void pushPicks(box.uid, box.picks)
+    const cut = key.indexOf('|'), id = key.slice(0, cut), place = key.slice(cut + 1), now = picks.data.value.picks
+    if (cut > 0 && now[id] !== place) picks.set({ picks: { ...now, [id]: place } })
 }
 
 /** 走完的行程和「和誰去」，新的在前面 */
@@ -169,12 +181,14 @@ async function factsOf(trip: TripLike, o: { id: string; stops: Parameters<typeof
 export function startCollection() {
     const auth = useAuthStore(), list = useTripListStore(), store = useTripStore()
     box.local = read(LOCAL)
-    box.picks = readPicks(LOCAL)
+    myDocs.forEach(d => d.load())
     watch(() => auth.user?.uid || '', uid => {
         unsub?.()
         unsub = null
         sent.clear()
-        Object.assign(box, { uid, cloud: uid ? read(uid) : {}, picks: readPicks(uid || LOCAL), localOnly: false })
+        Object.assign(box, { uid, cloud: uid ? read(uid) : {}, localOnly: false })
+        cloudDocs = { mine: {}, settled: false }
+        myDocs.forEach(d => d.load())
         if (uid) watchCloud(uid).catch(e => { console.warn('[collection]', e); box.localOnly = true })
     }, { immediate: true })
 
@@ -285,9 +299,8 @@ async function deleteFacts(id: string, uid: string) {
 /** 刪除帳號時：刪掉雲端和這台裝置上屬於這個帳號的圖鑑（本機行程的留著） */
 export async function deleteMyCollection(uid: string) {
     localStorage.removeItem(KEY + uid)
-    localStorage.removeItem(PICKS_KEY + uid)
     box.cloud = {}
-    box.picks = { picks: {}, updatedAt: '' }
+    myDocs.forEach(d => d.forget(uid))
     const { db } = await getFirebase()
     const { collection: col, getDocs, deleteDoc } = await import('firebase/firestore')
     const snap = await getDocs(col(db, 'users', uid, 'collection'))

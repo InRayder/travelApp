@@ -7,6 +7,7 @@ import type { DiaryEntry } from '../services/diary'
 import { distanceKm } from '../services/tripCheck'
 import { recorded, type ActualStops } from './actual'
 import { stickerSize } from './badge'
+import type { Outfit } from './wardrobe'
 import { nearestCity } from './passport'
 import { dayIsoDate, localIsoDate, nowMinutes } from './today'
 import { getTransportTitle, legArrival } from './transportDisplay'
@@ -39,7 +40,7 @@ export type JournalItem = Base & (
     | { t: 'photo'; /** 照片檔的代號 */ file: string; cap: string; frame: 'pola' | 'edge' | 'plain'; tall?: boolean }
     | { t: 'text'; text: string; font: JournalFont; color: string; size: number; bg: '' | 'note' | 'pink' | 'torn' | 'label' }
     | { t: 'stamp'; file: string; name: string; ink: string }
-    | { t: 'ap'; art: string }
+    | { t: 'ap'; /** 穿搭的名字 */ name?: string; on?: Outfit; /** 試用時的固定裝扮，現在都存 on */ art?: string }
     | { t: 'map'; name: string; pts: MapPoint[]; look: 'paper' | 'sketch' }
     | { t: 'icon'; art: string }
     | { t: 'badge'; /** 收集到的貼紙，代號像 kind:shrine */ art: string; name: string; date: string; /** 外框等級 */ lv?: number }
@@ -81,8 +82,6 @@ export const COVERS = [
 export const coverColor = (paper: string) => (COVERS.find(c => c.id === paper) || COVERS[0]).color
 /** 封面和深藍紙：字要用淺色，印章不能用相乘 */
 export const isDark = (paper: string) => paper === 'night' || paper.startsWith('c-')
-/** 阿琵先不開放：等衣櫃做好，這裡改成列出衣櫃裡存的那幾套。畫的程式都留著，已經貼上去的換成貼紙（apToSticker） */
-export const AP_OPEN: boolean = false
 export const TAPE_COUNT = 4
 
 // ---- 開一本新的 ----
@@ -131,14 +130,6 @@ export function refreshDays(book: JournalBook, trip: TripLike): JournalBook {
     const dates = new Set(trip.days.map((_, i) => dayIsoDate(trip.startDate, i))), rest = book.pages.slice(1)
     if (rest.some(p => p.items.length) || !rest.some(p => p.date ? !dates.has(p.date) : ISO.test(trip.startDate))) return book
     return { ...book, pages: [book.pages[0], ...newBook(book.tripId, trip).pages.slice(1)] }
-}
-
-const AP_STICKER: Record<string, string> = { station: 'station', kabuto: 'castle', onsen: 'onsen', happi: 'market', taiwan: 'oldtown', sun: 'beach' }
-/** 阿琵還沒開放：試用時貼上去的，原地換成一張地點貼紙 */
-export function apToSticker(book: JournalBook): JournalBook {
-    if (AP_OPEN || !book.pages.some(p => p.items.some(i => i.t === 'ap'))) return book
-    const swap = (i: JournalItem): JournalItem => (i.t === 'ap' ? { ...i, t: 'icon', art: AP_STICKER[i.art] || 'nature', s: i.s * 1.33 } : i)
-    return { ...book, pages: book.pages.map(p => ({ ...p, items: p.items.map(swap) })) }
 }
 
 /** 這本用到的照片和印章檔 */
@@ -289,14 +280,14 @@ export function sizeOf(i: JournalItem, measured = 200): [number, number] {
 }
 
 /** 圖層清單上的名字 */
-export function itemLabel(i: JournalItem, artName: (t: 'ap' | 'icon', k: string) => string): string {
+export function itemLabel(i: JournalItem, iconName: (k: string) => string): string {
     switch (i.t) {
         case 'photo': return i.cap || '照片'
         case 'text': return (i.text || '文字').split('\n')[0].slice(0, 12)
         case 'stamp': return `印章 ${i.name}`.trim()
         case 'map': return `地圖 ${i.name}`
-        case 'ap': return artName('ap', i.art)
-        case 'icon': return `貼紙 ${artName('icon', i.art)}`
+        case 'ap': return i.name ? `阿琵 ${i.name}` : '阿琵'
+        case 'icon': return `貼紙 ${iconName(i.art)}`
         case 'badge': return `貼紙 ${i.name}`
         case 'tape': return '紙膠帶'
         case 'ticket': return `車票 ${i.ticket.title}`
