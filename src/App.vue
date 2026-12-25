@@ -138,6 +138,7 @@ import { startDiary } from './services/diary'
 import { startActual } from './services/actual'
 import { startRefunds } from './services/refunds'
 import { startTickets } from './services/tickets'
+import { startRates } from './services/rates'
 import { startStamps } from './services/stampBox'
 import { startPassport } from './services/passport'
 import { startWardrobe } from './services/wardrobe'
@@ -211,6 +212,7 @@ onMounted(() => {
   startActual()
   startRefunds()
   startTickets()
+  startRates()
   startStamps()
   // 旅行護照：行程結束後自動整理一份到自己的護照
   startPassport()

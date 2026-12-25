@@ -64,6 +64,8 @@
         <font-awesome-icon icon="fa-solid fa-chevron-right" class="text-xs text-[#6E695F]" />
       </RouterLink>
 
+      <RainCard v-if="!activeDay && phase.phase === 'before'" :now="now" />
+
       <!-- 出發倒數：這個時間點該做的事（勾了會寫進清單的「行前準備」） -->
       <section v-if="!activeDay && (countdownTasks.length || bookingTodo)" class="rounded-[18px] bg-white border border-[#EDE6D3] px-4 py-3" data-test="today-countdown-tasks">
         <div class="flex items-center text-xs text-[#6E695F] mb-1">
@@ -132,6 +134,8 @@
         <TodayBento :dayIndex="dayIndex" :day="activeDay" :isoDate="isoDate" :now="now" :nowNext="nowNext" :weather="weather" :stay="stay"
           :tomorrowFirst="tomorrowFirst" :place="placeName" :spend="spend" :planned="planned" :money="money"
           :stops="stops" :canCheckIn="canCheckIn" :demo="demo" :near="near" @arrive="arrive" @leave="leave" @undo="e => record(e.id!, null)" />
+
+        <RainCard v-if="phase.phase === 'during' && previewIndex === null" :now="now" />
 
         <div class="grid gap-4 md:grid-cols-2 items-start">
         <div class="flex flex-col gap-4 min-w-0">
@@ -295,6 +299,7 @@ import { useNearStop } from '../composables/useNearStop'
 import { useNotificationStore } from '../stores/notification'
 import { useTripListStore } from '../stores/tripList'
 import TodayBento from '../components/today/TodayBento.vue'
+import RainCard from '../components/rain/RainCard.vue'
 import { REPLAN_REASONS, remainingEvents, type ReplanReason } from '../services/replan'
 import {
   dayIsoDate, nowMinutes, plannedSpend, spendOn, tomorrowSummary, tonightStay, tripPhase
