@@ -133,6 +133,18 @@ service cloud.firestore {
       allow create, update: if signedIn() && me() == uid && actualOk(request.resource.data);
     }
 
+    // 退稅進度：每人每趟一份，只有本人能讀寫
+    function refundsOk(d) {
+      return d.keys().hasOnly(['v', 'marks', 'updatedAt'])
+        && d.v is int
+        && d.marks is map && d.marks.size() <= 600
+        && d.updatedAt is string && d.updatedAt.size() <= 40;
+    }
+    match /users/{uid}/refunds/{tripId} {
+      allow read, delete: if signedIn() && me() == uid;
+      allow create, update: if signedIn() && me() == uid && refundsOk(request.resource.data);
+    }
+
     // 圖鑑：每人每趟一份「去了哪些地方」，只有本人能讀寫
     // 上限跟 src/utils/collection.ts 的 FACTS_LIMITS 一致
     function collectionOk(d) {

@@ -209,6 +209,8 @@ export interface Expense {
     card?: string;
     /** 在那張卡的加碼通路刷的 */
     cardBonus?: boolean;
+    /** 日本退稅：結帳時有辦免稅；by 是用誰的護照買的（旅伴 ID）。辦理進度在 services/refunds.ts */
+    refund?: { by: string };
 }
 
 /** 旅伴的收款帳號（結算時給別人轉帳用） */

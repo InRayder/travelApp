@@ -191,6 +191,7 @@ const analyze = async () => {
         defaultDate: defaultDate(),
         travelers: store.travelers,
         payer: myTraveler.value || store.travelers[0] || '',
+        japan: dest.id === 'jp',
       })
       if (currencyMissing) notify.add(`收據是 ${r.currency}，這趟還沒有這個幣別，先用 ${expense.currency} 填入，請確認金額`, 'info')
       draft.value = expense

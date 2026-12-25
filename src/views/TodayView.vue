@@ -124,6 +124,8 @@
         <section v-if="isLastDay && store.destination.id === 'jp'" class="rounded-[18px] bg-[#FFF6DC] border border-[#F1DDB0] px-4 py-3" data-test="today-tax-refund">
           <h2 class="font-black">託運行李前，先辦退稅</h2>
           <p class="mt-0.5 text-[14px] leading-relaxed text-[#55504A]">買的人自己帶護照去退稅機台，東西和收據先別放進託運行李。同一張收據少帶一樣，整張都不能退。</p>
+          <p v-if="refundTotal.todo" class="mt-1 text-[15px] font-black" data-test="today-refund-todo">有 {{ refundTotal.todo }} 張收據要辦</p>
+          <button type="button" class="mt-2 w-full h-12 rounded-2xl bg-[#1F5A3A] text-white font-black" data-test="today-refund-open" @click="refundOpen = true">{{ refundPeople.length ? '打開退稅清單' : '看怎麼辦' }}</button>
           <a :href="TAX_REFUND_URL" target="_blank" rel="noopener" class="min-h-11 -mb-2 inline-flex items-center gap-1.5 text-[13px] font-bold text-[#8A6A06]">看觀光廳說明（日文）<font-awesome-icon icon="fa-solid fa-arrow-up-right-from-square" class="text-[11px]" /></a>
         </section>
 
@@ -268,6 +270,7 @@
 
     <ActualDaySheet v-if="activeDay" :isOpen="actualOpen" :day="activeDay" :date="isoDate" :stops="stops" :demo="demo" @close="actualOpen = false" @set="record" />
     <DiaryModal v-if="activeDay" :isOpen="diaryOpen" :dayIndex="dayIndex" :date="isoDate" @close="diaryOpen = false" />
+    <RefundSheet :isOpen="refundOpen" @close="refundOpen = false" />
     <ReplanModal v-if="activeDay" :isOpen="replanOpen" :dayIndex="dayIndex" :nowMin="nowMinutes(now)" :weather="weatherText" :stay="stay"
       :initialReason="replanReason" @close="replanOpen = false" @applied="lastReplan = $event" />
   </div>
@@ -296,6 +299,8 @@ import {
 import { fetchDayWeather, type DayWeather } from '../services/weather'
 import { expensesInCurrency } from '../utils/settlementUtil'
 import { COUNTDOWN_TASKS, TAX_REFUND_URL, tasksFor } from '../data/countdownTasks'
+import RefundSheet from '../components/refund/RefundSheet.vue'
+import { useRefunds } from '../components/refund/useRefunds'
 import { listBookings, shortDate } from '../utils/booking'
 import { useAiAvailable } from '../composables/useAiAvailable'
 import { passportEntries } from '../services/passport'
@@ -397,6 +402,8 @@ const progress = computed(() => {
   return { done, total, pct: total ? Math.round(done / total * 100) : 0 }
 })
 
+const refundOpen = ref(false)
+const { people: refundPeople, total: refundTotal } = useRefunds()
 const isLastDay = computed(() => dayIndex.value >= 0 && dayIndex.value === store.days.length - 1)
 
 // 明天預告

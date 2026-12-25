@@ -14,6 +14,8 @@ export interface ReceiptResult {
     category: string
     /** 收據上的日期，M/D 格式；看不到就是空字串 */
     date: string
+    /** 收據上有免稅、退稅字樣 */
+    taxFree?: boolean
     items: ReceiptItem[]
 }
 
@@ -26,6 +28,7 @@ const RECEIPT_SCHEMA: Schema = {
         currency: { type: Type.STRING, description: 'ISO 4217 幣別代碼，例如 JPY' },
         category: { type: Type.STRING, enum: ['food', 'shop', 'transport', 'stay', 'fun', 'flight'] },
         date: { type: Type.STRING, description: '收據日期 M/D（例如 1/5），看不到就空字串' },
+        taxFree: { type: Type.BOOLEAN, description: '收據上有「免税」「免税対象」「Tax Free」「Tax Refund」等退稅字樣才是 true；只寫「税込」「内税」「軽減税率」不算' },
         items: {
             type: Type.ARRAY,
             items: {
@@ -56,6 +59,7 @@ export async function readReceipt(image: AiImage, ctx: { config?: AiCallConfig |
         currency: String(r.currency || ctx.currencyHint).toUpperCase().trim(),
         category: String(r.category || 'food'),
         date: String(r.date || '').trim(),
+        taxFree: r.taxFree === true,
         items: Array.isArray(r.items) ? r.items.slice(0, 15) : [],
     }
 }
@@ -69,6 +73,8 @@ export function receiptToExpense(r: ReceiptResult, ctx: {
     defaultDate: string
     travelers: string[]
     payer: string
+    /** 日本行程才標退稅 */
+    japan?: boolean
 }): { expense: Expense; currencyMissing: boolean } {
     const currencyMissing = !(r.currency in ctx.currencies)
     const title = r.storeZh && r.storeZh !== r.store ? `${r.storeZh}（${r.store}）` : (r.store || '收據')
@@ -86,6 +92,7 @@ export function receiptToExpense(r: ReceiptResult, ctx: {
             splitMethod: 'average',
             involved: [...ctx.travelers],
             customShares: {},
+            ...(r.taxFree && ctx.japan && r.currency === 'JPY' && ctx.payer ? { refund: { by: ctx.payer } } : {}),
         },
     }
 }
