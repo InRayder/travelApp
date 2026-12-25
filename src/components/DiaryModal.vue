@@ -97,6 +97,7 @@
 
 <script setup lang="ts">
 import { computed, reactive, ref, toRef, watch } from 'vue'
+import { withWait } from '../composables/useWait'
 import { useDynamicZIndex } from '../composables/useZIndex'
 import { useTripStore } from '../stores/trip'
 import { useNotificationStore } from '../stores/notification'
@@ -213,7 +214,7 @@ async function save() {
     const user = getCloudUser()
     const name = diary.cloud && user ? diaryName(user.uid, user.name) : '我'
     const add = diary.cloud && !storageReady() ? [] : newPhotos.value
-    await saveDiary(props.date, { text: text.value, mood: mood.value, ratings: ratings.value, keep: keep.value, add }, name)
+    await withWait(add.length ? '正在上傳照片' : '正在儲存日記', () => saveDiary(props.date, { text: text.value, mood: mood.value, ratings: ratings.value, keep: keep.value, add }, name))
     notify.add('記下來了，明天見！', 'success')
     emit('saved')
     emit('close')

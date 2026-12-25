@@ -26,6 +26,7 @@
     </div>
     
     <div class="no-print"><GlobalNotification /></div>
+    <WaitOverlay />
     <!-- 預覽版標記：裝到手機時跟正式版分得出來 -->
     <div
       v-if="previewText"
@@ -84,6 +85,8 @@ import SettingsModal from './components/SettingsModal.vue'
 import AiAssistantModal from './components/AiAssistantModal.vue'
 import AiSnapModal from './components/AiSnapModal.vue'
 import { useRouteLoading } from './composables/useRouteLoading'
+import { startWait } from './composables/useWait'
+import WaitOverlay from './components/WaitOverlay.vue'
 import { openAiSnap } from './composables/useAiSnap'
 import InstallPrompt from './components/InstallPrompt.vue'
 // 開場影片只在第一次打開（或重看）時才下載
@@ -286,6 +289,13 @@ watch(
 
 // 切換行程時：雲端行程開始同步，本機行程停止同步
 watch(() => tripListStore.activeTripId, () => { void syncActiveTrip() })
+
+// 這台裝置第一次打開某個雲端行程：內容拿到前先擋住，免得在空白行程上改了又被雲端蓋掉
+let firstLoaded: (() => void) | null = null
+watch(() => syncState.firstLoad && !store.isOnboardingOpen, loading => {
+  firstLoaded?.()
+  firstLoaded = loading ? startWait('正在打開行程', '第一次在這台裝置打開，要先從雲端下載') : null
+})
 
 onBeforeUnmount(() => {
   window.removeEventListener('beforeinstallprompt', handleInstallPrompt)

@@ -38,6 +38,8 @@ export const syncState = reactive({
     error: '' as string,
     /** 雲端行程已被刪除或自己已被移出時為 true */
     lost: false,
+    /** 這台裝置第一次打開這個雲端行程，內容還沒拿到（這時改的東西會被雲端蓋掉） */
+    firstLoad: false,
     /** 作用中雲端行程的成員（給「設定 → 成員」顯示） */
     members: [] as MemberInfo[],
     ownerId: '' as string
@@ -161,6 +163,7 @@ export function stopTripSync() {
     session.unsubs.forEach(u => u())
     session = null
     syncState.status = 'idle'
+    syncState.firstLoad = false
     syncState.tripId = null
     syncState.members = []
     syncState.ownerId = ''
@@ -179,6 +182,7 @@ async function startTripSync(tripId: string) {
     const hadSynced = loadSynced(tripId) !== null
     syncState.tripId = tripId
     syncState.status = 'loading'
+    syncState.firstLoad = !hadSynced
     syncState.lost = false
     syncState.error = ''
 
@@ -192,6 +196,7 @@ async function startTripSync(tripId: string) {
             syncState.error = e?.message || String(e)
         }
         syncState.status = 'error'
+        syncState.firstLoad = false
     }
 
     const markLoaded = (key: string) => {
@@ -199,6 +204,7 @@ async function startTripSync(tripId: string) {
         s.ready = true
         // 這台裝置第一次同步這個行程：沒有「上次確認的版本」可比，以雲端為準
         applyRemote(!hadSynced)
+        syncState.firstLoad = false
     }
 
     s.unsubs.push(onSnapshot(doc(db, 'trips', tripId), { includeMetadataChanges: true }, snap => {

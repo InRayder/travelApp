@@ -32,6 +32,7 @@
 
 <script setup lang="ts">
 import { computed, nextTick, ref, shallowRef, watch } from 'vue'
+import { withWait } from '../../composables/useWait'
 import ConfirmModal from '../ConfirmModal.vue'
 import StampLookFields from './StampLookFields.vue'
 import StampRetouchModal from './StampRetouchModal.vue'
@@ -128,7 +129,7 @@ async function update() {
   try {
     const o = { ...look.value, name: look.value.name.trim() }
     const { place: _place, trip: _trip, ...rest } = props.stamp
-    await saveStamp({ ...rest, ...o, ...(ops.value.length ? { art: finalArt().toDataURL('image/png') } : {}), image: stampThumb(finalArt(), o), ...(place.value ? { place: { ...place.value } } : {}), ...(trip.value !== undefined ? { trip: trip.value && { ...trip.value } } : {}) })
+    await withWait('正在儲存印章', () => saveStamp({ ...rest, ...o, ...(ops.value.length ? { art: finalArt().toDataURL('image/png') } : {}), image: stampThumb(finalArt(), o), ...(place.value ? { place: { ...place.value } } : {}), ...(trip.value !== undefined ? { trip: trip.value && { ...trip.value } } : {}) }))
     emit('close')
   } catch (e) {
     error.value = (e as Error).message
@@ -140,7 +141,8 @@ async function update() {
 async function remove() {
   if (!props.stamp) return
   try {
-    await deleteStamp(props.stamp.id)
+    const id = props.stamp.id
+    await withWait('正在刪除印章', () => deleteStamp(id))
     emit('close')
   } catch (e) {
     error.value = (e as Error).message

@@ -83,6 +83,7 @@
 
 <script setup lang="ts">
 import { computed, nextTick, reactive, ref, shallowRef, toRef, watch } from 'vue'
+import { withWait } from '../../composables/useWait'
 import { useDynamicZIndex } from '../../composables/useZIndex'
 import { useTripStore } from '../../stores/trip'
 import { makeInk, readPhoto } from '../../services/stampMaker'
@@ -348,7 +349,7 @@ async function save() {
     // 對得上的行程記下來，之後行程刪了也還知道；對不上就留著，以後再照日期對
     const at = tripOfStamp({ trip: trip.value, date: o.date }, trips.value, activeId.value)
     const stamp: Stamp = { ...o, id: newStampId(), art: art.toDataURL('image/png'), image: stampThumb(art, o), createdAt: new Date().toISOString(), ...(place.value ? { place: { ...place.value } } : {}), ...(at ? { trip: { id: at.id, title: at.title } } : trip.value === null ? { trip: null } : {}) }
-    await saveStamp(stamp)
+    await withWait('正在儲存印章', () => saveStamp(stamp))
     emit('saved', stamp)
     emit('close')
   } catch (e) {

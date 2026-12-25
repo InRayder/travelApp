@@ -33,6 +33,7 @@
 
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
+import { withWait } from '../../composables/useWait'
 import type { PaymentAccount } from '../../stores/types'
 import { payProfile, saveMyPayments, publishMyPayments } from '../../services/payProfile'
 import { syncState } from '../../services/cloudSync'
@@ -56,9 +57,11 @@ async function save() {
   error.value = ''
   savedHint.value = ''
   try {
-    await saveMyPayments(list.value)
-    // 開著的雲端行程立刻更新（其他行程打開時會自動補上）
-    if (syncState.tripId) await publishMyPayments(syncState.tripId, payProfile.accounts).catch(() => {})
+    await withWait('正在儲存收款帳號', async () => {
+      await saveMyPayments(list.value)
+      // 開著的雲端行程立刻更新（其他行程打開時會自動補上）
+      if (syncState.tripId) await publishMyPayments(syncState.tripId, payProfile.accounts).catch(() => {})
+    })
     savedHint.value = '已儲存'
   } catch (e) {
     error.value = e instanceof Error && e.message ? `儲存失敗：${e.message}` : '儲存失敗，請稍後再試'

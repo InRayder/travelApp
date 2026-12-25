@@ -18,7 +18,7 @@ const mountModal = async (props: Record<string, any>) => {
     const wrapper = mount(EditEventModal, {
         props: { isOpen: false, ...props },
         global: {
-            stubs: { FontAwesomeIcon: true, 'font-awesome-icon': true, transition: false, LoadingAnimation: true, GuideModal: true }
+            stubs: { FontAwesomeIcon: true, 'font-awesome-icon': true, transition: false, GuideModal: true }
         },
         attachTo: document.body
     })

@@ -190,6 +190,7 @@
 
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
+import { withWait } from '../../composables/useWait'
 import { useAuthStore } from '../../stores/auth'
 import { useTripListStore } from '../../stores/tripList'
 import { syncState, uploadLocalTrip, type MemberInfo } from '../../services/cloudSync'
@@ -225,7 +226,7 @@ const pickTraveler = (m: MemberInfo, value: string) => {
   void run(async () => {
     // 新旅伴會由雲端同步回來，不在本機另外改（沒有編輯權限的人本機改了也推不上去）
     await setMemberTraveler(activeTrip.value!.id, m.uid, addNew ? { newName: m.name } : { travelerId: value })
-  }, '設定旅伴失敗')
+  }, '設定旅伴失敗', '正在儲存')
 }
 
 const busy = ref(false)
@@ -284,10 +285,11 @@ const loadInvites = async () => {
 }
 watch(() => [activeTrip.value?.id, isOwner.value, auth.user?.uid], loadInvites, { immediate: true })
 
-const run = async (fn: () => Promise<void>, failMsg: string) => {
+/** title 有填就擋住整個畫面；不填的由 fn 自己決定哪一段要擋 */
+const run = async (fn: () => Promise<void>, failMsg: string, title = '') => {
   busy.value = true
   try {
-    await fn()
+    await (title ? withWait(title, fn) : fn())
   } catch (e: any) {
     dialog.openAlert(failMsg + '：' + (e?.message || e))
   } finally {
@@ -297,10 +299,11 @@ const run = async (fn: () => Promise<void>, failMsg: string) => {
 
 const upload = () => run(async () => {
   if (activeTrip.value) await uploadLocalTrip(activeTrip.value.id)
-}, '上傳失敗')
+}, '上傳失敗', '正在上傳行程')
 
 const create = () => run(async () => {
-  const inv = await createInvite(activeTrip.value!.id, { canEdit: newCanEdit.value, canExpense: newCanExpense.value, days: newDays.value })
+  // 只擋產生連結這一段，後面會打開手機的分享視窗
+  const inv = await withWait('正在產生邀請連結', () => createInvite(activeTrip.value!.id, { canEdit: newCanEdit.value, canExpense: newCanExpense.value, days: newDays.value }))
   invites.value = [inv, ...invites.value]
   await showQr(inv)
   await share(inv)
@@ -335,7 +338,7 @@ const revoke = (inv: InviteInfo) => {
       await revokeInvite(inv.code)
       invites.value = invites.value.filter(i => i.code !== inv.code)
       if (qrFor.value === inv.code) qrFor.value = ''
-    }, '作廢失敗')
+    }, '作廢失敗', '正在作廢連結')
   })
 }
 
@@ -345,12 +348,12 @@ const setPerm = (m: MemberInfo, key: 'canEdit' | 'canExpense', value: boolean) =
       canEdit: key === 'canEdit' ? value : m.canEdit,
       canExpense: key === 'canExpense' ? value : m.canExpense
     })
-  }, '修改權限失敗')
+  }, '修改權限失敗', '正在儲存')
 }
 
 const confirmRemove = (m: MemberInfo) => {
   dialog.open('移除成員', `確定要把「${m.name}」移出這個行程嗎？對方的裝置上會看不到這個行程，之前拿到的邀請連結也不能再用。`, () => {
-    void run(() => removeMember(activeTrip.value!.id, m.uid), '移除失敗')
+    void run(() => removeMember(activeTrip.value!.id, m.uid), '移除失敗', '正在移除成員')
   })
 }
 
@@ -360,7 +363,7 @@ const confirmLeave = () => {
     void run(async () => {
       await leaveTrip(activeTrip.value!.id)
       notify.add(`已退出「${title}」`, 'success')
-    }, '退出失敗')
+    }, '退出失敗', '正在退出行程')
   })
 }
 </script>

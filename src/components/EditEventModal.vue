@@ -252,11 +252,6 @@
       </div>
     </div>
   </transition>
-  <!-- Loading Animation -->
-  <LoadingAnimation 
-    :show="isGuideGenerating || isAiLoading" 
-    :message="loadingMessage"
-  />
 
   <!-- Guide Review Modal -->
   <GuideModal 
@@ -272,6 +267,7 @@
 import SearchSuggestions from './SearchSuggestions.vue'
 import { setGrounding } from '../services/grounding'
 import { ref, watch, toRaw, nextTick, computed, toRef } from 'vue'
+import { withWait } from '../composables/useWait'
 import { useTripStore } from '../stores/trip.ts'
 import type { Event as TripEvent } from '../stores/trip.ts'
 import { diffMinutes, addMinutes } from '../utils/time.ts'
@@ -288,7 +284,6 @@ import {
 } from '../utils/eventForm'
 import { useCostInput } from '../composables/useCostInput'
 import { useLayoutMode } from '../composables/useLayoutMode'
-import LoadingAnimation from './LoadingAnimation.vue'
 import GuideModal from './GuideModal.vue'
 import TimeInput from './common/TimeInput.vue'
 import StayInfoFields from './event-edit/StayInfoFields.vue'
@@ -348,12 +343,6 @@ const aiReasoning = ref<{ index: number, text: string } | null>(null)
 const showGuideReview = ref(false)
 const generatedGuideData = ref<{ title: string, data: any } | null>(null)
 
-const loadingMessage = computed(() => {
-  if (isGuideGenerating.value) return 'AI 正在為您規劃深度導覽...'
-  if (isAiLoading.value) return 'AI 正在分析最佳交通方案...'
-  return ''
-})
-
 const form = ref<TripEvent>({ ...createEmptyEventForm('JPY'), transports: [] })
 const previousEvent = computed(() => props.dayIndex === undefined ? null
   : findPreviousEvent(store.days, props.dayIndex, !!props.isAdding, props.initialData?.id, props.insertIndex))
@@ -404,10 +393,11 @@ const generateGuide = async () => {
   }
 
   isGuideGenerating.value = true
+  const target = form.value, { title, location } = form.value
   try {
-    const guide: GeneratedGuide | null = await generateEventGuide(aiSettings, form.value.title, form.value.location, store.destination.placeEn)
-    if (guide) {
-      generatedGuideData.value = { title: form.value.title, data: guide }
+    const guide: GeneratedGuide | null = await withWait('阿琵去找導覽資料', () => generateEventGuide(aiSettings, title, location, store.destination.placeEn), '寫好會先給你看', true)
+    if (guide && props.isOpen && form.value === target) {
+      generatedGuideData.value = { title, data: guide }
       showGuideReview.value = true
     }
   } catch (e) {
@@ -453,15 +443,17 @@ const suggestTransport = async (transportIndex: number) => {
 
   isAiLoading.value = true
   aiReasoning.value = null
+  // 等的時候可以先離開；回來前如果換了別張卡片，結果就不要填進去
+  const target = form.value, destination = form.value.location, destinationTime = form.value.time
   try {
-    const data = await suggestEventTransport(aiSettings, {
+    const data = await withWait('阿琵去查怎麼搭車', () => suggestEventTransport(aiSettings, {
       fromLocation: prev.location,
       fromTime: prev.time,
-      toLocation: form.value.location,
-      toTime: form.value.time,
+      toLocation: destination,
+      toTime: destinationTime,
       place: store.destination.placeEn
-    })
-    if (data) {
+    }), '查好會直接填進去', true)
+    if (data && props.isOpen && form.value === target) {
       if (!form.value.transports) form.value.transports = []
       applyAiTransportSuggestion(form.value.transports, transportIndex, data)
       if (data.reasoning) aiReasoning.value = { index: transportIndex, text: data.reasoning }
