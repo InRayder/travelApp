@@ -105,7 +105,8 @@ const lines = computed(() => {
   const r = result.value
   if (!r) return []
   const out: string[] = []
-  const missing = stops.value.length - points.value.length
+  // 「午餐」這種還沒挑店的本來就沒有位置，不用提
+  const missing = stops.value.filter(s => !hasPoint(s.event) && s.event.dish !== 'none').length
   if (r.failed) out.push(view.value.groups.length ? `有些地方現在查不到，上面的可能不是最新的（${clock(r.at)} 查）。` : '現在查不到氣象警報，不代表沒有。')
   else if (inJapan.value && !view.value.groups.length) out.push(`${props.preview ? '用現在的警報看這兩天的地點' : '今天和明天要去的地方'}：沒有氣象警報（${clock(r.at)} 查）。`)
   else if (nowhere.value) out.push(`還沒支援${store.destination.country}的氣象警報。`)

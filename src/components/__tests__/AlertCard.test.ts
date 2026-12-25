@@ -57,7 +57,7 @@ describe('氣象警報', () => {
         expect(el('alert-move').exists()).toBe(false)
     })
     it('沒有警報、沒有位置的站、不認得的新代碼', async () => {
-        const a = await show(reply(), [{ dateStr: '1/4', events: [ev('下午', '15:00'), ev('沒位置', '16:00', { lat: undefined, lng: undefined })] }])
+        const a = await show(reply(), [{ dateStr: '1/4', events: [ev('下午', '15:00'), ev('沒位置', '16:00', { lat: undefined, lng: undefined }), ev('晚餐', '18:00', { lat: undefined, lng: undefined, dish: 'none' })] }])
         expect(a.el('alert-note').text()).toContain('沒有氣象警報')
         expect(a.el('alert-note').text()).toContain('有 1 站沒有準確的地圖位置')
         const b = await show(reply({ areas: [{ ...FUK, alerts: [alert(0, '', '99')] }] }))
