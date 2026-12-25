@@ -54,6 +54,14 @@
             <font-awesome-icon icon="fa-solid fa-wrench" class="mr-1" />時間和交通問題一次修好（{{ timingCount }} 個）
           </button>
 
+          <section v-if="orders.length" class="flex flex-col gap-2" data-test="check-orders">
+            <h4 class="text-sm font-black text-[#55504A]">可以更順路</h4>
+            <button v-for="o in orders" :key="o.day" type="button" class="min-h-12 px-4 py-2 rounded-2xl bg-[#EEF3E6] border border-[#D3DEC3] flex items-center gap-3 text-left text-sm text-[#33421F]" :data-test="`check-order-${o.day}`" @click="openOrder(o.day)">
+              <span class="flex-1 min-w-0">Day {{ o.day + 1 }} 換個順序，少繞約 <b class="whitespace-nowrap">{{ kmText(o.km) }}</b></span>
+              <span class="shrink-0 font-bold underline underline-offset-4">看順序</span>
+            </button>
+          </section>
+
           <section v-for="g in grouped" :key="g.dayIndex" class="flex flex-col gap-2" :data-test="`check-day-${g.dayIndex}`">
             <h4 class="text-sm font-black text-[#55504A]">Day {{ g.dayIndex + 1 }}<span class="font-normal text-[#8A8478]"> · {{ days[g.dayIndex]?.dateStr }}</span></h4>
             <div v-for="it in g.items" :key="it.id" class="rounded-2xl bg-white border px-4 py-3 flex gap-3"
@@ -95,6 +103,8 @@ import SavingsPanel from './savings/SavingsPanel.vue'
 import SearchSuggestions from './SearchSuggestions.vue'
 import { dislikedFor } from '../services/experience'
 import { dislikedChecks } from '../utils/experience'
+import { orderBox, useRouteOrder } from '../composables/useRouteOrder'
+import { kmText } from '../utils/routeOrder'
 
 export type CheckTab = 'issues' | 'savings'
 const TABS: { id: CheckTab; label: string }[] = [{ id: 'issues', label: '問題' }, { id: 'savings', label: '省錢' }]
@@ -200,6 +210,11 @@ function fixAllTiming() {
   }
   notify.add(n ? `調整了 ${n} 站的時間或交通` : '沒有可以自動調整的', n ? 'success' : 'info')
 }
+
+/** 換個順序可以少繞路的天；在行程頁收起來的這裡還看得到 */
+const { plans } = useRouteOrder()
+const orders = computed(() => plans.value.flatMap((p, day) => p ? [{ day, km: p.savedKm }] : []))
+const openOrder = (day: number) => { emit('go', day); emit('close'); orderBox.day = day }
 
 const ignore = (it: CheckIssue) => ignored.add(it.id)
 const goTo = (it: CheckIssue) => { emit('go', it.dayIndex, it.eventId); emit('close') }

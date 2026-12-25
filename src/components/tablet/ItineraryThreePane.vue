@@ -47,6 +47,7 @@
           <span class="flex-1 min-w-0 text-sm truncate"><b>今天退房 {{ time(checkoutHotel.stayInfo?.checkOut || '11:00') }}</b>・{{ checkoutHotel.title }}</span>
         </div>
 
+        <OrderBar :dayIndex="currentDayIndex" class="mb-3" />
         <div ref="listEl" class="flex flex-col gap-1.5">
           <div v-for="(item, idx) in events" :key="item.id || idx" class="sortable-item">
             <div v-if="item.transports?.length || idx > 0" class="ml-5 pl-4 border-l-2 border-dashed border-[#D7E3F0] py-1.5 mb-1.5">
@@ -174,6 +175,7 @@ import { ticketsOf } from '../../services/tickets'
 import { placeLink } from '../../utils/foodLink'
 import { kindOf } from '../../utils/placeKind'
 import KindChip from '../kind/KindChip.vue'
+import OrderBar from '../order/OrderBar.vue'
 
 const props = defineProps<{
   days: Day[]
