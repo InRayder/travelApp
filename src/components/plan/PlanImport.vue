@@ -24,16 +24,19 @@
   <!-- 讀到了：確認要加哪些 -->
   <div v-else class="grid gap-4 md:gap-6" :class="wide && !portrait ? 'grid-cols-[minmax(0,.42fr)_minmax(0,.58fr)] items-start' : ''">
     <div class="flex flex-col gap-4 min-w-0" :class="wide && !portrait ? 'sticky top-0' : ''">
+      <div v-if="lists.length > 1" role="group" aria-labelledby="imp-list">
+        <div class="flex items-center gap-2 mb-1.5">
+          <h2 id="imp-list" class="flex-1 text-base font-bold">選這趟要用的清單</h2>
+          <button type="button" class="min-h-11 px-2 text-sm font-bold text-[#7A5B00] underline underline-offset-4" data-test="plan-import-all-lists" @click="allLists">{{ use.size === lists.length ? '全部不選' : '全部選' }}</button>
+        </div>
+        <div class="flex flex-wrap gap-2">
+          <button v-for="(l, i) in lists" :key="i" type="button" class="max-w-full truncate" :class="chip(use.has(i))" :aria-pressed="use.has(i)" data-test="plan-import-list" @click="flip(i)">{{ l.name }} {{ l.places.length }}</button>
+        </div>
+      </div>
       <div v-if="cities.length" role="group" aria-labelledby="imp-city">
         <h2 id="imp-city" class="text-base font-bold mb-2">這趟去哪裡</h2>
         <div class="flex flex-wrap gap-2">
           <button v-for="c in cities" :key="c.name" type="button" :class="chip(c.name === city?.name)" :aria-pressed="c.name === city?.name" data-test="plan-import-city" @click="pickCity(c)">{{ c.name }} {{ c.near }}</button>
-        </div>
-      </div>
-      <div v-if="lists.length > 1" role="group" aria-labelledby="imp-list">
-        <h2 id="imp-list" class="text-base font-bold mb-2">要哪幾張清單</h2>
-        <div class="flex flex-wrap gap-2">
-          <button v-for="(l, i) in lists" :key="i" type="button" class="max-w-full truncate" :class="chip(!skip.has(i))" :aria-pressed="!skip.has(i)" data-test="plan-import-list" @click="flip(skip, i)">{{ l.name }} {{ l.places.length }}</button>
         </div>
       </div>
       <section v-if="city && (lost.length || finding)" :class="CARD" class="p-4 flex flex-col gap-2.5">
@@ -50,6 +53,7 @@
     </div>
 
     <div class="flex flex-col gap-4 min-w-0">
+      <p v-if="!use.size" class="py-6 text-center text-[#5F5A50]" data-test="plan-import-empty">檔案裡有 {{ lists.length }} 張清單，點一張就會列出裡面的地方。</p>
       <p v-if="over" class="rounded-2xl bg-[#FAF0D2] text-[#5C4500] px-4 py-3 text-sm font-semibold">一次最多加 {{ MAX_IMPORT }} 個，先取前面的。其他的可以取消幾張清單後再匯入一次。</p>
       <section v-for="g in groups" :key="g.id" :data-test="`plan-import-${g.id}`">
         <div class="flex items-center gap-2 mb-1.5">
@@ -105,9 +109,19 @@ const f = usePlanFlow()
 const wide = computed(() => !f.layout.isPhone.value)
 const portrait = computed(() => f.layout.mode.value === 'tablet-portrait')
 const lists = ref<GmapsList[]>([]), busy = ref(false), error = ref('')
-const skip = reactive(new Set<number>()), on = reactive<Record<string, boolean>>({}), kinds = reactive<Record<string, Kind>>({}), found = reactive<Record<string, Point>>({})
-const city = ref<City | null>(null)
-const flip = (s: Set<number>, i: number) => { if (!s.delete(i)) s.add(i) }
+const use = reactive(new Set<number>()), on = reactive<Record<string, boolean>>({}), kinds = reactive<Record<string, Kind>>({}), found = reactive<Record<string, Point>>({})
+const city = ref<City | null>(null), cityChosen = ref(false)
+const flip = (i: number) => { if (!use.delete(i)) use.add(i); guessCity() }
+const allLists = () => { if (use.size === lists.value.length) use.clear(); else lists.value.forEach((_, i) => use.add(i)); guessCity() }
+/** 照選到的清單猜去哪裡；自己點過城市就不再改 */
+function guessCity() {
+  if (cityChosen.value && city.value) return
+  // 從「挑選」進來的，城市已經選好了；清單裡都沒有那附近的才換
+  const here = f.center.value
+  const now = here && f.importFromPick.value ? { ...here, name: f.cityName.value, country: f.country.value, near: 0 } : null
+  city.value = null
+  city.value = now && (!points.value.length || points.value.some(p => distanceKm(now, p)! < TRIP_KM)) ? now : cities.value[0] || null
+}
 
 async function read(e: Event) {
   const input = e.target as HTMLInputElement, files = [...(input.files || [])]
@@ -119,10 +133,9 @@ async function read(e: Event) {
     const got = await readGmapsFiles(files)
     if (!got.length) { error.value = '檔案裡沒有找到地圖上的地點。確認匯出時勾的是「已儲存」，再選一次。'; return }
     lists.value = got
-    // 從「挑選」進來的，城市已經選好了；清單裡都沒有那附近的才換
-    const here = f.center.value
-    const now = here && f.importFromPick.value ? { ...here, name: f.cityName.value, country: f.country.value, near: 0 } : null
-    city.value = now && (!points.value.length || points.value.some(p => distanceKm(now, p)! < TRIP_KM)) ? now : cities.value[0] || null
+    // 只有一張就直接用；很多張時從空的開始點，不用一張張取消
+    if (got.length === 1) use.add(0)
+    guessCity()
   } catch (err) {
     console.warn('[plan] 讀不了匯出檔', err)
     error.value = typeof DecompressionStream === 'undefined' ? '這台裝置的瀏覽器不能直接打開壓縮檔，先解開再選裡面的 csv 檔。' : '這個檔案打不開，重新下載一次試試。'
@@ -131,7 +144,7 @@ async function read(e: Event) {
   }
 }
 
-const points = computed(() => lists.value.flatMap((l, i) => (skip.has(i) ? [] : l.places)).filter((p): p is GmapsPlace & Point => p.lat != null))
+const points = computed(() => lists.value.flatMap((l, i) => (use.has(i) ? l.places : [])).filter((p): p is GmapsPlace & Point => p.lat != null))
 /** 清單裡的地方在哪些城市，多的排前面 */
 const cities = computed<City[]>(() => {
   const n = new Map<(typeof CITIES)[number], number>()
@@ -149,12 +162,12 @@ const cities = computed<City[]>(() => {
   }
   return out.sort((a, b) => b.near - a.near).slice(0, 6)
 })
-const pickCity = (c: City) => { city.value = c }
+const pickCity = (c: City) => { city.value = c; cityChosen.value = true }
 
 const rows = computed<Row[]>(() => {
   const seen = new Set<string>(), out: Row[] = []
   lists.value.forEach((l, i) => {
-    if (skip.has(i)) return
+    if (!use.has(i)) return
     const byList = guessListKind(l.name)
     for (const p of l.places) {
       const key = `${p.name}|${p.lat?.toFixed(3) ?? ''}`
@@ -184,7 +197,7 @@ const groups = computed(() => {
 const picked = computed(() => rows.value.filter(isOn))
 const chosen = computed(() => picked.value.slice(0, MAX_IMPORT))
 const over = computed(() => picked.value.length > MAX_IMPORT)
-const addText = computed(() => (chosen.value.length ? `${chosen.value.length} 個全部加進想去的地方` : '先選要加的地方'))
+const addText = computed(() => (chosen.value.length ? `${chosen.value.length} 個全部加進想去的地方` : use.size ? '先選要加的地方' : '先選清單'))
 
 // ---- 沒有位置的，用名稱找 ----
 const lost = computed(() => chosen.value.filter(r => r.lat == null))
@@ -216,7 +229,8 @@ async function find() {
 const reset = () => {
   stopFind()
   lists.value = []
-  skip.clear()
+  use.clear()
+  cityChosen.value = false
   for (const r of [on, kinds, found]) for (const k in r) delete r[k]
   city.value = null
   findNote.value = ''
