@@ -14,6 +14,9 @@ export interface CountdownTask {
     to?: { label: string; path: string; query?: Record<string, string> }
 }
 
+/** 日本退稅（2026/11 起先付含稅價，出境時海關確認後才退）：觀光廳給旅客的問答 */
+export const TAX_REFUND_URL = 'https://www.mlit.go.jp/kankocho/tax-free/page01_000001_00023.html'
+
 export const COUNTDOWN_TASKS: CountdownTask[] = [
     { id: 'passport', text: '檢查護照有效期（6 個月以上）', from: 60 },
     { id: 'booking', text: '訂好機票與住宿', from: 60 },
@@ -25,6 +28,7 @@ export const COUNTDOWN_TASKS: CountdownTask[] = [
     { id: 'vjw', text: '填 Visit Japan Web（入境與海關）', from: 14, only: ['jp'], link: { label: 'Visit Japan Web', url: 'https://www.vjw.digital.go.jp/' } },
     { id: 'weather', text: '看當地天氣，決定要帶的衣服', from: 7 },
     { id: 'reserve', text: '確認餐廳、門票的預約時間', from: 7 },
+    { id: 'tax-refund', text: '看退稅新制：先付含稅價，回國託運行李前辦退稅', from: 7, only: ['jp'], link: { label: '觀光廳說明', url: TAX_REFUND_URL } },
     { id: 'offline', text: '下載離線地圖、存好訂房確認信', from: 3 },
     { id: 'checkin', text: '航班線上報到、選位', from: 1 },
     { id: 'charge', text: '行動電源充飽、行李秤重', from: 1 },

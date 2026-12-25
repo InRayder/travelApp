@@ -35,7 +35,7 @@
         </li>
       </ul>
     </template>
-    <p class="text-xs pp-muted">印章只存在這台裝置，換手機不會跟著過去。想留著就點開存成圖片。</p>
+    <p class="text-xs pp-muted" data-test="stamp-backup">{{ backupText }}</p>
     <StampMakerModal :isOpen="making" @close="making = false" @saved="onSaved" />
     <StampDetailModal :stamp="opened" @close="openId = ''" />
   </section>
@@ -72,6 +72,12 @@ function onSaved(s: Stamp) {
   notify.add('印章放進印章盒了', 'success')
 }
 
+const backupText = computed(() => ({
+  off: '沒有登入，印章只存在這台裝置。登入後會自動備份，換手機也看得到。',
+  busy: '正在備份到你的帳號…',
+  ok: '備份好了，換手機登入也看得到。旅伴看不到。',
+  wait: '先存在這台裝置，稍後會再備份。',
+}[stampBox.backup]))
 const placed = computed(() => group.value.stamps.filter(s => s.place))
 const opened = computed(() => stampBox.list.find(s => s.id === openId.value) || null)
 onMounted(() => { void loadStamps() })

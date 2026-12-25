@@ -2,17 +2,17 @@
   <!-- 旅途中的「今天」：手繪便當格。每格一眼看重點，點下去看細節或直接做事 -->
   <div class="grid grid-cols-2 sm:grid-cols-4 gap-2.5 lg:gap-4 auto-rows-[190px] sm:auto-rows-[210px] lg:auto-rows-[236px]" data-test="today-bento">
     <!-- 下一站 -->
-    <section ref="heroEl" class="ap-scene relative col-span-2 row-span-2 rounded-[22px] overflow-hidden bg-[#CFE6EE] text-[#20303A]"
-      :class="{ 'ap-rest': !heroAwake, 'td-on': jumping }" data-tour="today" data-test="today-next">
-      <svg aria-hidden="true" viewBox="0 0 600 490" preserveAspectRatio="xMidYMax slice" class="absolute inset-x-0 bottom-0 w-full h-[calc(100%-18px)] pointer-events-none" v-html="scenes.hero"></svg>
+    <section ref="heroEl" class="ap-scene relative col-span-2 row-span-2 rounded-[22px] overflow-hidden"
+      :class="{ 'ap-rest': !heroAwake, 'td-on': jumping }" :style="{ background: placeArt.bg, color: placeArt.ink }" :data-scene="scene" data-tour="today" data-test="today-next">
+      <svg aria-hidden="true" viewBox="0 0 600 490" preserveAspectRatio="xMidYMax slice" class="absolute inset-x-0 bottom-0 w-full h-[calc(100%-18px)] pointer-events-none" v-html="hero"></svg>
       <button type="button" class="absolute left-[42%] top-[38%] w-[42%] h-[36%] rounded-3xl focus-visible:outline-3 focus-visible:outline-[#2E2C29]" aria-label="讓阿琵跳一下" data-test="today-jump" @click="jump"></button>
       <div class="absolute left-3.5 right-3.5 top-[11px] flex flex-col items-start text-[13px] leading-snug pointer-events-none">
         <template v-if="next">
           <span>下一站 {{ next.time }}</span>
           <h2 class="max-w-full text-[22px] lg:text-[26px] leading-tight font-black line-clamp-2">{{ next.title }}</h2>
           <span v-if="heroNote" class="max-w-full truncate" data-test="today-hero-note">{{ heroNote }}</span>
-          <span class="mt-1 px-2.5 py-0.5 rounded-xl bg-[#FFFDF6] text-[15px] font-black tabular-nums" data-test="today-leave">{{ heroChip }}</span>
-          <button v-if="nowNext.here && nowNext.current && canCheckIn" type="button" class="mt-1.5 h-9 max-w-[70%] px-3 rounded-xl border-2 border-[#20303A]/70 bg-[#FFFDF6]/85 text-[13px] font-bold truncate pointer-events-auto" data-test="today-left" @click="emit('leave', nowNext.current)">離開{{ nowNext.current.title }}了</button>
+          <span class="mt-1 px-2.5 py-0.5 rounded-xl bg-[#FFFDF6] text-[#20303A] text-[15px] font-black tabular-nums" data-test="today-leave">{{ heroChip }}</span>
+          <button v-if="nowNext.here && nowNext.current && canCheckIn" type="button" class="mt-1.5 h-9 max-w-[70%] px-3 rounded-xl border-2 border-[#20303A]/70 bg-[#FFFDF6]/85 text-[#20303A] text-[13px] font-bold truncate pointer-events-auto" data-test="today-left" @click="emit('leave', nowNext.current)">離開{{ nowNext.current.title }}了</button>
         </template>
         <template v-else>
           <span>{{ nowNext.current ? nowNext.here ? `${nowNext.here.a || ''} 到，今天最後一站` : '現在，今天最後一站' : day.events.length ? '今天的行程都走完了' : '今天沒有排行程' }}</span>
@@ -22,7 +22,7 @@
       <div class="absolute inset-x-3 bottom-3 flex gap-2">
         <template v-if="next">
           <button type="button" class="h-12 px-3.5 rounded-2xl bg-[#2E2C29] text-[#FFFDF6] font-bold" data-test="today-how" @click="sheet = 'next'">怎麼去</button>
-          <a :href="directionsUrl(next)" target="_blank" rel="noopener" class="h-12 rounded-2xl flex items-center justify-center gap-2" :class="canCheckIn ? 'px-3.5 bg-[#FFFDF6] font-bold' : 'flex-1 bg-[#E6B422] text-[#2E2C29] font-black'" data-test="today-navigate">
+          <a :href="directionsUrl(next)" target="_blank" rel="noopener" class="h-12 rounded-2xl flex items-center justify-center gap-2" :class="canCheckIn ? 'px-3.5 bg-[#FFFDF6] text-[#20303A] font-bold' : 'flex-1 bg-[#E6B422] text-[#2E2C29] font-black'" data-test="today-navigate">
             <font-awesome-icon icon="fa-solid fa-diamond-turn-right" />導航
           </a>
         </template>
@@ -35,7 +35,7 @@
     <BentoTile :scene="sky.scene" :bg="sky.bg" :ink="sky.ink" label="今天天氣" :value="weather ? `${weather.min}°–${weather.max}°` : '還不知道'" :sub="weatherNote"
       data-test="today-weather" @click="sheet = 'weather'" />
 
-    <BentoTile :scene="scenes.book" bg="#CBDDC9" ink="#1F3A2E" label="旅行手札" :value="journalHas ? (fresh ? '有新素材' : `第 ${dayIndex + 1} 天`) : '做一本'"
+    <BentoTile :scene="book" bg="#CBDDC9" ink="#1F3A2E" label="旅行手札" :value="journalHas ? (fresh ? '有新素材' : `第 ${dayIndex + 1} 天`) : '做一本'"
       :sub="journalHas ? (fresh ? `多了 ${fresh} 樣可以貼` : '打開繼續寫') : '貼照片、寫字、蓋章'" :badge="journalHas && fresh ? fresh : undefined" :on="journalHas && fresh > 0" to="/journal" data-test="today-journal" />
 
     <BentoTile v-if="hasTrain" class="col-span-2" long :scene="TD_TRAIN" bg="#2E3350" ink="#FFFDF6" label="回住宿的末班車" :value="day.lastTrain?.time || '還沒查'" :sub="trainNote"
@@ -137,6 +137,7 @@ import type { DayWeather } from '../../services/weather'
 import { pushState } from '../../services/pushReminders'
 import { ideaPool, poolIdOf, poolVisible, rankPool, setPick, tallyOf } from '../../services/ideaPool'
 import { departureTime, directionsUrl, leaveText, nowMinutes } from '../../utils/today'
+import { heroScene } from '../../utils/heroScene'
 import { hm, isHm, lateText, minutesLate, recorded, type ActualStops, type LiveNext } from '../../utils/actual'
 import { getTransportIcon, getTransportTitle, legArrival } from '../../utils/transportDisplay'
 import { parseTime } from '../../utils/time'
@@ -152,6 +153,7 @@ import BentoTile from './BentoTile.vue'
 import LastTrainCard from './LastTrainCard.vue'
 import TodaySheet from './TodaySheet.vue'
 import { TD_BOOK, TD_CAMERA, TD_CLOUDY, TD_HERO, TD_ONSEN, TD_PALS, TD_PURSE, TD_RAINY, TD_SNOWY, TD_SUNNY, TD_TRAIN } from './art'
+import { PLACE_SCENES } from './placeScenes'
 import '../mascot/mascot.css'
 import './bento.css'
 
@@ -189,15 +191,20 @@ const sheet = ref<'' | 'next' | 'arrived' | 'weather' | 'train' | 'stay' | 'vote
 watch(() => props.dayIndex, () => { sheet.value = '' })
 
 // ---- 下一站 ----
+// 大格的圖跟著要去的地方換：神社走鳥居、水族館看鯨鯊、海邊衝浪…
+const scene = computed(() => heroScene(props.nowNext.next || props.nowNext.current, [...props.day.events].sort((a, b) => b.time.localeCompare(a.time))[0], nowMinutes(props.now)))
+const placeArt = computed(() => scene.value === 'sea' ? { bg: '#CFE6EE', ink: '#20303A', art: TD_HERO } : PLACE_SCENES[scene.value])
 // 阿琵在今天頁也戴衣櫃裡現在那頂帽子；戴斗笠時不用載入衣櫃的圖
-const scenes = shallowRef({ hero: TD_HERO, book: TD_BOOK })
+const wearHat = shallowRef((s: string) => s)
 watch(() => wearing.value.on.hat, async hat => {
-  if (hat === 'bamboo') { scenes.value = { hero: TD_HERO, book: TD_BOOK }; return }
+  if (hat === 'bamboo') { wearHat.value = s => s; return }
   try {
     const { swapHat } = await import('../mascot/doll')
-    if (wearing.value.on.hat === hat) scenes.value = { hero: swapHat(TD_HERO, hat), book: swapHat(TD_BOOK, hat) }
+    if (wearing.value.on.hat === hat) wearHat.value = s => swapHat(s, hat)
   } catch (e) { console.warn('[today] 帽子載不到', e) }
 }, { immediate: true })
+const hero = computed(() => wearHat.value(placeArt.value.art))
+const book = computed(() => wearHat.value(TD_BOOK))
 const heroEl = ref<HTMLElement | null>(null)
 const heroAwake = useOnScreen(heroEl)
 const jumping = ref(false)

@@ -25,7 +25,7 @@ import type { TripMeta, PaymentAccount } from '../stores/types'
 import { toAccountList } from '../utils/payment'
 import { resolveTravelerId } from '../utils/travelers'
 import { useNotificationStore } from '../stores/notification'
-import { deleteJournal, journalId, moveJournal } from './journal'
+import { backupJournals, deleteJournal, deleteJournalCloud, journalId, moveJournal, pullJournal } from './journal'
 import { deleteActual, moveActual } from './actual'
 import { moveFacts } from './collection'
 
@@ -680,6 +680,7 @@ export async function uploadLocalTrip(localId: string): Promise<string> {
         moveActual(localId, newId, '', user.uid)
         moveFacts(localId, newId, '', user.uid)
         await moveJournal(localId, journalId(newId, user.uid)).catch(e => console.warn('[journal] 手札沒有跟著搬過去', e))
+        void backupJournals(user.uid, [newId]).catch(e => console.warn('[journal] 手札還沒備份', e))
         if (store.id === localId) {
             store.id = newId
             store.ownerId = user.uid
@@ -741,6 +742,7 @@ export async function deleteTrip(tripId: string) {
     if (meta.cloud) await deleteCloudTrip(tripId)
     list.deleteTrip(tripId)
     void deleteJournal(journalId(tripId, (meta.cloud && currentUser?.uid) || '')).catch(e => console.warn('[journal] 手札沒有刪掉', e))
+    if (meta.cloud) void deleteJournalCloud(tripId, currentUser?.uid || '').catch(e => console.warn('[journal] 雲端的手札沒有刪掉', e))
     void deleteActual(tripId, meta.cloud ? currentUser?.uid : '').catch(e => console.warn('[actual] 實際紀錄沒有刪掉', e))
     if (store.id !== list.activeTripId) store.loadData(list.activeTripId)
 }
@@ -756,6 +758,10 @@ export async function unsyncTrip(cloudId: string): Promise<string> {
     const meta = list.trips.find(t => t.id === cloudId)
     if (!meta || !meta.cloud) throw new Error('找不到這個雲端行程')
     if (meta.role && meta.role !== 'owner') throw new Error('只有行程擁有者可以取消同步')
+
+    // 手札可能是在別台裝置做的：先拿回來，拿不到就把雲端那本留著
+    const uid = currentUser?.uid || ''
+    const gotJournal = await pullJournal(journalId(cloudId, uid)).then(() => true, e => { console.warn('[journal] 雲端的手札拿不回來', e); return false })
 
     const snapshot = readTripSnapshot(cloudId)
     const localId = crypto.randomUUID()
@@ -779,6 +785,7 @@ export async function unsyncTrip(cloudId: string): Promise<string> {
     list.uploadingIds.push(cloudId)
     try {
         await deleteCloudTrip(cloudId)
+        if (gotJournal) void deleteJournalCloud(cloudId, uid).catch(e => console.warn('[journal] 雲端的手札沒有刪掉', e))
         void deleteActual(cloudId, currentUser?.uid).catch(e => console.warn('[actual] 實際紀錄沒有刪掉', e))
     } finally {
         list.uploadingIds = list.uploadingIds.filter(id => id !== cloudId)

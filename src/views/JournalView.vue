@@ -3,7 +3,8 @@
   <div class="jv h-full" :class="{ 'is-reading': ui?.reading }" data-test="journal-view">
     <header class="jv-head">
       <button type="button" class="jv-ic" aria-label="返回" data-test="journal-back" @click="back"><font-awesome-icon icon="fa-solid fa-chevron-left" /></button>
-      <h1 class="flex-1 min-w-0 truncate text-[17px] font-black max-[359px]:invisible">{{ store.title || '我的旅行' }}</h1>
+      <h1 class="flex-1 min-w-0 truncate text-[17px] font-black max-[359px]:invisible" :class="{ 'max-[479px]:invisible': cloudNote }">{{ store.title || '我的旅行' }}</h1>
+      <button v-if="desk && cloudNote" type="button" class="jv-ic" :aria-label="cloudNote.text" data-test="journal-cloud" :data-state="journalBackup.state" @click="tellCloud"><font-awesome-icon :icon="cloudNote.icon" :spin="journalBackup.state === 'busy'" /></button>
       <template v-if="desk && ui">
         <template v-if="!ui.reading">
           <button type="button" class="jv-ic" aria-label="復原" :disabled="!ui.canUndo" data-test="journal-undo" @click="desk.undo()"><font-awesome-icon icon="fa-solid fa-rotate-left" /></button>
@@ -18,7 +19,7 @@
 
     <div ref="deskEl" class="jn-desk jv-desk" :class="deskClass" data-test="journal-desk">
       <div v-if="error" class="jn-ui absolute inset-0 flex items-center justify-center p-6 text-center text-white" role="alert">{{ error }}</div>
-      <div v-else-if="!desk" class="absolute inset-0 flex items-center justify-center text-white/80" role="status">打開手札…</div>
+      <div v-else-if="!desk" class="absolute inset-0 flex items-center justify-center text-white/80" role="status">{{ fetching ? '從雲端拿手札…' : '打開手札…' }}</div>
       <template v-if="desk && ui">
         <div class="jv-tip" :class="{ on: ui.tip }" role="status" data-test="journal-tip">{{ ui.tip }}</div>
         <div v-if="ui.locked || ui.zoom > 1.01" class="jv-zoom jn-ui" data-test="journal-zoom">
@@ -53,7 +54,7 @@ import StampMakerModal from '../components/passport/StampMakerModal.vue'
 import { JournalDesk, type JournalTool } from '../components/journal/desk'
 import { photoFromFile, photoFromUrl, stampFile, type PhotoFile } from '../components/journal/journalFiles'
 import { pageImage } from '../components/journal/journalExport'
-import { loadJournal, markSeen, saveBook, saveJournalFile, seenMaterials } from '../services/journal'
+import { hasJournal, hasLocalJournal, holdJournal, journalBackup, loadJournal, markSeen, pullJournal, pushJournal, saveBook, saveJournalFile, seenMaterials } from '../services/journal'
 import { recheckCollection } from '../services/collection'
 import { loadStamps, stampBox, type Stamp } from '../services/stampBox'
 import { useJournalId } from '../composables/useJournalId'
@@ -90,10 +91,51 @@ function save(book: JournalBook) {
   saving ||= (async () => {
     try {
       while (latest) { const b = latest; latest = null; await saveBook(b) }
+      backupSoon()
     } catch (e) {
       notify.add((e as Error).message, 'error')
     } finally { saving = null }
   })()
+}
+// ---- 備份到自己的雲端：停手幾秒後送，離開或切到別的 App 時馬上送 ----
+let backupTimer: ReturnType<typeof setTimeout> | undefined
+const backupNow = () => { clearTimeout(backupTimer); backupTimer = undefined; if (tripId && !store.tour) void pushJournal(tripId) }
+function backupSoon() {
+  if (closed) return
+  if (journalBackup.state === 'ok') journalBackup.state = 'busy'
+  clearTimeout(backupTimer)
+  backupTimer = setTimeout(backupNow, 4000)
+}
+const onHide = () => { if (document.hidden && backupTimer) backupNow() }
+const onOnline = () => { if (journalBackup.state === 'wait') backupNow() }
+document.addEventListener('visibilitychange', onHide)
+window.addEventListener('online', onOnline)
+const cloudNote = computed(() => ({
+  off: null,
+  busy: { icon: 'fa-solid fa-rotate', text: '備份中，只有你看得到' },
+  ok: { icon: 'fa-solid fa-cloud', text: '備份好了，換裝置登入也看得到' },
+  wait: { icon: 'fa-solid fa-cloud-arrow-up', text: '先存在這台裝置，稍後會再備份' },
+  full: { icon: 'fa-solid fa-triangle-exclamation', text: '照片太多或太大，有幾張只存在這台裝置' },
+}[journalBackup.state]))
+const tellCloud = () => { if (cloudNote.value) desk.value?.tip(cloudNote.value.text, 2600); if (journalBackup.state === 'wait') backupNow() }
+
+const fetching = ref(false)
+const wait = (ms: number) => new Promise<void>(r => setTimeout(r, ms))
+/** 打開前先拿別台裝置改過的。等太久就先用這台裝置的，這次不再動它 */
+async function fetchFirst(id: string) {
+  let open = false, got = false
+  const local = await hasLocalJournal(id).catch(() => false)
+  void hasJournal(id).then(has => { if (!open) fetching.value = has }, () => {})
+  const pull = pullJournal(id, () => !open && id === tripId && !closed, (f, data) => {
+    if (!open || id !== tripId) return
+    // 照片比較晚到：補進已經打開的手札
+    files.set(f, data)
+    desk.value?.page.items.forEach(i => { if ('file' in i && i.file === f) desk.value?.redraw(i) })
+  }).then(v => { if (!open) got = v }, e => console.warn('[journal] 先用這台裝置的手札', e))
+  await Promise.race([pull, wait(navigator.onLine === false ? 0 : local ? 5000 : 20_000)])
+  open = true
+  fetching.value = false
+  return got
 }
 async function open() {
   desk.value?.destroy()
@@ -102,23 +144,29 @@ async function open() {
   error.value = ''
   tripId = journal.value
   const id = tripId
+  holdJournal(id)
+  journalBackup.state = 'off'
   if (!id) {
     if (auth.ready) error.value = '登入之後才能打開這趟的手札。'
     return
   }
   try {
+    const pulled = !store.tour && await fetchFirst(id)
+    if (closed || id !== tripId) return
     const [got] = await Promise.all([loadJournal(id), loadStamps()])
     if (closed || id !== tripId || !deskEl.value) return
     got.files.forEach((v, k) => files.set(k, v))
     const book = refreshDays(got.book || newBook(id, store), store), today = book.pages.findIndex(p => p.date === localIsoDate(new Date()))
     // 第一次打開時每樣都是新的，不用標；之後多出來的才標
     // 導覽中只是看看，不幫忙存一本
-    if (!got.book && !store.tour) { markSeen(id, keys.value); save(book) }
+    if ((!got.book || pulled) && !store.tour) markSeen(id, keys.value)
+    if (!got.book && !store.tour) save(book)
     before.value = got.book || !store.tour ? seenMaterials(id) : new Set(keys.value)
     seen.clear()
     // 旅途中直接翻到今天那一頁
     desk.value = new JournalDesk(deskEl.value, book, got.book && today > 0 ? today : 0, { fileUrl, save, blocked: () => making.value })
     void document.fonts?.ready.then(() => desk.value?.layout())
+    backupNow()
   } catch (e) {
     console.warn('[journal] 打不開', e)
     error.value = '手札打不開。用無痕視窗的話，換成一般視窗再試一次。'
@@ -133,7 +181,11 @@ onBeforeUnmount(() => {
   desk.value?.commit()
   desk.value?.destroy()
   // 存好之後，看看是不是每一頁都貼了東西（圖鑑的「手札完成」）
-  void Promise.resolve(saving).then(recheckCollection)
+  clearTimeout(backupTimer)
+  document.removeEventListener('visibilitychange', onHide)
+  window.removeEventListener('online', onOnline)
+  const id = tripId
+  void Promise.resolve(saving).then(() => { holdJournal(''); if (!store.tour) void pushJournal(id); return recheckCollection() })
 })
 const back = () => (window.history.state?.back ? router.back() : router.push('/today'))
 

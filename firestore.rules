@@ -168,6 +168,49 @@ service cloud.firestore {
       allow create, update: if signedIn() && me() == uid && (tripId == '_me' ? picksOk(request.resource.data) : tripId == '_wardrobe' ? wardrobeOk(request.resource.data) : collectionOk(request.resource.data));
     }
 
+    // 旅行手札和印章：只有本人能讀寫，旅伴看不到（見 src/services/journalCloud.ts、stampBox.ts）
+    function shortText(v, n) {
+      return v is string && v.size() <= n;
+    }
+    function journalOk(d) {
+      return d.keys().hasOnly(['v', 'order', 'orderAt', 'files', 'updatedAt'])
+        && d.v is int
+        && d.order is list && d.order.size() <= 400
+        && shortText(d.orderAt, 40)
+        && d.files is list && d.files.size() <= 600
+        && shortText(d.updatedAt, 40);
+    }
+    // 一頁、一顆印章：body 是 JSON 文字，空字串代表刪掉了
+    function bodyOk(d) {
+      return d.v is int && shortText(d.at, 40) && shortText(d.body, 900000);
+    }
+    function journalFileOk(d) {
+      return d.keys().hasOnly(['v', 'type', 'data'])
+        && d.v is int
+        && d.type in ['image/jpeg', 'image/png', 'image/webp']
+        && d.data is bytes && d.data.size() <= 1000000;
+    }
+    match /users/{uid}/journal/{tripId} {
+      allow read, delete: if signedIn() && me() == uid;
+      allow create, update: if signedIn() && me() == uid && journalOk(request.resource.data);
+
+      match /pages/{pageId} {
+        allow read, delete: if signedIn() && me() == uid;
+        allow create, update: if signedIn() && me() == uid
+          && request.resource.data.keys().hasOnly(['v', 'at', 'body']) && bodyOk(request.resource.data);
+      }
+      match /files/{fileId} {
+        allow read, delete: if signedIn() && me() == uid;
+        allow create, update: if signedIn() && me() == uid && journalFileOk(request.resource.data);
+      }
+    }
+    match /users/{uid}/stamps/{stampId} {
+      allow read, delete: if signedIn() && me() == uid;
+      allow create, update: if signedIn() && me() == uid
+        && request.resource.data.keys().hasOnly(['v', 'at', 'body', 'up']) && bodyOk(request.resource.data)
+        && request.resource.data.up == request.time;
+    }
+
     match /trips/{tripId} {
       allow read: if isMemberOf(resource.data);
 

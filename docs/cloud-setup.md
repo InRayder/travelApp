@@ -197,3 +197,9 @@ Easy Trip 用 Firebase（Authentication＋Firestore）做 Google 登入與跨裝
 ## 12. 之後的階段
 
 - LINE 登入：Vercel 函式 `/api/auth/line` 完成 LINE 授權後發 Firebase 自訂登入憑證，需要 LINE Login 頻道與 Firebase 服務帳號金鑰（只放在 Vercel 環境變數）。
+
+## 旅行手札和印章的備份
+
+存在 Firestore，不用 Storage：手札在 `users/{uid}/journal/{tripId}`（底下 `pages`、`files`），印章在 `users/{uid}/stamps/{id}`，只有本人能讀寫。要重新發布 `firestore.rules` 才會開始備份，沒發布前資料留在各自的裝置。
+
+用量：照片長邊 1280px，一張約 200–400 KB，存 30 張的手札約 9 MB，Firestore 免費的 1 GB 大約放得下 100 本。App 限制一本最多備份 50 MB。打開一本會讀「頁數＋1」份文件，照片只有第一次在那台裝置打開時才下載。

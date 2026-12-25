@@ -2,7 +2,7 @@
 // 執行：npm run test:rules（需要 Java；第一次會下載 Firestore 模擬器）
 import { initializeTestEnvironment, assertSucceeds, assertFails } from '@firebase/rules-unit-testing'
 import { readFileSync } from 'fs'
-import { doc, setDoc, updateDoc, getDoc, deleteDoc, collection, query, where, getDocs, arrayUnion, arrayRemove, deleteField, Timestamp, writeBatch } from 'firebase/firestore'
+import { doc, setDoc, updateDoc, getDoc, deleteDoc, collection, query, where, getDocs, arrayUnion, arrayRemove, deleteField, Timestamp, writeBatch, Bytes, serverTimestamp } from 'firebase/firestore'
 
 const env = await initializeTestEnvironment({ projectId: 'demo-easytrip', firestore: { rules: readFileSync(new URL('../firestore.rules', import.meta.url), 'utf8'), host: '127.0.0.1', port: 8080 } })
 let pass = 0, fail = 0
@@ -275,6 +275,23 @@ await t('wardrobe: too many looks rejected', assertFails(setDoc(doc(owner, 'user
 await t('wardrobe: bad keys rejected', assertFails(setDoc(doc(owner, 'users/u1/collection/_wardrobe'), ward({ evil: 1 }))))
 await t('collection: others cannot delete', assertFails(deleteDoc(doc(bob, 'users/u1/collection/t1'))))
 await t('collection: owner deletes (account delete)', assertSucceeds(deleteDoc(doc(owner, 'users/u1/collection/t1'))))
+// 手札、印章：只有本人
+const jbook = { v: 1, order: ['p1'], orderAt: now, files: ['f1'], updatedAt: now }, jfile = { v: 1, type: 'image/jpeg', data: Bytes.fromUint8Array(new Uint8Array(400000)) }
+const jpage = { v: 1, at: now, body: '{}' }, stampDoc = { v: 1, at: now, body: '{}', up: serverTimestamp() }
+await t('journal: owner writes book', assertSucceeds(setDoc(doc(owner, 'users/u1/journal/t1'), jbook)))
+await t('journal: owner writes page', assertSucceeds(setDoc(doc(owner, 'users/u1/journal/t1/pages/p1'), jpage)))
+await t('journal: owner writes photo', assertSucceeds(setDoc(doc(owner, 'users/u1/journal/t1/files/f1'), jfile)))
+await t('journal: trip member cannot read', assertFails(getDoc(doc(bob, 'users/u1/journal/t1/pages/p1'))))
+await t('journal: trip member cannot read photo', assertFails(getDoc(doc(bob, 'users/u1/journal/t1/files/f1'))))
+await t('journal: others cannot write', assertFails(setDoc(doc(bob, 'users/u1/journal/t1/pages/p2'), jpage)))
+await t('journal: photo over 1 MB rejected', assertFails(setDoc(doc(owner, 'users/u1/journal/t1/files/f2'), { ...jfile, data: Bytes.fromUint8Array(new Uint8Array(1000001)) })))
+await t('journal: non-image rejected', assertFails(setDoc(doc(owner, 'users/u1/journal/t1/files/f2'), { ...jfile, type: 'text/html' })))
+await t('journal: unknown keys rejected', assertFails(setDoc(doc(owner, 'users/u1/journal/t1/pages/p2'), { ...jpage, evil: 1 })))
+await t('stamps: owner writes', assertSucceeds(setDoc(doc(owner, 'users/u1/stamps/s1'), stampDoc)))
+await t('stamps: fake server time rejected', assertFails(setDoc(doc(owner, 'users/u1/stamps/s2'), { ...stampDoc, up: Timestamp.fromMillis(1) })))
+await t('stamps: others cannot read', assertFails(getDoc(doc(bob, 'users/u1/stamps/s1'))))
+await t('stamps: others cannot list', assertFails(getDocs(collection(bob, 'users/u1/stamps'))))
+await t('stamps: owner deletes', assertSucceeds(deleteDoc(doc(owner, 'users/u1/stamps/s1'))))
 console.log(`\n${pass} passed, ${fail} failed`)
 await env.cleanup()
 process.exit(fail ? 1 : 0)
