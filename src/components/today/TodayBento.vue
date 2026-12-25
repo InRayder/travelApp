@@ -138,6 +138,7 @@ import { pushState } from '../../services/pushReminders'
 import { ideaPool, poolIdOf, poolVisible, rankPool, setPick, tallyOf } from '../../services/ideaPool'
 import { departureTime, directionsUrl, leaveText, nowMinutes } from '../../utils/today'
 import { heroScene } from '../../utils/heroScene'
+import { skyOf } from '../../utils/navAvatar'
 import { hm, isHm, lateText, minutesLate, recorded, type ActualStops, type LiveNext } from '../../utils/actual'
 import { getTransportIcon, getTransportTitle, legArrival } from '../../utils/transportDisplay'
 import { parseTime } from '../../utils/time'
@@ -265,10 +266,10 @@ const gains = computed(() => {
 
 // ---- 天氣 ----
 const sky = computed(() => {
-  const c = props.weather?.code ?? -1
-  if ((c >= 71 && c <= 77) || c === 85 || c === 86) return { scene: TD_SNOWY, bg: '#A9C1D3', ink: '#1C2B38' }
-  if (c >= 51 || (c >= 0 && (props.weather?.rain ?? 0) >= 50)) return { scene: TD_RAINY, bg: '#456B85', ink: '#FFFFFF' }
-  if (c >= 0 && c <= 2) return { scene: TD_SUNNY, bg: '#BFE0EC', ink: '#20303A' }
+  const kind = props.weather && skyOf(props.weather)
+  if (kind === 'snow') return { scene: TD_SNOWY, bg: '#A9C1D3', ink: '#1C2B38' }
+  if (kind === 'rain') return { scene: TD_RAINY, bg: '#456B85', ink: '#FFFFFF' }
+  if (kind === 'clear') return { scene: TD_SUNNY, bg: '#BFE0EC', ink: '#20303A' }
   return { scene: TD_CLOUDY, bg: '#BCD0DA', ink: '#20303A' }
 })
 const rainAt = computed(() => (props.weather?.hours || []).find(h => h.rain !== null && h.rain >= 50 && h.hour >= props.now.getHours() - 3)?.hour ?? null)
