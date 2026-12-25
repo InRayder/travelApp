@@ -140,6 +140,7 @@
 
 <script setup lang="ts">
 import { computed, inject, ref } from 'vue'
+import { withWait } from '../../composables/useWait'
 import { useAuthStore } from '../../stores/auth'
 import { useTripListStore } from '../../stores/tripList'
 import { cloudListState, deleteTrip, localOnlyTrips, syncState, uploadLocalTrip, watchCloudTrips } from '../../services/cloudSync'
@@ -175,7 +176,7 @@ const refresh = async () => {
 const confirmDeleteCloud = (id: string, title: string) => {
   const run = async () => {
     try {
-      await deleteTrip(id)
+      await withWait('正在刪除行程', () => deleteTrip(id))
     } catch (e: any) {
       dialog?.openAlert('刪除失敗：' + (e?.message || e))
     }
@@ -207,7 +208,8 @@ const uploadActive = async () => {
   if (!tripList.activeTrip) return
   uploading.value = true
   try {
-    await uploadLocalTrip(tripList.activeTrip.id)
+    const id = tripList.activeTrip.id
+    await withWait('正在上傳行程', () => uploadLocalTrip(id))
   } catch (e: any) {
     dialog?.openAlert('上傳失敗：' + (e?.message || e))
   } finally {
@@ -217,7 +219,7 @@ const uploadActive = async () => {
 
 const handleDeleteAccount = async () => {
   const run = async () => {
-    const ok = await auth.deleteAccount()
+    const ok = await withWait('正在刪除帳號', () => auth.deleteAccount(), '雲端上的行程會一起刪除')
     if (ok) dialog?.openAlert('帳號和你建立的雲端行程都已刪除，已自動登出。這台裝置上「只在這台裝置」的行程還在。')
     else if (auth.error) dialog?.openAlert(auth.error)
   }

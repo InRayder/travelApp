@@ -55,6 +55,7 @@
 
 <script setup lang="ts">
 import { computed, reactive, ref, toRef, watch } from 'vue'
+import { withWait } from '../composables/useWait'
 import { useDynamicZIndex } from '../composables/useZIndex'
 import { useAuthStore } from '../stores/auth'
 import { useTripListStore } from '../stores/tripList'
@@ -97,15 +98,17 @@ const upload = async () => {
   busy.value = true
   const ids = trips.value.filter(t => picked[t.id]).map(t => t.id)
   let ok = 0
-  for (const id of ids) {
-    try {
-      await uploadLocalTrip(id)
-      ok++
-    } catch (e: any) {
-      console.error('上傳失敗', e)
-      results[id] = '失敗'
+  await withWait(ids.length > 1 ? `正在上傳 ${ids.length} 個行程` : '正在上傳行程', async () => {
+    for (const id of ids) {
+      try {
+        await uploadLocalTrip(id)
+        ok++
+      } catch (e: any) {
+        console.error('上傳失敗', e)
+        results[id] = '失敗'
+      }
     }
-  }
+  })
   busy.value = false
   if (ok === ids.length) {
     auth.isMigrationOpen = false

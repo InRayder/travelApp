@@ -104,6 +104,7 @@
 
 <script setup lang="ts">
 import { computed, ref } from 'vue'
+import { withWait } from '../composables/useWait'
 import { useRoute, useRouter } from 'vue-router'
 import PassportMap from '../components/passport/PassportMap.vue'
 import CollectionBook from '../components/collect/CollectionBook.vue'
@@ -168,7 +169,7 @@ const busy = ref(false)
 async function backfill() {
   busy.value = true
   try {
-    const r = await backfillPassport()
+    const r = await withWait('正在整理過去的行程', () => backfillPassport(), '行程多的話要等一下')
     const parts = [r.saved ? `整理好 ${r.saved} 趟` : r.unchanged ? '護照已經是最新的' : '沒有結束的行程可以整理']
     if (r.notEnded) parts.push(`${r.notEnded} 趟還沒結束`)
     if (r.notOnDevice) parts.push(`${r.notOnDevice} 趟要先在這台裝置打開過一次${auth.user ? '' : '（雲端行程要先登入）'}`)

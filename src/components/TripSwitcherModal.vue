@@ -152,6 +152,7 @@
 
 <script setup lang="ts">
 import { ref, computed, defineProps, defineEmits, toRef } from 'vue'
+import { withWait } from '../composables/useWait'
 import { useDynamicZIndex } from '../composables/useZIndex'
 import { useTripStore } from '../stores/trip.ts'
 import { useTripListStore, getTripStorageKey } from '../stores/tripList.ts'
@@ -237,7 +238,7 @@ const handleCreate = async (title: string) => {
   // 登入中且勾選「同步到雲端」才上傳，否則只留在這台裝置
   if (authStore.isSignedIn && syncNewTrip.value) {
     try {
-      await uploadLocalTrip(id)
+      await withWait('正在建立行程', () => uploadLocalTrip(id), '同步到雲端，好了就能用')
     } catch (e) {
       console.error(e)
       notify.add('新行程暫時只存在這台裝置，稍後可在行程清單上傳', 'warning')
@@ -248,7 +249,7 @@ const handleCreate = async (title: string) => {
 const handleUpload = async (id: string) => {
   uploadingId.value = id
   try {
-    await uploadLocalTrip(id)
+    await withWait('正在上傳行程', () => uploadLocalTrip(id))
     notify.add('已上傳到雲端', 'success')
   } catch (e: any) {
     notify.add('上傳失敗：' + (e?.message || e), 'error')
@@ -266,7 +267,7 @@ const confirmUnsync = async () => {
   if (!id) return
   unsyncingId.value = id
   try {
-    await unsyncTrip(id)
+    await withWait('正在取消同步', () => unsyncTrip(id))
     notify.add('已取消同步，這個行程現在只在這台裝置', 'success')
   } catch (e: any) {
     notify.add('取消同步失敗：' + (e?.message || e), 'error')
@@ -286,7 +287,8 @@ const confirmDelete = async () => {
   if (!id) return
   const wasCloud = !!tripListStore.trips.find(t => t.id === id)?.cloud
   try {
-    await deleteTrip(id)
+    if (wasCloud) await withWait('正在刪除行程', () => deleteTrip(id))
+    else await deleteTrip(id)
     if (wasCloud) notify.add('已從雲端刪除，所有裝置都會一併移除', 'success')
   } catch (e: any) {
     notify.add('刪除失敗：' + (e?.message || e), 'error')

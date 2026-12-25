@@ -70,6 +70,7 @@
 
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
+import { withWait } from '../composables/useWait'
 import { useDynamicZIndex } from '../composables/useZIndex'
 import { useAuthStore } from '../stores/auth'
 import { useNotificationStore } from '../stores/notification'
@@ -98,7 +99,7 @@ const load = async () => {
       // 已經在這個行程裡（例如擁有者自己掃 QR Code）：直接打開，不再顯示加入畫面
       if (await isAlreadyIn(inv)) {
         takeAutoJoin(code.value)
-        await joinTrip(code.value)
+        await withWait('正在打開行程', () => joinTrip(code.value))
         clearPendingInvite()
         notify.add(`已打開「${inv.tripTitle}」`, 'success')
         return
@@ -125,7 +126,7 @@ const join = async () => {
   if (!code.value) return
   joining.value = true
   try {
-    const tripId = await joinTrip(code.value)
+    const tripId = await withWait('正在加入行程', () => joinTrip(code.value), '阿琵去把行程拿回來')
     notify.add(`已加入「${invite.value?.tripTitle || '行程'}」`, 'success')
     clearPendingInvite()
     // 加入後才讀得到最新的旅伴名單，這時再問「你是哪一位」

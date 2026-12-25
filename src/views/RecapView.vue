@@ -305,6 +305,7 @@ import { recorded } from '../utils/actual'
 import RecapCollected from '../components/recap/RecapCollected.vue'
 import JournalCard from '../components/journal/JournalCard.vue'
 import { computed, onBeforeUnmount, reactive, ref, watch } from 'vue'
+import { withWait } from '../composables/useWait'
 import { RouterLink } from 'vue-router'
 import { useTripStore } from '../stores/trip'
 import { useTripListStore, getTripStorageKey } from '../stores/tripList'
@@ -481,7 +482,7 @@ async function saveEdit() {
   saving.value = true
   aiError.value = ''
   try {
-    await saveRecapText({ title: form.title, summary: form.summary, days: [...form.days], awards: form.awards.map(a => ({ ...a })), edited: true })
+    await withWait('正在儲存回顧', () => saveRecapText({ title: form.title, summary: form.summary, days: [...form.days], awards: form.awards.map(a => ({ ...a })), edited: true }))
     editing.value = false
   } catch (e) {
     console.warn(e)

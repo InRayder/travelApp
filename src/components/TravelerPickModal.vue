@@ -57,6 +57,7 @@
 
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
+import { withWait } from '../composables/useWait'
 import { useDynamicZIndex } from '../composables/useZIndex'
 import { useAuthStore } from '../stores/auth'
 import { useTripStore } from '../stores/trip'
@@ -107,7 +108,8 @@ const save = async () => {
   if (existing && takenBy(existing)) { error.value = `「${name}」已經是 ${takenBy(existing)}，請換一個名字`; return }
   saving.value = true
   try {
-    await setMemberTraveler(travelerPrompt.tripId, auth.user.uid, existing ? { travelerId: existing } : { newName: name })
+    const tripId = travelerPrompt.tripId, uid = auth.user.uid
+    await withWait('正在儲存', () => setMemberTraveler(tripId, uid, existing ? { travelerId: existing } : { newName: name }))
     notify.add(`你在這趟行程是「${name}」`, 'success')
     travelerPrompt.tripId = ''
   } catch (e: any) {

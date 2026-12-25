@@ -397,6 +397,7 @@ import { useRouter } from 'vue-router'
 import SearchSuggestions from './SearchSuggestions.vue'
 import PlanningCard from './mascot/PlanningCard.vue'
 import { computed, onBeforeUnmount, onMounted, reactive, ref, toRef, watch } from 'vue'
+import { withWait } from '../composables/useWait'
 import ConfirmModal from './ConfirmModal.vue'
 import { useDynamicZIndex } from '../composables/useZIndex'
 import { useAiAvailable } from '../composables/useAiAvailable'
@@ -947,7 +948,7 @@ async function create() {
     if (ctx) addChecklistItems(buildTemplate(ctx))
     if (authStore.isSignedIn && sync.value) {
       try {
-        await uploadLocalTrip(id)
+        await withWait('正在建立行程', () => uploadLocalTrip(id), '同步到雲端，好了就能用')
       } catch (e) {
         console.error(e)
         notify.add('新行程暫時只存在這台裝置，稍後可在行程清單上傳', 'warning')
