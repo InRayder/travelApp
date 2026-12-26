@@ -1,6 +1,6 @@
 # 開場影片 (Intro Film)
 
-第一次打開 App 時播放，取代原本的 6 頁導覽視窗。吉祥物阿琵帶路，12 幕 62 秒。
+第一次打開 App 時播放，取代原本的 6 頁導覽視窗。吉祥物阿琵帶路，13 幕 68 秒。
 
 ## 流程
 
@@ -11,7 +11,7 @@
 
 - 從邀請連結打開不播。開始播就算看過（`localStorage` 的 `has_seen_onboarding_v1`，沿用舊導覽的記號，舊用戶不會突然看到）。
 - 重看：使用說明最上面，或「設定 → 備份與資料」。重看時播完直接關掉，不再問三件事。
-- 手機開了「減少動態效果」：沒有音樂，改成 12 張圖自己翻。
+- 手機開了「減少動態效果」：沒有音樂，改成 13 張圖自己翻。
 
 ## 進 App 後：帶我走一圈
 
@@ -27,7 +27,7 @@
 
 | 檔案 | 做什麼 |
 | --- | --- |
-| `src/components/intro/scenes.ts` | 12 幕的時間、文字、插圖、動作，還有封面的圖 |
+| `src/components/intro/scenes.ts` | 13 幕的時間、文字、插圖、動作，還有封面的圖 |
 | `src/components/intro/film.ts` | 把每一幕排進畫面，照時間播（Web Animations） |
 | `src/components/intro/IntroFilm.vue` | 封面、播放控制、音樂、出發前三件事 |
 | `src/components/tour/TourGuide.vue` | 操作導覽：換頁、圈出按鈕、說明卡 |
@@ -38,5 +38,5 @@
 
 - 整包在第一次打開或重看時才下載；下載不到就直接進 App。
 - 配樂 120 BPM，換幕落在小節頭。改每一幕的時間要連配樂一起改：
-  `python3 scripts/intro-music.py bgm.wav && ffmpeg -i bgm.wav -t 63.5 -b:a 128k public/intro/bgm.mp3`
+  `python3 scripts/intro-music.py bgm.wav city && ffmpeg -i bgm.wav -t 69.5 -b:a 128k public/intro/bgm.mp3`
 - 功能改名或拿掉時，記得看 `scenes.ts` 裡有沒有演到。

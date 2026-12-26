@@ -8,7 +8,7 @@
  */
 
 /** 這份說明最後一次整份對過的版本（major.minor） */
-export const HELP_REVIEWED_FOR = '0.11'
+export const HELP_REVIEWED_FOR = '0.12'
 
 export type HelpTag = 'ai' | 'companions' | 'login' | 'edit' | 'setup'
 
@@ -57,8 +57,8 @@ export const HELP_SECTIONS: HelpSection[] = [
       {
         id: 'intro-film',
         title: '開場影片（跟阿琵走一趟）',
-        where: '第一次打開 App 自動出現；重看按這一頁最上面的「看 62 秒開場影片」，或「設定 → 備份與資料 → 重看開場影片」',
-        what: '阿琵帶路，62 秒看完 App 能做什麼：排行程、交通、投票、旅途中的今天、拍照記帳、旅行手札、收集貼紙和阿琵換裝。',
+        where: '第一次打開 App 自動出現；重看按這一頁最上面的「看 68 秒開場影片」，或「設定 → 備份與資料 → 重看開場影片」',
+        what: '阿琵帶路，68 秒看完 App 能做什麼：排行程、交通、投票、旅途中的今天、拍照記帳、旅行手札、收集貼紙、阿琵換裝，還有自己排選單、請 Claude 做一頁。',
         steps: [
           '按登機證上的「出發」開始播，有配樂；不想出聲就按「靜音看」，不想看按「直接進 App」。',
           '播放中右上角可以開關聲音，或按「略過」。',
