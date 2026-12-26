@@ -67,7 +67,7 @@
     
     <!-- AI Assistant FAB -->
     <button
-      v-if="aiAvailable && !isFullPage && (isPhone || route.path !== '/')"
+      v-if="aiAvailable && !isFullPage && !isMyPage && (isPhone || route.path !== '/')"
       @click="store.isAiAssistantOpen = true"
       :class="layoutMode === 'tablet-portrait' ? 'bottom-28 right-6' : 'bottom-24 right-4'"
       class="no-print fixed z-40 w-14 h-14 rounded-full bg-gradient-to-r from-indigo-500 to-purple-600 text-white shadow-lg flex items-center justify-center hover:scale-110 transition-transform cursor-pointer"
@@ -174,6 +174,8 @@ import { startPassport } from './services/passport'
 import { startWardrobe } from './services/wardrobe'
 import { startCollection } from './services/collection'
 import { startMenu } from './services/menu'
+import { startExamplePages } from './services/examplePages'
+import { startPages } from './services/myPages'
 
 import { SpeedInsights } from "@vercel/speed-insights/vue"
 
@@ -186,7 +188,9 @@ const route = useRoute()
 const router = useRouter()
 const routeLoading = useRouteLoading(router)
 /** 跨所有旅行的頁面 */
-const isCrossTrip = computed(() => ['/passport', '/wardrobe', '/help', '/connect'].includes(route.path))
+const isCrossTrip = computed(() => ['/passport', '/wardrobe', '/help', '/connect'].includes(route.path) || isMyPage.value)
+/** 我的頁面：右下角要留給頁面自己用，不放 AI 按鈕 */
+const isMyPage = computed(() => /^\/pages(\/|$)/.test(route.path))
 /** Claude 的授權頁：人是從那邊過來的，按完就回去，其他視窗都先不要出現 */
 const isConsent = computed(() => route.path === '/connect' && 'client_id' in route.query)
 /** 整個畫面都給它用的頁面：不放頁首、導覽和 AI 按鈕 */
@@ -261,6 +265,8 @@ onMounted(() => {
   // 圖鑑：到了新的地方就收集起來
   startCollection()
   startMenu()
+  startPages()
+  startExamplePages(() => route.path)
   // 收集到新裝扮時說一聲
   startWardrobe()
   // 個人收款帳號：登入後讀取，並同步到開著的雲端行程

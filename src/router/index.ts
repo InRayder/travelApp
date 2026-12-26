@@ -83,6 +83,22 @@ const router = createRouter({
             component: () => import('../views/ConnectView.vue')
         },
         {
+            // 我的頁面：請 Claude 做的小網頁
+            path: '/pages',
+            name: 'pages',
+            component: () => import('../views/PagesView.vue')
+        },
+        {
+            path: '/pages/:id',
+            name: 'page',
+            component: () => import('../views/PageView.vue')
+        },
+        {
+            path: '/pages/:id/draft',
+            name: 'page-draft',
+            component: () => import('../views/PageDraftView.vue')
+        },
+        {
             path: '/help',
             name: 'help',
             component: () => import('../views/HelpView.vue')

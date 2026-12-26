@@ -240,6 +240,15 @@ service cloud.firestore {
         && request.resource.data.up == request.time;
     }
 
+    // 我的頁面：自己請 Claude 做的小網頁，只有本人能讀寫（見 src/services/docBox.ts、myPages.ts）
+    match /users/{uid}/pages/{pageId} {
+      allow read, delete: if signedIn() && me() == uid;
+      allow create, update: if signedIn() && me() == uid
+        && request.resource.data.keys().hasOnly(['v', 'at', 'body', 'up'])
+        && request.resource.data.v is int && shortText(request.resource.data.at, 40) && shortText(request.resource.data.body, 210000)
+        && request.resource.data.up == request.time;
+    }
+
     match /trips/{tripId} {
       allow read: if isMemberOf(resource.data);
 

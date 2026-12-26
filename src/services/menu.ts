@@ -6,6 +6,8 @@ import { computed, ref, watch } from 'vue'
 import { collectionState, myDoc } from './collection'
 import { useAuthStore } from '../stores/auth'
 import { useTripStore } from '../stores/trip'
+import { activePages } from './myPages'
+import { examplePages } from './examplePages'
 import { cleanMenu, fillLink, placesOf, type LinkVars, type MenuPrefs } from '../utils/menuPrefs'
 import type { MenuItem } from '../data/menuItems'
 import { localIsoDate, tripPhase } from '../utils/today'
@@ -18,7 +20,10 @@ const read = (key: string) => { try { return cleanMenu(JSON.parse(localStorage.g
 const doc = myDoc('_menu', KEY, cleanMenu)
 const last = ref(read(LAST_KEY))
 
-export const menuPrefs = computed<MenuPrefs>(() => {
+const pages = computed<MenuItem[]>(() => [...examplePages.value, ...activePages.value].map(p => ({ id: p.id, to: `/pages/${p.id}`, label: p.name, icon: `fa-solid fa-${p.icon}`, group: 'added', color: p.color })))
+
+export const menuPrefs = computed<MenuPrefs>(() => ({ ...stored.value, pages: pages.value }))
+const stored = computed<MenuPrefs>(() => {
   if (!useAuthStore().ready) return last.value
   const mine = doc.data.value, uid = collectionState.uid
   // 存過（包含按了恢復預設）就用帳號的
@@ -26,6 +31,12 @@ export const menuPrefs = computed<MenuPrefs>(() => {
 })
 
 export const saveMenu = (next: MenuPrefs) => doc.set(next)
+
+/** 頁面刪掉了，選單的順序裡也拿掉 */
+export function dropFromMenu(id: string) {
+  const p = stored.value, out = (ids: string[]) => ids.filter(x => x !== id)
+  if ([...p.bar, ...p.more, ...p.off].includes(id)) saveMenu({ bar: out(p.bar), more: out(p.more), off: out(p.off), links: p.links })
+}
 
 /** 點過標「新」的功能就不再標 */
 export function seenNew(item: MenuItem) {
@@ -35,7 +46,7 @@ export function seenNew(item: MenuItem) {
 /** App.vue 呼叫一次：記住現在的樣子 */
 export function startMenu() {
   const auth = useAuthStore()
-  watch(() => auth.ready && JSON.stringify(menuPrefs.value), body => {
+  watch(() => auth.ready && JSON.stringify(stored.value), body => {
     if (!body) return
     try { localStorage.setItem(LAST_KEY, body) } catch { /* 存不下就算了，下次打開選單會晚一點才換 */ }
   }, { immediate: true })

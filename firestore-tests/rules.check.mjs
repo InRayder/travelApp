@@ -308,6 +308,13 @@ await t('stamps: fake server time rejected', assertFails(setDoc(doc(owner, 'user
 await t('stamps: others cannot read', assertFails(getDoc(doc(bob, 'users/u1/stamps/s1'))))
 await t('stamps: others cannot list', assertFails(getDocs(collection(bob, 'users/u1/stamps'))))
 await t('stamps: owner deletes', assertSucceeds(deleteDoc(doc(owner, 'users/u1/stamps/s1'))))
+await t('pages: owner writes', assertSucceeds(setDoc(doc(owner, 'users/u1/pages/p_1'), { ...stampDoc, body: 'x'.repeat(205000) })))
+await t('pages: others cannot read', assertFails(getDoc(doc(bob, 'users/u1/pages/p_1'))))
+await t('pages: others cannot list', assertFails(getDocs(collection(bob, 'users/u1/pages'))))
+await t('pages: others cannot write', assertFails(setDoc(doc(bob, 'users/u1/pages/p_2'), stampDoc)))
+await t('pages: too big rejected', assertFails(setDoc(doc(owner, 'users/u1/pages/p_2'), { ...stampDoc, body: 'x'.repeat(210001) })))
+await t('pages: unknown keys rejected', assertFails(setDoc(doc(owner, 'users/u1/pages/p_2'), { ...stampDoc, evil: 1 })))
+await t('pages: owner deletes', assertSucceeds(deleteDoc(doc(owner, 'users/u1/pages/p_1'))))
 // 封存：擁有者封存後大家只能看，少數屬於自己的還能改
 const T9 = 'trips/t9'
 const lock9 = { lockedAt: now, currency: 'JPY', transfers: [{ from: 'x1', to: 'x2', amount: 100 }], paid: {} }

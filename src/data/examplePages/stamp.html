@@ -1,0 +1,138 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<title>踩點集章</title>
+<script type="application/json" id="easy-trip">
+{"format":1,"name":"踩點集章","desc":"每一站一格，去過就蓋章","icon":"stamp","color":"#F3E7CA","needs":["trip","been"]}
+</script>
+<style>
+.sum { display: flex; align-items: center; gap: 16px; }
+.et-num { white-space: nowrap; }
+.et-num small { font-size: 16px; font-weight: 600; color: var(--sub); }
+.et-bar { flex: 1; }
+.tip { margin: 8px 0 0; font-size: 15px; color: #6E695F; }
+h2 { display: flex; align-items: center; gap: 8px; margin: 24px 0 10px; font-size: 17px; }
+h2 span { font-weight: 500; font-size: 15px; color: #6E695F; }
+h2 b { padding: 1px 9px; border: 2px solid #C2363B; border-radius: 6px; color: #C2363B; font-size: 14px; transform: rotate(-4deg); }
+.grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
+.cell { display: flex; flex-direction: column; align-items: center; gap: 6px; min-height: 138px; padding: 10px 6px 8px; border: 2px dashed #D9CFB6; border-radius: 14px; background: #fff; color: inherit; cursor: pointer; }
+.cell svg { width: 76px; height: 76px; opacity: .16; }
+.cell span { flex: 1; font-weight: 500; display: flex; align-items: center; font-size: 15px; line-height: 1.3; text-align: center; overflow-wrap: anywhere; }
+.cell em { font-style: normal; font-size: 13px; color: #6E695F; }
+.cell.on { border-style: solid; border-color: #E6DDC8; }
+.cell.on svg { opacity: 1; transform: rotate(var(--r)); }
+.cell.new svg { animation: hit .32s ease-out; }
+@keyframes hit { from { transform: rotate(var(--r)) scale(1.7); opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .cell.new svg { animation: none; } }
+@media (min-width: 800px) { .grid { grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 14px; } .sum { max-width: 620px; } }
+</style>
+</head>
+<body>
+<div class="et-wrap"><div>
+  <div class="sum"><div class="et-num"><span id="n">0</span><small id="all"></small></div><div class="et-bar"><i id="bar"></i></div></div>
+  <p class="tip" id="tip"></p>
+  <div id="days"></div>
+</div></div>
+<script>
+// 每種地點一個圖案，用同一組線條畫
+const ART = {
+  shrine: ['#C2363B', 'M20 27c13 4 27 4 40 0M24 36h32M30 29v28M50 29v28M40 29v7'],
+  castle: ['#5B6B7D', 'M20 57h40M24 57V46h32v11M20 46c6 0 9-3 10-7h20c1 4 4 7 10 7M31 39v-6h18v6M27 33c5 0 7-3 8-6h10c1 3 3 6 8 6M36 57v-6h8v6'],
+  onsen: ['#B4532A', 'M22 44c0 9 8 13 18 13s18-4 18-13M31 47c-4-5 4-8 0-14M40 47c-4-6 4-10 0-18M49 47c-4-5 4-8 0-14'],
+  food: ['#C2553B', 'M21 39h38c0 11-8 18-19 18S21 50 21 39zM31 32c-3-4 3-5 0-9M40 32c-3-4 3-5 0-9M49 32c-3-4 3-5 0-9'],
+  cafe: ['#8A5A34', 'M24 34h26v13c0 6-5 10-13 10s-13-4-13-10zM50 38h4c6 0 6 10 0 10h-4M32 28c-2-3 2-4 0-7M42 28c-2-3 2-4 0-7'],
+  shop: ['#7A5BA6', 'M25 34h30l3 23H22zM32 40v-7c0-11 16-11 16 0v7'],
+  train: ['#4F7A4A', 'M27 27c0-4 4-6 13-6s13 2 13 6v23H27zM27 39h26M33 57l3-7M47 57l-3-7M33 45h1M46 45h1'],
+  plane: ['#3E6FA3', 'M40 19c3 0 4 4 4 8v7l15 9v5l-15-4v8l5 4v3l-9-2-9 2v-3l5-4v-8l-15 4v-5l15-9v-7c0-4 1-8 4-8z'],
+  stay: ['#3E6FA3', 'M20 56V29M20 50h40v6M60 50v-5c0-5-4-7-9-7H32v12M26 43h1'],
+  sea: ['#2F7F8C', 'M19 45c5-5 9-5 14 0s9 5 14 0 9-5 14 0M19 54c5-5 9-5 14 0s9 5 14 0 9-5 14 0M31 37a9 9 0 0 1 18 0'],
+  museum: ['#6E5F4B', 'M21 35l19-12 19 12zM26 35v18M35 35v18M45 35v18M54 35v18M21 57h38'],
+  park: ['#4F7A4A', 'M40 58V42M40 46l7-6M27 42c-6-7 1-14 5-13 1-9 15-9 16 0 5-1 11 6 5 13z'],
+  spot: ['#B07A12', 'M22 32h8l4-6h12l4 6h8v23H22zM40 50a7 7 0 1 0 0-14 7 7 0 0 0 0 14z'],
+}
+const RULES = [
+  [/神社|寺|宮|鳥居|教堂/, 'shrine'], [/城(?!市|站|前)|城堡/, 'castle'], [/溫泉|湯屋/, 'onsen'], [/咖啡|星巴克|甜點/, 'cafe'],
+  [/博物|美術|紀念館/, 'museum'], [/海|港|浦|島|水族|湖/, 'sea'], [/公園|庭園|花園|森林/, 'park'],
+]
+const BY_TYPE = { 美食: 'food', 購物: 'shop', 住宿: 'stay', 交通: 'train', 航班: 'plane' }
+function artOf(s) {
+  if (s.type === '航班' || /機場|搭機/.test(s.name)) return 'plane'
+  const cafe = /咖啡(?!哩)|星巴克/.test(s.name)
+  if (BY_TYPE[s.type]) return cafe ? 'cafe' : BY_TYPE[s.type]
+  const hit = RULES.find(r => r[0].test((s.kind || '') + s.name))
+  return hit ? hit[1] : 'spot'
+}
+function el(tag, cls, text) {
+  const e = document.createElement(tag)
+  if (cls) e.className = cls
+  if (text != null) e.textContent = text
+  return e
+}
+function stamp(kind) {
+  const [color, d] = ART[kind]
+  const box = el('div')
+  box.innerHTML = '<svg viewBox="0 0 80 80" fill="none" stroke="' + color + '" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="40" cy="40" r="37"/><circle cx="40" cy="40" r="32" stroke-width="1.2"/><path d="' + d + '"/></svg>'
+  return box.firstChild
+}
+const WEEK = '日一二三四五六'
+const dayText = iso => {
+  const [y, m, d] = iso.split('-').map(Number)
+  return m + '/' + d + '（' + WEEK[new Date(y, m - 1, d).getDay()] + '）'
+}
+
+async function main() {
+  const trip = await ET.get('trip'), been = await ET.get('been') || [], all = await ET.load() || {}
+  const tip = document.getElementById('tip'), days = document.getElementById('days')
+  if (!trip || !trip.days.some(d => d.stops.length)) {
+    document.querySelector('.sum').hidden = true
+    document.querySelector('.sum').style.display = 'none'
+    tip.textContent = trip ? '這趟還沒有排景點，排好就有格子可以蓋。' : '同意這一頁看「行程」，才有格子可以蓋。'
+    return
+  }
+  // 每一趟分開記
+  const key = trip.start + ' ' + trip.title, got = new Set(all[key] || []), arrived = new Map(been.map(b => [b.id, b.arrived || '']))
+  const stops = trip.days.flatMap(d => d.stops), has = s => got.has(s.id) || arrived.has(s.id), marks = []
+
+  function count() {
+    const n = stops.filter(has).length
+    document.getElementById('n').textContent = n
+    document.getElementById('all').textContent = ' / ' + stops.length + ' 個章'
+    document.getElementById('bar').style.width = n / stops.length * 100 + '%'
+    tip.textContent = n === stops.length ? '全部集滿了！這趟一站都沒漏。' : n ? '還差 ' + (stops.length - n) + ' 個。去過的點一下就蓋章，再點一次拿掉。' : '去過的點一下就蓋章，再點一次拿掉。'
+    marks.forEach(m => { m.el.hidden = !m.stops.every(has) })
+  }
+  trip.days.forEach((d, i) => {
+    if (!d.stops.length) return
+    const h = el('h2', '', '第 ' + (i + 1) + ' 天'), full = el('b', '', '集滿'), grid = el('div', 'grid')
+    if (d.date) h.append(el('span', '', dayText(d.date)))
+    h.append(full)
+    marks.push({ el: full, stops: d.stops })
+    d.stops.forEach((s, j) => {
+      const b = el('button', 'cell' + (has(s) ? ' on' : ''))
+      b.type = 'button'
+      b.style.setProperty('--r', [-9, 6, -4, 11, -6][(i + j) % 5] + 'deg')
+      b.setAttribute('aria-pressed', has(s))
+      b.append(stamp(artOf(s)), el('span', '', s.name))
+      if (arrived.get(s.id)) b.append(el('em', '', arrived.get(s.id) + ' 到'))
+      b.addEventListener('click', () => {
+        // 在 App 按過「到了」的一定有章，不能拿掉
+        if (arrived.has(s.id)) return
+        got.has(s.id) ? got.delete(s.id) : got.add(s.id)
+        b.classList.toggle('on', has(s))
+        b.classList.toggle('new', has(s))
+        b.setAttribute('aria-pressed', has(s))
+        count()
+        all[key] = [...got]
+        ET.save(all)
+      })
+      grid.append(b)
+    })
+    days.append(h, grid)
+  })
+  count()
+}
+main()
+</script>
+</body>
+</html>

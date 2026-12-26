@@ -65,6 +65,10 @@ export function startRates() {
     watch(() => (due() ? `${store.id}:${Object.keys(store.currencies)}` : ''), async key => {
         if (!key) return
         const r = await getRates()
-        if (r && due()) store.applyRates(r.date, r.rates)
+        if (!r || !due()) return
+        // 匯率是 App 自己更新的，不算使用者改過範例行程
+        const id = store.id, example = list.isPristineExample(id)
+        store.applyRates(r.date, r.rates)
+        if (example) list.markExample(id)
     }, { immediate: true })
 }

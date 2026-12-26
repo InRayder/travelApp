@@ -74,7 +74,7 @@ const rail = computed(() => {
 })
 const groups = computed(() => [
   { title: '這趟旅行', note: store.title || '我的行程', items: menu.value.trip },
-  { title: '我加的', note: '點了會開新分頁', items: menu.value.added },
+  { title: '我加的', note: '連結會開新分頁', items: menu.value.added },
   { title: '我的', note: '跨所有旅行', items: menu.value.mine },
 ].filter(g => g.items.length).map((g, i) => ({ ...g, line: i > 0 })))
 const isSecondaryActive = computed(() => inMore(menu.value, route.path))

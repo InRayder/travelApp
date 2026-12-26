@@ -2,7 +2,11 @@ import { DEFAULT_BAR, LINK_COLORS, LINK_ICONS, MENU_ITEMS, type MenuItem, type M
 
 /** 自訂選單怎麼排。只存 id 的順序和自訂連結；存取在 src/services/menu.ts */
 export type Place = 'bar' | 'more' | 'off'
-export interface MenuPrefs { bar: string[]; more: string[]; off: string[]; links: MenuLink[] }
+export interface MenuPrefs {
+  bar: string[]; more: string[]; off: string[]; links: MenuLink[]
+  /** 啟用中的「我的頁面」：讀的時候才放進來（services/menu.ts），不存在這裡 */
+  pages?: MenuItem[]
+}
 
 export const PLACES: Place[] = ['bar', 'more', 'off']
 export const MAX_LINKS = 20
@@ -50,7 +54,7 @@ export function placesOf(p: MenuPrefs): Record<Place, string[]> {
   // 「設定」收起來就找不到回來的路
   if (out.off.includes('settings')) { out.off = out.off.filter(id => id !== 'settings'); out.more.push('settings') }
   const placed = new Set([...out.bar, ...out.more, ...out.off])
-  for (const id of [...MENU_ITEMS.map(i => i.id), ...linkIds]) if (!placed.has(id)) out.more.push(id)
+  for (const id of [...MENU_ITEMS.map(i => i.id), ...linkIds, ...(p.pages || []).map(i => i.id)]) if (!placed.has(id)) out.more.push(id)
   return out
 }
 
@@ -58,7 +62,8 @@ export function placesOf(p: MenuPrefs): Record<Place, string[]> {
 export function menuEntries(p: MenuPrefs): Record<Place, MenuItem[]> {
   const known = new Set([...p.bar, ...p.more, ...p.off])
   const byId = new Map<string, MenuItem>(MENU_ITEMS.map(i => [i.id, known.size && !known.has(i.id) ? { ...i, isNew: true } : i]))
-  for (const l of p.links) byId.set(l.id, { id: l.id, label: l.name, icon: `fa-solid fa-${l.icon}`, group: 'added', link: l })
+  for (const l of p.links) byId.set(l.id, { id: l.id, label: l.name, icon: `fa-solid fa-${l.icon}`, group: 'added', link: l, color: l.color })
+  for (const i of p.pages || []) byId.set(i.id, i)
   const places = placesOf(p)
   const pick = (ids: string[]) => ids.map(id => byId.get(id)).filter((i): i is MenuItem => !!i)
   return { bar: pick(places.bar), more: pick(places.more), off: pick(places.off) }
@@ -77,7 +82,7 @@ export function menuLayout(p: MenuPrefs, o: { ai: boolean; tripId: string; size?
 
 /** 現在這一頁不在選單列上：從「更多」、收起來的功能或裡面再點進去的 */
 export const inMore = (layout: MenuLayout, path: string) =>
-  path === '/wardrobe' || (MENU_ITEMS.some(i => i.to === path) && !layout.bar.some(i => i.to === path))
+  path === '/wardrobe' || ((MENU_ITEMS.some(i => i.to === path) || path.startsWith('/pages/')) && !layout.bar.some(i => i.to === path))
 
 /** 搬到另一個位置；at 沒給就放最後面 */
 export function moveTo(p: MenuPrefs, id: string, place: Place, at?: number): MenuPrefs {

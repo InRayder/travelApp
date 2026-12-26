@@ -25,6 +25,7 @@ export const SETTINGS_INDEX: SettingEntry[] = [
   { tab: 'wallet', label: '收款帳號', keywords: '銀行 轉帳 結算 QR', at: 'pay' },
   { tab: 'menu', label: '編輯選單', keywords: '選單列 導覽 排序 順序 收起來 隱藏 更多 自訂' },
   { tab: 'menu', label: '自訂連結', keywords: '捷徑 網站 網址 加入', at: 'menu-links' },
+  { tab: 'menu', label: '我的頁面', keywords: 'Claude 自己做 自訂頁面 工具 小程式', at: 'menu-pages' },
   { tab: 'menu', label: '選單恢復預設', keywords: '重設 還原', at: 'menu-reset' },
   { tab: 'prefs', label: '打開 App 先看哪一頁', keywords: '今天 行程 首頁 預設頁面' },
   { tab: 'prefs', label: '時間格式', keywords: '12 小時 24 小時 上午 下午 AM PM', at: 'time-format' },
