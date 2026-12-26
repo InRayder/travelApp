@@ -1,4 +1,4 @@
-/** 開場影片的內容：12 幕 62 秒，配樂 120 BPM（一小節 2 秒，換幕都落在小節頭，要改時間請連 scripts/intro-music.py 一起改）。
+/** 開場影片的內容：13 幕 68 秒，配樂 120 BPM（一小節 2 秒，換幕都落在小節頭，要改時間請連 scripts/intro-music.py 一起改）。
  * 插圖座標 400×500，下緣貼齊畫面底部；背景往四周多畫，直式橫式都蓋得滿。阿琵和場景沿用 App 的插圖。 */
 import { TD_BOOK, TD_CAMERA, TD_PALS, TD_PURSE, TD_RAINY, TD_TRAIN } from '../today/art'
 import { AP_CHEER, AP_FLYING, AP_LOST, AP_SITTING } from '../mascot/apei'
@@ -171,7 +171,33 @@ export const SCENES:Scene[]=[
  moves:[go('.k0',.15,.55,'translateY(260px)','none',E.back),
   ...[1,2].flatMap((n):Move[]=>[pop('.c'+n,n*1.15+.1,.5),[`.k${n-1}`,n*1.15+.1,.12,{opacity:[1,0]},E.lin],[`.k${n}`,n*1.15+.1,.5,{transform:['translateY(-16px) scale(.7,1.08)','translateY(-10px) scale(1.06,.96)','none'],opacity:[0,1,1]},E.out]])]},
 
-{id:'bye',t:56,d:6,key:3.4,bg:'#CFE6EE',ink:INK,title:['換你出發'],button:'開始我的旅程',
+{id:'mine',t:56,d:6,key:5.2,bg:'#F2B8A8',ink:INK,title:['選單自己排','缺的請 Claude 做'],sub:'常用網站也能放進來',
+ art(){// 上半：網站收進「更多」、記帳往前搬；下半：說一句話，做好的頁面變成選單裡的一格
+  const X=[62,131,200,269,338];
+  const tab=(c:string,i:number,n:string,ic:string,f=W)=>k('tb '+c,at(X[i],428,1,ic+T(0,33,n,14,f,'middle')));
+  const web=(c:string,x:number,y:number,n:string,f:string)=>k('wb '+c,R(x,y,142,42,W,21)+C(x+23,y+21,12,f)+P(`M${x+23} ${y+9}c-9 8-9 16 0 24c9-8 9-16 0-24zM${x+11} ${y+21}h24`,'none',W,2)+T(x+43,y+27,n,18));
+  const slot=(i:number)=>{const x=48+(i%3)*70,y=92+(i>2?70:0);return C(x,y,27,'#F3EBD8')+`<circle cx="${x}" cy="${y}" r="27" fill="none" stroke="#CFC6B1" stroke-width="2.5" stroke-dasharray="3 7" stroke-linecap="round"/>`;};
+  const seal=(i:number,ic:string)=>k('sl e'+i,at(48+i*70,92,1,C(0,0,26,RED)+`<circle r="21" fill="none" stroke="${W}" stroke-width="2"/>`+ic,[-9,6,-5][i]));
+  const cardIcon=R(-13,-15,26,24,'none',5,`stroke="${INK}" stroke-width="3"`)+C(-5,-7,2.6,INK)+C(5,-7,2.6,INK)+C(-5,2,2.6,INK)+C(5,2,2.6,INK);
+  return ground(470,'#D98F7C')
+  +web('b1',36,40,'租車訂單','#5B84B1')+web('b2',212,84,'共用相簿','#5E8C52')
+  +k('say',R(20,8,252,54,W,20)+P('M66 58l-8 24 32-24z',W)+T(146,42,'幫我做一張集章卡',20,INK,'middle'))
+  +k('pg',at(138,92,1,R(0,0,236,232,W,16)+P('M0 46V16A16 16 0 0 1 16 0h204a16 16 0 0 1 16 16v30z',MU)+T(118,31,'踩點集章',20,INK,'middle')+[0,1,2,3,4,5].map(slot).join('')+k('ct',T(118,219,'集到 3 個',17,'#8A857A','middle'))
+   +seal(0,P('M-12 9h24M-9 9V-3M9 9V-3M-14-4h28M-11-10h22','none',W,3))+seal(1,P('M-13 2h26c0 8-6 12-13 12S-13 10-13 2zM-6-3v-7M1-3v-9M8-3v-7',W,W,2.5))+seal(2,P('M-14 10L-4-8l6 9 4-5 9 14z',W,W,2))))
+  +k('ap',at(-22,214,.84,AP_CHEER))
+  +R(18,392,364,82,INK,26)
+  +tab('t0',0,'今天',C(0,-4,7,W)+P('M0-19v3M0 8v3M-15-4h3M12-4h3M-10-14l2 2M10-14l-2 2M-10 6l2-2M10 6l-2-2','none',W,3))
+  +tab('t1',1,'攻略',P('M0-12c-5-4-11-4-15-3V7c4-1 10-1 15 3 5-4 11-4 15-3v-22c-4-1-10-1-15 3z',W)+P('M0-11V8','none',INK,2))
+  +tab('t2',2,'記帳',R(-12,-17,24,27,W,5)+R(-7,-12,14,6,INK,1.5)+C(-5,0,2,INK)+C(5,0,2,INK)+C(-5,6,2,INK)+C(5,6,2,INK))
+  +k('em',`<rect x="243" y="404" width="52" height="58" rx="14" fill="none" stroke="#8A857A" stroke-width="2.5" stroke-dasharray="3 7" stroke-linecap="round"/>`)
+  +tab('t4',4,'更多',C(-11,-4,4,W)+C(0,-4,4,W)+C(11,-4,4,W))
+  +k('nw',R(238,398,62,70,MU,18)+at(269,427,1,cardIcon+T(0,33,'集章',14,INK,'middle')));},
+ moves:[pop('.b1',.45),pop('.b2',.7),...[1,2].map((i,n):Move=>[`.b${i}`,1.3+n*.15,.4,{transform:['none',`translate(${[231,55][n]}px,${[363,319][n]}px) scale(.1)`],opacity:[1,0]},E.in]),['.t4',1.75,.35,{transform:['none','scale(1.25)','none']},E.out],
+  ['.t2',2,.5,{transform:['none','translate(-34px,-62px) scale(1.2)','translateX(-69px)']},E.io],go('.t1',2,.5,'none','translateX(69px)'),
+  go('.ap',2.5,.5,'translate(-60px,460px)','none',E.back),pop('.say',2.8),drop('.pg',3.3,-90),...[0,1,2].map((i):Move=>[`.e${i}`,3.8+i*.3,.25,{transform:['scale(2)','none'],opacity:[0,1]},E.in]),
+  show('.ct',4.65),['.em',4.8,.15,{opacity:[1,0]},E.lin],['.nw',4.8,.5,{transform:['translate(-20px,-190px) scale(1.5)','none'],opacity:[0,1]},E.back]]},
+
+{id:'bye',t:62,d:6,key:3.4,bg:'#CFE6EE',ink:INK,title:['換你出發'],button:'開始我的旅程',
  art(){return C(330,120,44,'#F6CF57')+P('M-1600 420C-600 340-300 400 0 360S700 340 2000 410v200H-1600z','#A9C48F')+ground(448,'#EBCB8B')
   +`<g style="--p:-420px;animation:ap-drift 40s linear infinite">${cloud(10,120,1.5)+cloud(430,120,1.5)+cloud(250,190,1)+cloud(670,190,1)}</g>`+k('pl',P('M-1700 60H-70','none',W,5,'stroke-dasharray="2 14"')+plane(-10,56,1))
   +k('p1',at(-26,300,.74,pal(AP_CHEER,'#E58AA0')))+k('p2',at(426,300,.74,`<g transform="scale(-1 1)">${pal(AP_CHEER,'#5B84B1')}</g>`))
@@ -179,7 +205,7 @@ export const SCENES:Scene[]=[
  moves:[drop('.su',.2,-260,.6),['.ap',.7,.6,{transform:['translateY(-330px)','none']},E.back],go('.p1',1.2,.5,'translate(-160px,120px)','none',E.back),go('.p2',1.4,.5,'translate(160px,120px)','none',E.back),go('.pl',1,4.6,'translateX(-900px)','translateX(760px)',E.lin)]},
 ];
 /** 全長（秒） */
-export const TOTAL=62;
+export const TOTAL=68;
 
 /** 封面：阿琵在登機門等，大窗外停著飛機 */
 export const coverArt=()=>ground(440,'#C98F3C')+R(-1600,436,3600,6,'#A87125')
