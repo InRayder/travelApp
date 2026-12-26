@@ -44,7 +44,7 @@ export const TOUR_STEPS: TourStep[] = [
   { id: 'today', part: 'go', route: '/today', at: ['today', 'nav:/today'], title: '出門看「今天」就好', text: '出發前提醒你還差什麼。旅途中告訴你下一站去哪、幾點該出門。每到一站按「到了」，就會記下時間，也會收集到貼紙。' },
   { id: 'phrase', part: 'go', route: '/conversation', at: ['phrase', 'nav:/conversation'], title: '不會說，就給店員看', text: '點餐、問路、購物的常用句都有，按喇叭會唸出來。' },
   { id: 'accounting', part: 'go', route: '/accounting', at: ['expense', 'nav:/accounting'], title: '花了錢就「記一筆」', text: '選誰付的、分給誰，最後自動算好誰該給誰。' },
-  { id: 'more', part: 'go', route: '/', at: ['more'], title: '其他都收在「更多」', text: '清單、對話、旅行手札、旅行護照都在裡面。忘了怎麼用，就看「使用說明」。', tablet: '會話、旅行手札、旅行護照都在裡面。忘了怎麼用，就看「使用說明」。', wide: { title: '其他都在左邊這排', text: '清單、會話、旅行手札、旅行護照，往下捲還有。忘了怎麼用，就看「使用說明」。' } },
+  { id: 'more', part: 'go', route: '/', at: ['more'], title: '其他都收在「更多」', text: '清單、會話、旅行手札、旅行護照都在裡面。忘了怎麼用，就看「使用說明」。', tablet: '會話、旅行手札、旅行護照都在裡面。忘了怎麼用，就看「使用說明」。', wide: { title: '其他都在左邊這排', text: '清單、會話、旅行手札、旅行護照，往下捲還有。忘了怎麼用，就看「使用說明」。' } },
 
   { ...BOOK, id: 'passport', at: ['passport', 'nav:/passport'], title: '收集都在「旅行護照」', text: '「旅程」是去過的每一趟，「圖鑑」收貼紙，「印章盒」放自己做的印章。這裡先用範例給你看。' },
   { ...BOOK, id: 'sticker', tap: 'co-kind', at: ['sticker', 'co-kind', 'co-food'], title: '去過就有一張貼紙', text: '20 種地點、12 種美食，貼紙上寫著店名和日期。同一種去越多次，外框會從銀框、金框升到星空框。' },

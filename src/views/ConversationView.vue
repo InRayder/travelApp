@@ -2,7 +2,7 @@
   <div class="h-full flex" :class="isPhone ? 'flex-col bg-gray-50' : 'flex-row bg-[#FDFCF6] text-[#33312D]'">
     <!-- iPad／桌面：左側情境分類（POC「會話 平板版」） -->
     <aside v-if="!isPhone" aria-label="情境分類" class="w-[240px] lg:w-[280px] shrink-0 flex flex-col gap-1 px-4 pt-[max(28px,env(safe-area-inset-top))] pb-28 border-r border-[#ECE6D6] bg-[#F7F4EA] overflow-y-auto">
-      <h1 class="mx-2 mb-4 text-[26px] font-black leading-tight">實用{{ dest.languageName }}對話</h1>
+      <h1 class="mx-2 mb-4 text-[26px] font-black leading-tight">實用{{ dest.languageName }}會話</h1>
       <button
         v-for="category in store.categories" :key="category.id" type="button"
         class="flex items-center gap-3 min-h-12 px-3 rounded-xl text-[15px] text-left transition-colors"
@@ -17,7 +17,7 @@
     </aside>
     <!-- Header -->
     <div v-if="isPhone" class="bg-white px-6 pt-6 pb-4 shadow-sm z-10">
-      <h1 class="text-2xl font-bold text-gray-800 mb-4">實用{{ dest.languageName }}對話</h1>
+      <h1 class="text-2xl font-bold text-gray-800 mb-4">實用{{ dest.languageName }}會話</h1>
       
       <!-- Category Tabs -->
       <div class="flex gap-3 overflow-x-auto pb-2 no-scrollbar -mx-6 px-6">
