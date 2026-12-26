@@ -2,10 +2,10 @@
 
 ## [Unreleased]
 
-**管理者**：連接 Claude、ChatGPT、Grok 用原本就有的 `FIREBASE_SERVICE_ACCOUNT`，不用多設定。不用重新發布 `firestore.rules`。
+**管理者**：連接 Claude、ChatGPT、Grok、Grok Bot 用原本就有的 `FIREBASE_SERVICE_ACCOUNT`，不用多設定。不用重新發布 `firestore.rules`。
 
 ### 新功能 (Features)
-- **連接 Claude、ChatGPT 和 Grok**：聊天時可以直接問你的行程，也可以請它幫忙調整。到「設定 → 已連接的服務」按「加到 Claude」，名稱和網址都會填好；ChatGPT 和 Grok 照畫面的步驟加，ChatGPT 免費版不能用。可以同時連好幾個。用的是你自己的帳號，不算 App 的 AI 次數。
+- **連接 Claude、ChatGPT、Grok 和 Grok Bot**：聊天時可以直接問你的行程，也可以請它幫忙調整。到「設定 → 已連接的服務」按「加到 Claude」，名稱和網址都會填好；其他的照畫面的步驟加，Grok 和 Grok Bot 要各加一次，ChatGPT 免費版不能用。可以同時連好幾個。用的是你自己的帳號，不算 App 的 AI 次數。
 - **它們不能直接改行程**：提的修改會先列出來，看得到是誰提的、每一項改了什麼。勾好按「套用」才會改，改完還能復原。手機、電腦打開 App 都會提醒你有修改要看。
 - **你決定它們看得到什麼**：會給站名、時間、地點、交通和備案；每一站的備註要你自己打開才給。確認碼、花費、收款帳號、日記都不會給。隨時可以中斷。
 

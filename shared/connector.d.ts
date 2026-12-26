@@ -2,7 +2,7 @@ export const MCP_PATH: string
 export const SCOPES: { read: string; propose: string }
 export const ALL_SCOPES: string[]
 
-export type ClientKind = 'claude' | 'code' | 'chatgpt' | 'grok'
+export type ClientKind = 'claude' | 'code' | 'chatgpt' | 'grok' | 'grokbot'
 export const APP_NAMES: Record<ClientKind, string>
 export function clientKind(clientId: unknown, redirectUri: unknown): ClientKind | null
 
