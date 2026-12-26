@@ -2,6 +2,9 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { mount } from '@vue/test-utils'
 import { createPinia, setActivePinia } from 'pinia'
+const music = vi.hoisted(() => ({ unlock: vi.fn(), sync: vi.fn(), mute: vi.fn(), stop: vi.fn(), destroy: vi.fn() }))
+const makeMusic = vi.hoisted(() => vi.fn(() => music))
+vi.mock('../intro/music', () => ({ makeMusic }))
 import IntroFilm from '../intro/IntroFilm.vue'
 import { SCENES, TOTAL, coverArt } from '../intro/scenes'
 import { useTripStore } from '../../stores/trip'
@@ -18,8 +21,7 @@ beforeEach(() => {
     // jsdom 沒有 Web Animations、matchMedia 和播放聲音
     Element.prototype.animate = vi.fn(() => ({ pause: vi.fn(), play: vi.fn(), cancel: vi.fn(), currentTime: 0, playState: 'paused' })) as never
     window.matchMedia = vi.fn((q: string) => ({ matches: reduce && q.includes('reduced-motion') })) as never
-    vi.spyOn(HTMLMediaElement.prototype, 'play').mockResolvedValue()
-    vi.spyOn(HTMLMediaElement.prototype, 'pause').mockImplementation(() => {})
+    vi.clearAllMocks()
 })
 afterEach(() => vi.useRealTimers())
 
@@ -46,9 +48,11 @@ describe('開場影片', () => {
 
     it('按「出發」才播、才出聲，略過後問三件事，按進 App 就關掉', async () => {
         const w = make()
-        expect(HTMLMediaElement.prototype.play).not.toHaveBeenCalled()
-        await w.get('[data-test="intro-go"]').trigger('click')
-        expect(HTMLMediaElement.prototype.play).toHaveBeenCalled()
+        expect(music.unlock).not.toHaveBeenCalled()
+        // 要在按下去的當下就啟動，不能等動畫
+        w.get('[data-test="intro-go"]').element.dispatchEvent(new MouseEvent('click'))
+        expect(music.unlock).toHaveBeenCalledTimes(1)
+        expect(music.mute).toHaveBeenLastCalledWith(false)
         expect(w.emitted('started')).toHaveLength(1)
         await vi.advanceTimersByTimeAsync(700)
         expect(w.find('[data-test="intro-go"]').exists()).toBe(false)
@@ -63,8 +67,11 @@ describe('開場影片', () => {
     it('靜音看：一開始就是靜音', async () => {
         const w = make()
         await w.get('[data-test="intro-quiet"]').trigger('click')
+        expect(music.mute).toHaveBeenLastCalledWith(true)
         await vi.advanceTimersByTimeAsync(700)
         expect(w.get('[data-test="intro-mute"]').attributes('aria-label')).toBe('打開聲音')
+        await w.get('[data-test="intro-mute"]').trigger('click')
+        expect(music.mute).toHaveBeenLastCalledWith(false)
         w.unmount()
     })
 
@@ -103,7 +110,7 @@ describe('開場影片', () => {
         await w.get('[data-test="intro-go"]').trigger('click')
         for (let i = 1; i < SCENES.length; i++) await w.get('[data-test="intro-next"]').trigger('click')
         expect(w.find('[data-test="intro-next"]').exists()).toBe(false)
-        expect(HTMLMediaElement.prototype.play).not.toHaveBeenCalled()
+        expect(makeMusic).not.toHaveBeenCalled()
         w.unmount()
     })
 

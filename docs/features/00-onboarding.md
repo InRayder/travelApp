@@ -33,6 +33,7 @@
 | `src/components/tour/TourGuide.vue` | 操作導覽：換頁、圈出按鈕、說明卡 |
 | `src/components/tour/place.ts` | 說明卡放哪裡才不會蓋到圈起來的地方 |
 | `src/components/intro/intro.css` | 版面。用容器單位，直式和橫式各一套 |
+| `src/components/intro/music.ts` | 播配樂。用 Web Audio，跟著畫面的時間走；iPad 不能先靜音啟動再打開聲音 |
 | `public/intro/bgm.mp3` | 配樂，由 `scripts/intro-music.py` 合成，沒有用到別人的素材 |
 
 - 整包在第一次打開或重看時才下載；下載不到就直接進 App。

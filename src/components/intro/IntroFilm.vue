@@ -60,6 +60,7 @@ import { useDynamicZIndex } from '../../composables/useZIndex'
 import { AP_FOUND } from '../mascot/apei'
 import { SCENES, TOTAL, coverArt } from './scenes'
 import { makeFilm, type Film } from './film'
+import { makeMusic, type Music } from './music'
 import '@fontsource/huninn/400.css'
 import '../mascot/mascot.css'
 import '../today/bento.css'
@@ -93,8 +94,7 @@ let t = 0
 let last = 0
 let raf = 0
 let timer: ReturnType<typeof setTimeout> | undefined
-let music: HTMLAudioElement | null = null
-let starved = false
+let music: Music | null = null
 
 function draw() {
   film.value?.at(t, playing.value)
@@ -115,35 +115,9 @@ function tick(now: number) {
     draw()
     return
   }
-  syncMusic()
+  music?.sync(t)
   draw()
   raf = requestAnimationFrame(tick)
-}
-
-/** 從現在的畫面往後，音樂已經下載好幾秒；整首都好了就是 Infinity */
-function musicAhead(m: HTMLAudioElement) {
-  for (let i = 0; i < m.buffered.length; i++) {
-    if (m.buffered.start(i) <= t + .1 && m.buffered.end(i) > t) return m.buffered.end(i) >= m.duration - .5 ? Infinity : m.buffered.end(i) - t
-  }
-  return 0
-}
-/** 畫面的時間為準，音樂跑掉就跳過去。網路慢到斷掉時先安靜，存夠 4 秒再接回來，不要一直斷斷續續 */
-function syncMusic() {
-  if (!music || music.paused || music.seeking) return
-  if (music.readyState < 3) starved = true
-  if (starved) {
-    if (musicAhead(music) < 4) {
-      music.muted = true
-      return
-    }
-    starved = false
-    music.muted = muted.value
-  }
-  if (Math.abs(music.currentTime - t) > .2) music.currentTime = t
-}
-function playMusic() {
-  // 沒網路或瀏覽器不給播，就安靜地播完
-  music?.play().catch(() => {})
 }
 
 function run() {
@@ -160,8 +134,8 @@ function depart(quiet: boolean) {
   muted.value = quiet
   emit('started')
   if (still) return startFilm()
-  if (music) music.muted = true
-  playMusic()
+  music?.mute(quiet)
+  music?.unlock()
   timer = setTimeout(startFilm, 600)
 }
 function startFilm() {
@@ -169,10 +143,6 @@ function startFilm() {
   if (filmEl.value && !film.value) film.value = makeFilm(filmEl.value)
   if (still) return flip(0)
   t = 0
-  if (music) {
-    music.currentTime = 0
-    music.muted = muted.value
-  }
   draw()
   run()
 }
@@ -184,16 +154,16 @@ function flip(by: number) {
 
 function toggleMute() {
   muted.value = !muted.value
-  if (!music) return
-  music.muted = muted.value || starved
-  if (music.paused && playing.value && t < TOTAL) playMusic()
+  music?.mute(muted.value)
+  // 被電話之類的打斷過，再按一次就能救回來
+  music?.unlock()
 }
 
 function stop() {
   clearTimeout(timer)
   cancelAnimationFrame(raf)
   playing.value = false
-  music?.pause()
+  music?.stop()
 }
 function afterFilm() {
   stop()
@@ -219,11 +189,11 @@ function onVisibility() {
     playing.value = false
     cancelAnimationFrame(raf)
     draw()
-    music?.pause()
+    music?.stop()
   } else if (resume && step.value === 'film') {
     resume = false
     run()
-    if (t < TOTAL) playMusic()
+    music?.unlock()
   }
 }
 
@@ -264,8 +234,7 @@ const rows = computed(() => [
 onMounted(() => {
   root.value?.focus({ preventScroll: true })
   if (!still) {
-    music = new Audio('/intro/bgm.mp3')
-    music.preload = 'auto'
+    music = makeMusic('/intro/bgm.mp3')
   }
   document.addEventListener('visibilitychange', onVisibility)
 })
@@ -273,6 +242,6 @@ onBeforeUnmount(() => {
   stop()
   document.removeEventListener('visibilitychange', onVisibility)
   film.value?.destroy()
-  if (music) music.src = ''
+  music?.destroy()
 })
 </script>
