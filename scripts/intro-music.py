@@ -1,7 +1,7 @@
 """開場配樂：120 BPM、C 大調、34 小節（68 秒）。全部用程式合成，沒有用到別人的取樣。
-用法：python3 intro-music.py out.wav [風格]，風格：uke 烏克麗麗口哨（預設）、cafe 咖啡館 bossa nova、city 城市流行電子"""
+用法：python3 intro-music.py out.wav [風格]，風格：city 城市流行（預設，App 用這個）、uke 烏克麗麗口哨、cafe 咖啡館 bossa nova"""
 import numpy as np,sys,wave
-SR=44100;BPM=120;B=60/BPM;N=int(SR*70);STYLE=sys.argv[2] if len(sys.argv)>2 else 'uke';rng=np.random.default_rng(7)
+SR=44100;BPM=120;B=60/BPM;N=int(SR*70);STYLE=sys.argv[2] if len(sys.argv)>2 else 'city';rng=np.random.default_rng(7)
 L=np.zeros(N);R=np.zeros(N)
 def hz(m):return 440*2**((m-69)/12)
 def put(x,t,g=1,pan=0):
