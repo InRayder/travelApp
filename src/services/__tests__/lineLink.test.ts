@@ -76,7 +76,7 @@ describe('連接 LINE', () => {
 describe('能問行程的群組', () => {
     it('列出來，可以取消；沒有就教怎麼加', async () => {
         server.link = { name: '小美', createdAt: 1, usedAt: 1 }
-        server.groups = [{ id: 'g1', name: '九州旅伴', trip: '九州', createdAt: 1 }]
+        server.groups = [{ id: 'g1', name: '九州旅伴', trip: '九州', by: '', createdAt: 1 }]
         const w = await connect()
         expect(w.find(t('line-group')).text()).toMatch(/九州旅伴.*看「九州」/)
         await w.find(t('line-group-remove')).trigger('click')
@@ -84,6 +84,20 @@ describe('能問行程的群組', () => {
         expect(calls).toContain('ungroup')
         expect(w.find(t('line-group')).exists()).toBe(false)
         expect(w.find(t('line-groups')).text()).toContain('傳「群組」')
+    })
+})
+
+describe('旅伴開的群組', () => {
+    it('沒連 LINE 的擁有者也看得到是誰開的；自己中斷 LINE 不會把它藏起來', async () => {
+        server.groups = [{ id: 'g2', name: '', trip: '九州', by: '阿本', createdAt: 1 }]
+        const w = await connect()
+        expect(w.find(t('line-group-by')).text()).toContain('阿本開的')
+        expect(w.find(t('line-start')).exists()).toBe(true)
+        server.link = lineState.link = { name: '小美', createdAt: 1, usedAt: 1 }
+        await flushPromises()
+        await w.find(t('line-unlink')).trigger('click')
+        await flushPromises()
+        expect(w.findAll(t('line-group'))).toHaveLength(1)
     })
 })
 

@@ -1,5 +1,5 @@
 /**
- * 聊天 App（Claude、ChatGPT）提出的修改：先放著，等使用者在 App 看過再套用。伺服器從頭到尾不改行程。
+ * 聊天 App（Claude）提出的修改：先放著，等使用者在 App 看過再套用。伺服器從頭到尾不改行程。
  *
  * Firestore（只有 Admin SDK 能讀寫）：
  *   tripProposals/{內容的 sha256}  { uid, grantId, app, tripId, title, reason, changes, at }
@@ -7,13 +7,15 @@
  * before 是提案當時那一站的樣子，App 用來看之後有沒有被改過；套用在 src/utils/tripProposal.ts。
  */
 import { createHash } from 'node:crypto'
+import { APP_NAMES } from '../../shared/connector.js'
 
 /** 放著沒處理的，過幾天就清掉 */
 export const KEEP_DAYS = 14
 export const MAX_PROPOSALS = 20
 
 const mine = async (db, uid) => (await db.collection('tripProposals').where('uid', '==', uid).get()).docs
-const fresh = (d, now) => d.data().at >= now - KEEP_DAYS * 86400_000
+/** 還沒過期，而且提的 App 還在名單上 */
+const fresh = (d, now) => d.data().at >= now - KEEP_DAYS * 86400_000 && !!APP_NAMES[d.data().app]
 
 export const countProposals = async (db, uid, now) => (await mine(db, uid)).filter(d => fresh(d, now)).length
 

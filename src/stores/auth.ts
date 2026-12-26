@@ -120,7 +120,7 @@ export const useAuthStore = defineStore('auth', {
             } catch (e) {
                 console.error('讀取雲端行程失敗', e)
             }
-            // 從 Claude、ChatGPT 的授權頁登入：一下子就要回去，下次打開 App 再問要不要上傳
+            // 從 Claude 的授權頁登入：一下子就要回去，下次打開 App 再問要不要上傳
             if (new URLSearchParams(location.search).has('client_id')) return
             if (firstTimeHere && localOnlyTrips().length > 0) {
                 this.isMigrationOpen = true

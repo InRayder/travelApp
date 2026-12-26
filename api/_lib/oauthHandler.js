@@ -5,7 +5,6 @@
  * - GET /.well-known/oauth-protected-resource[/api/mcp]：連接器由誰授權
  * - GET /.well-known/oauth-authorization-server：授權頁、換鑰匙的網址
  * - POST /api/oauth/token：用授權碼或更新鑰匙換一組新的
- * - POST /api/oauth/register：Grok、Grok Bot 要先註冊；只認得名單上的 App，回固定的編號
  * App 來問的（需登入）：
  * - POST ?action=authorize：在授權頁按了「允許」，產生一次性的授權碼
  * - POST ?action=status：連了哪些 App、有幾個修改等著看
@@ -22,7 +21,7 @@ import { RequestError } from './aiCore.js'
 import { authenticate } from './authenticate.js'
 import { overLimit } from './dailyLimit.js'
 import { countProposals, dropProposals } from './proposals.js'
-import { ALL_SCOPES, MCP_PATH, callbackUrl, readAuthRequest, registerClient } from '../../shared/connector.js'
+import { ALL_SCOPES, APP_NAMES, MCP_PATH, callbackUrl, readAuthRequest } from '../../shared/connector.js'
 import { HOME_ZONE, validTimeZone } from '../../shared/reminders.js'
 
 export const CODE_MS = 5 * 60_000
@@ -32,7 +31,7 @@ export const GRANT_MS = 90 * 86400_000
 /** 兩個請求同時更新，或回應在路上掉了：這段時間內舊的更新鑰匙還能再用一次 */
 export const REUSE_GRACE_MS = 60_000
 /** 網頁、手機、電腦版共用一個連接；Claude Code 每台電腦各一個。不同 App 可以同時連 */
-const MAX_GRANTS = { claude: 1, chatgpt: 1, grok: 1, grokbot: 1, code: 5 }
+const MAX_GRANTS = { claude: 1, code: 5 }
 const USED_EVERY_MS = 60 * 60_000
 
 const TOKEN = /^et([ar])_([a-f0-9]{32})_[A-Za-z0-9_-]{43}$/
@@ -45,6 +44,9 @@ export const originOf = (request) => {
     return hostname === 'localhost' || hostname === '127.0.0.1' ? origin : origin.replace(/^http:/, 'https:')
 }
 export const json = (status, body, headers = {}) => Response.json(body, { status, headers: { 'Cache-Control': 'no-store', ...headers } })
+
+/** 沒過期，而且那個 App 還在名單上。從名單拿掉的，已經連好的也馬上失效 */
+const alive = (grant, now) => grant.expiresAt >= now && !!APP_NAMES[grant.kind]
 
 /** 發一組新鑰匙，回傳要給對方的和要存的 */
 function issue(id, grant, now) {
@@ -66,7 +68,7 @@ export async function readAccess(db, authorization, resource, now) {
     if (m?.[1] !== 'a') return null
     const ref = db.doc(`oauthGrants/${m[2]}`), grant = (await ref.get()).data()
     const h = hash(token)
-    if (!grant || grant.resource !== resource || grant.expiresAt < now || !grant.access.some(a => a.hash === h && a.exp > now)) return null
+    if (!grant || grant.resource !== resource || !alive(grant, now) || !grant.access.some(a => a.hash === h && a.exp > now)) return null
     // 剛好同時被中斷時 update 會失敗，不會把刪掉的寫回來
     if (now - grant.usedAt > USED_EVERY_MS) await ref.update({ usedAt: now }).catch(() => {})
     return { ...grant, id: m[2] }
@@ -107,7 +109,7 @@ async function useRefresh(db, body, now) {
     const ref = db.doc(`oauthGrants/${m[2]}`), h = hash(token)
     const reply = await db.runTransaction(async tx => {
         const grant = (await tx.get(ref)).data(), used = grant?.refresh.find(r => r.hash === h)
-        if (!used || grant.expiresAt < now || grant.clientId !== body.get('client_id')) return null
+        if (!used || !alive(grant, now) || grant.clientId !== body.get('client_id')) return null
         if (used.usedAt && now - used.usedAt > REUSE_GRACE_MS) {
             tx.delete(ref)
             return null
@@ -129,23 +131,14 @@ async function token(request, now) {
     return grantError('unsupported_grant_type', 'Use authorization_code or refresh_token')
 }
 
-async function register(request) {
-    if (request.method !== 'POST') return json(405, { error: 'invalid_request' })
-    const body = await request.json().catch(() => null)
-    const client = registerClient(body?.redirect_uris)
-    if (!client) return grantError('invalid_redirect_uri', 'Only Claude, ChatGPT, Grok and Grok Bot can connect')
-    return json(201, { ...client, token_endpoint_auth_method: 'none', grant_types: ['authorization_code', 'refresh_token'], response_types: ['code'], scope: ALL_SCOPES.join(' ') })
-}
-
 const resourceInfo = (origin) => ({
     resource: origin + MCP_PATH, authorization_servers: [origin], scopes_supported: ALL_SCOPES,
     bearer_methods_supported: ['header'], resource_name: 'Easy Trip',
 })
 const serverInfo = (origin) => ({
     issuer: origin, authorization_endpoint: `${origin}/connect`, token_endpoint: `${origin}/api/oauth/token`,
-    registration_endpoint: `${origin}/api/oauth/register`,
     scopes_supported: ALL_SCOPES, response_types_supported: ['code'], grant_types_supported: ['authorization_code', 'refresh_token'],
-    // 這兩項都要有，Claude 和 ChatGPT 才會用自己的網址當 client_id，不用另外註冊
+    // 這兩項都要有，Claude 才會用自己的網址當 client_id，不用另外註冊
     token_endpoint_auth_methods_supported: ['none'], client_id_metadata_document_supported: true,
     code_challenge_methods_supported: ['S256'], authorization_response_iss_parameter_supported: true,
 })
@@ -169,7 +162,7 @@ async function authorize(db, uid, body, origin, now) {
 }
 
 async function status(db, uid, now) {
-    const docs = await myGrants(db, uid), dead = docs.filter(d => d.data().expiresAt < now)
+    const docs = await myGrants(db, uid), dead = docs.filter(d => !alive(d.data(), now))
     await Promise.all(dead.map(d => d.ref.delete()))
     return {
         grants: docs.filter(d => !dead.includes(d)).map(d => {
@@ -207,7 +200,6 @@ export default async function handler(request) {
         if (action === 'resource') return json(200, resourceInfo(origin))
         if (action === 'server') return json(200, serverInfo(origin))
         if (action === 'token') return await token(request, now)
-        if (action === 'register') return await register(request)
         if (!['authorize', 'status', 'revoke'].includes(action)) throw new RequestError(404, 'not_found', 'Not found')
         if (request.method !== 'POST') throw new RequestError(405, 'method', 'Method not allowed')
 

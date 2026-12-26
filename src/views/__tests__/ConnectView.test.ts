@@ -17,7 +17,7 @@ vi.mock('../../services/firebase', () => ({
 
 const t = (n: string) => `[data-test="${n}"]`
 const BACK = 'https://claude.ai/api/mcp/auth_callback'
-const query = (more = {}) => ({ response_type: 'code', client_id: 'https://claude.ai/oauth/mcp-oauth-client-metadata', redirect_uri: BACK, code_challenge: 'c'.repeat(43), code_challenge_method: 'S256', state: 's1', ...more })
+const query = (more = {}) => ({ response_type: 'code', client_id: 'https://claude.ai/oauth/mcp-oauth-client-metadata', redirect_uri: BACK, code_challenge: 'c'.repeat(43), code_challenge_method: 'S256', state: 's1', resource: `${location.origin}/api/mcp`, ...more })
 const grant = { id: 'g1', kind: 'claude', scopes: ['trips:read'], notes: true, createdAt: 1, usedAt: 1 }
 let calls: { action: string; body: any }[] = []
 let proposals: any[] = []
@@ -54,7 +54,7 @@ beforeEach(() => {
     useAuthStore().$patch({ ready: true, user: { uid: 'amy', name: 'Amy' } as any })
     const was = (id: string, title: string, time: string, category = 'fun') => ({ id, title, time, category })
     proposals = [{
-        id: 'p1', app: 'chatgpt', tripId: 't1', title: '九州', reason: '早上太趕', at: 1, changes: [
+        id: 'p1', app: 'claude', tripId: 't1', title: '九州', reason: '早上太趕', at: 1, changes: [
             { type: 'update', day: 0, id: 'a', before: was('a', '門司港', '10:00'), set: { time: '11:00' } },
             { type: 'remove', day: 0, id: 'b', before: was('b', '午餐', '11:00', 'food') },
         ],
@@ -89,12 +89,10 @@ describe('授權頁', () => {
         expect(calls).toEqual([])
     })
 
-    it('ChatGPT 來的會寫 ChatGPT，按不要回到 ChatGPT', async () => {
-        const w = await open(query({ client_id: 'https://chatgpt.com/oauth/client.json', redirect_uri: 'https://chatgpt.com/connector_platform_oauth_redirect' }))
-        expect(w.find('h1').text()).toBe('讓 ChatGPT 看你的行程？')
-        expect(w.text()).toContain('回到 chatgpt.com')
-        await w.find(t('consent-deny')).trigger('click')
-        expect(assign.mock.calls[0][0]).toMatch(/^https:\/\/chatgpt\.com\/connector_platform_oauth_redirect\?error=access_denied/)
+    it('不在名單上的 App 不能連', async () => {
+        const w = await open(query({ client_id: 'grok', redirect_uri: 'https://grok.com/connectors-oauth-exchange-code/' }))
+        expect(w.find(t('consent-bad')).text()).toContain('只有 Claude 能連接')
+        expect(w.find(t('consent-allow')).exists()).toBe(false)
     })
 
     it('備註預設不給；取消「提出修改」會照著送', async () => {
@@ -123,7 +121,7 @@ describe('看 AI 提的修改', () => {
     it('打開不會改行程；後來被改過的先不勾；套用後可以復原', async () => {
         const store = useTripStore(), w = await open()
         expect(w.text()).toContain('早上太趕')
-        expect(w.text()).toContain('ChatGPT')
+        expect(w.text()).toContain('Claude')
         expect((w.find(t('pick-0')).element as HTMLInputElement).checked).toBe(true)
         expect((w.find(t('pick-1')).element as HTMLInputElement).checked).toBe(false)
         expect(w.find(t('state-1')).text()).toContain('有人改過')
@@ -185,7 +183,7 @@ describe('看 AI 提的修改', () => {
     })
 })
 
-describe('設定裡的 Claude、ChatGPT', () => {
+describe('設定裡的 Claude', () => {
     const show = async () => {
         const dialog = { open: (_t: string, _m: string, yes: () => void) => yes(), openAlert: vi.fn() }
         const w = mount(ConnectorCard, { global: { stubs: { 'font-awesome-icon': true }, provide: { [SETTINGS_DIALOG_KEY as symbol]: dialog } } })
@@ -214,13 +212,6 @@ describe('設定裡的 Claude、ChatGPT', () => {
         await flushPromises()
         expect(w.find(t('conn-grant')).exists()).toBe(true)
         expect(w.find(t('conn-add-claude')).exists()).toBe(false)
-        await w.find(t('conn-add-chatgpt')).trigger('click')
-        expect(w.find(t('conn-chatgpt-steps')).exists()).toBe(true)
-        await w.find(t('conn-add-grok')).trigger('click')
-        expect(w.find(t('conn-chatgpt-steps')).exists()).toBe(false)
-        expect(w.find(t('conn-grok-steps')).text()).toContain('grok')
-        await w.find(t('conn-add-grokbot')).trigger('click')
-        expect(w.find(t('conn-grokbot-steps')).text()).toContain('Remote HTTPS')
         w.unmount()
     })
     it('在別台裝置連的：這台一天問一次，知道後就會提醒', async () => {

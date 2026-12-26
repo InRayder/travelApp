@@ -223,10 +223,10 @@ Easy Trip 用 Firebase（Authentication＋Firestore）做 Google 登入與跨裝
 
 ## 13. AI 聊天 App 連接器（MCP）
 
-使用者把 `https://你的正式網址/api/mcp` 加到 Claude、ChatGPT、Grok 或 Grok Bot，就能在聊天時查行程、提出修改。只需要第 8 節的 `FIREBASE_SERVICE_ACCOUNT`，不用另外申請，`firestore.rules` 也不用改。
+使用者把 `https://你的正式網址/api/mcp` 加到 Claude，就能在聊天時查行程、提出修改。只需要第 8 節的 `FIREBASE_SERVICE_ACCOUNT`，不用另外申請，`firestore.rules` 也不用改。
 
-- **誰能連**：只有 `shared/connector.js` 的 `CLIENTS` 列的：Claude（claude.ai、claude.com，和在自己電腦上跑的 Claude Code）、ChatGPT、Grok、Grok Bot（走 Cursor 的登入服務，所以回到 `www.cursor.com`）。授權完只會回到它們的固定網址。要多接一個 App，就在那裡加它公布的 client_id 和回呼網址；Grok 和 Grok Bot 會「自動註冊」（DCR），`/api/oauth/register` 只認得名單上的回呼網址，回固定的編號，不存東西，也不讓別人註冊。
-- **它們能做什麼**：查行程、提出修改。伺服器不會改行程，修改先放在 `tripProposals`，使用者在 App 的 `/connect` 按「套用」才寫進行程。
+- **誰能連**：只有 `shared/connector.js` 的 `CLIENTS` 列的：Claude（claude.ai、claude.com，和在自己電腦上跑的 Claude Code）。授權完只會回到它的固定網址。要多接一個 App，就在那裡加它公布的 client_id 和回呼網址；拿掉的話，已經連好的也馬上失效。ChatGPT、Grok、Grok Bot 做過又先拿掉，做法在 PR #99、#102、#105。
+- **它能做什麼**：查行程、提出修改。伺服器不會改行程，修改先放在 `tripProposals`，使用者在 App 的 `/connect` 按「套用」才寫進行程。
 - **資料放哪**：`oauthCodes`（授權碼，5 分鐘）、`oauthGrants`（每個連接一份，鑰匙只存雜湊）、`tripProposals`（放 14 天）。前端都讀不到。
 - **每日上限**：在 `api/_lib/dailyLimit.js`，`connect` 是連接、`mcp` 是查詢和提修改。
 - **要多一種功能**：在 `shared/connector.js` 的 `SCOPES` 加權限，在 `api/_lib/mcpTools.js` 的 `TOOLS` 加工具，再到 `src/components/connector/ConnectorConsent.vue` 寫清楚使用者會同意什麼。已經連好的人用到新工具時，那個 App 會請他再同意一次。只讀資料的工具要標 `readOnlyHint: true`。
@@ -234,7 +234,7 @@ Easy Trip 用 Firebase（Authentication＋Firestore）做 Google 登入與跨裝
 
 出錯時：Vercel → Logs 搜尋 `/api/mcp` 或 `/api/oauth`。
 
-- Claude 或 ChatGPT 說連不上：用瀏覽器打開 `https://你的正式網址/.well-known/oauth-protected-resource/api/mcp`，要看到一小段 JSON。看到 App 畫面或登入頁，代表網址轉址不對，或網站開了 Vercel 的 Deployment Protection（預覽網址常常有開，請用正式網址）。
+- Claude 說連不上：用瀏覽器打開 `https://你的正式網址/.well-known/oauth-protected-resource/api/mcp`，要看到一小段 JSON。看到 App 畫面或登入頁，代表網址轉址不對，或網站開了 Vercel 的 Deployment Protection（預覽網址常常有開，請用正式網址）。
 - 503 是沒有設定 `FIREBASE_SERVICE_ACCOUNT`。
 
 ## 14. 之後的階段
