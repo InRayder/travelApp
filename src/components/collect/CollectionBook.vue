@@ -72,7 +72,18 @@
           <b class="sr-only">{{ c.name }}</b><span>{{ COUNTRY_NAMES[c.country] || '' }}・待過 {{ c.days }} 天</span>
         </button>
       </div>
-      <p v-else class="rounded-[18px] pp-card px-5 py-8 text-center text-sm pp-muted">第一次去一座城市，就會拿到那座城市的貼紙。</p>
+      <p v-else-if="!regions.length" class="rounded-[18px] pp-card px-5 py-8 text-center text-sm pp-muted">第一次去一座城市，就會拿到那座城市的貼紙。</p>
+      <section v-if="regions.length" data-test="regions">
+        <h2 class="font-bold">縣市 <span class="font-normal text-sm pp-muted">{{ regions.length }} 個</span></h2>
+        <p class="mb-2 text-sm pp-muted">去了沒有城市貼紙的地方，拿到的是那個縣市的貼紙。</p>
+        <div class="book">
+          <button v-for="c in regions" :key="c.id" type="button" class="cell" data-test="region-card" @click="opened = c.id">
+            <i v-if="isNew(c.sticker)" class="new">新</i>
+            <StickerArt :info="c.sticker" />
+            <b class="sr-only">{{ c.name }}</b><span>{{ COUNTRY_NAMES[c.country] || '' }}・待過 {{ c.days }} 天</span>
+          </button>
+        </div>
+      </section>
     </template>
 
     <CountryMap v-else :key="sample ? 'sample' : 'mine'" :points="data.points" :start="lastCountry" :info="tripInfo" @open="emit('open', $event)" />
@@ -89,14 +100,14 @@ import { newGear, owned, points, wearing } from '../../services/wardrobe'
 import { defineAsyncComponent, computed, onBeforeUnmount, onMounted, ref, shallowRef, watch } from 'vue'
 import { ACHIEVEMENT_GROUPS } from '../../data/achievements'
 import { COUNTRY_NAMES } from '../../data/cities'
-import { allFacts, collection, collectionState, exampleFacts, EXAMPLE_TODAY, fillPastTrips, finishedTrips, markStickersSeen, newStickers, pickSticker, setCompanion } from '../../services/collection'
+import { allFacts, collection, collectionState, exampleFacts, EXAMPLE_TODAY, fillPastTrips, finishedTrips, markStickersSeen, newStickers, pickSticker, regionData, setCompanion } from '../../services/collection'
 import { passportEntries } from '../../services/passport'
 import { loadStamps, stampBox } from '../../services/stampBox'
 import { useNotificationStore } from '../../stores/notification'
 import { useTripStore } from '../../stores/trip'
 import { useTripListStore } from '../../stores/tripList'
 import type { StickerInfo } from '../../utils/badge'
-import { almost, buildCollection, type AchCard, type Companion, type Picks, type Sticker, type TripFacts } from '../../utils/collection'
+import { almost, buildCollection, type AchCard, type CityCard, type Companion, type Picks, type Sticker, type TripFacts } from '../../utils/collection'
 import CountryMap from './CountryMap.vue'
 import StickerArt from './StickerArt.vue'
 import StickerSheet, { type StickerCard } from './StickerSheet.vue'
@@ -110,7 +121,7 @@ const section = ref<typeof SECTIONS[number]['id']>('kind')
 const LookCard = defineAsyncComponent(() => import('../mascot/LookCard.vue'))
 const GEAR_TOTAL = WEARS.length + BACKS.length
 const sampleFacts = shallowRef<Record<string, TripFacts> | null>(null), samplePicks = ref<Picks>({})
-const sample = computed(() => sampleFacts.value && buildCollection(sampleFacts.value, { today: EXAMPLE_TODAY, picks: samplePicks.value }))
+const sample = computed(() => sampleFacts.value && buildCollection(sampleFacts.value, { today: EXAMPLE_TODAY, picks: samplePicks.value, regions: regionData.value }))
 const data = computed(() => sample.value || collection.value)
 const store = useTripStore(), loading = ref(false)
 async function showSample() {
@@ -142,9 +153,10 @@ const firstGot = computed(() => types.value?.find(k => k.sticker) || types.value
 const NOT_YET = { kind: '還沒去過', food: '還沒吃過' }
 const unitOf = (id: string) => (id.startsWith('food:') ? '家' : '個')
 const blank = (id: string): StickerInfo => ({ id, name: NOT_YET[id.split(':')[0] as 'kind' | 'food'], date: '' })
-const lastCountry = computed(() => data.value.stickers.find(s => s.type === 'city')?.id.split(':')[1])
+const lastCountry = computed(() => data.value.stickers.find(s => s.type === 'city' || s.type === 'region')?.id.split(':')[1])
 const close = computed(() => almost(data.value).slice(0, 2))
-const cities = computed(() => [...data.value.cities].sort((a, b) => b.sticker.date.localeCompare(a.sticker.date)))
+const newestFirst = (l: CityCard[]) => [...l].sort((a, b) => b.sticker.date.localeCompare(a.sticker.date))
+const cities = computed(() => newestFirst(data.value.cities)), regions = computed(() => newestFirst(data.value.regions))
 const achGroups = computed(() => ACHIEVEMENT_GROUPS.map(g => {
   const items = g.items.map(i => data.value.achievements.find(a => a.id === i.id)!)
   return { name: g.name, items, got: got(items) }
@@ -179,6 +191,8 @@ const card = computed((): StickerCard | null => {
   }
   const c = d.cities.find(x => x.id === id)
   if (c) return { id, title: c.name, how: `第一次去${c.name}就拿到的城市貼紙`, info: c.sticker, sticker: c.sticker, places: c.places, count: c.days, countUnit: '天' }
+  const r = d.regions.find(x => x.id === id)
+  if (r) return { id, title: r.name, how: `去${r.name}裡沒有城市貼紙的地方就拿到`, info: r.sticker, sticker: r.sticker, places: r.places, count: r.days, countUnit: '天' }
   const a = d.achievements.find(x => `ach:${x.id}` === id)
   return a ? { id, title: a.name, how: [a.cond, a.note].filter(Boolean).join('。'), info: infoOf(a), sticker: a.sticker, count: a.times, countUnit: '次', have: a.have, goal: a.goal, unit: a.unit } : null
 })

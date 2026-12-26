@@ -172,12 +172,12 @@ export function factsFromPassport(e: PassportEntry): TripFacts {
 }
 
 // ---- 全部加起來 ----
-/** 貼紙代號：kind:shrine、food:ramen、city:jp:福岡、ach:first */
+/** 貼紙代號：kind:shrine、food:ramen、city:jp:福岡、region:jp:靜岡縣、ach:first */
 export interface Sticker {
     id: string
     /** 同一種類型每個地方各一張，用這個分辨 */
     key: string
-    type: 'kind' | 'food' | 'city' | 'ach'
+    type: 'kind' | 'food' | 'city' | 'region' | 'ach'
     /** 寫在貼紙上的字 */
     name: string
     /** 第一次拿到的日期 */
@@ -190,6 +190,7 @@ export interface Sticker {
 export interface CollectedPlace { name: string; date: string; tripId: string; tripTitle: string }
 /** 地點類型和美食類型：每個去過的地方一張貼紙，sticker 是擺在外面那張 */
 export interface TypeCard { id: string; name: string; all: Sticker[]; sticker: Sticker | null }
+/** 城市，或城市名單以外的縣市 */
 export interface CityCard { id: string; name: string; country: string; places: CollectedPlace[]; days: number; sticker: Sticker }
 /** times：達成幾次 */
 export interface AchCard { id: AchievementId; name: string; cond: string; note?: string; sticker: Sticker | null; times: number; have?: number; goal?: number; unit?: string }
@@ -198,6 +199,8 @@ export interface Collection {
     kinds: TypeCard[]
     foods: TypeCard[]
     cities: CityCard[]
+    /** 去了城市名單以外的地方，拿到的縣市貼紙（台灣、日本、韓國）；不算在城市的數量裡 */
+    regions: CityCard[]
     achievements: AchCard[]
     countries: string[]
     /** 有座標的地方（畫地圖用） */
@@ -213,7 +216,24 @@ export type Picks = Record<string, string>
 const seasonOf = (iso: string) => Math.floor((Number(iso.slice(5, 7)) % 12) / 3)
 export const nameKey = (s: string) => s.toLowerCase().replace(/\s+/g, '')
 
-export function buildCollection(all: Record<string, TripFacts>, extra: { stamps?: string[]; today?: string; picks?: Picks } = {}): Collection {
+/** 判斷縣市要用的資料，比較大，用到才載入 */
+export interface RegionData { maps: Record<string, Region[]>; airports: AirportTable }
+const AIRPORT = /機場|空港|airport|공항/i
+/** 城市名單以外的地方算哪個縣市；機場不算，不然每次出國都會拿到桃園市 */
+function regionAt(p: PlaceFact, { maps, airports }: RegionData): { name: string; country: string } | null {
+    const pt = { lat: p.la!, lng: p.ln! }
+    // 舊護照的足跡沒有名字，看是不是就在機場旁邊
+    if (p.n ? AIRPORT.test(p.n) : Object.values(airports).some(([lat, lng]) => Math.abs(lat - pt.lat) < .1 && (distanceKm(pt, { lat, lng }) ?? 9) < 3)) return null
+    for (const [country, map] of Object.entries(maps)) {
+        const c = regionOf(pt.lat, pt.lng, map)
+        if (c) return { name: map.find(r => r.c === c)!.n, country }
+    }
+    return null
+}
+/** 有沒有城市名單以外的地方：有才需要載入縣市的資料 */
+export const needsRegions = (all: Record<string, TripFacts>) => Object.values(all).some(f => f.places.some(p => p.la != null && p.ln != null && p.la > 21 && p.la < 46 && p.ln > 117 && p.ln < 147 && !nearestCity({ lat: p.la, lng: p.ln })))
+
+export function buildCollection(all: Record<string, TripFacts>, extra: { stamps?: string[]; today?: string; picks?: Picks; /** 還沒載入就先不算縣市貼紙 */ regions?: RegionData | null } = {}): Collection {
     const today = extra.today || localIsoDate(new Date())
     const trips = Object.entries(all).filter(([, f]) => f.start && f.start <= today).sort((a, b) => a[1].start.localeCompare(b[1].start) || a[0].localeCompare(b[0]))
     const at = (id: string, f: TripFacts, date: string) => ({ date, tripId: id, tripTitle: f.title })
@@ -236,21 +256,23 @@ export function buildCollection(all: Record<string, TripFacts>, extra: { stamps?
     }
     const kinds = typeCards('kind', PLACE_KINDS, p => p.k), foods = typeCards('food', FOOD_KINDS, p => p.f)
 
-    const byCity = new Map<string, { name: string; country: string; list: typeof visits }>(), points: Collection['points'] = []
+    type Groups = Map<string, { name: string; country: string; list: typeof visits }>
+    const byCity: Groups = new Map(), byRegion: Groups = new Map(), points: Collection['points'] = []
     for (const v of visits) {
         if (v.p.la == null || v.p.ln == null) continue
         const pt = { lat: v.p.la, lng: v.p.ln }
         points.push({ ...pt, name: v.p.n, ...v.where })
-        const c = nearestCity(pt)
+        const city = nearestCity(pt), c = city || (extra.regions && regionAt(v.p, extra.regions))
         if (!c) continue
-        const key = `city:${c.country}:${c.name}`, g = byCity.get(key) || { ...c, list: [] }
+        const by = city ? byCity : byRegion, key = `${city ? 'city' : 'region'}:${c.country}:${c.name}`, g = by.get(key) || { ...c, list: [] }
         g.list.push(v)
-        byCity.set(key, g)
+        by.set(key, g)
     }
-    const cities: CityCard[] = [...byCity].map(([id, g]) => {
+    const cityCards = (type: 'city' | 'region', by: Groups) => [...by].map(([id, g]): CityCard => {
         const days = new Set(g.list.map(v => v.where.date)).size
-        return { id, name: g.name, country: g.country, places: unique(g.list), days, sticker: { ...g.list[0].where, id, key: id, type: 'city', name: g.name, lv: stickerLevel(days) } }
+        return { id, name: g.name, country: g.country, places: unique(g.list), days, sticker: { ...g.list[0].where, id, key: id, type, name: g.name, lv: stickerLevel(days) } }
     })
+    const cities = cityCards('city', byCity), regions = cityCards('region', byRegion)
 
     /** 累計型的成就：第幾個達標，就是那天 */
     type Mark = ReturnType<typeof at>
@@ -292,9 +314,9 @@ export function buildCollection(all: Record<string, TripFacts>, extra: { stamps?
     })
 
     const newest = (l: Sticker[]) => l.sort((a, b) => b.date.localeCompare(a.date))
-    const rest = [...cities.map(c => c.sticker), ...achievements.flatMap(a => a.sticker || [])], types = [...kinds, ...foods]
+    const rest = [...[...cities, ...regions].map(c => c.sticker), ...achievements.flatMap(a => a.sticker || [])], types = [...kinds, ...foods]
     return {
-        kinds, foods, cities, achievements, countries: [...new Set(cities.map(c => c.country))], points,
+        kinds, foods, cities, regions, achievements, countries: [...new Set([...cities, ...regions].map(c => c.country))], points,
         stickers: newest([...types.flatMap(t => t.all), ...rest]), shown: newest([...types.flatMap(t => t.sticker || []), ...rest]),
     }
 }
@@ -308,7 +330,7 @@ export function stickerLabel(id: string, name = ''): string {
     const [type, a, b] = id.split(':')
     if (type === 'kind') return PLACE_KINDS.find(k => k.id === a)?.name || name
     if (type === 'food') return FOOD_KINDS.find(k => k.id === a)?.name || name
-    return type === 'city' ? b || name : achievementOf(a)?.name || name
+    return type === 'city' || type === 'region' ? b || name : achievementOf(a)?.name || name
 }
 
 // ---- 台灣、日本、韓國的縣市 ----
