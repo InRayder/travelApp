@@ -3,6 +3,7 @@
  * 純函式，方便單元測試（api/_lib/__tests__/pushCore.test.js）。
  */
 
+import { guessCountry } from '../../shared/places.js'
 import { HORIZON_DAYS, MAX_REMINDERS, REMINDER_KINDS, zonedParts } from '../../shared/reminders.js'
 
 export { MAX_REMINDERS }
@@ -95,7 +96,8 @@ export function tripFromDocs(main, dayDocs) {
     return {
         title: String(main?.title || ''),
         startDate: String(main?.startDate || ''),
-        destinationId: main?.settings?.destination?.id || '',
+        // 沒設定目的地的從內容猜，猜不到視為日本，跟前端一樣
+        destinationId: main?.settings?.destination?.id || guessCountry({ title: main?.title, days, currency: main?.settings?.currency }) || 'jp',
         memberIds: Array.isArray(main?.memberIds) ? main.memberIds : [],
         days,
     }

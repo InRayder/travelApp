@@ -13,6 +13,8 @@
         <button type="button" class="shrink-0 text-sm font-black text-[#3D5E2D] underline underline-offset-2" data-test="share-last-saved-go" @click="goLastSaved">去看看</button>
       </div>
 
+      <LineInbox v-if="!content" @open="setContent" />
+
       <!-- 沒有分享內容：自己貼上或選圖片（iPhone 用這個） -->
       <section v-if="!content" class="mt-4 rounded-2xl bg-white border border-[#EEE8D8] p-4" data-test="share-paste">
         <p class="text-sm text-[#6E695F]">複製了 IG、YouTube、網頁連結或截圖，按「貼上」就好；也可以從相簿選圖片。Android 或電腦安裝成 App 後，在其他 App 按「分享」選 Easy Trip 也會到這裡。</p>
@@ -189,6 +191,7 @@
 import { computed, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter, type RouteLocationRaw } from 'vue-router'
 import AddToItineraryModal from '../components/AddToItineraryModal.vue'
+import LineInbox from '../components/LineInbox.vue'
 import { useTripStore } from '../stores/trip'
 import { useNotificationStore } from '../stores/notification'
 import { useAiAvailable } from '../composables/useAiAvailable'

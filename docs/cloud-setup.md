@@ -194,7 +194,32 @@ Easy Trip 用 Firebase（Authentication＋Firestore）做 Google 登入與跨裝
 3. 確認：`gcloud storage buckets describe gs://你的bucket --format="default(cors_config)"`。
 4. 改了網址（換網域、加預覽網址）要重新套一次。
 
-## 12. 之後的階段
+## 12. LINE 阿琵（LINE 官方帳號）
+
+使用者在 LINE 問行程、傳訂單。沒設定的話，App 裡不會出現「連接 LINE」。只用回覆訊息，不會用到官方帳號每月的免費則數。
+
+1. **建立官方帳號**：到 [LINE Official Account Manager](https://manager.line.biz/) 用 LINE 登入，建立一個帳號，名稱可以用「Easy Trip 阿琵」。
+2. **打開 Messaging API**：同一個網站，右上角「設定」→「Messaging API」→ 啟用。會問你要選哪個 Provider（提供者），沒有就新增一個。**選了之後不能改。**
+3. **拿兩組金鑰**：到 [LINE Developers](https://developers.line.biz/console/)，打開剛剛的 channel：
+   - 「Basic settings」分頁的 **Channel secret**。
+   - 「Messaging API」分頁最下面的 **Channel access token (long-lived)**，按 Issue。
+4. **放到 Vercel**：Settings → Environment Variables 新增後，重新部署。不要用 `VITE_` 開頭，也不要貼到聊天或 GitHub。
+
+   | 名稱 | 內容 |
+   | --- | --- |
+   | `LINE_CHANNEL_SECRET` | Channel secret |
+   | `LINE_CHANNEL_ACCESS_TOKEN` | Channel access token |
+
+   也需要第 8 節的 `FIREBASE_SERVICE_ACCOUNT`。
+5. **設定 Webhook**：回到「Messaging API」分頁，Webhook URL 填 `https://你的正式網址/api/line`，按 Verify 看到 Success，再打開 **Use webhook**。要先做完第 4 步，Verify 才會成功。
+6. **關掉自動回覆**：Official Account Manager →「回應設定」，把「加入好友的歡迎訊息」和「自動回應訊息」關掉，不然會跟阿琵一起回。
+7. **試一次**：App →「設定 → 已連接的服務 → 連接 LINE」，照畫面傳代碼，再問「今天」。
+
+資料存在 Firestore 的 `lineCodes`、`lineLinks`、`lineInbox`，前端讀不到，`firestore.rules` 不用改。檔案不存在這裡，打開時才向 LINE 拿。
+
+出錯時：Vercel → Logs 搜尋 `/api/line`。401 是 Channel secret 不對；`line reply failed 401` 是 access token 不對。
+
+## 13. 之後的階段
 
 - LINE 登入：Vercel 函式 `/api/auth/line` 完成 LINE 授權後發 Firebase 自訂登入憑證，需要 LINE Login 頻道與 Firebase 服務帳號金鑰（只放在 Vercel 環境變數）。
 
