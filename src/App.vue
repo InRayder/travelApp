@@ -167,7 +167,7 @@ const router = useRouter()
 const routeLoading = useRouteLoading(router)
 /** 跨所有旅行的頁面 */
 const isCrossTrip = computed(() => ['/passport', '/wardrobe', '/help', '/connect'].includes(route.path))
-/** Claude、ChatGPT 的授權頁：人是從那邊過來的，按完就回去，其他視窗都先不要出現 */
+/** Claude 的授權頁：人是從那邊過來的，按完就回去，其他視窗都先不要出現 */
 const isConsent = computed(() => route.path === '/connect' && 'client_id' in route.query)
 /** 整個畫面都給它用的頁面：不放頁首、導覽和 AI 按鈕 */
 const isFullPage = computed(() => route.path === '/journal' || route.path === '/plan' || isConsent.value)
@@ -258,7 +258,7 @@ onMounted(() => {
   if (aiFromLink && pendingAiInvite.code && !pendingInvite.code) {
     notify.add('登入後就會自動開通 App 提供的 AI', 'info', 8000)
   }
-  // 從 Claude、ChatGPT 來的（授權、看修改）先讓他把事情做完，開場影片下次再播
+  // 從 Claude 來的（授權、看修改）先讓他把事情做完，開場影片下次再播
   if (!pendingInvite.code && location.pathname !== '/connect') store.checkOnboarding()
   window.addEventListener('beforeinstallprompt', handleInstallPrompt)
   // 雲端登入（沒設定 Firebase 時什麼都不做）
@@ -288,7 +288,7 @@ async function remindLineItems() {
   if (unseenItems.value && route.path !== '/share') notify.add(`LINE 傳來 ${unseenItems.value} 份還沒看，到「更多 → 貼上分享」打開`, 'info', 8000)
 }
 
-// 連了 Claude、ChatGPT 的：打開或切回 App 時看看有沒有提新的修改，同一份只提醒一次
+// 連了 Claude 的：打開或切回 App 時看看有沒有提新的修改，同一份只提醒一次
 const PROPOSALS_CHECK_MS = 60_000
 let proposalsCheckedAt = 0
 const toldProposals = new Set<string>()

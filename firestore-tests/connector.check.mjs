@@ -1,4 +1,4 @@
-// 聊天 App 連接器整合測試：官方 MCP 用戶端照 Claude、ChatGPT 的流程走一次（401 → 找授權頁 → 同意 → 換鑰匙 → 用工具），
+// 聊天 App 連接器整合測試：官方 MCP 用戶端照 Claude 的流程走一次（401 → 找授權頁 → 同意 → 換鑰匙 → 用工具），
 // 資料放在 Auth＋Firestore 模擬器。網址照 vercel.json 轉。執行：npm run test:connector（需要 Java）。
 import { createServer } from 'node:http'
 import { readFileSync } from 'node:fs'
@@ -105,35 +105,9 @@ t('資料庫只有雜湊', !JSON.stringify((await db.collection('oauthGrants').g
 
 const st = await app('/api/oauth?action=status')
 t('App 看得到連接', st.body.grants?.length === 1 && st.body.grants[0].kind === 'claude', JSON.stringify(st.body))
-// ChatGPT：換成它公布的網址，再走一次
 const claude = tokens
-Object.assign(provider, { clientMetadataUrl: 'https://chatgpt.com/oauth/client.json', redirectUrl: 'https://chatgpt.com/connector_platform_oauth_redirect', info: undefined, found: undefined })
-provider.clientMetadata = { ...provider.clientMetadata, client_name: 'ChatGPT', redirect_uris: [provider.redirectUrl] }
-tokens = undefined
-c = await connect()
-const gpt = await app('/api/oauth?action=authorize', { request: Object.fromEntries(sentTo.searchParams), notes: false, homeZone: 'Asia/Taipei' })
-await c.transport.finishAuth(new URL(gpt.body.redirect).searchParams)
-c = await connect()
-t('ChatGPT 也連得上，看得到行程', c.done === null && text(await c.client.callTool({ name: 'list_trips', arguments: {} })).trips?.length === 1, String(c.done))
-// Grok：沒有自己的 client_id，用戶端會自己去註冊
-Object.assign(provider, { clientMetadataUrl: undefined, redirectUrl: 'https://grok.com/connectors-oauth-exchange-code/', info: undefined, found: undefined })
-provider.clientMetadata = { ...provider.clientMetadata, client_name: 'Grok', redirect_uris: [provider.redirectUrl] }
-tokens = undefined
-c = await connect()
-const grok = await app('/api/oauth?action=authorize', { request: Object.fromEntries(sentTo.searchParams), notes: false, homeZone: 'Asia/Taipei' })
-await c.transport.finishAuth(new URL(grok.body.redirect).searchParams)
-c = await connect()
-t('Grok 會自己註冊，也連得上', provider.info?.client_id === 'grok' && c.done === null && text(await c.client.callTool({ name: 'list_trips', arguments: {} })).trips?.length === 1, String(c.done))
-// Grok Bot：註冊時一次送兩個網址，自稱 Cursor
-Object.assign(provider, { redirectUrl: 'https://www.cursor.com/agents/mcp/oauth/callback', info: undefined, found: undefined })
-provider.clientMetadata = { ...provider.clientMetadata, client_name: 'Cursor', redirect_uris: [provider.redirectUrl, 'http://localhost:8787/callback'] }
-tokens = undefined
-c = await connect()
-const bot = await app('/api/oauth?action=authorize', { request: Object.fromEntries(sentTo.searchParams), notes: false, homeZone: 'Asia/Taipei' })
-await c.transport.finishAuth(new URL(bot.body.redirect).searchParams)
-c = await connect()
-t('Grok Bot 會自己註冊，也連得上', provider.info?.client_id === 'grokbot' && c.done === null && text(await c.client.callTool({ name: 'list_trips', arguments: {} })).trips?.length === 1, String(c.done))
-t('四個 App 同時連著', (await app('/api/oauth?action=status')).body.grants.map(g => g.kind).sort().join() === 'chatgpt,claude,grok,grokbot')
+// 沒有開放註冊：不在名單上的 App 拿不到編號
+t('別的 App 不能註冊', (await fetch(`${origin}/api/oauth/register`, { method: 'POST', body: JSON.stringify({ redirect_uris: ['https://grok.com/connectors-oauth-exchange-code/'] }) })).status === 404)
 tokens = claude
 await app('/api/oauth?action=revoke', { id: st.body.grants[0].id })
 const gone = await fetch(`${origin}/api/mcp`, { method: 'POST', headers: { authorization: `Bearer ${tokens.access_token}` }, body: '{}' })
