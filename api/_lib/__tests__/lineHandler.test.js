@@ -182,6 +182,101 @@ describe('LINE 傳來的訊息', () => {
     })
 })
 
+describe('在 LINE 記帳', () => {
+    const tap = (data, userId = 'U1') => { replies = []; return hook({ events: [{ type: 'postback', replyToken: 'r', source: { type: 'user', userId }, postback: { data } }] }).then(() => replies[0]) }
+    const datas = (r) => [...JSON.stringify(r).matchAll(/"data":"((?:save|show):.*?\])"/g)].map(m => JSON.parse(`"${m[1]}"`))
+    const spent = () => [...store.keys()].filter(k => k.includes('/expenses/')).map(k => store.get(k))
+    const setup = (more = {}) => store.set('trips/t1', {
+        ...store.get('trips/t1'), ownerId: 'amy', memberIds: ['amy'], settlement: null, travelers: ['ta', 'tb'], travelerNames: { ta: '小美', tb: '阿本' },
+        settings: { currency: 'JPY', destination: { id: 'jp' } }, currencies: { JPY: { symbol: '¥', rate: 1 }, TWD: { symbol: 'NT$', rate: 0.2 } },
+        members: { amy: { role: 'owner', name: 'Amy', travelerId: 'ta' } }, ...more,
+    })
+    beforeEach(async () => { setup(); await link('amy', 'U1') })
+
+    it('先給確認卡片、不寫；按了才記一筆，按兩次也只有一筆', async () => {
+        const r = await type('U1', '拉麵 1200')
+        expect(JSON.stringify(r)).toMatch(/¥1,200.*美食.*1\/4.*小美.*2 人平分.*還沒記/)
+        expect(spent()).toEqual([])
+        const [save, , twd] = datas(r)
+        expect(save.length).toBeLessThan(300)
+        expect((await tap(save)).text).toContain('記好了')
+        expect(spent()).toMatchObject([{ title: '拉麵', amount: 1200, currency: 'JPY', category: 'food', date: '1/4', payer: 'ta', splitMethod: 'average', involved: ['ta', 'tb'], createdBy: 'amy' }])
+        expect(spent()[0].id).toBe([...store.keys()].find(k => k.includes('/expenses/')).split('/').pop())
+        expect((await tap(save)).text).toContain('已經記過')
+        expect((await tap(twd)).text).toContain('已經記過')
+        expect(spent()).toHaveLength(1)
+    })
+
+    it('改幣別只換卡片；復原會刪掉，在 App 改過的不刪', async () => {
+        const card = await tap(datas(await type('U1', '1200 藥妝'))[2])
+        expect(JSON.stringify(card)).toMatch(/NT\$1,200.*購物/)
+        expect(spent()).toEqual([])
+        const undoOf = (r) => r.quickReply.items[0].action.data
+        const undo = undoOf(await tap(datas(card)[0]))
+        expect(spent()[0].currency).toBe('TWD')
+        expect((await tap(undo)).text).toContain('復原了')
+        expect(spent()).toEqual([])
+        const again = undoOf(await tap(datas(card)[0])), key = [...store.keys()].find(k => k.includes('/expenses/'))
+        store.set(key, { ...store.get(key), amount: 5, updatedAt: '2027-01-04T05:00:00.000Z' })
+        expect((await tap(again)).text).toContain('App 改過')
+        expect(spent()).toHaveLength(1)
+    })
+
+    it('沒有權限、已經結算、離開行程、沒這個幣別都不記；按的當下重新檢查', async () => {
+        const [save] = datas(await type('U1', '拉麵 1200'))
+        setup({ settlement: { lockedAt: 'x' } })
+        expect((await tap(save)).text).toContain('結算')
+        expect((await type('U1', '拉麵 1200')).text).toContain('結算')
+        setup({ ownerId: 'ben', members: { amy: { canEdit: true } } })
+        expect((await tap(save)).text).toContain('不能記帳')
+        setup({ ownerId: 'ben', memberIds: ['ben'] })
+        expect((await tap(save)).text).toContain('不在這趟')
+        setup()
+        expect((await type('U1', '泡菜 9000韓元')).text).toContain('KRW')
+        expect(spent()).toEqual([])
+        setup({ ownerId: 'ben', members: { amy: { canExpense: true, travelerId: 'tb' } } })
+        expect((await tap(save)).text).toContain('記好了')
+    })
+
+    it('沒連接的人按別人的按鈕沒有用；不能復原別人的', async () => {
+        const [save] = datas(await type('U1', '拉麵 1200'))
+        expect((await tap(save, 'Uevil')).text).toContain('還沒連到')
+        const undo = (await tap(save)).quickReply.items[0].action.data
+        setup({ memberIds: ['amy', 'ben'], members: { ben: { canExpense: true } } })
+        await link('ben', 'U2')
+        expect((await tap(undo, 'U2')).text).toContain('不在了')
+        expect(spent()).toHaveLength(1)
+    })
+
+    it('認不出是哪位旅伴就讓他選誰付的', async () => {
+        setup({ members: { amy: { name: 'Amy' } } })
+        const r = await type('U1', '拉麵 1200')
+        expect(JSON.stringify(r)).toMatch(/誰付的.*小美.*阿本/)
+        expect(r.contents.footer.contents[0].contents).toHaveLength(2)
+        await tap(datas(r)[1])
+        expect(spent()[0].payer).toBe('tb')
+    })
+
+    it('預設名單的「我」就是擁有者；可以換人付', async () => {
+        setup({ travelers: ['ta', 'tb', 'tc'], travelerNames: { ta: '我', tb: '旅伴2', tc: '旅伴3' }, members: { amy: { name: 'Amy' } } })
+        const r = await type('U1', '拉麵 1200')
+        expect(JSON.stringify(r)).not.toContain('旅伴2')
+        const pick = await tap(datas(r)[1])
+        expect(JSON.stringify(pick)).toMatch(/誰付的.*我.*旅伴2.*旅伴3/)
+        expect(spent()).toEqual([])
+        await tap(datas(pick)[1])
+        expect(spent()[0].payer).toBe('tb')
+        // 別的成員問的時候，「我」不是他
+        setup({ ownerId: 'ben', travelerNames: { ta: '我', tb: '旅伴2' }, members: { amy: { name: 'Amy', canExpense: true } } })
+        expect(JSON.stringify(await type('U1', '咖啡 300'))).toContain('誰付的')
+    })
+
+    it('打「記帳」教怎麼打；問行程照舊', async () => {
+        expect((await type('U1', '記帳')).text).toContain('拉麵 1200')
+        expect(JSON.stringify(await type('U1', '今天'))).toContain('門司港')
+    })
+})
+
 describe('傳給阿琵的東西', () => {
     beforeEach(() => link('amy', 'U1'))
 

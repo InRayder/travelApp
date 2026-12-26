@@ -103,7 +103,7 @@ export const SCENES:Scene[]=[
  moves:[...[1,2,3].map((i,n):Move=>[`.td-p${i}`,.3+n*.3,.5,{transform:['translateY(92px)','none']},E.back]),['.td-heart',.1,.1,{opacity:[0,0]},E.lin],...[1,2,3].map((i,n)=>drop('.c'+i,.25+n*.18,-70)),
   ...[0,1,2,3,4,5].map((i):Move=>[`.h${i}`,1.2+i*.2,.8,{transform:['translateY(20px) scale(.4)',`translate(${[-20,0,30,-30,-110,-170][i]}px,-150px) scale(1)`],opacity:[0,1,1,0]},E.out]),go('.c1',2.4,.35,'none','scale(1.13)',E.back),pop('.ad',2.5)]},
 
-{id:'next',t:24,d:4,key:2.9,bg:'#8FB8CC',ink:INK,title:['下一站去哪','看一眼就好'],sub:'到了按一下，記下真正的時間',
+{id:'next',t:24,d:4,key:2.9,bg:'#8FB8CC',ink:INK,title:['下一站去哪','看一眼就好'],sub:'到了按一下，在 LINE 也能問阿琵',
  art(){return at(4,166,1.38,TD_RAINY)+ground(496,'#4A6E86')
   +k('cd',R(24,26,352,128,W,18)+T(46,58,'下一站',15,'#8A857A')+T(46,92,'太宰府',29)+T(46,130,'12 分鐘後出門',17,RED)+P('M206 126h26m-9-8l9 8-9 8','none','#5B84B1',3.5))
   +k('bt',R(262,60,94,60,MU,16)+T(309,98,'到了',24,INK,'middle'))

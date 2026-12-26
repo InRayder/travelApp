@@ -196,7 +196,7 @@ Easy Trip 用 Firebase（Authentication＋Firestore）做 Google 登入與跨裝
 
 ## 12. LINE 阿琵（LINE 官方帳號）
 
-使用者在 LINE 問行程、傳訂單。沒設定的話，App 裡不會出現「連接 LINE」。只用回覆訊息，不會用到官方帳號每月的免費則數。
+使用者在 LINE 問行程、記帳、傳訂單。沒設定的話，App 裡不會出現「連接 LINE」。只用回覆訊息，不會用到官方帳號每月的免費則數。
 
 1. **建立官方帳號**：到 [LINE Official Account Manager](https://manager.line.biz/) 用 LINE 登入，建立一個帳號，名稱可以用「Easy Trip 阿琵」。
 2. **打開 Messaging API**：同一個網站，右上角「設定」→「Messaging API」→ 啟用。會問你要選哪個 Provider（提供者），沒有就新增一個。**選了之後不能改。**
@@ -215,7 +215,7 @@ Easy Trip 用 Firebase（Authentication＋Firestore）做 Google 登入與跨裝
 6. **關掉自動回覆**：Official Account Manager →「回應設定」，把「加入好友的歡迎訊息」和「自動回應訊息」關掉，不然會跟阿琵一起回。
 7. **試一次**：App →「設定 → 已連接的服務 → 連接 LINE」，照畫面傳代碼，再問「今天」。
 
-資料存在 Firestore 的 `lineCodes`、`lineLinks`、`lineInbox`，前端讀不到，`firestore.rules` 不用改。檔案不存在這裡，打開時才向 LINE 拿。
+在 LINE 記的帳寫進那趟行程的 `expenses`，跟 App 記的一樣。其他資料存在 Firestore 的 `lineCodes`、`lineLinks`、`lineInbox`，前端讀不到，`firestore.rules` 不用改。檔案不存在這裡，打開時才向 LINE 拿。
 
 出錯時：Vercel → Logs 搜尋 `/api/line`。401 是 Channel secret 不對；`line reply failed 401` 是 access token 不對。
 

@@ -86,9 +86,10 @@ function stayOn(trip, index) {
 
 // ---------- LINE 訊息 ----------
 
-const INK = '#2E2C29', SOFT = '#6E695F', GOLD = '#8A6A00'
+export const INK = '#2E2C29'
+export const SOFT = '#6E695F', GOLD = '#8A6A00'
 /** LINE 不收空字串，太長的先剪掉 */
-const text = (s, more = {}) => ({ type: 'text', text: String(s || '').trim().slice(0, 300) || '未命名', wrap: true, color: INK, size: 'sm', ...more })
+export const text = (s, more = {}) => ({ type: 'text', text: String(s || '').trim().slice(0, 300) || '未命名', wrap: true, color: INK, size: 'sm', ...more })
 // primary 的 color 是底色，字固定是白的
 const button = (label, uri, style = 'link') => ({ type: 'button', style, height: 'sm', ...(style === 'primary' ? { color: INK } : {}), action: { type: 'uri', label, uri } })
 
@@ -97,14 +98,14 @@ export const QUICK = { items: ['今天', '下一站', '住哪', '明天', '換�
 
 export const say = (t, quick = false) => ({ type: 'text', text: t, ...(quick ? { quickReply: QUICK } : {}) })
 
-function card({ alt, kicker, title, body, footer }) {
+export function card({ alt, kicker, title, body, footer }) {
     return {
         type: 'flex', altText: alt.slice(0, 390), quickReply: QUICK,
         contents: {
             type: 'bubble',
             header: { type: 'box', layout: 'vertical', backgroundColor: '#F3E7CA', paddingAll: '16px', contents: [text(kicker, { size: 'xs', color: GOLD }), text(title, { size: 'lg', weight: 'bold' })] },
             body: { type: 'box', layout: 'vertical', spacing: 'md', paddingAll: '16px', contents: body },
-            footer: { type: 'box', layout: 'vertical', contents: footer },
+            footer: { type: 'box', layout: 'vertical', spacing: 'sm', contents: footer },
         },
     }
 }
