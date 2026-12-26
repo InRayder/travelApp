@@ -45,6 +45,14 @@ describe('回答行程', () => {
         expect(ask('stay', kyushu, '2027-01-04T12:00+09:00')).toContain('還沒填住宿')
         expect(ask('today', kyushu, '2027-01-07T12:00+09:00')).toContain('已經結束')
     })
+    it('住哪：第二晚問也講得清楚哪天退房，不會答成「退房」那一站', () => {
+        const hotel = { title: '博多飯店', location: '博多駅東', time: '12:00', category: 'stay', transports: [{ type: 'walk', dep: '11:46', arr: '11:55' }], stayInfo: { startDate: '2027-01-04', endDate: '2027-01-06' } }
+        const t = trip('九州', '2027-01-04', [[hotel], [], [{ title: '退房', time: '08:30', category: 'stay' }], []])
+        const s = ask('stay', t, '2027-01-05T20:00+09:00')
+        expect(s).toMatch(/博多飯店.*1\/4（一）入住，1\/6（三）退房/)
+        expect(s).not.toContain('11:46')
+        expect(ask('stay', t, '2027-01-06T20:00+09:00')).toContain('還沒填住宿')
+    })
     it('自訂目的地用家裡的時區，不用伺服器的', () => {
         const macau = trip('澳門', '2027-01-04', [[{ title: '大三巴', time: '10:00' }]], 'custom')
         expect(ask('today', macau, '2027-01-04T00:30+08:00')).not.toContain('天出發')

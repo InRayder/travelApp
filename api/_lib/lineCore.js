@@ -80,7 +80,7 @@ function stayOn(trip, index) {
     const night = addDays(trip.startDate, index)
     const stays = trip.days.flatMap((d, i) => eventsOf(d).filter(e => e.category === 'stay').map(e => ({ e, i })))
     return stays.find(({ e }) => ISO.test(e.stayInfo?.startDate || '') && ISO.test(e.stayInfo.endDate || '') && e.stayInfo.startDate <= night && night < e.stayInfo.endDate)
-        || stays.filter(s => s.i === index).pop()
+        || stays.filter(s => s.i === index && !/退房/.test(s.e.title || '')).pop()
 }
 
 // ---------- LINE 訊息 ----------
@@ -88,6 +88,7 @@ function stayOn(trip, index) {
 const INK = '#2E2C29', SOFT = '#6E695F', GOLD = '#8A6A00'
 /** LINE 不收空字串，太長的先剪掉 */
 const text = (s, more = {}) => ({ type: 'text', text: String(s || '').trim().slice(0, 300) || '未命名', wrap: true, color: INK, size: 'sm', ...more })
+// primary 的 color 是底色，字固定是白的
 const button = (label, uri, style = 'link') => ({ type: 'button', style, height: 'sm', ...(style === 'primary' ? { color: INK } : {}), action: { type: 'uri', label, uri } })
 
 /** 手機底部的快速按鈕，每次回覆都帶著 */
@@ -139,6 +140,16 @@ function stopCard(trip, { e: raw, i }, kicker, origin) {
     return card({ alt: `${kicker}：${e.title}`, kicker, title: e.title, body, footer: [button('開地圖', mapUrl(e), 'primary'), button('打開 Easy Trip', appUrl(origin, '/'))] })
 }
 
+/** 住宿只講哪幾天和在哪裡；第一天怎麼去、幾點放行李，後面幾晚問的時候用不到 */
+function stayCard(trip, { e: raw, i }, kicker, origin) {
+    const { startDate, endDate } = raw.stayInfo || {}
+    const e = outEvent(raw)
+    const when = ISO.test(startDate || '') && ISO.test(endDate || '') ? `${shortDate(startDate)}入住，${shortDate(endDate)}退房` : `Day ${i + 1}　${shortDate(addDays(trip.startDate, i))}`
+    const body = [text(when, { weight: 'bold', color: GOLD })]
+    if (e.location && e.location !== e.title) body.push(text(e.location, { color: SOFT }))
+    return card({ alt: `${kicker}：${e.title}`, kicker, title: e.title, body, footer: [button('開地圖', mapUrl(e), 'primary'), button('打開 Easy Trip', appUrl(origin, '/'))] })
+}
+
 /** 回答一個問題，回傳一則 LINE 訊息 */
 export function answer(ask, trip, { now = Date.now(), origin, homeZone }) {
     const { tz, index, phase } = tripClock(trip, now, homeZone)
@@ -154,7 +165,7 @@ export function answer(ask, trip, { now = Date.now(), origin, homeZone }) {
     if (ask === 'stay') {
         const stay = stayOn(trip, shown)
         if (!stay && phase === 'during' && shown === trip.days.length - 1) return say('今天是最後一天，沒有排住宿。', true)
-        return stay ? stopCard(trip, stay, `${name}・${phase === 'before' ? `第一晚住這裡${left}` : '今晚住這裡'}`, origin)
+        return stay ? stayCard(trip, stay, `${name}・${phase === 'before' ? `第一晚住這裡${left}` : '今晚住這裡'}`, origin)
             : say(`${phase === 'before' ? '第一晚' : '今晚'}還沒填住宿。到 App 的行程加一站「住宿」，我就知道了。`, true)
     }
     if (shown >= trip.days.length) return say(`今天是「${name}」的最後一天，明天沒有行程了。`, true)
