@@ -40,8 +40,8 @@ export const canEditTrip = (main, uid) => main?.ownerId === uid || (!!main?.memb
 const SEES = '群組裡每個人都問得到這趟的站名、時間、地點和交通，之後加進來的人也可以。'
 export const HOW = '要選行程：能編輯行程的人，先跟我一對一聊天傳「群組」，照著做就好。'
 export const NOT_BOUND = `這個群組還沒選行程。\n${HOW}`
-export const JOINED = `嗨，我是阿琵。選好行程後，大家都能在這裡問「阿琵 今天」「阿琵 下一站」「阿琵 住哪」。\n\n${HOW}\n\n${SEES}叫我名字我才會回，其他聊天我不會記下來。`
-export const GROUP_HELP = '叫我的時候開頭加「阿琵」：\n阿琵 今天\n阿琵 下一站\n阿琵 住哪\n阿琵 拉麵 1200（記帳）\n\n不想讓群組看行程了，傳「阿琵 取消」。'
+export const JOINED = `嗨，我是阿琵。選好行程後，大家都能在這裡 @ 我，或直接打「阿琵 今天」「阿琵 下一站」「阿琵 住哪」。\n\n${HOW}\n\n${SEES}@ 我或叫我名字我才會回，其他聊天我不會記下來。`
+export const GROUP_HELP = '叫我的時候 @ 我，或開頭打「阿琵」：\n阿琵 今天\n阿琵 下一站\n阿琵 住哪\n阿琵 拉麵 1200（記帳）\n\n不想讓群組看行程了，傳「阿琵 取消」。'
 
 const item = (type, label, value) => ({ type: 'action', action: type === 'message' ? { type, label, text: value } : { type, label, data: value, displayText: label } })
 const GROUP_QUICK = ['今天', '下一站', '住哪', '明天'].map(t => item('message', t, `${NAME} ${t}`))
