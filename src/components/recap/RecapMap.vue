@@ -13,20 +13,19 @@
 
 <script setup lang="ts">
 // 旅程回顧的足跡地圖：每天一種顏色的路線與編號，點一站顯示那站的名字與讚雷
+import { displayPrefs } from '../../services/displayPrefs'
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 // @ts-ignore
 import L from 'leaflet'
 import 'leaflet/dist/leaflet.css'
 import { addBaseLayers } from '../../utils/mapTiles'
 import { escapeHtml } from '../../utils/escapeHtml'
-import { useTripStore } from '../../stores/trip'
 import type { RecapDay, RecapSpot } from '../../utils/recap'
 import { dayColor } from './recapColors'
 
 const props = defineProps<{ days: RecapDay[]; spots: RecapSpot[] }>()
 
 const container = ref<HTMLElement | null>(null)
-const store = useTripStore()
 /** 底圖還沒畫出來 */
 const loading = ref(true)
 let map: L.Map | null = null
@@ -86,7 +85,7 @@ function start() {
   if (!container.value || map) return
   map = L.map(container.value, { zoomControl: false, attributionControl: true }).setView([33.59, 130.42], 9)
   timer = setTimeout(() => { loading.value = false }, MAX_WAIT)
-  addBaseLayers(map, store.settings.mapStyle, () => { loading.value = false })
+  addBaseLayers(map, displayPrefs.mapStyle, () => { loading.value = false })
   layer = L.layerGroup().addTo(map)
   applyLock()
   render()

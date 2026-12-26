@@ -1,3 +1,4 @@
+import { displayPrefs } from '../../services/displayPrefs'
 import { useTripStore } from '../../stores/trip.ts'
 import type { Event, Transport } from '../../stores/trip.ts'
 import { formatTime } from '../../utils/time.ts'
@@ -14,7 +15,7 @@ export function useTabletItinerary() {
 
   const categoryLabel = (cat: string) => store.categories.find(c => c.id === cat)?.name || '其他'
   const categoryIcon = (cat: string) => store.categories.find(c => c.id === cat)?.icon || 'fa-solid fa-circle'
-  const time = (t?: string) => (t ? formatTime(t, store.settings.timeFormat) : '')
+  const time = (t?: string) => (t ? formatTime(t, displayPrefs.timeFormat) : '')
 
   /** 依目前幣別換算後的金額（與手機版 dailyTotal 相同算法） */
   const convert = (item: Event) => {

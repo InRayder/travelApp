@@ -10,7 +10,7 @@
         placeholder="輸入旅遊標題"
       >
 
-      <label class="block text-xs font-bold text-gray-500">目的地</label>
+      <label class="block text-xs font-bold text-gray-500" data-setting="destination">目的地</label>
       <div class="flex gap-2">
         <select
           v-model="destId"
@@ -37,7 +37,7 @@
       </div>
       <p class="text-[11px] text-gray-400 -mt-1">AI 建議、會話語言與發音、預設幣別會跟著目的地。</p>
 
-      <label class="block text-xs font-bold text-gray-500">開始日期</label>
+      <label class="block text-xs font-bold text-gray-500" data-setting="start-date">開始日期</label>
       <input 
         type="date" 
         v-model="localStartDate" 
@@ -45,7 +45,7 @@
         class="w-full p-2 rounded-lg bg-gray-50 border border-gray-200 text-sm outline-none focus:border-jp-mustard"
       >
 
-      <label class="block text-xs font-bold text-gray-500">旅伴設定</label>
+      <label class="block text-xs font-bold text-gray-500" data-setting="travelers">旅伴設定</label>
       <p v-if="isShared" class="text-[11px] leading-relaxed text-gray-500">
         先把同行的人都加進來，旅伴用邀請連結加入時可以選「我是哪一位」，記帳就會預設是他付的錢。旅伴綁定帳號後，名字只有本人能改；還沒綁定的由行程擁有者改。記帳是跟著旅伴本人，不是跟著名字，改名不影響記帳。
       </p>
@@ -93,6 +93,8 @@
           <font-awesome-icon icon="fa-solid fa-plus" /> 新增旅伴
         </button>
       </div>
+
+      <SettingsCurrency />
     </div>
   </div>
 </template>
@@ -106,6 +108,7 @@ import { useTravelerLinks } from '../../composables/useTravelerLinks'
 import { renameMyTraveler } from '../../services/members'
 import { isLegacyTravelers } from '../../utils/travelers'
 import { useNotificationStore } from '../../stores/notification'
+import SettingsCurrency from './SettingsCurrency.vue'
 import { DESTINATION_PRESETS } from '../../data/destinations'
 
 const store = useTripStore()

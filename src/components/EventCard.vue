@@ -78,8 +78,8 @@
         <span class="bg-white/50 px-1.5 py-0.5 rounded text-[9px] border border-purple-100 font-bold" v-if="getStayDuration(item.stayInfo)">{{ getStayDuration(item.stayInfo) }}</span>
       </div>
       <div class="flex gap-4 mb-2">
-        <div class="flex flex-col"><span class="text-[9px] text-gray-400">CHECK-IN</span><span class="text-xs font-mono font-bold text-jp-dark">{{ formatTime(item.stayInfo.checkIn || '15:00', store.settings.timeFormat) }}</span></div>
-        <div class="flex flex-col"><span class="text-[9px] text-gray-400">CHECK-OUT</span><span class="text-xs font-mono font-bold text-jp-dark">{{ formatTime(item.stayInfo.checkOut || '11:00', store.settings.timeFormat) }}</span></div>
+        <div class="flex flex-col"><span class="text-[9px] text-gray-400">CHECK-IN</span><span class="text-xs font-mono font-bold text-jp-dark">{{ formatTime(item.stayInfo.checkIn || '15:00', displayPrefs.timeFormat) }}</span></div>
+        <div class="flex flex-col"><span class="text-[9px] text-gray-400">CHECK-OUT</span><span class="text-xs font-mono font-bold text-jp-dark">{{ formatTime(item.stayInfo.checkOut || '11:00', displayPrefs.timeFormat) }}</span></div>
       </div>
       <div v-if="item.stayInfo.notes" class="text-[10px] text-gray-600 border-t border-purple-100/50 pt-2 mt-1">
         <font-awesome-icon icon="fa-regular fa-clipboard" class="mr-1" /> {{ item.stayInfo.notes }}
@@ -100,6 +100,7 @@
 </template>
 
 <script setup lang="ts">
+import { displayPrefs } from '../services/displayPrefs'
 import { webUrl } from '../utils/discounts'
 import { stopMapUrl } from '../utils/mapLink'
 import { computed } from 'vue'

@@ -91,6 +91,7 @@
 </template>
 
 <script setup lang="ts">
+import { voiceFor } from '../services/displayPrefs'
 import { computed, ref, toRef, watch } from 'vue'
 import { useTripStore } from '../stores/trip.ts'
 import type { Expense } from '../stores/types'
@@ -215,5 +216,5 @@ const saveExpense = (data: Expense) => {
   notify.add('已記帳', 'success')
 }
 
-const say = (text: string) => speak(text, store.destination.language, store.settings.voiceURI)
+const say = (text: string) => speak(text, store.destination.language, voiceFor(store.destination.language, store.settings.voiceURI))
 </script>

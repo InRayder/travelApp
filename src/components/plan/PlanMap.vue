@@ -4,12 +4,12 @@
 
 <script setup lang="ts">
 /** 規劃用的地圖：站的編號或哪一帶的名字、一天一條線，阿琵站在選的那一站 */
+import { displayPrefs } from '../../services/displayPrefs'
 import { onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import L from 'leaflet'
 import 'leaflet/dist/leaflet.css'
 import '../mascot/mascot.css'
 import { dollInner } from '../mascot/doll'
-import { useTripStore } from '../../stores/trip'
 import { escapeHtml } from '../../utils/escapeHtml'
 import { addBaseLayers, replaceBaseLayers } from '../../utils/mapTiles'
 import type { Point } from '../../utils/stepPlan'
@@ -19,7 +19,6 @@ export interface MapLine { color: string; points: Point[] }
 const props = defineProps<{ pins: MapPin[]; lines?: MapLine[]; /** 阿琵站在哪一站 */ apei?: string; label: string }>()
 const emit = defineEmits<{ select: [id: string] }>()
 
-const store = useTripStore()
 const el = ref<HTMLElement | null>(null)
 let map: L.Map | null = null, layer: L.LayerGroup | null = null, base: L.Layer[] = [], ro: ResizeObserver | null = null
 let fitted = ''
@@ -84,7 +83,7 @@ const refresh = () => {
 onMounted(() => {
   if (!el.value) return
   map = L.map(el.value, { zoomControl: false }).setView([33.59, 130.42], 11)
-  base = addBaseLayers(map, store.settings.mapStyle)
+  base = addBaseLayers(map, displayPrefs.mapStyle)
   L.control.zoom({ position: 'topright' }).addTo(map)
   layer = L.layerGroup().addTo(map)
   refresh()
@@ -95,7 +94,7 @@ onMounted(() => {
   }
 })
 onBeforeUnmount(() => { ro?.disconnect(); map?.remove(); map = null })
-watch(() => store.settings.mapStyle, s => { if (map) base = replaceBaseLayers(map, base, s) })
+watch(() => displayPrefs.mapStyle, s => { if (map) base = replaceBaseLayers(map, base, s) })
 watch(() => [props.pins, props.lines, props.apei], refresh, { deep: true })
 </script>
 

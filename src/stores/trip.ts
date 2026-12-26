@@ -11,6 +11,7 @@ import {
 } from './tripCore/defaults'
 import { formatDayDateStr, recalculateDayStrings, sortEventsByTime } from './tripCore/dates'
 import { normalizeSavedTrip, parseImportJson, sanitizeImportedTrip } from './tripCore/migrations'
+import { seedDisplay } from '../services/displayPrefs'
 import { loadDeviceAiSettings, resolveAiSettings, saveDeviceAiSettings, stripAiSettings } from './tripCore/deviceAi'
 import { saveHooks } from './tripCore/saveHooks'
 import { useNotificationStore } from './notification'
@@ -371,6 +372,7 @@ export const useTripStore = defineStore('trip', {
                 this.title = data.title
                 this.startDate = data.startDate
                 this.settings = { ...data.settings, aiSettings: resolveAiSettings(data.settings.aiSettings) }
+                if (!useTripListStore().isPristineExample(id)) seedDisplay(data.settings)
                 this.travelers = data.travelers
                 this.travelerNames = data.travelerNames || {}
                 this.settlement = data.settlement || null

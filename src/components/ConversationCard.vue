@@ -42,6 +42,7 @@
 </template>
 
 <script setup lang="ts">
+import { voiceFor } from '../services/displayPrefs'
 import { ref } from 'vue'
 import type { ConversationPhrase } from '../stores/conversations'
 import { useTripStore } from '../stores/trip'
@@ -65,7 +66,7 @@ const playAudio = () => {
 
   const dest = store.destination
   const language = (props.phrase.lang || 'ja') === dest.lang ? dest.language : (props.phrase.lang || 'ja-JP')
-  speak(props.phrase.japanese, language, store.settings.voiceURI, {
+  speak(props.phrase.japanese, language, voiceFor(language, store.settings.voiceURI), {
     onstart: () => { isPlaying.value = true },
     onend: () => { isPlaying.value = false },
   })

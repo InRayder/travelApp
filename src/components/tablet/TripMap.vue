@@ -3,6 +3,7 @@
 </template>
 
 <script setup lang="ts">
+import { displayPrefs } from '../../services/displayPrefs'
 import { ref, watch, onMounted, onBeforeUnmount } from 'vue'
 // @ts-ignore
 import L from 'leaflet'
@@ -10,7 +11,6 @@ import 'leaflet/dist/leaflet.css'
 import { addBaseLayers, replaceBaseLayers } from '../../utils/mapTiles'
 import { drawLegLines } from '../../utils/legLines'
 import { escapeHtml } from '../../utils/escapeHtml'
-import { useTripStore } from '../../stores/trip'
 import type { Event } from '../../stores/trip.ts'
 import { categoryStyle } from './categoryStyle'
 
@@ -60,13 +60,12 @@ const render = (fit: boolean) => {
   }
 }
 
-const store = useTripStore()
 let baseLayers: L.Layer[] = []
 
 onMounted(() => {
   if (!container.value) return
   map = L.map(container.value, { zoomControl: false }).setView([33.5902, 130.4207], 13)
-  baseLayers = addBaseLayers(map, store.settings.mapStyle)
+  baseLayers = addBaseLayers(map, displayPrefs.mapStyle)
   L.control.zoom({ position: 'bottomright' }).addTo(map)
   layer = L.layerGroup().addTo(map)
   render(true)
@@ -82,8 +81,8 @@ onBeforeUnmount(() => {
 })
 
 // 換天或行程內容變動時重新對焦；只換選取時不移動視角
-// 使用者在「設定 → 偏好」換地圖樣式時即時換底圖
-watch(() => store.settings.mapStyle, (style) => {
+// 使用者在「設定 → 顯示與語音」換地圖樣式時即時換底圖
+watch(() => displayPrefs.mapStyle, (style) => {
   if (map) baseLayers = replaceBaseLayers(map, baseLayers, style)
 })
 watch(() => props.events, () => render(true), { deep: true })

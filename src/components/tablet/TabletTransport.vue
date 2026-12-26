@@ -45,6 +45,7 @@
 </template>
 
 <script setup lang="ts">
+import { displayPrefs } from '../../services/displayPrefs'
 import { computed, ref } from 'vue'
 import type { Event, Transport, TransportPass } from '../../stores/trip.ts'
 import { useTripStore } from '../../stores/trip.ts'
@@ -59,7 +60,7 @@ const emit = defineEmits<{
 }>()
 
 const store = useTripStore()
-const time = (t?: string) => (t ? formatTime(t, store.settings.timeFormat) : '')
+const time = (t?: string) => (t ? formatTime(t, displayPrefs.timeFormat) : '')
 
 const legs = computed(() => props.event.transports || [])
 const visibleLegs = computed(() => (props.compact ? legs.value.slice(0, 2) : legs.value))

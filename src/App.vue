@@ -264,7 +264,7 @@ onMounted(() => {
   // 個人收款帳號：登入後讀取，並同步到開著的雲端行程
   void installPayProfileSync()
   startIdeaPool()
-  // 旅途中打開 App：首頁直接換成「今天」（設定 → 偏好可以改成停在行程）
+  // 旅途中打開 App：首頁直接換成「今天」（設定 → 顯示與語音可以改成停在行程）
   void router.isReady().then(() => {
     // Android 捷徑：/today?snap=receipt|menu 直接打開 AI 拍拍
     const snap = route.query.snap
