@@ -152,6 +152,8 @@ export function tripMenu(trips, current) {
         footer: [
             ...trips.map(t => item(`${Number(t.startDate.slice(5, 7))}/${Number(t.startDate.slice(8))} ${t.title || '我的行程'}`, `trip=${t.id}`, t.id === current)),
             item('自動挑最近的', 'trip=', !current),
+            { type: 'separator' },
+            { type: 'button', style: 'link', height: 'sm', action: { type: 'message', label: '給 LINE 群組看', text: '群組' } },
         ],
     })
 }

@@ -33,6 +33,7 @@ const SECRET = 'channel-secret'
 /** 回給 LINE 的訊息 */
 let replies = []
 let fileStatus = 200
+let loading = []
 const sign = (raw, secret = SECRET) => createHmac('sha256', secret).update(raw).digest('base64')
 const hook = (body, headers) => {
     const raw = JSON.stringify(body)
@@ -56,12 +57,14 @@ beforeEach(() => {
     store.clear()
     limited = false
     fileStatus = 200
+    loading = []
     vi.useFakeTimers({ now: Date.parse('2027-01-04T09:30:00+09:00'), toFake: ['Date'] })
     vi.stubEnv('LINE_CHANNEL_SECRET', SECRET)
     vi.stubEnv('LINE_CHANNEL_ACCESS_TOKEN', 'token')
     vi.stubGlobal('fetch', async (url, init) => {
         expect(init.headers.Authorization).toBe('Bearer token')
         if (url.endsWith('/message/reply')) { replies.push(...JSON.parse(init.body).messages); return Response.json({}) }
+        if (url.endsWith('/chat/loading/start')) { loading.push(JSON.parse(init.body)); return Response.json({}, { status: 202 }) }
         if (url.endsWith('/info')) return Response.json({ basicId: '@api' })
         if (url.endsWith('/group/G/summary')) return Response.json({ groupName: '九州旅伴' })
         if (url.includes('/profile/')) return Response.json({ displayName: '小美' })
@@ -109,6 +112,14 @@ describe('LINE 傳來的訊息', () => {
         expect(JSON.stringify([...store])).not.toContain('"U1"')
     })
 
+    it('一對一先顯示讀取動畫；群組、收檔案不顯示', async () => {
+        await type('U1', '今天')
+        expect(loading).toEqual([{ chatId: 'U1', loadingSeconds: 10 }])
+        await send('U1', { type: 'image' })
+        await send('U1', { type: 'text', text: '阿琵 今天' }, { source: { type: 'group', groupId: 'G', userId: 'U1' } })
+        expect(loading).toHaveLength(1)
+    })
+
     it('退出行程後馬上問不到', async () => {
         await link('amy', 'U1')
         store.set('trips/t1', { ...store.get('trips/t1'), memberIds: ['ben'] })
@@ -126,6 +137,7 @@ describe('LINE 傳來的訊息', () => {
         const menu = JSON.stringify(await type('U1', '換行程'))
         expect(menu).toMatch(/1\/4 九州.*2\/1 首爾.*✓ 自動/)
         expect(menu).not.toContain('別人的')
+        expect(menu).toContain('{"type":"message","label":"給 LINE 群組看","text":"群組"}')
         expect((await pick('trip=t9')).text).toContain('不在裡面')
         expect((await pick('trip=t2')).text).toContain('首爾')
         expect(JSON.stringify(await type('U1', '今天'))).toContain('明洞')
