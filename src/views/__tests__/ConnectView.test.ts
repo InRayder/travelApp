@@ -95,13 +95,14 @@ describe('授權頁', () => {
         expect(w.find(t('consent-allow')).exists()).toBe(false)
     })
 
-    it('備註預設不給；取消「提出修改」會照著送', async () => {
+    it('備註預設不給；取消「提出修改」「做頁面」會照著送', async () => {
         const w = await open(query())
         expect((w.find(t('consent-notes')).element as HTMLInputElement).checked).toBe(false)
         await w.find(t('consent-propose')).setValue(false)
+        await w.find(t('consent-pages')).setValue(false)
         await w.find(t('consent-allow')).trigger('click')
         await flushPromises()
-        expect(calls[0]).toMatchObject({ action: 'authorize', body: { without: ['trips:propose'], notes: false, request: query() } })
+        expect(calls[0]).toMatchObject({ action: 'authorize', body: { without: ['trips:propose', 'pages:draft'], notes: false, request: query() } })
         expect(assign).toHaveBeenCalledWith(`${BACK}?code=abc`)
         expect(wasLinked()).toBe(true)
     })

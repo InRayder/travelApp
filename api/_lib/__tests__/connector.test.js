@@ -19,7 +19,7 @@ const db = {
     collection: (col) => {
         const list = (ok = () => true) => {
             const docs = () => [...store.keys()].filter(p => p.startsWith(`${col}/`) && !p.slice(col.length + 1).includes('/') && ok(store.get(p))).map(p => ({ id: ref(p).id, ref: ref(p), data: () => copy(store.get(p)) }))
-            return { get: async () => ({ docs: docs() }), count: () => ({ get: async () => ({ data: () => ({ count: docs().length }) }) }) }
+            return { get: async () => ({ docs: docs() }), listDocuments: async () => docs().map(d => d.ref), count: () => ({ get: async () => ({ data: () => ({ count: docs().length }) }) }) }
         }
         return { ...list(), where: (f, op, v) => list(d => op === 'array-contains' ? (d[f] || []).includes(v) : d[f] === v) }
     },
@@ -212,11 +212,56 @@ describe('Claude 能用的工具', () => {
     })
 
     it('不給提修改的權限：看不到那個工具，硬用會要求再同意', async () => {
-        const { access_token } = await connect('amy', { without: ['trips:propose', 'trips:read'] })
+        const { access_token } = await connect('amy', { without: ['trips:propose', 'trips:read', 'pages:draft'] })
         expect((await result(await rpc(access_token, 'tools/list'))).tools.map(t => t.name)).toEqual(['list_trips', 'get_trip'])
         const res = await rpc(access_token, 'tools/call', { name: 'propose_changes', arguments: {} })
         expect(res.status).toBe(403)
         expect(res.headers.get('www-authenticate')).toContain('scope="trips:read trips:propose"')
+    })
+
+    const page = (body = '第一版', needs = ['trip']) => `<!doctype html><html><head><script type="application/json" id="easy-trip">${JSON.stringify({ format: 1, name: '集章', icon: 'stamp', needs })}</script></head><body>${body}</body></html>`
+    const metaOf = (id, uid = 'amy') => JSON.parse(store.get(`users/${uid}/pages/${id}`).body)
+    const codes = (id) => [...store].filter(([k, v]) => k.startsWith(`users/amy/pages/${id}.`) && v.body).length
+
+    it('做頁面只會存成草稿，格式和 App 一樣；再送一次會換掉還沒啟用的', async () => {
+        const { access_token } = await connect('amy')
+        expect((await call(access_token, 'get_page_spec')).spec).toContain('ET.get')
+        const r = await call(access_token, 'save_page_draft', { html: '```html\n' + page() + '\n```' })
+        expect(r).toMatchObject({ status: 'waiting_for_user', name: '集章', review_url: `${ORIGIN}/pages/${r.page_id}/draft` })
+        const hash = createHash('sha256').update(page()).digest('hex').slice(0, 32)
+        expect(metaOf(r.page_id)).toMatchObject({ on: false, allow: [], cur: null, old: [], draft: { hash, source: 'claude', needs: ['trip'] } })
+        expect(store.get(`users/amy/pages/${r.page_id}.${hash}`)).toMatchObject({ v: 1, body: page() })
+        expect((await call(access_token, 'save_page_draft', { html: page('改好了'), page_id: r.page_id })).page_id).toBe(r.page_id)
+        expect(codes(r.page_id)).toBe(1)
+        expect((await call(access_token, 'list_pages')).pages).toEqual([expect.objectContaining({ page_id: r.page_id, name: '集章', in_use: false, has_draft: true })])
+        expect((await call(access_token, 'get_page', { page_id: r.page_id })).html).toBe(page('改好了'))
+    })
+
+    it('改使用中的頁面：現在這版、使用者取的名字和同意的資料都不動，時間一定比 App 那次晚', async () => {
+        const { access_token } = await connect('amy'), id = 'p_abc1234567', cur = { hash: 'a'.repeat(32), at: '2026-01-01', needs: ['trip'] }
+        const later = '2027-01-04T01:00:00.000Z'
+        store.set(`users/amy/pages/${id}`, { v: 1, at: later, body: JSON.stringify({ name: '我的集章', icon: 'star', color: '#fff', on: true, allow: ['trip'], cur, old: [], draft: null }) })
+        store.set(`users/amy/pages/${id}.${cur.hash}`, { v: 1, at: later, body: page('用著的') })
+        store.set(`users/amy/pages/${id}.data`, { v: 1, at: later, body: '"我記的東西"' })
+        expect(await call(access_token, 'get_page', { page_id: id })).toEqual({ page_id: id, name: '我的集章', html: page('用著的') })
+        await call(access_token, 'save_page_draft', { html: page('新版', ['trip', 'cost']), page_id: id })
+        expect(metaOf(id)).toMatchObject({ name: '我的集章', on: true, allow: ['trip'], cur })
+        expect(store.get(`users/amy/pages/${id}`).at > later).toBe(true)
+        expect(store.get(`users/amy/pages/${id}.data`).body).toBe('"我記的東西"')
+    })
+
+    it('不合規格、滿 20 頁、別人的頁面都不行；取消勾選就沒有做頁面的工具', async () => {
+        const { access_token } = await connect('amy'), save = (html, page_id) => call(access_token, 'save_page_draft', { html, ...(page_id ? { page_id } : {}) })
+        expect((await save('你好')).error).toContain('不是網頁')
+        expect((await save('<p>沒有說明區塊</p>')).should_fix[0]).toContain('頁面說明')
+        expect((await save(page(), 'p_notmine000')).error).toContain('找不到')
+        const bob = await call((await connect('bob')).access_token, 'save_page_draft', { html: page() })
+        expect((await call(access_token, 'get_page', { page_id: bob.page_id })).error).toContain('找不到')
+        for (let i = 1; i < 20; i++) expect((await save(page(`第 ${i} 頁`))).page_id).toBeTruthy()
+        expect((await save(page('多的'))).error).toContain('20 頁')
+        const off = await connect('amy', { without: ['pages:draft'] })
+        expect((await result(await rpc(off.access_token, 'tools/list'))).tools.map(t => t.name)).toEqual(['list_trips', 'get_trip', 'propose_changes'])
+        expect((await rpc(off.access_token, 'tools/call', { name: 'save_page_draft', arguments: {} })).status).toBe(403)
     })
 
     it('提修改不會改到行程；重送只有一份；處理一次就沒了', async () => {

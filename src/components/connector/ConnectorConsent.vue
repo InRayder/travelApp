@@ -35,6 +35,10 @@
               <input v-model="propose" type="checkbox" class="mt-0.5 w-5 h-5 shrink-0 accent-[#E6B422]" data-test="consent-propose">
               <span><strong>提出修改</strong><small>{{ app }} 不能直接改。你在這裡看過、按「套用」才會改</small></span>
             </label>
+            <label v-if="request.scopes.includes(SCOPES.pages)" class="row cursor-pointer">
+              <input v-model="pages" type="checkbox" class="mt-0.5 w-5 h-5 shrink-0 accent-[#E6B422]" data-test="consent-pages">
+              <span><strong>幫你做頁面</strong><small>放草稿到「我的頁面」，也看得到你現有頁面的程式。你預覽過、按「啟用」才會用</small></span>
+            </label>
             <label class="row cursor-pointer">
               <input v-model="notes" type="checkbox" class="mt-0.5 w-5 h-5 shrink-0 accent-[#E6B422]" data-test="consent-notes">
               <span><strong>也看每一站的備註</strong><small>備註有寫訂位代號或電話，就不要開</small></span>
@@ -67,6 +71,7 @@ const app = computed(() => request.value.error === undefined ? APP_NAMES[request
 const backTo = computed(() => request.value.error !== undefined ? '' : request.value.kind === 'code' ? '這台電腦上的 Claude Code' : new URL(request.value.redirectUri).host)
 
 const propose = ref(true)
+const pages = ref(true)
 const notes = ref(false)
 const busy = ref(false)
 const error = ref('')
@@ -78,7 +83,7 @@ async function allow() {
   busy.value = true
   error.value = ''
   try {
-    leave(await authorizeApp(route.query, { without: propose.value ? [] : [SCOPES.propose], notes: notes.value }))
+    leave(await authorizeApp(route.query, { without: [...(propose.value ? [] : [SCOPES.propose]), ...(pages.value ? [] : [SCOPES.pages])], notes: notes.value }))
   } catch (e) {
     error.value = e instanceof Error ? e.message : '連不上，請再試一次'
     busy.value = false
