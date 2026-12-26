@@ -8,7 +8,7 @@
  */
 
 /** 這份說明最後一次整份對過的版本（major.minor） */
-export const HELP_REVIEWED_FOR = '0.10'
+export const HELP_REVIEWED_FOR = '0.11'
 
 export type HelpTag = 'ai' | 'companions' | 'login' | 'edit' | 'setup'
 
@@ -964,7 +964,7 @@ export const HELP_SECTIONS: HelpSection[] = [
       {
         id: 'expense',
         title: '記一筆',
-        where: '記帳頁「記一筆」；今天頁「記一筆」；行程上每一站的記帳圖示',
+        where: '記帳頁「記一筆」；今天頁「記一筆」；行程上每一站的記帳圖示；連了 LINE 阿琵，也可以在 LINE 打「拉麵 1200」',
         what: '填金額、幣別、類別、日期、誰付錢、分給誰（均分或自訂每人金額）。',
         notes: [
           '付款人預設是自己。',
