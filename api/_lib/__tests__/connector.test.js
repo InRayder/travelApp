@@ -86,10 +86,10 @@ beforeEach(() => {
 })
 
 describe('讓聊天 App 連接', () => {
-    it('只有 Claude、ChatGPT、Grok 能連：別的網站、別的回呼網址、別的連接器網址都不行', async () => {
+    it('只有 Claude、ChatGPT、Grok、Grok Bot 能連：別的網站、別的回呼網址、別的連接器網址都不行', async () => {
         for (const bad of [
             { client_id: 'https://evil.test/x' }, { client_id: 'https://claude.ai.evil.test/x' }, { redirect_uri: 'https://evil.test/cb' },
-            { redirect_uri: `${BACK}?x=1` }, { redirect_uri: GPT.redirect_uri }, { ...GPT, redirect_uri: BACK }, { client_id: 'grok' }, { client_id: 'grok', redirect_uri: 'https://grok.com/share/x' }, { ...GPT, client_id: 'https://chatgpt.com/g/evil/client.json' },
+            { redirect_uri: `${BACK}?x=1` }, { redirect_uri: GPT.redirect_uri }, { ...GPT, redirect_uri: BACK }, { client_id: 'grok' }, { client_id: 'grok', redirect_uri: 'https://grok.com/share/x' }, { client_id: 'grokbot', redirect_uri: 'https://www.cursor.com/agents' }, { client_id: 'grokbot', redirect_uri: 'http://localhost:9999/callback' }, { client_id: 'grok', redirect_uri: 'https://www.cursor.com/agents/mcp/oauth/callback' }, { ...GPT, client_id: 'https://chatgpt.com/g/evil/client.json' },
             { ...GPT, redirect_uri: 'https://chatgpt.com/connector/oauth/a/../../x' }, { redirect_uri: 'http://localhost.evil.test/callback' }, { resource: 'https://evil.test/api/mcp' },
             { code_challenge_method: 'plain' }, { code_challenge: '' }, { response_type: 'token' },
         ]) expect((await allow('amy', { request: query(bad) })).status, JSON.stringify(bad)).toBe(400)
@@ -178,6 +178,17 @@ describe('讓聊天 App 連接', () => {
         // 沒帶 resource、多要別的權限也接得上
         const ok = await useCode(codeOf(await allow('amy', { request: query({ ...own, resource: '', scope: 'trips:read trips:propose offline_access' }) })), own)
         expect((await call(ok.body.access_token, 'list_trips')).trips).toHaveLength(1)
+
+        // Grok Bot 一次送兩個網址，和 Grok 是分開的連接
+        const cloud = 'https://www.cursor.com/agents/mcp/oauth/callback', both = [cloud, 'http://localhost:8787/callback']
+        expect((await register([...both, back])).status).toBe(400)
+        const bot = await register(both)
+        expect([bot.body.client_id, bot.body.redirect_uris]).toEqual(['grokbot', both])
+        for (const client_id of ['grokbot', 'https://cursor.com/oauth/mcp-client.json']) {
+            const own = { client_id, redirect_uri: cloud }, { body } = await useCode(codeOf(await allow('amy', { request: query(own) })), own)
+            expect((await call(body.access_token, 'list_trips')).trips).toHaveLength(1)
+        }
+        expect((await app(oauth, '/api/oauth?action=status', 'amy')).body.grants.map(g => g.kind).sort()).toEqual(['grok', 'grokbot'])
     })
 
     it('重新連接會換掉舊的；中斷只能中斷自己的', async () => {
