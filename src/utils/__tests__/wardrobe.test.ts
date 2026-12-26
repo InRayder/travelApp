@@ -9,7 +9,7 @@ import { PLACE_SCENES } from '../../components/today/placeScenes'
 import { ACHIEVEMENTS } from '../../data/achievements'
 import { BACKS, WEARS } from '../../data/wardrobe'
 import { buildCollection, type TripFacts } from '../collection'
-import { cleanName, cleanOutfit, cleanWardrobe, emptyWardrobe, lookOf, MAX_LOOKS, outfitKey, ownedGear, progress } from '../wardrobe'
+import { cleanName, cleanOutfit, cleanWardrobe, earnedPoints, emptyWardrobe, joinBought, lookOf, MAX_LOOKS, outfitKey, ownedGear, pointsLeft, progress } from '../wardrobe'
 
 const facts = (o: Partial<TripFacts> = {}): TripFacts => ({ v: 1, title: '九州', start: '2026-07-04', end: '2026-07-08', places: [], moves: [], hits: {}, updatedAt: '', ...o })
 const castle = (n: number) => Array.from({ length: n }, (_, i) => ({ n: `城 ${i}`, d: '2026-07-04', k: 'castle' as const }))
@@ -18,7 +18,7 @@ const collect = (...f: TripFacts[]) => buildCollection(Object.fromEntries(f.map(
 describe('衣櫃', () => {
     it('什麼都沒收集時，只有一開始就有的', () => {
         const own = ownedGear(collect())
-        expect(own.size).toBe([...WEARS, ...BACKS].filter(g => !g.need).length)
+        expect(own.size).toBe([...WEARS, ...BACKS].filter(g => !g.need && !g.cost).length)
         expect(['hat:bamboo', 'bg:mountain', 'bg:sea', 'bg:city'].every(k => own.has(k))).toBe(true)
     })
     it('夠了才解鎖，沒夠時看得到現在幾個', () => {
@@ -37,6 +37,29 @@ describe('衣櫃', () => {
     it('條件用到的成就都存在', () => {
         const ids = new Set(ACHIEVEMENTS.map(a => a.id))
         for (const g of [...WEARS, ...BACKS]) if (g.need && 'ach' in g.need) expect(ids.has(g.need.ach), g.name).toBe(true)
+    })
+    it('貼紙 1 點、成就 5 點；換過的扣掉，不會變負的', () => {
+        const c = collect(facts({ places: castle(3), hits: { first: '2026-07-04' } }))
+        expect(earnedPoints(c)).toBe(c.stickers.filter(s => s.type !== 'ach').length + c.stickers.filter(s => s.type === 'ach').length * 5)
+        expect(earnedPoints(c)).toBe(8)
+        expect(pointsLeft(c, { 'neck:bow': 5 })).toBe(3)
+        expect(pointsLeft(c, { 'neck:bow': 10 })).toBe(0)
+    })
+    it('生活服裝要換了才有；每件都是二選一：要條件或要點數', () => {
+        const c = collect(facts({ places: castle(3) }))
+        expect(ownedGear(c).has('hat:cap')).toBe(false)
+        expect(ownedGear(c, { 'hat:cap': 15 }).has('hat:cap')).toBe(true)
+        expect(WEARS.some(w => w.need && w.cost)).toBe(false)
+        expect(new Set(WEARS.map(w => w.id)).size).toBe(WEARS.length)
+    })
+    it('兩台裝置各換一件，兩件都留；亂掉的紀錄會整理', () => {
+        const a = cleanWardrobe({ on: { hat: 'knit' }, buy: { 'hat:cap': 15, 'hat:kabuto': 1, evil: 3 } }), b = cleanWardrobe({ buy: { 'feet:socks': 'x' } })
+        expect(a.buy).toEqual({ 'hat:cap': 15 })
+        expect(b.buy).toEqual({ 'feet:socks': 10 })
+        expect(joinBought(a, b)).toEqual({ ...a, buy: { 'hat:cap': 15, 'feet:socks': 10 } })
+        expect(joinBought(a, a)).toBe(a)
+        // 沒換過就不寫這一欄，舊的規則才收得下
+        expect(cleanWardrobe({ buy: {} })).not.toHaveProperty('buy')
     })
     it('存檔亂掉也讀得回來', () => {
         expect(cleanWardrobe(null)).toEqual(emptyWardrobe())

@@ -7,7 +7,7 @@ vi.mock('../../services/firebase', () => ({ isCloudConfigured: false, firebaseCo
 
 import WardrobeView from '../WardrobeView.vue'
 import { collectionState } from '../../services/collection'
-import { looks, owned, removeLook, startWardrobe, wear, wearing } from '../../services/wardrobe'
+import { buyGear, looks, owned, points, removeLook, startWardrobe, wear, wearing } from '../../services/wardrobe'
 import { useNotificationStore } from '../../stores/notification'
 import type { TripFacts } from '../../utils/collection'
 
@@ -66,6 +66,31 @@ describe('阿琵的衣櫃', () => {
         removeLook(looks.value[0].id)
         await flushPromises()
         expect(w.find(t('wardrobe-looks')).exists()).toBe(false)
+    })
+    it('用點數換：不夠只能試穿，夠了換到就穿上，重新讀也還在', async () => {
+        collectionState.local = { a: castles(9) }
+        const w = open()
+        await w.find(t('wardrobe-tab-neck')).trigger('click')
+        await w.find(t('gear-neck:bow')).trigger('click')
+        expect(w.find(t('wardrobe-trial')).text()).toContain('還差 1 點')
+        expect(w.find(t('wardrobe-buy')).exists()).toBe(false)
+        expect(buyGear('neck:bow')).toBe(false)
+        collectionState.local = { a: castles(12) }
+        await flushPromises()
+        expect(w.find(t('wardrobe-trial')).text()).toContain('換了還剩 2 點')
+        await w.find(t('wardrobe-buy')).trigger('click')
+        expect(wearing.value.on.neck).toBe('bow')
+        expect(points.value).toBe(2)
+        expect(w.find(t('gear-neck:bow')).text()).toContain('換到了')
+        expect(JSON.parse(localStorage.getItem('easy_trip_wardrobe_v1:me')!).buy).toEqual({ 'neck:bow': 10 })
+        // 換過的不能再換，特色服裝不能用點數換
+        expect(buyGear('neck:bow')).toBe(false)
+        expect(buyGear('neck:camera')).toBe(false)
+        // 貼紙變少，衣服還在
+        collectionState.local = {}
+        await flushPromises()
+        expect(owned.value.has('neck:bow')).toBe(true)
+        expect(points.value).toBe(0)
     })
     it('隨便搭只會用到有的', async () => {
         const w = open()

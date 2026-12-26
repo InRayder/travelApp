@@ -1,18 +1,20 @@
 /** 衣櫃（純函式）：從圖鑑算出有哪些裝扮和背景、整理存起來的穿搭 */
-import { BACKS, WEARS, type Need, type Slot } from '../data/wardrobe'
+import { BACKS, POINTS, WEARS, type Need, type Slot } from '../data/wardrobe'
 import type { Collection } from './collection'
 
 /** 每個部位一次一件 */
 export type Outfit = Partial<Record<Slot, string>>
 export interface SavedLook { id: string; name: string; on: Outfit; bg: string }
-export interface Wardrobe { on: Outfit; bg: string; saved: SavedLook[] }
+/** 用點數換到的：wearKey → 當時花了幾點 */
+export type Bought = Record<string, number>
+export interface Wardrobe { on: Outfit; bg: string; saved: SavedLook[]; /** 沒換過就沒有這一欄 */ buy?: Bought }
 
 export const MAX_LOOKS = 12
 export const NAME_MAX = 12
 export const emptyWardrobe = (): Wardrobe => ({ on: { hat: 'bamboo', hand: 'bag', feet: 'slip' }, bg: 'meadow', saved: [] })
 
 export const wearKey = (slot: Slot, id: string) => `${slot}:${id}`
-const START = [...WEARS.filter(w => !w.need).map(w => wearKey(w.slot, w.id)), ...BACKS.filter(b => !b.need).map(b => `bg:${b.id}`)]
+const START = [...WEARS.filter(w => !w.need && !w.cost).map(w => wearKey(w.slot, w.id)), ...BACKS.filter(b => !b.need).map(b => `bg:${b.id}`)]
 /** 一開始就有的，不用通知 */
 export const isStarter = (key: string) => START.includes(key)
 
@@ -28,9 +30,26 @@ export function progress(need: Need, c: Collection): { have: number; goal: numbe
 }
 
 /** 有的裝扮（hat:bamboo）和背景（bg:sea） */
-export function ownedGear(c: Collection): Set<string> {
+export function ownedGear(c: Collection, buy: Bought = {}): Set<string> {
     const got = (need?: Need) => { if (!need) return true; const p = progress(need, c); return p.have >= p.goal }
-    return new Set([...WEARS.filter(w => got(w.need)).map(w => wearKey(w.slot, w.id)), ...BACKS.filter(b => got(b.need)).map(b => `bg:${b.id}`)])
+    return new Set([...WEARS.filter(w => (w.cost ? wearKey(w.slot, w.id) in buy : got(w.need))).map(w => wearKey(w.slot, w.id)), ...BACKS.filter(b => got(b.need)).map(b => `bg:${b.id}`)])
+}
+/** 圖鑑一共換到幾點 */
+export const earnedPoints = (c: Collection) => c.stickers.reduce((sum, s) => sum + (s.type === 'ach' ? POINTS.ach : POINTS.sticker), 0)
+/** 還能用幾點。改了紀錄、貼紙變少時不會變負的，換到的衣服也留著 */
+export const pointsLeft = (c: Collection, buy: Bought = {}) => Math.max(0, earnedPoints(c) - Object.values(buy).reduce((a, b) => a + b, 0))
+const COSTS = new Map(WEARS.flatMap(w => (w.cost ? [[wearKey(w.slot, w.id), w.cost] as const] : [])))
+/** 用點數換的那種；不是就回傳 undefined */
+export const costOf = (key: string) => COSTS.get(key)
+function cleanBought(raw: unknown): Bought | undefined {
+    const src = (raw && typeof raw === 'object' ? raw : {}) as Record<string, unknown>, out: Bought = {}
+    for (const [key, cost] of COSTS) if (key in src) { const n = src[key]; out[key] = typeof n === 'number' && n >= 0 && n <= 999 ? Math.round(n) : cost }
+    return Object.keys(out).length ? out : undefined
+}
+/** 兩台裝置各換了一件：穿搭看新的那份，換到的衣服兩邊都留。沒有要補的就原封不動還回去 */
+export function joinBought(base: Wardrobe, other: Wardrobe): Wardrobe {
+    const more = Object.keys(other.buy || {}).some(k => !(k in (base.buy || {})))
+    return more ? { ...base, buy: { ...other.buy, ...base.buy } } : base
 }
 export const gearName = (key: string) => { const [slot, id] = key.split(':'); return (slot === 'bg' ? BACKS.find(b => b.id === id) : WEARS.find(w => w.slot === slot && w.id === id))?.name || '' }
 
@@ -47,8 +66,9 @@ export const cleanName = (raw: unknown) => Array.from(typeof raw === 'string' ? 
 export function cleanWardrobe(raw: unknown): Wardrobe {
     const r = (raw && typeof raw === 'object' ? raw : null) as Partial<Wardrobe> | null
     if (!r) return emptyWardrobe()
+    const buy = cleanBought(r.buy)
     return {
-        on: cleanOutfit(r.on), bg: cleanBg(r.bg),
+        ...(buy ? { buy } : {}), on: cleanOutfit(r.on), bg: cleanBg(r.bg),
         saved: (Array.isArray(r.saved) ? r.saved : []).filter(s => s && typeof s === 'object').slice(0, MAX_LOOKS).map((s, i) => ({ id: String(s.id || i), name: cleanName(s.name) || `穿搭 ${i + 1}`, on: cleanOutfit(s.on), bg: cleanBg(s.bg) })),
     }
 }

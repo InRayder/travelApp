@@ -8,9 +8,12 @@ export const SLOTS = [
 ] as const
 export type Slot = (typeof SLOTS)[number]['id']
 
-/** 沒寫就是一開始就有 */
+/** 每張貼紙、每個成就換幾點；點數從圖鑑算，不另外存 */
+export const POINTS = { sticker: 1, ach: 5 }
+
+/** need 和 cost 都沒寫就是一開始就有 */
 export type Need = { kind: PlaceKind; n: number } | { ach: AchievementId } | { city: string } | { countries: number } | { cities: number } | { winter: true }
-export interface Gear { id: string; name: string; /** 怎麼拿到 */ how: string; need?: Need }
+export interface Gear { id: string; name: string; /** 怎麼拿到 */ how: string; need?: Need; /** 生活服裝：要用幾點換 */ cost?: number }
 export interface Wear extends Gear { slot: Slot }
 
 export const WEARS: Wear[] = [
@@ -36,6 +39,51 @@ export const WEARS: Wear[] = [
     { id: 'slip', slot: 'feet', name: '藍白拖', how: '一開始就有' },
     { id: 'boots', slot: 'feet', name: '雨鞋', how: '拿到成就「走路健將」', need: { ach: 'walker' } },
     { id: 'geta', slot: 'feet', name: '木屐', how: '拿到成就「祭典」', need: { ach: 'festival' } },
+    // 特色服裝：拿到成就就有
+    { id: 'captain', slot: 'hat', name: '機長帽', how: '拿到成就「飛上天」', need: { ach: 'fly' } },
+    { id: 'chef', slot: 'hat', name: '廚師帽', how: '拿到成就「麵食控」', need: { ach: 'noodle' } },
+    { id: 'santahat', slot: 'hat', name: '聖誕帽', how: '拿到成就「旅途聖誕」', need: { ach: 'xmas' } },
+    { id: 'party', slot: 'hat', name: '派對帽', how: '拿到成就「旅途跨年」', need: { ach: 'newyear' } },
+    { id: 'nightcap', slot: 'hat', name: '星星睡帽', how: '拿到成就「夜貓子」', need: { ach: 'owl' } },
+    { id: 'blossom', slot: 'hat', name: '櫻花花冠', how: '拿到成就「櫻花季」', need: { ach: 'sakura' } },
+    { id: 'camera', slot: 'neck', name: '底片相機', how: '拿到成就「攝影師」', need: { ach: 'photos' } },
+    { id: 'pilot', slot: 'body', name: '機長制服', how: '拿到成就「繞地球一圈」', need: { ach: 'globe' } },
+    { id: 'marine', slot: 'body', name: '水手服', how: '拿到成就「乘風破浪」', need: { ach: 'ferry' } },
+    { id: 'maple', slot: 'body', name: '楓葉羽織', how: '拿到成就「賞楓」', need: { ach: 'maple' } },
+    { id: 'santa', slot: 'body', name: '聖誕裝', how: '拿到成就「旅途聖誕」', need: { ach: 'xmas' } },
+    { id: 'explorer', slot: 'body', name: '探險背心', how: '拿到成就「長途旅行」', need: { ach: 'long' } },
+    { id: 'rider', slot: 'body', name: '騎士皮衣', how: '拿到成就「公路旅行」', need: { ach: 'drive' } },
+    { id: 'seasons', slot: 'body', name: '四季和服', how: '拿到成就「四季旅人」', need: { ach: 'seasons' } },
+    { id: 'jersey', slot: 'body', name: '老班底球衣', how: '拿到成就「老班底」', need: { ach: 'crew' } },
+    { id: 'cape', slot: 'back', name: '獨行披風', how: '拿到成就「獨行俠」', need: { ach: 'solo' } },
+    { id: 'sparkler', slot: 'hand', name: '仙女棒', how: '拿到成就「煙火大會」', need: { ach: 'firework' } },
+    { id: 'quill', slot: 'hand', name: '羽毛筆', how: '拿到成就「手札完成」', need: { ach: 'book' } },
+    { id: 'bouquet', slot: 'hand', name: '花束', how: '拿到成就「完美伴侶」', need: { ach: 'couple' } },
+    { id: 'softcream', slot: 'hand', name: '抹茶霜淇淋', how: '拿到成就「甜點胃」', need: { ach: 'sweet' } },
+    // 生活服裝：用點數換
+    { id: 'cap', slot: 'hat', name: '棒球帽', how: '15 點', cost: 15 },
+    { id: 'beret', slot: 'hat', name: '貝雷帽', how: '15 點', cost: 15 },
+    { id: 'bucket', slot: 'hat', name: '漁夫帽', how: '10 點', cost: 10 },
+    { id: 'phones', slot: 'hat', name: '耳罩耳機', how: '30 點', cost: 30 },
+    { id: 'round', slot: 'face', name: '圓框眼鏡', how: '10 點', cost: 10 },
+    { id: 'heart', slot: 'face', name: '愛心墨鏡', how: '20 點', cost: 20 },
+    { id: 'bow', slot: 'neck', name: '點點領結', how: '10 點', cost: 10 },
+    { id: 'bandana', slot: 'neck', name: '綠領巾', how: '10 點', cost: 10 },
+    { id: 'stripe', slot: 'body', name: '條紋上衣', how: '10 點', cost: 10 },
+    { id: 'plaid', slot: 'body', name: '格子襯衫', how: '20 點', cost: 20 },
+    { id: 'aloha', slot: 'body', name: '花襯衫', how: '20 點', cost: 20 },
+    { id: 'sweater', slot: 'body', name: '針織毛衣', how: '20 點', cost: 20 },
+    { id: 'hoodie', slot: 'body', name: '連帽上衣', how: '25 點', cost: 25 },
+    { id: 'raincoat', slot: 'body', name: '黃色雨衣', how: '25 點', cost: 25 },
+    { id: 'overalls', slot: 'body', name: '吊帶褲', how: '25 點', cost: 25 },
+    { id: 'denim', slot: 'body', name: '牛仔外套', how: '30 點', cost: 30 },
+    { id: 'puffer', slot: 'body', name: '羽絨外套', how: '35 點', cost: 35 },
+    { id: 'daypack', slot: 'back', name: '小綠背包', how: '20 點', cost: 20 },
+    { id: 'boba', slot: 'hand', name: '珍珠奶茶', how: '10 點', cost: 10 },
+    { id: 'trolley', slot: 'hand', name: '行李箱', how: '30 點', cost: 30 },
+    { id: 'socks', slot: 'feet', name: '條紋襪', how: '10 點', cost: 10 },
+    { id: 'sneaker', slot: 'feet', name: '紅布鞋', how: '15 點', cost: 15 },
+    { id: 'bunny', slot: 'feet', name: '兔兔拖鞋', how: '20 點', cost: 20 },
 ]
 
 export const BACKS: Gear[] = [

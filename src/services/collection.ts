@@ -98,8 +98,9 @@ async function watchCloud(uid: string) {
     }, e => { console.warn('[collection] 讀取失敗，先用這台裝置的紀錄', e); box.localOnly = true })
 }
 
-/** 自己帳號底下的一份文件（貼紙要擺哪張、衣櫃）：先存這台裝置，比較新的留著，這台裝置比較新就補送 */
-export function myDoc<T extends object>(id: `_${string}`, key: string, clean: (raw: unknown) => T) {
+/** 自己帳號底下的一份文件（貼紙要擺哪張、衣櫃）：先存這台裝置，比較新的留著，這台裝置比較新就補送。
+ * join：舊的那份還有東西要留時，補進新的那份；沒有要補的要回傳原本的 base */
+export function myDoc<T extends object>(id: `_${string}`, key: string, clean: (raw: unknown) => T, join: (base: T, other: T) => T = base => base) {
     const data = shallowRef(clean(null)) as ShallowRef<T>
     let at = ''
     const push = () => { if (box.uid) void send(box.uid, id, at + JSON.stringify(data.value), { v: 1, ...data.value, updatedAt: at }) }
@@ -113,8 +114,18 @@ export function myDoc<T extends object>(id: `_${string}`, key: string, clean: (r
         },
         merge() {
             const cloud = cloudDocs.mine[id] as { updatedAt?: string } | undefined
-            if (cloud?.updatedAt && cloud.updatedAt > at) { data.value = clean(cloud); at = cloud.updatedAt; store() }
-            else if (cloudDocs.settled && at && at !== cloud?.updatedAt) push()
+            let same = false
+            if (cloud?.updatedAt) {
+                const theirs = clean(cloud), mine = data.value, newer = cloud.updatedAt > at
+                data.value = newer ? join(theirs, mine) : join(mine, theirs)
+                // 雲端少了這台裝置才有的東西，也要補送
+                same = join(theirs, data.value) === theirs
+                if (newer) at = cloud.updatedAt
+                if (newer || data.value !== mine) store()
+            }
+            if (!cloudDocs.settled || !at || (same && at === cloud?.updatedAt)) return
+            if (at === cloud?.updatedAt) { at = new Date().toISOString(); store() }
+            push()
         },
         set(v: T) { data.value = clean(v); at = new Date().toISOString(); store(); push() },
         forget(uid: string) { localStorage.removeItem(key + uid); data.value = clean(null); at = '' },

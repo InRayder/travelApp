@@ -1,17 +1,20 @@
 /**
  * 阿琵的衣櫃：現在穿的、背景、存起來的幾套。
- * 有哪些裝扮不另外存，永遠從圖鑑算（utils/wardrobe.ts 的 ownedGear）；穿搭跟圖鑑放在一起同步（_wardrobe）。
+ * 特色服裝和點數不另外存，永遠從圖鑑算（utils/wardrobe.ts 的 ownedGear、pointsLeft）；用點數換到的才存（buy）。
+ * 穿搭跟圖鑑放在一起同步（_wardrobe）。
  */
 import { computed, ref, watch } from 'vue'
 import { collection, myDoc } from './collection'
 import { useNotificationStore } from '../stores/notification'
-import { cleanName, cleanOutfit, cleanWardrobe, gearName, isStarter, MAX_LOOKS, ownedGear, type Outfit, type SavedLook } from '../utils/wardrobe'
+import { cleanName, cleanOutfit, cleanWardrobe, costOf, gearName, isStarter, joinBought, MAX_LOOKS, ownedGear, pointsLeft, type Outfit, type SavedLook } from '../utils/wardrobe'
 
 const TOLD_KEY = 'easy_trip_wardrobe_told_v1'
 const SEEN_KEY = 'easy_trip_wardrobe_seen_v1'
 
-const doc = myDoc('_wardrobe', 'easy_trip_wardrobe_v1:', cleanWardrobe)
-export const owned = computed(() => ownedGear(collection.value))
+const doc = myDoc('_wardrobe', 'easy_trip_wardrobe_v1:', cleanWardrobe, joinBought)
+export const owned = computed(() => ownedGear(collection.value, doc.data.value.buy))
+/** 還能用幾點 */
+export const points = computed(() => pointsLeft(collection.value, doc.data.value.buy))
 /** 現在穿的和背景；行程的紀錄改掉、條件不夠了，就先不顯示那一件 */
 export const wearing = computed<{ on: Outfit; bg: string }>(() => {
     const { on, bg } = doc.data.value
@@ -23,6 +26,13 @@ export const looks = computed(() => doc.data.value.saved)
 export function wear(next: { on?: Outfit; bg?: string }) {
     const bg = next.bg && owned.value.has(`bg:${next.bg}`) ? next.bg : wearing.value.bg
     doc.set({ ...doc.data.value, on: cleanOutfit(next.on || wearing.value.on, owned.value), bg })
+}
+/** 用點數換一件；點數不夠、已經有了就不換，回傳有沒有換到 */
+export function buyGear(key: string): boolean {
+    const cost = costOf(key)
+    if (!cost || owned.value.has(key) || points.value < cost) return false
+    doc.set({ ...doc.data.value, buy: { ...doc.data.value.buy, [key]: cost } })
+    return true
 }
 /** 把現在這一套存起來；滿了回傳 null */
 export function saveLook(): SavedLook | null {
@@ -46,9 +56,11 @@ const readSet = (key: string): Set<string> => {
 }
 const saveSet = (key: string, s: Set<string>) => { try { localStorage.setItem(key, JSON.stringify([...s])) } catch { /* 存不下就算了，下次再說一次 */ } }
 
+/** 圖鑑解鎖的才要通知、標「新」；一開始就有的、自己用點數換的不用 */
+const isNews = (key: string) => !isStarter(key) && !costOf(key)
 /** 還沒在衣櫃看過的標「新」 */
 const seen = ref(readSet(SEEN_KEY))
-export const newGear = computed(() => new Set([...owned.value].filter(k => !isStarter(k) && !seen.value.has(k))))
+export const newGear = computed(() => new Set([...owned.value].filter(k => isNews(k) && !seen.value.has(k))))
 export function markGearSeen(keys: Iterable<string>) {
     const next = new Set([...seen.value, ...keys])
     if (next.size === seen.value.size) return
@@ -63,7 +75,7 @@ export function startWardrobe() {
     watch(() => [...owned.value].join(), () => {
         clearTimeout(timer)
         timer = setTimeout(() => {
-            const news = [...owned.value].filter(k => !isStarter(k) && !told.has(k))
+            const news = [...owned.value].filter(k => isNews(k) && !told.has(k))
             if (!news.length) return
             news.forEach(k => told.add(k))
             saveSet(TOLD_KEY, told)
