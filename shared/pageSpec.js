@@ -102,8 +102,7 @@ const SAMPLE = {
 /** 範例資料：給 Claude 看格式，預覽時也用這一份 */
 export const pageSample = () => JSON.parse(JSON.stringify(SAMPLE))
 
-/** 給 Claude 的規格，不含使用者的真實資料 */
-export const PAGE_SPEC = `# Easy Trip 頁面規格（format ${PAGE_FORMAT}）
+const RULES = `# Easy Trip 頁面規格（format ${PAGE_FORMAT}）
 
 請做一個可以放進旅遊 App「Easy Trip」的頁面。只輸出一個完整的 HTML 檔，放在一個 \`\`\`html 程式碼區塊裡，CSS 和 JavaScript 都寫在裡面。
 
@@ -142,20 +141,48 @@ ${Object.entries(SAMPLE).map(([k, v]) => `ET.get('${k}') → ${JSON.stringify(v)
 ## 畫面
 - 手機寬 360 到 430 像素，和電腦寬 900 像素以上，兩種都要好看。電腦上不要只是把手機版放大，善用左右空間。
 - 文字用台灣繁體中文，口語、短句。內文至少 15px，按鈕至少 44px 高。
-- App 的配色：底 #FAF7EF、文字 #2E2C29、次要文字 #6E695F、重點 #E6B422、線 #E6DDC8。可以自己配別的，但對比要夠。
-- App 上面已經有名稱，頁面裡不用再放返回鍵或頁首。
+- App 上面已經有名稱，頁面裡不用再放返回鍵、頁首或頁面名稱。
 - 不要做成看起來像登入畫面，也不要請使用者輸入密碼、信用卡或證件號碼。
-- 行程裡的文字是使用者或旅伴寫的，放進畫面時用 textContent，不要直接塞進 innerHTML。`
+- 行程裡的文字是使用者或旅伴寫的，放進畫面時用 textContent，不要直接塞進 innerHTML。
+`
 
-/** 做新的一頁 */
-export const newPagePrompt = wish => `我想做的頁面：${wish.trim()}
+/** 頁面裡已經放好的圖示，名稱和 Font Awesome 一樣 */
+export const PAGE_KIT_ICONS = [...PAGE_ICONS, 'plane', 'bus', 'car', 'person-walking', 'location-dot', 'bag-shopping', 'umbrella', 'sun', 'cloud', 'cloud-rain', 'snowflake', 'check', 'xmark', 'plus', 'minus', 'trash', 'pen', 'rotate-left', 'chevron-right', 'chevron-down', 'magnifying-glass', 'trophy', 'calendar-days', 'circle-info', 'suitcase', 'yen-sign']
 
-${PAGE_SPEC}`
+const STYLE_SPEC = `
+## 風格：要和 Easy Trip 一致
+App 已經在頁面裡放好樣式和圖示，直接用就好，不用自己重寫，也不要重新定義 et- 開頭的類別。
+- 標題、按鈕、輸入框、表格：直接寫 HTML 標籤就有樣式，不用加類別。
+- 排版：et-wrap（整頁外框，一定要有；加 split 時電腦版變成左 320px、右邊剩下的兩欄）、et-grid（電腦上自動排成多欄的卡片）、et-card（白色卡片）、et-row（一列，左右排開）、et-grow（列裡面佔滿剩下寬度的那格）
+- 按鈕：et-btn（主要動作，黃色，一頁只放一個）、et-btn dark（深色）、et-btn wide（滿版寬）、et-chips 包 et-chip（可選的小按鈕，選到的加 on）
+- 內容：et-num（大數字）、et-sub（次要的小字）、et-tag（小標籤，可加 soft、red、green）、et-tile（放圖示的方塊）、et-bar 包一個 <i style="width:40%">（進度條）、et-note（提醒）、et-empty（沒有內容時的文字）
+- 顏色只用這些變數：--bg、--card、--ink、--sub、--line、--soft、--main、--main-soft、--red、--green、--blue、--purple。例如 color: var(--sub)
+- 圖示：<i data-icon="train"></i>，或 JavaScript 的 ET.icon('train')（回傳一個元素）。可以用：${PAGE_KIT_ICONS.join('、')}
+- 需要插圖時用 inline SVG 畫，線條約 2.8px、圓角線端、單色，像手繪印章。
+
+不要用：表情符號、漸層、玻璃或發光效果、大片陰影、深色背景、外框比 16px 還圓的卡片、每張卡片左邊一條色線、置中的大標語。
+
+範例，照這個感覺做：
+<div class="et-wrap split">
+  <div class="et-card"><h2>加一筆</h2><label>東西<input placeholder="例如：眼藥水"></label><button class="et-btn wide">記下來</button></div>
+  <div class="et-grid"><div class="et-card"><div class="et-row"><span class="et-tile"><i data-icon="bag-shopping"></i></span><div class="et-grow"><h3>眼藥水</h3><div class="et-sub">車站前藥妝店</div></div><span class="et-tag">最便宜</span></div></div></div>
+</div>`
+const FREE_SPEC = `
+## 風格
+照上面的願望自由設計。對比要夠，字要看得清楚。App 放好的圖示可以用：<i data-icon="train"></i>，名稱有 ${PAGE_KIT_ICONS.join('、')}。`
+
+/** 給 Claude 的規格，不含使用者的真實資料 */
+export const PAGE_SPEC = RULES + STYLE_SPEC
+
+/** 做新的一頁。free：風格讓 AI 自由發揮，不照 App 的樣子 */
+export const newPagePrompt = (wish, free = false) => `我想做的頁面：${wish.trim()}
+
+${free ? RULES + FREE_SPEC : PAGE_SPEC}`
 
 /** 改現有的一頁 */
 export const editPagePrompt = (wish, html) => `請修改下面這個 Easy Trip 頁面：${wish.trim()}
 
-沒提到的地方請保持原樣，並輸出改好的完整 HTML。
+沒提到的地方請保持原樣，風格也照它現在的樣子，並輸出改好的完整 HTML。
 
 ${PAGE_SPEC}
 

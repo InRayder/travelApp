@@ -7,13 +7,10 @@
 {"format":1,"name":"踩點集章","desc":"每一站一格，去過就蓋章","icon":"stamp","color":"#F3E7CA","needs":["trip","been"]}
 </script>
 <style>
-body { padding: 18px 16px 32px; }
-.wrap { max-width: 1080px; margin: 0 auto; }
 .sum { display: flex; align-items: center; gap: 16px; }
-.num { font-size: 40px; font-weight: 800; line-height: 1; font-variant-numeric: tabular-nums; white-space: nowrap; }
-.num small { font-size: 16px; font-weight: 600; color: #6E695F; }
-.track { flex: 1; height: 10px; border-radius: 9px; background: #EFE8D6; overflow: hidden; }
-.track i { display: block; height: 100%; width: 0; background: #E6B422; transition: width .4s; }
+.et-num { white-space: nowrap; }
+.et-num small { font-size: 16px; font-weight: 600; color: var(--sub); }
+.et-bar { flex: 1; }
 .tip { margin: 8px 0 0; font-size: 15px; color: #6E695F; }
 h2 { display: flex; align-items: center; gap: 8px; margin: 24px 0 10px; font-size: 17px; }
 h2 span { font-weight: 500; font-size: 15px; color: #6E695F; }
@@ -21,22 +18,22 @@ h2 b { padding: 1px 9px; border: 2px solid #C2363B; border-radius: 6px; color: #
 .grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
 .cell { display: flex; flex-direction: column; align-items: center; gap: 6px; min-height: 138px; padding: 10px 6px 8px; border: 2px dashed #D9CFB6; border-radius: 14px; background: #fff; color: inherit; cursor: pointer; }
 .cell svg { width: 76px; height: 76px; opacity: .16; }
-.cell span { flex: 1; display: flex; align-items: center; font-size: 15px; line-height: 1.3; text-align: center; overflow-wrap: anywhere; }
+.cell span { flex: 1; font-weight: 500; display: flex; align-items: center; font-size: 15px; line-height: 1.3; text-align: center; overflow-wrap: anywhere; }
 .cell em { font-style: normal; font-size: 13px; color: #6E695F; }
 .cell.on { border-style: solid; border-color: #E6DDC8; }
 .cell.on svg { opacity: 1; transform: rotate(var(--r)); }
 .cell.new svg { animation: hit .32s ease-out; }
 @keyframes hit { from { transform: rotate(var(--r)) scale(1.7); opacity: 0; } }
-@media (prefers-reduced-motion: reduce) { .cell.new svg { animation: none; } .track i { transition: none; } }
-@media (min-width: 800px) { body { padding: 28px 32px 48px; } .grid { grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 14px; } .sum { max-width: 620px; } }
+@media (prefers-reduced-motion: reduce) { .cell.new svg { animation: none; } }
+@media (min-width: 800px) { .grid { grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 14px; } .sum { max-width: 620px; } }
 </style>
 </head>
 <body>
-<div class="wrap">
-  <div class="sum"><div class="num"><span id="n">0</span><small id="all"></small></div><div class="track"><i id="bar"></i></div></div>
+<div class="et-wrap"><div>
+  <div class="sum"><div class="et-num"><span id="n">0</span><small id="all"></small></div><div class="et-bar"><i id="bar"></i></div></div>
   <p class="tip" id="tip"></p>
   <div id="days"></div>
-</div>
+</div></div>
 <script>
 // 每種地點一個圖案，用同一組線條畫
 const ART = {

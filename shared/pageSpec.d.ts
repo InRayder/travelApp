@@ -25,5 +25,6 @@ export function pageProblem(html: string): string
 export function pageWarnings(html: string): string[]
 export function pageSample(): PageData
 export const PAGE_SPEC: string
-export function newPagePrompt(wish: string): string
+export const PAGE_KIT_ICONS: string[]
+export function newPagePrompt(wish: string, free?: boolean): string
 export function editPagePrompt(wish: string, html: string): string

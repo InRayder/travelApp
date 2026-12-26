@@ -11,6 +11,9 @@
     <section>
       <h2 class="step"><i>2</i>複製說明，貼給 Claude</h2>
       <p class="mb-2 text-sm text-[#6E695F]">{{ page ? '說明後面會附上這一頁現在的程式碼。在原本那個對話裡直接說也可以，就不用複製。' : '說明後面會附上頁面規格和一份範例行程，不含你的真實資料。' }}</p>
+      <div v-if="!page" class="mb-3 grid grid-cols-2 gap-1 rounded-xl bg-[#F3ECDA] p-1" role="group" aria-label="風格">
+        <button v-for="s in STYLES" :key="s.name" type="button" class="h-11 rounded-lg text-sm font-bold" :class="free === s.free ? 'bg-white shadow-sm' : 'text-[#6E695F]'" :aria-pressed="free === s.free" :data-test="s.free ? 'page-style-free' : 'page-style-app'" @click="free = s.free">{{ s.name }}</button>
+      </div>
       <div class="flex gap-2">
         <button type="button" class="h-12 flex-1 rounded-xl bg-[#E6B422] font-bold text-[#2E2C29] disabled:opacity-50" :disabled="!wish.trim()" data-test="page-copy" @click="copy"><font-awesome-icon icon="fa-solid fa-copy" class="mr-1.5" />複製說明</button>
         <a href="https://claude.ai/new" target="_blank" rel="noopener" class="flex h-12 items-center rounded-xl border border-[#E6DDC8] bg-white px-4 font-bold text-jp-dark">打開 Claude</a>
@@ -51,11 +54,13 @@ const IDEAS = [
   { name: '藥妝比價', wish: '藥妝比價表：可以記每樣東西在哪家店多少錢，自動換算成台幣，標出最便宜的。' },
   { name: '小孩任務卡', wish: '小孩的旅行任務卡：依照每天的行程出 3 個簡單的觀察任務，完成就貼星星。' },
 ]
+const STYLES = [{ name: '和 App 同風格', free: false }, { name: '自由發揮', free: true }]
+const free = ref(false)
 const wish = ref(''), code = ref(''), error = ref(''), manual = ref(''), busy = ref(false)
 watch(code, () => { error.value = '' })
 
 async function copy() {
-  let text = newPagePrompt(wish.value)
+  let text = newPagePrompt(wish.value, free.value)
   // 有草稿就改草稿，那是最新的
   const now = props.page?.draft || props.page?.cur
   if (props.page && now) text = editPagePrompt(wish.value, await pageCode(props.page.id, now.hash))
