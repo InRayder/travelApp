@@ -1,4 +1,4 @@
-/** Claude 提出的行程修改：對到現在的行程、列出前後差別、套用 */
+/** 聊天 App 提出的行程修改：對到現在的行程、列出前後差別、套用 */
 import { legText, type OutEvent, type OutTransport } from '../../shared/takeout'
 import type { Day, Event } from '../stores/types'
 import { dayIsoDate } from './today'

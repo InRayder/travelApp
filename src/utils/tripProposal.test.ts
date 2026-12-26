@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { Day, Event } from '../stores/types'
-import { applyChanges, viewChange, type ProposalChange } from './claudeProposal'
+import { applyChanges, viewChange, type ProposalChange } from './tripProposal'
 
 const ev = (id: string, title: string, time: string, more: Partial<Event> = {}): Event => ({ id, title, time, location: '', category: 'fun', cost: 0, ...more })
 const trip = () => ({

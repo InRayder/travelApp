@@ -1,5 +1,5 @@
 /**
- * Claude 連接器：/api/mcp（實作在 _lib/mcpHandler.js）。動態載入的理由跟 api/ai.js 一樣。
+ * AI 聊天 App 的連接器：/api/mcp（實作在 _lib/mcpHandler.js）。動態載入的理由跟 api/ai.js 一樣。
  */
 async function handler(request) {
     let impl

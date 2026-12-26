@@ -1,13 +1,13 @@
 /**
- * Claude 連接器的登入授權（OAuth 2.1，只給 Claude 用）
+ * AI 聊天 App 連接器的登入授權（OAuth 2.1，只給 shared/connector.js 列的 App 用）
  *
- * Claude 來問的：
+ * 聊天 App 來問的：
  * - GET /.well-known/oauth-protected-resource[/api/mcp]：連接器由誰授權
  * - GET /.well-known/oauth-authorization-server：授權頁、換鑰匙的網址
  * - POST /api/oauth/token：用授權碼或更新鑰匙換一組新的
  * App 來問的（需登入）：
  * - POST ?action=authorize：在授權頁按了「允許」，產生一次性的授權碼
- * - POST ?action=status：連了哪些 Claude、有幾個修改等著看
+ * - POST ?action=status：連了哪些 App、有幾個修改等著看
  * - POST ?action=revoke：中斷一個（id）或全部（all）
  *
  * Firestore（只有 Admin SDK 能讀寫，firestore.rules 的「其他一律禁止」已涵蓋）：
@@ -21,7 +21,7 @@ import { RequestError } from './aiCore.js'
 import { authenticate } from './authenticate.js'
 import { overLimit } from './dailyLimit.js'
 import { countProposals, dropProposals } from './proposals.js'
-import { ALL_SCOPES, MCP_PATH, callbackUrl, readAuthRequest } from '../../shared/claude.js'
+import { ALL_SCOPES, MCP_PATH, callbackUrl, readAuthRequest } from '../../shared/connector.js'
 import { HOME_ZONE, validTimeZone } from '../../shared/reminders.js'
 
 export const CODE_MS = 5 * 60_000
@@ -30,8 +30,8 @@ export const ACCESS_MS = 60 * 60_000
 export const GRANT_MS = 90 * 86400_000
 /** 兩個請求同時更新，或回應在路上掉了：這段時間內舊的更新鑰匙還能再用一次 */
 export const REUSE_GRACE_MS = 60_000
-/** 網頁、手機、電腦版的 Claude 共用一個連接；Claude Code 每台電腦各一個 */
-const MAX_GRANTS = { web: 1, code: 5 }
+/** 網頁、手機、電腦版共用一個連接；Claude Code 每台電腦各一個。不同 App 可以同時連 */
+const MAX_GRANTS = { claude: 1, chatgpt: 1, code: 5 }
 const USED_EVERY_MS = 60 * 60_000
 
 const TOKEN = /^et([ar])_([a-f0-9]{32})_[A-Za-z0-9_-]{43}$/
@@ -45,7 +45,7 @@ export const originOf = (request) => {
 }
 export const json = (status, body, headers = {}) => Response.json(body, { status, headers: { 'Cache-Control': 'no-store', ...headers } })
 
-/** 發一組新鑰匙，回傳要給 Claude 的和要存的 */
+/** 發一組新鑰匙，回傳要給對方的和要存的 */
 function issue(id, grant, now) {
     const access = `eta_${id}_${secret()}`, refresh = `etr_${id}_${secret()}`
     return {
@@ -133,9 +133,9 @@ const resourceInfo = (origin) => ({
     bearer_methods_supported: ['header'], resource_name: 'Easy Trip',
 })
 const serverInfo = (origin) => ({
-    issuer: origin, authorization_endpoint: `${origin}/claude`, token_endpoint: `${origin}/api/oauth/token`,
+    issuer: origin, authorization_endpoint: `${origin}/connect`, token_endpoint: `${origin}/api/oauth/token`,
     scopes_supported: ALL_SCOPES, response_types_supported: ['code'], grant_types_supported: ['authorization_code', 'refresh_token'],
-    // 這兩項都要有，Claude 才會用自己的網址當 client_id，不用另外註冊
+    // 這兩項都要有，Claude 和 ChatGPT 才會用自己的網址當 client_id，不用另外註冊
     token_endpoint_auth_methods_supported: ['none'], client_id_metadata_document_supported: true,
     code_challenge_methods_supported: ['S256'], authorization_response_iss_parameter_supported: true,
 })
@@ -205,7 +205,7 @@ export default async function handler(request) {
             admin = getAdmin()
         } catch (e) {
             console.error('Firebase Admin init failed:', e?.message)
-            throw new RequestError(503, 'not_configured', '連接 Claude 需要先設定 FIREBASE_SERVICE_ACCOUNT')
+            throw new RequestError(503, 'not_configured', '連接聊天 App 需要先設定 FIREBASE_SERVICE_ACCOUNT')
         }
         const { uid } = await authenticate(request.headers.get('authorization'), admin)
         const body = JSON.parse(await request.text() || '{}') || {}

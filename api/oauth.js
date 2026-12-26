@@ -1,5 +1,5 @@
 /**
- * Claude 連接器的登入授權：/api/oauth?action=…（實作在 _lib/oauthHandler.js）。
+ * AI 聊天 App 連接器的登入授權：/api/oauth?action=…（實作在 _lib/oauthHandler.js）。
  * vercel.json 把 /.well-known/oauth-* 和 /api/oauth/… 也導到這裡。動態載入的理由跟 api/ai.js 一樣。
  */
 async function handler(request) {

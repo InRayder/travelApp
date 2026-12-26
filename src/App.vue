@@ -140,7 +140,8 @@ import { useNotificationStore } from './stores/notification'
 import { useAuthStore } from './stores/auth'
 import { onTripUploaded, syncActiveTrip, syncState } from './services/cloudSync'
 import { loadLine, unseenItems, wasLinked } from './services/lineLink'
-import { claudeState, loadProposals, wasLinked as hasClaude } from './services/claudeLink'
+import { APP_NAMES } from '../shared/connector'
+import { checkLinked, connectorState, loadProposals } from './services/connectorLink'
 import { startIdeaPool } from './services/ideaPool'
 import { useLayoutMode } from './composables/useLayoutMode'
 import { useAiAvailable } from './composables/useAiAvailable'
@@ -165,9 +166,9 @@ const route = useRoute()
 const router = useRouter()
 const routeLoading = useRouteLoading(router)
 /** 跨所有旅行的頁面 */
-const isCrossTrip = computed(() => ['/passport', '/wardrobe', '/help', '/claude'].includes(route.path))
-/** Claude 的授權頁：人是從 Claude 過來的，按完就回去，其他視窗都先不要出現 */
-const isConsent = computed(() => route.path === '/claude' && 'client_id' in route.query)
+const isCrossTrip = computed(() => ['/passport', '/wardrobe', '/help', '/connect'].includes(route.path))
+/** Claude、ChatGPT 的授權頁：人是從那邊過來的，按完就回去，其他視窗都先不要出現 */
+const isConsent = computed(() => route.path === '/connect' && 'client_id' in route.query)
 /** 整個畫面都給它用的頁面：不放頁首、導覽和 AI 按鈕 */
 const isFullPage = computed(() => route.path === '/journal' || route.path === '/plan' || isConsent.value)
 const aiAvailable = useAiAvailable()
@@ -257,8 +258,8 @@ onMounted(() => {
   if (aiFromLink && pendingAiInvite.code && !pendingInvite.code) {
     notify.add('登入後就會自動開通 App 提供的 AI', 'info', 8000)
   }
-  // 從 Claude 來的（授權、看修改）先讓他把事情做完，開場影片下次再播
-  if (!pendingInvite.code && location.pathname !== '/claude') store.checkOnboarding()
+  // 從 Claude、ChatGPT 來的（授權、看修改）先讓他把事情做完，開場影片下次再播
+  if (!pendingInvite.code && location.pathname !== '/connect') store.checkOnboarding()
   window.addEventListener('beforeinstallprompt', handleInstallPrompt)
   // 雲端登入（沒設定 Firebase 時什麼都不做）
   void authStore.init()
@@ -287,17 +288,18 @@ async function remindLineItems() {
   if (unseenItems.value && route.path !== '/share') notify.add(`LINE 傳來 ${unseenItems.value} 份還沒看，到「更多 → 貼上分享」打開`, 'info', 8000)
 }
 
-// 連過 Claude 的：打開或切回 App 時看看有沒有提新的修改，同一份只提醒一次
-const CLAUDE_CHECK_MS = 60_000
-let claudeCheckedAt = 0
+// 連了 Claude、ChatGPT 的：打開或切回 App 時看看有沒有提新的修改，同一份只提醒一次
+const PROPOSALS_CHECK_MS = 60_000
+let proposalsCheckedAt = 0
 const toldProposals = new Set<string>()
 async function remindProposals() {
-  if (document.hidden || !authStore.isSignedIn || !hasClaude() || route.path === '/claude' || Date.now() - claudeCheckedAt < CLAUDE_CHECK_MS) return
-  claudeCheckedAt = Date.now()
+  if (document.hidden || !authStore.isSignedIn || route.path === '/connect' || Date.now() - proposalsCheckedAt < PROPOSALS_CHECK_MS) return
+  proposalsCheckedAt = Date.now()
+  if (!await checkLinked().catch(() => false)) return
   await loadProposals().catch(() => {})
-  const fresh = claudeState.proposals.filter(p => !toldProposals.has(p.id))
+  const fresh = connectorState.proposals.filter(p => !toldProposals.has(p.id))
   fresh.forEach(p => toldProposals.add(p.id))
-  if (fresh.length) notify.add(`Claude 提了 ${fresh.length} 份行程修改，到「設定 → 已連接的服務」看`, 'info', 8000)
+  if (fresh.length) notify.add(`${[...new Set(fresh.map(p => APP_NAMES[p.app]))].join('、')} 提了 ${fresh.length} 份行程修改，到「設定 → 已連接的服務」看`, 'info', 8000)
 }
 watch(() => authStore.isSignedIn, () => { void remindProposals() }, { immediate: true })
 onMounted(() => document.addEventListener('visibilitychange', remindProposals))

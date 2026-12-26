@@ -1,5 +1,5 @@
-// Claude 連接器整合測試：官方 MCP 用戶端照 Claude 的流程走一次（401 → 找授權頁 → 同意 → 換鑰匙 → 用工具），
-// 資料放在 Auth＋Firestore 模擬器。網址照 vercel.json 轉。執行：npm run test:claude（需要 Java）。
+// 聊天 App 連接器整合測試：官方 MCP 用戶端照 Claude、ChatGPT 的流程走一次（401 → 找授權頁 → 同意 → 換鑰匙 → 用工具），
+// 資料放在 Auth＋Firestore 模擬器。網址照 vercel.json 轉。執行：npm run test:connector（需要 Java）。
 import { createServer } from 'node:http'
 import { readFileSync } from 'node:fs'
 import { Client, StreamableHTTPClientTransport, UnauthorizedError } from '@modelcontextprotocol/client'
@@ -68,7 +68,7 @@ const connect = async (mode) => {
 
 let c = await connect()
 t('沒登入會要求授權', c.done instanceof UnauthorizedError, String(c.done))
-t('導到 App 的授權頁，用 Claude 自己的網址當 client_id', sentTo?.pathname === '/claude' && sentTo.searchParams.get('client_id') === provider.clientMetadataUrl, String(sentTo))
+t('導到 App 的授權頁，用 Claude 自己的網址當 client_id', sentTo?.pathname === '/connect' && sentTo.searchParams.get('client_id') === provider.clientMetadataUrl, String(sentTo))
 const ok = await app('/api/oauth?action=authorize', { request: Object.fromEntries(sentTo?.searchParams || []), notes: false, homeZone: 'Asia/Taipei' })
 t('按允許後回到 Claude', ok.status === 200 && ok.body.redirect.startsWith('https://claude.ai/api/mcp/auth_callback?code='), JSON.stringify(ok.body))
 await c.transport.finishAuth(new URL(ok.body.redirect).searchParams)
@@ -86,7 +86,7 @@ for (const mode of [undefined, 'auto']) {
   const trip = text(await client.callTool({ name: 'get_trip', arguments: { trip_id: tripId } }))
   t(`${tag}：看得到站，看不到確認碼和花費`, trip.days?.[0].stops[0].title === '門司港' && !/CODE9|777/.test(JSON.stringify(trip)), JSON.stringify(trip))
   const p = text(await client.callTool({ name: 'propose_changes', arguments: { trip_id: tripId, reason: '晚點出門', changes: [{ type: 'update', stop_id: 'e1', time: '11:00' }] } }))
-  t(`${tag}：提出修改`, p.status === 'waiting_for_user' && p.review_url.startsWith(`${origin}/claude?p=`), JSON.stringify(p))
+  t(`${tag}：提出修改`, p.status === 'waiting_for_user' && p.review_url.startsWith(`${origin}/connect?p=`), JSON.stringify(p))
   await client.close()
 }
 const { body: { proposals } } = await app('/api/mcp?action=proposals')
@@ -104,7 +104,19 @@ t('過期會自動換新鑰匙', c.done === null && tokens.access_token !== befo
 t('資料庫只有雜湊', !JSON.stringify((await db.collection('oauthGrants').get()).docs.map(d => d.data())).includes(tokens.refresh_token.slice(37)))
 
 const st = await app('/api/oauth?action=status')
-t('App 看得到連接', st.body.grants?.length === 1 && st.body.grants[0].kind === 'web', JSON.stringify(st.body))
+t('App 看得到連接', st.body.grants?.length === 1 && st.body.grants[0].kind === 'claude', JSON.stringify(st.body))
+// ChatGPT：換成它公布的網址，再走一次
+const claude = tokens
+Object.assign(provider, { clientMetadataUrl: 'https://chatgpt.com/oauth/client.json', redirectUrl: 'https://chatgpt.com/connector_platform_oauth_redirect', info: undefined, found: undefined })
+provider.clientMetadata = { ...provider.clientMetadata, client_name: 'ChatGPT', redirect_uris: [provider.redirectUrl] }
+tokens = undefined
+c = await connect()
+const gpt = await app('/api/oauth?action=authorize', { request: Object.fromEntries(sentTo.searchParams), notes: false, homeZone: 'Asia/Taipei' })
+await c.transport.finishAuth(new URL(gpt.body.redirect).searchParams)
+c = await connect()
+t('ChatGPT 也連得上，看得到行程', c.done === null && text(await c.client.callTool({ name: 'list_trips', arguments: {} })).trips?.length === 1, String(c.done))
+t('兩個 App 同時連著', (await app('/api/oauth?action=status')).body.grants.map(g => g.kind).sort().join() === 'chatgpt,claude')
+tokens = claude
 await app('/api/oauth?action=revoke', { id: st.body.grants[0].id })
 const gone = await fetch(`${origin}/api/mcp`, { method: 'POST', headers: { authorization: `Bearer ${tokens.access_token}` }, body: '{}' })
 t('中斷後馬上失效', gone.status === 401 && gone.headers.get('www-authenticate').includes('resource_metadata='))

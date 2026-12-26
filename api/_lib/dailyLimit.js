@@ -1,5 +1,5 @@
 /**
- * 讀連結、查店家、建立行事曆網址、問 LINE 阿琵、Claude 連接器的每人每日上限。平常用不到，只擋一直狂打的。
+ * 讀連結、查店家、建立行事曆網址、問 LINE 阿琵、AI 聊天 App 連接器的每人每日上限。平常用不到，只擋一直狂打的。
  * 記在 apiUsage/{日期}，只有伺服器能讀寫；台灣時間午夜重算。
  */
 import { FieldValue } from 'firebase-admin/firestore'

@@ -2,13 +2,13 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { flushPromises, mount } from '@vue/test-utils'
 import { createPinia, setActivePinia } from 'pinia'
 import { createMemoryHistory, createRouter } from 'vue-router'
-import ClaudeConnect from '../../components/settings/ClaudeConnect.vue'
+import ConnectorCard from '../../components/settings/ConnectorCard.vue'
 import { SETTINGS_DIALOG_KEY } from '../../components/settings/dialog'
-import { claudeState, forgetClaude, wasLinked } from '../../services/claudeLink'
+import { checkLinked, connectorState, forgetConnector, wasLinked } from '../../services/connectorLink'
 import { useAuthStore } from '../../stores/auth'
 import { useTripStore } from '../../stores/trip'
 import { useTripListStore } from '../../stores/tripList'
-import ClaudeView from '../ClaudeView.vue'
+import ConnectView from '../ConnectView.vue'
 
 vi.mock('../../services/firebase', () => ({
     isCloudConfigured: true,
@@ -18,7 +18,7 @@ vi.mock('../../services/firebase', () => ({
 const t = (n: string) => `[data-test="${n}"]`
 const BACK = 'https://claude.ai/api/mcp/auth_callback'
 const query = (more = {}) => ({ response_type: 'code', client_id: 'https://claude.ai/oauth/mcp-oauth-client-metadata', redirect_uri: BACK, code_challenge: 'c'.repeat(43), code_challenge_method: 'S256', state: 's1', ...more })
-const grant = { id: 'g1', kind: 'web', scopes: ['trips:read'], notes: true, createdAt: 1, usedAt: 1 }
+const grant = { id: 'g1', kind: 'claude', scopes: ['trips:read'], notes: true, createdAt: 1, usedAt: 1 }
 let calls: { action: string; body: any }[] = []
 let proposals: any[] = []
 let grants: any[] = []
@@ -28,12 +28,12 @@ const assign = vi.fn()
 beforeEach(() => {
     localStorage.clear()
     setActivePinia(createPinia())
-    forgetClaude()
+    forgetConnector()
     calls = []
     fail = ''
     grants = [grant]
     assign.mockClear()
-    vi.stubGlobal('location', { origin: 'http://localhost:3000', assign, search: '', pathname: '/claude' })
+    vi.stubGlobal('location', { origin: 'http://localhost:3000', assign, search: '', pathname: '/connect' })
     vi.stubGlobal('fetch', async (url: string, init: any) => {
         const action = new URL(url, 'http://x').searchParams.get('action')!, body = JSON.parse(init.body)
         calls.push({ action, body })
@@ -54,7 +54,7 @@ beforeEach(() => {
     useAuthStore().$patch({ ready: true, user: { uid: 'amy', name: 'Amy' } as any })
     const was = (id: string, title: string, time: string, category = 'fun') => ({ id, title, time, category })
     proposals = [{
-        id: 'p1', tripId: 't1', title: '九州', reason: '早上太趕', at: 1, changes: [
+        id: 'p1', app: 'chatgpt', tripId: 't1', title: '九州', reason: '早上太趕', at: 1, changes: [
             { type: 'update', day: 0, id: 'a', before: was('a', '門司港', '10:00'), set: { time: '11:00' } },
             { type: 'remove', day: 0, id: 'b', before: was('b', '午餐', '11:00', 'food') },
         ],
@@ -62,9 +62,9 @@ beforeEach(() => {
 })
 
 async function open(q: Record<string, string> = {}) {
-    const router = createRouter({ history: createMemoryHistory(), routes: [{ path: '/claude', component: ClaudeView }, { path: '/', component: { template: '<i/>' } }] })
-    await router.push({ path: '/claude', query: q })
-    const w = mount(ClaudeView, { global: { plugins: [router], stubs: { 'font-awesome-icon': true } } })
+    const router = createRouter({ history: createMemoryHistory(), routes: [{ path: '/connect', component: ConnectView }, { path: '/', component: { template: '<i/>' } }] })
+    await router.push({ path: '/connect', query: q })
+    const w = mount(ConnectView, { global: { plugins: [router], stubs: { 'font-awesome-icon': true } } })
     await flushPromises()
     return w
 }
@@ -89,6 +89,14 @@ describe('授權頁', () => {
         expect(calls).toEqual([])
     })
 
+    it('ChatGPT 來的會寫 ChatGPT，按不要回到 ChatGPT', async () => {
+        const w = await open(query({ client_id: 'https://chatgpt.com/oauth/client.json', redirect_uri: 'https://chatgpt.com/connector_platform_oauth_redirect' }))
+        expect(w.find('h1').text()).toBe('讓 ChatGPT 看你的行程？')
+        expect(w.text()).toContain('回到 chatgpt.com')
+        await w.find(t('consent-deny')).trigger('click')
+        expect(assign.mock.calls[0][0]).toMatch(/^https:\/\/chatgpt\.com\/connector_platform_oauth_redirect\?error=access_denied/)
+    })
+
     it('備註預設不給；取消「提出修改」會照著送', async () => {
         const w = await open(query())
         expect((w.find(t('consent-notes')).element as HTMLInputElement).checked).toBe(false)
@@ -111,10 +119,11 @@ describe('授權頁', () => {
     })
 })
 
-describe('看 Claude 提的修改', () => {
+describe('看 AI 提的修改', () => {
     it('打開不會改行程；後來被改過的先不勾；套用後可以復原', async () => {
         const store = useTripStore(), w = await open()
         expect(w.text()).toContain('早上太趕')
+        expect(w.text()).toContain('ChatGPT')
         expect((w.find(t('pick-0')).element as HTMLInputElement).checked).toBe(true)
         expect((w.find(t('pick-1')).element as HTMLInputElement).checked).toBe(false)
         expect(w.find(t('state-1')).text()).toContain('有人改過')
@@ -123,8 +132,8 @@ describe('看 Claude 提的修改', () => {
         await w.find(t('proposal-apply')).trigger('click')
         await flushPromises()
         expect(store.days[0].events.map(e => [e.id, e.time, e.cost])).toEqual([['a', '11:00', 5], ['b', '12:00', 0]])
-        expect(claudeState.waiting).toBe(0)
-        await w.find(t('claude-undo')).trigger('click')
+        expect(connectorState.waiting).toBe(0)
+        await w.find(t('conn-undo')).trigger('click')
         expect(store.days[0].events[0].time).toBe('10:00')
     })
 
@@ -134,8 +143,8 @@ describe('看 Claude 提的修改', () => {
         await flushPromises()
         store.days[0].events[1].title = '拉麵'
         await flushPromises()
-        expect(w.find(t('claude-undo')).exists()).toBe(false)
-        expect(w.find(t('claude-done')).exists()).toBe(true)
+        expect(w.find(t('conn-undo')).exists()).toBe(false)
+        expect(w.find(t('conn-done')).exists()).toBe(true)
     })
 
     it('別台裝置已經處理過：不會再套用一次', async () => {
@@ -144,7 +153,7 @@ describe('看 Claude 提的修改', () => {
         await w.find(t('proposal-apply')).trigger('click')
         await flushPromises()
         expect(store.days[0].events[0].time).toBe('10:00')
-        expect(w.find(t('claude-done')).exists()).toBe(false)
+        expect(w.find(t('conn-done')).exists()).toBe(false)
     })
 
     it('按不要：行程不動，那一份收起來', async () => {
@@ -152,7 +161,7 @@ describe('看 Claude 提的修改', () => {
         await w.find(t('proposal-drop')).trigger('click')
         await flushPromises()
         expect(useTripStore().days[0].events[0].time).toBe('10:00')
-        expect(w.find(t('claude-empty')).exists()).toBe(true)
+        expect(w.find(t('conn-empty')).exists()).toBe(true)
     })
 
     it('只能檢視的人不能套用', async () => {
@@ -176,27 +185,52 @@ describe('看 Claude 提的修改', () => {
     })
 })
 
-describe('設定裡的 Claude', () => {
+describe('設定裡的 Claude、ChatGPT', () => {
     const show = async () => {
         const dialog = { open: (_t: string, _m: string, yes: () => void) => yes(), openAlert: vi.fn() }
-        const w = mount(ClaudeConnect, { global: { stubs: { 'font-awesome-icon': true }, provide: { [SETTINGS_DIALOG_KEY as symbol]: dialog } } })
+        const w = mount(ConnectorCard, { global: { stubs: { 'font-awesome-icon': true }, provide: { [SETTINGS_DIALOG_KEY as symbol]: dialog } } })
         await flushPromises()
         return w
     }
     it('看得到連接、網址和等著看的修改；中斷後就沒了', async () => {
         const w = await show()
-        expect(w.find(t('claude-url')).text()).toBe('http://localhost:3000/api/mcp')
-        expect(w.find(t('claude-review')).text()).toContain('1 份')
-        expect(w.find(t('claude-grant')).text()).toContain('不能提出修改')
+        expect(w.find(t('conn-url')).text()).toBe('http://localhost:3000/api/mcp')
+        expect(w.find(t('conn-review')).text()).toContain('1 份')
+        expect(w.find(t('conn-grant')).text()).toContain('不能提出修改')
         proposals = []
-        await w.find(t('claude-revoke')).trigger('click')
+        await w.find(t('conn-revoke')).trigger('click')
         await flushPromises()
         expect(calls.find(c => c.action === 'revoke')!.body).toEqual({ id: 'g1' })
-        expect(w.find(t('claude-grant')).exists()).toBe(false)
+        expect(w.find(t('conn-grant')).exists()).toBe(false)
         expect(wasLinked()).toBe(false)
+    })
+    it('一鍵加到 Claude：名稱和網址都填好；去連好再回來會自己更新', async () => {
+        grants = []
+        const w = await show(), link = new URL(w.find(t('conn-add-claude')).attributes('href')!)
+        expect(link.origin + link.pathname).toBe('https://claude.ai/customize/connectors')
+        expect(Object.fromEntries(link.searchParams)).toEqual({ modal: 'add-custom-connector', connectorName: 'Easy Trip', connectorUrl: 'http://localhost:3000/api/mcp' })
+        grants = [grant]
+        document.dispatchEvent(new Event('visibilitychange'))
+        await flushPromises()
+        expect(w.find(t('conn-grant')).exists()).toBe(true)
+        expect(w.find(t('conn-add-claude')).exists()).toBe(false)
+        await w.find(t('conn-add-chatgpt')).trigger('click')
+        expect(w.find(t('conn-chatgpt-steps')).exists()).toBe(true)
+        w.unmount()
+    })
+    it('在別台裝置連的：這台一天問一次，知道後就會提醒', async () => {
+        grants = []; proposals = []
+        expect(await checkLinked()).toBe(false)
+        expect(await checkLinked()).toBe(false)
+        expect(calls).toHaveLength(1)
+        forgetConnector()
+        grants = [grant]
+        expect(await checkLinked()).toBe(true)
+        expect(await checkLinked()).toBe(true)
+        expect(calls).toHaveLength(2)
     })
     it('讀不到會說，可以再試', async () => {
         fail = 'status'
-        expect((await show()).find(t('claude-connect-error')).exists()).toBe(true)
+        expect((await show()).find(t('conn-error')).exists()).toBe(true)
     })
 })

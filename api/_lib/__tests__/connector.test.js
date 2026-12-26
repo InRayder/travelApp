@@ -48,6 +48,8 @@ const token = async (params) => {
 }
 const useCode = (code, more = {}) => token({ grant_type: 'authorization_code', code, client_id: CLIENT, redirect_uri: BACK, code_verifier: VERIFIER, ...more })
 const refresh = (refresh_token, more = {}) => token({ grant_type: 'refresh_token', refresh_token, client_id: CLIENT, ...more })
+/** ChatGPT 公布的固定網址 https://developers.openai.com/plugins/build/auth.md */
+const GPT = { client_id: 'https://chatgpt.com/oauth/client.json', redirect_uri: 'https://chatgpt.com/connector_platform_oauth_redirect' }
 const codeOf = (r) => new URL(r.body.redirect).searchParams.get('code')
 const connect = async (uid, body) => (await useCode(codeOf(await allow(uid, body)))).body
 
@@ -83,11 +85,12 @@ beforeEach(() => {
     store.set('trips/t2', { title: '別人的', ownerId: 'eve', memberIds: ['eve'] })
 })
 
-describe('讓 Claude 連接', () => {
-    it('只有 Claude 能連：別的網站、別的回呼網址、別的連接器網址都不行', async () => {
+describe('讓聊天 App 連接', () => {
+    it('只有 Claude、ChatGPT 能連：別的網站、別的回呼網址、別的連接器網址都不行', async () => {
         for (const bad of [
             { client_id: 'https://evil.test/x' }, { client_id: 'https://claude.ai.evil.test/x' }, { redirect_uri: 'https://evil.test/cb' },
-            { redirect_uri: `${BACK}?x=1` }, { redirect_uri: 'http://localhost.evil.test/callback' }, { resource: 'https://evil.test/api/mcp' },
+            { redirect_uri: `${BACK}?x=1` }, { redirect_uri: GPT.redirect_uri }, { ...GPT, redirect_uri: BACK }, { ...GPT, client_id: 'https://chatgpt.com/g/evil/client.json' },
+            { ...GPT, redirect_uri: 'https://chatgpt.com/connector/oauth/a/../../x' }, { redirect_uri: 'http://localhost.evil.test/callback' }, { resource: 'https://evil.test/api/mcp' },
             { code_challenge_method: 'plain' }, { code_challenge: '' }, { response_type: 'token' },
         ]) expect((await allow('amy', { request: query(bad) })).status, JSON.stringify(bad)).toBe(400)
         expect((await allow('amy', { request: query({ redirect_uri: 'http://localhost:51234/callback' }) })).status).toBe(200)
@@ -142,6 +145,24 @@ describe('讓 Claude 連接', () => {
         expect((await refresh(t.refresh_token)).status).toBe(400)
     })
 
+    it('Claude 和 ChatGPT 可以同時連；看得出修改是誰提的；中斷一個不影響另一個', async () => {
+        const claude = await connect('amy')
+        const gpt = (await useCode(codeOf(await allow('amy', { request: query(GPT) })), GPT)).body
+        expect((await allow('amy', { request: query({ client_id: 'https://chatgpt.com/oauth/abc_1/client.json', redirect_uri: 'https://chatgpt.com/connector/oauth/abc_1' }) })).status).toBe(200)
+        const { grants } = (await app(oauth, '/api/oauth?action=status', 'amy')).body
+        expect(grants.map(g => g.kind).sort()).toEqual(['chatgpt', 'claude'])
+        // 別的 App 拿到更新鑰匙也不能用
+        expect((await refresh(gpt.refresh_token)).status).toBe(400)
+        await propose(gpt.access_token, [{ type: 'remove', stop_id: 'e1' }])
+        await propose(claude.access_token, [{ type: 'update', stop_id: 'e1', time: '11:00' }])
+        const waiting = async () => (await app(mcp, '/api/mcp?action=proposals', 'amy')).body.proposals.map(p => p.app).sort()
+        expect(await waiting()).toEqual(['chatgpt', 'claude'])
+        await app(oauth, '/api/oauth?action=revoke', 'amy', { id: grants.find(g => g.kind === 'chatgpt').id })
+        expect((await rpc(gpt.access_token, 'tools/list')).status).toBe(401)
+        expect((await rpc(claude.access_token, 'tools/list')).status).toBe(200)
+        expect(await waiting()).toEqual(['claude'])
+    })
+
     it('重新連接會換掉舊的；中斷只能中斷自己的', async () => {
         const old = await connect('amy'), now = await connect('amy')
         expect((await rpc(old.access_token, 'tools/list')).status).toBe(401)
@@ -194,7 +215,7 @@ describe('Claude 能用的工具', () => {
 
         const { proposals } = (await app(mcp, '/api/mcp?action=proposals', 'amy')).body
         expect(proposals).toHaveLength(1)
-        expect(first.review_url).toBe(`${ORIGIN}/claude?p=${proposals[0].id}`)
+        expect(first.review_url).toBe(`${ORIGIN}/connect?p=${proposals[0].id}`)
         expect(proposals[0].changes).toEqual([
             { type: 'update', day: 0, to: 1, id: 'e1', before: expect.objectContaining({ title: '門司港', notes: '備註X' }), set: { time: '11:00', endTime: '12:30' } },
             { type: 'add', day: 1, id: '', set: { title: '一蘭', time: '12:30', category: 'food' } },

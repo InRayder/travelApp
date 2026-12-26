@@ -119,7 +119,8 @@ import SettingsPrefsTab from './settings/SettingsPrefsTab.vue'
 import SettingsAiTab from './settings/SettingsAiTab.vue'
 import SettingsNotifyTab from './settings/SettingsNotifyTab.vue'
 import { calendarState } from '../services/calendarFeed'
-import { claudeState } from '../services/claudeLink'
+import { APP_NAMES } from '../../shared/connector'
+import { connectorState } from '../services/connectorLink'
 import { lineState } from '../services/lineLink'
 import { pushState } from '../services/pushReminders'
 import SettingsAccountTab from './settings/SettingsAccountTab.vue'
@@ -206,7 +207,7 @@ const groups = computed<{ name: string; items: Item[] }[]>(() => {
         { id: 'ai', name: 'AI 助手', icon: 'fa-solid fa-wand-magic-sparkles', bg: '#EAE1F2', fg: '#5B3F7A',
           summary: ai?.apiKey ? `自己的 API Key · ${ai.model || '預設模型'}` : aiAccess.hasAccess ? `App 提供 · 今天 ${aiAccess.used}/${aiAccess.limit} 次` : '尚未開通' },
         { id: 'services', name: '已連接的服務', icon: 'fa-solid fa-plug', bg: '#E3ECD6', fg: '#3E5124',
-          summary: [lineState.link && 'LINE', claudeState.grants.length && 'Claude', calendarState.feeds.length && `行事曆 ${calendarState.feeds.length} 條網址`].filter(Boolean).join(' · ') || '行事曆、LINE、Claude，隨時可以中斷' },
+          summary: [lineState.link && 'LINE', ...new Set(connectorState.grants.map(g => APP_NAMES[g.kind])), calendarState.feeds.length && `行事曆 ${calendarState.feeds.length} 條網址`].filter(Boolean).join(' · ') || '行事曆、LINE、Claude、ChatGPT，隨時可以中斷' },
         { id: 'system', name: '備份與資料', icon: 'fa-solid fa-box-archive', bg: '#EEEEEE', fg: '#5A5348',
           summary: '匯出、匯入、範例行程' }
       ]

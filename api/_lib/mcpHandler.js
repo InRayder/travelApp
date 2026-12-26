@@ -1,7 +1,7 @@
 /**
- * Claude 連接器：/api/mcp
+ * AI 聊天 App 的連接器：/api/mcp
  *
- * - 沒有 action：MCP（Claude 來用的）。先驗鑰匙，再交給官方 SDK；工具在 mcpTools.js
+ * - 沒有 action：MCP（Claude、ChatGPT 來用的）。先驗鑰匙，再交給官方 SDK；工具在 mcpTools.js
  * - POST ?action=proposals（需登入）：等著看的修改
  * - POST ?action=take（需登入）：套用或不要之前先拿掉，App 拿到 ok 才改行程
  *
@@ -15,7 +15,7 @@ import { overLimit } from './dailyLimit.js'
 import { json, originOf, readAccess } from './oauthHandler.js'
 import { INSTRUCTIONS, TOOLS, ToolError } from './mcpTools.js'
 import { listProposals, takeProposal } from './proposals.js'
-import { MCP_PATH, SCOPES } from '../../shared/claude.js'
+import { MCP_PATH, SCOPES } from '../../shared/connector.js'
 
 const failed = (text) => ({ isError: true, content: [{ type: 'text', text }] })
 
@@ -55,7 +55,7 @@ async function serve(request) {
     } catch {
         return json(400, { jsonrpc: '2.0', id: null, error: { code: -32700, message: 'Parse error' } })
     }
-    // 用到還沒同意的工具：回 403，Claude 會請使用者再同意一次
+    // 用到還沒同意的工具：回 403，對方會請使用者再同意一次
     const names = [body].flat().filter(m => m?.method === 'tools/call').map(m => m.params?.name)
     const need = TOOLS.find(t => names.includes(t.name) && !grant.scopes.includes(t.scope))
     if (need) {

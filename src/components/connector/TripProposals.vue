@@ -1,35 +1,35 @@
 <template>
-  <!-- Claude 提的行程修改：看過、勾好、按「套用」才會改 -->
-  <div class="h-full overflow-y-auto bg-[#FDFCF6] text-[#2E2C29]" data-test="claude-proposals">
+  <!-- 聊天 App（Claude、ChatGPT）提的行程修改：看過、勾好、按「套用」才會改 -->
+  <div class="h-full overflow-y-auto bg-[#FDFCF6] text-[#2E2C29]" data-test="conn-proposals">
     <div class="max-w-[720px] mx-auto px-5 pt-[max(24px,env(safe-area-inset-top))] md:px-8 pb-36">
-      <h1 class="text-2xl md:text-[28px] font-black">Claude 提的修改</h1>
+      <h1 class="text-2xl md:text-[28px] font-black">AI 提的修改</h1>
       <p class="mt-1 text-[#5F5A50]">看過、按「套用」，才會改進行程。</p>
 
-      <div v-if="done" class="mt-4 flex flex-wrap items-center justify-end gap-x-2 rounded-2xl bg-[#E9F0DC] px-4 py-2" role="status" data-test="claude-done">
+      <div v-if="done" class="mt-4 flex flex-wrap items-center justify-end gap-x-2 rounded-2xl bg-[#E9F0DC] px-4 py-2" role="status" data-test="conn-done">
         <p class="grow basis-64 min-w-0 py-1 text-sm font-bold leading-relaxed">「{{ done.title }}」改好了 {{ done.count }} 項。前後站的交通可能要重查。</p>
-        <button v-if="canUndo" type="button" class="shrink-0 h-11 px-3 font-bold text-[#3E5124]" data-test="claude-undo" @click="undo">復原</button>
+        <button v-if="canUndo" type="button" class="shrink-0 h-11 px-3 font-bold text-[#3E5124]" data-test="conn-undo" @click="undo">復原</button>
         <button type="button" class="shrink-0 h-11 px-3 font-bold text-[#3E5124]" @click="router.push('/')">看行程</button>
       </div>
 
-      <div v-if="!auth.user" class="empty" data-test="claude-login">
+      <div v-if="!auth.user" class="empty" data-test="conn-login">
         <p class="font-bold">{{ auth.ready ? '登入後才看得到' : '讀取中…' }}</p>
         <button v-if="auth.ready && auth.configured" type="button" class="btn bg-[#E6B422] mx-auto mt-3" :disabled="auth.busy" @click="auth.signInWithGoogle()">{{ auth.busy ? '登入中…' : '使用 Google 帳號登入' }}</button>
         <p v-if="auth.error" class="mt-2 text-sm font-bold text-[#A33D2B]" role="alert">{{ auth.error }}</p>
       </div>
-      <p v-else-if="error" class="mt-4 rounded-2xl bg-red-50 p-4 text-sm text-[#A33D2B]" role="alert" data-test="claude-error">
+      <p v-else-if="error" class="mt-4 rounded-2xl bg-red-50 p-4 text-sm text-[#A33D2B]" role="alert" data-test="conn-error">
         {{ error }}<button type="button" class="ml-2 font-bold underline underline-offset-2" @click="load">再試一次</button>
       </p>
       <p v-else-if="!loaded" class="empty text-[#6E695F]">讀取中…</p>
-      <div v-else-if="!list.length" class="empty" data-test="claude-empty">
+      <div v-else-if="!list.length" class="empty" data-test="conn-empty">
         <p class="font-bold">{{ done ? '都處理完了' : '現在沒有要看的修改' }}</p>
-        <p class="mt-1 text-sm text-[#5F5A50]">在 Claude 說「幫我把第二天排鬆一點」，它提的修改會出現在這裡，放 14 天。</p>
-        <button type="button" class="mt-2 min-h-11 text-sm font-bold text-[#7A5D00] underline underline-offset-2" @click="store.setSettingsOpen(true, 'services')">連接 Claude</button>
+        <p class="mt-1 text-sm text-[#5F5A50]">在連好的 Claude 或 ChatGPT 說「幫我把第二天排鬆一點」，它提的修改會出現在這裡，放 14 天。</p>
+        <button type="button" class="mt-2 min-h-11 text-sm font-bold text-[#7A5D00] underline underline-offset-2" @click="store.setSettingsOpen(true, 'services')">連接 Claude 或 ChatGPT</button>
       </div>
 
       <section v-for="p in error || !auth.user ? [] : list" :key="p.id" class="mt-4 rounded-[20px] bg-white border border-[#EEE8D8] p-4 md:p-5" :data-test="`proposal-${p.id}`">
         <h2 class="text-lg font-black break-words">{{ p.title }}</h2>
         <p class="mt-1 leading-relaxed break-words text-[#4A463F]">{{ p.reason }}</p>
-        <p class="mt-1 text-xs text-[#6E695F]">{{ dateText(p.at) }} 提的，共 {{ p.changes.length }} 項</p>
+        <p class="mt-1 text-xs text-[#6E695F]">{{ APP_NAMES[p.app] }}，{{ dateText(p.at) }}，共 {{ p.changes.length }} 項</p>
 
         <template v-if="p.tripId !== store.id">
           <button v-if="hasTrip(p.tripId)" type="button" class="btn mt-3 w-full bg-[#E6B422]" data-test="proposal-open" @click="openTrip(p.tripId)">打開這趟來看</button>
@@ -69,14 +69,15 @@
 <script setup lang="ts">
 import { computed, reactive, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-import { claudeState, loadProposals, takeProposal, type ClaudeProposal } from '../../services/claudeLink'
+import { APP_NAMES } from '../../../shared/connector'
+import { connectorState, loadProposals, takeProposal, type TripProposal } from '../../services/connectorLink'
 import { syncState } from '../../services/cloudSync'
 import { useAuthStore } from '../../stores/auth'
 import { useNotificationStore } from '../../stores/notification'
 import { useTripStore } from '../../stores/trip'
 import { useTripListStore } from '../../stores/tripList'
 import type { Day, Event } from '../../stores/types'
-import { applyChanges, viewChange, type ChangeView } from '../../utils/claudeProposal'
+import { applyChanges, viewChange, type ChangeView } from '../../utils/tripProposal'
 
 const auth = useAuthStore()
 const store = useTripStore()
@@ -105,18 +106,18 @@ const busy = ref('')
 const picks = reactive<Record<string, boolean>>({})
 const done = ref<{ title: string; count: number; after: string; days: Day[]; backups: Event[] } | null>(null)
 
-/** 從 Claude 給的連結打開（?p=）：那一份排最前面 */
+/** 從聊天 App 給的連結打開（?p=）：那一份排最前面 */
 const wanted = computed(() => typeof route.query.p === 'string' ? route.query.p : '')
-const list = computed(() => [...claudeState.proposals].sort((a, b) => Number(b.id === wanted.value) - Number(a.id === wanted.value)))
+const list = computed(() => [...connectorState.proposals].sort((a, b) => Number(b.id === wanted.value) - Number(a.id === wanted.value)))
 
 const message = (e: unknown) => e instanceof Error ? e.message : '連不上，請再試一次'
 const dateText = (t: number) => new Date(t).toLocaleString('zh-TW', { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit', hour12: false })
 const dayText = (day: number) => `第 ${day + 1} 天${store.days[day]?.dateStr ? ` ${store.days[day].dateStr}` : ''}`
 
-const viewsOf = (p: ClaudeProposal) => p.changes.map(c => viewChange(store.days, c))
+const viewsOf = (p: TripProposal) => p.changes.map(c => viewChange(store.days, c))
 const usable = (v: ChangeView) => v.state === 'ok' || v.state === 'changed'
-const isPicked = (p: ClaudeProposal, i: number, v: ChangeView) => usable(v) && (picks[`${p.id}:${i}`] ?? v.state === 'ok')
-const picked = (p: ClaudeProposal) => { const views = viewsOf(p); return p.changes.filter((_, i) => isPicked(p, i, views[i])) }
+const isPicked = (p: TripProposal, i: number, v: ChangeView) => usable(v) && (picks[`${p.id}:${i}`] ?? v.state === 'ok')
+const picked = (p: TripProposal) => { const views = viewsOf(p); return p.changes.filter((_, i) => isPicked(p, i, views[i])) }
 
 const hasTrip = (id: string) => trips.trips.some(t => t.id === id)
 function openTrip(id: string) {
@@ -138,7 +139,7 @@ watch(() => auth.user?.uid, uid => { if (uid) void load() }, { immediate: true }
 
 // 連結指到別趟行程時直接切過去；只切一次，之後使用者自己換行程不會被拉回來
 let jumped = false
-watch(() => claudeState.proposals.find(p => p.id === wanted.value && hasTrip(p.tripId))?.tripId, id => {
+watch(() => connectorState.proposals.find(p => p.id === wanted.value && hasTrip(p.tripId))?.tripId, id => {
   if (!id || jumped) return
   jumped = true
   if (id !== store.id) openTrip(id)
@@ -148,13 +149,13 @@ const content = () => JSON.stringify([store.id, store.days.map(d => d.events), s
 /** 套用後行程又改過，復原會蓋掉新改的，就不給了 */
 const canUndo = computed(() => done.value?.after === content())
 
-async function apply(p: ClaudeProposal) {
+async function apply(p: TripProposal) {
   if (busy.value || !store.guardEdit()) return
   busy.value = p.id
   try {
     await takeProposal(p.id)
     // 等伺服器的時候行程可能換了或改了，用當下的再算一次
-    if (store.id !== p.tripId) throw new Error('行程換掉了，這份沒有套用。請回 Claude 再提一次。')
+    if (store.id !== p.tripId) throw new Error('行程換掉了，這份沒有套用。請回聊天 App 再提一次。')
     const changes = picked(p), next = applyChanges(store, changes)
     const before = store.replaceStops(next.days, next.backups)
     if (before) done.value = { ...before, title: p.title, count: changes.length, after: content() }
@@ -171,7 +172,7 @@ function undo() {
     done.value = null
   }
 }
-async function drop(p: ClaudeProposal) {
+async function drop(p: TripProposal) {
   if (busy.value) return
   busy.value = p.id
   try {

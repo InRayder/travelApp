@@ -1,6 +1,6 @@
 <template>
-  <!-- 在 Claude 按「連接」後打開的授權頁：說清楚 Claude 能看到什麼，按了「允許」才給 -->
-  <div class="h-full overflow-y-auto bg-[#FDFCF6] text-[#2E2C29]" data-test="claude-consent">
+  <!-- 在聊天 App 按「連接」後打開的授權頁：說清楚它能看到什麼，按了「允許」才給 -->
+  <div class="h-full overflow-y-auto bg-[#FDFCF6] text-[#2E2C29]" data-test="conn-consent">
     <div class="min-h-full max-w-[480px] mx-auto px-5 flex flex-col justify-center pt-[max(24px,env(safe-area-inset-top))] pb-[max(24px,env(safe-area-inset-bottom))]">
       <template v-if="request.error !== undefined">
         <h1 class="text-2xl font-black">不能連接</h1>
@@ -9,13 +9,13 @@
       </template>
 
       <template v-else>
-        <h1 class="text-2xl font-black">讓 Claude 看你的行程？</h1>
-        <p class="mt-2 leading-relaxed text-[#5F5A50]">你剛剛在 {{ request.kind === 'code' ? 'Claude Code' : 'Claude' }} 按了連接，才按「允許」。不是你按的，就按「不要」。</p>
+        <h1 class="text-2xl font-black">讓 {{ app }} 看你的行程？</h1>
+        <p class="mt-2 leading-relaxed text-[#5F5A50]">你剛剛在 {{ app }} 按了連接，才按「允許」。不是你按的，就按「不要」。</p>
 
         <template v-if="!auth.user">
-          <p v-if="!auth.configured" class="mt-5 font-bold text-[#A33D2B]" role="alert">這個網站沒有設定雲端，不能連接 Claude。</p>
+          <p v-if="!auth.configured" class="mt-5 font-bold text-[#A33D2B]" role="alert">這個網站沒有設定雲端，不能連接。</p>
           <template v-else>
-            <p class="mt-5 text-sm text-[#5F5A50]">先登入平常用的帳號。Claude 只看得到存在雲端的行程。</p>
+            <p class="mt-5 text-sm text-[#5F5A50]">先登入平常用的帳號。{{ app }} 只看得到存在雲端的行程。</p>
             <button type="button" class="btn bg-white border border-[#DCD4BF]" :disabled="auth.busy || !auth.ready" data-test="consent-login" @click="auth.signInWithGoogle()">
               <span aria-hidden="true" class="w-6 h-6 rounded-full border border-gray-300 text-[13px] font-black text-[#4285F4] flex items-center justify-center">G</span>
               {{ auth.busy ? '登入中…' : '使用 Google 帳號繼續' }}
@@ -33,14 +33,14 @@
             </div>
             <label v-if="request.scopes.includes(SCOPES.propose)" class="row cursor-pointer">
               <input v-model="propose" type="checkbox" class="mt-0.5 w-5 h-5 shrink-0 accent-[#E6B422]" data-test="consent-propose">
-              <span><strong>提出修改</strong><small>Claude 不能直接改。你在這裡看過、按「套用」才會改</small></span>
+              <span><strong>提出修改</strong><small>{{ app }} 不能直接改。你在這裡看過、按「套用」才會改</small></span>
             </label>
             <label class="row cursor-pointer">
               <input v-model="notes" type="checkbox" class="mt-0.5 w-5 h-5 shrink-0 accent-[#E6B422]" data-test="consent-notes">
               <span><strong>也看每一站的備註</strong><small>備註有寫訂位代號或電話，就不要開</small></span>
             </label>
           </div>
-          <p class="mt-3 text-sm leading-relaxed text-[#5F5A50]">確認碼、花費、收款帳號、信用卡、日記和票券照片都不會給。Claude 看到的內容會留在你和它的對話裡。要停掉，到「設定 → 已連接的服務」按「中斷」。</p>
+          <p class="mt-3 text-sm leading-relaxed text-[#5F5A50]">確認碼、花費、收款帳號、信用卡、日記和票券照片都不會給。{{ app }} 看到的內容會留在你和它的對話裡。要停掉，到「設定 → 已連接的服務」按「中斷」。</p>
           <p v-if="error" class="mt-3 text-sm font-bold text-[#A33D2B]" role="alert" data-test="consent-error">{{ error }}</p>
           <button type="button" class="btn bg-[#E6B422]" :disabled="busy" data-test="consent-allow" @click="allow">{{ busy ? '連接中…' : '允許' }}</button>
         </template>
@@ -54,14 +54,15 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-import { callbackUrl, readAuthRequest, SCOPES } from '../../../shared/claude'
-import { authorizeClaude } from '../../services/claudeLink'
+import { APP_NAMES, callbackUrl, readAuthRequest, SCOPES } from '../../../shared/connector'
+import { authorizeApp } from '../../services/connectorLink'
 import { useAuthStore } from '../../stores/auth'
 
 const auth = useAuthStore()
 const route = useRoute()
 const router = useRouter()
 const request = computed(() => readAuthRequest(route.query, location.origin))
+const app = computed(() => request.value.error === undefined ? APP_NAMES[request.value.kind] : '')
 /** 告訴他按完會去哪裡，跟網址列對得起來 */
 const backTo = computed(() => request.value.error !== undefined ? '' : request.value.kind === 'code' ? '這台電腦上的 Claude Code' : new URL(request.value.redirectUri).host)
 
@@ -70,14 +71,14 @@ const notes = ref(false)
 const busy = ref(false)
 const error = ref('')
 
-/** 回到 Claude；網址已經檢查過是 Claude 的 */
+/** 回到聊天 App；網址已經檢查過是它們的 */
 const leave = (url: string) => { location.assign(url) }
 
 async function allow() {
   busy.value = true
   error.value = ''
   try {
-    leave(await authorizeClaude(route.query, { without: propose.value ? [] : [SCOPES.propose], notes: notes.value }))
+    leave(await authorizeApp(route.query, { without: propose.value ? [] : [SCOPES.propose], notes: notes.value }))
   } catch (e) {
     error.value = e instanceof Error ? e.message : '連不上，請再試一次'
     busy.value = false
