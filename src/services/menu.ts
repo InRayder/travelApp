@@ -7,6 +7,7 @@ import { collectionState, myDoc } from './collection'
 import { useAuthStore } from '../stores/auth'
 import { useTripStore } from '../stores/trip'
 import { activePages } from './myPages'
+import { examplePages } from './examplePages'
 import { cleanMenu, fillLink, placesOf, type LinkVars, type MenuPrefs } from '../utils/menuPrefs'
 import type { MenuItem } from '../data/menuItems'
 import { localIsoDate, tripPhase } from '../utils/today'
@@ -19,7 +20,7 @@ const read = (key: string) => { try { return cleanMenu(JSON.parse(localStorage.g
 const doc = myDoc('_menu', KEY, cleanMenu)
 const last = ref(read(LAST_KEY))
 
-const pages = computed<MenuItem[]>(() => activePages.value.map(p => ({ id: p.id, to: `/pages/${p.id}`, label: p.name, icon: `fa-solid fa-${p.icon}`, group: 'added', color: p.color })))
+const pages = computed<MenuItem[]>(() => [...examplePages.value, ...activePages.value].map(p => ({ id: p.id, to: `/pages/${p.id}`, label: p.name, icon: `fa-solid fa-${p.icon}`, group: 'added', color: p.color })))
 
 export const menuPrefs = computed<MenuPrefs>(() => ({ ...stored.value, pages: pages.value }))
 const stored = computed<MenuPrefs>(() => {

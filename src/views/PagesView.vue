@@ -16,6 +16,16 @@
         <p v-if="pagesState.error" class="mb-4 rounded-xl bg-[#F8E3DE] p-3 text-sm" role="alert">{{ pagesState.error }}</p>
         <p v-else-if="pagesState.backup === 'wait'" class="mb-4 text-xs text-[#6E695F]">還沒同步到你的帳號，先存在這台裝置，連上網路後會再試。</p>
         <div class="space-y-3"><PageCard v-for="p in myPages" :key="p.id" :page="p" @ask="dialog.open" /></div>
+        <section class="mt-8" data-test="pages-examples">
+          <h2 class="font-bold">範例</h2>
+          <p class="mb-3 text-sm text-[#6E695F]">按「拿來用」會變成你自己的一頁，用在每一趟，也能請 Claude 改。</p>
+          <div v-for="p in EXAMPLE_PAGES" :key="p.id" class="mb-3 flex items-center gap-3 rounded-2xl bg-white p-3 ring-1 ring-[#EDE6D3]">
+            <span class="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl text-lg" :style="{ background: p.color }"><font-awesome-icon :icon="`fa-solid fa-${p.icon}`" /></span>
+            <div class="min-w-0 flex-1"><h3 class="truncate font-bold">{{ p.name }}</h3><p class="text-xs text-[#6E695F]">{{ p.desc }}</p></div>
+            <RouterLink v-if="examplePages.length" :to="`/pages/${p.id}`" class="flex h-11 shrink-0 items-center px-1 text-sm font-bold text-[#8A6A00]" :data-test="`example-open-${p.id}`">打開</RouterLink>
+            <button type="button" class="h-11 shrink-0 rounded-xl bg-[#F3ECDA] px-3 text-sm font-bold disabled:opacity-50" :disabled="full" :data-test="`example-take-${p.id}`" @click="take(p)">拿來用</button>
+          </div>
+        </section>
       </template>
     </div>
     <ConfirmModal :isOpen="dialog.isOpen.value" :title="dialog.title.value" :message="dialog.message.value" type="danger" @confirm="dialog.confirm" @close="dialog.close" />
@@ -24,18 +34,26 @@
 
 <script setup lang="ts">
 import { computed } from 'vue'
-import { useRoute } from 'vue-router'
+import { useRoute, useRouter } from 'vue-router'
 import ConfirmModal from '../components/ConfirmModal.vue'
 import PageCard from '../components/pages/PageCard.vue'
 import PageMake from '../components/pages/PageMake.vue'
 import { useConfirmModal } from '../composables/useConfirmModal'
-import { myPages, pageOf, pagesState, syncPages } from '../services/myPages'
+import { EXAMPLE_PAGES, type ExamplePage } from '../data/examplePages'
+import { examplePages } from '../services/examplePages'
+import { useNotificationStore } from '../stores/notification'
+import { addDraft, myPages, pageOf, pagesState, syncPages } from '../services/myPages'
 import { PAGE_LIMITS } from '../../shared/pageSpec'
 
-const route = useRoute()
+const route = useRoute(), router = useRouter(), notify = useNotificationStore()
 const dialog = useConfirmModal()
 const making = computed(() => !!route.query.make)
 const editing = computed(() => pageOf(String(route.query.make || '')))
 const full = computed(() => myPages.value.length >= PAGE_LIMITS.pages)
 void syncPages()
+
+/** 拿範例來用：跟貼上的一樣，先看過、同意資料才啟用 */
+async function take(p: ExamplePage) {
+  try { void router.push(`/pages/${await addDraft(await p.code())}/draft`) } catch (e) { notify.add((e as Error).message, 'error', 4000) }
+}
 </script>

@@ -174,6 +174,7 @@ import { startPassport } from './services/passport'
 import { startWardrobe } from './services/wardrobe'
 import { startCollection } from './services/collection'
 import { startMenu } from './services/menu'
+import { startExamplePages } from './services/examplePages'
 import { startPages } from './services/myPages'
 
 import { SpeedInsights } from "@vercel/speed-insights/vue"
@@ -265,6 +266,7 @@ onMounted(() => {
   startCollection()
   startMenu()
   startPages()
+  startExamplePages(() => route.path)
   // 收集到新裝扮時說一聲
   startWardrobe()
   // 個人收款帳號：登入後讀取，並同步到開著的雲端行程

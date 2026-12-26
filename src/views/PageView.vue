@@ -3,17 +3,17 @@
     <!-- 這一條是 App 畫的，頁面蓋不到：看得出這是自己做的頁面，不是 Easy Trip 的畫面 -->
     <header class="flex shrink-0 items-center gap-2 border-b border-[#E6DDC8] bg-white px-3 pt-[env(safe-area-inset-top)]">
       <span v-if="page" class="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-sm text-[#2E2C29]" :style="{ background: page.color }"><font-awesome-icon :icon="`fa-solid fa-${page.icon}`" /></span>
-      <div class="flex h-12 min-w-0 flex-1 items-center gap-2"><h1 class="truncate font-bold text-jp-dark">{{ page?.name || '我的頁面' }}</h1><span class="shrink-0 rounded-full bg-[#F3ECDA] px-2 py-0.5 text-[11px] text-[#6E695F]">自己做的頁面</span></div>
+      <div class="flex h-12 min-w-0 flex-1 items-center gap-2"><h1 class="truncate font-bold text-jp-dark">{{ page?.name || '我的頁面' }}</h1><span class="shrink-0 rounded-full bg-[#F3ECDA] px-2 py-0.5 text-[11px] text-[#6E695F]">{{ sample ? '範例頁面' : '自己做的頁面' }}</span></div>
       <RouterLink to="/pages" class="flex h-11 shrink-0 items-center px-2 text-sm font-bold text-[#8A6A00]" data-test="page-to-list">管理</RouterLink>
     </header>
 
     <p v-if="page?.draft && ready" class="shrink-0 bg-[#FFF4D2] px-4 py-1.5 text-sm text-jp-dark">有新版本。<RouterLink :to="`/pages/${page.id}/draft`" class="inline-flex min-h-9 items-center font-bold underline">看看新版</RouterLink></p>
-    <PageBox v-if="ready && page" :key="boxKey" class="mb-nav min-h-0 flex-1" :html="html" :stored="stored" :answer="k => answerPage(k, page!.allow)" @save="keep" @error="onError" />
+    <PageBox v-if="ready && page" :key="boxKey" class="my-page-frame min-h-0 flex-1" :html="html" :stored="stored" :answer="k => answerPage(k, page!.allow)" @save="keep" @error="onError" />
     <div v-else-if="message" class="flex flex-1 flex-col items-center justify-center px-8 pb-28 text-center" data-test="page-message">
       <p class="font-bold text-jp-dark">{{ message.title }}</p>
       <p class="mt-1 text-sm text-[#6E695F]">{{ message.text }}</p>
       <div class="mt-4 flex gap-2">
-        <button v-if="state === 'stuck'" type="button" class="h-11 rounded-xl border border-[#E6DDC8] bg-white px-4 text-sm font-bold" data-test="page-stop" @click="stop">先停用</button>
+        <button v-if="state === 'stuck'" type="button" class="h-11 rounded-xl border border-[#E6DDC8] bg-white px-4 text-sm font-bold" data-test="page-stop" @click="stop">{{ sample ? '先不要' : '先停用' }}</button>
         <button v-if="state === 'stuck'" type="button" class="h-11 rounded-xl bg-[#2E2C29] px-4 text-sm font-bold text-white" data-test="page-retry" @click="start(true)">再打開一次</button>
         <RouterLink v-else to="/pages" class="flex h-11 items-center rounded-xl bg-[#2E2C29] px-4 text-sm font-bold text-white">回我的頁面</RouterLink>
       </div>
@@ -27,13 +27,20 @@ import { useRoute, useRouter } from 'vue-router'
 import PageBox from '../components/pages/PageBox.vue'
 import { answerPage } from '../services/pageAnswers'
 import { changePage, markClosed, markOpen, pageCode, pageOf, pagesState, pageStored, storePageData, syncPages, wasStuck } from '../services/myPages'
+import { examplePages, exampleStored, storeExample } from '../services/examplePages'
+import { EXAMPLE_PAGES } from '../data/examplePages'
 import { useNotificationStore } from '../stores/notification'
 import { useTripStore } from '../stores/trip'
 
+const EXAMPLE_IDS = EXAMPLE_PAGES.map(p => p.id)
 const SAVE_MS = 4000, SYNC_WAIT_MS = 1500
 const route = useRoute(), router = useRouter(), store = useTripStore(), notify = useNotificationStore()
 const id = computed(() => String(route.params.id || ''))
-const page = computed(() => pageOf(id.value))
+const sample = computed(() => examplePages.value.find(p => p.id === id.value))
+/** 範例頁和自己做的頁面，畫面用得到的部分長得一樣 */
+const page = computed(() => sample.value ? { ...sample.value, on: true, draft: null, cur: { hash: 'example' } } : pageOf(id.value))
+const loaded = computed(() => pagesState.loaded || !!sample.value)
+const storedOf = (id: string) => EXAMPLE_IDS.includes(id) ? exampleStored(id) : pageStored(id)
 const state = ref<'wait' | 'ready' | 'stuck' | 'broken'>('wait')
 const html = ref(''), stored = ref<unknown>(null)
 const ready = computed(() => state.value === 'ready' && !!page.value?.on && !!html.value)
@@ -41,7 +48,8 @@ const ready = computed(() => state.value === 'ready' && !!page.value?.on && !!ht
 const boxKey = computed(() => [id.value, page.value?.cur?.hash, page.value?.allow.join(), store.id, turn.value].join('|'))
 const turn = ref(0)
 const message = computed(() => state.value === 'stuck' ? { title: '上次這一頁沒有正常關閉', text: '可能是頁面卡住了。可以再試一次，或先停用，再請 Claude 改。' }
-  : !pagesState.loaded || (state.value === 'wait' && page.value?.on) ? null
+  : !loaded.value || (state.value === 'wait' && page.value?.on) ? null
+  : !page.value && EXAMPLE_IDS.includes(id.value) ? { title: '這是範例行程的頁面', text: '到「我的頁面」按「拿來用」，自己的行程也能用。' }
   : !page.value ? { title: '找不到這一頁', text: '可能已經刪掉了，或存在別的帳號、別台裝置。' }
   : !page.value.on ? { title: '這一頁還沒啟用', text: '到「我的頁面」啟用後就能打開。' }
   : state.value === 'broken' ? { title: '這一頁的內容不完整', text: '請到「我的頁面」換回以前的版本，或重新貼上。' } : null)
@@ -50,24 +58,25 @@ async function start(force = false) {
   const me = id.value
   flush()
   state.value = 'wait'
-  if (!pagesState.loaded) return
+  if (!loaded.value) return
   if (!page.value?.on || !page.value.cur) return
   if (!force && wasStuck(me)) { state.value = 'stuck'; return }
   // 別台裝置剛存的先拿回來，免得蓋掉；網路慢就不等
-  if (navigator.onLine) await Promise.race([syncPages(), new Promise(r => setTimeout(r, SYNC_WAIT_MS))])
+  const example = sample.value
+  if (navigator.onLine && !example) await Promise.race([syncPages(), new Promise(r => setTimeout(r, SYNC_WAIT_MS))])
   const cur = page.value?.cur
   if (id.value !== me || !cur) return
-  const code = await pageCode(me, cur.hash)
+  const code = example ? await example.code() : await pageCode(me, cur.hash)
   if (id.value !== me) return
   html.value = code
-  stored.value = latest ?? pageStored(me)
+  stored.value = latest ?? storedOf(me)
   turn.value++
   state.value = code ? 'ready' : 'broken'
 }
 // ---- 頁面自己存的東西：連續存只寫最後一次 ----
 let latest: unknown, pending: { id: string; body: string } | null = null, timer: ReturnType<typeof setTimeout> | undefined
 function keep(body: string) {
-  if (body === (pending?.body ?? JSON.stringify(latest ?? pageStored(id.value)))) return
+  if (body === (pending?.body ?? JSON.stringify(latest ?? storedOf(id.value)))) return
   latest = JSON.parse(body)
   pending = { id: id.value, body }
   // 不重新倒數：一直存的頁面也會固定寫一次，又不會每次都寫到雲端
@@ -78,19 +87,20 @@ function flush() {
   timer = undefined
   const p = pending
   pending = null
-  if (p && pageOf(p.id)) storePageData(p.id, p.body).catch(e => notify.add(`這一頁的紀錄${(e as Error).message}`, 'error', 4000))
+  if (p && EXAMPLE_IDS.includes(p.id)) storeExample(p.id, p.body)
+  else if (p && pageOf(p.id)) storePageData(p.id, p.body).catch(e => notify.add(`這一頁的紀錄${(e as Error).message}`, 'error', 4000))
 }
 watch(id, () => { latest = undefined }, { flush: 'sync' })
 
-watch([id, () => pagesState.loaded, () => page.value?.cur?.hash, () => page.value?.on], () => void start(), { immediate: true })
+watch([id, loaded, () => page.value?.cur?.hash, () => page.value?.on], () => void start(), { immediate: true })
 // 換行程會重開頁面，存的東西也要用最新的
-watch(() => [store.id, page.value?.allow.join()], () => { flush(); stored.value = latest ?? pageStored(id.value) })
+watch(() => [store.id, page.value?.allow.join()], () => { flush(); stored.value = latest ?? storedOf(id.value) })
 
 let told = false
 const onError = () => { if (!told) { told = true; notify.add('這一頁有地方出錯了，可以請 Claude 改', 'info', 4000) } }
 async function stop() {
   markClosed()
-  await changePage(id.value, { on: false })
+  if (!sample.value) await changePage(id.value, { on: false })
   void router.replace('/pages')
 }
 
@@ -107,9 +117,9 @@ onBeforeUnmount(() => {
 })
 </script>
 
-<style scoped>
+<style>
 /* 手機和 iPad 直放的選單浮在最下面，不要蓋到頁面 */
-.mb-nav { margin-bottom: calc(76px + env(safe-area-inset-bottom)); }
-:global(.layout-tablet-portrait) .mb-nav { margin-bottom: calc(88px + env(safe-area-inset-bottom)); }
-:global(.layout-tablet-landscape) .mb-nav { margin-bottom: 0; }
+.my-page-frame { margin-bottom: calc(76px + env(safe-area-inset-bottom)); }
+.layout-tablet-portrait .my-page-frame { margin-bottom: calc(88px + env(safe-area-inset-bottom)); }
+.layout-tablet-landscape .my-page-frame { margin-bottom: 0; }
 </style>

@@ -1,0 +1,191 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<title>藥妝比價</title>
+<script type="application/json" id="easy-trip">
+{"format":1,"name":"藥妝比價","desc":"記下每一家的價格，標出最便宜的","icon":"wallet","color":"#F4DCE0","needs":["trip","info"]}
+</script>
+<style>
+body { padding: 16px 16px 40px; }
+.wrap { max-width: 1080px; margin: 0 auto; display: grid; gap: 18px; }
+.card { background: #fff; border: 1px solid #E6DDC8; border-radius: 16px; padding: 14px; }
+h2 { margin: 0 0 10px; font-size: 17px; }
+label { display: block; font-size: 14px; color: #6E695F; margin-bottom: 10px; }
+input, select { display: block; width: 100%; height: 46px; margin-top: 4px; padding: 0 12px; border: 1px solid #D9CFB6; border-radius: 12px; background: #fff; color: #2E2C29; font-size: 16px; }
+input:focus, select:focus { outline: 2px solid #E6B422; outline-offset: -1px; }
+.two { display: grid; grid-template-columns: 1fr 104px; gap: 10px; }
+button { min-height: 44px; border: 0; border-radius: 12px; background: #F3ECDA; color: #2E2C29; font-weight: 700; font-size: 15px; cursor: pointer; }
+.go { width: 100%; height: 48px; background: #2E2C29; color: #fff; }
+.chips { display: flex; flex-wrap: wrap; gap: 6px; margin: -2px 0 12px; }
+.chips button { padding: 0 14px; border-radius: 99px; font-weight: 500; }
+.msg { min-height: 1.6em; margin: 8px 0 0; font-size: 14px; color: #C2363B; }
+.rate { margin: 0 0 12px; font-size: 14px; color: #6E695F; }
+.item + .item { margin-top: 12px; }
+.head { display: flex; align-items: center; gap: 8px; }
+.head h3 { flex: 1; min-width: 0; margin: 0; font-size: 17px; overflow-wrap: anywhere; }
+.head button { padding: 0 12px; white-space: nowrap; }
+.item.done h3 { color: #6E695F; text-decoration: line-through; }
+.item.done .head button { background: #E3ECD6; }
+.save { margin: 2px 0 6px; font-size: 14px; color: #6E695F; }
+.row { display: flex; align-items: center; gap: 8px; min-height: 48px; padding-left: 12px; border-radius: 10px; }
+.row + .row { border-top: 1px solid #F0E9D8; }
+.row.best { background: #FFF4D2; border-color: transparent; }
+.row .shop { flex: 1; min-width: 0; font-size: 15px; overflow-wrap: anywhere; }
+.row .shop b { margin-left: 6px; padding: 1px 7px; border-radius: 6px; background: #E6B422; font-size: 12px; white-space: nowrap; }
+.row .price { text-align: right; font-size: 16px; font-weight: 700; line-height: 1.25; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.row .price small { display: block; font-size: 13px; font-weight: 500; color: #6E695F; }
+.row .del { width: 44px; background: none; color: #6E695F; font-size: 20px; font-weight: 400; }
+.empty { padding: 28px 0; text-align: center; color: #6E695F; }
+.undo { position: fixed; left: 16px; right: 16px; bottom: 16px; max-width: 420px; margin: 0 auto; display: flex; align-items: center; justify-content: space-between; padding: 6px 6px 6px 16px; border-radius: 14px; background: #2E2C29; color: #fff; }
+.undo button { padding: 0 16px; background: #E6B422; }
+.wrap:not(.adding) .form, .adding .open { display: none; }
+[hidden] { display: none !important; }
+@media (min-width: 800px) {
+  body { padding: 28px 32px; }
+  .wrap { grid-template-columns: 320px 1fr; align-items: start; gap: 24px; }
+  .open { display: none; }
+  .wrap .form, .wrap:not(.adding) .form { display: block; position: sticky; top: 28px; }
+  #list { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 14px; }
+  .item + .item { margin-top: 0; }
+  .empty { grid-column: 1 / -1; }
+}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <button type="button" class="go open" id="open">記一個價格</button>
+  <div class="card form" id="form">
+    <h2>記一個價格</h2>
+    <label>東西<input id="name" maxlength="30" placeholder="例如：眼藥水" autocomplete="off"></label>
+    <div class="chips" id="names"></div>
+    <label>哪一家<input id="shop" maxlength="20" placeholder="例如：車站前藥妝店" autocomplete="off"></label>
+    <div class="chips" id="shops"></div>
+    <div class="two">
+      <label>價格<input id="price" inputmode="decimal" placeholder="0" autocomplete="off"></label>
+      <label>幣別<select id="cur"></select></label>
+    </div>
+    <button type="button" class="go" id="add">記下來</button>
+    <p class="msg" id="msg" role="alert"></p>
+  </div>
+  <div>
+    <p class="rate" id="rate"></p>
+    <div id="list"></div>
+  </div>
+</div>
+<div class="undo" id="undo" hidden><span id="undoText"></span><button type="button" id="undoGo">復原</button></div>
+<script>
+const $ = id => document.getElementById(id)
+const CUR = { JPY: ['日圓', '¥'], KRW: ['韓元', '₩'], THB: ['泰銖', '฿'], USD: ['美元', '$'], EUR: ['歐元', '€'], HKD: ['港幣', 'HK$'], TWD: ['台幣', 'NT$'] }
+const BY_COUNTRY = { 日本: 'JPY', 韓國: 'KRW', 泰國: 'THB', 美國: 'USD', 香港: 'HKD', 台灣: 'TWD' }
+function el(tag, cls, text) {
+  const e = document.createElement(tag)
+  if (cls) e.className = cls
+  if (text != null) e.textContent = text
+  return e
+}
+// items: [{ name, done, prices: [{ shop, price, cur }] }]
+let data = { items: [] }, rates = null, tripShops = [], undoData = '', timer
+
+/** 換算成台幣；沒有匯率就回傳 null */
+function twd(p) {
+  if (p.cur === 'TWD') return p.price
+  if (!rates || !rates.TWD) return null
+  const per = p.cur === 'JPY' ? 1 : rates[p.cur]
+  return per ? p.price / per * rates.TWD : null
+}
+const money = p => CUR[p.cur][1] + p.price.toLocaleString('en-US')
+const about = n => '約 NT$' + Math.round(n).toLocaleString('en-US')
+
+function chips(box, list, input) {
+  box.replaceChildren(...list.slice(0, 6).map(t => {
+    const b = el('button', '', t)
+    b.type = 'button'
+    b.addEventListener('click', () => { input.value = t })
+    return b
+  }))
+}
+function row(item, p, best) {
+  const r = el('div', 'row' + (best ? ' best' : '')), shop = el('div', 'shop', p.shop), price = el('div', 'price', money(p)), n = twd(p), del = el('button', 'del', '×')
+  if (best) shop.append(el('b', '', '最便宜'))
+  if (n !== null && p.cur !== 'TWD') price.append(el('small', '', about(n)))
+  del.type = 'button'
+  del.setAttribute('aria-label', '刪除「' + p.shop + '」的價格')
+  del.addEventListener('click', () => {
+    undoData = JSON.stringify(data)
+    item.prices = item.prices.filter(x => x !== p)
+    data.items = data.items.filter(i => i.prices.length)
+    save()
+    $('undoText').textContent = '刪掉一筆了'
+    $('undo').hidden = false
+    clearTimeout(timer)
+    timer = setTimeout(() => { $('undo').hidden = true }, 5000)
+  })
+  r.append(shop, price, del)
+  return r
+}
+function card(item) {
+  const c = el('div', 'card item' + (item.done ? ' done' : '')), head = el('div', 'head'), buy = el('button', '', item.done ? '買好了' : '標成買了')
+  buy.type = 'button'
+  buy.setAttribute('aria-pressed', !!item.done)
+  buy.addEventListener('click', () => { item.done = !item.done; save() })
+  head.append(el('h3', '', item.name), buy)
+  c.append(head)
+  // 幣別都一樣就直接比，不一樣要換成台幣才能比
+  const same = item.prices.every(p => p.cur === item.prices[0].cur), value = p => same ? p.price : twd(p)
+  const can = item.prices.every(p => value(p) !== null), list = can ? [...item.prices].sort((a, b) => value(a) - value(b)) : item.prices
+  const first = list[0], last = list[list.length - 1], gap = can ? value(last) - value(first) : 0
+  if (gap > 0) {
+    const n = same ? twd({ price: gap, cur: first.cur }) : gap
+    c.append(el('p', 'save', '最多差 ' + (same ? money({ price: Math.round(gap * 100) / 100, cur: first.cur }) + (n !== null && first.cur !== 'TWD' ? '，' + about(n) : '') : about(gap))))
+  } else c.append(el('p', 'save', item.prices.length > 1 ? (can ? '每一家都一樣' : '幣別不同，有匯率才能比') : '再記一家就能比較'))
+  list.forEach(p => c.append(row(item, p, gap > 0 && value(p) === value(first))))
+  return c
+}
+function draw() {
+  const items = [...data.items].sort((a, b) => !!a.done - !!b.done)
+  $('list').replaceChildren(...(items.length ? items.map(card) : [el('p', 'empty', '還沒有記錄。看到想買的，先記一個價格。')]))
+  chips($('names'), data.items.filter(i => !i.done).map(i => i.name), $('name'))
+  chips($('shops'), [...new Set([...data.items.flatMap(i => i.prices.map(p => p.shop)), ...tripShops])], $('shop'))
+}
+async function save() {
+  draw()
+  if (await ET.save(data) === false) $('msg').textContent = '記太多了，存不下，先刪掉一些。'
+}
+function add() {
+  const name = $('name').value.trim(), shop = $('shop').value.trim(), price = Number($('price').value.replace(/[,，\s]/g, ''))
+  const bad = !name ? ['name', '還沒寫是什麼東西'] : !shop ? ['shop', '還沒寫哪一家'] : !(price > 0 && price < 1e9) ? ['price', '價格要填數字'] : null
+  $('msg').textContent = bad ? bad[1] : ''
+  if (bad) return $(bad[0]).focus()
+  let item = data.items.find(i => i.name === name)
+  if (!item) data.items.unshift(item = { name, prices: [] })
+  // 同一家再記一次就是改價格
+  item.prices = item.prices.filter(p => p.shop !== shop)
+  item.prices.push({ shop, price, cur: $('cur').value })
+  $('shop').value = $('price').value = ''
+  $('undo').hidden = true
+  document.querySelector('.wrap').classList.remove('adding')
+  save()
+  scrollTo(0, 0)
+}
+async function main() {
+  const [saved, trip, info] = await Promise.all([ET.load(), ET.get('trip'), ET.get('info')])
+  if (saved && Array.isArray(saved.items)) data = saved
+  const cur = trip && BY_COUNTRY[trip.country] || 'JPY'
+  for (const k in CUR) $('cur').append(new Option(CUR[k][0], k, k === cur, k === cur))
+  if (trip) tripShops = [...new Set(trip.days.flatMap(d => d.stops).filter(s => s.type === '購物' && !/採購|行李/.test(s.name)).map(s => s.name.slice(0, 20)))]
+  if (info && info.rates) {
+    rates = info.rates.values
+    const one = twd({ price: 100, cur: cur === 'TWD' ? 'JPY' : cur })
+    $('rate').textContent = one ? '匯率：100 ' + CUR[cur === 'TWD' ? 'JPY' : cur][0] + '約 NT$' + one.toFixed(1) + '（' + info.rates.date + '）' : ''
+  } else $('rate').textContent = '現在拿不到匯率，先只比標價。'
+  draw()
+}
+$('open').addEventListener('click', () => { document.querySelector('.wrap').classList.add('adding'); $('name').focus() })
+$('add').addEventListener('click', add)
+$('price').addEventListener('keydown', e => { if (e.key === 'Enter' && !e.isComposing) add() })
+$('undoGo').addEventListener('click', () => { data = JSON.parse(undoData); $('undo').hidden = true; save() })
+main()
+</script>
+</body>
+</html>
