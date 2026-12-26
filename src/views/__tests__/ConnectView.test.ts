@@ -216,6 +216,9 @@ describe('設定裡的 Claude、ChatGPT', () => {
         expect(w.find(t('conn-add-claude')).exists()).toBe(false)
         await w.find(t('conn-add-chatgpt')).trigger('click')
         expect(w.find(t('conn-chatgpt-steps')).exists()).toBe(true)
+        await w.find(t('conn-add-grok')).trigger('click')
+        expect(w.find(t('conn-chatgpt-steps')).exists()).toBe(false)
+        expect(w.find(t('conn-grok-steps')).text()).toContain('grok')
         w.unmount()
     })
     it('在別台裝置連的：這台一天問一次，知道後就會提醒', async () => {
