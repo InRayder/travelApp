@@ -213,9 +213,10 @@ Easy Trip 用 Firebase（Authentication＋Firestore）做 Google 登入與跨裝
    也需要第 8 節的 `FIREBASE_SERVICE_ACCOUNT`。
 5. **設定 Webhook**：回到「Messaging API」分頁，Webhook URL 填 `https://你的正式網址/api/line`，按 Verify 看到 Success，再打開 **Use webhook**。要先做完第 4 步，Verify 才會成功。
 6. **關掉自動回覆**：Official Account Manager →「回應設定」，把「加入好友的歡迎訊息」和「自動回應訊息」關掉，不然會跟阿琵一起回。
-7. **試一次**：App →「設定 → 已連接的服務 → 連接 LINE」，照畫面傳代碼，再問「今天」。
+7. **開放加入群組**（要讓旅伴在群組問才需要）：Official Account Manager →「設定 → 帳號設定」，把「加入群組或多人聊天室」改成接受。也可以在 LINE Developers 的「Messaging API」分頁打開 **Allow bot to join group chats**。
+8. **試一次**：App →「設定 → 已連接的服務 → 連接 LINE」，照畫面傳代碼，再問「今天」。
 
-在 LINE 記的帳寫進那趟行程的 `expenses`，跟 App 記的一樣。其他資料存在 Firestore 的 `lineCodes`、`lineLinks`、`lineInbox`，前端讀不到，`firestore.rules` 不用改。檔案不存在這裡，打開時才向 LINE 拿。
+在 LINE 記的帳寫進那趟行程的 `expenses`，跟 App 記的一樣。其他資料存在 Firestore 的 `lineCodes`、`lineLinks`、`lineInbox`、`lineGroupCodes`、`lineGroups`、`lineDrafts`，前端讀不到，`firestore.rules` 不用改。檔案不存在這裡，打開時才向 LINE 拿。
 
 出錯時：Vercel → Logs 搜尋 `/api/line`。401 是 Channel secret 不對；`line reply failed 401` 是 access token 不對。
 

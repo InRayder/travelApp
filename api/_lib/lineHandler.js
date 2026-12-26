@@ -7,6 +7,7 @@
  * - POST ?action=unlink（需登入）：中斷，順便清掉還沒處理的東西
  * - POST ?action=file（需登入）：取回自己傳的檔案，直接從 LINE 拿，不留在這裡
  * - POST ?action=seen | remove（需登入）：看過了、不要了
+ * - POST ?action=ungroup（需登入）：不再給某個群組看行程
  *
  * 環境變數：LINE_CHANNEL_SECRET、LINE_CHANNEL_ACCESS_TOKEN（docs/cloud-setup.md）。
  * 只用「回覆」，不主動傳訊息，所以不會用到官方帳號每月的則數。
@@ -15,6 +16,10 @@
  *   lineCodes/{代碼的 sha256}   { uid, account, homeZone, expiresAt }
  *   lineLinks/{LINE 帳號的 sha256}  { uid, name, homeZone, tripId, createdAt, usedAt }
  *   lineInbox/{訊息編號}        { uid, kind, name, url, text, at, seen }
+ *   lineGroupCodes/{代碼的 sha256}  { uid, lineId, tripId, homeZone, expiresAt }  給群組看哪一趟；跟連帳號的代碼分開放，拿來連帳號沒有用
+ *   lineGroups/{群組編號的 sha256}  { uid, tripId, name, homeZone, createdAt }  uid 是指定的人，他不能編輯那趟了就失效
+ *   lineDrafts/{訊息編號}       { uid, group, d, at }  群組裡還沒按「記下來」的帳，一天後清掉
+ * 群組裡沒叫到阿琵的訊息，不存也不寫進紀錄。
  * 在 LINE 記的帳寫進 trips/{id}/expenses/line-{訊息編號}，權限照 firestore.rules 的規則在這裡再檢查一次
  */
 import { createHash, randomInt } from 'node:crypto'
@@ -25,6 +30,7 @@ import { overLimit } from './dailyLimit.js'
 import { tripFromDocs } from './pushCore.js'
 import { answer, appUrl, CODE_CHARS, fileKind, pickTrip, readText, say, tripClock, tripMenu, validSignature, validStart } from './lineCore.js'
 import { draftOf, expenseDoc, payerOk, readSpend, readUndo, savedReply, spendCard, spendHelp, unpack, whyNot } from './lineSpend.js'
+import { calledText, canEditTrip, forGroup, GROUP_HELP, groupMenu, groupSay, HOW, JOINED, NOT_BOUND, packGroup, readGroup, readGroupPick, readGroupTap, savedInGroup, shareCard } from './lineGroup.js'
 import { HOME_ZONE, validTimeZone } from '../../shared/reminders.js'
 
 export const CODE_MINUTES = 10
@@ -34,6 +40,11 @@ export const MAX_ITEMS = 30
 const MAX_BYTES = 15 * 1024 * 1024
 const USED_EVERY_MS = 60 * 60_000
 const MESSAGE_ID = /^\d{1,40}$/
+const GROUP_ID = /^[a-f0-9]{64}$/
+/** 群組裡的記帳卡片，過這麼久就不能按了 */
+const DRAFT_MS = 86400_000
+/** 屬於某個帳號的資料；中斷時整個清掉 */
+const OWNED = ['lineLinks', 'lineCodes', 'lineInbox', 'lineGroupCodes', 'lineGroups', 'lineDrafts']
 
 const hash = (s) => createHash('sha256').update(s).digest('hex')
 const json = (status, body) => Response.json(body, { status, headers: { 'Cache-Control': 'no-store' } })
@@ -45,6 +56,8 @@ function lineApi(path, token, init = {}, { host = 'api.line.me', timeout = 8000 
 
 const mine = async (db, col, uid) => (await db.collection(col).where('uid', '==', uid).get()).docs
 const drop = (docs) => Promise.all(docs.map(d => d.ref.delete()))
+const forget = (db, uid, cols = OWNED) => Promise.all(cols.map(col => mine(db, col, uid).then(drop)))
+const newCode = () => Array.from({ length: 8 }, () => CODE_CHARS[randomInt(CODE_CHARS.length)]).join('')
 
 // ---------- LINE 傳來的訊息 ----------
 
@@ -57,9 +70,9 @@ async function loadTrip(db, id, main) {
 }
 
 /** 這個人看得到、有填日期的行程，出發日新的在前；只讀可能用到的幾趟 */
-async function myTrips(db, uid, now, coming) {
+async function myTrips(db, uid, now, coming, ok = () => true) {
     const snap = await db.collection('trips').where('memberIds', 'array-contains', uid).get()
-    const trips = snap.docs.map(d => ({ id: d.id, main: d.data() })).filter(t => validStart(t.main.startDate))
+    const trips = snap.docs.map(d => ({ id: d.id, main: d.data() })).filter(t => validStart(t.main.startDate) && ok(t.main))
         .sort((a, b) => b.main.startDate.localeCompare(a.main.startDate))
     const today = new Date(now + 86400_000).toISOString().slice(0, 10)
     const started = trips.filter(t => t.main.startDate <= today).slice(0, 3)
@@ -79,9 +92,11 @@ const currentTrip = async (db, link, now) => await chosenTrip(db, link, now) || 
 
 const NO_TRIPS = '雲端上還沒有填好日期的行程。在 App 登入、把行程上傳雲端，我就看得到了。'
 
+const openTrips = async (db, link, now, ok) => (await myTrips(db, link.uid, now, MENU_TRIPS, ok)).filter(t => t.days.length && tripClock(t, now, link.homeZone).phase !== 'after')
+    .sort((a, b) => a.startDate.localeCompare(b.startDate)).slice(0, MENU_TRIPS)
+
 async function menu(db, link, now) {
-    const trips = (await myTrips(db, link.uid, now, MENU_TRIPS)).filter(t => t.days.length && tripClock(t, now, link.homeZone).phase !== 'after')
-        .sort((a, b) => a.startDate.localeCompare(b.startDate)).slice(0, MENU_TRIPS)
+    const trips = await openTrips(db, link, now)
     return trips.length ? tripMenu(trips, trips.some(t => t.id === link.tripId) ? link.tripId : '') : say('沒有正在進行或還沒出發的行程。', true)
 }
 
@@ -108,7 +123,7 @@ async function draftSpend(db, link, spend, id, now) {
 }
 
 /** 按了「記下來」或「改成別的幣別」。權限和結算在按的當下重新看；同一張卡按兩次也只有一筆 */
-async function tapSpend(db, link, d, now) {
+async function tapSpend(db, link, d, now, packer) {
     const tripRef = db.doc(`trips/${d.tripId}`), ref = db.doc(`trips/${d.tripId}/expenses/line-${d.id}`)
     return db.runTransaction(async tx => {
         const main = (await tx.get(tripRef)).data(), old = (await tx.get(ref)).exists
@@ -116,7 +131,7 @@ async function tapSpend(db, link, d, now) {
         const no = whyNot(main, link.uid, d.currency)
         if (no) return say(no, true)
         if (old) return say('這筆已經記過了。要改的話，到 App 的記帳頁。', true)
-        if (d.action === 'show') return spendCard(d, main)
+        if (d.action === 'show') return spendCard(d, main, packer)
         if (!payerOk(d, main)) return say('旅伴名單改過了，再傳一次給我。', true)
         tx.set(ref, expenseDoc(d, main, link.uid, now))
         return savedReply(d, main)
@@ -137,7 +152,7 @@ async function undoSpend(db, link, { tripId, id }) {
     })
 }
 
-const HELLO = '嗨，我是阿琵。你可以問我「今天」「下一站」「住哪」，傳「換行程」選要看哪一趟。打「拉麵 1200」可以記帳。也可以把訂單 PDF、截圖、網頁連結傳給我，我先幫你收著，打開 App 再放進行程。'
+const HELLO = '嗨，我是阿琵。你可以問我「今天」「下一站」「住哪」，傳「換行程」選要看哪一趟。打「拉麵 1200」可以記帳。也可以把訂單 PDF、截圖、網頁連結傳給我，我先幫你收著，打開 App 再放進行程。\n\n想讓旅伴群組也能問我，傳「群組」。'
 const NOT_LINKED = '還沒連到你的 Easy Trip。打開 App 的「設定 → 已連接的服務 → 連接 LINE」，拿到代碼後傳給我。'
 
 /** 用代碼把 LINE 和 App 帳號連起來。同時傳兩次也只有一次會成功 */
@@ -172,17 +187,129 @@ async function keep(db, uid, id, item, origin, now) {
     }
 }
 
+// ---------- 群組 ----------
+
+/** 一對一選了要給群組看的行程：給一句只能自己傳、只能用一次的話 */
+async function offerGroup(db, lineId, link, tripId, now) {
+    const main = (await db.doc(`trips/${tripId}`).get()).data()
+    if (!canEditTrip(main, link.uid)) return say('你不能編輯這趟，或它已經不在了。傳「群組」再選一次。', true)
+    await forget(db, link.uid, ['lineGroupCodes'])
+    const code = newCode()
+    await db.doc(`lineGroupCodes/${hash(code)}`).set({ uid: link.uid, lineId, tripId, homeZone: link.homeZone, expiresAt: now + CODE_MINUTES * 60_000 })
+    return shareCard(String(main.title || '我的行程').slice(0, 60), code, CODE_MINUTES)
+}
+
+/** 在群組傳了那句話。要是同一個人傳的，也還能編輯那趟 */
+async function bindGroup(db, groupRef, source, code, token, now) {
+    if (!source.userId) return say('這裡看不出是誰傳的，請用手機的 LINE 再傳一次。')
+    const codeRef = db.doc(`lineGroupCodes/${hash(code)}`)
+    const result = await db.runTransaction(async tx => {
+        const found = (await tx.get(codeRef)).data()
+        if (!found || found.expiresAt < now) return { error: `這句話已經用過或過期了。\n${HOW}` }
+        if (found.lineId !== hash(source.userId)) return { error: '要由選行程的那個人自己傳。' }
+        const main = (await tx.get(db.doc(`trips/${found.tripId}`))).data()
+        if (!canEditTrip(main, found.uid)) return { error: '你不能編輯這趟，或它已經不在了。' }
+        tx.delete(codeRef)
+        tx.set(groupRef, { uid: found.uid, tripId: found.tripId, name: '', homeZone: found.homeZone, createdAt: now })
+        return { title: String(main.title || '我的行程').slice(0, 60) }
+    })
+    if (result.error) return say(result.error)
+    // 名稱只用來在 App 認出是哪個群組，拿不到就算了
+    const info = source.type === 'group' ? await lineApi(`group/${source.groupId}/summary`, token).then(r => r.ok ? r.json() : null).catch(() => null) : null
+    if (info?.groupName) await groupRef.update({ name: String(info.groupName).slice(0, 60) }).catch(() => {})
+    return groupSay(`好，這個群組現在看「${result.title}」。每個人都問得到站名、時間、地點和交通。\n\n${GROUP_HELP}`)
+}
+
+/** 這個群組看的那一趟；指定的人不能編輯了、行程刪了，就當作沒指定 */
+async function groupTrip(db, groupRef) {
+    const group = (await groupRef.get()).data()
+    if (!group) return null
+    const main = (await db.doc(`trips/${group.tripId}`).get()).data()
+    if (canEditTrip(main, group.uid)) return { group, main }
+    await groupRef.delete()
+    return null
+}
+
+const linkOf = async (db, userId) => userId ? (await db.doc(`lineLinks/${hash(userId)}`).get()).data() : null
+
+async function unbindGroup(db, groupRef, { group, main }, userId) {
+    const link = await linkOf(db, userId)
+    if (!link || (link.uid !== group.uid && !main.memberIds?.includes(link.uid))) return say('要由這趟行程的成員、而且連接過 LINE 的人取消。你也可以直接把我移出群組。')
+    await groupRef.delete()
+    return say('好，這個群組看不到行程了。聊天室裡之前的回覆還在，要自己收回或刪除。')
+}
+
+async function draftInGroup(db, groupRef, { group, main }, spend, message, userId, now) {
+    if (!MESSAGE_ID.test(message.id)) return null
+    if (!userId) return say('這裡看不出是誰傳的，請用手機的 LINE 再傳一次。')
+    const link = await linkOf(db, userId)
+    if (!link) return say('要先認得你才能記帳：加我好友，再到 App 的「設定 → 已連接的服務 → 連接 LINE」。也可以請連好的旅伴記，按「換人付」選你。')
+    const trip = await loadTrip(db, group.tripId, main)
+    if (!validStart(trip.startDate) || !trip.days.length) return say(NO_DATE)
+    const d = draftOf(spend, { id: message.id, trip, main, uid: link.uid, now, homeZone: group.homeZone })
+    const no = whyNot(main, link.uid, d.currency)
+    if (no) return groupSay(no)
+    await drop((await mine(db, 'lineDrafts', link.uid)).filter(x => x.data().at < now - DRAFT_MS))
+    await db.doc(`lineDrafts/${message.id}`).set({ uid: link.uid, group: groupRef.id, d, at: now })
+    return forGroup(spendCard(d, main, packGroup))
+}
+
+/** 群組裡按了記帳卡片。誰按都算提的人記的：權限照提的人看，內容也只能換幣別和付款人 */
+async function tapInGroup(db, groupRef, now, tap) {
+    const draft = (await db.doc(`lineDrafts/${tap.id}`).get()).data()
+    const bound = draft?.group === groupRef.id && draft.at >= now - DRAFT_MS && await groupTrip(db, groupRef)
+    if (!bound || bound.group.tripId !== draft.d.tripId) return groupSay('這張卡片已經不能用了，再傳一次給我。')
+    const who = { uid: draft.uid }
+    if (tap.action === 'undo') return forGroup(await undoSpend(db, who, draft.d))
+    return savedInGroup(await tapSpend(db, who, { ...draft.d, ...tap }, now, packGroup), tap.id)
+}
+
+const NO_DATE = '這趟還沒填出發日，或還沒有任何一天。到 App 填好再問我。'
+
+/** 群組、多人聊天室：叫到我才回 */
+async function handleGroup(ev, { db, token, origin, now }) {
+    const source = ev.source, id = source.groupId || source.roomId
+    if (!id) return null
+    const groupRef = db.doc(`lineGroups/${hash(id)}`)
+    if (ev.type === 'join') return say(JOINED)
+    if (ev.type === 'leave') {
+        await groupRef.delete()
+        return null
+    }
+    const tap = ev.type === 'postback' ? readGroupTap(ev.postback?.data) : null
+    const called = ev.type === 'message' ? calledText(ev.message) : null
+    if (!tap && !called) return null
+    const want = called && readGroup(called.text), read = called && readText(called.text)
+    const spend = called && !want && ['help', 'ask'].includes(read.type) ? readSpend(called.text) : null
+    // 聽不懂、又不是特地叫我的，不插嘴
+    if (called && !want && !spend && read.type !== 'ask' && called.text !== '記帳' && !called.sure) return null
+
+    if (await overLimit(db, `group-${groupRef.id.slice(0, 32)}`, 'line')) return say('今天在這裡問太多次了，明天再來。行程可以直接打開 App 看。')
+    if (tap) return tapInGroup(db, groupRef, now, tap)
+    if (want?.type === 'bind') return bindGroup(db, groupRef, source, want.code, token, now)
+    if (want?.type === 'how') return say(HOW)
+    const bound = await groupTrip(db, groupRef)
+    if (!bound) return say(NOT_BOUND)
+    if (want?.type === 'unbind') return unbindGroup(db, groupRef, bound, source.userId)
+    if (spend) return draftInGroup(db, groupRef, bound, spend, ev.message, source.userId, now)
+    if (read.type !== 'ask') return groupSay(GROUP_HELP)
+    const trip = await loadTrip(db, bound.group.tripId, bound.main)
+    if (!validStart(trip.startDate) || !trip.days.length) return say(NO_DATE)
+    return forGroup(answer(read.ask, trip, { now, origin, homeZone: bound.group.homeZone }))
+}
+
 /** 一個事件要回什麼；回 null 就不出聲 */
-async function handleEvent(ev, { db, token, origin, now }) {
-    const userId = ev.source?.userId
-    if (ev.source?.type !== 'user') return ev.type === 'join' ? say('目前只能一對一聊天，加我好友再問我行程。') : null
+async function handleEvent(ev, ctx) {
+    const { db, token, origin, now } = ctx, userId = ev.source?.userId
+    if (['group', 'room'].includes(ev.source?.type)) return handleGroup(ev, ctx)
+    if (ev.source?.type !== 'user') return null
     if (!userId) return null
     const lineId = hash(userId), linkRef = db.doc(`lineLinks/${lineId}`)
 
     // 封鎖或刪好友：當成中斷
     if (!['follow', 'unfollow', 'message', 'postback'].includes(ev.type)) return null
     const link = (await linkRef.get()).data()
-    const unlink = () => Promise.all([linkRef.delete(), mine(db, 'lineInbox', link.uid).then(drop)])
+    const unlink = () => Promise.all([linkRef.delete(), forget(db, link.uid)])
     if (ev.type === 'unfollow') {
         if (link) await unlink()
         return null
@@ -198,7 +325,7 @@ async function handleEvent(ev, { db, token, origin, now }) {
     if (!link) return say(NOT_LINKED)
     if (want?.type === 'unlink') {
         await unlink()
-        return say('已經中斷，我看不到你的行程了。還沒處理的檔案和連結也清掉了。')
+        return say('已經中斷，我看不到你的行程了。還沒處理的檔案和連結也清掉了。你指定過的群組也不能再問。')
     }
     if (await overLimit(db, link.uid, 'line')) return say('今天問太多次了，明天再來。行程可以直接打開 App 看。')
     // 剛好同時中斷時 update 會失敗，不會把刪掉的連結寫回來
@@ -206,7 +333,8 @@ async function handleEvent(ev, { db, token, origin, now }) {
 
     if (want?.type === 'link') return keep(db, link.uid, m.id, { kind: 'link', url: want.url, text: want.text }, origin, now)
     if (ev.type === 'postback') {
-        const data = ev.postback?.data, spend = unpack(data), undo = readUndo(data)
+        const data = ev.postback?.data, spend = unpack(data), undo = readUndo(data), group = readGroupPick(data)
+        if (group) return offerGroup(db, lineId, link, group, now)
         return spend ? tapSpend(db, link, spend, now) : undo ? undoSpend(db, link, undo) : choose(db, linkRef, link, data, now)
     }
     // 「今天午餐 1200」是記帳，不是在問今天
@@ -216,6 +344,10 @@ async function handleEvent(ev, { db, token, origin, now }) {
         if (m.text.trim() === '記帳') return spendHelp()
     }
     if (want?.type === 'trips') return menu(db, link, now)
+    if (want?.type === 'groups') {
+        const trips = await openTrips(db, link, now, main => canEditTrip(main, link.uid))
+        return trips.length ? groupMenu(trips) : say('沒有你能編輯、正在進行或還沒出發的行程。', true)
+    }
     if (want?.type === 'ask') {
         const trip = await currentTrip(db, link, now)
         return trip ? answer(want.ask, trip, { now, origin, homeZone: link.homeZone }) : say(NO_TRIPS)
@@ -264,11 +396,13 @@ async function webhook(request, { secret, token }) {
 // ---------- App 來問的 ----------
 
 async function status(db, uid, now) {
-    const [links, items] = await Promise.all([mine(db, 'lineLinks', uid), mine(db, 'lineInbox', uid)])
+    const [links, items, groups] = await Promise.all(['lineLinks', 'lineInbox', 'lineGroups'].map(col => mine(db, col, uid)))
     const link = links[0]?.data()
+    const titles = await Promise.all(groups.map(async g => String((await db.doc(`trips/${g.data().tripId}`).get()).data()?.title || '')))
     return {
         ready: true,
         link: link ? { name: link.name, createdAt: link.createdAt, usedAt: link.usedAt } : null,
+        groups: groups.map((g, i) => ({ id: g.id, name: g.data().name, trip: titles[i], createdAt: g.data().createdAt })).sort((a, b) => b.createdAt - a.createdAt),
         items: items.map(d => ({ id: d.id, ...d.data() })).filter(i => i.at >= now - KEEP_DAYS * 86400_000)
             .sort((a, b) => b.at - a.at).map(({ id, kind, name, url, text, at, seen }) => ({ id, kind, name, url, text, at, seen })),
     }
@@ -280,7 +414,7 @@ async function createCode(db, user, body, token, now) {
     if (!bot?.basicId) throw new RequestError(502, 'line_unreachable', '連不上 LINE，等一下再試')
     if (await overLimit(db, user.uid, 'line')) throw new RequestError(429, 'quota', '今天試太多次了，明天再試')
     await drop(await mine(db, 'lineCodes', user.uid))
-    const code = Array.from({ length: 8 }, () => CODE_CHARS[randomInt(CODE_CHARS.length)]).join('')
+    const code = newCode()
     const expiresAt = now + CODE_MINUTES * 60_000
     await db.doc(`lineCodes/${hash(code)}`).set({
         uid: user.uid, account: String(user.name || 'Easy Trip').slice(0, 40),
@@ -305,7 +439,7 @@ async function sendFile(db, uid, id, token) {
     return new Response(res.body, { headers: { 'Content-Type': 'application/octet-stream', 'Content-Disposition': 'attachment', 'X-Content-Type-Options': 'nosniff', 'Cache-Control': 'no-store' } })
 }
 
-const ACTIONS = ['status', 'code', 'unlink', 'file', 'seen', 'remove']
+const ACTIONS = ['status', 'code', 'unlink', 'file', 'seen', 'remove', 'ungroup']
 
 export default async function handler(request) {
     try {
@@ -326,11 +460,17 @@ export default async function handler(request) {
         const body = JSON.parse(await request.text() || '{}') || {}, id = String(body.id || '')
         // 金鑰拿掉之後，還是要能中斷、刪資料
         if (action === 'unlink') {
-            for (const col of ['lineLinks', 'lineCodes', 'lineInbox']) await drop(await mine(db, col, uid))
+            await forget(db, uid)
+            return json(200, { ok: true })
+        }
+        if (action === 'ungroup') {
+            const ref = GROUP_ID.test(id) && db.doc(`lineGroups/${id}`)
+            if (!ref || (await ref.get()).data()?.uid !== uid) throw new RequestError(404, 'not_found', '這個群組已經取消了')
+            await ref.delete()
             return json(200, { ok: true })
         }
         if (!ready) {
-            if (action === 'status') return json(200, { ready: false, link: null, items: [] })
+            if (action === 'status') return json(200, { ready: false, link: null, groups: [], items: [] })
             throw new RequestError(503, 'not_configured', '這個網站還沒開通 LINE')
         }
         if (action === 'status') return json(200, await status(db, uid, now))

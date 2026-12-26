@@ -36,6 +36,7 @@ export function readText(text) {
     if (url) return { type: 'link', url: url.slice(0, 1000), text: t.replace(url, ' ').replace(/\s+/g, ' ').trim().slice(0, 300) }
     if (t === '中斷') return { type: 'unlink' }
     if (/^(換|切換|選|我的)行程$/.test(t)) return { type: 'trips' }
+    if (/^(加入|旅伴)?群組$/.test(t)) return { type: 'groups' }
     // 長的文字多半是貼上來的內容，剛好有「今天」也不是在問行程
     const ask = t.length <= 15 && ASKS.find(([, re]) => re.test(t))
     return ask ? { type: 'ask', ask: ask[0] } : { type: 'help' }

@@ -15,16 +15,20 @@ export interface LineItem {
     seen: boolean
 }
 
+/** 我指定過、能問行程的 LINE 群組 */
+export interface LineGroup { id: string; name: string; trip: string; createdAt: number }
+
 interface LineStatus {
     /** 管理者有沒有設定好 LINE 官方帳號；沒有就不顯示入口 */
     ready: boolean
     link: { name: string; createdAt: number; usedAt: number } | null
+    groups: LineGroup[]
     items: LineItem[]
 }
 
 export interface LineCode { code: string; expiresAt: number; botId: string }
 
-const empty = (): LineStatus & { loaded: boolean } => ({ loaded: false, ready: false, link: null, items: [] })
+const empty = (): LineStatus & { loaded: boolean } => ({ loaded: false, ready: false, link: null, groups: [], items: [] })
 export const lineState = reactive(empty())
 export const unseenItems = computed(() => lineState.items.filter(i => !i.seen).length)
 export const wasLinked = () => localStorage.getItem(KEY) === '1'
@@ -50,8 +54,8 @@ async function post(action: string, body: unknown = {}): Promise<Response> {
 
 export async function loadLine(): Promise<void> {
     if (!isCloudConfigured) return
-    const { ready, link, items } = await (await post('status')).json() as LineStatus
-    Object.assign(lineState, { ready, link, items, loaded: true })
+    const { ready, link, groups = [], items } = await (await post('status')).json() as LineStatus
+    Object.assign(lineState, { ready, link, groups, items, loaded: true })
     if (link) localStorage.setItem(KEY, '1')
     else localStorage.removeItem(KEY)
 }
@@ -60,12 +64,19 @@ export async function createCode(): Promise<LineCode> {
     return (await post('code', { homeZone: Intl.DateTimeFormat().resolvedOptions().timeZone })).json()
 }
 
-/** 中斷；伺服器上還沒處理的東西也一起清掉 */
+/** 中斷；伺服器上還沒處理的東西、指定過的群組也一起清掉 */
 export async function unlinkLine(): Promise<void> {
     await post('unlink')
     lineState.link = null
+    lineState.groups = []
     lineState.items = []
     localStorage.removeItem(KEY)
+}
+
+/** 不再給這個群組看行程 */
+export async function removeLineGroup(id: string): Promise<void> {
+    await post('ungroup', { id })
+    lineState.groups = lineState.groups.filter(g => g.id !== id)
 }
 
 export const addFriendUrl = (botId: string) => `https://line.me/R/ti/p/${encodeURIComponent(botId)}`

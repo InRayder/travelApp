@@ -23,7 +23,7 @@
     </div>
 
     <div class="flex gap-2 mb-3 relative z-10">
-      <a :href="getGoogleMapLink(item.location || item.title)" target="_blank" class="w-9 h-9 flex items-center justify-center rounded-full bg-gray-50 text-jp-gray hover:bg-blue-50 hover:text-blue-500 transition-colors">
+      <a :href="stopMapUrl(item)" target="_blank" class="w-9 h-9 flex items-center justify-center rounded-full bg-gray-50 text-jp-gray hover:bg-blue-50 hover:text-blue-500 transition-colors">
         <font-awesome-icon icon="fa-solid fa-location-dot" class="text-sm" />
       </a>
       
@@ -101,6 +101,7 @@
 
 <script setup lang="ts">
 import { webUrl } from '../utils/discounts'
+import { stopMapUrl } from '../utils/mapLink'
 import { computed } from 'vue'
 import { useTripStore } from '../stores/trip.ts'
 import type { Event } from '../stores/trip.ts'
@@ -144,11 +145,6 @@ const getCategoryIcon = (cat: string) => {
 const getCategoryIconColor = (cat: string) => {
   const map: Record<string, string> = { flight: 'text-blue-200', transport: 'text-blue-200', stay: 'text-purple-200', food: 'text-orange-200', fun: 'text-yellow-200', shop: 'text-pink-200' }
   return map[cat] || 'text-gray-200'
-}
-
-const getGoogleMapLink = (loc: string) => {
-  if (props.item.mapUrl) return props.item.mapUrl
-  return `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(loc)}`
 }
 
 const formatStayPeriod = (info: any) => {
