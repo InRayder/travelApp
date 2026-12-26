@@ -66,6 +66,9 @@ export function payerOf(main, uid) {
     // 還沒連結旅伴：名單上有同名的、別人也沒認領，就是他（跟 App 一樣）
     const same = m?.name && all.find(t => nameOf(main, t) === m.name.trim())
     if (same && !Object.entries(main.members).some(([u, x]) => u !== uid && (x?.travelerId || x?.traveler) === same)) return same
+    // 開行程時的預設名單第一位叫「我」，指的是擁有者；別人認領了就不算
+    const self = main.ownerId === uid && all.find(t => nameOf(main, t) === '我')
+    if (self && !Object.values(main.members || {}).some(x => (x?.travelerId || x?.traveler) === self)) return self
     return all.length === 1 ? all[0] : ''
 }
 
@@ -109,23 +112,32 @@ export const draftOf = (spend, { id, trip, main, uid, now, homeZone }) => ({
     date: spendDate(trip, now, homeZone), payer: payerOf(main, uid),
 })
 
-/** 確認卡片：還沒記，按了才記 */
+const sideBySide = (buttons) => ({ type: 'box', layout: 'horizontal', spacing: 'sm', contents: buttons })
+/** 兩個一排；單數時補一格空的，最後一顆才不會變寬 */
+const pairs = (buttons) => Array.from({ length: Math.ceil(buttons.length / 2) }, (_, i) => {
+    const two = buttons.slice(i * 2, i * 2 + 2)
+    return sideBySide(two.length === 2 ? two : [...two, { type: 'box', layout: 'vertical', contents: [] }])
+})
+
+/** 確認卡片：還沒記，按了才記。不知道誰付的，就換成選人的樣子 */
 export function spendCard(d, main) {
     const all = travelersOf(main)
-    const others = Object.keys(main.currencies || {}).filter(c => c !== d.currency && /^[A-Z]{3}$/.test(c)).slice(0, 3)
+    const more = Object.keys(main.currencies || {}).filter(c => c !== d.currency && /^[A-Z]{3}$/.test(c)).slice(0, 3)
+        .map(c => tap(`改成 ${c}`, pack('show', { ...d, currency: c }), 'link'))
+    if (d.payer && all.length > 1) more.unshift(tap('換人付', pack('show', { ...d, payer: '' }), 'link'))
     const save = d.payer ? [tap('記下來', pack('save', d), 'primary')]
-        : all.slice(0, 8).map(p => tap(`記下來，${nameOf(main, p)}付`, pack('save', { ...d, payer: p }), 'primary'))
+        : pairs(all.slice(0, 12).map(p => tap(nameOf(main, p), pack('save', { ...d, payer: p }), 'secondary')))
     return card({
         alt: `記帳：${d.title} ${money(main, d.currency, d.amount)}，還沒記`,
         kicker: `記帳・${String(main.title || '我的行程').slice(0, 40)}`, title: d.title,
         body: [
             text(`${money(main, d.currency, d.amount)}（${d.currency}）`, { size: 'xl', weight: 'bold' }),
             line('分類', categoryName(categoryOf(d.title))), line('日期', d.date),
-            line('付款', d.payer ? nameOf(main, d.payer) : '選一位'),
+            ...(d.payer ? [line('付款', nameOf(main, d.payer))] : []),
             line('分攤', all.length > 1 ? `${all.length} 人平分` : nameOf(main, all[0])),
-            text('還沒記。不對就不用理它，重傳一次就好。', { size: 'xs', color: SOFT }),
+            d.payer ? text('還沒記。不對就不用理它，重傳一次就好。', { size: 'xs', color: SOFT }) : text('誰付的？按名字就記下來。', { weight: 'bold' }),
         ],
-        footer: [...save, ...others.map(c => tap(`改成 ${c}`, pack('show', { ...d, currency: c }), 'link'))],
+        footer: [...save, ...(more.length > 1 ? pairs(more) : more)],
     })
 }
 
