@@ -245,6 +245,13 @@ describe('Claude 能用的工具', () => {
         expect((await app(mcp, '/api/mcp?action=take', 'amy', { id: proposals[0].id })).status).toBe(404)
     })
 
+    it('封存的行程看得到，不能提修改', async () => {
+        store.set('trips/t1', { ...store.get('trips/t1'), archivedAt: '2027-02-01T00:00:00.000Z' })
+        const { access_token } = await connect('amy')
+        expect((await call(access_token, 'get_trip', { trip_id: 't1' })).can_propose).toBe(false)
+        expect((await propose(access_token, [{ type: 'remove', stop_id: 'e1' }])).error).toContain('已經封存')
+    })
+
     it('不能提的會說原因：只能檢視、航班、沒有那天、看不到的備註、沒寫要改什麼', async () => {
         const { access_token } = await connect('amy'), bob = await connect('bob')
         const say = async (c) => (await propose(access_token, [c])).error

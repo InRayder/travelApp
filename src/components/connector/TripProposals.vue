@@ -54,7 +54,7 @@
               </label>
             </li>
           </ul>
-          <p v-if="!store.canEditTrip" class="mt-3 text-sm font-bold text-[#A33D2B]">你在這趟只能檢視，不能套用。</p>
+          <p v-if="!store.canEditTrip" class="mt-3 text-sm font-bold text-[#A33D2B]">{{ store.isArchived ? '這趟已經封存，要先解除封存才能套用。' : '你在這趟只能檢視，不能套用。' }}</p>
           <div class="mt-3 flex gap-2">
             <button type="button" class="btn border border-[#DCD4BF]" :disabled="!!busy" data-test="proposal-drop" @click="drop(p)">不要</button>
             <button type="button" class="btn flex-1 bg-[#E6B422]" :disabled="!!busy || !store.canEditTrip || !picked(p).length" data-test="proposal-apply" @click="apply(p)">{{ busy === p.id ? '處理中…' : `套用 ${picked(p).length} 項` }}</button>

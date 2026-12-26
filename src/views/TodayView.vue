@@ -35,6 +35,9 @@
           <RouterLink to="/recap" class="mt-4 h-12 rounded-xl bg-[#E6B422] text-[#2E2C29] font-bold flex items-center justify-center gap-2" data-test="today-recap">
             <font-awesome-icon icon="fa-solid fa-images" />{{ store.title || '這趟' }}的回顧做好了，來看看
           </RouterLink>
+          <button v-if="canArchive(tripMeta) && !askArchive" type="button" class="mt-1 -mb-2 w-full h-11 text-sm text-[#D7D2C6] flex items-center justify-center gap-2" data-test="today-archive" @click="openArchive(store.id)">
+            <font-awesome-icon icon="fa-solid fa-box-archive" class="text-xs" />{{ store.isArchived ? '已封存・解除封存' : '封存這趟' }}
+          </button>
         </template>
         <template v-else>
           <div class="text-[28px] leading-tight font-black">還沒有行程日期</div>
@@ -50,6 +53,16 @@
           <div class="mt-1 text-[15px] font-bold leading-snug line-clamp-2">{{ memory.moment.text }}</div>
         </div>
       </RouterLink>
+
+      <!-- 回國一週後提醒一次：要不要封存 -->
+      <section v-if="askArchive" class="rounded-[18px] bg-white border border-[#EDE6D3] px-4 py-3.5" data-test="today-archive-ask">
+        <div class="font-bold"><font-awesome-icon icon="fa-solid fa-box-archive" class="text-[#C99A12] mr-1.5" />要把這趟封存起來嗎？</div>
+        <p class="mt-0.5 text-[13px] leading-relaxed text-[#6E695F]">封存後大家只能看，不會不小心改到。回顧、手札和日記照樣能用，隨時可以解除。</p>
+        <div class="mt-2.5 flex gap-2">
+          <button type="button" class="h-11 px-4 rounded-xl bg-[#F5F0E3] text-sm font-bold" data-test="today-archive-later" @click="skipArchiveReminder(store.id)">先不用</button>
+          <button type="button" class="flex-1 h-11 rounded-xl bg-[#2E2C29] text-white text-sm font-bold" @click="openArchive(store.id)">封存</button>
+        </div>
+      </section>
 
       <!-- 旅行手札：旅途中和回國後都能貼；出發前從「更多」打開 -->
       <JournalCard v-if="phase.phase === 'after'" />
@@ -286,6 +299,7 @@
 </template>
 
 <script setup lang="ts">
+import { archiveLater, canArchive, openArchive, REMIND_AFTER_DAYS, skipArchiveReminder } from '../services/archive'
 import { photoUrl } from '../utils/discounts'
 import { openTickets } from '../composables/useTickets'
 import { ticketsOf } from '../services/tickets'
@@ -332,6 +346,11 @@ onMounted(() => { timer = setInterval(() => { now.value = new Date() }, 30_000) 
 onUnmounted(() => clearInterval(timer))
 
 const phase = computed(() => tripPhase(store.startDate, store.days.length, now.value))
+
+// 封存：結束後隨時可以按，滿一週問一次
+const tripMeta = computed(() => useTripListStore().trips.find(t => t.id === store.id))
+const askArchive = computed(() => phase.value.phase === 'after' && phase.value.daysSince >= REMIND_AFTER_DAYS && !store.isArchived
+  && canArchive(tripMeta.value) && !archiveLater.ids.includes(store.id))
 
 // 旅行護照：去年今日、回國超過 7 天的護照卡
 const memory = computed(() => onThisDay(passportEntries.value, localIsoDate(now.value)))

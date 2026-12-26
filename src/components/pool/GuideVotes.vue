@@ -24,13 +24,16 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import { setPick, tallyOf, type Pick } from '../../services/ideaPool'
+import { useTripStore } from '../../stores/trip'
 import { useNotificationStore } from '../../stores/notification'
 
 const props = defineProps<{ poolId: string; compact?: boolean }>()
 const tally = computed(() => tallyOf(props.poolId))
 const notify = useNotificationStore()
+const store = useTripStore()
 
 const toggle = async (p: Pick) => {
+  if (!store.guardArchived()) return
   try {
     await setPick(props.poolId, tally.value.mine === p ? null : p)
   } catch (e: any) {

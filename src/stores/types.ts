@@ -333,6 +333,8 @@ export interface TripMeta {
     canExpense?: boolean;
     /** 成員人數（含自己），大於 1 代表是共用行程 */
     memberCount?: number;
+    /** 封存的時間（ISO）；有值代表已封存，大家只能看 */
+    archivedAt?: string;
 }
 
 // ============================================

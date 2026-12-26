@@ -56,7 +56,7 @@
               class="flex-1 min-w-0 px-2 py-1.5 rounded-lg border bg-white text-jp-dark font-bold text-xs"
               :class="m.traveler ? 'border-gray-200' : 'border-[#E6B422]'"
               :value="m.traveler && tripStore.travelers.includes(m.traveler) ? m.traveler : ''"
-              :disabled="busy"
+              :disabled="busy || !!activeTrip.archivedAt"
               :data-test="`traveler-select-${m.uid}`"
               @change="pickTraveler(m, ($event.target as HTMLSelectElement).value)"
             >
@@ -69,20 +69,25 @@
           </label>
           <div v-else-if="m.traveler" class="text-xs text-gray-500">旅伴：<span class="font-bold text-jp-dark">{{ tripStore.nameOf(m.traveler) }}</span></div>
           <div v-if="isOwner && m.role !== 'owner'" class="flex gap-2">
-            <label class="flex-1 flex items-center gap-2 px-3 py-2 rounded-xl text-xs font-bold cursor-pointer" :class="m.canEdit ? 'bg-[#F3E7CA] text-jp-dark' : 'bg-gray-50 text-gray-400'">
-              <input type="checkbox" class="w-4 h-4 accent-[#E6B422]" :checked="m.canEdit" @change="setPerm(m, 'canEdit', ($event.target as HTMLInputElement).checked)" />
+            <label class="flex-1 flex items-center gap-2 px-3 py-2 rounded-xl text-xs font-bold cursor-pointer has-[:disabled]:opacity-50 has-[:disabled]:cursor-default" :class="m.canEdit ? 'bg-[#F3E7CA] text-jp-dark' : 'bg-gray-50 text-gray-400'">
+              <input type="checkbox" class="w-4 h-4 accent-[#E6B422]" :checked="m.canEdit" :disabled="!!activeTrip.archivedAt" @change="setPerm(m, 'canEdit', ($event.target as HTMLInputElement).checked)" />
               可編輯行程
             </label>
-            <label class="flex-1 flex items-center gap-2 px-3 py-2 rounded-xl text-xs font-bold cursor-pointer" :class="m.canExpense ? 'bg-[#F3E7CA] text-jp-dark' : 'bg-gray-50 text-gray-400'">
-              <input type="checkbox" class="w-4 h-4 accent-[#E6B422]" :checked="m.canExpense" @change="setPerm(m, 'canExpense', ($event.target as HTMLInputElement).checked)" />
+            <label class="flex-1 flex items-center gap-2 px-3 py-2 rounded-xl text-xs font-bold cursor-pointer has-[:disabled]:opacity-50 has-[:disabled]:cursor-default" :class="m.canExpense ? 'bg-[#F3E7CA] text-jp-dark' : 'bg-gray-50 text-gray-400'">
+              <input type="checkbox" class="w-4 h-4 accent-[#E6B422]" :checked="m.canExpense" :disabled="!!activeTrip.archivedAt" @change="setPerm(m, 'canExpense', ($event.target as HTMLInputElement).checked)" />
               可記帳
             </label>
           </div>
         </div>
       </section>
 
+      <!-- 封存後不能邀請、改權限；移除和退出照樣可以 -->
+      <section v-if="isOwner && activeTrip.archivedAt" class="rounded-2xl bg-[#F3E7CA] p-4 text-sm leading-relaxed text-jp-dark" data-test="members-archived">
+        這趟已經封存，不能邀請旅伴或改權限，之前產生的連結也先不能用。
+        <button type="button" class="block mt-2 h-11 px-4 rounded-xl bg-white border border-[#E5DFCE] font-bold" @click="openArchive(activeTrip.id)">解除封存</button>
+      </section>
       <!-- 擁有者：邀請 -->
-      <section v-if="isOwner" class="rounded-2xl bg-gray-50 border border-gray-100 p-4 space-y-3">
+      <section v-else-if="isOwner" class="rounded-2xl bg-gray-50 border border-gray-100 p-4 space-y-3">
         <h4 class="text-sm font-bold text-jp-dark">邀請旅伴</h4>
         <div class="flex gap-2">
           <label class="flex-1 flex items-center gap-2 px-3 py-2 rounded-xl bg-white border text-xs font-bold cursor-pointer" :class="newCanEdit ? 'border-[#E6B422]' : 'border-gray-200 text-gray-400'">
@@ -198,6 +203,7 @@ import {
   createInvite, inviteLink, inviteState, leaveTrip, listInvites, removeMember, revokeInvite, updateMemberPerms,
   type InviteInfo
 } from '../../services/members'
+import { openArchive } from '../../services/archive'
 import { useNotificationStore } from '../../stores/notification'
 import { useTripStore } from '../../stores/trip'
 import { setMemberTraveler } from '../../services/members'

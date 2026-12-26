@@ -142,6 +142,7 @@ export function startIdeaPool() {
 
 /** 設定我對一篇攻略的票（null 取消） */
 export async function setPick(guideId: string, pick: Pick | null) {
+    if (!useTripStore().guardArchived()) return
     const mine = { ...(ideaPool.votes[ideaPool.myId] || {}) }
     if (pick) mine[guideId] = pick
     else delete mine[guideId]
@@ -154,7 +155,7 @@ export async function setPick(guideId: string, pick: Pick | null) {
 
 export async function addComment(guideId: string, text: string, name: string) {
     const clean = text.trim().slice(0, MAX_COMMENT)
-    if (!clean) return
+    if (!clean || !useTripStore().guardArchived()) return
     const entry = { guideId, uid: ideaPool.myId, name: name.slice(0, 40) || '我', text: clean, createdAt: new Date().toISOString() }
     if (!ideaPool.cloud) {
         ideaPool.comments = [...ideaPool.comments, { id: crypto.randomUUID(), ...entry }]
@@ -168,6 +169,7 @@ export async function addComment(guideId: string, text: string, name: string) {
 }
 
 export async function deleteComment(id: string) {
+    if (!useTripStore().guardArchived()) return
     if (!ideaPool.cloud) {
         ideaPool.comments = ideaPool.comments.filter(c => c.id !== id)
         return saveLocal()

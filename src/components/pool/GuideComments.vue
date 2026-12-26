@@ -13,8 +13,8 @@
         </button>
       </li>
     </ul>
-    <p v-else class="text-sm text-[#8A8478]">還沒有人留言，說說為什麼想去吧。</p>
-    <form class="flex gap-2" @submit.prevent="send">
+    <p v-else class="text-sm text-[#8A8478]">{{ store.isArchived ? '沒有人留言。' : '還沒有人留言，說說為什麼想去吧。' }}</p>
+    <form v-if="!store.isArchived" class="flex gap-2" @submit.prevent="send">
       <input v-model="text" type="text" :maxlength="MAX_COMMENT" placeholder="留言給旅伴…" aria-label="留言"
         class="flex-1 min-w-0 h-11 px-3 rounded-xl border border-[#E5DFCE] bg-white text-sm" data-test="comment-input" />
       <button type="submit" class="h-11 px-4 rounded-xl bg-[#2E2C29] text-white text-sm font-bold disabled:opacity-40" :disabled="!text.trim() || sending" data-test="comment-send">送出</button>
@@ -26,15 +26,17 @@
 import { computed, ref } from 'vue'
 import { addComment, deleteComment, ideaPool, myCommentName, MAX_COMMENT, type PoolComment } from '../../services/ideaPool'
 import { syncState } from '../../services/cloudSync'
+import { useTripStore } from '../../stores/trip'
 import { useNotificationStore } from '../../stores/notification'
 
 const props = defineProps<{ poolId: string }>()
 const notify = useNotificationStore()
+const store = useTripStore()
 const text = ref('')
 const sending = ref(false)
 const list = computed(() => ideaPool.comments.filter(c => c.guideId === props.poolId))
 
-const canDelete = (c: PoolComment) => c.uid === ideaPool.myId || (ideaPool.cloud && syncState.ownerId === ideaPool.myId)
+const canDelete = (c: PoolComment) => !store.isArchived && (c.uid === ideaPool.myId || (ideaPool.cloud && syncState.ownerId === ideaPool.myId))
 
 const when = (iso: string) => {
   const d = new Date(iso)

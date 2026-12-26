@@ -94,6 +94,7 @@ export async function createInvite(tripId: string, opts: { canEdit: boolean; can
     const user = requireUser()
     const meta = useTripListStore().trips.find(t => t.id === tripId)
     if (!meta?.cloud || meta.role !== 'owner') throw new Error('只有行程擁有者可以邀請旅伴')
+    if (meta.archivedAt) throw new Error('這趟已經封存，要先解除封存才能邀請旅伴')
     const { db } = await getFirebase()
     const { doc, collection, setDoc, Timestamp } = await import('firebase/firestore')
     const ref = doc(collection(db, 'invites'))
@@ -193,7 +194,7 @@ export async function joinTrip(code: string, traveler?: TravelerChoice | null): 
         try {
             await batch.commit()
         } catch (e: any) {
-            if (e?.code === 'permission-denied') throw new Error('這個邀請連結不能用了，請向行程擁有者索取新的連結')
+            if (e?.code === 'permission-denied') throw new Error('這個邀請連結不能用了，或行程已經封存，請問問行程擁有者')
             throw e
         }
         notifyCompanions(inv.tripId, 'join')

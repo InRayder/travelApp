@@ -158,6 +158,7 @@ const dialog = useSettingsDialog()
 // 清空 / 範例資料
 // ============================================
 const handleReset = () => {
+  if (!store.guardArchived()) return
   dialog.open('清空資料', '確定要清空所有資料嗎？此動作將刪除所有行程與設定且無法復原。', () => {
     store.clearData()
     dialog.openAlert('資料已清空')
@@ -166,6 +167,7 @@ const handleReset = () => {
 }
 
 const handleLoadExample = () => {
+  if (!store.guardArchived()) return
   dialog.open(`載入範例`, `確定要載入福岡範例行程嗎？目前的資料將被覆蓋。`, () => {
     store.loadExampleData()
     dialog.openAlert(`範例行程已載入`)
@@ -237,6 +239,7 @@ const importMode = ref<'file' | 'text'>('file')
 const importText = ref('')
 
 const processImportData = (jsonString: string) => {
+  if (!store.guardArchived()) return
   try {
     localStorage.setItem(getTripStorageKey(store.id), prepareBackupForImport(jsonString))
     store.loadData()

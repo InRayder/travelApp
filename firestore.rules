@@ -10,6 +10,8 @@ rules_version = '2';
 // 旅伴：travelers 是旅伴 ID 清單，travelerNames 是 ID → 名字（舊資料沒有 travelerNames，travelers 直接是名字）。
 // 旅伴連動：members[uid].travelerId 是這個帳號在行程裡是哪一位旅伴（舊資料用 traveler 記名字）。
 // 成員可以改自己的（加入時或之後），選「新增我」時可以順便在 travelers 最後加一位；擁有者可以改每個人的。
+// 封存：擁有者寫 archivedAt 後，行程、記帳、投票、留言都不能改，也不能邀請或加入。
+// 封存後還能做的：看、標記已轉帳、改自己的收款帳號、回顧文字、日記、退出、擁有者移除成員或刪除行程。
 // 改名：綁定的旅伴只有本人能改自己的名字（renameMyTraveler），其他由擁有者改。
 service cloud.firestore {
   match /databases/{database}/documents {
@@ -24,6 +26,10 @@ service cloud.firestore {
 
     function tripData(tripId) {
       return get(/databases/$(database)/documents/trips/$(tripId)).data;
+    }
+
+    function archived(data) {
+      return data.get('archivedAt', null) != null;
     }
 
     function isMemberOf(data) {
@@ -236,20 +242,25 @@ service cloud.firestore {
 
       allow delete: if signedIn() && resource.data.ownerId == me();
 
-      // 擁有者：什麼都能改，但不能把擁有者換掉或把自己移出
+      // 擁有者：什麼都能改，但不能把擁有者換掉或把自己移出。
+      // 封存期間只能動成員名單；要改內容得先解除封存
       function ownerUpdate() {
         let after = request.resource.data;
         return signedIn()
           && resource.data.ownerId == me()
           && after.ownerId == me()
           && me() in after.memberIds
-          && after.members[me()].role == 'owner';
+          && after.members[me()].role == 'owner'
+          && (!archived(after) || (after.archivedAt is string && after.archivedAt.size() <= 40))
+          && (!archived(resource.data) || !archived(after)
+            || after.diff(resource.data).affectedKeys().hasOnly(['archivedAt', 'archivedBy', 'memberIds', 'members', 'joinAfter', 'updatedAt', 'updatedBy']));
       }
 
       // 可編輯行程的成員：只能改內容欄位，不能動成員名單，也不能改旅伴名單
       // （旅伴名稱：沒綁定的由擁有者改，綁定的由本人用 renameMyTraveler 改）
       function editorUpdate() {
         return can(resource.data, 'canEdit')
+          && !archived(resource.data)
           && request.resource.data.diff(resource.data).affectedKeys().hasOnly(contentKeys())
           && request.resource.data.get('travelers', []) == resource.data.get('travelers', [])
           && request.resource.data.get('travelerNames', {}) == resource.data.get('travelerNames', {});
@@ -269,6 +280,7 @@ service cloud.firestore {
         let names = before.get('travelerNames', {});
         let changed = after.get('travelerNames', {}).diff(names);
         return signedIn()
+          && !archived(before)
           && me() in before.memberIds
           && after.diff(before).affectedKeys().hasOnly(['members', 'travelerNames'])
           && after.members.diff(before.members).affectedKeys().hasOnly([me()])
@@ -311,6 +323,7 @@ service cloud.firestore {
         let code = getAfter(/databases/$(database)/documents/trips/$(tripId)/joins/$(me())).data.code;
         let inv = get(/databases/$(database)/documents/invites/$(code)).data;
         return signedIn()
+          && !archived(before)
           && !(me() in before.memberIds)
           && !('inviteCode' in entry)
           && before.get('joinAfter', {}).get(me(), '') <= inv.get('createdAt', '')
@@ -349,6 +362,7 @@ service cloud.firestore {
         let after = request.resource.data;
         let mine = after.members[me()];
         return signedIn()
+          && !archived(before)
           && me() in before.memberIds
           && after.diff(before).affectedKeys().hasOnly(['members', 'travelers', 'travelerNames'])
           && after.members.diff(before.members).affectedKeys().hasOnly([me()])
@@ -365,11 +379,17 @@ service cloud.firestore {
           && x.transfers is list && x.transfers.size() <= 50
           && (!('paid' in x) || (x.paid is map && x.paid.size() <= 50));
       }
+      // 封存後只能標記已轉帳（settlement.paid）
+      function onlyPaid(before, after) {
+        return 'settlement' in before && 'settlement' in after
+          && after.settlement.diff(before.settlement).affectedKeys().hasOnly(['paid']);
+      }
       function setSettlement() {
         let after = request.resource.data;
         return can(resource.data, 'canExpense')
           && after.diff(resource.data).affectedKeys().hasOnly(['settlement'])
-          && (!('settlement' in after) || settlementOk(after.settlement));
+          && (!('settlement' in after) || settlementOk(after.settlement))
+          && (!archived(resource.data) || onlyPaid(resource.data, after));
       }
 
       // 成員同步自己的收款帳號：只能改自己那筆的 payments
@@ -397,7 +417,7 @@ service cloud.firestore {
       // 想去池（攻略投票）：每位成員一份，只能寫自己的；擁有者刪除行程時可以一起刪
       match /votes/{uid} {
         allow read: if isMemberOf(tripData(tripId));
-        allow create, update: if signedIn() && me() == uid && isMemberOf(tripData(tripId))
+        allow create, update: if signedIn() && me() == uid && isMemberOf(tripData(tripId)) && !archived(tripData(tripId))
           && request.resource.data.keys().hasOnly(['picks', 'updatedAt'])
           && request.resource.data.picks is map && request.resource.data.picks.size() <= 300;
         allow delete: if signedIn() && (me() == uid || tripData(tripId).ownerId == me());
@@ -406,7 +426,7 @@ service cloud.firestore {
       // 攻略留言：成員都能留言，只能刪自己的（擁有者可以刪全部）
       match /comments/{commentId} {
         allow read: if isMemberOf(tripData(tripId));
-        allow create: if isMemberOf(tripData(tripId))
+        allow create: if isMemberOf(tripData(tripId)) && !archived(tripData(tripId))
           && request.resource.data.keys().hasOnly(['guideId', 'uid', 'name', 'text', 'createdAt'])
           && request.resource.data.uid == me()
           && request.resource.data.guideId is string && request.resource.data.guideId.size() <= 80
@@ -417,9 +437,9 @@ service cloud.firestore {
 
       match /{sub}/{docId} {
         allow read: if sub in ['days', 'expenses', 'guides', 'checklists', 'passes'] && isMemberOf(tripData(tripId));
-        // 結算鎖定期間記帳不能改
-        allow write: if (sub == 'expenses' && can(tripData(tripId), 'canExpense') && tripData(tripId).get('settlement', null) == null)
-          || (sub in ['days', 'guides', 'checklists', 'passes'] && can(tripData(tripId), 'canEdit'));
+        // 封存後都不能改；結算鎖定期間記帳不能改
+        allow write: if !archived(tripData(tripId)) && ((sub == 'expenses' && can(tripData(tripId), 'canExpense') && tripData(tripId).get('settlement', null) == null)
+          || (sub in ['days', 'guides', 'checklists', 'passes'] && can(tripData(tripId), 'canEdit')));
       }
 
       // 旅程回顧的 AI 文字（只有 recap/main 一份，旅伴共用）：成員都能讀；任何成員都能第一次建立（只能看的旅伴先打開也能產生），
@@ -466,6 +486,7 @@ service cloud.firestore {
       allow create: if signedIn()
         && request.resource.data.createdBy == me()
         && tripData(request.resource.data.tripId).ownerId == me()
+        && !archived(tripData(request.resource.data.tripId))
         && request.resource.data.canEdit is bool
         && request.resource.data.canExpense is bool
         && request.resource.data.revoked == false

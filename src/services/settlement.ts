@@ -3,6 +3,7 @@
  * - 平常結算區只是預覽。按「結算」把當下的轉帳清單存起來，記帳就鎖住（不能新增、修改、刪除）。
  * - 鎖定後才能逐筆標記「已轉帳」；要改帳先「取消結算」。
  * - 有記帳權限的人都能結算、取消結算、標記已轉帳。
+ * - 行程封存後不能結算、取消結算，但還是可以標記已轉帳。
  * 雲端行程直接寫主文件的 settlement 欄位（不跟著行程內容同步）；本機行程存在 store。
  */
 import { useTripStore } from '../stores/trip'
@@ -75,7 +76,7 @@ export async function unlockSettlement(): Promise<boolean> {
 export async function setTransferPaid(index: number, paid: boolean): Promise<boolean> {
     const store = useTripStore()
     const lock = store.settlement
-    if (!canSettle() || !lock || !lock.transfers[index]) return false
+    if (!store.hasExpenseRole || !lock || !lock.transfers[index]) return false
     const key = String(index)
     const mark = { at: new Date().toISOString(), ...(getCloudUser() ? { by: getCloudUser()!.uid } : {}) }
     const nextPaid = { ...(lock.paid || {}) }

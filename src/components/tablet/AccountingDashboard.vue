@@ -14,7 +14,7 @@
           <font-awesome-icon :icon="locked ? 'fa-solid fa-lock' : 'fa-solid fa-camera'" />拍收據
         </button>
         <button type="button" class="h-11 px-[18px] rounded-xl bg-[#2E2C29] text-white text-[15px] font-bold flex items-center gap-2" :class="locked ? 'opacity-50' : ''" data-tour="expense" data-test="acc-add" :title="locked ? '已結算，記帳鎖住了' : ''" @click="emit('add')">
-          <font-awesome-icon :icon="locked ? 'fa-solid fa-lock' : 'fa-solid fa-plus'" />記一筆
+          <font-awesome-icon :icon="locked || store.isArchived ? 'fa-solid fa-lock' : 'fa-solid fa-plus'" />記一筆
         </button>
       </header>
 
@@ -200,7 +200,7 @@
                   </div>
                   <div v-if="isPaid(i)" class="mt-2 flex items-center gap-2 text-[13px] text-[#D7D2C6]" :data-test="`transfer-paid-${i}`">
                     <span class="flex-1">已轉帳・{{ paidDate(i) }}</span>
-                    <button v-if="store.canEditExpenses" type="button" class="underline" :data-test="`transfer-unpaid-${i}`" @click="togglePaid(i, false)">復原</button>
+                    <button v-if="store.hasExpenseRole" type="button" class="underline" :data-test="`transfer-unpaid-${i}`" @click="togglePaid(i, false)">復原</button>
                   </div>
                   <template v-else>
                     <!-- 收款人有多組帳號：下拉選；預設用跟付款人同一家銀行的 -->
@@ -232,7 +232,7 @@
                       <button type="button" class="h-9 px-3 rounded-full bg-white/15 text-[13px] font-bold hover:bg-white/25" :data-test="`transfer-go-${i}`" @click="quickTransfer(t)">
                         <font-awesome-icon icon="fa-solid fa-paper-plane" class="mr-1" />{{ safeLink(accFor(t)?.payLink) ? '開啟付款' : '傳給對方' }}
                       </button>
-                      <button v-if="store.canEditExpenses" type="button" class="h-9 px-3 rounded-full bg-[#E6B422] text-[#2E2C29] text-[13px] font-bold" :data-test="`transfer-done-${i}`" @click="togglePaid(i, true)">
+                      <button v-if="store.hasExpenseRole" type="button" class="h-9 px-3 rounded-full bg-[#E6B422] text-[#2E2C29] text-[13px] font-bold" :data-test="`transfer-done-${i}`" @click="togglePaid(i, true)">
                         <font-awesome-icon icon="fa-solid fa-check" class="mr-1" />已轉帳
                       </button>
                     </div>
@@ -257,7 +257,7 @@
               </div>
               <p v-else class="text-sm text-[#D7D2C6] py-1">{{ settledRows.length ? '都結清了 🎉' : '目前沒有需要結算的款項' }}</p>
               <div v-if="settlement.transfers.length" class="mt-3">
-                <p class="text-xs leading-relaxed text-[#D7D2C6]">這是依目前記帳算出的預覽。大家都記完後按「結算」，記帳會鎖住，才能開始轉帳、標記已轉帳。</p>
+                <p class="text-xs leading-relaxed text-[#D7D2C6]">這是依目前記帳算出的預覽。{{ store.isArchived ? '這趟已經封存，要結算請先解除封存。' : '大家都記完後按「結算」，記帳會鎖住，才能開始轉帳、標記已轉帳。' }}</p>
                 <template v-if="store.canEditExpenses">
                   <div v-if="confirming === 'lock'" class="mt-2.5 flex items-center gap-2">
                     <span class="flex-1 text-[13px] font-bold">結算後記帳會鎖住，確定？</span>
@@ -276,7 +276,7 @@
                   <font-awesome-icon icon="fa-solid fa-circle-check" class="text-[#8BC34A]" />
                   <span class="flex-1 min-w-0 truncate">{{ nm(row.exp.payer) }} → {{ nm(row.exp.split[0]) }}・{{ shortDate(row.exp.date) }}</span>
                   <span class="tabular-nums">{{ money(row.exp) }}</span>
-                  <button type="button" class="ml-1 text-xs text-[#D7D2C6] underline" @click="undoSettled(row.exp)">復原</button>
+                  <button v-if="store.canEditExpenses" type="button" class="ml-1 text-xs text-[#D7D2C6] underline" @click="undoSettled(row.exp)">復原</button>
                 </div>
               </div>
             </template>
