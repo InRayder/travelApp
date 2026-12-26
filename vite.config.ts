@@ -56,9 +56,9 @@ export default defineConfig({
         // @google/genai 使 index 主 chunk 略超過預設 2MB 上限，故放寬快取限制
         maximumFileSizeToCacheInBytes: 3 * 1024 * 1024,
         // 讀 PDF 的套件很大又很少用，匯入訂單時才下載
-        globIgnores: ['**/vendor-pdf-*.js'],
+        globIgnores: ['**/vendor-pdf-*.js', 'isolation.html', 'isolation/**', 'assets/isolation-*.js'],
         // 登入代理（/__/auth）與 API 要真的連到伺服器，不能被離線快取的首頁攔下來
-        navigateFallbackDenylist: [/^\/__\//, /^\/\.well-known\//, /^\/api\//, /^\/share-target/],
+        navigateFallbackDenylist: [/^\/__\//, /^\/\.well-known\//, /^\/api\//, /^\/share-target/, /^\/isolation/],
         // 旅途提醒：收到推播時顯示通知、點通知打開 App（public/push-sw.js）；分享進 App（public/share-sw.js）
         importScripts: ['push-sw.js', 'share-sw.js'],
         // 圖卡字型分成上百個小檔，不預先下載；用過的留在裝置上，下次不用重抓
@@ -129,6 +129,8 @@ export default defineConfig({
     // 最大的兩個檔案約 1MB：maplibre-gl（只在開地圖時才載入）、FontAwesome 全套圖示（行程／攻略圖示名稱是動態的，不能只挑用到的）
     chunkSizeWarningLimit: 1100,
     rollupOptions: {
+      // isolation.html：在手機上測隔離框（src/services/pageFrame.ts）用的頁面，App 裡沒有入口
+      input: { index: path.resolve(__dirname, 'index.html'), isolation: path.resolve(__dirname, 'isolation.html') },
       output: {
         // 把大型第三方套件拆成獨立檔案：首頁可平行下載，且 App 更新時這些檔案不變、可沿用瀏覽器快取
         manualChunks(id) {

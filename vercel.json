@@ -24,6 +24,15 @@
   ],
   "headers": [
     {
+      "source": "/isolation/(.*)",
+      "headers": [
+        {
+          "key": "Access-Control-Allow-Origin",
+          "value": "*"
+        }
+      ]
+    },
+    {
       "source": "/(.*)",
       "headers": [
         {
@@ -37,7 +46,7 @@
       ]
     },
     {
-      "source": "/((?!__/).*)",
+      "source": "/((?!__/|isolation/hit\\.html$).*)",
       "headers": [
         {
           "key": "Content-Security-Policy",

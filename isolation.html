@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="zh-TW" translate="no">
+
+<head>
+  <meta charset="UTF-8" />
+  <meta name="robots" content="noindex" />
+  <link rel="icon" href="/favicon.ico" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <title>隔離框測試</title>
+  <style>
+    body { margin: 0; background: #f6f3ec; color: #2d2a26; font: 16px/1.6 -apple-system, "PingFang TC", "Noto Sans TC", sans-serif }
+    main { max-width: 34rem; margin: auto; padding: 1.25rem 1rem 4rem }
+    h1 { font-size: 1.4rem; margin: 0 0 .25rem }
+    h2 { font-size: 1.1rem; margin: 2rem 0 .25rem }
+    h3 { font-size: .95rem; margin: 1.25rem 0 .4rem }
+    p { margin: .25rem 0 .75rem }
+    button { font: inherit; font-weight: 600; min-height: 48px; width: 100%; border: 0; border-radius: 12px; background: #1f6f6b; color: #fff }
+    button:disabled { opacity: .55 }
+    #copy { background: #fff; color: #1f6f6b; border: 1.5px solid #1f6f6b; margin-top: 2rem }
+    [hidden] { display: none }
+    #summary:empty { display: none }
+    #summary { margin-top: 1rem; padding: .8rem 1rem; border-radius: 12px; background: #fff }
+    #summary b, #summary span { display: block }
+    #summary.good { background: #dcefe3 }
+    #summary.bad { background: #f8d9d2 }
+    ul { list-style: none; margin: 0; padding: 0 1rem; background: #fff; border-radius: 12px }
+    li { display: flex; justify-content: space-between; gap: 1rem; padding: .45rem 0; border-bottom: 1px solid #eee7da }
+    li:last-child { border: 0 }
+    em { font-style: normal; font-weight: 600; color: #26734d; white-space: nowrap }
+    .leak em, .dead em { color: #b3341c }
+    .unknown em { color: #756c5f }
+    #device { font-size: .75rem; color: #756c5f; margin-top: 1rem; word-break: break-word }
+    /* 不能用 display:none，有些瀏覽器會讓看不到的框停止執行 */
+    #stage { position: fixed; left: 0; bottom: 0; width: 40px; height: 40px; overflow: hidden; opacity: .01; pointer-events: none }
+  </style>
+</head>
+
+<body>
+  <main>
+    <h1>隔離框測試</h1>
+    <p>確認「我的頁面」在這台裝置上偷不到資料、也傳不出去。測試只用假資料，不會碰你的行程。</p>
+
+    <h2>1. 偷資料</h2>
+    <p>大約 30 秒，請停在這一頁。</p>
+    <button id="start">開始測試</button>
+    <div id="summary" role="status"></div>
+    <div id="list"></div>
+
+    <h2>2. 卡住</h2>
+    <p>故意讓頁面卡 6 秒，看 App 會不會跟著停住。</p>
+    <button id="hang">開始卡住測試</button>
+    <p id="hang-result" role="status"></p>
+
+    <button id="copy" hidden>複製結果</button>
+    <div id="device"></div>
+  </main>
+  <div id="stage" aria-hidden="true"></div>
+  <script type="module" src="/src/isolation/main.ts"></script>
+</body>
+
+</html>
