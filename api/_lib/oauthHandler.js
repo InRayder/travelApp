@@ -5,7 +5,7 @@
  * - GET /.well-known/oauth-protected-resource[/api/mcp]：連接器由誰授權
  * - GET /.well-known/oauth-authorization-server：授權頁、換鑰匙的網址
  * - POST /api/oauth/token：用授權碼或更新鑰匙換一組新的
- * - POST /api/oauth/register：Grok 要先註冊；只認得名單上的 App，回固定的編號
+ * - POST /api/oauth/register：Grok、Grok Bot 要先註冊；只認得名單上的 App，回固定的編號
  * App 來問的（需登入）：
  * - POST ?action=authorize：在授權頁按了「允許」，產生一次性的授權碼
  * - POST ?action=status：連了哪些 App、有幾個修改等著看
@@ -32,7 +32,7 @@ export const GRANT_MS = 90 * 86400_000
 /** 兩個請求同時更新，或回應在路上掉了：這段時間內舊的更新鑰匙還能再用一次 */
 export const REUSE_GRACE_MS = 60_000
 /** 網頁、手機、電腦版共用一個連接；Claude Code 每台電腦各一個。不同 App 可以同時連 */
-const MAX_GRANTS = { claude: 1, chatgpt: 1, grok: 1, code: 5 }
+const MAX_GRANTS = { claude: 1, chatgpt: 1, grok: 1, grokbot: 1, code: 5 }
 const USED_EVERY_MS = 60 * 60_000
 
 const TOKEN = /^et([ar])_([a-f0-9]{32})_[A-Za-z0-9_-]{43}$/
@@ -133,7 +133,7 @@ async function register(request) {
     if (request.method !== 'POST') return json(405, { error: 'invalid_request' })
     const body = await request.json().catch(() => null)
     const client = registerClient(body?.redirect_uris)
-    if (!client) return grantError('invalid_redirect_uri', 'Only Claude, ChatGPT and Grok can connect')
+    if (!client) return grantError('invalid_redirect_uri', 'Only Claude, ChatGPT, Grok and Grok Bot can connect')
     return json(201, { ...client, token_endpoint_auth_method: 'none', grant_types: ['authorization_code', 'refresh_token'], response_types: ['code'], scope: ALL_SCOPES.join(' ') })
 }
 
