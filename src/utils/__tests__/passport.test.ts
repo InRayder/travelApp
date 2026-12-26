@@ -1,4 +1,5 @@
 import { describe, it, expect } from 'vitest'
+import { guessCountry } from '../../../shared/places.js'
 import { buildPassportEntry, passportTotals, passportBadges, onThisDay, nearestCity, downsample, passportFingerprint, type PassportEntry } from '../passport'
 import { buildRecap } from '../recap'
 import { EXAMPLE_TRIP } from '../../data/exampleTrip'
@@ -38,6 +39,15 @@ describe('旅行護照', () => {
         expect(nearestCity({ lat: 33.59, lng: 130.40 })?.name).toBe('福岡')
         expect(nearestCity({ lat: 33.52, lng: 130.535 })?.name).toBe('太宰府')
         expect(nearestCity({ lat: 0, lng: -160 })).toBeNull()
+    })
+    it.each([['八卦山', 24.079, 120.548, '彰化'], ['高美濕地', 24.312, 120.55, '台中'], ['北投', 25.137, 121.507, '台北'], ['十分瀑布', 25.0485, 121.7876, '平溪'], ['猴硐', 25.087, 121.827, '九份'], ['芹壁', 26.226, 119.99, '馬祖'], ['太魯閣', 24.158, 121.622, '花蓮']])('台灣：%s', (_n, lat, lng, name) => {
+        expect(nearestCity({ lat, lng })?.name).toBe(name)
+    })
+    it.each([['大溪地蜜月', ''], ['舊金山 金門大橋', 'us'], ['東京 池上本門寺', 'jp'], ['日月潭兩天一夜', 'tw']])('行程名稱「%s」猜國家，不會被台灣的地名誤中', (title, country) => {
+        expect(guessCountry({ title, days: [] })).toBe(country)
+    })
+    it('桃園機場不算去過哪座城市', () => {
+        expect(nearestCity({ lat: 25.08, lng: 121.232 })).toBeNull()
     })
 
     it('取樣保留頭尾、不超過上限', () => {

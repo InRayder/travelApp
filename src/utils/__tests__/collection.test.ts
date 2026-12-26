@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest'
 import airports from '../../data/airports.json'
-import { ACH_ART } from '../../data/badgeArt'
+import { ACH_ART, CITY_ART } from '../../data/badgeArt'
 import { ACHIEVEMENTS } from '../../data/achievements'
+import { CITIES } from '../../data/cities'
 import japan from '../../data/japanMap.json'
 import korea from '../../data/koreaMap.json'
 import taiwan from '../../data/taiwanMap.json'
@@ -190,6 +191,12 @@ describe('台灣、韓國的縣市', () => {
 
 describe('貼紙的圖', () => {
     it('36 張成就都有圖', () => { expect(Object.keys(ACH_ART).sort()).toEqual(ACHIEVEMENTS.map(a => a.id).sort()) })
+    it('台灣、日本、韓國的城市都有自己的圖，沒有重複，也沒有對不到城市的圖', () => {
+        const names = CITIES.filter(c => ['tw', 'jp', 'kr'].includes(c[1])).map(c => c[0])
+        expect(names.filter(n => !CITY_ART[n])).toEqual([])
+        expect(Object.keys(CITY_ART).filter(n => !names.includes(n))).toEqual([])
+        expect(new Set(Object.values(CITY_ART).map(a => a[1])).size).toBe(names.length)
+    })
     it('地名當成純文字；太長會截斷', () => {
         const svg = badgeSvg({ id: 'kind:shrine', name: '<img src=x onerror=1>'.repeat(3), date: '2027-01-08' })
         expect(svg).not.toContain('<img')
