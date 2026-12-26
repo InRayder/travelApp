@@ -60,6 +60,34 @@ export const WEARS: Wear[] = [
     { id: 'quill', slot: 'hand', name: '羽毛筆', how: '拿到成就「手札完成」', need: { ach: 'book' } },
     { id: 'bouquet', slot: 'hand', name: '花束', how: '拿到成就「完美伴侶」', need: { ach: 'couple' } },
     { id: 'softcream', slot: 'hand', name: '抹茶霜淇淋', how: '拿到成就「甜點胃」', need: { ach: 'sweet' } },
+    // 全身套裝拆開的每一件：條件跟整套一樣，所以會一次拿到
+    { id: 'ninjahood', slot: 'hat', name: '忍者頭巾', how: '去過 5 座城堡', need: { kind: 'castle', n: 5 } },
+    { id: 'ninjasuit', slot: 'body', name: '忍者服', how: '去過 5 座城堡', need: { kind: 'castle', n: 5 } },
+    { id: 'katana', slot: 'back', name: '忍者刀', how: '去過 5 座城堡', need: { kind: 'castle', n: 5 } },
+    { id: 'shuriken', slot: 'hand', name: '手裏劍', how: '去過 5 座城堡', need: { kind: 'castle', n: 5 } },
+    { id: 'tabi', slot: 'feet', name: '忍者足袋', how: '去過 5 座城堡', need: { kind: 'castle', n: 5 } },
+    { id: 'dinohood', slot: 'hat', name: '恐龍頭套', how: '去過 3 間博物館', need: { kind: 'museum', n: 3 } },
+    { id: 'dinosuit', slot: 'body', name: '恐龍裝', how: '去過 3 間博物館', need: { kind: 'museum', n: 3 } },
+    { id: 'dinotail', slot: 'back', name: '恐龍尾巴', how: '去過 3 間博物館', need: { kind: 'museum', n: 3 } },
+    { id: 'dinofeet', slot: 'feet', name: '恐龍腳', how: '去過 3 間博物館', need: { kind: 'museum', n: 3 } },
+    { id: 'helmet', slot: 'hat', name: '太空頭盔', how: '去過 10 座城市', need: { cities: 10 } },
+    { id: 'spacesuit', slot: 'body', name: '太空衣', how: '去過 10 座城市', need: { cities: 10 } },
+    { id: 'lifepack', slot: 'back', name: '氧氣背包', how: '去過 10 座城市', need: { cities: 10 } },
+    { id: 'starflag', slot: 'hand', name: '星星旗', how: '去過 10 座城市', need: { cities: 10 } },
+    { id: 'moonboots', slot: 'feet', name: '月球靴', how: '去過 10 座城市', need: { cities: 10 } },
+    { id: 'wizhat', slot: 'hat', name: '魔法帽', how: '去過 3 座遊樂園', need: { kind: 'park', n: 3 } },
+    { id: 'robe', slot: 'body', name: '魔法長袍', how: '去過 3 座遊樂園', need: { kind: 'park', n: 3 } },
+    { id: 'wand', slot: 'hand', name: '魔法棒', how: '去過 3 座遊樂園', need: { kind: 'park', n: 3 } },
+    { id: 'curlshoes', slot: 'feet', name: '翹翹鞋', how: '去過 3 座遊樂園', need: { kind: 'park', n: 3 } },
+    { id: 'gat', slot: 'hat', name: '韓式紗帽', how: '去過首爾', need: { city: '首爾' } },
+    { id: 'hanbok', slot: 'body', name: '韓服長袍', how: '去過首爾', need: { city: '首爾' } },
+    { id: 'fan', slot: 'hand', name: '花扇', how: '去過首爾', need: { city: '首爾' } },
+    { id: 'kkotsin', slot: 'feet', name: '花鞋', how: '去過首爾', need: { city: '首爾' } },
+    { id: 'lionhead', slot: 'hat', name: '獅頭', how: '去過 5 間寺廟', need: { kind: 'temple', n: 5 } },
+    { id: 'lionsuit', slot: 'body', name: '獅身', how: '去過 5 間寺廟', need: { kind: 'temple', n: 5 } },
+    { id: 'liontail', slot: 'back', name: '獅尾', how: '去過 5 間寺廟', need: { kind: 'temple', n: 5 } },
+    { id: 'silkball', slot: 'hand', name: '繡球', how: '去過 5 間寺廟', need: { kind: 'temple', n: 5 } },
+    { id: 'lionfeet', slot: 'feet', name: '獅腳', how: '去過 5 間寺廟', need: { kind: 'temple', n: 5 } },
     // 生活服裝：用點數換
     { id: 'cap', slot: 'hat', name: '棒球帽', how: '15 點', cost: 15 },
     { id: 'beret', slot: 'hat', name: '貝雷帽', how: '15 點', cost: 15 },
@@ -84,6 +112,17 @@ export const WEARS: Wear[] = [
     { id: 'socks', slot: 'feet', name: '條紋襪', how: '10 點', cost: 10 },
     { id: 'sneaker', slot: 'feet', name: '紅布鞋', how: '15 點', cost: 15 },
     { id: 'bunny', slot: 'feet', name: '兔兔拖鞋', how: '20 點', cost: 20 },
+]
+
+/** 全身套裝：一次穿上好幾件。每一件都在 WEARS 裡，也能拆開跟別的搭 */
+export interface WearSet extends Gear { on: Partial<Record<Slot, string>> }
+export const SETS: WearSet[] = [
+    { id: 'ninja', name: '忍者套裝', how: '去過 5 座城堡', need: { kind: 'castle', n: 5 }, on: { hat: 'ninjahood', body: 'ninjasuit', back: 'katana', hand: 'shuriken', feet: 'tabi' } },
+    { id: 'dino', name: '恐龍套裝', how: '去過 3 間博物館', need: { kind: 'museum', n: 3 }, on: { hat: 'dinohood', body: 'dinosuit', back: 'dinotail', feet: 'dinofeet' } },
+    { id: 'space', name: '太空人套裝', how: '去過 10 座城市', need: { cities: 10 }, on: { hat: 'helmet', body: 'spacesuit', back: 'lifepack', hand: 'starflag', feet: 'moonboots' } },
+    { id: 'wizard', name: '魔法師套裝', how: '去過 3 座遊樂園', need: { kind: 'park', n: 3 }, on: { hat: 'wizhat', body: 'robe', hand: 'wand', feet: 'curlshoes' } },
+    { id: 'hanbok', name: '韓服套裝', how: '去過首爾', need: { city: '首爾' }, on: { hat: 'gat', body: 'hanbok', hand: 'fan', feet: 'kkotsin' } },
+    { id: 'lion', name: '醒獅套裝', how: '去過 5 間寺廟', need: { kind: 'temple', n: 5 }, on: { hat: 'lionhead', body: 'lionsuit', back: 'liontail', hand: 'silkball', feet: 'lionfeet' } },
 ]
 
 export const BACKS: Gear[] = [

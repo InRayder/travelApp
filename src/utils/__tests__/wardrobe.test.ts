@@ -7,9 +7,9 @@ import { DOLL_PARTS, PART_BOX, THUMB_BOX } from '../../components/mascot/wardrob
 import { TD_BOOK, TD_HERO } from '../../components/today/art'
 import { PLACE_SCENES } from '../../components/today/placeScenes'
 import { ACHIEVEMENTS } from '../../data/achievements'
-import { BACKS, WEARS } from '../../data/wardrobe'
+import { BACKS, SETS, WEARS } from '../../data/wardrobe'
 import { buildCollection, type TripFacts } from '../collection'
-import { cleanName, cleanOutfit, cleanWardrobe, earnedPoints, emptyWardrobe, joinBought, lookOf, MAX_LOOKS, outfitKey, ownedGear, pointsLeft, progress } from '../wardrobe'
+import { cleanName, cleanOutfit, cleanWardrobe, earnedPoints, emptyWardrobe, gearNames, joinBought, lookOf, MAX_LOOKS, outfitKey, ownedGear, pointsLeft, progress, setKeys } from '../wardrobe'
 
 const facts = (o: Partial<TripFacts> = {}): TripFacts => ({ v: 1, title: '九州', start: '2026-07-04', end: '2026-07-08', places: [], moves: [], hits: {}, updatedAt: '', ...o })
 const castle = (n: number) => Array.from({ length: n }, (_, i) => ({ n: `城 ${i}`, d: '2026-07-04', k: 'castle' as const }))
@@ -51,6 +51,15 @@ describe('衣櫃', () => {
         expect(ownedGear(c, { 'hat:cap': 15 }).has('hat:cap')).toBe(true)
         expect(WEARS.some(w => w.need && w.cost)).toBe(false)
         expect(new Set(WEARS.map(w => w.id)).size).toBe(WEARS.length)
+    })
+    it('套裝的每一件都存在、部位對、條件和整套一樣，達成就整套都有', () => {
+        for (const s of SETS) for (const [slot, id] of Object.entries(s.on)) {
+            const w = WEARS.find(x => x.id === id)
+            expect([w?.slot, w?.need], `${s.name} ${id}`).toEqual([slot, s.need])
+        }
+        const own = ownedGear(collect(facts({ places: castle(5) }))), ninja = SETS.find(s => s.id === 'ninja')!
+        expect(setKeys(ninja.on).every(k => own.has(k))).toBe(true)
+        expect(gearNames([...setKeys(ninja.on), 'hat:kabuto'])).toEqual(['忍者套裝', '武士頭盔'])
     })
     it('兩台裝置各換一件，兩件都留；亂掉的紀錄會整理', () => {
         const a = cleanWardrobe({ on: { hat: 'knit' }, buy: { 'hat:cap': 15, 'hat:kabuto': 1, evil: 3 } }), b = cleanWardrobe({ buy: { 'feet:socks': 'x' } })

@@ -55,7 +55,7 @@
             </div>
             <section v-for="s in sections" :key="s.id" class="mt-4" :data-test="`wardrobe-group-${s.id}`">
               <h2 v-if="s.name" class="mb-2 font-bold">{{ s.name }} <span class="font-normal text-sm text-[#6E695F]">{{ s.hint }}</span></h2>
-              <div class="grid gap-2.5" :class="tab === 'bg' ? 'grid-cols-2 lg:grid-cols-3' : 'grid-cols-3 lg:grid-cols-4'">
+              <div class="grid gap-2.5" :class="tab === 'bg' || tab === 'set' ? 'grid-cols-2 lg:grid-cols-3' : 'grid-cols-3 lg:grid-cols-4'">
               <button v-for="g in s.items" :key="g.key" type="button" class="relative flex flex-col rounded-2xl bg-white p-1.5 pb-2 text-center ring-1" :class="g.on ? 'ring-3 ring-[#E6B422]' : 'ring-[#EDE6D3]'" :aria-pressed="g.on" :data-test="`gear-${g.key}`" @click="pick(g)">
                 <!-- eslint-disable-next-line vue/no-v-html -- 都是 App 自己畫的圖 -->
                 <span class="block rounded-xl overflow-hidden [&>svg]:w-full [&>svg]:h-full" :class="[tab === 'bg' ? 'aspect-[362/280]' : 'aspect-square p-2 bg-[#F6F1E3]', g.owned ? '' : tab === 'bg' ? 'opacity-75' : 'opacity-50']" v-html="g.art"></span>
@@ -63,7 +63,7 @@
                 <span class="block text-xs leading-snug text-[#6E695F] text-balance tabular-nums [word-break:keep-all]">{{ g.how }}</span>
                 <span v-if="g.owned && (g.need || g.cost)" class="block text-xs font-bold text-[#4C7A34]"><font-awesome-icon icon="fa-solid fa-check" class="mr-1" />{{ g.cost ? '換到了' : '已收集' }}</span>
                 <span v-if="!g.owned && !g.cost && g.goal > 1" class="block text-xs text-[#6E695F] tabular-nums">{{ g.have }} / {{ g.goal }}</span>
-                <i v-if="isNew(g.key)" class="absolute right-1.5 top-1.5 px-1.5 rounded-full bg-[#C23B3B] text-white text-xs leading-5 font-bold not-italic">新</i>
+                <i v-if="isNew(g)" class="absolute right-1.5 top-1.5 px-1.5 rounded-full bg-[#C23B3B] text-white text-xs leading-5 font-bold not-italic">新</i>
                 <span v-else-if="!g.owned" class="absolute right-2 top-2 w-6 h-6 rounded-full bg-[#2E2C29]/70 text-white text-[11px] flex items-center justify-center"><font-awesome-icon icon="fa-solid fa-lock" /><span class="sr-only">還沒拿到，可以試穿</span></span>
               </button>
               </div>
@@ -84,42 +84,44 @@ import ConfirmModal from '../components/ConfirmModal.vue'
 import DollStage from '../components/mascot/DollStage.vue'
 import LookCard from '../components/mascot/LookCard.vue'
 import { backdropThumb } from '../components/mascot/backdrop'
-import { wearThumb } from '../components/mascot/doll'
+import { dollSvg, wearThumb } from '../components/mascot/doll'
 import { useConfirmModal } from '../composables/useConfirmModal'
-import { BACKS, POINTS, SLOTS, WEARS, type Gear, type Slot } from '../data/wardrobe'
+import { BACKS, POINTS, SETS, SLOTS, WEARS, type Gear, type Slot } from '../data/wardrobe'
 import { collection, fillPastTrips } from '../services/collection'
 import { buyGear, looks, markGearSeen, newGear, owned, points, removeLook, renameLook, saveLook, wear, wearing } from '../services/wardrobe'
 import { useNotificationStore } from '../stores/notification'
 import { useTripStore } from '../stores/trip'
-import { cleanOutfit, MAX_LOOKS, NAME_MAX, outfitKey, progress, wearKey, type Outfit, type SavedLook } from '../utils/wardrobe'
+import { cleanOutfit, MAX_LOOKS, NAME_MAX, outfitKey, progress, setKeys, wearKey, type Outfit, type SavedLook } from '../utils/wardrobe'
 
-type Tab = Slot | 'bg'
-const TABS: { id: Tab; name: string }[] = [...SLOTS, { id: 'bg', name: '背景' }]
+type Tab = Slot | 'set' | 'bg'
+const TABS: { id: Tab; name: string }[] = [{ id: 'set', name: '套裝' }, ...SLOTS, { id: 'bg', name: '背景' }]
 const TOTAL = WEARS.length + BACKS.length
 const ask = useConfirmModal(), notify = useNotificationStore(), store = useTripStore()
 const stage = ref<InstanceType<typeof DollStage> | null>(null)
 const tab = ref<Tab>('hat')
 
-/** 還沒拿到、正在試的那一件：只給看，不會存 */
-const trial = ref<{ slot: Tab; id: string; name: string; how: string; have: number; goal: number; cost?: number } | null>(null)
-const shown = computed(() => {
-  const t = trial.value, w = wearing.value
-  return !t ? w : t.slot === 'bg' ? { ...w, bg: t.id } : { ...w, on: { ...w.on, [t.slot]: t.id } }
-})
+/** 還沒拿到、正在試的那一件（或一套）：只給看，不會存 */
+const trial = ref<{ key: string; name: string; how: string; have: number; goal: number; cost?: number; look: { on?: Outfit; bg?: string } } | null>(null)
+const shown = computed(() => ({ ...wearing.value, ...trial.value?.look }))
 
 const items = computed(() => {
-  const slot = tab.value, list: Gear[] = slot === 'bg' ? BACKS : WEARS.filter(w => w.slot === slot)
-  return list.map(g => {
-    const key = slot === 'bg' ? `bg:${g.id}` : wearKey(slot, g.id), p = g.need ? progress(g.need, collection.value) : { have: 0, goal: 0 }
+  const slot = tab.value, list: (Gear & { on?: Outfit })[] = slot === 'bg' ? BACKS : slot === 'set' ? SETS : WEARS.filter(w => w.slot === slot)
+  return list.map(({ on: whole, ...g }) => {
+    const p = g.need ? progress(g.need, collection.value) : { have: 0, goal: 0 }
+    // 點下去會變成什麼樣子：套裝是整身換掉，其他只換那一個部位
+    const look: { on?: Outfit; bg?: string } = slot === 'bg' ? { bg: g.id } : { on: whole || { ...wearing.value.on, [slot]: g.id } }
     return {
-      ...g, ...p, key, slot, owned: owned.value.has(key), on: (slot === 'bg' ? shown.value.bg : shown.value.on[slot]) === g.id,
-      art: slot === 'bg' ? backdropThumb(g.id) : wearThumb(slot, g.id),
+      ...g, ...p, look, slot, key: `${slot}:${g.id}`,
+      owned: whole ? setKeys(whole).every(k => owned.value.has(k)) : owned.value.has(`${slot}:${g.id}`),
+      on: slot === 'bg' ? shown.value.bg === g.id : whole ? outfitKey(shown.value.on) === outfitKey(whole) : shown.value.on[slot as Slot] === g.id,
+      art: slot === 'bg' ? backdropThumb(g.id) : whole ? dollSvg(whole) : wearThumb(slot, g.id),
     }
   })
 })
 type Item = (typeof items.value)[number]
 const sections = computed<{ id: string; name: string; hint: string; items: Item[] }[]>(() => {
   if (tab.value === 'bg') return [{ id: 'bg', name: '', hint: '', items: items.value }]
+  if (tab.value === 'set') return [{ id: 'set', name: '全身套裝', hint: '點一下整身換上，也能拆開搭', items: items.value }]
   return [
     { id: 'special', name: '特色服裝', hint: '去過、達成了就拿到', items: items.value.filter(g => g.need) },
     { id: 'daily', name: '生活服裝', hint: '用點數換', items: items.value.filter(g => !g.need) },
@@ -128,23 +130,23 @@ const sections = computed<{ id: string; name: string; hint: string; items: Item[
 /** 用點數換正在試的那一件，換到就直接穿著 */
 function buy() {
   const t = trial.value
-  if (!t || t.slot === 'bg' || !buyGear(wearKey(t.slot, t.id))) return
-  change({ on: { ...wearing.value.on, [t.slot]: t.id } })
+  if (!t || !buyGear(t.key)) return
+  change(t.look)
   notify.add(`換到「${t.name}」了，還剩 ${points.value} 點`, 'success')
   stage.value?.jump()
 }
 function change(next: { on?: Outfit; bg?: string }) { trial.value = null; wear(next) }
 function pick(g: Item) {
-  markGearSeen([g.key])
-  if (!g.owned) trial.value = g.on ? null : { slot: g.slot, id: g.id, name: g.name, how: g.how, have: g.have, goal: g.goal, cost: g.cost }
-  else if (g.slot === 'bg') change({ bg: g.id })
-  else {
+  // 還沒拿到、只是試穿的不算看過，之後拿到才標得出「新」
+  if (g.owned) markGearSeen(g.slot === 'set' && g.look.on ? setKeys(g.look.on) : [g.key])
+  if (!g.owned) trial.value = g.on ? null : g
+  else if (g.on && g.slot !== 'bg') {
+    // 再點一次就脫下
     const on = { ...wearing.value.on }
-    if (g.on) delete on[g.slot]
-    else on[g.slot] = g.id
-    change({ on })
-  }
-  if (g.slot === 'bg') stage.value?.jump()
+    if (g.slot !== 'set') delete on[g.slot]
+    change({ on: g.slot === 'set' ? {} : on })
+  } else change(g.look)
+  if (g.slot === 'bg' || g.slot === 'set') stage.value?.jump()
   else stage.value?.react(g.slot)
 }
 function shuffle() {
@@ -178,8 +180,9 @@ async function save() {
 }
 const askRemove = (l: SavedLook) => ask.open('刪除這一套？', `「${l.name}」會從衣櫃拿掉。已經貼在手札上的不受影響。`, () => removeLook(l.id))
 
-const isNew = (key: string) => newGear.value.has(key)
-const fresh = (t: Tab) => [...newGear.value].some(k => k.startsWith(`${t}:`))
+const freshSet = (on: Outfit) => setKeys(on).every(k => newGear.value.has(k))
+const isNew = (g: Item) => (g.slot === 'set' ? !!g.look.on && freshSet(g.look.on) : newGear.value.has(g.key))
+const fresh = (t: Tab) => (t === 'set' ? SETS.some(s => freshSet(s.on)) : [...newGear.value].some(k => k.startsWith(`${t}:`)))
 onMounted(() => { void fillPastTrips(); tab.value = TABS.find(t => fresh(t.id))?.id || 'hat' })
 // 導覽只是路過，新拿到的還是要標「新」
 onBeforeUnmount(() => store.tour || markGearSeen(owned.value))

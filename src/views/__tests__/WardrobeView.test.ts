@@ -92,6 +92,25 @@ describe('阿琵的衣櫃', () => {
         expect(owned.value.has('neck:bow')).toBe(true)
         expect(points.value).toBe(0)
     })
+    it('套裝：沒拿到先試穿整身，拿到後點一下整身換上，再點一次脫下', async () => {
+        const ninja = { hat: 'ninjahood', body: 'ninjasuit', back: 'katana', hand: 'shuriken', feet: 'tabi' }
+        collectionState.local = { a: castles(4) }
+        const w = open()
+        await w.find(t('wardrobe-tab-set')).trigger('click')
+        await w.find(t('gear-set:ninja')).trigger('click')
+        expect(w.find(t('wardrobe-trial')).text()).toContain('現在 4 / 5')
+        expect(w.find(t('doll-stage')).attributes('aria-label')).toContain('忍者服')
+        expect(wearing.value.on).toEqual({ hat: 'bamboo' })
+        await w.find(t('wardrobe-untry')).trigger('click')
+        collectionState.local = { a: castles(5) }
+        await flushPromises()
+        expect(w.find(t('gear-set:ninja')).text()).toContain('新')
+        await w.find(t('gear-set:ninja')).trigger('click')
+        expect(wearing.value.on).toEqual(ninja)
+        expect(w.find(t('gear-set:ninja')).attributes('aria-pressed')).toBe('true')
+        await w.find(t('gear-set:ninja')).trigger('click')
+        expect(wearing.value.on).toEqual({})
+    })
     it('隨便搭只會用到有的', async () => {
         const w = open()
         for (let i = 0; i < 20; i++) {

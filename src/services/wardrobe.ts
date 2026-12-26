@@ -6,7 +6,7 @@
 import { computed, ref, watch } from 'vue'
 import { collection, myDoc } from './collection'
 import { useNotificationStore } from '../stores/notification'
-import { cleanName, cleanOutfit, cleanWardrobe, costOf, gearName, isStarter, joinBought, MAX_LOOKS, ownedGear, pointsLeft, type Outfit, type SavedLook } from '../utils/wardrobe'
+import { cleanName, cleanOutfit, cleanWardrobe, costOf, gearNames, isStarter, joinBought, MAX_LOOKS, ownedGear, pointsLeft, type Outfit, type SavedLook } from '../utils/wardrobe'
 
 const TOLD_KEY = 'easy_trip_wardrobe_told_v1'
 const SEEN_KEY = 'easy_trip_wardrobe_seen_v1'
@@ -79,7 +79,8 @@ export function startWardrobe() {
             if (!news.length) return
             news.forEach(k => told.add(k))
             saveSet(TOLD_KEY, told)
-            notify.add(news.length === 1 ? `阿琵的衣櫃多了「${gearName(news[0])}」` : `阿琵的衣櫃多了 ${news.length} 樣：${news.slice(0, 2).map(gearName).join('、')}${news.length > 2 ? '…' : ''}`, 'success', 6000)
+            const names = gearNames(news)
+            notify.add(names.length === 1 ? `阿琵的衣櫃多了「${names[0]}」` : `阿琵的衣櫃多了 ${names.length} 樣：${names.slice(0, 2).join('、')}${names.length > 2 ? '…' : ''}`, 'success', 6000)
         }, 2600)
     }, { immediate: true })
 }

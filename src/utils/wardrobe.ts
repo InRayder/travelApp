@@ -1,5 +1,5 @@
 /** 衣櫃（純函式）：從圖鑑算出有哪些裝扮和背景、整理存起來的穿搭 */
-import { BACKS, POINTS, WEARS, type Need, type Slot } from '../data/wardrobe'
+import { BACKS, POINTS, SETS, WEARS, type Need, type Slot } from '../data/wardrobe'
 import type { Collection } from './collection'
 
 /** 每個部位一次一件 */
@@ -52,6 +52,14 @@ export function joinBought(base: Wardrobe, other: Wardrobe): Wardrobe {
     return more ? { ...base, buy: { ...other.buy, ...base.buy } } : base
 }
 export const gearName = (key: string) => { const [slot, id] = key.split(':'); return (slot === 'bg' ? BACKS.find(b => b.id === id) : WEARS.find(w => w.slot === slot && w.id === id))?.name || '' }
+
+/** 一套裡的每一件（wearKey） */
+export const setKeys = (on: Outfit) => Object.entries(on).map(([slot, id]) => wearKey(slot as Slot, id))
+/** 新拿到的東西叫什麼：整套一起拿到就說套裝的名字，不一件一件列 */
+export function gearNames(keys: string[]): string[] {
+    const whole = SETS.filter(s => setKeys(s.on).every(k => keys.includes(k))), inSet = new Set(whole.flatMap(s => setKeys(s.on)))
+    return [...whole.map(s => s.name), ...keys.filter(k => !inSet.has(k)).map(gearName)]
+}
 
 /** 只留清單裡有的；給 owned 的話，還沒拿到的也拿掉 */
 export function cleanOutfit(raw: unknown, owned?: Set<string>): Outfit {
