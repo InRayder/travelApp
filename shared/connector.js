@@ -7,10 +7,10 @@
 export const MCP_PATH = '/api/mcp'
 
 /**
- * 聊天 App 能要的權限。之後要多一種（例如 0.12 的「我的頁面」）就加在這裡，
+ * 聊天 App 能要的權限。之後要多一種就加在這裡，
  * 再到 api/_lib/mcpTools.js 加上標了這個權限的工具；已經連好的人用到時，會再請他同意一次。
  */
-export const SCOPES = { read: 'trips:read', propose: 'trips:propose' }
+export const SCOPES = { read: 'trips:read', propose: 'trips:propose', pages: 'pages:draft' }
 export const ALL_SCOPES = Object.values(SCOPES)
 
 /**

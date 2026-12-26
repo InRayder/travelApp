@@ -175,7 +175,7 @@ import { startWardrobe } from './services/wardrobe'
 import { startCollection } from './services/collection'
 import { startMenu } from './services/menu'
 import { startExamplePages } from './services/examplePages'
-import { startPages } from './services/myPages'
+import { newDrafts, startPages, syncPages } from './services/myPages'
 
 import { SpeedInsights } from "@vercel/speed-insights/vue"
 
@@ -331,10 +331,12 @@ async function remindProposals() {
   if (document.hidden || !authStore.isSignedIn || route.path === '/connect' || Date.now() - proposalsCheckedAt < PROPOSALS_CHECK_MS) return
   proposalsCheckedAt = Date.now()
   if (!await checkLinked().catch(() => false)) return
-  await loadProposals().catch(() => {})
+  await Promise.all([loadProposals().catch(() => {}), syncPages()])
   const fresh = connectorState.proposals.filter(p => !toldProposals.has(p.id))
   fresh.forEach(p => toldProposals.add(p.id))
   if (fresh.length) notify.add(`${[...new Set(fresh.map(p => APP_NAMES[p.app]))].join('、')} 提了 ${fresh.length} 份行程修改，到「設定 → 已連接的服務」看`, 'info', 8000)
+  const drafts = newDrafts()
+  if (drafts.length && !route.path.endsWith('/draft')) notify.add(`Claude 做好了「${drafts[0].name}」${drafts.length > 1 ? `等 ${drafts.length} 頁` : ''}，到「更多 → 我的頁面」預覽`, 'info', 8000)
 }
 watch(() => authStore.isSignedIn, () => { void remindProposals() }, { immediate: true })
 onMounted(() => document.addEventListener('visibilitychange', remindProposals))

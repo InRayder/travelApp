@@ -63,6 +63,16 @@ export const pageOf = (id: string) => myPages.value.find(p => p.id === id)
 /** 會出現在選單的 */
 export const activePages = computed(() => myPages.value.filter(p => p.on))
 
+/** Claude 放進來、這台裝置還沒提醒過的草稿；問過就算提醒了 */
+const TOLD_KEY = 'easy_trip_page_told_v1'
+export function newDrafts(): MyPage[] {
+    let told: string[] = []
+    try { told = JSON.parse(localStorage.getItem(TOLD_KEY) || '[]') } catch { /* 壞了就再提醒一次 */ }
+    const now = myPages.value.filter(p => p.draft?.source === 'claude')
+    try { localStorage.setItem(TOLD_KEY, JSON.stringify(now.map(p => p.draft!.hash))) } catch { /* 存不下就下次再提醒 */ }
+    return now.filter(p => !told.includes(p.draft!.hash))
+}
+
 const codeId = (id: string, hash: string) => `${id}.${hash}`
 const dataId = (id: string) => `${id}.data`
 const metaOf = ({ id: _id, ...p }: MyPage) => JSON.stringify(p)
@@ -93,10 +103,11 @@ export async function addDraft(raw: string, to?: string, source: PageVersion['so
     return id
 }
 
-/** 啟用草稿：原本那版留著，可以退回 */
-export async function enableDraft(id: string, o: { name: string; icon: string; color: string; allow: PageDataId[] }) {
+/** 啟用草稿：原本那版留著，可以退回。hash：使用者看過的是哪一份，剛好被換掉就不啟用 */
+export async function enableDraft(id: string, o: { name: string; icon: string; color: string; allow: PageDataId[]; hash?: string }) {
     const p = pageOf(id)
     if (!p?.draft) return
+    if (o.hash && o.hash !== p.draft.hash) throw new Error('草稿剛剛換成新的了，看過再啟用')
     const old = [p.cur, ...p.old].flatMap(v => v && v.hash !== p.draft!.hash ? v : []).slice(0, PAGE_LIMITS.old)
     await save({ ...p, name: o.name.trim().slice(0, PAGE_LIMITS.name) || p.draft.name, icon: o.icon, color: o.color, allow: o.allow.filter(k => p.draft!.needs.includes(k)), on: true, cur: p.draft, old, draft: null })
 }

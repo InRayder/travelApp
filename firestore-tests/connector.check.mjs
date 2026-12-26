@@ -80,13 +80,20 @@ for (const mode of [undefined, 'auto']) {
   const tag = mode ? '新版協定' : '舊版協定'
   t(`${tag}：連得上`, done === null, String(done))
   const { tools } = await client.listTools()
-  t(`${tag}：三個工具，讀的都標唯讀`, tools.length === 3 && tools.filter(x => x.annotations.readOnlyHint).map(x => x.name).join() === 'list_trips,get_trip', JSON.stringify(tools.map(x => x.name)))
+  t(`${tag}：七個工具，讀的都標唯讀`, tools.length === 7 && tools.filter(x => x.annotations.readOnlyHint).map(x => x.name).join() === 'list_trips,get_trip,get_page_spec,list_pages,get_page', JSON.stringify(tools.map(x => x.name)))
   const list = text(await client.callTool({ name: 'list_trips', arguments: {} }))
   t(`${tag}：列出行程`, list.trips?.[0]?.end_date === '2027-01-04' && list.trips[0].can_propose, JSON.stringify(list))
   const trip = text(await client.callTool({ name: 'get_trip', arguments: { trip_id: tripId } }))
   t(`${tag}：看得到站，看不到確認碼和花費`, trip.days?.[0].stops[0].title === '門司港' && !/CODE9|777/.test(JSON.stringify(trip)), JSON.stringify(trip))
   const p = text(await client.callTool({ name: 'propose_changes', arguments: { trip_id: tripId, reason: '晚點出門', changes: [{ type: 'update', stop_id: 'e1', time: '11:00' }] } }))
   t(`${tag}：提出修改`, p.status === 'waiting_for_user' && p.review_url.startsWith(`${origin}/connect?p=`), JSON.stringify(p))
+  const html = `<!doctype html><html><head><script type="application/json" id="easy-trip">{"format":1,"name":"集章","icon":"stamp","needs":["trip"]}</script></head><body>${tag}</body></html>`
+  const had = text(await client.callTool({ name: 'list_pages', arguments: {} })).pages?.[0]?.page_id
+  const d = text(await client.callTool({ name: 'save_page_draft', arguments: { html, ...(had ? { page_id: had } : {}) } }))
+  t(`${tag}：存頁面草稿`, d.status === 'waiting_for_user' && d.review_url === `${origin}/pages/${d.page_id}/draft`, JSON.stringify(d))
+  const row = (await db.doc(`users/${uid}/pages/${d.page_id}`).get()).data()
+  t(`${tag}：雲端那份 App 讀得懂，沒有啟用`, row?.v === 1 && typeof row.up?.toMillis === 'function' && !JSON.parse(row.body).on && JSON.parse(row.body).draft.source === 'claude', JSON.stringify(row))
+  t(`${tag}：拿得回同一份程式`, text(await client.callTool({ name: 'get_page', arguments: { page_id: d.page_id } })).html === html)
   await client.close()
 }
 const { body: { proposals } } = await app('/api/mcp?action=proposals')

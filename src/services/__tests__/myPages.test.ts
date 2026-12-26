@@ -12,7 +12,9 @@ vi.mock('../../utils/idb', () => {
 vi.mock('../firebase', () => ({ isCloudConfigured: false, getFirebase: vi.fn() }))
 vi.mock('../../stores/auth', () => ({ useAuthStore: () => ({ user: null }) }))
 
-import { activePages, addDraft, changePage, dropDraft, enableDraft, markClosed, markOpen, myPages, pageCode, pageOf, pagesState, pageStored, removePage, restoreVersion, storePageData, wasStuck } from '../myPages'
+import { activePages, addDraft, changePage, dropDraft, enableDraft, markClosed, markOpen, myPages, newDrafts, pageCode, pageOf, pagesState, pageStored, removePage, restoreVersion, storePageData, wasStuck } from '../myPages'
+// @ts-expect-error 伺服器的程式沒有型別
+import { savePageDraft } from '../../../api/_lib/pageDrafts.js'
 import { PAGE_LIMITS } from '../../../shared/pageSpec'
 
 const html = (n: string, needs: string[] = ['trip']) => `<!doctype html><html><head><script type="application/json" id="easy-trip">${JSON.stringify({ format: 1, name: '集章', icon: 'stamp', needs })}</script></head><body>${n}</body></html>`
@@ -43,6 +45,30 @@ describe('我的頁面', () => {
         expect(pageOf(id)!.old).toHaveLength(PAGE_LIMITS.old)
         // 用不到的程式碼清掉：1 份設定＋現在這版＋3 份舊版
         expect(pagesState.docs.size).toBe(5)
+    })
+    it('Claude 放的草稿只提醒一次；看過以後被換掉就不能直接啟用', async () => {
+        await addDraft(html('自己貼的'))
+        const id = await addDraft(html('Claude 做的'), undefined, 'claude'), seen = pageOf(id)!.draft!.hash
+        expect(newDrafts().map(p => p.id)).toEqual([id])
+        expect(newDrafts()).toEqual([])
+        await addDraft(html('又改了'), id, 'claude')
+        await expect(enableDraft(id, { ...look, allow: [], hash: seen })).rejects.toThrow('換成新的')
+        expect(pageOf(id)!.cur).toBeNull()
+        expect(newDrafts().map(p => p.id)).toEqual([id])
+    })
+    it('連接器寫進雲端的草稿，App 讀得懂也能啟用', async () => {
+        const cloud = new Map<string, { at: string; body: string }>()
+        const doc = (path: string) => ({ path, id: path.split('/').pop()!, get: async () => ({ data: () => cloud.get(path) }) })
+        const db = {
+            doc, collection: () => ({ listDocuments: async () => [...cloud.keys()].map(doc) }),
+            runTransaction: (f: (tx: unknown) => unknown) => f({ get: (r: ReturnType<typeof doc>) => r.get(), set: (r: { path: string }, d: { at: string; body: string }) => { cloud.set(r.path, d) } }),
+        }
+        const r = await savePageDraft(db, 'me', { html: html('Claude 做的') }, Date.now(), null) as { id: string }
+        for (const [path, d] of cloud) pagesState.docs.set(path.split('/').pop()!, d.body)
+        const draft = pageOf(r.id)!.draft!
+        expect(await pageCode(r.id, draft.hash)).toBe(html('Claude 做的'))
+        await enableDraft(r.id, { ...look, allow: ['trip'], hash: draft.hash })
+        expect(activePages.value.map(p => p.id)).toContain(r.id)
     })
     it('不要草稿：新的整頁不留，已啟用的繼續用舊版', async () => {
         const id = await addDraft(html('a'))

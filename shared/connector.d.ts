@@ -1,5 +1,5 @@
 export const MCP_PATH: string
-export const SCOPES: { read: string; propose: string }
+export const SCOPES: { read: string; propose: string; pages: string }
 export const ALL_SCOPES: string[]
 
 export type ClientKind = 'claude' | 'code'

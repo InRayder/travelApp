@@ -10,8 +10,18 @@
         </div>
       </header>
 
-      <p v-if="pagesState.loaded && !page?.draft" class="py-16 text-center text-sm text-[#6E695F]">沒有要看的草稿。</p>
-      <div v-else-if="page?.draft" class="grid gap-5 lg:items-start" :class="width === 'wide' ? '' : 'lg:grid-cols-[430px_minmax(0,1fr)]'">
+      <div v-if="!page?.draft" class="py-16 text-center text-sm text-[#6E695F]" data-test="page-no-draft">
+        <p v-if="looking">正在找這份草稿…</p>
+        <template v-else>
+          <p>這台裝置沒有這份草稿。可能已經啟用或刪掉了。</p>
+          <template v-if="!auth.user && auth.configured">
+            <p class="mt-1">Claude 做的頁面放在你的帳號裡，要先登入。</p>
+            <button type="button" class="mt-3 h-11 rounded-xl bg-[#2E2C29] px-4 font-bold text-white disabled:opacity-50" :disabled="auth.busy" data-test="page-login" @click="auth.signInWithGoogle()">用 Google 登入</button>
+          </template>
+          <p v-else-if="pagesState.backup === 'wait'" class="mt-1">現在連不上你的帳號，等一下再打開看看。</p>
+        </template>
+      </div>
+      <div v-else class="grid gap-5 lg:items-start" :class="width === 'wide' ? '' : 'lg:grid-cols-[430px_minmax(0,1fr)]'">
         <div>
           <div v-if="html && stuck" class="flex h-[40dvh] flex-col items-center justify-center rounded-2xl bg-[#FAF7EF] px-6 text-center ring-1 ring-[#E6DDC8]" data-test="page-draft-stuck">
             <p class="font-bold">上次預覽時沒有正常關閉</p>
@@ -62,14 +72,15 @@ import PageConsent from '../components/pages/PageConsent.vue'
 import PageLook from '../components/pages/PageLook.vue'
 import { BAR_SIZE } from '../data/menuItems'
 import { menuPrefs, saveMenu } from '../services/menu'
-import { dropDraft, enableDraft, markClosed, markOpen, pageCode, pageOf, pagesState, wasStuck } from '../services/myPages'
+import { dropDraft, enableDraft, markClosed, markOpen, pageCode, pageOf, pagesState, syncPages, wasStuck } from '../services/myPages'
+import { useAuthStore } from '../stores/auth'
 import { useNotificationStore } from '../stores/notification'
 import { barSlot, menuEntries, moveTo } from '../utils/menuPrefs'
 import { PAGE_DATA, pageSample, pageWarnings, type PageDataId } from '../../shared/pageSpec'
 
 const WIDTHS = [{ id: 'phone', name: '手機' }, { id: 'wide', name: '電腦' }] as const
 const PLACES = [{ id: 'bar', name: '選單列' }, { id: 'more', name: '更多' }] as const
-const route = useRoute(), router = useRouter(), notify = useNotificationStore()
+const route = useRoute(), router = useRouter(), notify = useNotificationStore(), auth = useAuthStore()
 const id = computed(() => String(route.params.id || ''))
 const page = computed(() => pageOf(id.value))
 /** 草稿不滿意：回去寫想改什麼，或貼上改好的，會換掉這份草稿 */
@@ -78,11 +89,23 @@ const width = ref<'phone' | 'wide'>('phone'), place = ref<'bar' | 'more'>('more'
 const html = ref(''), stuck = ref(wasStuck(`${String(route.params.id || '')}:draft`)), busy = ref(false), errors = ref<string[]>([])
 const allow = ref<PageDataId[]>([])
 const look = ref({ name: '', icon: '', color: '' })
+/** 從 Claude 給的連結打開時，草稿還在帳號裡，要先拿回來 */
+const synced = ref(false)
+watch(() => auth.ready && (auth.user?.uid || 'none'), async who => {
+  if (!who) return
+  synced.value = false
+  await syncPages()
+  synced.value = true
+}, { immediate: true })
+const looking = computed(() => !pagesState.loaded || !auth.ready || !synced.value || pagesState.backup === 'busy')
 /** 這一版才開始要的資料 */
 const fresh = computed(() => page.value?.draft?.needs.filter(k => !page.value!.cur?.needs.includes(k)) || [])
 
-watch(() => page.value?.draft?.hash, async hash => {
+/** 畫面上這份草稿的指紋 */
+const seen = ref('')
+watch(() => page.value?.draft?.hash, async (hash, before) => {
   const p = page.value
+  if (hash && before) notify.add('草稿換成新的一份了，請再看一次', 'info', 4000)
   html.value = ''
   errors.value = []
   if (!hash || !p?.draft) return
@@ -91,7 +114,7 @@ watch(() => page.value?.draft?.hash, async hash => {
   allow.value = p.cur ? p.allow.filter(k => draft.needs.includes(k)) : PAGE_DATA.filter(d => d.common && draft.needs.includes(d.id)).map(d => d.id)
   look.value = { name: p.name, icon: p.icon, color: p.color }
   const code = await pageCode(p.id, hash)
-  if (page.value?.draft?.hash === hash) html.value = code
+  if (page.value?.draft?.hash === hash) { html.value = code; seen.value = hash }
 }, { immediate: true })
 
 const sample = pageSample()
@@ -119,7 +142,7 @@ async function enable() {
   const first = !page.value?.cur, me = id.value
   busy.value = true
   try {
-    await enableDraft(me, { ...look.value, allow: allow.value })
+    await enableDraft(me, { ...look.value, allow: allow.value, hash: seen.value })
     if (first) saveMenu(moveTo(menuPrefs.value, me, place.value, place.value === 'bar' ? barSlot(menuEntries(menuPrefs.value).bar, BAR_SIZE.phone) : undefined))
     notify.add(first ? `「${look.value.name}」放進${place.value === 'bar' ? '選單列' : '「更多」'}了` : '換成新版了，舊的還留著', 'success', 3500)
     void router.replace(`/pages/${me}`)
