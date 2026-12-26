@@ -26,7 +26,10 @@
           <section v-if="notes.length" class="rounded-2xl bg-[#FFF4D2] p-3 text-sm" data-test="page-warnings">
             <h2 class="font-bold">有些地方可能不會動</h2>
             <ul class="mt-1 list-disc space-y-1 pl-5"><li v-for="w in notes" :key="w">{{ w }}</li></ul>
-            <button type="button" class="mt-2 h-11 rounded-xl bg-white px-4 font-bold" data-test="page-copy-warnings" @click="copyNotes">複製，貼給 Claude 改</button>
+            <div class="mt-2 flex flex-wrap gap-2">
+              <button type="button" class="h-11 rounded-xl bg-white px-4 font-bold" data-test="page-copy-warnings" @click="copyNotes">複製，貼給 Claude 改</button>
+              <RouterLink :to="fixTo" class="flex h-11 items-center rounded-xl bg-[#2E2C29] px-4 font-bold text-white" data-test="page-paste-fixed">貼上改好的</RouterLink>
+            </div>
           </section>
           <section>
             <h2 class="mb-2 font-bold">它可以看什麼</h2>
@@ -42,6 +45,7 @@
           </section>
           <div class="space-y-2">
             <button type="button" class="h-12 w-full rounded-xl bg-[#E6B422] font-bold text-[#2E2C29] disabled:opacity-50" :disabled="!html || !look.name.trim() || busy" data-test="page-enable" @click="enable">{{ page.cur ? '換成新版' : '啟用' }}</button>
+            <RouterLink :to="fixTo" class="flex h-11 w-full items-center justify-center rounded-xl border border-[#E6DDC8] bg-white text-sm font-bold" data-test="page-change">修改這一頁</RouterLink>
             <button type="button" class="h-11 w-full rounded-xl text-sm font-bold text-[#6E695F]" data-test="page-drop" @click="drop">{{ page.cur ? '不要，繼續用現在的' : '不要這一頁' }}</button>
           </div>
         </div>
@@ -68,6 +72,8 @@ const PLACES = [{ id: 'bar', name: '選單列' }, { id: 'more', name: '更多' }
 const route = useRoute(), router = useRouter(), notify = useNotificationStore()
 const id = computed(() => String(route.params.id || ''))
 const page = computed(() => pageOf(id.value))
+/** 草稿不滿意：回去寫想改什麼，或貼上改好的，會換掉這份草稿 */
+const fixTo = computed(() => ({ path: '/pages', query: { make: id.value } }))
 const width = ref<'phone' | 'wide'>('phone'), place = ref<'bar' | 'more'>('more')
 const html = ref(''), stuck = ref(wasStuck(`${String(route.params.id || '')}:draft`)), busy = ref(false), errors = ref<string[]>([])
 const allow = ref<PageDataId[]>([])

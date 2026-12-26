@@ -20,7 +20,7 @@
 
     <section>
       <h2 class="step"><i>3</i>把做好的頁面貼回來</h2>
-      <p class="mb-2 text-sm text-[#6E695F]">在 Claude 按程式碼右上角的複製，整段貼上就好。</p>
+      <p class="mb-2 text-sm text-[#6E695F]">{{ page ? '整段貼上，會先給你預覽。已經請 Claude 改好的，直接從這一步開始。' : '在 Claude 按程式碼右上角的複製，整段貼上就好。' }}</p>
       <textarea v-model="code" rows="5" spellcheck="false" autocapitalize="off" placeholder="<!doctype html>…" class="w-full rounded-xl border border-[#E6DDC8] bg-white p-3 font-mono text-[16px] outline-none focus:border-[#E6B422]" aria-label="做好的頁面" data-test="page-code"></textarea>
       <div class="mt-2 flex flex-wrap items-center gap-2">
         <button type="button" class="h-10 rounded-full bg-[#F3ECDA] px-3.5 text-sm font-bold text-[#2E2C29]" @click="paste"><font-awesome-icon icon="fa-solid fa-paste" class="mr-1.5" />貼上</button>
@@ -56,7 +56,9 @@ watch(code, () => { error.value = '' })
 
 async function copy() {
   let text = newPagePrompt(wish.value)
-  if (props.page?.cur) text = editPagePrompt(wish.value, await pageCode(props.page.id, props.page.cur.hash))
+  // 有草稿就改草稿，那是最新的
+  const now = props.page?.draft || props.page?.cur
+  if (props.page && now) text = editPagePrompt(wish.value, await pageCode(props.page.id, now.hash))
   try {
     await navigator.clipboard.writeText(text)
     manual.value = ''

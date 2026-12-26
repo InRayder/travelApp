@@ -54,6 +54,14 @@ describe('我的頁面', () => {
         await dropDraft(b)
         expect(pageOf(b)).toMatchObject({ on: true, draft: null })
     })
+    it('還沒啟用的草稿可以換成改好的，還是同一頁', async () => {
+        const id = await addDraft(html('有錯'))
+        await addDraft(html('改好了').replace('集章', '新名字'), id)
+        expect(myPages.value).toHaveLength(1)
+        expect(pageOf(id)).toMatchObject({ name: '新名字', cur: null })
+        expect(await pageCode(id, pageOf(id)!.draft!.hash)).toContain('改好了')
+        expect(pagesState.docs.size).toBe(2)
+    })
     it('頁面存的東西和程式分開；停用留著，刪除才清掉', async () => {
         const id = await addDraft(html('a'))
         await enableDraft(id, { ...look, allow: [] })

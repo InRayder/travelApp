@@ -88,7 +88,7 @@ export async function addDraft(raw: string, to?: string, source: PageVersion['so
     if (old?.cur?.hash === hash) throw new Error('這和現在用的版本一模一樣')
     const m = readManifest(html), draft: PageVersion = { ...m, format: PAGE_FORMAT, hash, at: new Date().toISOString(), size: byteLength(html), source }
     const id = old?.id || `p_${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6).padEnd(4, '0')}`
-    const page: MyPage = old ? { ...old, draft } : { id, name: m.name, icon: m.icon, color: m.color, on: false, allow: [], cur: null, old: [], draft }
+    const page: MyPage = old ? { ...old, draft, ...(old.cur ? {} : { name: m.name, icon: m.icon, color: m.color }) } : { id, name: m.name, icon: m.icon, color: m.color, on: false, allow: [], cur: null, old: [], draft }
     await save(page, { [codeId(id, hash)]: html })
     return id
 }
