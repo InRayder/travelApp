@@ -1,4 +1,4 @@
-/** AI 聊天 App（Claude、ChatGPT）的連接器：讓它們連到這個帳號（/api/oauth），以及它提出、還沒處理的行程修改（/api/mcp） */
+/** AI 聊天 App（Claude）的連接器：讓它們連到這個帳號（/api/oauth），以及它提出、還沒處理的行程修改（/api/mcp） */
 import { reactive } from 'vue'
 import { MCP_PATH, type ClientKind } from '../../shared/connector'
 import type { ProposalChange } from '../utils/tripProposal'

@@ -15,8 +15,8 @@ export interface LineItem {
     seen: boolean
 }
 
-/** 我指定過、能問行程的 LINE 群組 */
-export interface LineGroup { id: string; name: string; trip: string; createdAt: number }
+/** 能問行程的 LINE 群組：我指定的，和旅伴把我的行程開給它看的（by 是誰開的，我自己開的是空的） */
+export interface LineGroup { id: string; name: string; trip: string; by: string; createdAt: number }
 
 interface LineStatus {
     /** 管理者有沒有設定好 LINE 官方帳號；沒有就不顯示入口 */
@@ -64,11 +64,11 @@ export async function createCode(): Promise<LineCode> {
     return (await post('code', { homeZone: Intl.DateTimeFormat().resolvedOptions().timeZone })).json()
 }
 
-/** 中斷；伺服器上還沒處理的東西、指定過的群組也一起清掉 */
+/** 中斷；伺服器上還沒處理的東西、自己指定過的群組也一起清掉 */
 export async function unlinkLine(): Promise<void> {
     await post('unlink')
     lineState.link = null
-    lineState.groups = []
+    lineState.groups = lineState.groups.filter(g => g.by)
     lineState.items = []
     localStorage.removeItem(KEY)
 }

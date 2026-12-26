@@ -1,7 +1,7 @@
 /**
  * AI 聊天 App 的連接器：/api/mcp
  *
- * - 沒有 action：MCP（Claude、ChatGPT 來用的）。先驗鑰匙，再交給官方 SDK；工具在 mcpTools.js
+ * - 沒有 action：MCP（Claude 來用的）。先驗鑰匙，再交給官方 SDK；工具在 mcpTools.js
  * - POST ?action=proposals（需登入）：等著看的修改
  * - POST ?action=take（需登入）：套用或不要之前先拿掉，App 拿到 ok 才改行程
  *

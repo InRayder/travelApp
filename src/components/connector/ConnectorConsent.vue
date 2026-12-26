@@ -64,7 +64,7 @@ const router = useRouter()
 const request = computed(() => readAuthRequest(route.query, location.origin))
 const app = computed(() => request.value.error === undefined ? APP_NAMES[request.value.kind] : '')
 /** 告訴他按完會去哪裡，跟網址列對得起來 */
-const backTo = computed(() => request.value.error !== undefined ? '' : request.value.kind === 'code' ? '這台電腦上的 Claude Code' : request.value.kind === 'grokbot' ? `${new URL(request.value.redirectUri).host}（Grok Bot 用的登入網址）` : new URL(request.value.redirectUri).host)
+const backTo = computed(() => request.value.error !== undefined ? '' : request.value.kind === 'code' ? '這台電腦上的 Claude Code' : new URL(request.value.redirectUri).host)
 
 const propose = ref(true)
 const notes = ref(false)
