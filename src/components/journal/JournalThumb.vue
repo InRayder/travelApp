@@ -14,6 +14,7 @@ import { stickerSvg } from '../collect/stickerArt'
 import { lookOf } from '../../utils/wardrobe'
 import { dollSvg } from '../mascot/doll'
 import { iconSvg, mapThumb } from './itemDom'
+import { escapeHtml } from '../../utils/escapeHtml'
 
 const props = defineProps<{ item: JournalItem; fileUrl: (id: string) => string }>()
 const svg = computed(() => {
@@ -23,7 +24,7 @@ const svg = computed(() => {
   if (i.t === 'badge') return stickerSvg({ id: i.art, name: i.name, date: i.date, lv: i.lv })
   if (i.t === 'ap') return dollSvg(lookOf(i))
   if (i.t === 'ticket') return shapesToSvg(ticketShapes(i.ticket), TICKET_W, TICKET_H, '')
-  if (i.t === 'ink') return `<svg viewBox="${-i.bw / 2} ${-i.bh / 2} ${i.bw} ${i.bh}"><path d="${i.d}" fill="none" stroke="${i.color}" stroke-width="${Math.max(i.size, i.bw / 16)}" stroke-linecap="round"/></svg>`
+  if (i.t === 'ink') return `<svg viewBox="${-i.bw / 2} ${-i.bh / 2} ${Number(i.bw)} ${Number(i.bh)}"><path d="${escapeHtml(i.d)}" fill="none" stroke="${escapeHtml(i.color)}" stroke-width="${Math.max(i.size, i.bw / 16)}" stroke-linecap="round"/></svg>`
   return ''
 })
 </script>
