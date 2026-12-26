@@ -6,7 +6,7 @@
     </label>
     <input v-model="location" class="w-full bg-white p-2 rounded-lg outline-none text-sm mb-2" placeholder="地點描述 (e.g. 博多駅)">
     <div class="flex gap-2 mb-2">
-      <input v-model="mapUrl" class="flex-1 bg-white p-2 rounded-lg outline-none text-xs text-blue-600" placeholder="Google Maps 連結 (e.g. https://maps.app.goo.gl/...)">
+      <input v-model="mapUrl" class="flex-1 bg-white p-2 rounded-lg outline-none text-xs text-blue-600" placeholder="地圖連結（Google、Naver、Kakao、Apple）">
       <button @click="parseMapUrl" class="bg-blue-100 text-blue-600 px-3 rounded-lg text-xs font-bold hover:bg-blue-200 transition-colors" title="從連結解析經緯度">
         <font-awesome-icon icon="fa-solid fa-location-crosshairs" />
       </button>
