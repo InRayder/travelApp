@@ -86,10 +86,10 @@ beforeEach(() => {
 })
 
 describe('讓聊天 App 連接', () => {
-    it('只有 Claude、ChatGPT 能連：別的網站、別的回呼網址、別的連接器網址都不行', async () => {
+    it('只有 Claude、ChatGPT、Grok 能連：別的網站、別的回呼網址、別的連接器網址都不行', async () => {
         for (const bad of [
             { client_id: 'https://evil.test/x' }, { client_id: 'https://claude.ai.evil.test/x' }, { redirect_uri: 'https://evil.test/cb' },
-            { redirect_uri: `${BACK}?x=1` }, { redirect_uri: GPT.redirect_uri }, { ...GPT, redirect_uri: BACK }, { ...GPT, client_id: 'https://chatgpt.com/g/evil/client.json' },
+            { redirect_uri: `${BACK}?x=1` }, { redirect_uri: GPT.redirect_uri }, { ...GPT, redirect_uri: BACK }, { client_id: 'grok' }, { client_id: 'grok', redirect_uri: 'https://grok.com/share/x' }, { ...GPT, client_id: 'https://chatgpt.com/g/evil/client.json' },
             { ...GPT, redirect_uri: 'https://chatgpt.com/connector/oauth/a/../../x' }, { redirect_uri: 'http://localhost.evil.test/callback' }, { resource: 'https://evil.test/api/mcp' },
             { code_challenge_method: 'plain' }, { code_challenge: '' }, { response_type: 'token' },
         ]) expect((await allow('amy', { request: query(bad) })).status, JSON.stringify(bad)).toBe(400)
@@ -161,6 +161,23 @@ describe('讓聊天 App 連接', () => {
         expect((await rpc(gpt.access_token, 'tools/list')).status).toBe(401)
         expect((await rpc(claude.access_token, 'tools/list')).status).toBe(200)
         expect(await waiting()).toEqual(['claude'])
+    })
+
+    it('Grok 先註冊再連；註冊只認得名單上的網址，什麼都不存', async () => {
+        const register = async (redirect_uris) => {
+            const res = await oauth(new Request(`${ORIGIN}/api/oauth/register`, { method: 'POST', body: JSON.stringify({ client_name: 'Grok', redirect_uris }) }))
+            return { status: res.status, body: await res.json() }
+        }
+        const back = 'https://grok.com/connectors-oauth-exchange-code/'
+        for (const bad of [undefined, [], ['https://evil.test/cb'], [back, 'https://evil.test/cb'], [back, BACK], [1], 'x']) expect((await register(bad)).status, JSON.stringify(bad)).toBe(400)
+        expect((await register([BACK])).body.client_id).toBe(CLIENT)
+        const { status, body } = await register([back])
+        expect([status, body.client_id, body.redirect_uris, body.token_endpoint_auth_method]).toEqual([201, 'grok', [back], 'none'])
+        expect([...store.keys()].some(k => k.startsWith('oauth'))).toBe(false)
+        const own = { client_id: body.client_id, redirect_uri: back }
+        // 沒帶 resource、多要別的權限也接得上
+        const ok = await useCode(codeOf(await allow('amy', { request: query({ ...own, resource: '', scope: 'trips:read trips:propose offline_access' }) })), own)
+        expect((await call(ok.body.access_token, 'list_trips')).trips).toHaveLength(1)
     })
 
     it('重新連接會換掉舊的；中斷只能中斷自己的', async () => {

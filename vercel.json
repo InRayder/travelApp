@@ -18,6 +18,10 @@
       "destination": "/api/oauth?action=token"
     },
     {
+      "source": "/api/oauth/register",
+      "destination": "/api/oauth?action=register"
+    },
+    {
       "source": "/((?!api/|__/|\\.well-known/).*)",
       "destination": "/index.html"
     }
