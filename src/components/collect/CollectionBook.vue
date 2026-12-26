@@ -23,7 +23,7 @@
     <RouterLink v-if="!sample" to="/wardrobe" class="rounded-[18px] pp-card p-2.5 pr-4 flex items-center gap-3" data-test="collection-wardrobe">
       <span class="w-[72px] h-[72px] shrink-0 rounded-xl overflow-hidden bg-[#CFE0CF]"><LookCard :on="wearing.on" :bg="wearing.bg" class="w-full" /></span>
       <span class="flex-1 min-w-0"><b class="block">阿琵的衣櫃<i v-if="newGear.size" class="ml-1.5 px-1.5 rounded-full bg-[#C23B3B] text-white text-xs leading-5 not-italic align-middle inline-block">{{ newGear.size }} 樣新的</i></b>
-        <span class="block text-sm pp-muted">裝扮和背景 {{ owned.size }} / {{ GEAR_TOTAL }}</span></span>
+        <span class="block text-sm pp-muted">裝扮和背景 {{ owned.size }} / {{ GEAR_TOTAL }}<template v-if="points">，有 {{ points }} 點可以換衣服</template></span></span>
       <font-awesome-icon icon="fa-solid fa-chevron-right" class="shrink-0 pp-muted" />
     </RouterLink>
 
@@ -85,7 +85,7 @@
 <script setup lang="ts">
 import { RouterLink } from 'vue-router'
 import { BACKS, WEARS } from '../../data/wardrobe'
-import { newGear, owned, wearing } from '../../services/wardrobe'
+import { newGear, owned, points, wearing } from '../../services/wardrobe'
 import { defineAsyncComponent, computed, onBeforeUnmount, onMounted, ref, shallowRef, watch } from 'vue'
 import { ACHIEVEMENT_GROUPS } from '../../data/achievements'
 import { COUNTRY_NAMES } from '../../data/cities'

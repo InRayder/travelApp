@@ -161,7 +161,7 @@ export const SCENES:Scene[]=[
  moves:[...[0,1,2,3,4,5].map((i):Move=>[`.s${i}`,.7+i*.45,.4,{transform:['translateY(-40px) scale(1.7) rotate(-14deg)','none'],opacity:[0,1]},E.out]),...[0,1,2,3,4,5].map((i):Move=>[`.o${i}`,1+i*.45,.12,{opacity:[1,0]},E.lin]),
   go('.ap',.2,.6,'translateY(200px)','none',E.back),['.s4',4,.2,{opacity:[1,0]},E.lin],['.up',4,.5,{transform:['scale(.7) rotate(-20deg)','none'],opacity:[0,1]},E.back],pop('.tg',4.3,.35)]},
 
-{id:'dress',t:52,d:4,key:3.2,bg:'#BFD8AE',ink:INK,title:['收集越多','阿琵越會穿'],sub:'22 件裝扮、12 個背景，隨你搭',
+{id:'dress',t:52,d:4,key:3.2,bg:'#BFD8AE',ink:INK,title:['收集越多','阿琵越會穿'],sub:'103 件裝扮、12 個背景，隨你搭',
  art(){const hang=(x:number,slot:string,id:string,w:number)=>P(`M${x} 34v14`,'none','#8A6138',3)+wearThumb(slot,id).replace('<svg ',`<svg x="${x-w/2}" y="48" width="${w}" height="${w}" preserveAspectRatio="xMidYMin meet" `);
   const look=(n:number,on:Outfit)=>k('lk k'+n,`<g>${dollInner(on,true)}</g>`);
   return ground(462,'#8FA177')+R(-1600,24,3600,10,'#8A6138',0)
