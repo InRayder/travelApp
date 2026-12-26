@@ -58,7 +58,7 @@ export default defineConfig({
         // 讀 PDF 的套件很大又很少用，匯入訂單時才下載
         globIgnores: ['**/vendor-pdf-*.js'],
         // 登入代理（/__/auth）與 API 要真的連到伺服器，不能被離線快取的首頁攔下來
-        navigateFallbackDenylist: [/^\/__\//, /^\/api\//, /^\/share-target/],
+        navigateFallbackDenylist: [/^\/__\//, /^\/\.well-known\//, /^\/api\//, /^\/share-target/],
         // 旅途提醒：收到推播時顯示通知、點通知打開 App（public/push-sw.js）；分享進 App（public/share-sw.js）
         importScripts: ['push-sw.js', 'share-sw.js'],
         // 圖卡字型分成上百個小檔，不預先下載；用過的留在裝置上，下次不用重抓

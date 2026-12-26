@@ -8,6 +8,7 @@
     </div>
     <template v-else>
       <LineConnect @share="goShare" />
+      <ConnectorCard @review="goReview" />
       <p v-if="error" class="p-3 rounded-xl bg-red-50 text-red-600 text-sm" role="alert">
         {{ error }}<button type="button" class="ml-2 font-bold underline underline-offset-2" @click="load">再試一次</button>
       </p>
@@ -38,6 +39,7 @@
 import { onMounted, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import { calendarState, loadFeeds, revokeFeed, type CalendarFeed } from '../../services/calendarFeed'
+import ConnectorCard from './ConnectorCard.vue'
 import LineConnect from './LineConnect.vue'
 import { useAuthStore } from '../../stores/auth'
 import { useSettingsDialog } from './dialog'
@@ -67,6 +69,11 @@ onMounted(() => { if (auth.user) void load() })
 function goTakeout() {
   emit('close')
   router?.push('/takeout')
+}
+
+function goReview() {
+  emit('close')
+  router?.push('/connect')
 }
 
 function goShare() {

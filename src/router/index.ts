@@ -77,6 +77,12 @@ const router = createRouter({
             component: () => import('../views/TakeoutView.vue')
         },
         {
+            // 從 Claude、ChatGPT 按「連接」來的授權頁，以及看它們提的修改
+            path: '/connect',
+            name: 'connect',
+            component: () => import('../views/ConnectView.vue')
+        },
+        {
             path: '/help',
             name: 'help',
             component: () => import('../views/HelpView.vue')

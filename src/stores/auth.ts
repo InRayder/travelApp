@@ -18,6 +18,7 @@ import { backupJournals, claimJournals, deleteMyJournals } from '../services/jou
 import { deleteMyStamps } from '../services/stampBox'
 import { forgetCalendarLinks, revokeAllFeeds } from '../services/calendarFeed'
 import { forgetLine, unlinkLine } from '../services/lineLink'
+import { forgetConnector, revokeAllConnections } from '../services/connectorLink'
 import { forgetPending } from '../services/orders'
 import { clearRouteCache } from '../services/routing'
 
@@ -119,6 +120,8 @@ export const useAuthStore = defineStore('auth', {
             } catch (e) {
                 console.error('讀取雲端行程失敗', e)
             }
+            // 從 Claude、ChatGPT 的授權頁登入：一下子就要回去，下次打開 App 再問要不要上傳
+            if (new URLSearchParams(location.search).has('client_id')) return
             if (firstTimeHere && localOnlyTrips().length > 0) {
                 this.isMigrationOpen = true
             }
@@ -216,6 +219,7 @@ export const useAuthStore = defineStore('auth', {
                 await deleteMyStamps(fbUser.uid).catch(e => console.warn('[auth] 刪除印章失敗', e))
                 await revokeAllFeeds().catch(e => console.warn('[auth] 中斷行事曆網址失敗', e))
                 await unlinkLine().catch(e => console.warn('[auth] 中斷 LINE 失敗', e))
+                await revokeAllConnections().catch(e => console.warn('[auth] 中斷聊天 App 失敗', e))
                 await fbUser.delete()
                 clearRouteCache()
                 localStorage.removeItem(MIGRATION_PROMPTED_KEY)
@@ -241,6 +245,7 @@ export const useAuthStore = defineStore('auth', {
             clearSyncRecords()
             forgetCalendarLinks()
             forgetLine()
+            forgetConnector()
             forgetPending()
             store.loadData(list.activeTripId)
         }

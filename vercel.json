@@ -6,7 +6,19 @@
       "destination": "/api/firebase-auth?path=:path*"
     },
     {
-      "source": "/((?!api/|__/).*)",
+      "source": "/.well-known/oauth-protected-resource/:path*",
+      "destination": "/api/oauth?action=resource"
+    },
+    {
+      "source": "/.well-known/oauth-authorization-server",
+      "destination": "/api/oauth?action=server"
+    },
+    {
+      "source": "/api/oauth/token",
+      "destination": "/api/oauth?action=token"
+    },
+    {
+      "source": "/((?!api/|__/|\\.well-known/).*)",
       "destination": "/index.html"
     }
   ],
