@@ -115,7 +115,16 @@ const gpt = await app('/api/oauth?action=authorize', { request: Object.fromEntri
 await c.transport.finishAuth(new URL(gpt.body.redirect).searchParams)
 c = await connect()
 t('ChatGPT 也連得上，看得到行程', c.done === null && text(await c.client.callTool({ name: 'list_trips', arguments: {} })).trips?.length === 1, String(c.done))
-t('兩個 App 同時連著', (await app('/api/oauth?action=status')).body.grants.map(g => g.kind).sort().join() === 'chatgpt,claude')
+// Grok：沒有自己的 client_id，用戶端會自己去註冊
+Object.assign(provider, { clientMetadataUrl: undefined, redirectUrl: 'https://grok.com/connectors-oauth-exchange-code/', info: undefined, found: undefined })
+provider.clientMetadata = { ...provider.clientMetadata, client_name: 'Grok', redirect_uris: [provider.redirectUrl] }
+tokens = undefined
+c = await connect()
+const grok = await app('/api/oauth?action=authorize', { request: Object.fromEntries(sentTo.searchParams), notes: false, homeZone: 'Asia/Taipei' })
+await c.transport.finishAuth(new URL(grok.body.redirect).searchParams)
+c = await connect()
+t('Grok 會自己註冊，也連得上', provider.info?.client_id === 'grok' && c.done === null && text(await c.client.callTool({ name: 'list_trips', arguments: {} })).trips?.length === 1, String(c.done))
+t('三個 App 同時連著', (await app('/api/oauth?action=status')).body.grants.map(g => g.kind).sort().join() === 'chatgpt,claude,grok')
 tokens = claude
 await app('/api/oauth?action=revoke', { id: st.body.grants[0].id })
 const gone = await fetch(`${origin}/api/mcp`, { method: 'POST', headers: { authorization: `Bearer ${tokens.access_token}` }, body: '{}' })

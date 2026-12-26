@@ -903,19 +903,20 @@ export const HELP_SECTIONS: HelpSection[] = [
   },
   {
     id: 'connect',
-    title: '連接 Claude、ChatGPT：聊天時查行程、提修改',
+    title: '連接 Claude、ChatGPT、Grok：聊天時查行程、提修改',
     icon: 'fa-solid fa-comments',
     route: '/connect',
-    intro: '平常用 Claude 或 ChatGPT 聊天的人，可以讓它直接看你的行程。用的是你自己的帳號，不算 App 的 AI 次數。兩個可以同時連。',
+    intro: '平常用 Claude、ChatGPT 或 Grok 聊天的人，可以讓它直接看你的行程。用的是你自己的帳號，不算 App 的 AI 次數。可以同時連好幾個。',
     features: [
       {
         id: 'connect-app',
-        title: '把 Easy Trip 加到 Claude 或 ChatGPT',
-        where: '設定 →「已連接的服務」→「加到 Claude」「加到 ChatGPT」',
+        title: '把 Easy Trip 加到 Claude、ChatGPT 或 Grok',
+        where: '設定 →「已連接的服務」→「加到 Claude」「加到 ChatGPT」「加到 Grok」',
         what: '在聊天時問「我第二天幾點要出門」「這趟哪天比較空」，它會自己查你的行程再回答。',
         steps: [
           'Claude：按「加到 Claude」，名稱和網址都填好了，按「新增」（Add），再按「連接」（Connect）。',
           'ChatGPT：用電腦的瀏覽器，按「加到 ChatGPT」照步驟貼上網址。',
+          'Grok：按「加到 Grok」照步驟貼上網址。它要你填 Client ID 時，填 grok，Client Secret 留空。',
           '會回到 Easy Trip，登入後看清楚它能看什麼，再按「允許」。',
           '開新對話，直接問行程。沒有反應的話，Claude 按輸入框旁的「＋」看有沒有打開，ChatGPT 打「@」選 Easy Trip。'
         ],
@@ -926,17 +927,18 @@ export const HELP_SECTIONS: HelpSection[] = [
           '它看過的內容會留在你們的對話裡，中斷後也不會消失。',
           'Claude 用電腦連一次，手機也能用。免費版只能加一個自訂連接器。',
           'ChatGPT 免費版不能加。付費方案能不能加、能不能提修改，要看方案。',
-          'Gemini、Grok 等其他聊天 App 還不能連。',
+          'Grok 看不到「Custom」的話，可能是你的方案不支援。',
+          'Gemini 等其他聊天 App 還不能連。',
           '90 天沒用會自動中斷，再連一次就好。',
           '只有在你剛剛自己按了連接時，才按「允許」。別人傳來的授權連結不要按。'
         ],
         tags: ['login', 'setup'],
-        keywords: ['Claude', 'ChatGPT', 'MCP', '連接器', 'connector', '聊天', '外部服務', '授權', '允許', '中斷', '小工具']
+        keywords: ['Claude', 'ChatGPT', 'Grok', 'MCP', '連接器', 'connector', '聊天', '外部服務', '授權', '允許', '中斷', '小工具']
       },
       {
         id: 'connect-proposals',
         title: '看 AI 提的修改',
-        where: 'Claude、ChatGPT 給你的連結；或設定 →「已連接的服務」→「看 AI 提的修改」',
+        where: '聊天 App 給你的連結；或設定 →「已連接的服務」→「看 AI 提的修改」',
         what: '在聊天時說「幫我把第二天排鬆一點」，它會把想改的列出來。每一項改了什麼都看得到，你按「套用」才會改進行程。',
         steps: ['打開它給的連結。', '把不要的取消勾選。', '按「套用」。不喜歡就按上面的「復原」。整份都不要，按「不要」。', '回去聊天，說「我套用了」，它會重新看最新的行程。'],
         notes: [
@@ -948,7 +950,7 @@ export const HELP_SECTIONS: HelpSection[] = [
           '不想讓它提修改，連接時把「提出修改」取消勾選。'
         ],
         tags: ['login', 'edit', 'setup'],
-        keywords: ['Claude', 'ChatGPT', '修改', '套用', '復原', '建議', '確認', '調整行程']
+        keywords: ['Claude', 'ChatGPT', 'Grok', '修改', '套用', '復原', '建議', '確認', '調整行程']
       }
     ]
   },
@@ -1592,10 +1594,10 @@ export const HELP_SECTIONS: HelpSection[] = [
         id: 'connected-services',
         title: '已連接的服務：誰在讀我的行程',
         where: '設定 →「已連接的服務」',
-        what: '列出你建立的行事曆網址、連接的 LINE、能問行程的群組、Claude 和 ChatGPT：看得到什麼、什麼時候建立、上次什麼時候用。不用的按「中斷」，它就讀不到了。',
+        what: '列出你建立的行事曆網址、連接的 LINE、能問行程的群組，以及 Claude、ChatGPT、Grok：看得到什麼、什麼時候建立、上次什麼時候用。不用的按「中斷」，它就讀不到了。',
         notes: ['「上次讀取」大約每小時更新一次。', '中斷後，行事曆裡已經有的行程不會自己消失，要到行事曆 App 刪掉。'],
         tags: ['login'],
-        keywords: ['中斷', '隱私', '外部服務', '連接', '行事曆', '網址', 'LINE', 'Claude', 'ChatGPT']
+        keywords: ['中斷', '隱私', '外部服務', '連接', '行事曆', '網址', 'LINE', 'Claude', 'ChatGPT', 'Grok']
       },
       {
         id: 'line-bot',

@@ -3,7 +3,7 @@
     <div class="flex items-start gap-3">
       <span class="w-9 h-9 rounded-lg bg-[#F6E3D6] text-[#8A4B1E] flex items-center justify-center shrink-0"><font-awesome-icon icon="fa-solid fa-comments" /></span>
       <div class="flex-1 min-w-0 text-xs text-gray-600 leading-relaxed">
-        <div class="text-sm font-bold text-jp-dark">Claude、ChatGPT</div>
+        <div class="text-sm font-bold text-jp-dark">Claude、ChatGPT、Grok</div>
         <p>聊天時可以查你的行程、提出修改。你看過、按「套用」才會改。</p>
       </div>
     </div>
@@ -23,13 +23,13 @@
     </ul>
 
     <template v-if="connectorState.loaded">
-      <div v-if="!has('claude') || !has('chatgpt')" class="mt-3 flex flex-wrap gap-2">
+      <div v-if="!has('claude') || !has('chatgpt') || !has('grok')" class="mt-3 flex flex-wrap gap-2">
         <a v-if="!has('claude')" :href="claudeInstallUrl()" target="_blank" rel="noopener" class="add bg-[#E6B422]" data-test="conn-add-claude">加到 Claude</a>
-        <button v-if="!has('chatgpt')" type="button" class="add border border-[#DCD4BF]" :aria-expanded="steps" data-test="conn-add-chatgpt" @click="steps = !steps">加到 ChatGPT</button>
+        <button v-for="k in (['chatgpt', 'grok'] as const).filter(k => !has(k))" :key="k" type="button" class="add border border-[#DCD4BF]" :aria-expanded="steps === k" :data-test="`conn-add-${k}`" @click="steps = steps === k ? '' : k">加到 {{ APP_NAMES[k] }}</button>
       </div>
       <p v-if="!has('claude')" class="mt-2 text-xs text-gray-500 leading-relaxed">Claude 會打開新增畫面，名稱和網址都填好了。按「新增」（Add）再按「連接」（Connect）就好。用電腦連一次，手機也能用。</p>
 
-      <div v-if="steps && !has('chatgpt')" class="mt-3 pt-3 border-t border-[#EDE6D3]" data-test="conn-chatgpt-steps">
+      <div v-if="steps === 'chatgpt' && !has('chatgpt')" class="mt-3 pt-3 border-t border-[#EDE6D3]" data-test="conn-chatgpt-steps">
         <p class="text-sm font-bold">加到 ChatGPT，要用電腦的瀏覽器</p>
         <ol class="mt-1 pl-5 list-decimal text-sm leading-relaxed space-y-1.5">
           <li>複製下面的網址</li>
@@ -38,6 +38,16 @@
           <li>安裝後開新對話，打「@」選 Easy Trip</li>
         </ol>
         <p class="mt-2 text-xs text-gray-500 leading-relaxed">ChatGPT 免費版不能加。付費方案能不能加、能不能提修改，要看你的方案，看不到「Add custom MCP server」就是不行。</p>
+      </div>
+
+      <div v-if="steps === 'grok' && !has('grok')" class="mt-3 pt-3 border-t border-[#EDE6D3]" data-test="conn-grok-steps">
+        <p class="text-sm font-bold">加到 Grok，建議用電腦的瀏覽器</p>
+        <ol class="mt-1 pl-5 list-decimal text-sm leading-relaxed space-y-1.5">
+          <li>複製下面的網址</li>
+          <li>打開 <a href="https://grok.com/connectors" target="_blank" rel="noopener" class="link">Grok 的連接器頁</a>，按「New Connector」，選「Custom」</li>
+          <li>貼上網址，按「Connect」，會回到這裡問你要不要允許</li>
+        </ol>
+        <p class="mt-2 text-xs text-gray-500 leading-relaxed">如果它要你填 Client ID，填 <code class="select-all font-bold">grok</code>，Client Secret 留空，驗證方式選 none（PKCE）。看不到「Custom」，可能是你的方案不支援。</p>
       </div>
 
       <div class="mt-3 flex items-center gap-2 rounded-xl bg-[#FBF8EF] pl-3 pr-1 py-1 text-sm">
@@ -63,7 +73,8 @@ const dialog = useSettingsDialog()
 const notify = useNotificationStore()
 const url = connectorUrl()
 const busy = ref(false)
-const steps = ref(false)
+/** 打開哪個 App 的步驟 */
+const steps = ref<'' | 'chatgpt' | 'grok'>('')
 const error = ref('')
 
 const has = (kind: ClientKind) => connectorState.grants.some(g => g.kind === kind)
@@ -79,7 +90,7 @@ async function load() {
   }
 }
 
-/** 去 Claude、ChatGPT 按完連接再回來：自己更新，不用重新整理 */
+/** 去聊天 App 按完連接再回來：自己更新，不用重新整理 */
 async function onBack() {
   if (document.hidden || !connectorState.loaded || busy.value) return
   const before = connectorState.grants.map(g => g.id)
@@ -117,6 +128,6 @@ function ask(g: Connection) {
 </script>
 
 <style scoped>
-.add { flex: 1 1 130px; height: 44px; border-radius: 12px; display: flex; align-items: center; justify-content: center; font-size: 14px; font-weight: 700; color: #2E2C29; }
+.add { flex: 1 1 96px; white-space: nowrap; height: 44px; border-radius: 12px; display: flex; align-items: center; justify-content: center; font-size: 14px; font-weight: 700; color: #2E2C29; }
 .link { font-weight: 700; color: #7A5D00; text-decoration: underline; text-underline-offset: 2px; }
 </style>
