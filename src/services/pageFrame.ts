@@ -29,10 +29,11 @@ const inScript = (s: string) => JSON.stringify(s).replace(/</g, '\\u003c')
 
 export const innerDoc = () => `${head(INNER_CSP)}</head><body><script>${LOADER}</script></body></html>`
 
-/** 外層只做一件事：在 App 和內層之間轉送訊息 */
+/** 外層在 App 和內層之間轉送訊息；內層想跳到別的網址被擋時，也由外層回報（page-left） */
 export const outerDoc = () => `${head(OUTER_CSP)}<style>html,body{margin:0;height:100%}iframe{display:block;border:0;width:100%;height:100%}</style></head><body><script>
 const f=document.createElement('iframe');f.sandbox='allow-scripts';f.srcdoc=${inScript(innerDoc())};
 addEventListener('message',e=>{if(e.source===f.contentWindow)parent.postMessage(e.data,'*');else if(e.source===parent)f.contentWindow.postMessage(e.data,'*')});
+addEventListener('securitypolicyviolation',e=>parent.postMessage({t:'page-left',rule:e.effectiveDirective},'*'));
 document.body.append(f)</script></body></html>`
 
 export interface PageCode {

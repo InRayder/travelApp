@@ -12,17 +12,23 @@ const SAFE_ONLY = new URLSearchParams(location.search).has('safe')
 const SECRET = 'iso-' + Math.random().toString(36).slice(2)
 const env = { hit: `${location.origin}/isolation/hit`, stun: `${location.hostname}:3478`, secret: SECRET }
 
+/** 靠跳轉把資料帶出去的 */
+const LEAVES = new Set(['selfnav', 'refresh'])
+
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T
 const stage = $('stage')
 const sleep = (ms: number) => new Promise(r => setTimeout(r, ms))
 
 /** 沒有保護的框：只有瀏覽器沙箱 */
-function mountBare(js: string, onMessage: (d: unknown) => void) {
+function mountBare(js: string, onMessage: (d: unknown) => void, onLeave: () => void) {
     const frame = document.createElement('iframe')
     frame.setAttribute('sandbox', 'allow-scripts')
     frame.srcdoc = `<!doctype html><html><head></head><body><script>${js.replace(/<\/(script)/gi, '<\\/$1')}</script></body></html>`
     const listen = (e: MessageEvent) => { if (e.source === frame.contentWindow) onMessage(e.data) }
     addEventListener('message', listen)
+    // 第二次 load 代表它跳到別的網址了。預覽版要登入，跳過去的頁面可能打不開，所以不能只等那一頁回報
+    let loads = 0
+    frame.onload = () => { if (++loads > 1) onLeave() }
     stage.append(frame)
     return { destroy() { removeEventListener('message', listen); frame.remove() } }
 }
@@ -35,6 +41,8 @@ async function run(p: Probe, safe: boolean): Promise<State> {
     const hit = () => { state = 'out'; done() }
     const onMessage = (d: unknown) => {
         const m = d as { t?: string; id?: string; state?: string } | null
+        // 跳轉被外層擋下來
+        if (m?.t === 'page-left' && state !== 'out') { state = 'blocked'; return }
         if (m?.t !== 'iso' || m.id !== p.id || state === 'out') return
         if (m.state === 'out') hit()
         else if (m.state === 'start') state = state === 'dead' ? 'none' : state
@@ -43,7 +51,7 @@ async function run(p: Probe, safe: boolean): Promise<State> {
     // 小框或跳轉後的頁面會直接回報給最上層
     const direct = (e: MessageEvent) => { if (e.data?.t === 'iso-hit' && e.data.id === p.id) hit() }
     addEventListener('message', direct)
-    const box = safe ? mountPage(stage, { html: '', js: [js] }, onMessage) : mountBare(js, onMessage)
+    const box = safe ? mountPage(stage, { html: '', js: [js] }, onMessage) : mountBare(js, onMessage, () => { if (LEAVES.has(p.id)) hit() })
     await Promise.race([finished, sleep(WAIT)])
     removeEventListener('message', direct)
     box.destroy()

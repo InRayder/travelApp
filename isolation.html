@@ -32,6 +32,8 @@
     #device { font-size: .75rem; color: #756c5f; margin-top: 1rem; word-break: break-word }
     /* 不能用 display:none，有些瀏覽器會讓看不到的框停止執行 */
     #stage { position: fixed; left: 0; bottom: 0; width: 40px; height: 40px; overflow: hidden; opacity: .01; pointer-events: none }
+    /* 疊在一起，被擠到外面的框不會畫，樣式裡的圖片就測不到 */
+    #stage iframe { position: absolute; inset: 0; width: 40px; height: 40px; border: 0 }
   </style>
 </head>
 
