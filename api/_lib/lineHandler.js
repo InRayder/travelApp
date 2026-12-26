@@ -13,7 +13,7 @@
  *
  * Firestore（只有 Admin SDK 能讀寫，firestore.rules 的「其他一律禁止」已涵蓋）：
  *   lineCodes/{代碼的 sha256}   { uid, account, homeZone, expiresAt }
- *   lineLinks/{LINE 帳號的 sha256}  { uid, name, homeZone, createdAt, usedAt }
+ *   lineLinks/{LINE 帳號的 sha256}  { uid, name, homeZone, tripId, createdAt, usedAt }
  *   lineInbox/{訊息編號}        { uid, kind, name, url, text, at, seen }
  */
 import { createHash, randomInt } from 'node:crypto'
@@ -22,7 +22,7 @@ import { RequestError } from './aiCore.js'
 import { authenticate } from './authenticate.js'
 import { overLimit } from './dailyLimit.js'
 import { tripFromDocs } from './pushCore.js'
-import { answer, appUrl, CODE_CHARS, fileKind, pickTrip, readText, say, validSignature, validStart } from './lineCore.js'
+import { answer, appUrl, CODE_CHARS, fileKind, pickTrip, readText, say, tripClock, tripMenu, validSignature, validStart } from './lineCore.js'
 import { HOME_ZONE, validTimeZone } from '../../shared/reminders.js'
 
 export const CODE_MINUTES = 10
@@ -46,23 +46,54 @@ const drop = (docs) => Promise.all(docs.map(d => d.ref.delete()))
 
 // ---------- LINE 傳來的訊息 ----------
 
-/** 這個人看得到、有填日期的行程裡，現在該回答哪一趟 */
-async function currentTrip(db, uid, now, homeZone) {
+/** 「換行程」最多列幾趟 */
+const MENU_TRIPS = 8
+
+async function loadTrip(db, id, main) {
+    const days = await db.collection(`trips/${id}/days`).get()
+    return { id, ...tripFromDocs(main, days.docs.map(d => d.data())) }
+}
+
+/** 這個人看得到、有填日期的行程，出發日新的在前；只讀可能用到的幾趟 */
+async function myTrips(db, uid, now, coming) {
     const snap = await db.collection('trips').where('memberIds', 'array-contains', uid).get()
     const trips = snap.docs.map(d => ({ id: d.id, main: d.data() })).filter(t => validStart(t.main.startDate))
         .sort((a, b) => b.main.startDate.localeCompare(a.main.startDate))
     const today = new Date(now + 86400_000).toISOString().slice(0, 10)
-    // 只讀可能用到的幾趟：最近開始的 3 趟，和最快要出發的 1 趟
     const started = trips.filter(t => t.main.startDate <= today).slice(0, 3)
-    const coming = trips.filter(t => t.main.startDate > today).slice(-1)
-    const full = await Promise.all([...started, ...coming].map(async t => {
-        const days = await db.collection(`trips/${t.id}/days`).get()
-        return tripFromDocs(t.main, days.docs.map(d => d.data()))
-    }))
-    return pickTrip(full, now, homeZone)
+    return Promise.all([...trips.filter(t => t.main.startDate > today).slice(-coming), ...started].map(t => loadTrip(db, t.id, t.main)))
 }
 
-const HELLO = '嗨，我是阿琵。你可以問我「今天」「下一站」「住哪」，或把訂單 PDF、截圖、網頁連結傳給我，我先幫你收著，打開 App 再放進行程。'
+/** 指定的那一趟；結束了、刪了、已經不是成員就回 null，改由阿琵自己挑 */
+async function chosenTrip(db, link, now) {
+    if (!link.tripId) return null
+    const main = (await db.doc(`trips/${link.tripId}`).get()).data()
+    if (!main?.memberIds?.includes(link.uid) || !validStart(main.startDate)) return null
+    const trip = await loadTrip(db, link.tripId, main)
+    return trip.days.length && tripClock(trip, now, link.homeZone).phase !== 'after' ? trip : null
+}
+
+const currentTrip = async (db, link, now) => await chosenTrip(db, link, now) || pickTrip(await myTrips(db, link.uid, now, 1), now, link.homeZone)
+
+const NO_TRIPS = '雲端上還沒有填好日期的行程。在 App 登入、把行程上傳雲端，我就看得到了。'
+
+async function menu(db, link, now) {
+    const trips = (await myTrips(db, link.uid, now, MENU_TRIPS)).filter(t => t.days.length && tripClock(t, now, link.homeZone).phase !== 'after')
+        .sort((a, b) => a.startDate.localeCompare(b.startDate)).slice(0, MENU_TRIPS)
+    return trips.length ? tripMenu(trips, trips.some(t => t.id === link.tripId) ? link.tripId : '') : say('沒有正在進行或還沒出發的行程。', true)
+}
+
+/** 在選單點了一趟。內容是 LINE 傳回來的，還是要確認是不是成員 */
+async function choose(db, linkRef, link, data, now) {
+    const id = /^trip=([A-Za-z0-9_-]{0,80})$/.exec(String(data || ''))?.[1]
+    if (id === undefined) return null
+    if (id && !await chosenTrip(db, { ...link, tripId: id }, now)) return say('這趟已經結束，或你不在裡面了。傳「換行程」再選一次。', true)
+    await linkRef.update({ tripId: id })
+    const trip = await currentTrip(db, { ...link, tripId: id }, now)
+    return say(id ? `好，現在看「${trip.title || '我的行程'}」。` : `好，我自己挑最近的${trip ? `，現在是「${trip.title || '我的行程'}」` : ''}。`, true)
+}
+
+const HELLO = '嗨，我是阿琵。你可以問我「今天」「下一站」「住哪」，傳「換行程」選要看哪一趟。也可以把訂單 PDF、截圖、網頁連結傳給我，我先幫你收著，打開 App 再放進行程。'
 const NOT_LINKED = '還沒連到你的 Easy Trip。打開 App 的「設定 → 已連接的服務 → 連接 LINE」，拿到代碼後傳給我。'
 
 /** 用代碼把 LINE 和 App 帳號連起來。同時傳兩次也只有一次會成功 */
@@ -73,7 +104,7 @@ async function connect(db, lineId, code, name, now) {
         if (!found || found.expiresAt < now) return { error: '這個代碼不對，或已經過期了。到 App 再拿一個新的。' }
         if (old && old.uid !== found.uid) return { error: '這個 LINE 已經連著另一個 Easy Trip 帳號。先傳「中斷」給我，再傳一次代碼。' }
         tx.delete(codeRef)
-        tx.set(linkRef, { uid: found.uid, name, homeZone: found.homeZone, createdAt: now, usedAt: now })
+        tx.set(linkRef, { uid: found.uid, name, homeZone: found.homeZone, tripId: '', createdAt: now, usedAt: now })
         return found
     })
     if (result.error) return say(result.error)
@@ -105,7 +136,7 @@ async function handleEvent(ev, { db, token, origin, now }) {
     const lineId = hash(userId), linkRef = db.doc(`lineLinks/${lineId}`)
 
     // 封鎖或刪好友：當成中斷
-    if (!['follow', 'unfollow', 'message'].includes(ev.type)) return null
+    if (!['follow', 'unfollow', 'message', 'postback'].includes(ev.type)) return null
     const link = (await linkRef.get()).data()
     const unlink = () => Promise.all([linkRef.delete(), mine(db, 'lineInbox', link.uid).then(drop)])
     if (ev.type === 'unfollow') {
@@ -130,9 +161,11 @@ async function handleEvent(ev, { db, token, origin, now }) {
     if (now - (link.usedAt || 0) > USED_EVERY_MS) await linkRef.update({ usedAt: now }).catch(() => {})
 
     if (want?.type === 'link') return keep(db, link.uid, m.id, { kind: 'link', url: want.url, text: want.text }, origin, now)
+    if (ev.type === 'postback') return choose(db, linkRef, link, ev.postback?.data, now)
+    if (want?.type === 'trips') return menu(db, link, now)
     if (want?.type === 'ask') {
-        const trip = await currentTrip(db, link.uid, now, link.homeZone)
-        return trip ? answer(want.ask, trip, { now, origin, homeZone: link.homeZone }) : say('雲端上還沒有填好日期的行程。在 App 登入、把行程上傳雲端，我就看得到了。')
+        const trip = await currentTrip(db, link, now)
+        return trip ? answer(want.ask, trip, { now, origin, homeZone: link.homeZone }) : say(NO_TRIPS)
     }
     if (m.type === 'image') {
         const reply = await keep(db, link.uid, m.id, { kind: 'image' }, origin, now)

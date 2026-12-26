@@ -114,6 +114,28 @@ describe('LINE 傳來的訊息', () => {
         expect((await type('U1', '今天')).text).toContain('還沒有填好日期的行程')
     })
 
+    it('換行程：選了就看那一趟，換回自動、退出或結束後自己挑', async () => {
+        store.set('trips/t2', { title: '首爾', startDate: '2027-02-01', settings: { destination: { id: 'kr' } }, memberIds: ['amy'] })
+        store.set('trips/t2/days/d0', { _i: 0, events: [{ title: '明洞', time: '10:00' }] })
+        store.set('trips/t9', { title: '別人的', startDate: '2027-01-04', memberIds: ['ben'] })
+        store.set('trips/t9/days/d0', { _i: 0, events: [] })
+        const pick = (data) => { replies = []; return hook({ events: [{ type: 'postback', replyToken: 'r', source: { type: 'user', userId: 'U1' }, postback: { data } }] }).then(() => replies[0]) }
+        expect((await pick('trip=t2')).text).toContain('還沒連到')
+        await link('amy', 'U1')
+        const menu = JSON.stringify(await type('U1', '換行程'))
+        expect(menu).toMatch(/1\/4 九州.*2\/1 首爾.*✓ 自動/)
+        expect(menu).not.toContain('別人的')
+        expect((await pick('trip=t9')).text).toContain('不在裡面')
+        expect((await pick('trip=t2')).text).toContain('首爾')
+        expect(JSON.stringify(await type('U1', '今天'))).toContain('明洞')
+        expect(JSON.stringify(await type('U1', '換行程'))).toContain('✓ 2/1 首爾')
+        await pick('trip=')
+        expect(JSON.stringify(await type('U1', '今天'))).toContain('門司港')
+        await pick('trip=t2')
+        store.set('trips/t2', { ...store.get('trips/t2'), memberIds: ['ben'] })
+        expect(JSON.stringify(await type('U1', '今天'))).toContain('門司港')
+    })
+
     it('代碼只能用一次、10 分鐘過期、換新的舊的就失效', async () => {
         const first = (await api('code', 'amy')).body.code
         const second = (await api('code', 'amy')).body.code

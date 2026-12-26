@@ -35,6 +35,7 @@ export function readText(text) {
     const url = /https?:\/\/[^\s"'<>，。「」]+/.exec(t)?.[0]
     if (url) return { type: 'link', url: url.slice(0, 1000), text: t.replace(url, ' ').replace(/\s+/g, ' ').trim().slice(0, 300) }
     if (t === '中斷') return { type: 'unlink' }
+    if (/^(換|切換|選|我的)行程$/.test(t)) return { type: 'trips' }
     // 長的文字多半是貼上來的內容，剛好有「今天」也不是在問行程
     const ask = t.length <= 15 && ASKS.find(([, re]) => re.test(t))
     return ask ? { type: 'ask', ask: ask[0] } : { type: 'help' }
@@ -92,7 +93,7 @@ const text = (s, more = {}) => ({ type: 'text', text: String(s || '').trim().sli
 const button = (label, uri, style = 'link') => ({ type: 'button', style, height: 'sm', ...(style === 'primary' ? { color: INK } : {}), action: { type: 'uri', label, uri } })
 
 /** 手機底部的快速按鈕，每次回覆都帶著 */
-export const QUICK = { items: ['今天', '下一站', '住哪', '明天'].map(t => ({ type: 'action', action: { type: 'message', label: t, text: t } })) }
+export const QUICK = { items: ['今天', '下一站', '住哪', '明天', '換行程'].map(t => ({ type: 'action', action: { type: 'message', label: t, text: t } })) }
 
 export const say = (t, quick = false) => ({ type: 'text', text: t, ...(quick ? { quickReply: QUICK } : {}) })
 
@@ -138,6 +139,19 @@ function stopCard(trip, { e: raw, i }, kicker, origin) {
     if (e.location && e.location !== e.title) body.push(text(e.location, { color: SOFT }))
     body.push(...(e.transports || []).slice(0, 4).map(t => text(legText(t), { size: 'xs', color: SOFT })))
     return card({ alt: `${kicker}：${e.title}`, kicker, title: e.title, body, footer: [button('開地圖', mapUrl(e), 'primary'), button('打開 Easy Trip', appUrl(origin, '/'))] })
+}
+
+/** 「換行程」的選單；current 是空字串時代表阿琵自己挑 */
+export function tripMenu(trips, current) {
+    const item = (label, data, on) => ({ type: 'button', style: 'link', height: 'sm', action: { type: 'postback', label: `${on ? '✓ ' : ''}${label}`.slice(0, 20), data } })
+    return card({
+        alt: '選要看哪一趟行程', kicker: '換行程', title: '要看哪一趟？',
+        body: [text('選了之後都看這一趟，結束後會換回自動。', { size: 'xs', color: SOFT })],
+        footer: [
+            ...trips.map(t => item(`${Number(t.startDate.slice(5, 7))}/${Number(t.startDate.slice(8))} ${t.title || '我的行程'}`, `trip=${t.id}`, t.id === current)),
+            item('自動挑最近的', 'trip=', !current),
+        ],
+    })
 }
 
 /** 住宿只講哪幾天和在哪裡；第一天怎麼去、幾點放行李，後面幾晚問的時候用不到 */
