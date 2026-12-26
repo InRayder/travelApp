@@ -10,6 +10,6 @@ it('列出每個有彩色路網的城市和它的路線', async () => {
     await flushPromises()
     const rows = w.findAll('[data-test="metro-city"]')
     expect(rows).toHaveLength(METRO_CITIES.length)
-    expect(rows[0].text()).toContain('福岡')
-    for (const name of ['機場線', '箱崎線', '七隈線']) expect(rows[0].text()).toContain(name)
+    const fukuoka = rows.find(r => r.text().includes('福岡'))!
+    for (const name of ['3 條線', '機場線', '箱崎線', '七隈線']) expect(fukuoka.text()).toContain(name)
 })

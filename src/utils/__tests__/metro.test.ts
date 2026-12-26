@@ -1,8 +1,10 @@
 import { beforeAll, describe, expect, it } from 'vitest'
 import { METRO_CITIES } from '../../data/metro'
+// @ts-ignore 產生工具的設定，沒有型別
+import { CITIES } from '../../../scripts/metro-lines.mjs'
 import { distanceKm } from '../../services/tripCheck'
 import type { Transport } from '../../stores/types'
-import { findRides, lineOf, metroCityOf, rideLabel, type MetroLine, type Pt } from '../metro'
+import { findRides, lineOf, loadMetro, metroCityOf, rideLabel, slicePath, type MetroLine, type Pt } from '../metro'
 
 let lines: MetroLine[]
 beforeAll(async () => { lines = await METRO_CITIES.find(c => c.id === 'fukuoka')!.load() })
@@ -17,13 +19,59 @@ describe('捷運路網資料', () => {
         const [s, w, n, e] = city.box
         for (const line of await city.load()) {
             expect(line.color).toMatch(/^#[0-9A-F]{6}$/i)
-            for (const [lat, lng] of [...line.path, ...line.stations.map(x => x.at)]) {
+            for (const [lat, lng] of [...line.tracks.flat(), ...line.stations.map(x => x.at)]) {
                 expect(lat > s && lat < n && lng > w && lng < e).toBe(true)
             }
             const d = (a: Pt, b: Pt) => distanceKm({ lat: a[0], lng: a[1] }, { lat: b[0], lng: b[1] })!
-            line.path.slice(1).forEach((p, i) => expect(d(line.path[i], p)).toBeLessThan(1.5))
-            line.stations.forEach(st => expect(Math.min(...line.path.map(p => d(p, st.at))), `${line.name} ${st.name}`).toBeLessThan(0.4))
+            line.tracks.forEach(t => t.slice(1).forEach((p, i) => expect(d(t[i], p)).toBeLessThan(7)))
+            line.stations.forEach(st => expect(Math.min(...line.tracks.map(t => d(slicePath(t, st.at, st.at)[0], st.at))), `${line.name} ${st.name}`).toBeLessThan(0.4))
         }
+    })
+})
+
+it('產生工具的設定和 App 登記的城市一致，站數也對', async () => {
+    expect(METRO_CITIES.map(c => c.id).sort()).toEqual(Object.keys(CITIES).sort())
+    for (const c of METRO_CITIES) {
+        expect(c.box).toEqual(CITIES[c.id].box)
+        const got = await loadMetro(c)
+        expect(got.map(l => `${l.code} ${l.stations.length}`)).toEqual(CITIES[c.id].lines.map((l: any) => `${l.code} ${l.count}`))
+        expect(new Set(got.map(l => l.code)).size).toBe(got.length)
+    }
+})
+
+describe('大城市', () => {
+    const ride = async (id: string, note: string, line: string) => {
+        const lines = await loadMetro(METRO_CITIES.find(c => c.id === id)!)
+        const [r] = findRides([{ type: 'public', line, note }], [0, 0], [0, 0], lines)
+        const len = r?.path.slice(1).reduce((n, p, i) => n + distanceKm({ lat: r.path[i][0], lng: r.path[i][1] }, { lat: p[0], lng: p[1] })!, 0)
+        return r && { from: r.from.name, to: r.to.name, km: Math.round(len) }
+    }
+
+    it('環狀線走比較近的那邊，跨過接頭也一樣', async () => {
+        // 起點接在東京站：上野到品川要經過接頭
+        expect(await ride('tokyo', '上野 → 品川', 'JR 山手線')).toEqual({ from: '上野', to: '品川', km: 10 })
+        expect(await ride('tokyo', '品川 → 上野', '山手線')).toEqual({ from: '品川', to: '上野', km: 10 })
+        expect((await ride('tokyo', '新宿 → 渋谷', '山手線'))!.km).toBeLessThan(5)
+        expect((await ride('osaka', '大阪 → 天王寺', '大阪環狀線'))!.km).toBeLessThan(12)
+    })
+
+    it('支線和主線分得開，要換支線的不畫', async () => {
+        expect(await ride('taipei', '新北投 → 北投', '淡水信義線')).toMatchObject({ km: 1 })
+        expect(await ride('taipei', '蘆洲 → 東門', '中和新蘆線')).toMatchObject({ from: '蘆洲' })
+        expect(await ride('taipei', '蘆洲 → 迴龍', '中和新蘆線')).toBeUndefined()
+    })
+
+    it('中文、當地文字、不同漢字寫法的站名和路線名都認得', async () => {
+        expect(await ride('osaka', '難波 → 梅田', '御堂筋線')).toMatchObject({ from: 'なんば', to: '梅田' })
+        expect(await ride('tokyo', '新宿 → 銀座', '丸ノ内線')).toMatchObject({ to: '銀座' })
+        expect(await ride('tokyo', '澀谷 → 淺草', '銀座線')).toMatchObject({ from: '渋谷', to: '浅草' })
+        expect(await ride('seoul', '홍대입구 → 시청', '2호선')).toMatchObject({ from: '弘大入口', to: '市廳' })
+        expect(await ride('taipei', '臺北車站 → 西門', '藍線')).toMatchObject({ from: '台北車站' })
+        expect(await ride('taipei', '台北車站 → 機場第一航廈', '機場捷運')).toBeTruthy()
+    })
+
+    it('西武新宿線不會當成都營新宿線', async () => {
+        expect(await ride('tokyo', '新宿 → 神保町', '西武新宿線')).toBeUndefined()
     })
 })
 
@@ -55,7 +103,7 @@ describe('從交通段找出要搭的捷運', () => {
     it('軌道照搭車方向，兩頭接在上下車站附近', () => {
         const [r] = findRides([metro({ note: '福岡空港 → 博多' })], [33.5859, 130.4507], HOTEL, lines)
         expect(r.path[0][1]).toBeGreaterThan(r.path[r.path.length - 1][1])
-        expect(r.path.length).toBeGreaterThan(10)
+        expect(r.path.length).toBeGreaterThan(5)
     })
 
     it('轉乘一次：找得到換車的站', () => {

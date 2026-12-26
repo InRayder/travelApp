@@ -33,14 +33,14 @@ describe('mapTiles', () => {
     expect((style.layers[1] as any).layout['text-field']).toEqual(['to-string', ['get', 'ref']])
   })
 
-  it('補上地下的捷運：線在地名下面、車站在最上面，有彩色路網的範圍不畫', () => {
+  it('補上地下的捷運：線在地名下面、車站在最上面，有彩色路網的範圍只留淡灰線', () => {
     const style = showSubway({
       layers: [
         { id: 'road', type: 'line', source: 'openmaptiles', 'source-layer': 'transportation' },
         { id: 'place', type: 'symbol', source: 'openmaptiles', 'source-layer': 'place' }
       ]
     }, [[33, 130, 34, 131]])
-    expect(style.layers.map((l: any) => l.id)).toEqual(['road', 'subway-casing', 'subway', 'place', 'subway-station', 'subway-station-name'])
+    expect(style.layers.map((l: any) => l.id)).toEqual(['road', 'subway-covered', 'subway-casing', 'subway', 'place', 'subway-station', 'subway-station-name'])
     for (const l of style.layers.filter((l: any) => l.id.startsWith('subway')) as any[]) {
       expect(l.source).toBe('openmaptiles')
       expect(JSON.stringify(l.filter)).toContain('within')

@@ -96,21 +96,23 @@ export function localizeLabels<T extends { layers?: any[] }>(style: T): T {
 /**
  * 底圖樣式預設不畫地下的捷運（簡潔淺色連車站都沒有），補上捷運線和車站。
  * 圖磚放大後才有捷運線，也沒有路線顏色，所以全部同一個藍色。
- * skip：已經有彩色路網的範圍（data/metro），不要疊兩層。
+ * covered：已經有彩色路網的範圍（data/metro）。這裡改成淡灰色墊在下面，彩色路網沒收的線（例如橫濱地鐵）才不會消失；車站不重複畫。
  */
-export function showSubway<T extends { layers?: any[] }>(style: T, skip: [number, number, number, number][] = []): T {
+export function showSubway<T extends { layers?: any[] }>(style: T, covered: [number, number, number, number][] = []): T {
   const layers = style.layers
   if (!layers?.some((l) => l['source-layer'] === 'transportation')) return style
   const source = layers.find((l) => l['source-layer'] === 'transportation').source
-  const outside = skip.map(([s, w, n, e]) => ['!', ['within', { type: 'Polygon', coordinates: [[[w, s], [e, s], [e, n], [w, n], [w, s]]] }]])
-  const line = { type: 'line', source, 'source-layer': 'transportation', minzoom: 14, filter: ['all', ['==', ['get', 'class'], 'transit'], ...outside], layout: { 'line-cap': 'round', 'line-join': 'round' } }
+  const inside = ['any', ...covered.map(([s, w, n, e]) => ['within', { type: 'Polygon', coordinates: [[[w, s], [e, s], [e, n], [w, n], [w, s]]] }])]
+  const transit = ['==', ['get', 'class'], 'transit']
+  const line = { type: 'line', source, 'source-layer': 'transportation', minzoom: 14, layout: { 'line-cap': 'round', 'line-join': 'round' } }
   const firstLabel = layers.findIndex((l) => l.type === 'symbol')
   layers.splice(firstLabel < 0 ? layers.length : firstLabel, 0,
-    { ...line, id: 'subway-casing', paint: { 'line-color': '#fff', 'line-width': 6 } },
-    { ...line, id: 'subway', paint: { 'line-color': SUBWAY_COLOR, 'line-width': 3 } })
+    { ...line, id: 'subway-covered', filter: ['all', transit, inside], paint: { 'line-color': '#B9BEC4', 'line-width': 1.5 } },
+    { ...line, id: 'subway-casing', filter: ['all', transit, ['!', inside]], paint: { 'line-color': '#fff', 'line-width': 6 } },
+    { ...line, id: 'subway', filter: ['all', transit, ['!', inside]], paint: { 'line-color': SUBWAY_COLOR, 'line-width': 3 } })
   const station = {
     source, 'source-layer': 'poi', minzoom: 13,
-    filter: ['all', ['==', ['get', 'class'], 'railway'], ['in', ['get', 'subclass'], ['literal', ['station', 'halt', 'subway']]], ...outside]
+    filter: ['all', ['==', ['get', 'class'], 'railway'], ['in', ['get', 'subclass'], ['literal', ['station', 'halt', 'subway']]], ['!', inside]]
   }
   layers.push(
     { ...station, id: 'subway-station', type: 'circle', paint: { 'circle-radius': 4, 'circle-color': '#fff', 'circle-stroke-color': SUBWAY_COLOR, 'circle-stroke-width': 2 } },

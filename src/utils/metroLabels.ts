@@ -1,5 +1,5 @@
 import L from 'leaflet'
-import { rideLabel, type MetroRide, type Pt } from './metro'
+import { rideLabel, type MetroRide, type MetroStation, type Pt } from './metro'
 import { escapeHtml } from './escapeHtml'
 
 export interface Box { x: number; y: number; w: number; h: number }
@@ -16,11 +16,14 @@ export function firstClear(spots: [number, number][], w: number, h: number, take
 }
 
 /** 中文字約等於字級寬，數字和符號約六成 */
-const textWidth = (s: string, size: number) => [...s].reduce((n, c) => n + (c.charCodeAt(0) > 0x2e80 ? size : size * 0.6), 0)
+export const textWidth = (s: string, size: number) => [...s].reduce((n, c) => n + (c.charCodeAt(0) > 0x2e80 ? size : size * 0.6), 0)
+
+/** 中文站名後面附上當地寫法，才對得到現場的站牌；日文漢字本來就看得懂，不用附 */
+const stopName = (s: MetroStation) => (s.alt && /[가-힣]/.test(s.alt) ? `${s.name} ${s.alt}` : s.name)
 
 /** 點線或標籤時的說明 */
 export const rideTip = (r: MetroRide) =>
-    `${escapeHtml(rideLabel(r))}<br>${escapeHtml(r.from.name)} → ${escapeHtml(r.to.name)}${r.guessed ? '（車站照距離推測）' : ''}`
+    `${escapeHtml(rideLabel(r))}<br>${escapeHtml(stopName(r.from))} → ${escapeHtml(stopName(r.to))}${r.guessed ? '（車站照距離推測）' : ''}`
 
 /** 要搭的捷運旁邊的字：路線和分鐘、上下車站名。會避開行程圖釘和彼此，擠不下就不寫（點線看得到） */
 export class RideLabels extends L.LayerGroup {
@@ -71,8 +74,12 @@ export class RideLabels extends L.LayerGroup {
             if (done.has(s.name)) continue
             done.add(s.name)
             const p = px(s.at), w = textWidth(s.name, 12) + 4
-            const side = w / 2 + 12
-            put(firstClear([[p.x, p.y + 17], [p.x, p.y - 17], [p.x + side, p.y], [p.x - side, p.y]], w, 16, taken, view), `<span class="metro-stop">${escapeHtml(s.name)}</span>`)
+            // 圖釘就在車站上時，要離遠一點才放得下
+            const spots = [0, 10].flatMap(far => {
+                const side = w / 2 + 12 + far
+                return [[p.x, p.y + 17 + far], [p.x, p.y - 17 - far], [p.x + side, p.y], [p.x - side, p.y]] as [number, number][]
+            })
+            put(firstClear(spots, w, 16, taken, view), `<span class="metro-stop">${escapeHtml(s.name)}</span>`)
         }
     }
 }
