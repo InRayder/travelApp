@@ -1,6 +1,7 @@
 import { useTripStore } from '../../stores/trip.ts'
 import type { Event, Transport } from '../../stores/trip.ts'
 import { formatTime } from '../../utils/time.ts'
+import { stopMapUrl } from '../../utils/mapLink'
 import { fareText } from '../../utils/transportDisplay'
 import { useAiAvailable } from '../../composables/useAiAvailable'
 
@@ -32,8 +33,7 @@ export function useTabletItinerary() {
     return Object.keys(store.attractionGuides).find(k => item.title.includes(k)) || null
   }
 
-  const mapLink = (item: Event) =>
-    item.mapUrl || `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(item.location || item.title)}`
+  const mapLink = (item: Event) => stopMapUrl(item)
 
   const transportLabel = (t: Transport, currency?: string) => {
     const name = t.line || t.flightNo || t.company || '交通'
