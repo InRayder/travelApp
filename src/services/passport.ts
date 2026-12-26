@@ -18,6 +18,7 @@ import { useActiveRecap } from '../composables/useActiveRecap'
 import { normalizeSavedTrip } from '../stores/tripCore/migrations'
 import { createDefaultCategories, createDefaultCurrencies } from '../stores/tripCore/defaults'
 import { buildRecap } from '../utils/recap'
+import { guessDestination } from '../utils/guessDestination'
 import { tripPhase } from '../utils/today'
 import { buildPassportEntry, passportFingerprint, type PassportEntry } from '../utils/passport'
 
@@ -126,7 +127,7 @@ export function startPassport() {
     watch(() => {
         const r = ready.value
         if (!r) return ''
-        return JSON.stringify([r, recap.value, store.settings.destination, store.expenses.length])
+        return JSON.stringify([r, recap.value, store.tripDestination, store.expenses.length])
     }, key => {
         if (timer) clearTimeout(timer)
         if (!key) return
@@ -135,7 +136,7 @@ export function startPassport() {
             if (!r) return
             const entry = buildPassportEntry({
                 recap: recap.value, diaries: Object.values(diary.entries), myUid: diary.myId, guides: store.attractionGuides,
-                destination: store.settings.destination, currencies: store.currencies, base: store.settings.currency || 'JPY',
+                destination: store.tripDestination, currencies: store.currencies, base: store.settings.currency || 'JPY',
                 expenseCount: store.expenses.filter(e => e.kind !== 'settlement').length,
             })
             savePassportEntry(r.id, entry, r.cloud).catch(e => console.warn('[passport] 儲存失敗', e))
@@ -169,7 +170,7 @@ export async function backfillPassport(): Promise<BackfillResult> {
             })
             if (recap.empty) continue
             const entry = buildPassportEntry({
-                recap, diaries, myUid, guides: trip.attractionGuides, destination: trip.settings.destination, currencies, base,
+                recap, diaries, myUid, guides: trip.attractionGuides, destination: trip.settings.destination || guessDestination({ title: trip.title, days: trip.days, currency: base }), currencies, base,
                 expenseCount: trip.expenses.filter(e => e.kind !== 'settlement').length, now,
             })
             if (await savePassportEntry(meta.id, entry, !!meta.cloud)) res.saved++

@@ -154,7 +154,7 @@ async function take(file: File) {
   try {
     const kind = orderFileKind(file)
     if (kind === 'ics') {
-      const all = ordersFromIcs(await file.text(), planning.value?.country || store.settings.destination?.id || 'jp')
+      const all = ordersFromIcs(await file.text(), planning.value?.country || store.destination.id)
       if (tripId.value !== forTrip) return
       if (!all.length) throw new Error('這個行事曆檔裡沒有看得懂的預訂')
       const inTrip = all.filter(o => planning.value || dayIndexOf(trip.value, o.date) >= 0)

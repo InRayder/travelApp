@@ -9,6 +9,9 @@ vi.mock('../../services/cloudSync', () => ({ uploadLocalTrip: (...a: unknown[]) 
 const sortPlaces = vi.fn()
 vi.mock('../../services/planSort', () => ({ sortPlaces: (...a: unknown[]) => sortPlaces(...a) }))
 
+const fillPlan = vi.fn()
+vi.mock('../../services/planFill', async o => ({ ...(await o<object>()), fillPlan: (...a: unknown[]) => fillPlan(...a) }))
+
 import PlanView from '../PlanView.vue'
 import { useAuthStore } from '../../stores/auth'
 import { useTripStore } from '../../stores/trip'
@@ -253,5 +256,46 @@ describe('空白行程', () => {
         const trip = useTripListStore().trips.find(t => t.title === '沖繩')
         expect(trip).toBeTruthy()
         expect(trip!.cloud).toBeFalsy()
+    })
+})
+
+describe('剩下的請 AI 補', () => {
+    beforeEach(() => { localStorage.clear(); fillPlan.mockReset(); setActivePinia(createPinia()) })
+    const q = (n: string) => document.querySelector<HTMLElement>(`[data-test="${n}"]`)
+    const click = async (n: string) => { q(n)!.click(); await flushPromises() }
+    const toDays = async () => {
+        const p = await open()
+        await p.tap('plan-begin')
+        await p.tap('plan-next')
+        for (let i = 0; i < 2; i++) await p.tap('plan-spot-f-dazaifu1')
+        await p.tap('plan-next')
+        return p
+    }
+    const stop = (id: string) => ({ id, name: id, lat: 33.52, lng: 130.53, min: 60, category: 'fun' })
+
+    it('沒開通 AI 就沒有按鈕', async () => {
+        const p = await toDays()
+        expect(p.el('plan-fill-open').exists()).toBe(false)
+    })
+    it('看過再加：必去的留在原本那天，沒勾的不加，可以復原', async () => {
+        useTripStore().settings.aiSettings = { apiKey: 'k' } as never
+        const p = await toDays()
+        const day = p.w.findAll('section[data-test^="plan-day-"]').find(s => s.find('[data-test="plan-card-f-dazaifu1"]').exists())!.attributes('data-test')!
+        const n = Number(day.slice(9))
+        fillPlan.mockResolvedValue([{ day: n, stop: stop('x-甲'), why: '走路就到' }, { day: n, stop: stop('x-乙'), why: '' }])
+        await p.tap('plan-fill-open')
+        await click('plan-fill-ask')
+        expect(fillPlan).toHaveBeenCalledTimes(1)
+        expect(p.el('plan-card-x-甲').exists()).toBe(false)
+        q('plan-fill-item-x-乙')!.querySelector('input')!.click()
+        await flushPromises()
+        await click('plan-fill-apply')
+        const cards = p.w.find(`[data-test="${day}"]`)
+        expect(cards.find('[data-test="plan-card-f-dazaifu1"]').exists()).toBe(true)
+        expect(cards.find('[data-test="plan-card-x-甲"]').exists()).toBe(true)
+        expect(p.el('plan-card-x-乙').exists()).toBe(false)
+        await p.tap('plan-undo')
+        expect(p.el('plan-card-x-甲').exists()).toBe(false)
+        expect(p.el('plan-card-f-dazaifu1').exists()).toBe(true)
     })
 })

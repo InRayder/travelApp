@@ -18,6 +18,7 @@ import { budgetStatus, crossedBudget } from '../utils/budget'
 import { withRates } from '../utils/rates'
 import { migrateTravelers, newTravelerId, resolveTravelerId, travelerList, type TravelerRef } from '../utils/travelers'
 import { findPreset, resolveDestination, type ResolvedDestination } from '../data/destinations'
+import { guessDestination } from '../utils/guessDestination'
 import { cleanLastTrain } from '../utils/lastTrain'
 import type { TripSnapshot } from './tripCore/cloudDocs'
 import type {
@@ -109,9 +110,13 @@ export const useTripStore = defineStore('trip', {
         installPromptEvent: null as any // Store the beforeinstallprompt event
     }),
     getters: {
-        /** 目前行程的目的地（沒設定時視為日本） */
+        /** 設定的目的地；沒設定就從行程內容猜，猜不到是 undefined */
+        tripDestination(): Destination | undefined {
+            return this.settings.destination || guessDestination({ title: this.title, days: this.days, currency: this.settings.currency })
+        },
+        /** 目前行程的目的地（沒設定也猜不到時視為日本） */
         destination(): ResolvedDestination {
-            return resolveDestination(this.settings.destination)
+            return resolveDestination(this.tripDestination)
         },
         currentCurrency(): Currency {
             return this.currencies[this.settings.currency] || this.currencies['JPY']

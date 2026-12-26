@@ -523,9 +523,9 @@ const dayList = (idx: number[]) => idx.map(i => `Day ${i + 1}`).join('、')
 
 const prefillFromTrip = () => {
   const dest = store.settings.destination
-  const p = dest ? findPreset(dest.id) : findPreset('jp')
+  const p = findPreset(store.destination.id)
   form.destId = p ? p.id : 'custom'
-  form.country = p ? '' : (dest?.country || '')
+  form.country = p ? '' : store.destination.country
   form.city = dest?.city || ''
   form.startDate = store.startDate || nextWeek()
   form.days = store.days.length ? Math.min(store.days.length, MAX_DAYS) : 5

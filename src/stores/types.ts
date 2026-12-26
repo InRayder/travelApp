@@ -238,7 +238,7 @@ export interface Currency {
 // 設定相關類型 (Settings Types)
 // ============================================
 
-/** 旅遊目的地（見 data/destinations.ts）；沒設定的舊行程視為日本 */
+/** 旅遊目的地（見 data/destinations.ts）；沒設定的從行程內容猜（utils/guessDestination），猜不到視為日本 */
 export interface Destination {
     /** 預設清單的代號（jp、kr…），自訂為 'custom' */
     id: string;
