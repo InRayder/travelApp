@@ -52,7 +52,7 @@
               :aria-current="item.to === route.path ? 'page' : undefined"
               :data-test="`more-${item.id}`" @click="pick(item)"
             >
-              <span class="more-icon relative" :class="item.to === route.path ? 'bg-amber-100' : 'bg-gray-100'" :style="item.link ? { background: item.link.color } : undefined"><span v-if="item.isNew" class="absolute -top-1.5 -right-2 px-1.5 rounded-full bg-[#C2363B] text-white text-[10px] font-bold">新</span><font-awesome-icon :icon="item.icon" class="text-xl" /></span>
+              <span class="more-icon relative" :class="item.to === route.path ? 'bg-amber-100' : 'bg-gray-100'" :style="item.color ? { background: item.color } : undefined"><span v-if="item.isNew" class="absolute -top-1.5 -right-2 px-1.5 rounded-full bg-[#C2363B] text-white text-[10px] font-bold">新</span><font-awesome-icon :icon="item.icon" class="text-xl" /></span>
               <span class="text-xs font-medium max-w-full truncate">{{ item.label }}</span>
             </button>
           </div>
@@ -96,7 +96,7 @@ const isTripSwitcherOpen = ref(false)
 const menu = computed(() => menuLayout(menuPrefs.value, { ai: aiAvailable.value, tripId: store.id, size: BAR_SIZE.phone }))
 const groups = computed(() => [
   { id: 'trip', title: '這趟旅行', note: store.title || '我的行程', items: menu.value.trip },
-  { id: 'added', title: '我加的', note: '點了會開新分頁', items: menu.value.added },
+  { id: 'added', title: '我加的', note: '連結會開新分頁', items: menu.value.added },
   { id: 'mine', title: '我的', note: '跨所有旅行', items: menu.value.mine },
 ].filter(g => g.items.length).map((g, i) => ({ ...g, line: i > 0 })))
 const settingsOnBar = computed(() => menu.value.bar.some(i => i.action === 'settings'))

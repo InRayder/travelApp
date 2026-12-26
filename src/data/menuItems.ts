@@ -8,7 +8,7 @@ export interface MenuItem {
   id: string
   label: string
   icon: string
-  /** trip：只看目前這趟；mine：跨所有旅行；added：自己加的連結 */
+  /** trip：只看目前這趟；mine：跨所有旅行；added：自己加的連結和頁面 */
   group: 'trip' | 'mine' | 'added'
   /** 打開頁面；沒有的話是 action */
   to?: string
@@ -17,6 +17,8 @@ export interface MenuItem {
   ai?: boolean
   /** 自訂連結 */
   link?: MenuLink
+  /** 自己加的連結和頁面的底色 */
+  color?: string
   /** 排好選單之後才推出的功能 */
   isNew?: boolean
 }
@@ -48,6 +50,7 @@ export const MENU_ITEMS: MenuItem[] = [
   { id: 'share', to: '/share', label: '貼上分享', icon: 'fa-solid fa-share-from-square', group: 'trip' },
   { id: 'passport', to: '/passport', label: '旅行護照', icon: 'fa-solid fa-passport', group: 'mine' },
   { id: 'trips', action: 'trips', label: '我的行程', icon: 'fa-solid fa-suitcase', group: 'mine' },
+  { id: 'pages', to: '/pages', label: '我的頁面', icon: 'fa-solid fa-puzzle-piece', group: 'mine' },
   { id: 'help', to: '/help', label: '使用說明', icon: 'fa-solid fa-circle-question', group: 'mine' },
   { id: 'settings', action: 'settings', label: '設定', icon: 'fa-solid fa-gear', group: 'mine' },
 ]

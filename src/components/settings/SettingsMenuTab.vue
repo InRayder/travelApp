@@ -21,7 +21,7 @@
             <div class="flex items-center">
               <span class="grip w-9 lg:w-7 h-12 shrink-0 flex items-center justify-center text-[#B5AD99] cursor-grab touch-none" aria-hidden="true"><font-awesome-icon icon="fa-solid fa-grip-vertical" /></span>
               <button type="button" class="flex-1 min-w-0 min-h-12 pr-3 lg:pr-2 flex items-center gap-2 lg:gap-1.5 text-left" :aria-expanded="opened === item.id" @click="opened = opened === item.id ? '' : item.id">
-                <span class="w-7 h-7 lg:w-6 lg:h-6 rounded-lg shrink-0 flex items-center justify-center text-xs text-[#2E2C29]" :style="{ background: item.link?.color || '#F3ECDA' }"><font-awesome-icon :icon="item.icon" /></span>
+                <span class="w-7 h-7 lg:w-6 lg:h-6 rounded-lg shrink-0 flex items-center justify-center text-xs text-[#2E2C29]" :style="{ background: item.color || '#F3ECDA' }"><font-awesome-icon :icon="item.icon" /></span>
                 <span class="flex-1 min-w-0">
                   <span class="block text-sm font-bold text-jp-dark truncate">{{ item.label }}<span v-if="item.isNew" class="ml-1.5 px-1.5 rounded-full bg-[#C2363B] text-white text-[10px]">新</span></span>
                   <span v-if="hint(item)" class="block text-[11px] text-[#6E695F] truncate">{{ hint(item) }}</span>
@@ -44,6 +44,8 @@
     <div class="space-y-2" data-setting="menu-links">
       <button type="button" class="w-full h-12 rounded-xl border border-dashed border-[#CFC5AB] bg-white text-sm font-bold text-jp-dark disabled:opacity-50" :disabled="menuPrefs.links.length >= MAX_LINKS" data-test="menu-add-link" @click="form = {}"><font-awesome-icon icon="fa-solid fa-plus" class="mr-1.5" />加自訂連結</button>
       <p class="text-xs text-[#6E695F]">{{ menuPrefs.links.length >= MAX_LINKS ? `最多 ${MAX_LINKS} 個，先刪掉不用的。` : '把常用網站放進選單，例如租車訂單、共用相簿。' }}</p>
+      <button type="button" class="w-full h-12 rounded-xl border border-dashed border-[#CFC5AB] bg-white text-sm font-bold text-jp-dark" data-setting="menu-pages" data-test="menu-pages" @click="toPages"><font-awesome-icon icon="fa-solid fa-puzzle-piece" class="mr-1.5" />我的頁面</button>
+      <p class="text-xs text-[#6E695F]">請 Claude 做一頁自己要的工具，放進選單。</p>
     </div>
     <button type="button" class="w-full h-11 rounded-xl text-sm font-bold text-[#6E695F] hover:bg-black/5" data-setting="menu-reset" data-test="menu-reset" @click="reset"><font-awesome-icon icon="fa-solid fa-rotate-left" class="mr-1.5" />恢復預設</button>
   </div>
@@ -53,6 +55,7 @@
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 // @ts-ignore
 import Sortable from 'sortablejs'
+import { useRouter } from 'vue-router'
 import MenuLinkForm from './MenuLinkForm.vue'
 import { useSettingsDialog } from './dialog'
 import { BAR_SIZE, type MenuItem, type MenuLink } from '../../data/menuItems'
@@ -85,6 +88,9 @@ const note = (id: Place) => id === 'bar' ? `手機放前 ${BAR_SIZE.phone} 個` 
 const hint = (i: MenuItem) => i.id === 'settings' ? '不能收起來'
   : i.ai && !ai.value ? '開通 AI 才會出現'
   : i.link?.trip ? `只在「${tripList.trips.find(t => t.id === i.link!.trip)?.title || '已刪除的行程'}」` : ''
+
+const router = useRouter()
+const toPages = () => { store.setSettingsOpen(false); void router.push('/pages') }
 
 const opened = ref('')
 /** 放進選單列時，手機上會被擠到「更多」的那一個 */

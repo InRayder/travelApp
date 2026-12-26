@@ -15,6 +15,7 @@ import { deleteMyRefunds } from '../services/refunds'
 import { deleteMyTickets } from '../services/tickets'
 import { deleteMyCollection } from '../services/collection'
 import { backupJournals, claimJournals, deleteMyJournals } from '../services/journal'
+import { deleteMyPages } from '../services/myPages'
 import { deleteMyStamps } from '../services/stampBox'
 import { forgetCalendarLinks, revokeAllFeeds } from '../services/calendarFeed'
 import { forgetLine, unlinkLine } from '../services/lineLink'
@@ -216,6 +217,7 @@ export const useAuthStore = defineStore('auth', {
                 await deleteMyTickets(fbUser.uid).catch(e => console.warn('[auth] 刪除票券失敗', e))
                 await deleteMyCollection(fbUser.uid).catch(e => console.warn('[auth] 刪除圖鑑失敗', e))
                 await deleteMyJournals(fbUser.uid).catch(e => console.warn('[auth] 刪除手札失敗', e))
+                await deleteMyPages(fbUser.uid).catch(e => console.warn('[auth] 刪除我的頁面失敗', e))
                 await deleteMyStamps(fbUser.uid).catch(e => console.warn('[auth] 刪除印章失敗', e))
                 await revokeAllFeeds().catch(e => console.warn('[auth] 中斷行事曆網址失敗', e))
                 await unlinkLine().catch(e => console.warn('[auth] 中斷 LINE 失敗', e))

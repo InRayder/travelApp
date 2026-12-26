@@ -79,4 +79,13 @@ describe('自訂連結', () => {
     expect(p.bar).toEqual(['today'])
     expect(p.links.map(l => [l.id, l.icon, l.name.length])).toEqual([['l_1', 'car', 2], ['l_4', 'link', 12]])
   })
+  it('我的頁面：啟用中的沒排過就在「更多」，排過的照順序，沒有的跳過', () => {
+    const page = { id: 'p_abc123', to: '/pages/p_abc123', label: '集章', icon: 'fa-solid fa-stamp', group: 'added' as const, color: '#DFE8F2' }
+    const p = { ...cleanMenu(null), pages: [page] }
+    expect(menuLayout(p, { ai: true, tripId: 't1' }).added).toEqual([page])
+    const onBar = moveTo(p, page.id, 'bar', 0)
+    expect(menuEntries({ ...onBar, pages: [page] }).bar[0]).toEqual(page)
+    expect(menuEntries(onBar).bar.some(i => i.id === page.id)).toBe(false)
+    expect(inMore(menuLayout(p, { ai: true, tripId: 't1' }), page.to)).toBe(true)
+  })
 })

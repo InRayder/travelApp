@@ -1,0 +1,44 @@
+/** 把一份 HTML 拆成隔離框（services/pageFrame.ts）要的樣子：畫面和程式分開，先放好 ET 這組功能 */
+import type { PageCode } from '../services/pageFrame'
+
+/**
+ * 在隔離框裡先跑的一段。頁面改得到它，所以這裡只是方便用，不負責安全；
+ * 給不給資料、開不開網址，都由 App 那邊（PageBox.vue）決定。
+ */
+const PRELUDE = `(()=>{
+const wait=new Map();let n=0
+addEventListener('message',e=>{const m=e.data;if(e.source!==parent||!m||m.t!=='page-answer')return;const f=wait.get(m.id);wait.delete(m.id);if(f)f(m.value)})
+const ask=(op,arg)=>new Promise((ok,no)=>{const id=++n;wait.set(id,ok);try{parent.postMessage({t:'page-ask',id,op,arg},'*')}catch(e){wait.delete(id);no(e)}})
+const oops=e=>parent.postMessage({t:'page-error',text:String(e&&e.message||e).slice(0,300)},'*')
+addEventListener('error',e=>oops(e.error||e.message));addEventListener('unhandledrejection',e=>oops(e.reason))
+window.ET={get:k=>ask('get',String(k)),load:()=>ask('load'),save:v=>ask('save',v),open:u=>ask('open',String(u))}
+const mem=()=>{const m=new Map();return{getItem:k=>m.has(String(k))?m.get(String(k)):null,setItem:(k,v)=>{m.set(String(k),String(v))},removeItem:k=>{m.delete(String(k))},clear:()=>m.clear(),key:i=>[...m.keys()][i]??null,get length(){return m.size}}}
+for(const k of['localStorage','sessionStorage'])try{Object.defineProperty(window,k,{value:mem()})}catch{}
+addEventListener('click',e=>{const a=e.target.closest&&e.target.closest('a[href]');if(!a)return;const h=a.getAttribute('href');if(/^https?:/i.test(h)){e.preventDefault();window.ET.open(h)}else if(h[0]==='#'){e.preventDefault();const t=h.length>1&&document.getElementById(decodeURIComponent(h.slice(1)));if(t)t.scrollIntoView()}})
+addEventListener('submit',e=>e.preventDefault())
+const wire=el=>{for(const a of [...el.attributes||[]])if(/^on/i.test(a.name)){const f=new Function('event',a.value);el.removeAttribute(a.name);el.addEventListener(a.name.slice(2).toLowerCase(),function(e){if(f.call(this,e)===false)e.preventDefault()})}}
+const scan=el=>{if(el.nodeType!==1)return;try{wire(el);el.querySelectorAll('*').forEach(wire)}catch(e){oops(e)}}
+scan(document.body);new MutationObserver(l=>l.forEach(m=>m.addedNodes.forEach(scan))).observe(document.body,{childList:true,subtree:true})
+window.__run=(code,attrs)=>{for(const[k,v]of attrs)document.body.setAttribute(k,v)
+try{(0,eval)(code)}catch(e){if(e instanceof SyntaxError&&/\\bawait\\b/.test(code))try{(0,eval)('(async()=>{'+code+'\\n})()')}catch(e2){oops(e2)}else oops(e)}
+document.dispatchEvent(new Event('DOMContentLoaded',{bubbles:true}));dispatchEvent(new Event('load'))}
+})()`
+
+const BASE = '<style>*{box-sizing:border-box}body{margin:0;background:#FAF7EF;color:#2E2C29;font:16px/1.6 -apple-system,"PingFang TC","Noto Sans TC","Microsoft JhengHei",sans-serif}button,input,select,textarea{font:inherit}</style>'
+
+export function compilePage(html: string): PageCode {
+    // DOMParser 不會執行程式，也不會載入圖片
+    const doc = new DOMParser().parseFromString(html, 'text/html')
+    const js: string[] = []
+    doc.querySelectorAll('script').forEach(s => {
+        const type = (s.getAttribute('type') || '').toLowerCase()
+        if (!s.src && (!type || type === 'module' || type.includes('javascript'))) js.push(s.textContent || '')
+        // 放資料用的留著，頁面可能會自己讀
+        if (!type.includes('json')) s.remove()
+    })
+    doc.querySelectorAll('link,meta,base,iframe,object,embed').forEach(e => e.remove())
+    const styles = [...doc.head.querySelectorAll('style')].map(s => s.outerHTML).join('')
+    const attrs = [...doc.body.attributes].filter(a => !/^on/i.test(a.name)).map(a => [a.name, a.value])
+    // 合成一段：前面的 const、let 後面的程式也要用得到
+    return { html: BASE + styles + doc.body.innerHTML, js: [PRELUDE, `__run(${JSON.stringify(js.join('\n;\n'))},${JSON.stringify(attrs)})`] }
+}
