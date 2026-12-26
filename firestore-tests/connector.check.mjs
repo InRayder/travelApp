@@ -124,7 +124,16 @@ const grok = await app('/api/oauth?action=authorize', { request: Object.fromEntr
 await c.transport.finishAuth(new URL(grok.body.redirect).searchParams)
 c = await connect()
 t('Grok 會自己註冊，也連得上', provider.info?.client_id === 'grok' && c.done === null && text(await c.client.callTool({ name: 'list_trips', arguments: {} })).trips?.length === 1, String(c.done))
-t('三個 App 同時連著', (await app('/api/oauth?action=status')).body.grants.map(g => g.kind).sort().join() === 'chatgpt,claude,grok')
+// Grok Bot：註冊時一次送兩個網址，自稱 Cursor
+Object.assign(provider, { redirectUrl: 'https://www.cursor.com/agents/mcp/oauth/callback', info: undefined, found: undefined })
+provider.clientMetadata = { ...provider.clientMetadata, client_name: 'Cursor', redirect_uris: [provider.redirectUrl, 'http://localhost:8787/callback'] }
+tokens = undefined
+c = await connect()
+const bot = await app('/api/oauth?action=authorize', { request: Object.fromEntries(sentTo.searchParams), notes: false, homeZone: 'Asia/Taipei' })
+await c.transport.finishAuth(new URL(bot.body.redirect).searchParams)
+c = await connect()
+t('Grok Bot 會自己註冊，也連得上', provider.info?.client_id === 'grokbot' && c.done === null && text(await c.client.callTool({ name: 'list_trips', arguments: {} })).trips?.length === 1, String(c.done))
+t('四個 App 同時連著', (await app('/api/oauth?action=status')).body.grants.map(g => g.kind).sort().join() === 'chatgpt,claude,grok,grokbot')
 tokens = claude
 await app('/api/oauth?action=revoke', { id: st.body.grants[0].id })
 const gone = await fetch(`${origin}/api/mcp`, { method: 'POST', headers: { authorization: `Bearer ${tokens.access_token}` }, body: '{}' })
