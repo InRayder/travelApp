@@ -1,4 +1,5 @@
 import L from 'leaflet'
+import { METRO_CITIES } from '../data/metro'
 
 /**
  * 地圖底圖樣式（集中管理，之後要加減供應商只改這裡）
@@ -68,6 +69,8 @@ export const MAP_STYLES: MapStyle[] = [
   }
 ]
 
+const SUBWAY_COLOR = '#4B7BB5'
+
 export const DEFAULT_MAP_STYLE: MapStyleId = 'light'
 
 /** 找不到（未設定或舊版的 esri-gray 等已移除樣式）時回到預設樣式 */
@@ -87,6 +90,37 @@ export function localizeLabels<T extends { layers?: any[] }>(style: T): T {
       layer.layout['text-field'] = ['coalesce', ['get', 'name'], ['get', 'name_en']]
     }
   }
+  return style
+}
+
+/**
+ * 底圖樣式預設不畫地下的捷運（簡潔淺色連車站都沒有），補上捷運線和車站。
+ * 圖磚放大後才有捷運線，也沒有路線顏色，所以全部同一個藍色。
+ * covered：已經有彩色路網的範圍（data/metro）。這裡改成淡灰色墊在下面，彩色路網沒收的線（例如橫濱地鐵）才不會消失；車站不重複畫。
+ */
+export function showSubway<T extends { layers?: any[] }>(style: T, covered: [number, number, number, number][] = []): T {
+  const layers = style.layers
+  if (!layers?.some((l) => l['source-layer'] === 'transportation')) return style
+  const source = layers.find((l) => l['source-layer'] === 'transportation').source
+  const inside = ['any', ...covered.map(([s, w, n, e]) => ['within', { type: 'Polygon', coordinates: [[[w, s], [e, s], [e, n], [w, n], [w, s]]] }])]
+  const transit = ['==', ['get', 'class'], 'transit']
+  const line = { type: 'line', source, 'source-layer': 'transportation', minzoom: 14, layout: { 'line-cap': 'round', 'line-join': 'round' } }
+  const firstLabel = layers.findIndex((l) => l.type === 'symbol')
+  layers.splice(firstLabel < 0 ? layers.length : firstLabel, 0,
+    { ...line, id: 'subway-covered', filter: ['all', transit, inside], paint: { 'line-color': '#B9BEC4', 'line-width': 1.5 } },
+    { ...line, id: 'subway-casing', filter: ['all', transit, ['!', inside]], paint: { 'line-color': '#fff', 'line-width': 6 } },
+    { ...line, id: 'subway', filter: ['all', transit, ['!', inside]], paint: { 'line-color': SUBWAY_COLOR, 'line-width': 3 } })
+  const station = {
+    source, 'source-layer': 'poi', minzoom: 13,
+    filter: ['all', ['==', ['get', 'class'], 'railway'], ['in', ['get', 'subclass'], ['literal', ['station', 'halt', 'subway']]], ['!', inside]]
+  }
+  layers.push(
+    { ...station, id: 'subway-station', type: 'circle', paint: { 'circle-radius': 4, 'circle-color': '#fff', 'circle-stroke-color': SUBWAY_COLOR, 'circle-stroke-width': 2 } },
+    {
+      ...station, id: 'subway-station-name', type: 'symbol',
+      layout: { 'text-field': ['coalesce', ['get', 'name'], ['get', 'name_en']], 'text-font': ['Noto Sans Bold'], 'text-size': 11, 'text-anchor': 'top', 'text-offset': [0, 0.6], 'text-max-width': 9 },
+      paint: { 'text-color': '#2E5A80', 'text-halo-color': '#fff', 'text-halo-width': 1.5 }
+    })
   return style
 }
 
@@ -121,6 +155,9 @@ export const loadMaplibre = () => Promise.all([
 export function addBaseLayers(map: L.Map, id?: string | null, onReady?: () => void): L.Layer[] {
   const style = getMapStyle(id)
   const group = L.layerGroup().addTo(map)
+  // 樣式表用這個決定彩色路網出現時，底圖要不要淡掉（style.css 的 metro-on）
+  const mark = (base: MapStyleId) => { map.getContainer().dataset.base = base }
+  mark(style.id)
   if (!style.vectorStyleUrl) {
     osmLayer().addTo(group)
     onReady?.()
@@ -130,13 +167,16 @@ export function addBaseLayers(map: L.Map, id?: string | null, onReady?: () => vo
     .then(([[, plugin], glStyle]) => {
       if (!map.hasLayer(group)) return // 載入期間已換樣式或地圖已移除
       // 不支援 WebGL 時 MapLibre 會丟錯，交給下面的 catch 改用點陣圖磚
-      const gl = plugin.maplibreGL({ style: glStyle, attributionControl: { customAttribution: OPENFREEMAP_ATTRIBUTION } } as any)
+      const gl = plugin.maplibreGL({ style: showSubway(glStyle, METRO_CITIES.map((c) => c.box)), attributionControl: { customAttribution: OPENFREEMAP_ATTRIBUTION } } as any)
       gl.addTo(group)
       if (onReady) gl.getMaplibreMap().once('idle', onReady)
     })
     .catch((e) => {
       console.warn('向量地圖無法顯示，改用 OpenStreetMap 圖磚', e)
-      if (map.hasLayer(group)) osmLayer().addTo(group)
+      if (map.hasLayer(group)) {
+        mark('osm')
+        osmLayer().addTo(group)
+      }
       onReady?.()
     })
   return [group]

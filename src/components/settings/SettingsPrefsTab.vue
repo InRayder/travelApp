@@ -91,6 +91,8 @@
           </span>
         </button>
       </div>
+
+      <MetroSupport />
     </div>
   </div>
 </template>
@@ -100,6 +102,7 @@ import { ref, computed, onMounted, onBeforeUnmount } from 'vue'
 import { displayPrefs, setDisplay, setVoice, voiceFor } from '../../services/displayPrefs'
 import { useTripStore } from '../../stores/trip'
 import { MAP_STYLES, getMapStyle } from '../../utils/mapTiles'
+import MetroSupport from './MetroSupport.vue'
 import { getOpenPage, setOpenPage, type OpenPage } from '../../utils/openPage'
 
 const store = useTripStore()

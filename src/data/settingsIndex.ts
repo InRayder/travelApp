@@ -30,6 +30,7 @@ export const SETTINGS_INDEX: SettingEntry[] = [
   { tab: 'prefs', label: '時間格式', keywords: '12 小時 24 小時 上午 下午 AM PM', at: 'time-format' },
   { tab: 'prefs', label: '語音', keywords: '聲音 發音 念 日語 會話', at: 'voice' },
   { tab: 'prefs', label: '地圖樣式', keywords: '底圖 顏色 街道 OSM', at: 'map-style' },
+  { tab: 'prefs', label: '地圖上看得到的捷運和鐵路', keywords: '地鐵 路線 車站 支援 城市 JR 電車', at: 'metro' },
   { tab: 'notify', label: '旅途提醒', keywords: '通知 推播 早安 出門 退房 末班車 留言' },
   { tab: 'ai', label: '開通 AI', keywords: '邀請碼 次數 助手 額度' },
   { tab: 'ai', label: '自己的 API Key', keywords: 'Gemini 金鑰 Google AI Studio', at: 'api-key' },

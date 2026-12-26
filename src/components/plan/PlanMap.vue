@@ -12,6 +12,7 @@ import '../mascot/mascot.css'
 import { dollInner } from '../mascot/doll'
 import { escapeHtml } from '../../utils/escapeHtml'
 import { addBaseLayers, replaceBaseLayers } from '../../utils/mapTiles'
+import { addMetroLayer } from '../../utils/metroLayer'
 import type { Point } from '../../utils/stepPlan'
 
 export interface MapPin extends Point { id: string; text: string; color: string; n?: string; on?: boolean; home?: boolean; click?: boolean }
@@ -84,6 +85,7 @@ onMounted(() => {
   if (!el.value) return
   map = L.map(el.value, { zoomControl: false }).setView([33.59, 130.42], 11)
   base = addBaseLayers(map, displayPrefs.mapStyle)
+  addMetroLayer(map)
   L.control.zoom({ position: 'topright' }).addTo(map)
   layer = L.layerGroup().addTo(map)
   refresh()

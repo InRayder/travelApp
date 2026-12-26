@@ -10,6 +10,7 @@ import L from 'leaflet'
 import 'leaflet/dist/leaflet.css'
 import { addBaseLayers, replaceBaseLayers } from '../../utils/mapTiles'
 import { drawLegLines } from '../../utils/legLines'
+import { addMetroLayer, type MetroLayer } from '../../utils/metroLayer'
 import { escapeHtml } from '../../utils/escapeHtml'
 import type { Event } from '../../stores/trip.ts'
 import { categoryStyle } from './categoryStyle'
@@ -26,6 +27,7 @@ const container = ref<HTMLElement | null>(null)
 let map: L.Map | null = null
 let layer: L.LayerGroup | null = null
 let cancelLegs = () => {}
+let metro: MetroLayer | null = null
 let resizeObserver: ResizeObserver | null = null
 
 
@@ -50,7 +52,8 @@ const render = (fit: boolean) => {
       .on('click', () => emit('select', idx))
       .addTo(layer!)
   })
-  cancelLegs = drawLegLines(layer, props.events, '#2E2C29')
+  metro?.dim(false)
+  cancelLegs = drawLegLines(layer, props.events, '#2E2C29', () => metro?.dim(true))
   if (fit && latlngs.length > 0) {
     if (latlngs.length === 1) map.setView(latlngs[0], 15)
     else {
@@ -66,6 +69,7 @@ onMounted(() => {
   if (!container.value) return
   map = L.map(container.value, { zoomControl: false }).setView([33.5902, 130.4207], 13)
   baseLayers = addBaseLayers(map, displayPrefs.mapStyle)
+  metro = addMetroLayer(map)
   L.control.zoom({ position: 'bottomright' }).addTo(map)
   layer = L.layerGroup().addTo(map)
   render(true)
