@@ -15,6 +15,7 @@
 import { createHash, randomBytes } from 'node:crypto'
 import { getAdmin } from './firebaseAdmin.js'
 import { RequestError } from './aiCore.js'
+import { authenticate } from './authenticate.js'
 import { overLimit } from './dailyLimit.js'
 import { tripFromDocs } from './pushCore.js'
 import { tripToIcs } from '../../shared/takeout.js'
@@ -43,17 +44,6 @@ function sendText(res, status, text) {
     res.status(status).send(text)
 }
 
-async function authenticate(req, admin) {
-    const header = String(req.headers.authorization || '')
-    const token = header.startsWith('Bearer ') ? header.slice(7) : ''
-    if (!token) throw new RequestError(401, 'unauthenticated', '請先登入')
-    try {
-        return await admin.verifyIdToken(token)
-    } catch {
-        throw new RequestError(401, 'unauthenticated', '登入已過期，請重新登入')
-    }
-}
-
 /** 行程主文件；不存在或這個人不是成員回傳 null */
 async function memberTrip(db, tripId, uid) {
     const snap = await db.doc(`trips/${tripId}`).get()
@@ -75,8 +65,7 @@ async function serveFeed(res, db, key, now = Date.now()) {
     }
     const days = await db.collection(`trips/${feed.tripId}/days`).get()
     const trip = tripFromDocs(main, days.docs.map(d => d.data()))
-    // 沒設定目的地的舊行程視為日本，跟前端一樣
-    const ics = tripToIcs({ ...trip, destinationId: trip.destinationId || 'jp' }, { tripId: feed.tripId, notes: feed.notes === true, now, homeZone: feed.homeZone })
+    const ics = tripToIcs(trip, { tripId: feed.tripId, notes: feed.notes === true, now, homeZone: feed.homeZone })
     // 剛好同時被中斷時 update 會失敗，不會把刪掉的鑰匙寫回來
     if (now - (feed.usedAt || 0) > USED_EVERY_MS) await ref.update({ usedAt: now }).catch(() => {})
     res.setHeader('Cache-Control', 'no-store')
@@ -158,7 +147,7 @@ export default async function handler(req, res) {
         const action = String(req.query?.action || '')
         if (!['create', 'update', 'list', 'revoke'].includes(action)) throw new RequestError(404, 'not_found', 'Not found')
         if (method !== 'POST') throw new RequestError(405, 'method', 'Method not allowed')
-        const { uid } = await authenticate(req, admin)
+        const { uid } = await authenticate(req.headers.authorization, admin)
         const body = (typeof req.body === 'string' ? JSON.parse(req.body || '{}') : req.body) || {}
         if (action === 'create') return send(res, 200, await createFeed(db, uid, body))
         if (action === 'update') return send(res, 200, await updateFeed(db, uid, body))

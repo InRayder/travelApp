@@ -21,6 +21,7 @@ import * as webpush from 'web-push'
 import { FieldValue } from 'firebase-admin/firestore'
 import { getAdmin } from './firebaseAdmin.js'
 import { RequestError } from './aiCore.js'
+import { authenticate } from './authenticate.js'
 import { dailyRecomputeDue, endpointId, fetchWeather, sanitizeReminders, sanitizeSubscription, tripFromDocs, weatherLine } from './pushCore.js'
 import { cleanNotifyLog, notifyActivity } from './pushActivity.js'
 import { buildReminders, destinationTimeZone, HOME_ZONE, normalizePrefs, validTimeZone } from '../../shared/reminders.js'
@@ -39,17 +40,6 @@ function vapid() {
     const subject = process.env.VAPID_SUBJECT || 'mailto:admin@example.com'
     if (!publicKey || !privateKey) throw new RequestError(503, 'not_configured', '旅途提醒尚未設定（Vercel 需要 VAPID_PUBLIC_KEY、VAPID_PRIVATE_KEY）')
     return { publicKey, privateKey, subject }
-}
-
-async function authenticate(req, admin) {
-    const header = String(req.headers.authorization || '')
-    const token = header.startsWith('Bearer ') ? header.slice(7) : ''
-    if (!token) throw new RequestError(401, 'unauthenticated', '請先登入')
-    try {
-        return await admin.verifyIdToken(token)
-    } catch {
-        throw new RequestError(401, 'unauthenticated', '登入已過期，請重新登入')
-    }
 }
 
 async function replaceReminders(db, uid, reminders) {
@@ -178,7 +168,7 @@ export default async function handler(req, res) {
         }
 
         if (method !== 'POST') throw new RequestError(405, 'method', 'Method not allowed')
-        const user = await authenticate(req, admin)
+        const user = await authenticate(req.headers.authorization, admin)
         const body = typeof req.body === 'string' ? JSON.parse(req.body || '{}') : (req.body || {})
 
         if (action === 'test') {

@@ -68,6 +68,12 @@ describe('行事曆訂閱', () => {
         expect(next.match(/UID:.+/g)).toEqual(first.body.match(/UID:.+/g))
     })
 
+    it('沒設定目的地的台灣行程用台灣時間，不當成日本', async () => {
+        store.set('trips/t1', { title: '花蓮自駕', startDate: '2027-01-04', settings: { currency: 'JPY' }, memberIds: ['amy'] })
+        const { body: { key } } = await post('create', 'amy', { tripId: 't1' })
+        expect((await fetchFeed(key)).body).toContain('DTSTART:20270104T020000Z')
+    })
+
     it('退出行程或行程刪掉後失效；再加回來也不會復活', async () => {
         const { body: { key } } = await post('create', 'ben', { tripId: 't1' })
         store.set('trips/t1', { ...store.get('trips/t1'), memberIds: ['amy'] })

@@ -76,7 +76,7 @@ function zonesOf(e, tz) {
 }
 
 /** 這一站的開始、結束（UTC 毫秒）；沒填時間回傳 null */
-function spanOf(e, iso, tz) {
+export function spanOf(e, iso, tz) {
     const from = hmToMinutes(e.time)
     if (from === null) return null
     const [startZone, endZone] = zonesOf(e, tz)
