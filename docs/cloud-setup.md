@@ -9,6 +9,7 @@ Easy Trip 用 Firebase（Authentication＋Firestore）做 Google 登入與跨裝
 2. **Authentication** → 開始使用 → 登入方式 → 啟用 **Google**。
 3. **Authentication → 設定 → 授權網域**：加入正式網址（例如 `xxx.vercel.app` 與自訂網域）。`localhost` 預設已在清單中。
 4. **Firestore Database** → 建立資料庫 → 選離你近的地區（例如 `asia-east1` 台灣）→ 以「正式版模式」建立。
+   伺服器函式跑在東京（`vercel.json` 的 `regions`：`hnd1`），離台灣、日本的資料庫都近。資料庫放在別的洲的話，要改成離它近的地區，不然每次查資料都會慢。免費方案只能選一個地區。不要選香港（`hkg1`），Gemini API 在那裡不能用。
 5. **Firestore → 規則**：貼上 repo 根目錄 `firestore.rules` 的內容後發布；或用 Firebase CLI：`firebase deploy --only firestore:rules`。
 
 ## 2. 把網頁設定值放到環境變數
