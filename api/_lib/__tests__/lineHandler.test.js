@@ -19,7 +19,7 @@ const db = {
         const list = (ok = () => true) => ({
             get: async () => ({ docs: [...store.keys()].filter(p => p.startsWith(`${col}/`) && !p.slice(col.length + 1).includes('/') && ok(store.get(p))).map(p => ({ id: ref(p).id, ref: ref(p), data: () => store.get(p) })) }),
         })
-        return { ...list(), where: (f, op, v) => list(d => op === 'array-contains' ? (d[f] || []).includes(v) : d[f] === v) }
+        return { ...list(), where: (f, op, v) => list(d => op === 'array-contains' ? (d[f] || []).includes(v) : op === 'in' ? v.includes(d[f]) : d[f] === v) }
     },
     runTransaction: (fn) => fn({ get: r => r.get(), set: (r, d) => { store.set(r.path, { ...d }) }, delete: r => { store.delete(r.path) } }),
 }
@@ -387,7 +387,7 @@ describe('LINE 群組', () => {
         }
     })
 
-    it('App 看得到指定過的群組，只有自己能取消', async () => {
+    it('App 看得到指定過的群組，自己能取消，其他旅伴不行', async () => {
         await bind()
         const { groups } = (await api('status', 'amy')).body
         expect(groups).toMatchObject([{ name: '九州旅伴', trip: '九州' }])
@@ -396,6 +396,26 @@ describe('LINE 群組', () => {
         expect((await api('ungroup', 'amy', { id: '../trips/t1' })).status).toBe(404)
         expect((await api('ungroup', 'amy', { id: groups[0].id })).status).toBe(200)
         expect((await said('U1', '阿琵 今天')).text).toContain('還沒選')
+    })
+
+    it('旅伴把我的行程開給群組：擁有者看得到是誰開的，也能取消；別人的行程不會列', async () => {
+        setTrip({ members: { amy: { role: 'owner' }, ben: { canEdit: true, name: '阿本' }, cat: { canEdit: true } }, memberIds: ['amy', 'ben', 'cat'] })
+        await link('ben', 'U2')
+        await said('U2', words(await pick('group=t1', 'U2')))
+        // 擁有者不用連 LINE 也看得到
+        await api('unlink', 'amy')
+        const { link: linked, groups } = (await api('status', 'amy')).body
+        expect(linked).toBeNull()
+        expect(groups).toMatchObject([{ name: '九州旅伴', trip: '九州', by: '阿本' }])
+        expect((await api('status', 'ben')).body.groups).toMatchObject([{ by: '' }])
+        expect((await api('status', 'cat')).body.groups).toEqual([])
+        expect((await api('ungroup', 'cat', { id: groups[0].id })).status).toBe(404)
+        expect((await api('ungroup', 'amy', { id: groups[0].id })).status).toBe(200)
+        expect((await said('U2', '阿琵 今天')).text).toContain('還沒選')
+
+        await said('U2', words(await pick('group=t1', 'U2')))
+        setTrip({ members: { amy: { role: 'owner' }, ben: { canEdit: false } } })
+        expect((await api('status', 'amy')).body.groups).toEqual([])
     })
 
     it('群組記帳：記成提的人，按鈕不靠是誰按的；可以換人付、改幣別、復原', async () => {
