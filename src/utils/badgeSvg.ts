@@ -5,9 +5,11 @@
 import { ACH_ART, CITY_ART } from '../data/badgeArt'
 import { FOOD_ARTS } from '../data/foodIcons'
 import { ICON_ARTS } from '../data/placeIcons'
+import { REGIONS } from '../data/regions'
 import { stickerBox, type StickerInfo } from './badge'
 import type { FoodKind } from '../data/foodKinds'
 import { escapeHtml } from './escapeHtml'
+import { regionPath } from './regionShape'
 
 const TINT: Record<string, string> = {
     shrine: '#F7DDD2', temple: '#F1E2C8', church: '#E3DFF2', castle: '#DFE8D2', heritage: '#F3E6BF', oldtown: '#F4DCCB', museum: '#DCDDF0', art: '#F4DCE8', aquarium: '#D3E6F0', zoo: '#F8E2C4',
@@ -65,10 +67,17 @@ const edged = (shape: (attrs: string) => string, lv?: number) => {
     const [edge, mark] = frameOf(lv)
     return (lv || 1) < 2 ? '' : shape(`fill="${edge}" stroke="${edge}" stroke-width="10" stroke-linejoin="round"`) + ((lv || 1) > 3 ? shape(`fill="none" stroke="${mark}" stroke-width="5.6" stroke-linecap="round" stroke-dasharray="0 9.5"`) : '')
 }
-function cityArt(name: string, date: string, lv?: number) {
-    const own = CITY_ART[name], c = own?.[0] || CITY_COLORS[[...name].reduce((n, ch) => (n * 7 + ch.charCodeAt(0)) % 9973, 0) % CITY_COLORS.length], t = fit(name, 80, 15, 8), day = dots(date)
+/** 縣市：那個縣市的地圖形狀 */
+function regionArt(country: string, name: string): string {
+    const r = REGIONS[country]?.find(x => x.n === name)
+    if (!r) return PLAIN_CITY
+    const d = regionPath(r)
+    return `<path d="${d}" transform="translate(1.6 1.8)" fill="#000" fill-opacity=".28"/><path d="${d}" stroke="${CREAM}" stroke-width=".8" stroke-linejoin="round"/>`
+}
+function cityArt(name: string, date: string, lv?: number, region?: string) {
+    const own = region ? undefined : CITY_ART[name], c = own?.[0] || CITY_COLORS[[...name].reduce((n, ch) => (n * 7 + ch.charCodeAt(0)) % 9973, 0) % CITY_COLORS.length], t = fit(name, 80, 15, 8), day = dots(date)
     return edged(a => `<rect x="6" y="6" width="108" height="108" rx="16" ${a}/>`, lv) + `<rect x="6" y="6" width="108" height="108" rx="16" fill="#fff"/><rect x="11" y="11" width="98" height="98" rx="12" fill="${c}"/><rect x="15" y="15" width="90" height="90" rx="9" fill="none" stroke="${CREAM}" stroke-width="1.2" stroke-dasharray="4 3"/>`
-        + `<svg x="32" y="19" width="56" height="56" viewBox="0 0 48 48" fill="${CREAM}">${(own?.[1] || PLAIN_CITY).replace(/@C/g, c)}</svg>${words(day ? 90 : 93, t.size, 900, CREAM, t.text, 1.5)}${day ? words(100.5, 7, 700, CREAM, day, 1) : ''}`
+        + `<svg x="32" y="19" width="56" height="56" viewBox="0 0 48 48" fill="${CREAM}">${(region ? regionArt(region, name) : own?.[1] || PLAIN_CITY).replace(/@C/g, c)}</svg>${words(day ? 90 : 93, t.size, 900, CREAM, t.text, 1.5)}${day ? words(100.5, 7, 700, CREAM, day, 1) : ''}`
 }
 function achArt(id: string, lv?: number) {
     const a = ACH_ART[id] || ACH_ART.first
@@ -78,7 +87,7 @@ function achArt(id: string, lv?: number) {
 let uid = 0
 /** 一張貼紙的 SVG。同一頁放很多張時，裡面的 id 要不一樣，不然裁切會互相影響 */
 export function badgeSvg({ id, name, date, lv }: StickerInfo): string {
-    const [type, key] = id.split(':'), box = stickerBox(id), p = `b${++uid}_`
-    const art = type === 'ach' ? achArt(key, lv) : type === 'city' ? cityArt(name, date, lv) : kindArt(key, name, date, lv)
+    const [type, key, place] = id.split(':'), box = stickerBox(id), p = `b${++uid}_`
+    const art = type === 'ach' ? achArt(key, lv) : type === 'city' ? cityArt(name, date, lv) : type === 'region' ? cityArt(place || name, date, lv, key) : kindArt(key, name, date, lv)
     return `<svg viewBox="${box.join(' ')}" width="${box[2]}" height="${box[3]}" xmlns="http://www.w3.org/2000/svg">${art.replace(/(id="|url\(#)/g, `$1${p}`)}</svg>`
 }

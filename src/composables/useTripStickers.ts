@@ -1,5 +1,5 @@
 import { computed, ref, watch } from 'vue'
-import { collection, exampleFacts, EXAMPLE_TODAY } from '../services/collection'
+import { collection, exampleFacts, EXAMPLE_TODAY, regionData } from '../services/collection'
 import { useTripListStore } from '../stores/tripList'
 import { useTripStore } from '../stores/trip'
 import { buildCollection, type Sticker } from '../utils/collection'
@@ -11,7 +11,8 @@ export function useTripStickers() {
     watch(() => store.id, async id => {
         isExample.value = !!id && list.isPristineExample(id)
         if (!isExample.value || sample.value.length) return
-        sample.value = buildCollection(await exampleFacts(), { today: EXAMPLE_TODAY }).stickers
+        const facts = await exampleFacts()
+        sample.value = buildCollection(facts, { today: EXAMPLE_TODAY, regions: regionData.value }).stickers
     }, { immediate: true })
     const ofTrip = computed(() => (isExample.value ? sample.value : collection.value.stickers.filter(s => s.tripId === store.id)))
     const all = computed(() => (isExample.value ? sample.value : [...ofTrip.value, ...collection.value.shown.filter(s => s.tripId !== store.id)]))

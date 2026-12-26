@@ -21,7 +21,7 @@ import { useTripListStore, getTripStorageKey } from '../stores/tripList'
 import { useTripStore } from '../stores/trip'
 import { normalizeSavedTrip } from '../stores/tripCore/migrations'
 import { createDefaultCurrencies } from '../stores/tripCore/defaults'
-import { buildCollection, buildTripFacts, factsFromPassport, factsKey, FACTS_VERSION, stickerLabel, type AirportTable, type Companion, type Picks, type TripFacts } from '../utils/collection'
+import { buildCollection, buildTripFacts, factsFromPassport, factsKey, FACTS_VERSION, needsRegions, stickerLabel, type AirportTable, type Companion, type Picks, type RegionData, type TripFacts } from '../utils/collection'
 import { localIsoDate } from '../utils/today'
 
 const KEY = 'easy_trip_collection_v1:'
@@ -56,7 +56,18 @@ export const allFacts = computed<Facts>(() => {
     for (const [id, e] of Object.entries(passportEntries.value)) if (!out[id] && !seen.has(key(e))) out[id] = factsFromPassport(e)
     return out
 })
-export const collection = computed(() => buildCollection(allFacts.value, { stamps: stampBox.list.map(s => s.createdAt), picks: picks.data.value.picks }))
+/** 縣市的外形和機場位置：去過城市名單以外的地方才載入 */
+export const regionData = shallowRef<RegionData | null>(null)
+let regionsLoading: Promise<void> | null = null
+function loadRegions() {
+    regionsLoading ||= Promise.all([import('../data/regions'), loadAirports()]).then(([m, table]) => {
+        // 機場清單沒載到就先不算，不然機場會變成縣市貼紙
+        if (!Object.keys(table).length) throw new Error('沒有機場清單')
+        regionData.value = { maps: m.REGIONS, airports: table }
+    }).catch(e => { regionsLoading = null; console.warn('[collection] 縣市資料載不到，晚點再補縣市貼紙', e) })
+    return regionsLoading
+}
+export const collection = computed(() => buildCollection(allFacts.value, { stamps: stampBox.list.map(s => s.createdAt), picks: picks.data.value.picks, regions: regionData.value }))
 
 // ---- 雲端 ----
 let unsub: (() => void) | null = null
@@ -227,6 +238,7 @@ export function startCollection() {
         }, 1500)
     }, { immediate: true })
 
+    watch(allFacts, f => { if (!regionData.value && needsRegions(f)) void loadRegions() }, { immediate: true })
     startTelling()
 }
 
@@ -286,6 +298,7 @@ export async function exampleFacts(): Promise<Facts> {
     const trip = normalizeSavedTrip(JSON.parse(JSON.stringify(EXAMPLE_TRIP)))
     trip.days.forEach((d, i) => d.events.forEach((e, j) => { e.id ||= `ex_${i}_${j}` }))
     const facts = await factsOf(trip, { journal: 'example', stops: buildExampleActual(trip.days, trip.startDate), diaries: Object.values(buildExampleDiary(trip.days)), myUid: LOCAL, now: new Date(2027, 0, 10, 12) })
+    if (facts && needsRegions({ example: facts })) await loadRegions()
     return facts ? { example: { ...facts, with: 'friends' } } : {}
 }
 export const EXAMPLE_TODAY = '2027-01-10'
