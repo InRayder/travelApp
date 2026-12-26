@@ -143,7 +143,7 @@ function stopCard(trip, { e: raw, i }, kicker, origin) {
 
 /** 「換行程」的選單；current 是空字串時代表阿琵自己挑 */
 export function tripMenu(trips, current) {
-    const item = (label, data, on) => ({ type: 'button', style: 'link', height: 'sm', action: { type: 'postback', label: `${on ? '✓ ' : ''}${label}`.slice(0, 20), data } })
+    const item = (label, data, on) => ({ type: 'button', style: 'link', height: 'sm', action: { type: 'postback', label: `${on ? '✓ ' : ''}${label}`.slice(0, 20), data, displayText: label.slice(0, 100) } })
     return card({
         alt: '選要看哪一趟行程', kicker: '換行程', title: '要看哪一趟？',
         body: [text('選了之後都看這一趟，結束後會換回自動。', { size: 'xs', color: SOFT })],
