@@ -119,14 +119,14 @@ const pairs = (buttons) => Array.from({ length: Math.ceil(buttons.length / 2) },
     return sideBySide(two.length === 2 ? two : [...two, { type: 'box', layout: 'vertical', contents: [] }])
 })
 
-/** 確認卡片：還沒記，按了才記。不知道誰付的，就換成選人的樣子 */
-export function spendCard(d, main) {
+/** 確認卡片：還沒記，按了才記。不知道誰付的，就換成選人的樣子。群組的按鈕帶的資料不同，用 packer 換 */
+export function spendCard(d, main, packer = pack) {
     const all = travelersOf(main)
     const more = Object.keys(main.currencies || {}).filter(c => c !== d.currency && /^[A-Z]{3}$/.test(c)).slice(0, 3)
-        .map(c => tap(`改成 ${c}`, pack('show', { ...d, currency: c }), 'link'))
-    if (d.payer && all.length > 1) more.unshift(tap('換人付', pack('show', { ...d, payer: '' }), 'link'))
-    const save = d.payer ? [tap('記下來', pack('save', d), 'primary')]
-        : pairs(all.slice(0, 12).map(p => tap(nameOf(main, p), pack('save', { ...d, payer: p }), 'secondary')))
+        .map(c => tap(`改成 ${c}`, packer('show', { ...d, currency: c }), 'link'))
+    if (d.payer && all.length > 1) more.unshift(tap('換人付', packer('show', { ...d, payer: '' }), 'link'))
+    const save = d.payer ? [tap('記下來', packer('save', d), 'primary')]
+        : pairs(all.slice(0, 12).map(p => tap(nameOf(main, p), packer('save', { ...d, payer: p }), 'secondary')))
     return card({
         alt: `記帳：${d.title} ${money(main, d.currency, d.amount)}，還沒記`,
         kicker: `記帳・${String(main.title || '我的行程').slice(0, 40)}`, title: d.title,

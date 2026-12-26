@@ -63,6 +63,7 @@ beforeEach(() => {
         expect(init.headers.Authorization).toBe('Bearer token')
         if (url.endsWith('/message/reply')) { replies.push(...JSON.parse(init.body).messages); return Response.json({}) }
         if (url.endsWith('/info')) return Response.json({ basicId: '@api' })
+        if (url.endsWith('/group/G/summary')) return Response.json({ groupName: '九州旅伴' })
         if (url.includes('/profile/')) return Response.json({ displayName: '小美' })
         if (url.startsWith('https://api-data.line.me/')) return new Response('PDFDATA', { status: fileStatus })
         throw new Error(`沒預期的網址 ${url}`)
@@ -170,11 +171,6 @@ describe('LINE 傳來的訊息', () => {
         }
     })
 
-    it('群組裡不回答', async () => {
-        await link('amy', 'U1')
-        expect(await send('U1', { type: 'text', text: '今天' }, { source: { type: 'group', groupId: 'G', userId: 'U1' } })).toBeUndefined()
-    })
-
     it('超過每日上限就停', async () => {
         await link('amy', 'U1')
         limited = true
@@ -277,6 +273,162 @@ describe('在 LINE 記帳', () => {
     })
 })
 
+describe('LINE 群組', () => {
+    const G = { type: 'group', groupId: 'G' }
+    const said = (userId, text, more = {}, source = G) => send(userId, { type: 'text', text, ...more }, { source: { ...source, ...(userId ? { userId } : {}) } })
+    const event = async (ev) => { replies = []; await hook({ events: [{ replyToken: 'r', ...ev }] }); return replies[0] }
+    /** 群組裡按按鈕：LINE 不保證帶 userId，一律不帶 */
+    const tapG = (data, source = G) => event({ type: 'postback', source, postback: { data } })
+    const pick = (data, userId = 'U1') => event({ type: 'postback', source: { type: 'user', userId }, postback: { data } })
+    const words = (r) => decodeURIComponent(r.contents.footer.contents[0].action.uri.split('text=')[1])
+    const datas = (r) => [...JSON.stringify(r).matchAll(/"data":("(?:[^"\\]|\\.)*")/g)].map(m => JSON.parse(m[1])).filter(d => /^g(save|show|undo):/.test(d))
+    const spent = () => [...store.keys()].filter(k => k.includes('/expenses/')).map(k => store.get(k))
+    const has = (col) => [...store.keys()].some(k => k.startsWith(`${col}/`))
+    const setTrip = (more) => store.set('trips/t1', { ...store.get('trips/t1'), ...more })
+    const bind = async () => said('U1', words(await pick('group=t1')))
+    beforeEach(async () => {
+        setTrip({
+            ownerId: 'amy', settlement: null, travelers: ['ta', 'tb'], travelerNames: { ta: '小美', tb: '阿本' }, memberIds: ['amy', 'ben'],
+            settings: { currency: 'JPY', destination: { id: 'jp' } }, currencies: { JPY: { symbol: '¥', rate: 1 }, TWD: { symbol: 'NT$', rate: 0.2 } },
+            members: { amy: { role: 'owner', travelerId: 'ta' }, ben: { canExpense: true, travelerId: 'tb' } },
+        })
+        await link('amy', 'U1')
+    })
+
+    it('沒指定行程前什麼都問不到，連指定的人也一樣；沒叫到就不出聲', async () => {
+        expect((await event({ type: 'join', source: G })).text).toMatch(/一對一.*群組[\s\S]*之後加進來/)
+        const r = await said('U1', '阿琵 今天')
+        expect(r.text).toContain('還沒選行程')
+        expect(await said('U1', '今天')).toBeUndefined()
+        expect(has('lineGroups')).toBe(false)
+    })
+
+    it('一對一選行程 → 自己傳到群組 → 沒連接的人也能問，私人的欄位不會出去', async () => {
+        expect(JSON.stringify(await type('U1', '群組'))).toContain('group=t1')
+        const offer = await pick('group=t1')
+        expect(JSON.stringify(offer)).toContain('之後加進來的人也可以')
+        expect(words(offer)).toMatch(/^阿琵 看這趟 .{4}-.{4}$/)
+        expect((await said('U1', words(offer))).text).toContain('現在看「九州」')
+        const all = [await said('Ustranger', '阿琵 今天'), await said('Ustranger', '@Easy Trip 阿琵 住哪', { mention: { mentionees: [{ index: 0, length: 13, type: 'user', isSelf: true }] } }), await said('', '阿琵，下一站')].map(r => JSON.stringify(r))
+        expect(all[0]).toContain('門司港')
+        expect(all[1]).toContain('小倉飯店')
+        expect(all[2]).toContain('門司港')
+        expect(all.join()).not.toMatch(/777|備註X|CODE9|密碼77|換行程/)
+        expect(all[0]).toContain('"text":"阿琵 今天"')
+        expect(JSON.stringify([...store])).not.toContain('"G"')
+        // 另一個群組還是問不到
+        expect((await said('U1', '阿琵 今天', {}, { type: 'group', groupId: 'H' })).text).toContain('還沒選')
+    })
+
+    it('一般聊天、聽不懂的、@ 別人、檔案都不插嘴；特地叫我才給說明', async () => {
+        await bind()
+        for (const t of ['今天好累', '拉麵 1200', '阿琵好可愛', '我跟阿琵 今天']) expect(await said('U1', t)).toBeUndefined()
+        expect(await said('U1', '@小明 今天', { mention: { mentionees: [{ index: 0, length: 3, type: 'user', userId: 'x' }] } })).toBeUndefined()
+        expect(await said('U1', '@All 今天', { mention: { mentionees: [{ index: 0, length: 4, type: 'all' }] } })).toBeUndefined()
+        expect(await send('U1', { type: 'image' }, { source: { ...G, userId: 'U1' } })).toBeUndefined()
+        expect(has('lineInbox')).toBe(false)
+        expect((await said('U1', '阿琵')).text).toContain('阿琵 今天')
+    })
+
+    it('那句話只有本人能用、只能用一次、會過期，也不能拿去連帳號', async () => {
+        const w = words(await pick('group=t1')), code = w.slice(-9)
+        expect((await said('Uevil', w)).text).toContain('自己傳')
+        expect((await said('', w)).text).toContain('手機')
+        expect((await type('Uevil', `連接 ${code}`)).text).toContain('不對')
+        expect((await said('U1', w)).text).toContain('現在看')
+        expect((await said('U1', w, {}, { type: 'room', roomId: 'R' })).text).toContain('用過')
+        const late = words(await pick('group=t1'))
+        vi.setSystemTime(Date.now() + 10 * 60_000 + 1)
+        expect((await said('U1', late)).text).toContain('過期')
+    })
+
+    it('不能編輯的人選不到；選好後才失去權限也不行', async () => {
+        await link('ben', 'U2')
+        expect((await type('U2', '群組')).text).toContain('沒有你能編輯')
+        expect((await pick('group=t1', 'U2')).text).toContain('不能編輯')
+        setTrip({ members: { ...store.get('trips/t1').members, ben: { canEdit: true } } })
+        const w = words(await pick('group=t1', 'U2'))
+        setTrip({ members: { ...store.get('trips/t1').members, ben: {} } })
+        expect((await said('U2', w)).text).toContain('不能編輯')
+        expect(has('lineGroups')).toBe(false)
+    })
+
+    it('指定的人不能編輯了、行程刪了，群組馬上問不到', async () => {
+        await bind()
+        setTrip({ ownerId: 'ben', memberIds: ['ben'] })
+        expect((await said('U9', '阿琵 今天')).text).toContain('還沒選')
+        expect(has('lineGroups')).toBe(false)
+    })
+
+    it('取消：成員可以，不認識的不行；移出群組、中斷也會清掉', async () => {
+        await bind()
+        expect((await said('U9', '阿琵 取消')).text).toContain('成員')
+        await link('ben', 'U2')
+        expect((await said('U2', '阿琵 取消')).text).toContain('看不到')
+        expect((await said('U1', '阿琵 今天')).text).toContain('還沒選')
+        for (const stop of [() => event({ type: 'leave', source: G }), () => type('U1', '中斷'), () => api('unlink', 'amy')]) {
+            await link('amy', 'U1')
+            await bind()
+            expect(has('lineGroups')).toBe(true)
+            await stop()
+            expect(has('lineGroups')).toBe(false)
+        }
+    })
+
+    it('App 看得到指定過的群組，只有自己能取消', async () => {
+        await bind()
+        const { groups } = (await api('status', 'amy')).body
+        expect(groups).toMatchObject([{ name: '九州旅伴', trip: '九州' }])
+        expect((await api('status', 'ben')).body.groups).toEqual([])
+        expect((await api('ungroup', 'ben', { id: groups[0].id })).status).toBe(404)
+        expect((await api('ungroup', 'amy', { id: '../trips/t1' })).status).toBe(404)
+        expect((await api('ungroup', 'amy', { id: groups[0].id })).status).toBe(200)
+        expect((await said('U1', '阿琵 今天')).text).toContain('還沒選')
+    })
+
+    it('群組記帳：記成提的人，按鈕不靠是誰按的；可以換人付、改幣別、復原', async () => {
+        await bind()
+        await link('ben', 'U2')
+        const r = await said('U2', '阿琵 拉麵 1200')
+        expect(JSON.stringify(r)).toMatch(/¥1,200.*阿本.*2 人平分/)
+        expect(JSON.stringify(r)).not.toContain('t1')
+        expect(spent()).toEqual([])
+        const twd = await tapG(datas(r).find(d => d.includes('TWD')))
+        const who = await tapG(datas(twd).find(d => d.startsWith('gshow') && d.includes('""')))
+        const saved = await tapG(datas(who).find(d => d.includes('"ta"')))
+        expect(saved.text).toContain('記好了')
+        expect(spent()).toMatchObject([{ title: '拉麵', amount: 1200, currency: 'TWD', payer: 'ta', createdBy: 'ben' }])
+        expect((await tapG(datas(r)[0])).text).toContain('已經記過')
+        expect((await tapG(datas(saved)[0])).text).toContain('復原了')
+        expect(spent()).toEqual([])
+    })
+
+    it('群組記帳：沒連接、沒權限的不行；卡片換群組、取消、隔天都不能按', async () => {
+        await bind()
+        expect((await said('U9', '阿琵 拉麵 1200')).text).toContain('認得你')
+        await link('eve', 'U5')
+        expect((await said('U5', '阿琵 拉麵 1200')).text).toContain('不能記帳')
+        const [save] = datas(await said('U1', '阿琵 拉麵 1200'))
+        expect((await tapG(save, { type: 'group', groupId: 'H' })).text).toContain('不能用了')
+        expect(await tapG('save:["1","t1","x",1,"JPY","1/4","ta"]')).toBeUndefined()
+        const [old] = datas(await said('U1', '阿琵 咖啡 300'))
+        vi.setSystemTime(Date.now() + 86400_000 + 1)
+        expect((await tapG(old)).text).toContain('不能用了')
+        const [next] = datas(await said('U1', '阿琵 咖啡 300'))
+        expect([...store.keys()].filter(k => k.startsWith('lineDrafts/'))).toHaveLength(1)
+        await said('U1', '阿琵 取消')
+        expect((await tapG(next)).text).toContain('不能用了')
+        expect(spent()).toEqual([])
+    })
+
+    it('超過每日上限就停', async () => {
+        await bind()
+        limited = true
+        expect((await said('U9', '阿琵 今天')).text).toContain('太多次')
+        expect(await said('U9', '今天')).toBeUndefined()
+    })
+})
+
 describe('傳給阿琵的東西', () => {
     beforeEach(() => link('amy', 'U1'))
 
@@ -337,7 +489,7 @@ describe('App 來問的', () => {
     it('沒設定金鑰：不顯示入口，但還是能中斷', async () => {
         await link('amy', 'U1')
         vi.stubEnv('LINE_CHANNEL_SECRET', '')
-        expect((await api('status', 'amy')).body).toEqual({ ready: false, link: null, items: [] })
+        expect((await api('status', 'amy')).body).toEqual({ ready: false, link: null, groups: [], items: [] })
         expect((await api('code', 'amy')).status).toBe(503)
         expect((await hook({ events: [] })).status).toBe(503)
         expect((await api('unlink', 'amy')).status).toBe(200)

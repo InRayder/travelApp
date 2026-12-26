@@ -17,6 +17,23 @@
       <button v-if="lineState.link" type="button" class="h-9 px-3 rounded-lg bg-gray-100 text-sm font-bold text-gray-700 shrink-0 disabled:opacity-50" :disabled="busy" aria-label="中斷 LINE" data-test="line-unlink" @click="askUnlink">中斷</button>
     </div>
 
+    <div v-if="lineState.link" class="mt-3 pt-3 border-t border-[#EDE6D3] text-xs text-gray-600 leading-relaxed" data-test="line-groups">
+      <div class="text-sm font-bold text-jp-dark">能問行程的群組</div>
+      <p v-if="!lineState.groups.length">還沒有。在 LINE 跟阿琵一對一聊天，傳「群組」就能選。</p>
+      <template v-else>
+        <p>群組裡每個人都問得到站名、時間、地點和交通。</p>
+        <ul>
+          <li v-for="g in lineState.groups" :key="g.id" class="mt-2 flex items-center gap-3" data-test="line-group">
+            <div class="flex-1 min-w-0">
+              <div class="font-bold text-jp-dark truncate">{{ g.name || 'LINE 群組' }}</div>
+              <div class="truncate">看「{{ g.trip || '我的行程' }}」，{{ dateText(g.createdAt) }}開始</div>
+            </div>
+            <button type="button" class="h-9 px-3 rounded-lg bg-gray-100 text-sm font-bold text-gray-700 shrink-0 disabled:opacity-50" :disabled="busy" :aria-label="`取消 ${g.name || 'LINE 群組'}`" data-test="line-group-remove" @click="askGroup(g)">取消</button>
+          </li>
+        </ul>
+      </template>
+    </div>
+
     <template v-if="!lineState.link">
       <button v-if="!code" type="button" class="mt-3 w-full h-11 rounded-xl bg-[#E6B422] text-[#2E2C29] text-sm font-bold disabled:opacity-50" :disabled="busy" data-test="line-start" @click="start">{{ busy ? '準備中…' : '連接 LINE' }}</button>
       <div v-else class="mt-3 pt-3 border-t border-[#EDE6D3] text-sm" data-test="line-steps">
@@ -36,7 +53,7 @@
 
 <script setup lang="ts">
 import { onBeforeUnmount, onMounted, ref } from 'vue'
-import { addFriendUrl, createCode, lineState, loadLine, sendCodeUrl, unlinkLine, type LineCode } from '../../services/lineLink'
+import { addFriendUrl, createCode, lineState, loadLine, removeLineGroup, sendCodeUrl, unlinkLine, type LineCode, type LineGroup } from '../../services/lineLink'
 import { useNotificationStore } from '../../stores/notification'
 import { useSettingsDialog } from './dialog'
 
@@ -89,8 +106,21 @@ onMounted(() => {
 })
 onBeforeUnmount(() => document.removeEventListener('visibilitychange', onBack))
 
+function askGroup(g: LineGroup) {
+  dialog.open('不給這個群組看了？', `「${g.name || 'LINE 群組'}」就問不到行程了。聊天室裡之前的回覆不會消失。`, async () => {
+    busy.value = true
+    try {
+      await removeLineGroup(g.id)
+    } catch (e) {
+      dialog.openAlert(`沒有取消成功：${message(e)}`)
+    } finally {
+      busy.value = false
+    }
+  })
+}
+
 function askUnlink() {
-  dialog.open('中斷 LINE？', `阿琵就看不到你的行程了。${lineState.items.length ? `傳來的 ${lineState.items.length} 份檔案和連結也會清掉。` : ''}`, async () => {
+  dialog.open('中斷 LINE？', `阿琵就看不到你的行程了。${lineState.items.length ? `傳來的 ${lineState.items.length} 份檔案和連結也會清掉。` : ''}${lineState.groups.length ? '群組也不能再問。' : ''}`, async () => {
     busy.value = true
     try {
       await unlinkLine()

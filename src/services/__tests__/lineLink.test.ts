@@ -28,7 +28,7 @@ beforeEach(() => {
     Object.assign(orderImport, { open: false, file: null })
     calls = []
     fileOk = true
-    server = { ready: true, link: null, items: [] }
+    server = { ready: true, link: null, groups: [], items: [] }
     vi.stubGlobal('fetch', async (url: string) => {
         const action = new URL(url, 'http://x').searchParams.get('action')!
         calls.push(action)
@@ -70,6 +70,20 @@ describe('連接 LINE', () => {
         await flushPromises()
         expect(w.find(t('line-start')).exists()).toBe(true)
         expect(wasLinked()).toBe(false)
+    })
+})
+
+describe('能問行程的群組', () => {
+    it('列出來，可以取消；沒有就教怎麼加', async () => {
+        server.link = { name: '小美', createdAt: 1, usedAt: 1 }
+        server.groups = [{ id: 'g1', name: '九州旅伴', trip: '九州', createdAt: 1 }]
+        const w = await connect()
+        expect(w.find(t('line-group')).text()).toMatch(/九州旅伴.*看「九州」/)
+        await w.find(t('line-group-remove')).trigger('click')
+        await flushPromises()
+        expect(calls).toContain('ungroup')
+        expect(w.find(t('line-group')).exists()).toBe(false)
+        expect(w.find(t('line-groups')).text()).toContain('傳「群組」')
     })
 })
 
