@@ -22,7 +22,7 @@ export const isStarter = (key: string) => START.includes(key)
 export function progress(need: Need, c: Collection): { have: number; goal: number } {
     if ('kind' in need) return { have: c.kinds.find(k => k.id === `kind:${need.kind}`)?.all.length || 0, goal: need.n }
     if ('countries' in need) return { have: c.countries.length, goal: need.countries }
-    if ('cities' in need) return { have: c.cities.length, goal: need.cities }
+    if ('cities' in need) return { have: need.in ? c.cities.filter(x => x.country === need.in).length : c.cities.length, goal: need.cities }
     const ok = 'city' in need ? c.cities.some(x => x.name === need.city)
         : 'ach' in need ? !!c.achievements.find(a => a.id === need.ach)?.sticker
         : c.stickers.some(s => ['12', '01', '02'].includes(s.date.slice(5, 7)))

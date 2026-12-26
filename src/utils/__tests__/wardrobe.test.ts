@@ -61,6 +61,14 @@ describe('衣櫃', () => {
         expect(setKeys(ninja.on).every(k => own.has(k))).toBe(true)
         expect(gearNames([...setKeys(ninja.on), 'hat:kabuto'])).toEqual(['忍者套裝', '武士頭盔'])
     })
+    it('日本、台灣套裝只算那個國家的城市', () => {
+        const at = (la: number, ln: number) => ({ n: `${la}`, d: '2026-07-04', la, ln })
+        const c = collect(facts({ places: [at(35.0116, 135.7681), at(34.6937, 135.5023), at(35.6812, 139.7671), at(25.033, 121.5654)] }))
+        const need = (id: string) => progress(SETS.find(s => s.id === id)!.need!, c)
+        expect(need('festa')).toEqual({ have: 3, goal: 5 })
+        expect(need('nezha')).toEqual({ have: 1, goal: 5 })
+        expect(need('space')).toEqual({ have: 4, goal: 10 })
+    })
     it('兩台裝置各換一件，兩件都留；亂掉的紀錄會整理', () => {
         const a = cleanWardrobe({ on: { hat: 'knit' }, buy: { 'hat:cap': 15, 'hat:kabuto': 1, evil: 3 } }), b = cleanWardrobe({ buy: { 'feet:socks': 'x' } })
         expect(a.buy).toEqual({ 'hat:cap': 15 })

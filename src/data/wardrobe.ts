@@ -12,7 +12,7 @@ export type Slot = (typeof SLOTS)[number]['id']
 export const POINTS = { sticker: 1, ach: 5 }
 
 /** need 和 cost 都沒寫就是一開始就有 */
-export type Need = { kind: PlaceKind; n: number } | { ach: AchievementId } | { city: string } | { countries: number } | { cities: number } | { winter: true }
+export type Need = { kind: PlaceKind; n: number } | { ach: AchievementId } | { city: string } | { countries: number } | { cities: number; /** 只算這個國家的 */ in?: string } | { winter: true }
 export interface Gear { id: string; name: string; /** 怎麼拿到 */ how: string; need?: Need; /** 生活服裝：要用幾點換 */ cost?: number }
 export interface Wear extends Gear { slot: Slot }
 
@@ -88,6 +88,17 @@ export const WEARS: Wear[] = [
     { id: 'liontail', slot: 'back', name: '獅尾', how: '去過 5 間寺廟', need: { kind: 'temple', n: 5 } },
     { id: 'silkball', slot: 'hand', name: '繡球', how: '去過 5 間寺廟', need: { kind: 'temple', n: 5 } },
     { id: 'lionfeet', slot: 'feet', name: '獅腳', how: '去過 5 間寺廟', need: { kind: 'temple', n: 5 } },
+    { id: 'foxmask', slot: 'hat', name: '狐狸面具', how: '去過 5 座日本城市', need: { cities: 5, in: 'jp' } },
+    { id: 'matsuri', slot: 'body', name: '祭典半纏', how: '去過 5 座日本城市', need: { cities: 5, in: 'jp' } },
+    { id: 'uchiwa', slot: 'back', name: '大團扇', how: '去過 5 座日本城市', need: { cities: 5, in: 'jp' } },
+    { id: 'goldfish', slot: 'hand', name: '撈到的金魚', how: '去過 5 座日本城市', need: { cities: 5, in: 'jp' } },
+    { id: 'zori', slot: 'feet', name: '草履', how: '去過 5 座日本城市', need: { cities: 5, in: 'jp' } },
+    { id: 'techcrown', slot: 'hat', name: '太子冠', how: '去過 5 座台灣城市', need: { cities: 5, in: 'tw' } },
+    { id: 'ledshade', slot: 'face', name: '電音墨鏡', how: '去過 5 座台灣城市', need: { cities: 5, in: 'tw' } },
+    { id: 'nezha', slot: 'body', name: '太子戰袍', how: '去過 5 座台灣城市', need: { cities: 5, in: 'tw' } },
+    { id: 'lingqi', slot: 'back', name: '令旗', how: '去過 5 座台灣城市', need: { cities: 5, in: 'tw' } },
+    { id: 'firespear', slot: 'hand', name: '火尖槍', how: '去過 5 座台灣城市', need: { cities: 5, in: 'tw' } },
+    { id: 'firewheel', slot: 'feet', name: '風火輪', how: '去過 5 座台灣城市', need: { cities: 5, in: 'tw' } },
     // 生活服裝：用點數換
     { id: 'cap', slot: 'hat', name: '棒球帽', how: '15 點', cost: 15 },
     { id: 'beret', slot: 'hat', name: '貝雷帽', how: '15 點', cost: 15 },
@@ -123,6 +134,8 @@ export const SETS: WearSet[] = [
     { id: 'wizard', name: '魔法師套裝', how: '去過 3 座遊樂園', need: { kind: 'park', n: 3 }, on: { hat: 'wizhat', body: 'robe', hand: 'wand', feet: 'curlshoes' } },
     { id: 'hanbok', name: '韓服套裝', how: '去過首爾', need: { city: '首爾' }, on: { hat: 'gat', body: 'hanbok', hand: 'fan', feet: 'kkotsin' } },
     { id: 'lion', name: '醒獅套裝', how: '去過 5 間寺廟', need: { kind: 'temple', n: 5 }, on: { hat: 'lionhead', body: 'lionsuit', back: 'liontail', hand: 'silkball', feet: 'lionfeet' } },
+    { id: 'festa', name: '夏日祭典套裝', how: '去過 5 座日本城市', need: { cities: 5, in: 'jp' }, on: { hat: 'foxmask', body: 'matsuri', back: 'uchiwa', hand: 'goldfish', feet: 'zori' } },
+    { id: 'nezha', name: '電音三太子套裝', how: '去過 5 座台灣城市', need: { cities: 5, in: 'tw' }, on: { hat: 'techcrown', face: 'ledshade', body: 'nezha', back: 'lingqi', hand: 'firespear', feet: 'firewheel' } },
 ]
 
 export const BACKS: Gear[] = [
