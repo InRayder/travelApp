@@ -5,7 +5,8 @@
         <button v-for="(n, i) in PACES" :key="n" type="button" :class="seg(d.pace === i)" :aria-pressed="d.pace === i" :data-test="`plan-pace-${i}`" @click="f.setPace(i as Pace, n)">{{ n }}</button>
       </div>
       <span class="text-sm text-[#5F5A50]">{{ wide ? '點一站選日期，也可以按住拖到別天' : '點一站，選要換到哪天' }}</span>
-      <button v-if="Object.keys(d.moved).length" type="button" :class="BTN_SUB" class="md:ml-auto" data-test="plan-redo" @click="f.redo()"><font-awesome-icon icon="fa-solid fa-rotate" />重新自動分</button>
+      <button v-if="canFill" type="button" :class="BTN_SUB" class="md:ml-auto shrink-0 whitespace-nowrap" data-test="plan-fill-open" @click="fillOpen = true"><font-awesome-icon icon="fa-solid fa-wand-magic-sparkles" />{{ d.fill?.length ? '看 AI 推薦的站' : '剩下的請 AI 補' }}</button>
+      <button v-if="Object.keys(d.moved).length" type="button" :class="[BTN_SUB, canFill ? '' : 'md:ml-auto']" class="shrink-0 whitespace-nowrap" data-test="plan-redo" @click="f.redo()"><font-awesome-icon icon="fa-solid fa-rotate" />重新自動分</button>
     </div>
 
     <div :class="wide ? (portrait ? 'grid grid-cols-2 auto-rows-[minmax(210px,1fr)] gap-3 min-h-0 overflow-y-auto' : 'grid grid-flow-col auto-cols-[minmax(230px,1fr)] gap-3 min-h-0 overflow-x-auto') : 'contents'">
@@ -44,6 +45,7 @@
       </section>
     </div>
 
+    <Teleport to="body"><PlanFill :isOpen="fillOpen" @close="fillOpen = false" /></Teleport>
     <Teleport to="body">
       <div v-if="sel !== null" role="dialog" :aria-label="moveTitle" class="fixed z-50 left-3 right-3 md:left-1/2 md:right-auto md:w-[480px] md:-translate-x-1/2 bottom-[calc(104px+env(safe-area-inset-bottom))] rounded-[20px] bg-[#2E2C29] text-white p-3.5 shadow-xl" data-test="plan-move">
         <div class="flex items-center mb-1.5 font-bold text-[15px]"><span class="flex-1">{{ moveTitle }}</span>
@@ -61,17 +63,22 @@ import { computed, defineAsyncComponent, defineComponent, h, onBeforeUnmount, re
 import Sortable from 'sortablejs'
 import SuitcaseScene from '../mascot/SuitcaseScene.vue'
 import { spanText, WEEK, weekdayOf, type Pace } from '../../utils/stepPlan'
-import { BTN_SUB, CARD, dayColor, seg, usePlanFlow } from './planFlow'
+import PlanFill from './PlanFill.vue'
+import { useAiAvailable } from '../../composables/useAiAvailable'
+import { freeDays } from '../../services/planFill'
+import { BTN_SUB, CARD, dayColor, PACES, seg, usePlanFlow } from './planFlow'
 import type { MapLine, MapPin } from './PlanMap.vue'
 
 const PlanMap = defineAsyncComponent(() => import('./PlanMap.vue'))
-const PACES = ['悠閒', '剛好', '充實']
 const f = usePlanFlow()
 const { d } = f
 const p = computed(() => f.plan.value)
 const wide = computed(() => !f.layout.isPhone.value)
 const portrait = computed(() => f.layout.mode.value === 'tablet-portrait')
 const week = (i: number) => WEEK[weekdayOf(d.startDate, i)]
+const aiAvailable = useAiAvailable(), fillOpen = ref(false)
+const canFill = computed(() => aiAvailable.value && (!!d.fill?.length || freeDays(p.value).length > 0))
+
 /** 選到的站（id）或整天（第幾天） */
 const sel = ref<string | number | null>(null)
 

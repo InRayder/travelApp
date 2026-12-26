@@ -4,6 +4,7 @@ import { resolveDestination } from '../data/destinations'
 import { distanceKm } from '../services/tripCheck'
 import type { Day, Destination } from '../stores/types'
 import type { Stamp } from '../services/stampBox'
+import { guessDestination } from './guessDestination'
 import { nearestCity } from './passport'
 import { dayIsoDate } from './today'
 
@@ -43,7 +44,7 @@ export function tripSpan(id: string, trip: { title?: string; startDate?: string;
         const c = nearestCity({ lat: e.lat, lng: e.lng })?.country
         if (c) votes.set(c, (votes.get(c) || 0) + 1)
     }
-    const dest = resolveDestination(trip.settings?.destination)
+    const dest = resolveDestination(trip.settings?.destination || guessDestination({ title: trip.title, days }))
     const country = [...votes].sort((a, b) => b[1] - a[1])[0]?.[0] || dest.id
     return { id, title: trip.title || '沒有名字的行程', start, end: dayIsoDate(start, days.length - 1), country, countryName: COUNTRY_NAMES[country] || dest.country, example }
 }

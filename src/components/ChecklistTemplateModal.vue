@@ -102,7 +102,7 @@ const FLAGS: { key: FlagKey; label: string; icon: string }[] = [
   { key: 'beach', label: '海邊', icon: 'fa-solid fa-umbrella-beach' },
 ]
 
-const detect = () => detectCtx({ dest: store.settings.destination?.id || 'jp', startDate: store.startDate, days: store.days, people: store.travelers.length })
+const detect = () => detectCtx({ dest: store.destination.id, startDate: store.startDate, days: store.days, people: store.travelers.length })
 const ctx = reactive<TemplateCtx>(detect())
 const picked = ref(new Set<string>())
 
