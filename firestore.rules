@@ -182,9 +182,19 @@ service cloud.firestore {
         && d.saved is list && d.saved.size() <= 12
         && d.updatedAt is string && d.updatedAt.size() <= 40;
     }
+    // _menu：自己排的選單和加的連結（上限跟 src/utils/menuPrefs.ts 一致）
+    function menuOk(d) {
+      return d.keys().hasOnly(['v', 'bar', 'more', 'off', 'links', 'updatedAt'])
+        && d.v is int
+        && d.bar is list && d.bar.size() <= 80
+        && d.more is list && d.more.size() <= 80
+        && d.off is list && d.off.size() <= 80
+        && d.links is list && d.links.size() <= 20
+        && d.updatedAt is string && d.updatedAt.size() <= 40;
+    }
     match /users/{uid}/collection/{tripId} {
       allow read, delete: if signedIn() && me() == uid;
-      allow create, update: if signedIn() && me() == uid && (tripId == '_me' ? picksOk(request.resource.data) : tripId == '_wardrobe' ? wardrobeOk(request.resource.data) : collectionOk(request.resource.data));
+      allow create, update: if signedIn() && me() == uid && (tripId == '_me' ? picksOk(request.resource.data) : tripId == '_wardrobe' ? wardrobeOk(request.resource.data) : tripId == '_menu' ? menuOk(request.resource.data) : collectionOk(request.resource.data));
     }
 
     // 旅行手札和印章：只有本人能讀寫，旅伴看不到（見 src/services/journalCloud.ts、stampBox.ts）

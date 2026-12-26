@@ -96,7 +96,7 @@
             </button>
           </div>
           <div ref="content" class="flex-1 overflow-y-auto hide-scrollbar px-5 md:px-6 pb-[calc(96px+env(safe-area-inset-bottom))] md:pb-8 pt-1">
-            <div class="max-w-xl">
+            <div :class="activeTab === 'menu' ? '' : 'max-w-xl'">
               <SettingsTripTab v-if="activeTab === 'trip'" />
               <SettingsPassesTab v-else-if="activeTab === 'passes'" />
               <SettingsWalletTab v-else-if="activeTab === 'wallet'" :focusPay="focusPay" @login="open('account')" />
@@ -105,6 +105,7 @@
               <SettingsPrefsTab v-else-if="activeTab === 'prefs'" />
               <SettingsAiTab v-else-if="activeTab === 'ai'" />
               <SettingsNotifyTab v-else-if="activeTab === 'notify'" />
+              <SettingsMenuTab v-else-if="activeTab === 'menu'" />
               <SettingsServicesTab v-else-if="activeTab === 'services'" @login="open('account')" @close="emit('close')" />
               <SettingsSystemTab v-else-if="activeTab === 'system'" @close="emit('close')" />
             </div>
@@ -150,6 +151,9 @@ import SettingsPassesTab from './settings/SettingsPassesTab.vue'
 import SettingsWalletTab from './settings/SettingsWalletTab.vue'
 import { myCards } from '../services/myCards'
 import { payProfile } from '../services/payProfile'
+import SettingsMenuTab from './settings/SettingsMenuTab.vue'
+import { menuPrefs } from '../services/menu'
+import { placesOf } from '../utils/menuPrefs'
 import SettingsServicesTab from './settings/SettingsServicesTab.vue'
 import SettingsSystemTab from './settings/SettingsSystemTab.vue'
 import { useDynamicZIndex, settingsLayer } from '../composables/useZIndex'
@@ -191,6 +195,11 @@ const md = (d: string) => {
   return m && day ? `${+m}/${+day}` : ''
 }
 
+const menuSummary = computed(() => {
+  const p = menuPrefs.value, off = placesOf(p).off.length
+  return [p.links.length && `${p.links.length} 個連結`, off && `收起來 ${off} 個`].filter(Boolean).join(' · ') || '排選單、加常用網站'
+})
+
 const groups = computed<{ name: string; note: string; items: Item[] }[]>(() => {
   const trip = tripList.activeTrip
   const members = syncState.tripId === trip?.id ? syncState.members.length : 0
@@ -218,7 +227,9 @@ const groups = computed<{ name: string; note: string; items: Item[] }[]>(() => {
         { id: 'services', name: '已連接的服務', icon: 'fa-solid fa-plug', bg: '#E3ECD6', fg: '#3E5124',
           summary: [lineState.link && 'LINE', ...new Set(connectorState.grants.map(g => APP_NAMES[g.kind])), calendarState.feeds.length && `行事曆 ${calendarState.feeds.length} 條網址`].filter(Boolean).join(' · ') || '行事曆、LINE、Claude 等聊天 App，隨時可以中斷' },
         { id: 'wallet', name: '信用卡與收款帳號', icon: 'fa-solid fa-credit-card', bg: '#DFE8F2', fg: '#2F5785',
-          summary: [myCards.cards.length && `${myCards.cards.length} 張卡`, payProfile.accounts.length && `${payProfile.accounts.length} 組帳號`].filter(Boolean).join(' · ') || '海外回饋、旅伴轉帳給你' }
+          summary: [myCards.cards.length && `${myCards.cards.length} 張卡`, payProfile.accounts.length && `${payProfile.accounts.length} 組帳號`].filter(Boolean).join(' · ') || '海外回饋、旅伴轉帳給你' },
+        { id: 'menu', name: '選單與捷徑', icon: 'fa-solid fa-bars', bg: '#F3E7CA', fg: '#8A6A00',
+          summary: menuSummary.value }
       ]
     },
     {

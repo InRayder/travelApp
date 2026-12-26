@@ -43,7 +43,7 @@ describe('帶我走一圈', () => {
     it('每一步要圈的地方，元件上都有對應的 data-tour', () => {
         const all = files('src').map(f => readFileSync(f, 'utf8')).join('\n')
         for (const s of TOUR_STEPS) for (const n of [...s.at, ...(s.tap ? [s.tap] : [])]) {
-            if (n.startsWith('nav:')) expect(all).toContain(':data-tour="`nav:${item.to}`"')
+            if (n.startsWith('nav:')) expect(all).toContain(':data-tour="item.to ? `nav:${item.to}`')
             else if (n.startsWith('co-')) expect(all).toContain(':data-tour="`co-${s.id}`"')
             else if (n === 'sticker' || n === 'ach') expect(all).toContain(`'${n}'`)
             else expect(all, n).toContain(`data-tour="${n}"`)

@@ -2,7 +2,7 @@
  * 設定的搜尋清單：打「匯率」「通知」就找得到在哪一頁。
  * 新增設定項目時加一筆；at 對應畫面上的 data-setting，點了會捲到那裡（那一項暫時沒顯示時就停在頁面最上面）。
  */
-export type SettingsTabId = 'trip' | 'passes' | 'members' | 'account' | 'services' | 'wallet' | 'prefs' | 'notify' | 'ai' | 'system'
+export type SettingsTabId = 'trip' | 'passes' | 'members' | 'account' | 'services' | 'wallet' | 'menu' | 'prefs' | 'notify' | 'ai' | 'system'
 
 export interface SettingEntry { tab: SettingsTabId; label: string; keywords: string; at?: string }
 
@@ -23,6 +23,9 @@ export const SETTINGS_INDEX: SettingEntry[] = [
   { tab: 'services', label: '行事曆網址', keywords: 'Google 日曆 Apple 訂閱 中斷', at: 'calendar' },
   { tab: 'wallet', label: '信用卡', keywords: '回饋 手續費 刷卡', at: 'cards' },
   { tab: 'wallet', label: '收款帳號', keywords: '銀行 轉帳 結算 QR', at: 'pay' },
+  { tab: 'menu', label: '編輯選單', keywords: '選單列 導覽 排序 順序 收起來 隱藏 更多 自訂' },
+  { tab: 'menu', label: '自訂連結', keywords: '捷徑 網站 網址 加入', at: 'menu-links' },
+  { tab: 'menu', label: '選單恢復預設', keywords: '重設 還原', at: 'menu-reset' },
   { tab: 'prefs', label: '打開 App 先看哪一頁', keywords: '今天 行程 首頁 預設頁面' },
   { tab: 'prefs', label: '時間格式', keywords: '12 小時 24 小時 上午 下午 AM PM', at: 'time-format' },
   { tab: 'prefs', label: '語音', keywords: '聲音 發音 念 日語 會話', at: 'voice' },

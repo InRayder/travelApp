@@ -173,6 +173,7 @@ import { startStamps } from './services/stampBox'
 import { startPassport } from './services/passport'
 import { startWardrobe } from './services/wardrobe'
 import { startCollection } from './services/collection'
+import { startMenu } from './services/menu'
 
 import { SpeedInsights } from "@vercel/speed-insights/vue"
 
@@ -259,6 +260,7 @@ onMounted(() => {
   startPassport()
   // 圖鑑：到了新的地方就收集起來
   startCollection()
+  startMenu()
   // 收集到新裝扮時說一聲
   startWardrobe()
   // 個人收款帳號：登入後讀取，並同步到開著的雲端行程
