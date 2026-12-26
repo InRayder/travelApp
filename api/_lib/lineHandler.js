@@ -15,6 +15,7 @@
  *   lineCodes/{代碼的 sha256}   { uid, account, homeZone, expiresAt }
  *   lineLinks/{LINE 帳號的 sha256}  { uid, name, homeZone, tripId, createdAt, usedAt }
  *   lineInbox/{訊息編號}        { uid, kind, name, url, text, at, seen }
+ * 在 LINE 記的帳寫進 trips/{id}/expenses/line-{訊息編號}，權限照 firestore.rules 的規則在這裡再檢查一次
  */
 import { createHash, randomInt } from 'node:crypto'
 import { getAdmin } from './firebaseAdmin.js'
@@ -23,6 +24,7 @@ import { authenticate } from './authenticate.js'
 import { overLimit } from './dailyLimit.js'
 import { tripFromDocs } from './pushCore.js'
 import { answer, appUrl, CODE_CHARS, fileKind, pickTrip, readText, say, tripClock, tripMenu, validSignature, validStart } from './lineCore.js'
+import { draftOf, expenseDoc, payerOk, readSpend, readUndo, savedReply, spendCard, spendHelp, unpack, whyNot } from './lineSpend.js'
 import { HOME_ZONE, validTimeZone } from '../../shared/reminders.js'
 
 export const CODE_MINUTES = 10
@@ -93,7 +95,49 @@ async function choose(db, linkRef, link, data, now) {
     return say(id ? `好，現在看「${trip.title || '我的行程'}」。` : `好，我自己挑最近的${trip ? `，現在是「${trip.title || '我的行程'}」` : ''}。`, true)
 }
 
-const HELLO = '嗨，我是阿琵。你可以問我「今天」「下一站」「住哪」，傳「換行程」選要看哪一趟。也可以把訂單 PDF、截圖、網頁連結傳給我，我先幫你收著，打開 App 再放進行程。'
+/** 「拉麵 1200」：先給確認卡片，不寫任何東西 */
+async function draftSpend(db, link, spend, id, now) {
+    if (!MESSAGE_ID.test(id)) return null
+    const trip = await currentTrip(db, link, now)
+    if (!trip) return say(NO_TRIPS)
+    const main = (await db.doc(`trips/${trip.id}`).get()).data()
+    if (!main) return say(NO_TRIPS)
+    const draft = draftOf(spend, { id, trip, main, uid: link.uid, now, homeZone: link.homeZone })
+    const no = whyNot(main, link.uid, draft.currency)
+    return no ? say(no, true) : spendCard(draft, main)
+}
+
+/** 按了「記下來」或「改成別的幣別」。權限和結算在按的當下重新看；同一張卡按兩次也只有一筆 */
+async function tapSpend(db, link, d, now) {
+    const tripRef = db.doc(`trips/${d.tripId}`), ref = db.doc(`trips/${d.tripId}/expenses/line-${d.id}`)
+    return db.runTransaction(async tx => {
+        const main = (await tx.get(tripRef)).data(), old = (await tx.get(ref)).exists
+        if (!main?.memberIds?.includes(link.uid)) return say('你已經不在這趟行程裡了。', true)
+        const no = whyNot(main, link.uid, d.currency)
+        if (no) return say(no, true)
+        if (old) return say('這筆已經記過了。要改的話，到 App 的記帳頁。', true)
+        if (d.action === 'show') return spendCard(d, main)
+        if (!payerOk(d, main)) return say('旅伴名單改過了，再傳一次給我。', true)
+        tx.set(ref, expenseDoc(d, main, link.uid, now))
+        return savedReply(d, main)
+    })
+}
+
+/** 復原剛記的那筆；被改過就不動，免得刪掉別人的修改 */
+async function undoSpend(db, link, { tripId, id }) {
+    const ref = db.doc(`trips/${tripId}/expenses/line-${id}`)
+    return db.runTransaction(async tx => {
+        const main = (await tx.get(db.doc(`trips/${tripId}`))).data(), e = (await tx.get(ref)).data()
+        if (!e || e.createdBy !== link.uid || !main?.memberIds?.includes(link.uid)) return say('這筆已經不在了。', true)
+        const no = whyNot(main, link.uid, e.currency)
+        if (no) return say(no, true)
+        if (e.updatedAt !== new Date(e._o).toISOString()) return say('這筆在 App 改過了，請到記帳頁刪除。', true)
+        tx.delete(ref)
+        return say(`復原了，「${e.title}」沒有記。`, true)
+    })
+}
+
+const HELLO = '嗨，我是阿琵。你可以問我「今天」「下一站」「住哪」，傳「換行程」選要看哪一趟。打「拉麵 1200」可以記帳。也可以把訂單 PDF、截圖、網頁連結傳給我，我先幫你收著，打開 App 再放進行程。'
 const NOT_LINKED = '還沒連到你的 Easy Trip。打開 App 的「設定 → 已連接的服務 → 連接 LINE」，拿到代碼後傳給我。'
 
 /** 用代碼把 LINE 和 App 帳號連起來。同時傳兩次也只有一次會成功 */
@@ -161,7 +205,16 @@ async function handleEvent(ev, { db, token, origin, now }) {
     if (now - (link.usedAt || 0) > USED_EVERY_MS) await linkRef.update({ usedAt: now }).catch(() => {})
 
     if (want?.type === 'link') return keep(db, link.uid, m.id, { kind: 'link', url: want.url, text: want.text }, origin, now)
-    if (ev.type === 'postback') return choose(db, linkRef, link, ev.postback?.data, now)
+    if (ev.type === 'postback') {
+        const data = ev.postback?.data, spend = unpack(data), undo = readUndo(data)
+        return spend ? tapSpend(db, link, spend, now) : undo ? undoSpend(db, link, undo) : choose(db, linkRef, link, data, now)
+    }
+    // 「今天午餐 1200」是記帳，不是在問今天
+    if (want?.type === 'help' || want?.type === 'ask') {
+        const spend = readSpend(m.text)
+        if (spend) return draftSpend(db, link, spend, m.id, now)
+        if (m.text.trim() === '記帳') return spendHelp()
+    }
     if (want?.type === 'trips') return menu(db, link, now)
     if (want?.type === 'ask') {
         const trip = await currentTrip(db, link, now)
