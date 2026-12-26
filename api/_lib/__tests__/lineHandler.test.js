@@ -126,6 +126,7 @@ describe('LINE 傳來的訊息', () => {
         const menu = JSON.stringify(await type('U1', '換行程'))
         expect(menu).toMatch(/1\/4 九州.*2\/1 首爾.*✓ 自動/)
         expect(menu).not.toContain('別人的')
+        expect(menu).toContain('{"type":"message","label":"給 LINE 群組看","text":"群組"}')
         expect((await pick('trip=t9')).text).toContain('不在裡面')
         expect((await pick('trip=t2')).text).toContain('首爾')
         expect(JSON.stringify(await type('U1', '今天'))).toContain('明洞')
