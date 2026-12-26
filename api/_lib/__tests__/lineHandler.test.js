@@ -197,7 +197,7 @@ describe('在 LINE 記帳', () => {
         const r = await type('U1', '拉麵 1200')
         expect(JSON.stringify(r)).toMatch(/¥1,200.*美食.*1\/4.*小美.*2 人平分.*還沒記/)
         expect(spent()).toEqual([])
-        const [save, twd] = datas(r)
+        const [save, , twd] = datas(r)
         expect(save.length).toBeLessThan(300)
         expect((await tap(save)).text).toContain('記好了')
         expect(spent()).toMatchObject([{ title: '拉麵', amount: 1200, currency: 'JPY', category: 'food', date: '1/4', payer: 'ta', splitMethod: 'average', involved: ['ta', 'tb'], createdBy: 'amy' }])
@@ -208,7 +208,7 @@ describe('在 LINE 記帳', () => {
     })
 
     it('改幣別只換卡片；復原會刪掉，在 App 改過的不刪', async () => {
-        const card = await tap(datas(await type('U1', '1200 藥妝'))[1])
+        const card = await tap(datas(await type('U1', '1200 藥妝'))[2])
         expect(JSON.stringify(card)).toMatch(/NT\$1,200.*購物/)
         expect(spent()).toEqual([])
         const undoOf = (r) => r.quickReply.items[0].action.data
@@ -251,9 +251,24 @@ describe('在 LINE 記帳', () => {
     it('認不出是哪位旅伴就讓他選誰付的', async () => {
         setup({ members: { amy: { name: 'Amy' } } })
         const r = await type('U1', '拉麵 1200')
-        expect(JSON.stringify(r)).toMatch(/小美付.*阿本付/)
+        expect(JSON.stringify(r)).toMatch(/誰付的.*小美.*阿本/)
+        expect(r.contents.footer.contents[0].contents).toHaveLength(2)
         await tap(datas(r)[1])
         expect(spent()[0].payer).toBe('tb')
+    })
+
+    it('預設名單的「我」就是擁有者；可以換人付', async () => {
+        setup({ travelers: ['ta', 'tb', 'tc'], travelerNames: { ta: '我', tb: '旅伴2', tc: '旅伴3' }, members: { amy: { name: 'Amy' } } })
+        const r = await type('U1', '拉麵 1200')
+        expect(JSON.stringify(r)).not.toContain('旅伴2')
+        const pick = await tap(datas(r)[1])
+        expect(JSON.stringify(pick)).toMatch(/誰付的.*我.*旅伴2.*旅伴3/)
+        expect(spent()).toEqual([])
+        await tap(datas(pick)[1])
+        expect(spent()[0].payer).toBe('tb')
+        // 別的成員問的時候，「我」不是他
+        setup({ ownerId: 'ben', travelerNames: { ta: '我', tb: '旅伴2' }, members: { amy: { name: 'Amy', canExpense: true } } })
+        expect(JSON.stringify(await type('U1', '咖啡 300'))).toContain('誰付的')
     })
 
     it('打「記帳」教怎麼打；問行程照舊', async () => {

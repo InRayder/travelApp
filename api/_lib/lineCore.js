@@ -105,7 +105,7 @@ export function card({ alt, kicker, title, body, footer }) {
             type: 'bubble',
             header: { type: 'box', layout: 'vertical', backgroundColor: '#F3E7CA', paddingAll: '16px', contents: [text(kicker, { size: 'xs', color: GOLD }), text(title, { size: 'lg', weight: 'bold' })] },
             body: { type: 'box', layout: 'vertical', spacing: 'md', paddingAll: '16px', contents: body },
-            footer: { type: 'box', layout: 'vertical', contents: footer },
+            footer: { type: 'box', layout: 'vertical', spacing: 'sm', contents: footer },
         },
     }
 }
