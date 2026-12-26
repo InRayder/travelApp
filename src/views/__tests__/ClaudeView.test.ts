@@ -1,0 +1,202 @@
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { flushPromises, mount } from '@vue/test-utils'
+import { createPinia, setActivePinia } from 'pinia'
+import { createMemoryHistory, createRouter } from 'vue-router'
+import ClaudeConnect from '../../components/settings/ClaudeConnect.vue'
+import { SETTINGS_DIALOG_KEY } from '../../components/settings/dialog'
+import { claudeState, forgetClaude, wasLinked } from '../../services/claudeLink'
+import { useAuthStore } from '../../stores/auth'
+import { useTripStore } from '../../stores/trip'
+import { useTripListStore } from '../../stores/tripList'
+import ClaudeView from '../ClaudeView.vue'
+
+vi.mock('../../services/firebase', () => ({
+    isCloudConfigured: true,
+    getFirebase: async () => ({ auth: { currentUser: { getIdToken: async () => 'tok' } } }),
+}))
+
+const t = (n: string) => `[data-test="${n}"]`
+const BACK = 'https://claude.ai/api/mcp/auth_callback'
+const query = (more = {}) => ({ response_type: 'code', client_id: 'https://claude.ai/oauth/mcp-oauth-client-metadata', redirect_uri: BACK, code_challenge: 'c'.repeat(43), code_challenge_method: 'S256', state: 's1', ...more })
+const grant = { id: 'g1', kind: 'web', scopes: ['trips:read'], notes: true, createdAt: 1, usedAt: 1 }
+let calls: { action: string; body: any }[] = []
+let proposals: any[] = []
+let grants: any[] = []
+let fail = ''
+const assign = vi.fn()
+
+beforeEach(() => {
+    localStorage.clear()
+    setActivePinia(createPinia())
+    forgetClaude()
+    calls = []
+    fail = ''
+    grants = [grant]
+    assign.mockClear()
+    vi.stubGlobal('location', { origin: 'http://localhost:3000', assign, search: '', pathname: '/claude' })
+    vi.stubGlobal('fetch', async (url: string, init: any) => {
+        const action = new URL(url, 'http://x').searchParams.get('action')!, body = JSON.parse(init.body)
+        calls.push({ action, body })
+        const json = (d: unknown, ok = true) => ({ ok, status: ok ? 200 : 404, json: async () => JSON.parse(JSON.stringify(d)) })
+        if (fail === action) return json({ message: '這個修改已經處理過了' }, false)
+        if (action === 'authorize') return json({ redirect: `${BACK}?code=abc` })
+        if (action === 'revoke') grants = []
+        if (action === 'take') proposals = proposals.filter(p => p.id !== body.id)
+        return json({ grants, proposals: action === 'status' ? proposals.length : proposals })
+    })
+    const list = useTripListStore(), store = useTripStore()
+    list.trips = [{ id: 't1', title: '九州', cloud: true, role: 'owner' }, { id: 't2', title: '首爾', cloud: true, role: 'owner' }] as any
+    list.activeTripId = 't1'
+    store.id = 't1'
+    store.startDate = '2027-01-04'
+    store.days = [{ dateStr: '1/4 (Mon)', events: [{ id: 'a', title: '門司港', location: '', time: '10:00', category: 'fun', cost: 5 }, { id: 'b', title: '午餐', location: '', time: '12:00', category: 'food', cost: 0 }] }] as any
+    store.backups = []
+    useAuthStore().$patch({ ready: true, user: { uid: 'amy', name: 'Amy' } as any })
+    const was = (id: string, title: string, time: string, category = 'fun') => ({ id, title, time, category })
+    proposals = [{
+        id: 'p1', tripId: 't1', title: '九州', reason: '早上太趕', at: 1, changes: [
+            { type: 'update', day: 0, id: 'a', before: was('a', '門司港', '10:00'), set: { time: '11:00' } },
+            { type: 'remove', day: 0, id: 'b', before: was('b', '午餐', '11:00', 'food') },
+        ],
+    }]
+})
+
+async function open(q: Record<string, string> = {}) {
+    const router = createRouter({ history: createMemoryHistory(), routes: [{ path: '/claude', component: ClaudeView }, { path: '/', component: { template: '<i/>' } }] })
+    await router.push({ path: '/claude', query: q })
+    const w = mount(ClaudeView, { global: { plugins: [router], stubs: { 'font-awesome-icon': true } } })
+    await flushPromises()
+    return w
+}
+
+describe('授權頁', () => {
+    it('不是 Claude 來的：不給按允許，也不會導去別的網站', async () => {
+        const w = await open(query({ redirect_uri: 'https://evil.test/cb' }))
+        expect(w.find(t('consent-bad')).exists()).toBe(true)
+        expect(w.find(t('consent-allow')).exists()).toBe(false)
+        expect(w.find(t('consent-deny')).exists()).toBe(false)
+    })
+
+    it('沒登入要先登入；按不要回到 Claude', async () => {
+        useAuthStore().user = null
+        const w = await open(query())
+        expect(w.find(t('consent-login')).exists()).toBe(true)
+        expect(w.find(t('consent-allow')).exists()).toBe(false)
+        await w.find(t('consent-deny')).trigger('click')
+        const url = new URL(assign.mock.calls[0][0])
+        expect(url.origin + url.pathname).toBe(BACK)
+        expect([url.searchParams.get('error'), url.searchParams.get('state')]).toEqual(['access_denied', 's1'])
+        expect(calls).toEqual([])
+    })
+
+    it('備註預設不給；取消「提出修改」會照著送', async () => {
+        const w = await open(query())
+        expect((w.find(t('consent-notes')).element as HTMLInputElement).checked).toBe(false)
+        await w.find(t('consent-propose')).setValue(false)
+        await w.find(t('consent-allow')).trigger('click')
+        await flushPromises()
+        expect(calls[0]).toMatchObject({ action: 'authorize', body: { without: ['trips:propose'], notes: false, request: query() } })
+        expect(assign).toHaveBeenCalledWith(`${BACK}?code=abc`)
+        expect(wasLinked()).toBe(true)
+    })
+
+    it('失敗會說原因，可以再按', async () => {
+        fail = 'authorize'
+        const w = await open(query())
+        await w.find(t('consent-allow')).trigger('click')
+        await flushPromises()
+        expect(w.find(t('consent-error')).text()).toContain('已經處理過')
+        expect(w.find(t('consent-allow')).attributes('disabled')).toBeUndefined()
+        expect(assign).not.toHaveBeenCalled()
+    })
+})
+
+describe('看 Claude 提的修改', () => {
+    it('打開不會改行程；後來被改過的先不勾；套用後可以復原', async () => {
+        const store = useTripStore(), w = await open()
+        expect(w.text()).toContain('早上太趕')
+        expect((w.find(t('pick-0')).element as HTMLInputElement).checked).toBe(true)
+        expect((w.find(t('pick-1')).element as HTMLInputElement).checked).toBe(false)
+        expect(w.find(t('state-1')).text()).toContain('有人改過')
+        expect(store.days[0].events[0].time).toBe('10:00')
+
+        await w.find(t('proposal-apply')).trigger('click')
+        await flushPromises()
+        expect(store.days[0].events.map(e => [e.id, e.time, e.cost])).toEqual([['a', '11:00', 5], ['b', '12:00', 0]])
+        expect(claudeState.waiting).toBe(0)
+        await w.find(t('claude-undo')).trigger('click')
+        expect(store.days[0].events[0].time).toBe('10:00')
+    })
+
+    it('套用後又改過行程，就不給復原', async () => {
+        const store = useTripStore(), w = await open()
+        await w.find(t('proposal-apply')).trigger('click')
+        await flushPromises()
+        store.days[0].events[1].title = '拉麵'
+        await flushPromises()
+        expect(w.find(t('claude-undo')).exists()).toBe(false)
+        expect(w.find(t('claude-done')).exists()).toBe(true)
+    })
+
+    it('別台裝置已經處理過：不會再套用一次', async () => {
+        fail = 'take'
+        const store = useTripStore(), w = await open()
+        await w.find(t('proposal-apply')).trigger('click')
+        await flushPromises()
+        expect(store.days[0].events[0].time).toBe('10:00')
+        expect(w.find(t('claude-done')).exists()).toBe(false)
+    })
+
+    it('按不要：行程不動，那一份收起來', async () => {
+        const w = await open()
+        await w.find(t('proposal-drop')).trigger('click')
+        await flushPromises()
+        expect(useTripStore().days[0].events[0].time).toBe('10:00')
+        expect(w.find(t('claude-empty')).exists()).toBe(true)
+    })
+
+    it('只能檢視的人不能套用', async () => {
+        useTripListStore().trips[0].role = 'member' as any
+        const w = await open()
+        expect(w.find(t('proposal-apply')).attributes('disabled')).toBeDefined()
+        expect(w.text()).toContain('只能檢視')
+    })
+
+    it('別趟的先切過去才看得到內容；從連結打開會自動切', async () => {
+        proposals[0].tripId = 't2'
+        const load = vi.spyOn(useTripStore(), 'loadData').mockImplementation(function (this: any, id: string) { useTripStore().id = id } as any)
+        const w = await open()
+        expect(w.find(t('proposal-apply')).exists()).toBe(false)
+        await w.find(t('proposal-open')).trigger('click')
+        expect(load).toHaveBeenLastCalledWith('t2')
+        load.mockClear()
+        useTripStore().id = 't1'
+        await open({ p: 'p1' })
+        expect(load).toHaveBeenCalledTimes(1)
+    })
+})
+
+describe('設定裡的 Claude', () => {
+    const show = async () => {
+        const dialog = { open: (_t: string, _m: string, yes: () => void) => yes(), openAlert: vi.fn() }
+        const w = mount(ClaudeConnect, { global: { stubs: { 'font-awesome-icon': true }, provide: { [SETTINGS_DIALOG_KEY as symbol]: dialog } } })
+        await flushPromises()
+        return w
+    }
+    it('看得到連接、網址和等著看的修改；中斷後就沒了', async () => {
+        const w = await show()
+        expect(w.find(t('claude-url')).text()).toBe('http://localhost:3000/api/mcp')
+        expect(w.find(t('claude-review')).text()).toContain('1 份')
+        expect(w.find(t('claude-grant')).text()).toContain('不能提出修改')
+        proposals = []
+        await w.find(t('claude-revoke')).trigger('click')
+        await flushPromises()
+        expect(calls.find(c => c.action === 'revoke')!.body).toEqual({ id: 'g1' })
+        expect(w.find(t('claude-grant')).exists()).toBe(false)
+        expect(wasLinked()).toBe(false)
+    })
+    it('讀不到會說，可以再試', async () => {
+        fail = 'status'
+        expect((await show()).find(t('claude-connect-error')).exists()).toBe(true)
+    })
+})

@@ -77,6 +77,12 @@ const router = createRouter({
             component: () => import('../views/TakeoutView.vue')
         },
         {
+            // 從 Claude 按「連接」來的授權頁，以及看 Claude 提的修改
+            path: '/claude',
+            name: 'claude',
+            component: () => import('../views/ClaudeView.vue')
+        },
+        {
             path: '/help',
             name: 'help',
             component: () => import('../views/HelpView.vue')
