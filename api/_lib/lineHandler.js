@@ -66,7 +66,7 @@ const MENU_TRIPS = 8
 
 async function loadTrip(db, id, main) {
     const days = await db.collection(`trips/${id}/days`).get()
-    return { id, ...tripFromDocs(main, days.docs.map(d => d.data())) }
+    return { id, main, ...tripFromDocs(main, days.docs.map(d => d.data())) }
 }
 
 /** 這個人看得到、有填日期的行程，出發日新的在前；只讀可能用到的幾趟 */
@@ -115,8 +115,7 @@ async function draftSpend(db, link, spend, id, now) {
     if (!MESSAGE_ID.test(id)) return null
     const trip = await currentTrip(db, link, now)
     if (!trip) return say(NO_TRIPS)
-    const main = (await db.doc(`trips/${trip.id}`).get()).data()
-    if (!main) return say(NO_TRIPS)
+    const { main } = trip
     const draft = draftOf(spend, { id, trip, main, uid: link.uid, now, homeZone: link.homeZone })
     const no = whyNot(main, link.uid, draft.currency)
     return no ? say(no, true) : spendCard(draft, main)
@@ -126,7 +125,7 @@ async function draftSpend(db, link, spend, id, now) {
 async function tapSpend(db, link, d, now, packer) {
     const tripRef = db.doc(`trips/${d.tripId}`), ref = db.doc(`trips/${d.tripId}/expenses/line-${d.id}`)
     return db.runTransaction(async tx => {
-        const main = (await tx.get(tripRef)).data(), old = (await tx.get(ref)).exists
+        const [main, old] = await Promise.all([tx.get(tripRef), tx.get(ref)]).then(([t, e]) => [t.data(), e.exists])
         if (!main?.memberIds?.includes(link.uid)) return say('你已經不在這趟行程裡了。', true)
         const no = whyNot(main, link.uid, d.currency)
         if (no) return say(no, true)
@@ -267,7 +266,7 @@ async function tapInGroup(db, groupRef, now, tap) {
 const NO_DATE = '這趟還沒填出發日，或還沒有任何一天。到 App 填好再問我。'
 
 /** 群組、多人聊天室：叫到我才回 */
-async function handleGroup(ev, { db, token, origin, now }) {
+async function handleGroup(ev, { db, token, origin, now, later }) {
     const source = ev.source, id = source.groupId || source.roomId
     if (!id) return null
     const groupRef = db.doc(`lineGroups/${hash(id)}`)
@@ -284,7 +283,7 @@ async function handleGroup(ev, { db, token, origin, now }) {
     // 聽不懂、又不是特地叫我的，不插嘴
     if (called && !want && !spend && read.type !== 'ask' && called.text !== '記帳' && !called.sure) return null
 
-    if (await overLimit(db, `group-${groupRef.id.slice(0, 32)}`, 'line')) return say('今天在這裡問太多次了，明天再來。行程可以直接打開 App 看。')
+    if (await overLimit(db, `group-${groupRef.id.slice(0, 32)}`, 'line', later)) return say('今天在這裡問太多次了，明天再來。行程可以直接打開 App 看。')
     if (tap) return tapInGroup(db, groupRef, now, tap)
     if (want?.type === 'bind') return bindGroup(db, groupRef, source, want.code, token, now)
     if (want?.type === 'how') return say(HOW)
@@ -300,7 +299,7 @@ async function handleGroup(ev, { db, token, origin, now }) {
 
 /** 一個事件要回什麼；回 null 就不出聲 */
 async function handleEvent(ev, ctx) {
-    const { db, token, origin, now } = ctx, userId = ev.source?.userId
+    const { db, token, origin, now, later } = ctx, userId = ev.source?.userId
     if (['group', 'room'].includes(ev.source?.type)) return handleGroup(ev, ctx)
     if (ev.source?.type !== 'user') return null
     if (!userId) return null
@@ -308,6 +307,7 @@ async function handleEvent(ev, ctx) {
 
     // 封鎖或刪好友：當成中斷
     if (!['follow', 'unfollow', 'message', 'postback'].includes(ev.type)) return null
+    if (ev.type === 'postback' || ev.message?.type === 'text') later.push(showLoading(userId, token))
     const link = (await linkRef.get()).data()
     const unlink = () => Promise.all([linkRef.delete(), forget(db, link.uid)])
     if (ev.type === 'unfollow') {
@@ -327,9 +327,12 @@ async function handleEvent(ev, ctx) {
         await unlink()
         return say('已經中斷，我看不到你的行程了。還沒處理的檔案和連結也清掉了。你指定過的群組也不能再問。')
     }
-    if (await overLimit(db, link.uid, 'line')) return say('今天問太多次了，明天再來。行程可以直接打開 App 看。')
+    // 問行程最常用：一邊查次數一邊讀行程，不用等兩輪
+    const reading = want?.type === 'ask' && !readSpend(m.text) ? currentTrip(db, link, now) : null
+    reading?.catch(() => {})
+    if (await overLimit(db, link.uid, 'line', later)) return say('今天問太多次了，明天再來。行程可以直接打開 App 看。')
     // 剛好同時中斷時 update 會失敗，不會把刪掉的連結寫回來
-    if (now - (link.usedAt || 0) > USED_EVERY_MS) await linkRef.update({ usedAt: now }).catch(() => {})
+    if (now - (link.usedAt || 0) > USED_EVERY_MS) later.push(linkRef.update({ usedAt: now }).catch(() => {}))
 
     if (want?.type === 'link') return keep(db, link.uid, m.id, { kind: 'link', url: want.url, text: want.text }, origin, now)
     if (ev.type === 'postback') {
@@ -349,7 +352,7 @@ async function handleEvent(ev, ctx) {
         return trips.length ? groupMenu(trips) : say('沒有你能編輯、正在進行或還沒出發的行程。', true)
     }
     if (want?.type === 'ask') {
-        const trip = await currentTrip(db, link, now)
+        const trip = await reading
         return trip ? answer(want.ask, trip, { now, origin, homeZone: link.homeZone }) : say(NO_TRIPS)
     }
     if (m.type === 'image') {
@@ -366,6 +369,9 @@ async function handleEvent(ev, ctx) {
     return say(HELLO, true)
 }
 
+/** 一對一聊天先顯示「正在輸入」的動畫，回覆一到就消失；群組不支援。失敗也沒關係 */
+const showLoading = (chatId, token) => lineApi('chat/loading/start', token, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ chatId, loadingSeconds: 10 }) }, { timeout: 3000 }).catch(() => {})
+
 async function webhook(request, { secret, token }) {
     const raw = Buffer.from(await request.arrayBuffer())
     if (!validSignature(raw, request.headers.get('x-line-signature'), secret)) return json(401, { error: 'bad_signature' })
@@ -373,7 +379,7 @@ async function webhook(request, { secret, token }) {
     // LINE 的「Verify」按鈕會送空的 events，回 200 就算通過
     if (!Array.isArray(events) || !events.length) return json(200, {})
     const { db } = getAdmin()
-    const ctx = { db, token, origin: new URL(request.url).origin.replace(/^http:/, 'https:'), now: Date.now() }
+    const ctx = { db, token, origin: new URL(request.url).origin.replace(/^http:/, 'https:'), now: Date.now(), later: [] }
     for (const ev of events) {
         let reply
         try {
@@ -389,7 +395,12 @@ async function webhook(request, { secret, token }) {
         } catch (e) {
             console.error('line reply failed', e?.message)
         }
+        // 只記時間，不記內容：傳出去到回覆好、其中處理花了多少
+        const done = Date.now()
+        console.log(`line ${ev.type} total=${ev.timestamp ? done - ev.timestamp : '?'}ms handle=${done - ctx.now}ms`)
     }
+    // 先回覆再等這些寫完，函式一結束就可能被停掉
+    await Promise.all(ctx.later)
     return json(200, {})
 }
 
