@@ -166,9 +166,10 @@ service cloud.firestore {
         && d.picks is map && d.picks.size() <= 60
         && d.updatedAt is string && d.updatedAt.size() <= 40;
     }
-    // _wardrobe：阿琵現在穿的、背景、存起來的幾套
+    // _wardrobe：阿琵現在穿的、背景、存起來的幾套、用點數換到的衣服（buy）
     function wardrobeOk(d) {
-      return d.keys().hasOnly(['v', 'on', 'bg', 'saved', 'updatedAt'])
+      return d.keys().hasOnly(['v', 'on', 'bg', 'saved', 'buy', 'updatedAt'])
+        && d.get('buy', {}) is map && d.get('buy', {}).size() <= 200
         && d.v is int
         && d.on is map && d.on.size() <= 7
         && d.bg is string && d.bg.size() <= 20

@@ -280,6 +280,8 @@ await t('wardrobe: owner saves', assertSucceeds(setDoc(doc(owner, 'users/u1/coll
 await t('wardrobe: others cannot read', assertFails(getDoc(doc(bob, 'users/u1/collection/_wardrobe'))))
 await t('wardrobe: others cannot write', assertFails(setDoc(doc(bob, 'users/u1/collection/_wardrobe'), ward())))
 await t('wardrobe: too many looks rejected', assertFails(setDoc(doc(owner, 'users/u1/collection/_wardrobe'), ward({ saved: Array.from({ length: 13 }, () => 1) }))))
+await t('wardrobe: bought clothes', assertSucceeds(setDoc(doc(owner, 'users/u1/collection/_wardrobe'), ward({ buy: { 'hat:cap': 15 } }))))
+await t('wardrobe: bad bought rejected', assertFails(setDoc(doc(owner, 'users/u1/collection/_wardrobe'), ward({ buy: 'all' }))))
 await t('wardrobe: bad keys rejected', assertFails(setDoc(doc(owner, 'users/u1/collection/_wardrobe'), ward({ evil: 1 }))))
 await t('collection: others cannot delete', assertFails(deleteDoc(doc(bob, 'users/u1/collection/t1'))))
 await t('collection: owner deletes (account delete)', assertSucceeds(deleteDoc(doc(owner, 'users/u1/collection/t1'))))
