@@ -7,10 +7,12 @@
  */
 import type { Currency, Destination, Guide } from '../stores/types'
 import type { Recap, RecapDiary } from './recap'
-import { CITIES, COUNTRY_NAMES, countryFlag } from '../data/cities'
+import { nearestCity } from '../../shared/places.js'
+import { COUNTRY_NAMES, countryFlag } from '../data/cities'
 import { resolveDestination } from '../data/destinations'
-import { distanceKm } from '../services/tripCheck'
 import { convertAmount } from './eventForm'
+
+export { nearestCity }
 
 export const PASSPORT_VERSION = 1
 /** 長度上限（firestore.rules 也有一樣的檢查） */
@@ -82,15 +84,6 @@ export function downsample<T>(list: T[], n: number): T[] {
     return out
 }
 
-/** 離這個點最近、而且在城市半徑內的城市 */
-export function nearestCity(p: { lat: number; lng: number }): { name: string; country: string } | null {
-    let best: { name: string; country: string; d: number } | null = null
-    for (const [name, country, lat, lng, r = 20] of CITIES) {
-        const d = distanceKm(p, { lat, lng })
-        if (d != null && d <= r && (!best || d < best.d)) best = { name, country, d }
-    }
-    return best ? { name: best.name, country: best.country } : null
-}
 
 export function buildPassportEntry(input: PassportInput): PassportEntry {
     const { recap } = input

@@ -236,7 +236,7 @@ export function sharedFromQuery(q: Record<string, unknown>): SharedContent | nul
     return { title: s('title'), text: s('text'), url: s('url'), image: '' }
 }
 
-const blobToDataUrl = (b: Blob) => new Promise<string>((resolve, reject) => {
+export const blobToDataUrl = (b: Blob) => new Promise<string>((resolve, reject) => {
     const r = new FileReader()
     r.onload = () => resolve(String(r.result))
     r.onerror = () => reject(r.error)

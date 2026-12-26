@@ -7,12 +7,13 @@
       <button type="button" class="ml-1 font-bold text-[#8A6A00] underline underline-offset-2" @click="emit('login')">去登入</button>
     </div>
     <template v-else>
+      <LineConnect @share="goShare" />
       <p v-if="error" class="p-3 rounded-xl bg-red-50 text-red-600 text-sm" role="alert">
         {{ error }}<button type="button" class="ml-2 font-bold underline underline-offset-2" @click="load">再試一次</button>
       </p>
       <p v-else-if="!calendarState.loaded" class="py-4 text-center text-sm text-gray-500">讀取中…</p>
       <div v-else-if="!calendarState.feeds.length" class="p-4 rounded-xl bg-white border border-[#EDE6D3] text-center">
-        <p class="text-sm font-bold">還沒有連接任何服務</p>
+        <p class="text-sm font-bold">還沒有訂閱行事曆</p>
         <p class="mt-1 text-xs text-gray-500">把行程訂閱到行事曆後，會列在這裡。</p>
         <button type="button" class="mt-3 h-10 px-4 rounded-xl bg-[#E6B422] text-[#2E2C29] text-sm font-bold" data-test="services-go" @click="goTakeout">去加到行事曆</button>
       </div>
@@ -37,6 +38,7 @@
 import { onMounted, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import { calendarState, loadFeeds, revokeFeed, type CalendarFeed } from '../../services/calendarFeed'
+import LineConnect from './LineConnect.vue'
 import { useAuthStore } from '../../stores/auth'
 import { useSettingsDialog } from './dialog'
 
@@ -65,6 +67,11 @@ onMounted(() => { if (auth.user) void load() })
 function goTakeout() {
   emit('close')
   router?.push('/takeout')
+}
+
+function goShare() {
+  emit('close')
+  router?.push('/share')
 }
 
 function ask(f: CalendarFeed) {

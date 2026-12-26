@@ -139,6 +139,7 @@ import { aiAccess, redeemAiInvite } from './services/aiProxy'
 import { useNotificationStore } from './stores/notification'
 import { useAuthStore } from './stores/auth'
 import { onTripUploaded, syncActiveTrip, syncState } from './services/cloudSync'
+import { loadLine, unseenItems, wasLinked } from './services/lineLink'
 import { startIdeaPool } from './services/ideaPool'
 import { useLayoutMode } from './composables/useLayoutMode'
 import { useAiAvailable } from './composables/useAiAvailable'
@@ -155,6 +156,7 @@ import { startCollection } from './services/collection'
 import { SpeedInsights } from "@vercel/speed-insights/vue"
 
 const store = useTripStore()
+const notify = useNotificationStore()
 const tripListStore = useTripListStore()
 const authStore = useAuthStore()
 const { mode: layoutMode, isPhone } = useLayoutMode()
@@ -273,11 +275,18 @@ watch(
   { immediate: true }
 )
 
+// 連過 LINE 的：打開 App 時看看有沒有傳東西給阿琵，還沒看的提醒一次
+watch(() => authStore.isSignedIn, signedIn => { if (signedIn) void remindLineItems() }, { immediate: true })
+async function remindLineItems() {
+  if (!wasLinked()) return
+  await loadLine().catch(() => {})
+  if (unseenItems.value && route.path !== '/share') notify.add(`LINE 傳來 ${unseenItems.value} 份還沒看，到「更多 → 貼上分享」打開`, 'info', 8000)
+}
+
 // 雲端行程有改：請伺服器替開了提醒的旅伴重排（不用等他們自己打開 App）
 onTripUploaded(id => scheduleTripChanged(id))
 
 // AI 邀請連結：登入、讀到 AI 狀態後自動兌換（不用手動輸入邀請碼）
-const notify = useNotificationStore()
 let redeemingAiInvite = false
 let failedAiInvite = ''
 watch(

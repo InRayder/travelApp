@@ -16,3 +16,6 @@ export interface TripForCalendar {
     days: Pick<Day, 'events'>[]
 }
 export function tripToIcs(trip: TripForCalendar, opts?: { tripId?: string; notes?: boolean; now?: number; homeZone?: string }): string
+
+/** 這一站的開始、結束（UTC 毫秒）；沒填時間回傳 null */
+export function spanOf(e: OutEvent, iso: string, tz: string): { start: number; end: number } | null

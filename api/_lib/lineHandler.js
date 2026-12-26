@@ -1,0 +1,261 @@
+/**
+ * LINE 阿琵：/api/line
+ *
+ * - POST（沒有 action）：LINE 傳來的訊息。先驗簽章，再認出是哪個 App 帳號；沒連接的人問不到任何行程
+ * - POST ?action=status（需登入）：有沒有連接、還沒處理的東西
+ * - POST ?action=code（需登入）：產生一次性代碼，10 分鐘內在 LINE 傳給阿琵就連起來
+ * - POST ?action=unlink（需登入）：中斷，順便清掉還沒處理的東西
+ * - POST ?action=file（需登入）：取回自己傳的檔案，直接從 LINE 拿，不留在這裡
+ * - POST ?action=seen | remove（需登入）：看過了、不要了
+ *
+ * 環境變數：LINE_CHANNEL_SECRET、LINE_CHANNEL_ACCESS_TOKEN（docs/cloud-setup.md）。
+ * 只用「回覆」，不主動傳訊息，所以不會用到官方帳號每月的則數。
+ *
+ * Firestore（只有 Admin SDK 能讀寫，firestore.rules 的「其他一律禁止」已涵蓋）：
+ *   lineCodes/{代碼的 sha256}   { uid, account, homeZone, expiresAt }
+ *   lineLinks/{LINE 帳號的 sha256}  { uid, name, homeZone, createdAt, usedAt }
+ *   lineInbox/{訊息編號}        { uid, kind, name, url, text, at, seen }
+ */
+import { createHash, randomInt } from 'node:crypto'
+import { getAdmin } from './firebaseAdmin.js'
+import { RequestError } from './aiCore.js'
+import { authenticate } from './authenticate.js'
+import { overLimit } from './dailyLimit.js'
+import { tripFromDocs } from './pushCore.js'
+import { answer, appUrl, CODE_CHARS, fileKind, pickTrip, readText, say, validSignature, validStart } from './lineCore.js'
+import { HOME_ZONE, validTimeZone } from '../../shared/reminders.js'
+
+export const CODE_MINUTES = 10
+/** 放著沒處理的，過幾天就清掉；LINE 自己也不會一直留著檔案 */
+export const KEEP_DAYS = 14
+export const MAX_ITEMS = 30
+const MAX_BYTES = 15 * 1024 * 1024
+const USED_EVERY_MS = 60 * 60_000
+const MESSAGE_ID = /^\d{1,40}$/
+
+const hash = (s) => createHash('sha256').update(s).digest('hex')
+const json = (status, body) => Response.json(body, { status, headers: { 'Cache-Control': 'no-store' } })
+const env = () => ({ secret: process.env.LINE_CHANNEL_SECRET || '', token: process.env.LINE_CHANNEL_ACCESS_TOKEN || '' })
+
+function lineApi(path, token, init = {}, { host = 'api.line.me', timeout = 8000 } = {}) {
+    return fetch(`https://${host}/v2/bot/${path}`, { ...init, headers: { Authorization: `Bearer ${token}`, ...init.headers }, signal: AbortSignal.timeout(timeout) })
+}
+
+const mine = async (db, col, uid) => (await db.collection(col).where('uid', '==', uid).get()).docs
+const drop = (docs) => Promise.all(docs.map(d => d.ref.delete()))
+
+// ---------- LINE 傳來的訊息 ----------
+
+/** 這個人看得到、有填日期的行程裡，現在該回答哪一趟 */
+async function currentTrip(db, uid, now, homeZone) {
+    const snap = await db.collection('trips').where('memberIds', 'array-contains', uid).get()
+    const trips = snap.docs.map(d => ({ id: d.id, main: d.data() })).filter(t => validStart(t.main.startDate))
+        .sort((a, b) => b.main.startDate.localeCompare(a.main.startDate))
+    const today = new Date(now + 86400_000).toISOString().slice(0, 10)
+    // 只讀可能用到的幾趟：最近開始的 3 趟，和最快要出發的 1 趟
+    const started = trips.filter(t => t.main.startDate <= today).slice(0, 3)
+    const coming = trips.filter(t => t.main.startDate > today).slice(-1)
+    const full = await Promise.all([...started, ...coming].map(async t => {
+        const days = await db.collection(`trips/${t.id}/days`).get()
+        return tripFromDocs(t.main, days.docs.map(d => d.data()))
+    }))
+    return pickTrip(full, now, homeZone)
+}
+
+const HELLO = '嗨，我是阿琵。你可以問我「今天」「下一站」「住哪」，或把訂單 PDF、截圖、網頁連結傳給我，我先幫你收著，打開 App 再放進行程。'
+const NOT_LINKED = '還沒連到你的 Easy Trip。打開 App 的「設定 → 已連接的服務 → 連接 LINE」，拿到代碼後傳給我。'
+
+/** 用代碼把 LINE 和 App 帳號連起來。同時傳兩次也只有一次會成功 */
+async function connect(db, lineId, code, name, now) {
+    const codeRef = db.doc(`lineCodes/${hash(code)}`), linkRef = db.doc(`lineLinks/${lineId}`)
+    const result = await db.runTransaction(async tx => {
+        const found = (await tx.get(codeRef)).data(), old = (await tx.get(linkRef)).data()
+        if (!found || found.expiresAt < now) return { error: '這個代碼不對，或已經過期了。到 App 再拿一個新的。' }
+        if (old && old.uid !== found.uid) return { error: '這個 LINE 已經連著另一個 Easy Trip 帳號。先傳「中斷」給我，再傳一次代碼。' }
+        tx.delete(codeRef)
+        tx.set(linkRef, { uid: found.uid, name, homeZone: found.homeZone, createdAt: now, usedAt: now })
+        return found
+    })
+    if (result.error) return say(result.error)
+    // 一個 App 帳號只連一個 LINE，換手機號碼或換帳號時舊的就失效
+    await drop((await mine(db, 'lineLinks', result.uid)).filter(d => d.id !== lineId))
+    return say(`連好了，這是「${result.account}」的行程。不是你的帳號的話，傳「中斷」給我。\n\n${HELLO}`, true)
+}
+
+/** 記到「待確認」；訊息編號當文件名，LINE 重送也不會多一筆 */
+async function keep(db, uid, id, item, origin, now) {
+    if (!MESSAGE_ID.test(id)) return null
+    const docs = await mine(db, 'lineInbox', uid)
+    const old = docs.filter(d => d.data().at < now - KEEP_DAYS * 86400_000)
+    await drop(old)
+    if (docs.length - old.length >= MAX_ITEMS && !docs.some(d => d.id === id)) return say(`已經有 ${MAX_ITEMS} 份等你看了。先打開 App 的「貼上分享」處理一下，再傳給我。`)
+    await db.doc(`lineInbox/${id}`).set({ uid, name: '', url: '', text: '', seen: false, at: now, ...item })
+    const what = item.kind === 'link' ? '連結' : item.kind === 'image' && !item.name ? '圖片' : `「${item.name}」`
+    return {
+        type: 'template', altText: `收到${what}，打開 App 再放進行程`,
+        template: { type: 'buttons', text: `收到${what.slice(0, 60)}。\n還沒放進行程，打開 App 看過再放。`, actions: [{ type: 'uri', label: '打開 Easy Trip', uri: appUrl(origin, '/share') }] },
+    }
+}
+
+/** 一個事件要回什麼；回 null 就不出聲 */
+async function handleEvent(ev, { db, token, origin, now }) {
+    const userId = ev.source?.userId
+    if (ev.source?.type !== 'user') return ev.type === 'join' ? say('目前只能一對一聊天，加我好友再問我行程。') : null
+    if (!userId) return null
+    const lineId = hash(userId), linkRef = db.doc(`lineLinks/${lineId}`)
+
+    // 封鎖或刪好友：當成中斷
+    if (!['follow', 'unfollow', 'message'].includes(ev.type)) return null
+    const link = (await linkRef.get()).data()
+    const unlink = () => Promise.all([linkRef.delete(), mine(db, 'lineInbox', link.uid).then(drop)])
+    if (ev.type === 'unfollow') {
+        if (link) await unlink()
+        return null
+    }
+    if (ev.type === 'follow') return say(link ? HELLO : `嗨，我是阿琵。\n${NOT_LINKED}`, !!link)
+
+    const m = ev.message || {}
+    const want = m.type === 'text' ? readText(m.text) : null
+    if (want?.type === 'code') {
+        const profile = await lineApi(`profile/${userId}`, token).then(r => r.ok ? r.json() : null).catch(() => null)
+        return connect(db, lineId, want.code, String(profile?.displayName || '').slice(0, 40), now)
+    }
+    if (!link) return say(NOT_LINKED)
+    if (want?.type === 'unlink') {
+        await unlink()
+        return say('已經中斷，我看不到你的行程了。還沒處理的檔案和連結也清掉了。')
+    }
+    if (await overLimit(db, link.uid, 'line')) return say('今天問太多次了，明天再來。行程可以直接打開 App 看。')
+    // 剛好同時中斷時 update 會失敗，不會把刪掉的連結寫回來
+    if (now - (link.usedAt || 0) > USED_EVERY_MS) await linkRef.update({ usedAt: now }).catch(() => {})
+
+    if (want?.type === 'link') return keep(db, link.uid, m.id, { kind: 'link', url: want.url, text: want.text }, origin, now)
+    if (want?.type === 'ask') {
+        const trip = await currentTrip(db, link.uid, now, link.homeZone)
+        return trip ? answer(want.ask, trip, { now, origin, homeZone: link.homeZone }) : say('雲端上還沒有填好日期的行程。在 App 登入、把行程上傳雲端，我就看得到了。')
+    }
+    if (m.type === 'image') {
+        const reply = await keep(db, link.uid, m.id, { kind: 'image' }, origin, now)
+        // 一次傳好幾張只回最後一張，不洗版
+        return m.imageSet?.total > m.imageSet?.index ? null : reply
+    }
+    if (m.type === 'file') {
+        const name = String(m.fileName || '').replace(/[\u0000-\u001f]/g, ' ').slice(0, 100), kind = fileKind(name)
+        if (!kind) return say('我只收 PDF、行事曆檔（.ics）和圖片。')
+        if (m.fileSize > MAX_BYTES) return say('這個檔案超過 15 MB，太大了。可以改傳截圖。')
+        return keep(db, link.uid, m.id, { kind, name }, origin, now)
+    }
+    return say(HELLO, true)
+}
+
+async function webhook(request, { secret, token }) {
+    const raw = Buffer.from(await request.arrayBuffer())
+    if (!validSignature(raw, request.headers.get('x-line-signature'), secret)) return json(401, { error: 'bad_signature' })
+    const { events } = JSON.parse(raw.toString('utf8'))
+    // LINE 的「Verify」按鈕會送空的 events，回 200 就算通過
+    if (!Array.isArray(events) || !events.length) return json(200, {})
+    const { db } = getAdmin()
+    const ctx = { db, token, origin: new URL(request.url).origin.replace(/^http:/, 'https:'), now: Date.now() }
+    for (const ev of events) {
+        let reply
+        try {
+            reply = await handleEvent(ev, ctx)
+        } catch (e) {
+            console.error('line event error', String(e?.message || e).slice(0, 200))
+            reply = say('現在讀不到資料，等一下再傳一次。')
+        }
+        if (!reply || !ev.replyToken) continue
+        try {
+            const res = await lineApi('message/reply', token, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ replyToken: ev.replyToken, messages: [reply] }) })
+            if (!res.ok) console.error('line reply failed', res.status, (await res.text()).slice(0, 300))
+        } catch (e) {
+            console.error('line reply failed', e?.message)
+        }
+    }
+    return json(200, {})
+}
+
+// ---------- App 來問的 ----------
+
+async function status(db, uid, now) {
+    const [links, items] = await Promise.all([mine(db, 'lineLinks', uid), mine(db, 'lineInbox', uid)])
+    const link = links[0]?.data()
+    return {
+        ready: true,
+        link: link ? { name: link.name, createdAt: link.createdAt, usedAt: link.usedAt } : null,
+        items: items.map(d => ({ id: d.id, ...d.data() })).filter(i => i.at >= now - KEEP_DAYS * 86400_000)
+            .sort((a, b) => b.at - a.at).map(({ id, kind, name, url, text, at, seen }) => ({ id, kind, name, url, text, at, seen })),
+    }
+}
+
+async function createCode(db, user, body, token, now) {
+    const res = await lineApi('info', token).catch(() => null)
+    const bot = res?.ok ? await res.json() : null
+    if (!bot?.basicId) throw new RequestError(502, 'line_unreachable', '連不上 LINE，等一下再試')
+    if (await overLimit(db, user.uid, 'line')) throw new RequestError(429, 'quota', '今天試太多次了，明天再試')
+    await drop(await mine(db, 'lineCodes', user.uid))
+    const code = Array.from({ length: 8 }, () => CODE_CHARS[randomInt(CODE_CHARS.length)]).join('')
+    const expiresAt = now + CODE_MINUTES * 60_000
+    await db.doc(`lineCodes/${hash(code)}`).set({
+        uid: user.uid, account: String(user.name || 'Easy Trip').slice(0, 40),
+        homeZone: validTimeZone(body.homeZone) ? body.homeZone : HOME_ZONE, expiresAt,
+    })
+    return { code: `${code.slice(0, 4)}-${code.slice(4)}`, expiresAt, botId: bot.basicId }
+}
+
+async function myItem(db, uid, id) {
+    if (!MESSAGE_ID.test(id)) throw new RequestError(400, 'bad_request', '沒有指定是哪一份')
+    const ref = db.doc(`lineInbox/${id}`), item = (await ref.get()).data()
+    if (item?.uid !== uid) throw new RequestError(404, 'not_found', '這一份已經不在了')
+    return { ref, item }
+}
+
+async function sendFile(db, uid, id, token) {
+    const { item } = await myItem(db, uid, id)
+    if (item.kind === 'link') throw new RequestError(400, 'bad_request', '這一份是連結')
+    const res = await lineApi(`message/${id}/content`, token, {}, { host: 'api-data.line.me', timeout: 30_000 })
+    if (res.status === 404 || res.status === 410) throw new RequestError(410, 'expired', 'LINE 已經把這個檔案刪掉了，請再傳一次給阿琵')
+    if (!res.ok) throw new RequestError(502, 'line_unreachable', '現在拿不到檔案，等一下再試')
+    return new Response(res.body, { headers: { 'Content-Type': 'application/octet-stream', 'Content-Disposition': 'attachment', 'X-Content-Type-Options': 'nosniff', 'Cache-Control': 'no-store' } })
+}
+
+const ACTIONS = ['status', 'code', 'unlink', 'file', 'seen', 'remove']
+
+export default async function handler(request) {
+    try {
+        const keys = env(), ready = !!(keys.secret && keys.token)
+        const action = new URL(request.url).searchParams.get('action') || ''
+        if (!action) return ready ? await webhook(request, keys) : json(503, { error: 'not_configured' })
+        if (!ACTIONS.includes(action)) throw new RequestError(404, 'not_found', 'Not found')
+
+        let admin
+        try {
+            admin = getAdmin()
+        } catch (e) {
+            console.error('Firebase Admin init failed:', e?.message)
+            throw new RequestError(503, 'not_configured', '連接 LINE 需要先設定 FIREBASE_SERVICE_ACCOUNT')
+        }
+        const { db } = admin, now = Date.now()
+        const user = await authenticate(request.headers.get('authorization'), admin), { uid } = user
+        const body = JSON.parse(await request.text() || '{}') || {}, id = String(body.id || '')
+        // 金鑰拿掉之後，還是要能中斷、刪資料
+        if (action === 'unlink') {
+            for (const col of ['lineLinks', 'lineCodes', 'lineInbox']) await drop(await mine(db, col, uid))
+            return json(200, { ok: true })
+        }
+        if (!ready) {
+            if (action === 'status') return json(200, { ready: false, link: null, items: [] })
+            throw new RequestError(503, 'not_configured', '這個網站還沒開通 LINE')
+        }
+        if (action === 'status') return json(200, await status(db, uid, now))
+        if (action === 'code') return json(200, await createCode(db, user, body, keys.token, now))
+        if (action === 'file') return await sendFile(db, uid, id, keys.token)
+        const { ref } = await myItem(db, uid, id)
+        await (action === 'seen' ? ref.update({ seen: true }) : ref.delete())
+        return json(200, { ok: true })
+    } catch (e) {
+        if (e instanceof RequestError) return json(e.status, { error: e.code, message: e.message })
+        console.error('line endpoint error', String(e?.message || e).slice(0, 200))
+        return json(500, { error: 'internal', message: '伺服器發生錯誤，請再試一次' })
+    }
+}

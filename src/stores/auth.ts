@@ -17,6 +17,7 @@ import { deleteMyCollection } from '../services/collection'
 import { backupJournals, claimJournals, deleteMyJournals } from '../services/journal'
 import { deleteMyStamps } from '../services/stampBox'
 import { forgetCalendarLinks, revokeAllFeeds } from '../services/calendarFeed'
+import { forgetLine, unlinkLine } from '../services/lineLink'
 import { forgetPending } from '../services/orders'
 import { clearRouteCache } from '../services/routing'
 
@@ -214,6 +215,7 @@ export const useAuthStore = defineStore('auth', {
                 await deleteMyJournals(fbUser.uid).catch(e => console.warn('[auth] 刪除手札失敗', e))
                 await deleteMyStamps(fbUser.uid).catch(e => console.warn('[auth] 刪除印章失敗', e))
                 await revokeAllFeeds().catch(e => console.warn('[auth] 中斷行事曆網址失敗', e))
+                await unlinkLine().catch(e => console.warn('[auth] 中斷 LINE 失敗', e))
                 await fbUser.delete()
                 clearRouteCache()
                 localStorage.removeItem(MIGRATION_PROMPTED_KEY)
@@ -238,6 +240,7 @@ export const useAuthStore = defineStore('auth', {
             list.removeCloudTrips()
             clearSyncRecords()
             forgetCalendarLinks()
+            forgetLine()
             forgetPending()
             store.loadData(list.activeTripId)
         }
