@@ -14,9 +14,20 @@
 
       <!-- Trip List -->
       <div class="overflow-y-auto flex-1 p-3 space-y-2">
+        <template v-for="trip in rows" :key="trip.id">
+        <button
+          v-if="trip.id === firstArchivedId"
+          type="button"
+          class="w-full h-11 px-1 flex items-center gap-2 text-sm font-bold text-gray-500"
+          :aria-expanded="archivedOpen"
+          data-test="archived-group"
+          @click="archivedOpen = !archivedOpen"
+        >
+          <font-awesome-icon icon="fa-solid fa-box-archive" class="text-xs" />已封存（{{ archivedTrips.length }}）
+          <font-awesome-icon :icon="archivedOpen ? 'fa-solid fa-chevron-up' : 'fa-solid fa-chevron-down'" class="text-[10px]" />
+        </button>
         <div
-          v-for="trip in tripListStore.trips"
-          :key="trip.id"
+          v-if="!trip.archivedAt || archivedOpen"
           class="rounded-xl border p-3 flex items-center gap-3 transition-colors"
           :class="trip.id === tripListStore.activeTripId ? 'border-[#E6B422] bg-jp-mustard/10' : 'border-gray-100 hover:bg-gray-50'"
         >
@@ -74,6 +85,16 @@
             <font-awesome-icon icon="fa-solid fa-images" class="text-sm" />
           </button>
           <button
+            v-if="canArchive(trip) && (trip.archivedAt || endedIds.has(trip.id))"
+            @click="openArchive(trip.id)"
+            class="text-gray-400 hover:text-jp-mustard w-8 h-8 flex items-center justify-center shrink-0"
+            :aria-label="trip.archivedAt ? '解除封存' : '封存行程'"
+            :title="trip.archivedAt ? '解除封存' : '封存行程'"
+            :data-test="`trip-archive-${trip.id}`"
+          >
+            <font-awesome-icon :icon="trip.archivedAt ? 'fa-solid fa-box-open' : 'fa-solid fa-box-archive'" class="text-sm" />
+          </button>
+          <button
             v-if="canDelete(trip)"
             @click="handleDelete(trip.id)"
             class="text-gray-300 hover:text-red-500 w-8 h-8 flex items-center justify-center shrink-0"
@@ -82,6 +103,7 @@
             <font-awesome-icon icon="fa-solid fa-trash-can" class="text-sm" />
           </button>
         </div>
+        </template>
       </div>
 
       <!-- New Trip -->
@@ -119,7 +141,7 @@
 </template>
 
 <script setup lang="ts">
-import { ref, computed, defineProps, defineEmits, toRef } from 'vue'
+import { ref, computed, defineProps, defineEmits, toRef, watch } from 'vue'
 import { withWait } from '../composables/useWait'
 import { useDynamicZIndex } from '../composables/useZIndex'
 import { useTripStore } from '../stores/trip.ts'
@@ -129,6 +151,7 @@ import { tripPhase } from '../utils/today'
 import ConfirmModal from './ConfirmModal.vue'
 import { useAuthStore } from '../stores/auth'
 import { useNotificationStore } from '../stores/notification'
+import { canArchive, openArchive } from '../services/archive'
 import { deleteTrip, unsyncTrip, uploadLocalTrip } from '../services/cloudSync'
 
 const props = defineProps({
@@ -157,6 +180,13 @@ const formatDate = (iso: string) => {
   const d = new Date(iso)
   return `${d.getMonth() + 1}/${d.getDate()} ${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`
 }
+
+// 封存的收在最下面，預設折起來；現在開著的那趟如果封存了就展開
+const archivedTrips = computed(() => tripListStore.trips.filter(t => t.archivedAt))
+const rows = computed(() => [...tripListStore.trips.filter(t => !t.archivedAt), ...archivedTrips.value])
+const firstArchivedId = computed(() => archivedTrips.value[0]?.id)
+const archivedOpen = ref(false)
+watch(() => props.isOpen, open => { if (open) archivedOpen.value = !!tripListStore.activeTrip?.archivedAt }, { immediate: true })
 
 // 已經結束的行程可以直接看回顧（讀這台裝置上存的出發日與天數）
 const endedIds = computed(() => {

@@ -658,7 +658,7 @@ const revertModifyDays = (msg: ChatMessage) => {
 const undoAction = (msgIndex: number) => {
   const msg = messages.value[msgIndex]
   const snap = msg?.undoSnapshot
-  if (!snap) return
+  if (!snap || !store.guardEdit()) return
 
   // 若之後還有其他 AI 修改套用在同一天，提醒使用者復原會一併蓋掉
   const laterTouched = messages.value.slice(msgIndex + 1).some(m =>
@@ -676,7 +676,7 @@ const undoAction = (msgIndex: number) => {
 
 const confirmAction = async (msgIndex: number) => {
   const msg = messages.value[msgIndex]
-  if (!msg.pendingAction) return
+  if (!msg.pendingAction || !store.guardEdit()) return
 
   const data = msg.pendingAction
   

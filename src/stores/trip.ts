@@ -121,15 +121,27 @@ export const useTripStore = defineStore('trip', {
         currentCurrency(): Currency {
             return this.currencies[this.settings.currency] || this.currencies['JPY']
         },
-        /** 目前這個行程我能不能改行程內容（本機行程、自己的雲端行程一律可以） */
-        canEditTrip(): boolean {
+        /** 目前這個行程封存了沒：封存後大家只能看 */
+        isArchived(): boolean {
+            return !!useTripListStore().trips.find(t => t.id === this.id)?.archivedAt
+        },
+        /** 我在這個行程有沒有編輯權限，不管封存（本機行程、自己的雲端行程一律有）。封存後還能用的功能才看這個 */
+        hasEditRole(): boolean {
             const meta = useTripListStore().trips.find(t => t.id === this.id)
             return !meta?.cloud || meta.role === 'owner' || meta.canEdit === true
         },
-        /** 目前這個行程我能不能記帳 */
-        canEditExpenses(): boolean {
+        /** 我在這個行程有沒有記帳權限，不管封存 */
+        hasExpenseRole(): boolean {
             const meta = useTripListStore().trips.find(t => t.id === this.id)
             return !meta?.cloud || meta.role === 'owner' || meta.canExpense === true
+        },
+        /** 現在能不能改行程內容 */
+        canEditTrip(): boolean {
+            return !this.isArchived && this.hasEditRole
+        },
+        /** 現在能不能記帳 */
+        canEditExpenses(): boolean {
+            return !this.isArchived && this.hasExpenseRole
         },
         /** 旅伴清單（ID＋名稱）；舊資料的 ID 就是名字 */
         travelerList(): TravelerRef[] {
@@ -143,14 +155,22 @@ export const useTripStore = defineStore('trip', {
         }
     },
     actions: {
+        /** 封存的行程提示並回傳 false */
+        guardArchived(): boolean {
+            if (!this.isArchived) return true
+            notifyReadOnly('這趟已經封存，只能看。要改的話請先解除封存')
+            return false
+        },
         /** 沒有編輯行程權限時提示並回傳 false */
         guardEdit(): boolean {
+            if (!this.guardArchived()) return false
             if (this.canEditTrip) return true
             notifyReadOnly(this.canEditExpenses ? '你在這個行程只能記帳，不能修改行程內容' : '你在這個行程只能檢視，不能修改')
             return false
         },
         /** 沒有記帳權限時提示並回傳 false */
         guardExpense(): boolean {
+            if (!this.guardArchived()) return false
             if (!this.canEditExpenses) {
                 notifyReadOnly('你在這個行程沒有記帳權限')
                 return false
@@ -163,7 +183,7 @@ export const useTripStore = defineStore('trip', {
         },
         /** 本機行程的結算鎖定（雲端行程改由 services/settlement 寫到主文件） */
         setLocalSettlement(lock: SettlementLock | null) {
-            if (!this.canEditExpenses) return
+            if (!this.hasExpenseRole) return
             this.settlement = lock
             this.persistLocal()
         },
@@ -1062,6 +1082,7 @@ export const useTripStore = defineStore('trip', {
         // Data Import Action (封裝資料匯入)
         // ============================================
         importData(jsonString: string): { success: boolean; error?: string } {
+            if (!this.guardArchived()) return { success: false, error: '這趟已經封存，不能匯入' }
             try {
                 const parsed = parseImportJson(jsonString)
                 sanitizeImportedTrip(parsed)

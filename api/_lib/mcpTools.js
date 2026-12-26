@@ -15,7 +15,8 @@ const MAX_TRIPS = 30
 /** 要講給 AI 聽的錯誤，讓它自己修正或轉告使用者 */
 export class ToolError extends Error {}
 
-export const canEdit = (main, uid) => main.ownerId === uid || (!!main.memberIds?.includes(uid) && main.members?.[uid]?.canEdit === true)
+/** 封存的行程誰都不能改 */
+export const canEdit = (main, uid) => !main.archivedAt && (main.ownerId === uid || (!!main.memberIds?.includes(uid) && main.members?.[uid]?.canEdit === true))
 
 async function memberTrip(db, tripId, uid) {
     const main = (await db.doc(`trips/${tripId}`).get()).data()
@@ -97,6 +98,7 @@ function shiftEnd(e, set) {
 
 async function proposeChanges({ trip_id, reason, changes }, { db, grant, origin, now }) {
     const { main, trip } = await memberTrip(db, trip_id, grant.uid)
+    if (main.archivedAt) throw new ToolError('這趟已經封存，只能看。要改的話，請行程的擁有者先到 App 解除封存。')
     if (!canEdit(main, grant.uid)) throw new ToolError('使用者在這趟只能檢視，不能改行程。')
     const stops = new Map(trip.days.flatMap((d, i) => d.events.map((e, n) => e && [stopId(e, i + 1, n), { e, day: i }]).filter(Boolean)))
     const checkDay = (n) => { if (!trip.days[n - 1]) throw new ToolError(`這趟只有 ${trip.days.length} 天，沒有第 ${n} 天。`) }

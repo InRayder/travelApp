@@ -250,7 +250,11 @@ function updateActivePerms(tripId: string, data: DocumentData | undefined) {
     meta.canEdit = p.canEdit
     meta.canExpense = p.canExpense
     meta.memberCount = (data.memberIds || []).length || 1
+    meta.archivedAt = archivedAtOf(data)
 }
+
+const archivedAtOf = (data: DocumentData | undefined): string | undefined =>
+    typeof data?.archivedAt === 'string' && data.archivedAt ? data.archivedAt : undefined
 
 function updateStatusFromMetadata(hasPendingWrites: boolean, fromCache: boolean) {
     if (syncState.status === 'error') return
@@ -298,7 +302,8 @@ function applyRemote(remoteWins = false) {
         store.persistLocal()
     }
     // 舊資料（旅伴記名字）由擁有者轉成 ID 格式：擁有者一定有權限改行程與記帳，轉完照一般流程上傳
-    if (currentUser && s.remote[TRIP_DOC] && permsOf(s.remote[TRIP_DOC], currentUser.uid).role === 'owner') {
+    // 封存時主文件不能改，等解除封存再轉
+    if (currentUser && s.remote[TRIP_DOC] && !archivedAtOf(s.remote[TRIP_DOC]) && permsOf(s.remote[TRIP_DOC], currentUser.uid).role === 'owner') {
         const migrated = store.migrateTravelerIds()
         void linkMembersById(s.tripId, s.remote[TRIP_DOC])
         void retireExposedInvites(s.tripId, s.remote[TRIP_DOC])
@@ -403,6 +408,12 @@ async function pushNow() {
 
     let local = localDocs()
     let { set, del } = diffDocs(s.synced, local)
+    // 封存了：不送出也不還原，還沒上傳的修改留在這台裝置，解除封存後（主文件一變）會自動補送
+    if (archivedAtOf(s.remote[TRIP_DOC])) {
+        if (set.length || del.length) notifyHeldByArchive(s.tripId)
+        updateStatusFromMetadata(false, false)
+        return
+    }
     // 沒有權限的部分不送出，並把本機改回雲端版本（例如只能記帳的成員改到行程）
     const perms = permsOf(s.remote[TRIP_DOC], currentUser.uid)
     // 結算鎖定期間記帳不能改（別人剛按結算、這台還有沒送出的記帳時會走到這裡）
@@ -427,6 +438,7 @@ async function pushNow() {
     const { db } = await getFirebase()
     const now = new Date().toISOString()
     const ops: Op[] = []
+    const before = { ...s.synced }
     for (const rel of set) {
         if (rel === TRIP_DOC && s.remote[TRIP_DOC]) {
             // 主文件只更新內容欄位，成員名單交給成員管理（避免蓋掉別人剛加入或改過的權限）
@@ -452,7 +464,16 @@ async function pushNow() {
         if ([...set, ...del].some(rel => rel === TRIP_DOC || rel.startsWith('days/'))) uploadListeners.forEach(fn => fn(s.tripId))
     } catch (e: any) {
         console.error('上傳失敗', e)
-        if (session === s) {
+        // 離線時改的，連上網路才發現已經封存：指紋退回去，讓這些修改留在本機，不要被雲端版本蓋掉
+        if (session === s && e?.code === 'permission-denied' && archivedAtOf(s.remote[TRIP_DOC])) {
+            for (const rel of [...set, ...del]) {
+                if (rel in before) s.synced[rel] = before[rel]
+                else delete s.synced[rel]
+            }
+            saveSynced(s.tripId, s.synced)
+            notifyHeldByArchive(s.tripId)
+            updateStatusFromMetadata(false, false)
+        } else if (session === s) {
             syncState.status = 'error'
             syncState.error = e?.code === 'permission-denied' ? '你沒有修改這部分的權限' : (e?.message || String(e))
         }
@@ -470,6 +491,22 @@ function revertToRemote(s: NonNullable<typeof session>, local: CloudDocs, rels: 
     }
     const merged = mergeTrip(docs)
     if (merged) useTripStore().applySnapshot(merged)
+}
+
+const heldNotices = new Set<string>()
+/** 每次打開 App，同一趟只提醒一次 */
+function notifyHeldByArchive(tripId: string) {
+    if (heldNotices.has(tripId)) return
+    heldNotices.add(tripId)
+    useNotificationStore().add('這趟已經封存，這台裝置有修改還沒上傳，先幫你留著；解除封存後會自動上傳', 'warning', 6000)
+}
+
+/** 馬上送出還沒上傳的修改（封存前用），送不出去就丟出錯誤 */
+export async function flushPending(tripId: string) {
+    if (session?.tripId !== tripId || !session.pushTimer) return
+    clearTimeout(session.pushTimer)
+    await pushNow()
+    if (syncState.status === 'error') throw new Error(syncState.error || '還有修改沒上傳')
 }
 
 let lastPermNotice = 0
@@ -526,7 +563,8 @@ function toMeta(id: string, data: DocumentData, uid: string): TripMeta {
         role,
         canEdit,
         canExpense,
-        memberCount: (data.memberIds || []).length || 1
+        memberCount: (data.memberIds || []).length || 1,
+        archivedAt: archivedAtOf(data)
     }
 }
 
@@ -665,11 +703,13 @@ export async function uploadLocalTrip(localId: string): Promise<string> {
             }
         })
         await commitOps(db, ops)
+        // 本機已封存的行程：先當一般行程上傳，內容都寫完再封存（封存後就不能寫子文件）
         const children = Object.keys(docs).filter(p => p !== TRIP_DOC).map(rel => ({
             path: fullPath(newId, rel),
             data: { ...docs[rel], updatedAt: now, updatedBy: user.uid, ...(rel.startsWith('expenses/') ? { createdBy: user.uid } : {}) }
         }))
         if (children.length) await commitOps(db, children)
+        if (meta!.archivedAt) await commitOps(db, [{ path: fullPath(newId, TRIP_DOC), data: { archivedAt: meta!.archivedAt, archivedBy: user.uid }, update: true }])
 
         // 本機：資料搬到新 key、清單換成雲端行程、記下已同步的版本
         const payload = { ...snapshot, id: newId, ownerId: user.uid, collaborators: [] }
@@ -697,8 +737,13 @@ export async function uploadLocalTrip(localId: string): Promise<string> {
 /** 刪除雲端行程（只有擁有者可以）。先刪子文件再刪主文件 */
 export async function deleteCloudTrip(tripId: string) {
     const { db } = await getFirebase()
-    const { collection, getDocs } = await import('firebase/firestore')
+    const { collection, getDocs, doc, getDoc, updateDoc, deleteField } = await import('firebase/firestore')
     if (session?.tripId === tripId) stopTripSync()
+    // 封存、結算鎖定時規則不讓人動子文件，先解開才刪得掉
+    const main = (await getDoc(doc(db, 'trips', tripId))).data()
+    if (main?.archivedAt || main?.settlement) {
+        await updateDoc(doc(db, 'trips', tripId), { archivedAt: deleteField(), archivedBy: deleteField(), settlement: deleteField() })
+    }
     const ops: Array<{ path: string }> = []
     // 想去池的投票與留言、回顧的 AI 文字不屬於行程內容，但刪除行程時一起刪
     for (const name of [...SUBCOLLECTIONS, 'votes', 'comments', 'recap']) {

@@ -637,6 +637,7 @@ const {
 
 const handleDragEnd = (evt: any) => {
   isDragging.value = false
+  if (!store.canEditTrip) return
   const { oldIndex, newIndex } = evt
   
   console.log(`Drag End: ${oldIndex} -> ${newIndex}`)
@@ -737,7 +738,8 @@ const initSortable = () => {
       handle: '.drag-handle',
       delay: 100,
       delayOnTouchOnly: true,
-      onStart: () => { isDragging.value = true },
+      onStart: () => { store.guardEdit(); isDragging.value = true },
+      onMove: () => store.canEditTrip,
       onEnd: handleDragEnd
     })
   }

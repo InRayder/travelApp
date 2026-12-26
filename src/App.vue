@@ -6,7 +6,20 @@
     <!-- 手機維持原本的頂部標題與底部導覽；iPad／桌面改用 TabletNav -->
     <!-- 跨所有旅行的頁面（旅行護照、使用說明）不顯示目前行程的名稱，免得以為只看這一趟 -->
     <!-- 手札、五步規劃整個畫面都自己用，不放導覽；左上角可以返回 -->
-    <div v-if="isPhone && !isCrossTrip && !isFullPage" class="no-print"><AppHeader /></div>
+    <div v-if="isPhone && !isCrossTrip && !isFullPage" class="no-print">
+      <AppHeader />
+      <component
+        :is="readOnly.unlock ? 'button' : 'div'"
+        v-if="readOnly"
+        :type="readOnly.unlock ? 'button' : undefined"
+        class="w-full px-5 bg-[#F3E7CA] text-[13px] font-bold text-jp-dark flex items-center gap-2"
+        :class="readOnly.unlock ? 'h-11' : 'h-8'"
+        data-test="readonly-badge"
+        @click="readOnly.unlock && openArchive(store.id)"
+      >
+        <font-awesome-icon :icon="readOnly.icon" class="text-xs" />{{ readOnly.text }}<span v-if="readOnly.unlock" class="ml-auto underline">解除封存</span>
+      </component>
+    </div>
     <div v-if="!isPhone && !isFullPage" class="no-print shrink-0 flex"><TabletNav :mode="layoutMode" /></div>
     <div class="view-port flex-1 min-w-0 overflow-hidden relative" @scroll.capture="onViewScroll"> <!-- 內距由視圖處理 (Padding handled by views) -->
       <RouterView />
@@ -14,15 +27,18 @@
       <div v-if="routeLoading" class="no-print absolute inset-0 z-40 flex items-center justify-center bg-[#FDFCF6]/80" role="status" data-test="route-loading">
         <span class="px-4 h-11 rounded-full bg-white shadow-md text-sm font-bold text-jp-dark flex items-center"><font-awesome-icon icon="fa-solid fa-spinner" spin class="mr-2" />載入中…</span>
       </div>
-      <!-- 共用行程：沒有編輯權限時提示目前的身分 -->
-      <div
-        v-if="!store.canEditTrip && !isFullPage"
-        class="no-print pointer-events-none absolute bottom-3 left-3 z-30 px-3 py-1.5 rounded-full bg-[#F3E7CA]/95 border border-[#E6B422]/60 text-[11px] font-bold text-jp-dark shadow-sm flex items-center gap-1.5"
+      <!-- iPad、電腦：不能改的時候放在左下角（手機在頁首下面） -->
+      <component
+        :is="readOnly.unlock ? 'button' : 'div'"
+        v-if="readOnly && !isPhone"
+        :type="readOnly.unlock ? 'button' : undefined"
+        class="no-print absolute left-3 z-30 px-3 rounded-full bg-[#F3E7CA]/95 border border-[#E6B422]/60 text-xs font-bold text-jp-dark shadow-sm flex items-center gap-1.5"
+        :class="[readOnly.unlock ? 'min-h-11' : 'pointer-events-none py-1.5', layoutMode === 'tablet-portrait' ? 'bottom-28' : 'bottom-3']"
         data-test="readonly-badge"
+        @click="readOnly.unlock && openArchive(store.id)"
       >
-        <font-awesome-icon :icon="store.canEditExpenses ? 'fa-solid fa-wallet' : 'fa-solid fa-eye'" class="text-[10px]" />
-        {{ store.canEditExpenses ? '共用行程：只能記帳' : '共用行程：只能檢視' }}
-      </div>
+        <font-awesome-icon :icon="readOnly.icon" class="text-[11px]" />{{ readOnly.text }}<span v-if="readOnly.unlock" class="underline">解除</span>
+      </component>
     </div>
     
     <div class="no-print"><GlobalNotification /></div>
@@ -65,6 +81,7 @@
       <IntroFilm v-if="store.isOnboardingOpen" :replay="store.onboardingReplay" @started="store.markOnboardingSeen()" @close="closeIntro" />
       <TourGuide v-if="!isConsent && store.tour && !store.isOnboardingOpen && !store.isSettingsOpen" :ask="store.tour === 'ask'" @close="closeTour" />
       <TripSwitcherModal :isOpen="tripsOpen" @close="tripsOpen = false" />
+      <ArchiveModal />
       <CloudMigrationModal v-if="authStore.configured && !isConsent" />
       <JoinTripModal v-if="authStore.configured" />
       <TravelerPickModal v-if="authStore.configured && !isConsent" />
@@ -84,6 +101,8 @@ import { useTripListStore } from './stores/tripList.ts'
 import AppHeader from './components/AppHeader.vue'
 import BottomNav from './components/BottomNav.vue'
 import TripSwitcherModal from './components/TripSwitcherModal.vue'
+import ArchiveModal from './components/ArchiveModal.vue'
+import { canArchive, openArchive } from './services/archive'
 import SettingsModal from './components/SettingsModal.vue'
 import AiAssistantModal from './components/AiAssistantModal.vue'
 import AiSnapModal from './components/AiSnapModal.vue'
@@ -172,6 +191,14 @@ const isConsent = computed(() => route.path === '/connect' && 'client_id' in rou
 /** 整個畫面都給它用的頁面：不放頁首、導覽和 AI 按鈕 */
 const isFullPage = computed(() => route.path === '/journal' || route.path === '/plan' || isConsent.value)
 const aiAvailable = useAiAvailable()
+/** 這趟不能改的原因：封存了，或自己沒有編輯權限。跨所有旅行的頁面不用提 */
+const readOnly = computed(() => {
+  if (store.canEditTrip || isFullPage.value || isCrossTrip.value) return null
+  if (store.isArchived) return { icon: 'fa-solid fa-box-archive', text: '已封存，只能看', unlock: canArchive(tripListStore.trips.find(t => t.id === store.id)) }
+  return store.canEditExpenses
+    ? { icon: 'fa-solid fa-wallet', text: '共用行程：只能記帳', unlock: false }
+    : { icon: 'fa-solid fa-eye', text: '共用行程：只能檢視', unlock: false }
+})
 
 /**
  * 手機頁首：任何頁面往下捲就縮小，捲回頂端再展開（原本只有行程、攻略、記帳各自處理）。

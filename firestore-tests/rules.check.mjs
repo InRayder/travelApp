@@ -302,6 +302,57 @@ await t('stamps: fake server time rejected', assertFails(setDoc(doc(owner, 'user
 await t('stamps: others cannot read', assertFails(getDoc(doc(bob, 'users/u1/stamps/s1'))))
 await t('stamps: others cannot list', assertFails(getDocs(collection(bob, 'users/u1/stamps'))))
 await t('stamps: owner deletes', assertSucceeds(deleteDoc(doc(owner, 'users/u1/stamps/s1'))))
+// 封存：擁有者封存後大家只能看，少數屬於自己的還能改
+const T9 = 'trips/t9'
+const lock9 = { lockedAt: now, currency: 'JPY', transfers: [{ from: 'x1', to: 'x2', amount: 100 }], paid: {} }
+await env.withSecurityRulesDisabled(async (c) => {
+  const a = c.firestore()
+  await setDoc(doc(a, T9), {
+    ...tripDoc, travelers: ['x1', 'x2', 'x3'], travelerNames: { x1: 'A', x2: 'B', x3: 'C' }, settlement: lock9, memberIds: ['u1', 'u2'],
+    members: { u1: { role: 'owner', name: 'A', travelerId: 'x1' }, u2: { role: 'member', name: 'B', travelerId: 'x2', canEdit: true, canExpense: true } },
+  })
+  for (const p of ['days/d000', 'guides/g1', 'checklists/c1', 'passes/p1', 'expenses/e1']) await setDoc(doc(a, `${T9}/${p}`), { x: 1 })
+  await setDoc(doc(a, `${T9}/comments/c1`), { guideId: 'g1', uid: 'u2', name: 'B', text: 'hi', createdAt: now })
+  await setDoc(doc(a, `${T9}/recap/main`), { title: 't', summary: '', days: [], awards: [], updatedAt: now, updatedBy: 'u1', edited: false })
+  await setDoc(doc(a, 'invites/inv9'), { ...inv, tripId: 't9' })
+})
+const inv9 = { ...inv, tripId: 't9' }
+await t('archive: member cannot archive', assertFails(updateDoc(doc(bob, T9), { archivedAt: now, archivedBy: 'u2' })))
+await t('archive: must be a short string', assertFails(updateDoc(doc(owner, T9), { archivedAt: 1 })))
+await t('archive: owner archives', assertSucceeds(updateDoc(doc(owner, T9), { archivedAt: now, archivedBy: 'u1' })))
+await t('archive: members still read', assertSucceeds(getDocs(collection(bob, `${T9}/days`))))
+for (const sub of ['days/d000', 'guides/g1', 'checklists/c1', 'passes/p1', 'expenses/e1']) {
+  await t(`archive: owner cannot write ${sub}`, assertFails(setDoc(doc(owner, `${T9}/${sub}`), { x: 2 })))
+  await t(`archive: member cannot delete ${sub}`, assertFails(deleteDoc(doc(bob, `${T9}/${sub}`))))
+}
+await t('archive: owner cannot edit content', assertFails(updateDoc(doc(owner, T9), { title: 'new' })))
+await t('archive: member cannot edit content', assertFails(updateDoc(doc(bob, T9), { title: 'new' })))
+await t('archive: member cannot unarchive', assertFails(updateDoc(doc(bob, T9), { archivedAt: deleteField() })))
+await t('archive: member cannot rename self', assertFails(updateDoc(doc(bob, T9), { 'travelerNames.x2': 'BB' })))
+await t('archive: member cannot switch traveler', assertFails(updateDoc(doc(bob, T9), { 'members.u2.travelerId': 'x3' })))
+await t('archive: cannot unlock settlement', assertFails(updateDoc(doc(bob, T9), { settlement: deleteField() })))
+await t('archive: cannot change transfers', assertFails(updateDoc(doc(bob, T9), { 'settlement.transfers': [] })))
+await t('archive: member marks paid', assertSucceeds(updateDoc(doc(bob, T9), { 'settlement.paid.0': { at: now, by: 'u2' } })))
+await t('archive: owner marks unpaid', assertSucceeds(updateDoc(doc(owner, T9), { 'settlement.paid.0': deleteField() })))
+await t('archive: member sets own payment', assertSucceeds(updateDoc(doc(bob, T9), { 'members.u2.payments': [{ bank: '808', account: '123' }] })))
+const full5 = Array.from({ length: 5 }, () => ({ bank: '808', account: '123', payLink: 'https://x.tw', note: 'n' }))
+await t('archive: member sets 5 full payments', assertSucceeds(updateDoc(doc(bob, T9), { 'members.u2.payments': full5 })))
+await t('archive: member with 5 payments marks paid', assertSucceeds(updateDoc(doc(bob, T9), { 'settlement.paid.0': { at: now, by: 'u2' } })))
+await t('archive: cannot vote', assertFails(setDoc(doc(bob, `${T9}/votes/u2`), { picks: { g1: 'love' }, updatedAt: now })))
+await t('archive: cannot comment', assertFails(setDoc(doc(bob, `${T9}/comments/c2`), { guideId: 'g1', uid: 'u2', name: 'B', text: 'hi', createdAt: now })))
+await t('archive: editor can edit recap', assertSucceeds(setDoc(doc(bob, `${T9}/recap/main`), { title: 't2', summary: '', days: [], awards: [], updatedAt: now, updatedBy: 'u2', edited: true })))
+await t('archive: member writes diary', assertSucceeds(setDoc(doc(bob, `${T9}/diary/2026-09-10_u2`), { date: '2026-09-10', uid: 'u2', name: 'B', text: 'x', mood: '', ratings: {}, photos: [], updatedAt: now })))
+await t('archive: owner cannot create invite', assertFails(setDoc(doc(owner, 'invites/inv9b'), inv9)))
+await t('archive: old invite does not work', assertFails(joinWith(cat, 'u4', 'inv9', { memberIds: arrayUnion('u4'), 'members.u4': { role: 'member', canEdit: false, canExpense: true, name: 'D', photoURL: '', joinedAt: now } }, 't9')))
+await t('archive: owner unarchives', assertSucceeds(updateDoc(doc(owner, T9), { archivedAt: deleteField(), archivedBy: deleteField() })))
+await t('unarchived: editor writes again', assertSucceeds(setDoc(doc(bob, `${T9}/days/d000`), { x: 3 })))
+await t('archive: again', assertSucceeds(updateDoc(doc(owner, T9), { archivedAt: now, archivedBy: 'u1' })))
+await t('archive: member leaves', assertSucceeds(updateDoc(doc(bob, T9), { memberIds: arrayRemove('u2'), 'members.u2': deleteField() })))
+// 刪除行程：封存、結算鎖定時子文件刪不掉，App 會先解開（cloudSync 的 deleteCloudTrip）
+const wipe9 = () => { const b = writeBatch(owner); for (const p of ['days/d000', 'expenses/e1']) b.delete(doc(owner, `${T9}/${p}`)); b.delete(doc(owner, T9)); return b.commit() }
+await t('delete archived trip needs unlock first', assertFails(wipe9()))
+await t('owner unlocks archive and settlement together', assertSucceeds(updateDoc(doc(owner, T9), { archivedAt: deleteField(), archivedBy: deleteField(), settlement: deleteField() })))
+await t('then deletes everything', assertSucceeds(wipe9()))
 console.log(`\n${pass} passed, ${fail} failed`)
 await env.cleanup()
 process.exit(fail ? 1 : 0)

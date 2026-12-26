@@ -10,6 +10,8 @@ type Listener = { path: string; kind: 'doc' | 'col'; cb: (s: any) => void; seen:
 const db = new Map<string, any>()
 let listeners: Listener[] = []
 let autoId = 0
+/** 讓下一次批次寫入失敗 */
+let commitFails: (() => Error) | null = null
 const clone = (v: any) => JSON.parse(JSON.stringify(v))
 const childrenOf = (col: string) => [...db.keys()].filter(k => k.startsWith(col + '/') && !k.slice(col.length + 1).includes('/'))
 
@@ -79,7 +81,7 @@ vi.mock('firebase/firestore', () => ({
             set: (ref: any, data: any) => ops.push([ref.path, clone(data)]),
             update: (ref: any, data: any) => ops.push([ref.path, applyUpdate(db.get(ref.path), data)]),
             delete: (ref: any) => ops.push([ref.path, null]),
-            commit: async () => { ops.forEach(([p, d]) => d === null ? db.delete(p) : db.set(p, d)); notifyAll() }
+            commit: async () => { const err = commitFails?.(); if (err) throw err; ops.forEach(([p, d]) => d === null ? db.delete(p) : db.set(p, d)); notifyAll() }
         }
     },
     query: (col: any, ...ws: any[]) => ({ ...col, where: ws[0], wheres: ws }),
@@ -119,6 +121,8 @@ import { useTripListStore, LEGACY_TRIP_ID } from '../../stores/tripList'
 import { setCloudUser, uploadLocalTrip, syncActiveTrip, stopTripSync, refreshCloudTrips, watchCloudTrips, syncState, deleteTrip, localOnlyTrips, unsyncTrip, deleteAllOwnedCloudTrips } from '../cloudSync'
 import { useNotificationStore } from '../../stores/notification'
 import { useAuthStore } from '../../stores/auth'
+import { setTripArchived } from '../archive'
+import { lockSettlement, setTransferPaid, unlockSettlement } from '../settlement'
 import { createInvite, joinTrip, revokeInvite, updateMemberPerms, removeMember, leaveTrip, listInvites } from '../members'
 import { syncState as membersSyncState } from '../cloudSync'
 
@@ -140,6 +144,7 @@ function freshPinia() {
 beforeEach(() => {
     stopTripSync()
     db.clear()
+    commitFails = null
     listeners = []
     localStorage.clear()
     freshPinia()
@@ -494,4 +499,99 @@ describe('結算鎖定', () => {
         await flush(100)
         expect(store.settlement).toBeNull()
     }, 15000)
+})
+
+describe('封存', () => {
+    const mainOf = (id: string) => db.get(`trips/${id}`)
+
+    it('擁有者封存：先送出還沒上傳的修改，之後不能改；解除後又能改', async () => {
+        const { list, store, id } = await setupUploaded()
+        store.updateTripInfo('封存前改的', store.startDate)
+        await setTripArchived(id, true)
+        await flush(100)
+        expect(mainOf(id).title).toBe('封存前改的')
+        expect(mainOf(id)).toMatchObject({ archivedBy: 'u1', archivedAt: expect.any(String) })
+        expect(list.trips.find(t => t.id === id)?.archivedAt).toBe(mainOf(id).archivedAt)
+        expect([store.isArchived, store.canEditTrip, store.canEditExpenses, store.hasEditRole]).toEqual([true, false, false, true])
+        const days = store.days.length
+        store.addDay()
+        store.addExpenseRecord({ id: 'x9', title: '補記', amount: 1, currency: 'JPY', category: 'food', date: '', payer: '我', split: ['我'] })
+        expect(store.days.length).toBe(days)
+        expect(store.expenses.some(e => e.id === 'x9')).toBe(false)
+        await setTripArchived(id, false)
+        await flush(100)
+        expect('archivedAt' in mainOf(id)).toBe(false)
+        expect(store.canEditTrip).toBe(true)
+    })
+
+    it('別人封存時還沒上傳的修改：留在這台、不上傳，解除封存後自動補送', async () => {
+        const { store, id } = await setupUploaded()
+        store.days[0].events.push({ id: 'offline', title: '離線加的', time: '10:00', category: 'fun' } as any)
+        remoteWrite(`trips/${id}`, { ...mainOf(id), archivedAt: '2026-09-20T00:00:00Z' })
+        await flush(100)
+        store.saveData()
+        await flush(1000)
+        const has = (d: any) => (d.events || []).some((e: any) => e.id === 'offline')
+        expect(has(store.days[0])).toBe(true)
+        expect(has(db.get(`trips/${id}/days/d000`))).toBe(false)
+        remoteWrite(`trips/${id}`, (({ archivedAt, ...rest }) => rest)(mainOf(id)))
+        await flush(1000)
+        expect(has(db.get(`trips/${id}/days/d000`))).toBe(true)
+    }, 15000)
+
+    it('離線排隊的修改連上後被封存擋下：不會被雲端版本蓋掉', async () => {
+        const { store, id } = await setupUploaded()
+        commitFails = () => {
+            // 連上網路時才知道已經封存，雲端拒絕這批寫入
+            commitFails = null
+            remoteWrite(`trips/${id}`, { ...mainOf(id), archivedAt: '2026-09-20T00:00:00Z' })
+            return Object.assign(new Error('denied'), { code: 'permission-denied' })
+        }
+        store.addExpenseRecord({ id: 'late', title: '晚到', amount: 1, currency: 'JPY', category: 'food', date: '', payer: '我', split: ['我'] })
+        await flush(1200)
+        expect(db.has(`trips/${id}/expenses/late`)).toBe(false)
+        expect(store.expenses.some(e => e.id === 'late')).toBe(true)
+        expect(syncState.status).not.toBe('error')
+    }, 15000)
+
+    it('封存後還能標記已轉帳，不能結算或取消結算', async () => {
+        const { store, id } = await setupUploaded()
+        await lockSettlement([{ from: '我', to: '小美', amount: 100 }], 'JPY')
+        await setTripArchived(id, true)
+        await flush(100)
+        expect(await unlockSettlement()).toBe(false)
+        expect(await setTransferPaid(0, true)).toBe(true)
+        expect(mainOf(id).settlement.paid['0'].by).toBe('u1')
+        expect(store.settlement?.paid?.['0']).toBeTruthy()
+    })
+
+    it('旅伴不能封存；封存後不能建立邀請', async () => {
+        const { id } = await setupUploaded()
+        const inv = await createInvite(id, { canEdit: true, canExpense: true, days: 7 })
+        await setTripArchived(id, true)
+        await expect(createInvite(id, { canEdit: true, canExpense: true, days: 7 })).rejects.toThrow('封存')
+        await setTripArchived(id, false)
+        await switchToUser2()
+        await joinTrip(inv.code)
+        await flush(100)
+        await expect(setTripArchived(id, true)).rejects.toThrow('擁有者')
+    })
+
+    it('本機行程也能封存；上傳、取消同步後還是封存的；封存又結算過的雲端行程刪得掉', async () => {
+        const list = useTripListStore()
+        list.loadIndex()
+        const store = useTripStore()
+        store.loadData(list.activeTripId)
+        setCloudUser(user)
+        await setTripArchived(LEGACY_TRIP_ID, true)
+        expect(store.canEditTrip).toBe(false)
+        const id = await uploadLocalTrip(LEGACY_TRIP_ID)
+        await flush(100)
+        expect(mainOf(id).archivedAt).toBeTruthy()
+        expect(db.has(`trips/${id}/days/d000`)).toBe(true)
+        expect(store.isArchived).toBe(true)
+        const localId = await unsyncTrip(id)
+        expect([...db.keys()].filter(k => k.startsWith(`trips/${id}`))).toEqual([])
+        expect(list.trips.find(t => t.id === localId)?.archivedAt).toBeTruthy()
+    })
 })

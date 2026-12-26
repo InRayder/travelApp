@@ -157,6 +157,13 @@ export const useTripListStore = defineStore('tripList', {
                 this.saveIndex()
             }
         },
+        /** 記下封存時間；null 是解除封存。雲端行程要先寫好雲端（services/archive.ts）才呼叫 */
+        setArchived(id: string, at: string | null) {
+            const meta = this.trips.find(t => t.id === id)
+            if (!meta) return
+            meta.archivedAt = at || undefined
+            this.saveIndex()
+        },
         /** 刪除一筆行程（含其 localStorage 資料）。若刪除的是當前作用中的行程，會切到清單中的第一筆 */
         deleteTrip(id: string) {
             const meta = this.trips.find(t => t.id === id)

@@ -266,6 +266,10 @@
           <RouterLink to="/guides" class="mt-2 inline-flex items-center gap-1 text-sm font-bold rc-accent">看全部攻略<font-awesome-icon icon="fa-solid fa-chevron-right" class="text-[10px]" /></RouterLink>
         </section>
       </template>
+
+      <button v-if="!isPreview && !recap.empty && canArchive(list.activeTrip)" type="button" class="h-11 text-sm rc-muted flex items-center justify-center gap-2" data-test="recap-archive" @click="openArchive(list.activeTripId)">
+        <font-awesome-icon icon="fa-solid fa-box-archive" class="text-xs" />{{ store.isArchived ? '已封存・解除封存' : '都整理好了，封存這趟' }}
+      </button>
     </div>
 
     <!-- 換一趟：列出這台裝置上已經結束的其他行程 -->
@@ -299,6 +303,7 @@
 </template>
 
 <script setup lang="ts">
+import { canArchive, openArchive } from '../services/archive'
 import ActualCard from '../components/actual/ActualCard.vue'
 import { actual } from '../services/actual'
 import { recorded } from '../utils/actual'
@@ -399,7 +404,8 @@ const shareOpen = ref(false)
 const auth = useAuthStore()
 const aiAvailable = useAiAvailable()
 const dialog = useConfirmModal()
-const canEdit = computed(() => store.canEditTrip)
+// 封存後回顧文字還是可以改，所以只看角色
+const canEdit = computed(() => store.hasEditRole)
 const aiText = computed(() => recapText.loaded && recapText.tripId === list.activeTripId ? recapText.data : null)
 const aiLoading = ref(false)
 const aiError = ref('')

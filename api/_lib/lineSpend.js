@@ -100,6 +100,7 @@ const line = (k, v) => ({ type: 'box', layout: 'horizontal', spacing: 'md', cont
 
 /** 不能記的原因；可以記回空字串 */
 export function whyNot(main, uid, currency) {
+    if (main.archivedAt) return '這趟已經封存了，不能記帳。要補記的話，請行程的擁有者先到 App 解除封存。'
     if (!canSpend(main, uid)) return '你在這趟不能記帳，請行程的擁有者幫你打開記帳權限。'
     if (main.settlement) return '這趟已經結算了。要再記的話，先到 App 的記帳頁取消結算。'
     if (!travelersOf(main).length) return '這趟還沒有旅伴名單，先到 App 的「設定 → 行程資訊」加上。'
