@@ -74,6 +74,8 @@ export function addMetroLayer(map: L.Map): MetroLayer {
         const near = zoom < MIN_ZOOM ? [] : METRO_CITIES.filter(({ box: [s, w, n, e] }) => view.intersects([[s, w], [n, e]]))
         const cities = await Promise.all(near.map(loadMetro))
         if (!alive || mine !== turn) return
+        // 底圖顏色多時跟著淡下來，路線才看得清楚（style.css）
+        map.getContainer().classList.toggle('metro-on', cities.length > 0)
         const thick = zoom >= NAME_ZOOM
         const key = `${near.map(c => c.id)}|${thick}`
         if (key !== drawn) { drawTracks(cities, thick); drawn = key }

@@ -155,6 +155,9 @@ export const loadMaplibre = () => Promise.all([
 export function addBaseLayers(map: L.Map, id?: string | null, onReady?: () => void): L.Layer[] {
   const style = getMapStyle(id)
   const group = L.layerGroup().addTo(map)
+  // 樣式表用這個決定彩色路網出現時，底圖要不要淡掉（style.css 的 metro-on）
+  const mark = (base: MapStyleId) => { map.getContainer().dataset.base = base }
+  mark(style.id)
   if (!style.vectorStyleUrl) {
     osmLayer().addTo(group)
     onReady?.()
@@ -170,7 +173,10 @@ export function addBaseLayers(map: L.Map, id?: string | null, onReady?: () => vo
     })
     .catch((e) => {
       console.warn('向量地圖無法顯示，改用 OpenStreetMap 圖磚', e)
-      if (map.hasLayer(group)) osmLayer().addTo(group)
+      if (map.hasLayer(group)) {
+        mark('osm')
+        osmLayer().addTo(group)
+      }
       onReady?.()
     })
   return [group]

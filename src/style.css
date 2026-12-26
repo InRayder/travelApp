@@ -104,6 +104,12 @@
 }
 .metro-label > .metro-badge { font-size: 10px; padding: 0 6px; }
 /* 有要搭的段落時，其他路線變淡 */
+/* 彩色路網出現時，顏色多的底圖淡下來；簡潔淺色本來就淡，不用動 */
+.leaflet-tile-pane { transition: filter 0.3s; }
+.metro-on:not([data-base='light']) .leaflet-tile-pane { filter: saturate(0.45) opacity(0.65); }
+/* OSM 圖磚的字和路最多，要再淡一點 */
+.metro-on[data-base='osm'] .leaflet-tile-pane { filter: saturate(0.25) opacity(0.5); }
+.metro-on:not([data-base='light']) { background: #fff; }
 .metro-dim { opacity: 0.35; }
 .metro-dim .metro-badge { display: none; }
 .metro-label > .metro-ride {
