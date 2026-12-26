@@ -9,21 +9,19 @@
     <button type="button" class="w-14 h-14 rounded-2xl overflow-hidden mb-1 shrink-0" aria-label="切換行程" data-test="nav-trips" @click="isTripSwitcherOpen = true">
       <NavAvatar />
     </button>
-    <!-- 上面是這趟旅行的功能，放不下時只捲這一段；下面跨所有旅行，固定看得到 -->
+    <!-- 上面是排好的選單，放不下時只捲這一段；下面的編輯和設定固定看得到 -->
     <div v-for="(items, i) in rail" :key="i" class="rail-group" :class="i ? 'shrink-0 border-t border-white/15 pt-1.5' : 'flex-1 min-h-0 overflow-y-auto hide-scrollbar'">
       <button v-for="item in items" :key="item.id" type="button" class="rail-item" :data-tour="item.to ? `nav:${item.to}` : undefined" :data-test="`nav-${item.id}`" :class="item.to === route.path ? 'is-active' : ''" :aria-current="item.to === route.path ? 'page' : undefined" @click="pick(item)">
-        <font-awesome-icon :icon="item.icon" class="text-lg" />{{ item.label }}
+        <font-awesome-icon :icon="item.icon" class="text-lg" /><span class="max-w-full px-0.5 truncate">{{ item.label }}</span>
       </button>
     </div>
   </nav>
 
   <template v-else>
     <nav aria-label="主選單" class="fixed left-5 right-5 bottom-[max(16px,env(safe-area-inset-bottom))] z-50 flex gap-1.5 p-1.5 rounded-3xl bg-[#2E2C29]/95 backdrop-blur shadow-[0_10px_30px_rgba(0,0,0,0.25)]">
-      <RouterLink v-for="item in menu.bar" :key="item.id" :to="item.to!" custom v-slot="{ navigate, isExactActive }">
-        <button type="button" class="tab-item" :data-tour="`nav:${item.to}`" :class="isExactActive ? 'is-active' : ''" :aria-current="isExactActive ? 'page' : undefined" @click="navigate">
-          <font-awesome-icon :icon="item.icon" class="text-lg" />{{ item.label }}
-        </button>
-      </RouterLink>
+      <button v-for="item in menu.bar" :key="item.id" type="button" class="tab-item" :data-tour="item.to ? `nav:${item.to}` : undefined" :data-test="`tab-${item.id}`" :class="item.to === route.path ? 'is-active' : ''" :aria-current="item.to === route.path ? 'page' : undefined" @click="pick(item)">
+        <font-awesome-icon :icon="item.icon" class="text-lg" /><span class="max-w-full px-0.5 truncate">{{ item.label }}</span>
+      </button>
       <button type="button" class="tab-item" data-tour="more" :class="isMoreOpen || isSecondaryActive ? 'is-active' : ''" :aria-expanded="isMoreOpen" @click="isMoreOpen = !isMoreOpen">
         <font-awesome-icon icon="fa-solid fa-ellipsis" class="text-lg" />更多
       </button>
@@ -34,9 +32,10 @@
         <div v-if="g.line" class="mx-3 my-1 border-t border-[#EDE6D3]"></div>
         <div class="px-4 pt-2 pb-1 text-xs font-bold text-[#6E695F] truncate">{{ g.title }}・{{ g.note }}</div>
         <button v-for="item in g.items" :key="item.id" type="button" class="more-item" :data-test="`more-${item.id}`" @click="pick(item)">
-          <font-awesome-icon :icon="item.icon" class="w-5" />{{ item.label }}
+          <font-awesome-icon :icon="item.icon" class="w-5" /><span class="truncate">{{ item.label }}</span><span v-if="item.isNew" class="px-1.5 rounded-full bg-[#C2363B] text-white text-[10px] font-bold">新</span>
         </button>
       </template>
+      <button type="button" class="more-item border-t border-[#EDE6D3]" data-test="more-edit" @click="editMenu"><font-awesome-icon icon="fa-solid fa-pen" class="w-5" />編輯選單</button>
     </div>
   </template>
 
@@ -45,16 +44,18 @@
 
 <script setup lang="ts">
 import { ref, computed } from 'vue'
-import { RouterLink, useRoute, useRouter } from 'vue-router'
+import { useRoute, useRouter } from 'vue-router'
 import { useTripStore } from '../../stores/trip.ts'
 import NavAvatar from './NavAvatar.vue'
 import TripSwitcherModal from '../TripSwitcherModal.vue'
 import type { LayoutMode } from '../../composables/useLayoutMode'
 import { openAiSnap } from '../../composables/useAiSnap'
 import { useAiAvailable } from '../../composables/useAiAvailable'
-import { BAR, inMore, menuLayout, type MenuItem } from '../../data/menuItems'
+import { BAR_SIZE, MENU_ITEMS, type MenuItem } from '../../data/menuItems'
+import { menuPrefs, openLink, seenNew } from '../../services/menu'
+import { inMore, menuLayout } from '../../utils/menuPrefs'
 
-defineProps<{ mode: LayoutMode }>()
+const props = defineProps<{ mode: LayoutMode }>()
 
 const store = useTripStore()
 const route = useRoute()
@@ -63,17 +64,30 @@ const aiAvailable = useAiAvailable()
 const isTripSwitcherOpen = ref(false)
 const isMoreOpen = ref(false)
 
-const menu = computed(() => menuLayout(BAR.tablet, { ai: aiAvailable.value }))
-/** 左側選單放得下全部；「我的行程」是最上面的頭像 */
-const rail = computed(() => [[...menu.value.bar, ...menu.value.trip], menu.value.mine.filter(i => i.id !== 'trips')])
+const menu = computed(() => menuLayout(menuPrefs.value, { ai: aiAvailable.value, tripId: store.id, size: props.mode === 'tablet-landscape' ? undefined : BAR_SIZE.tablet }))
+const EDIT: MenuItem = { id: 'edit-menu', label: '編輯選單', icon: 'fa-solid fa-pen', group: 'mine' }
+const SETTINGS = MENU_ITEMS.find(i => i.id === 'settings')!
+/** 左側選單：選單列、我加的、更多。「我的行程」是最上面的頭像，「設定」固定在最下面 */
+const rail = computed(() => {
+  const { bar, added, trip, mine } = menu.value
+  return [[...bar, ...added, ...trip, ...mine.filter(i => i.id !== 'trips')].filter(i => i.id !== 'settings'), [EDIT, SETTINGS]]
+})
 const groups = computed(() => [
-  { title: '這趟旅行', note: store.title || '我的行程', items: menu.value.trip, line: false },
-  { title: '我的', note: '跨所有旅行', items: menu.value.mine, line: true },
-])
+  { title: '這趟旅行', note: store.title || '我的行程', items: menu.value.trip },
+  { title: '我加的', note: '點了會開新分頁', items: menu.value.added },
+  { title: '我的', note: '跨所有旅行', items: menu.value.mine },
+].filter(g => g.items.length).map((g, i) => ({ ...g, line: i > 0 })))
 const isSecondaryActive = computed(() => inMore(menu.value, route.path))
 
+const editMenu = () => {
+  isMoreOpen.value = false
+  store.setSettingsOpen(true, 'menu')
+}
 const pick = (item: MenuItem) => {
   isMoreOpen.value = false
+  seenNew(item)
+  if (item.link) return openLink(item)
+  if (item.id === EDIT.id) return editMenu()
   if (item.action === 'settings') return store.setSettingsOpen(true)
   if (item.action === 'trips') { isTripSwitcherOpen.value = true; return }
   if (item.action === 'snap') return openAiSnap('menu')
@@ -96,7 +110,7 @@ const pick = (item: MenuItem) => {
 .rail-item:hover { color: #fff; background: rgba(255, 255, 255, .06); }
 .rail-item.is-active { background: rgba(230, 180, 34, .2); color: #F3D06B; font-weight: 700; }
 .tab-item {
-  flex: 1; height: 56px; border-radius: 18px; color: #D7D2C6;
+  flex: 1; min-width: 0; height: 56px; border-radius: 18px; color: #D7D2C6;
   display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; font-size: 12px;
 }
 .tab-item.is-active { background: #E6B422; color: #2E2C29; font-weight: 700; }

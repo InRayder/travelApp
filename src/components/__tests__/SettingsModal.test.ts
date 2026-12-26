@@ -6,6 +6,7 @@ import { useAuthStore } from '../../stores/auth'
 import { useTripStore } from '../../stores/trip'
 import SettingsModal from '../SettingsModal.vue'
 import { displayPrefs, reloadDisplay } from '../../services/displayPrefs'
+import { menuPrefs } from '../../services/menu'
 import ConfirmModal from '../ConfirmModal.vue'
 
 const mountSettings = async () => {
@@ -116,6 +117,40 @@ describe('SettingsModal', () => {
     it('搜尋清單的每個位置，畫面程式裡都有', () => {
         const src = Object.values(import.meta.glob('../settings/*.vue', { query: '?raw', import: 'default', eager: true })).join('')
         for (const e of SETTINGS_INDEX) if (e.at) expect(src, e.label).toContain(`data-setting="${e.at}"`)
+    })
+
+    it('選單與捷徑：搬位置、收起來、加連結、恢復預設', async () => {
+        useAuthStore().$patch({ ready: true } as any)
+        const wrapper = await mountSettings()
+        await clickTab(wrapper, 'menu')
+        const act = async (id: string, what: string) => {
+            await wrapper.find(`[data-test="menu-row-${id}"] button`).trigger('click')
+            await wrapper.find(`[data-test="menu-row-${id}"] [data-test="${what}"]`).trigger('click')
+        }
+        const rows = (place: string) => wrapper.findAll(`[data-test="menu-${place}"] > li`).map(l => l.attributes('data-id'))
+        await act('journal', 'menu-to-bar')
+        expect(rows('bar')).toEqual(['today', 'itinerary', 'guides', 'journal', 'accounting', 'checklist'])
+        await act('guides', 'menu-to-off')
+        expect(rows('off')).toEqual(['guides'])
+        await wrapper.find('[data-test="menu-row-settings"] button').trigger('click')
+        expect(wrapper.find('[data-test="menu-row-settings"] [data-test="menu-to-off"]').exists()).toBe(false)
+
+        await wrapper.find('[data-test="menu-add-link"]').trigger('click')
+        const save = () => wrapper.find('[data-test="link-save"]')
+        await wrapper.find('[data-test="link-url"]').setValue('http://www.klook.com')
+        expect(save().attributes('disabled')).toBeDefined()
+        await wrapper.find('[data-test="link-url"]').setValue('https://www.klook.com')
+        await wrapper.find('[data-test="link-url"]').trigger('change')
+        await save().trigger('click')
+        expect(menuPrefs.value.links.map(l => l.name)).toEqual(['Klook'])
+        expect(rows('more').slice(-1)[0]).toBe(menuPrefs.value.links[0].id)
+
+        await wrapper.find('[data-test="menu-reset"]').trigger('click')
+        wrapper.findComponent(ConfirmModal).vm.$emit('confirm')
+        await flushPromises()
+        expect(rows('bar')).toEqual(['today', 'itinerary', 'guides', 'accounting', 'checklist'])
+        expect(rows('off')).toEqual([])
+        expect(menuPrefs.value.links).toHaveLength(1)
     })
 
     it('顯示與語音：切換時間格式只存這台，不改行程', async () => {

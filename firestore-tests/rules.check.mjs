@@ -283,6 +283,12 @@ await t('wardrobe: too many looks rejected', assertFails(setDoc(doc(owner, 'user
 await t('wardrobe: bought clothes', assertSucceeds(setDoc(doc(owner, 'users/u1/collection/_wardrobe'), ward({ buy: { 'hat:cap': 15 } }))))
 await t('wardrobe: bad bought rejected', assertFails(setDoc(doc(owner, 'users/u1/collection/_wardrobe'), ward({ buy: 'all' }))))
 await t('wardrobe: bad keys rejected', assertFails(setDoc(doc(owner, 'users/u1/collection/_wardrobe'), ward({ evil: 1 }))))
+const menu = (o = {}) => ({ v: 1, bar: ['today'], more: ['settings'], off: [], links: [{ id: 'l_1', name: '租車', url: 'https://a.example/', icon: 'car', color: '#DFE8F2' }], updatedAt: '', ...o })
+await t('menu: owner saves', assertSucceeds(setDoc(doc(owner, 'users/u1/collection/_menu'), menu())))
+await t('menu: others cannot read', assertFails(getDoc(doc(bob, 'users/u1/collection/_menu'))))
+await t('menu: others cannot write', assertFails(setDoc(doc(bob, 'users/u1/collection/_menu'), menu())))
+await t('menu: too many links rejected', assertFails(setDoc(doc(owner, 'users/u1/collection/_menu'), menu({ links: Array.from({ length: 21 }, () => ({})) }))))
+await t('menu: bad keys rejected', assertFails(setDoc(doc(owner, 'users/u1/collection/_menu'), menu({ evil: 1 }))))
 await t('collection: others cannot delete', assertFails(deleteDoc(doc(bob, 'users/u1/collection/t1'))))
 await t('collection: owner deletes (account delete)', assertSucceeds(deleteDoc(doc(owner, 'users/u1/collection/t1'))))
 // 手札、印章：只有本人

@@ -1,19 +1,36 @@
 /**
  * 選單項目只有這一份，手機、iPad、電腦都用它，名稱和圖示才會一致。
- * 新增頁面時在這裡加一項；哪些直接放在選單列由 BAR 決定，其他的進「更多」。
+ * 新增頁面時在這裡加一項；預設哪些放在選單列由 DEFAULT_BAR 決定，其他的進「更多」。
+ * 使用者排過的順序和自訂連結在 src/services/menu.ts，怎麼排在 src/utils/menuPrefs.ts。
  */
 export type MenuAction = 'snap' | 'trips' | 'settings'
 export interface MenuItem {
   id: string
   label: string
   icon: string
-  /** trip：只看目前這趟；mine：跨所有旅行 */
-  group: 'trip' | 'mine'
+  /** trip：只看目前這趟；mine：跨所有旅行；added：自己加的連結 */
+  group: 'trip' | 'mine' | 'added'
   /** 打開頁面；沒有的話是 action */
   to?: string
   action?: MenuAction
   /** 開通 AI 才出現 */
   ai?: boolean
+  /** 自訂連結 */
+  link?: MenuLink
+  /** 排好選單之後才推出的功能 */
+  isNew?: boolean
+}
+
+/** 自己加的網站 */
+export interface MenuLink {
+  id: string
+  name: string
+  /** https 網址，可以有 {城市} {國家} {日期} */
+  url: string
+  icon: string
+  color: string
+  /** 只在這趟顯示；沒有就每趟都顯示 */
+  trip?: string
 }
 
 export const MENU_ITEMS: MenuItem[] = [
@@ -35,28 +52,15 @@ export const MENU_ITEMS: MenuItem[] = [
   { id: 'settings', action: 'settings', label: '設定', icon: 'fa-solid fa-gear', group: 'mine' },
 ]
 
-/** 直接放在選單列上的項目 */
-export const BAR = {
-  phone: ['today', 'itinerary', 'guides', 'accounting'],
-  tablet: ['today', 'itinerary', 'guides', 'accounting', 'checklist'],
-}
+/** 預設放在選單列的；手機放得下前 4 個，iPad 直向 5 個，其他的在「更多」 */
+export const DEFAULT_BAR = ['today', 'itinerary', 'guides', 'accounting', 'checklist']
+export const BAR_SIZE = { phone: 4, tablet: 5 }
 
-/** 不在選單上、從「更多」裡的頁面再點進去的，也算在「更多」 */
-const INNER_ROUTES = ['/wardrobe']
-
-export interface MenuLayout { bar: MenuItem[]; trip: MenuItem[]; mine: MenuItem[] }
-
-/** 選單列放哪些、「更多」的兩組各有哪些 */
-export function menuLayout(barIds: string[], { ai }: { ai: boolean }): MenuLayout {
-  const usable = MENU_ITEMS.filter(i => ai || !i.ai)
-  const rest = usable.filter(i => !barIds.includes(i.id))
-  return {
-    bar: barIds.map(id => usable.find(i => i.id === id)).filter((i): i is MenuItem => !!i),
-    trip: rest.filter(i => i.group === 'trip'),
-    mine: rest.filter(i => i.group === 'mine'),
-  }
-}
-
-/** 現在這一頁是不是在「更多」裡 */
-export const inMore = (layout: MenuLayout, path: string) =>
-  INNER_ROUTES.includes(path) || [...layout.trip, ...layout.mine].some(i => i.to === path)
+/** 自訂連結可以選的圖示和底色 */
+export const LINK_ICONS: { id: string; label: string }[] = [
+  { id: 'link', label: '連結' }, { id: 'car', label: '車' }, { id: 'plane', label: '飛機' }, { id: 'hotel', label: '住宿' },
+  { id: 'ticket', label: '票券' }, { id: 'utensils', label: '餐廳' }, { id: 'images', label: '相簿' }, { id: 'heart', label: '愛心' },
+]
+export const LINK_COLORS: { id: string; label: string }[] = [
+  { id: '#DFE8F2', label: '藍' }, { id: '#E3ECD6', label: '綠' }, { id: '#F3E7CA', label: '黃' }, { id: '#F6E3D6', label: '橘' }, { id: '#F4DCE0', label: '粉' }, { id: '#EAE1F2', label: '紫' },
+]

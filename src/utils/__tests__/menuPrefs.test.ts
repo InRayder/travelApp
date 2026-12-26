@@ -1,0 +1,82 @@
+import { describe, expect, it } from 'vitest'
+import { MENU_ITEMS, type MenuLink } from '../../data/menuItems'
+import { barSlot, cleanMenu, fillLink, inMore, linkProblem, menuEntries, menuLayout, moveTo, nameFromUrl, placesOf, reorder, type MenuPrefs } from '../menuPrefs'
+
+const none = cleanMenu(null)
+const link = (o: Partial<MenuLink> = {}): MenuLink => ({ id: 'l_1', name: '租車', url: 'https://car.example/', icon: 'car', color: '#DFE8F2', ...o })
+const all = MENU_ITEMS.map(i => i.id).sort()
+const ids = (l: { id: string }[]) => l.map(i => i.id)
+const opt = { ai: true, tripId: 't1' }
+const flat = (p: MenuPrefs) => Object.values(placesOf(p)).flat().sort()
+
+describe('預設的選單', () => {
+  it('跟以前一樣：手機 4 個、iPad 5 個，加上「更多」一項不漏', () => {
+    for (const [size, bar] of [[4, ['today', 'itinerary', 'guides', 'accounting']], [5, ['today', 'itinerary', 'guides', 'accounting', 'checklist']]] as const) {
+      const l = menuLayout(none, { ...opt, size })
+      expect(ids(l.bar)).toEqual(bar)
+      expect([...ids(l.bar), ...ids(l.trip), ...ids(l.mine)].sort()).toEqual(all)
+      expect(ids(l.trip)[0]).toBe(size === 4 ? 'checklist' : 'conversation')
+    }
+  })
+  it('沒開通 AI 就沒有 AI 拍拍', () => {
+    expect(ids(menuLayout(none, { ai: false, tripId: '' }).trip)).not.toContain('ai-snap')
+  })
+  it('不在選單列上的頁面，「更多」要亮起來；收起來的也是', () => {
+    const l = menuLayout(moveTo(none, 'booklet', 'off'), { ...opt, size: 4 })
+    expect(['/checklist', '/wardrobe', '/booklet', '/', '/connect'].map(p => inMore(l, p))).toEqual([true, true, true, false, false])
+  })
+})
+
+describe('排選單', () => {
+  it('搬動之後一項不漏；設定不能收起來', () => {
+    let p = moveTo(none, 'journal', 'bar', 0)
+    p = moveTo(p, 'guides', 'off')
+    p = moveTo(p, 'settings', 'off')
+    expect(p.bar[0]).toBe('journal')
+    expect(p.off).toEqual(['guides'])
+    expect(flat(p)).toEqual(all)
+    expect(placesOf(cleanMenu({ off: ['settings'] })).off).toEqual([])
+  })
+  it('手機選單列滿了，新的排第 4 個；沒滿就接在後面', () => {
+    expect([barSlot([1, 2, 3, 4, 5], 4), barSlot([1, 2], 4)]).toEqual([3, 2])
+    const p = moveTo(none, 'journal', 'bar', 3)
+    expect(ids(menuLayout(p, { ...opt, size: 4 }).bar)).toEqual(['today', 'itinerary', 'guides', 'journal'])
+    expect(ids(menuLayout(p, { ...opt, size: 4 }).trip).slice(0, 2)).toEqual(['accounting', 'checklist'])
+  })
+  it('排好之後才推出的功能進「更多」並標「新」；沒排過的不標', () => {
+    const p = moveTo(none, 'guides', 'off')
+    const old = { ...p, more: p.more.filter(id => id !== 'recap') }
+    const more = menuEntries(old).more
+    expect(more.filter(i => i.isNew).map(i => i.id)).toEqual(['recap'])
+    expect(more[more.length - 1].id).toBe('recap')
+    expect(menuEntries(none).more.some(i => i.isNew)).toBe(false)
+  })
+  it('別台裝置比較新、這一版不認得的項目留著，但不顯示', () => {
+    const p = reorder({ ...none, bar: ['today', 'future'] }, { bar: ['itinerary', 'today'], more: [], off: [] })
+    expect(p.bar).toEqual(['itinerary', 'today', 'future'])
+    expect(ids(menuEntries(p).bar)).toEqual(['itinerary', 'today'])
+  })
+})
+
+describe('自訂連結', () => {
+  it('只收 https；{ } 不能放在網站名稱裡', () => {
+    expect(linkProblem('https://a.com/{城市}')).toBe('')
+    for (const bad of ['', 'http://a.com', 'javascript:alert(1)', 'https://{城市}.com', 'https://abc', 'https://']) expect(linkProblem(bad), bad).not.toBe('')
+  })
+  it('帶入這趟的資料會編碼，不會跑到別的網站', () => {
+    expect(fillLink('https://a.com/s?q={城市}+祭典&d={日期}', { 城市: '福岡&x=1', 國家: '日本', 日期: '2027-01-04' })).toBe('https://a.com/s?q=%E7%A6%8F%E5%B2%A1%26x%3D1+祭典&d=2027-01-04')
+  })
+  it('從網址猜名稱', () => {
+    expect(['https://www.klook.com/x', 'https://travel.rakuten.co.jp/', 'https://photos.google.com/a', 'bad'].map(nameFromUrl)).toEqual(['Klook', 'Rakuten', 'Google', ''])
+  })
+  it('只在這一趟的，換一趟就不顯示；放在「我加的」', () => {
+    const p = { ...none, links: [link(), link({ id: 'l_2', trip: 't2' })] }
+    expect(ids(menuLayout(p, opt).added)).toEqual(['l_1'])
+    expect(ids(menuLayout(p, { ...opt, tripId: 't2' }).added)).toEqual(['l_1', 'l_2'])
+  })
+  it('存的內容壞掉的丟掉', () => {
+    const p = cleanMenu({ bar: ['today', 'today', 3], more: 'x', links: [link(), link(), link({ id: 'l_3', url: 'javascript:1' }), { id: 'bad' }, link({ id: 'l_4', icon: 'evil', name: '一二三四五六七八九十一二三四' })] })
+    expect(p.bar).toEqual(['today'])
+    expect(p.links.map(l => [l.id, l.icon, l.name.length])).toEqual([['l_1', 'car', 2], ['l_4', 'link', 12]])
+  })
+})
