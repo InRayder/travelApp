@@ -4,21 +4,17 @@
     v-if="mode === 'tablet-landscape'"
     aria-label="主選單"
     data-tour="more"
-    class="w-20 shrink-0 bg-[#2E2C29] flex flex-col items-center gap-1.5 py-5 pt-[max(20px,env(safe-area-inset-top))] overflow-y-auto hide-scrollbar"
+    class="w-20 shrink-0 bg-[#2E2C29] flex flex-col items-center gap-1.5 pb-[max(12px,env(safe-area-inset-bottom))] pt-[max(12px,env(safe-area-inset-top))] overflow-hidden"
   >
-    <button type="button" class="w-14 h-14 rounded-2xl overflow-hidden mb-3 shrink-0" aria-label="切換行程" data-test="nav-trips" @click="isTripSwitcherOpen = true">
+    <button type="button" class="w-14 h-14 rounded-2xl overflow-hidden mb-1 shrink-0" aria-label="切換行程" data-test="nav-trips" @click="isTripSwitcherOpen = true">
       <NavAvatar />
     </button>
-    <template v-for="item in rail" :key="item.id">
-      <!-- 以上是這趟旅行的功能；以下跨所有旅行 -->
-      <template v-if="item.id === firstMine">
-        <div class="flex-1 min-h-3"></div>
-        <div class="w-10 border-t border-white/15 my-1 shrink-0" aria-hidden="true"></div>
-      </template>
-      <button type="button" class="rail-item" :data-tour="item.to ? `nav:${item.to}` : undefined" :data-test="`nav-${item.id}`" :class="item.to === route.path ? 'is-active' : ''" :aria-current="item.to === route.path ? 'page' : undefined" @click="pick(item)">
+    <!-- 上面是這趟旅行的功能，放不下時只捲這一段；下面跨所有旅行，固定看得到 -->
+    <div v-for="(items, i) in rail" :key="i" class="rail-group" :class="i ? 'shrink-0 border-t border-white/15 pt-1.5' : 'flex-1 min-h-0 overflow-y-auto hide-scrollbar'">
+      <button v-for="item in items" :key="item.id" type="button" class="rail-item" :data-tour="item.to ? `nav:${item.to}` : undefined" :data-test="`nav-${item.id}`" :class="item.to === route.path ? 'is-active' : ''" :aria-current="item.to === route.path ? 'page' : undefined" @click="pick(item)">
         <font-awesome-icon :icon="item.icon" class="text-lg" />{{ item.label }}
       </button>
-    </template>
+    </div>
   </nav>
 
   <template v-else>
@@ -69,8 +65,7 @@ const isMoreOpen = ref(false)
 
 const menu = computed(() => menuLayout(BAR.tablet, { ai: aiAvailable.value }))
 /** 左側選單放得下全部；「我的行程」是最上面的頭像 */
-const rail = computed(() => [...menu.value.bar, ...menu.value.trip, ...menu.value.mine.filter(i => i.id !== 'trips')])
-const firstMine = computed(() => rail.value.find(i => i.group === 'mine')?.id)
+const rail = computed(() => [[...menu.value.bar, ...menu.value.trip], menu.value.mine.filter(i => i.id !== 'trips')])
 const groups = computed(() => [
   { title: '這趟旅行', note: store.title || '我的行程', items: menu.value.trip, line: false },
   { title: '我的', note: '跨所有旅行', items: menu.value.mine, line: true },
@@ -87,10 +82,16 @@ const pick = (item: MenuItem) => {
 </script>
 
 <style scoped>
+.rail-group { width: 100%; display: flex; flex-direction: column; align-items: center; gap: 6px; }
 .rail-item {
   width: 64px; min-height: 58px; flex-shrink: 0; border-radius: 14px; color: #BDB8AD;
   display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; font-size: 12px;
   transition: background .15s, color .15s;
+}
+/* 筆電、iPad 橫放的高度放不下時，縮小間距，盡量一眼看到全部 */
+@media (max-height: 1060px) {
+  .rail-group { gap: 2px; }
+  .rail-item { min-height: 44px; gap: 2px; }
 }
 .rail-item:hover { color: #fff; background: rgba(255, 255, 255, .06); }
 .rail-item.is-active { background: rgba(230, 180, 34, .2); color: #F3D06B; font-weight: 700; }
