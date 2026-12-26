@@ -408,6 +408,7 @@ import DateSelector from '../components/DateSelector.vue'
 import EventCard from '../components/EventCard.vue'
 import TransportConnector from '../components/TransportConnector.vue'
 import { drawLegLines } from '../utils/legLines'
+import { addMetroLayer, type MetroLayer } from '../utils/metroLayer'
 import EditEventModal from '../components/EditEventModal.vue'
 import InsertSelectionModal from '../components/InsertSelectionModal.vue'
 import TripCheckModal from '../components/TripCheckModal.vue'
@@ -555,6 +556,7 @@ let map: L.Map | null = null
 let markers: L.Marker[] = []
 let legLayer: L.LayerGroup | null = null
 let cancelLegs = () => {}
+let metro: MetroLayer | null = null
 let baseLayers: L.Layer[] = []
 
 const initMap = () => {
@@ -565,6 +567,7 @@ const initMap = () => {
   map = L.map(mapContainer.value).setView([33.5902, 130.4207], 13)
   
   baseLayers = addBaseLayers(map, displayPrefs.mapStyle)
+  metro = addMetroLayer(map)
   
   updateMap()
 }
@@ -578,6 +581,7 @@ const updateMap = () => {
   cancelLegs()
   if (legLayer) map.removeLayer(legLayer)
   legLayer = null
+  metro?.dim(false)
   
   const currentDay = days.value[currentDayIndex.value]
   if (!currentDay || !currentDay.events) return
@@ -606,7 +610,7 @@ const updateMap = () => {
   
   if (latlngs.length > 0) {
     legLayer = L.layerGroup().addTo(map)
-    cancelLegs = drawLegLines(legLayer, currentDay.events, '#C08F00')
+    cancelLegs = drawLegLines(legLayer, currentDay.events, '#C08F00', () => metro?.dim(true))
     map.fitBounds(L.latLngBounds(latlngs).pad(0.2))
   }
 }

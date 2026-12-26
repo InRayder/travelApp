@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { MAP_STYLES, DEFAULT_MAP_STYLE, getMapStyle, localizeLabels } from '../mapTiles'
+import { MAP_STYLES, DEFAULT_MAP_STYLE, getMapStyle, localizeLabels, showSubway } from '../mapTiles'
 
 describe('mapTiles', () => {
   it('未設定或已移除的舊樣式回到預設樣式', () => {
@@ -31,5 +31,24 @@ describe('mapTiles', () => {
     })
     expect((style.layers[0] as any).layout['text-field']).toEqual(['coalesce', ['get', 'name'], ['get', 'name_en']])
     expect((style.layers[1] as any).layout['text-field']).toEqual(['to-string', ['get', 'ref']])
+  })
+
+  it('補上地下的捷運：線在地名下面、車站在最上面，有彩色路網的範圍不畫', () => {
+    const style = showSubway({
+      layers: [
+        { id: 'road', type: 'line', source: 'openmaptiles', 'source-layer': 'transportation' },
+        { id: 'place', type: 'symbol', source: 'openmaptiles', 'source-layer': 'place' }
+      ]
+    }, [[33, 130, 34, 131]])
+    expect(style.layers.map((l: any) => l.id)).toEqual(['road', 'subway-casing', 'subway', 'place', 'subway-station', 'subway-station-name'])
+    for (const l of style.layers.filter((l: any) => l.id.startsWith('subway')) as any[]) {
+      expect(l.source).toBe('openmaptiles')
+      expect(JSON.stringify(l.filter)).toContain('within')
+      expect(JSON.stringify(l.filter)).not.toContain('brunnel')
+    }
+  })
+
+  it('沒有道路圖層的樣式不動', () => {
+    expect(showSubway({ layers: [{ id: 'bg', type: 'background' }] }).layers).toHaveLength(1)
   })
 })

@@ -78,6 +78,42 @@
     border-radius: 50%;
 }
 
+/* 地圖上的捷運：路線名、站名、要搭的那一段 */
+.metro-label { background: none; border: 0; }
+.metro-label > span {
+    position: absolute;
+    white-space: nowrap;
+    transform: translate(-50%, -50%);
+    font-weight: 700;
+}
+.metro-label > .metro-name {
+    transform: translate(-50%, 8px);
+    font-size: 11px;
+    color: #2E2C29;
+    text-shadow: 0 0 2px #fff, 0 0 2px #fff, 0 0 3px #fff, 0 0 3px #fff;
+}
+.metro-label > .metro-stop {
+    font-size: 12px;
+    color: #2E2C29;
+    text-shadow: 0 0 2px #fff, 0 0 2px #fff, 0 0 3px #fff, 0 0 3px #fff;
+}
+.metro-label > .metro-badge,
+.metro-label > .metro-ride {
+    color: #fff;
+    border-radius: 99px;
+    border: 1.5px solid #fff;
+}
+.metro-label > .metro-badge { font-size: 10px; padding: 0 6px; }
+/* 有要搭的段落時，其他路線變淡 */
+.metro-dim { opacity: 0.35; }
+.metro-dim .metro-badge { display: none; }
+.metro-label > .metro-ride {
+    font-size: 12px;
+    padding: 2px 8px;
+    border-width: 2px;
+    box-shadow: 0 2px 6px rgba(0, 0, 0, 0.25);
+}
+
 /* Animations */
 .fade-enter-active,
 .fade-leave-active {
