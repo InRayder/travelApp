@@ -34,7 +34,7 @@
     </section>
 
     <div class="space-y-3">
-      <label class="block text-xs font-bold text-gray-500">{{ auth.configured ? '或使用自己的 Google AI Studio API Key（選填）' : 'Google AI Studio API Key' }}</label>
+      <label class="block text-xs font-bold text-gray-500" data-setting="api-key">{{ auth.configured ? '或使用自己的 Google AI Studio API Key（選填）' : 'Google AI Studio API Key' }}</label>
       <div class="relative">
         <input 
           type="password" 
@@ -74,7 +74,7 @@
       </div>
 
       <div class="flex items-center justify-between mt-4">
-        <label class="block text-xs font-bold text-gray-500">模型選擇 (Model)</label>
+        <label class="block text-xs font-bold text-gray-500" data-setting="ai-model">模型選擇 (Model)</label>
         <button
           type="button"
           @click="refreshModelOptions"
@@ -99,7 +99,7 @@
       </p>
       <p v-else class="text-[10px] text-gray-400 mt-1">目前顯示內建清單，按「取得可用模型」可依您的 API Key 查詢。</p>
 
-      <label class="block text-xs font-bold text-gray-500 mt-4">自訂 AI 提示詞 (Custom Prompt)</label>
+      <label class="block text-xs font-bold text-gray-500 mt-4" data-setting="ai-prompt">自訂 AI 提示詞 (Custom Prompt)</label>
       <textarea 
         :value="store.settings.aiSettings?.customPrompt"
         @input="(e) => updateAiSetting('customPrompt', (e.target as HTMLTextAreaElement).value)"
@@ -109,7 +109,7 @@
       ></textarea>
 
       <!-- Google 即時搜尋開關 -->
-      <div class="flex items-center justify-between mt-4 bg-gray-50 rounded-lg border border-gray-200 p-3">
+      <div data-setting="ai-search" class="flex items-center justify-between mt-4 bg-gray-50 rounded-lg border border-gray-200 p-3">
         <div class="pr-3">
           <p class="text-xs font-bold text-gray-600">Google 即時搜尋 (Grounding)</p>
           <p class="text-[10px] text-gray-400 mt-0.5">讓 AI 參考即時網路資訊回答。免費版 API Key 對此功能的配額非常有限，若常遇到配額錯誤可考慮關閉。</p>
@@ -130,7 +130,7 @@
       </div>
 
       <!-- 經驗回流總開關 -->
-      <div class="flex items-center justify-between mt-4 bg-gray-50 rounded-lg border border-gray-200 p-3">
+      <div data-setting="ai-experience" class="flex items-center justify-between mt-4 bg-gray-50 rounded-lg border border-gray-200 p-3">
         <div class="pr-3">
           <p class="text-xs font-bold text-gray-600">參考我過去的旅行</p>
           <p class="text-[10px] text-gray-400 mt-0.5">開著時，AI 排行程、AI 助理會參考旅行護照裡你按讚、踩雷的地方和步調，體檢也會提醒踩雷過的店。只用你自己的評價。關掉就完全不參考（存在這台裝置）。</p>

@@ -40,7 +40,7 @@
             </div>
             <div v-else-if="transport.dep" class="flex flex-col">
               <div class="flex items-center gap-1 font-mono">
-                <font-awesome-icon icon="fa-regular fa-clock" /> {{ formatTime(transport.dep, store.settings.timeFormat) }}發
+                <font-awesome-icon icon="fa-regular fa-clock" /> {{ formatTime(transport.dep, displayPrefs.timeFormat) }}發
               </div>
               <div v-if="transport.distanceKm" class="text-[10px] text-gray-500 pl-4" data-test="leg-distance">{{ transport.duration }} 分・{{ formatKm(transport.distanceKm) }}</div>
               <div v-if="transport.direction" class="text-[9px] text-gray-400 pl-4">
@@ -59,7 +59,7 @@
           <div v-if="transport.schedules && transport.schedules.length > 0" class="w-full px-3 pb-2 space-y-1">
             <div class="h-[1px] bg-gray-100 w-full mb-1"></div>
             <div v-for="(sch, sIdx) in transport.schedules" :key="sIdx" class="flex justify-between items-center text-[9px] text-gray-400">
-              <span class="font-mono">{{ formatTime(sch.dep, store.settings.timeFormat) }} <span v-if="sch.arr">-> {{ formatTime(sch.arr, store.settings.timeFormat) }}</span></span>
+              <span class="font-mono">{{ formatTime(sch.dep, displayPrefs.timeFormat) }} <span v-if="sch.arr">-> {{ formatTime(sch.arr, displayPrefs.timeFormat) }}</span></span>
               <span>{{ sch.note }}</span>
             </div>
           </div>
@@ -87,6 +87,7 @@
 </template>
 
 <script setup lang="ts">
+import { displayPrefs } from '../services/displayPrefs'
 import { computed, ref } from 'vue'
 import type { Event, TransportPass } from '../stores/trip.ts'
 import { useTripStore } from '../stores/trip.ts'

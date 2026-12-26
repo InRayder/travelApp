@@ -4,12 +4,12 @@
 
 <script setup lang="ts">
 // 印章地圖：pick 是點地圖標地點；沒有 pick 時把印章放在拍攝的地方，點了打開那顆
+import { displayPrefs } from '../../services/displayPrefs'
 import { onBeforeUnmount, onMounted, ref, watch } from 'vue'
 // @ts-ignore
 import L from 'leaflet'
 import 'leaflet/dist/leaflet.css'
 import { addBaseLayers } from '../../utils/mapTiles'
-import { useTripStore } from '../../stores/trip'
 import type { Stamp } from '../../services/stampBox'
 
 type Spot = { lat: number; lng: number }
@@ -17,7 +17,6 @@ const props = defineProps<{ pick?: boolean; at?: Spot | null; near?: Spot[]; sta
 const emit = defineEmits<{ (e: 'pick', p: Spot): void; (e: 'open', id: string): void }>()
 
 const container = ref<HTMLElement | null>(null)
-const store = useTripStore()
 let map: L.Map | null = null
 let layer: L.LayerGroup | null = null
 
@@ -55,7 +54,7 @@ function fit() {
 onMounted(() => {
   if (!container.value) return
   map = L.map(container.value, { zoomControl: true, attributionControl: true, worldCopyJump: true }).setView([35, 135], 4)
-  addBaseLayers(map, store.settings.mapStyle)
+  addBaseLayers(map, displayPrefs.mapStyle)
   layer = L.layerGroup().addTo(map)
   if (props.pick) map.on('click', (e: L.LeafletMouseEvent) => choose(e.latlng))
   render()

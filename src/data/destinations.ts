@@ -3,7 +3,7 @@
  * 存在行程設定 `settings.destination`（跟著雲端同步與備份）；沒設定的舊行程視為日本。
  *
  * 幣別匯率以日圓為基準（1 JPY = rate），跟 stores/tripCore/defaults.ts 一致；
- * 這裡的匯率只是新增幣別時的約略值，使用者可在「設定 → 偏好」調整。
+ * 這裡的匯率只是新增幣別時的約略值，使用者可在「設定 → 行程資訊」調整。
  */
 import type { Currency, Destination } from '../stores/types'
 

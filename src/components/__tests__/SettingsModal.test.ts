@@ -1,9 +1,11 @@
 import { describe, it, expect, beforeEach } from 'vitest'
 import { mount, flushPromises } from '@vue/test-utils'
 import { setActivePinia, createPinia } from 'pinia'
+import { SETTINGS_INDEX } from '../../data/settingsIndex'
 import { useAuthStore } from '../../stores/auth'
 import { useTripStore } from '../../stores/trip'
 import SettingsModal from '../SettingsModal.vue'
+import { displayPrefs, reloadDisplay } from '../../services/displayPrefs'
 import ConfirmModal from '../ConfirmModal.vue'
 
 const mountSettings = async () => {
@@ -16,7 +18,7 @@ const mountSettings = async () => {
 }
 
 const clickTab = async (wrapper: Awaited<ReturnType<typeof mountSettings>>, name: string) => {
-    await wrapper.find(`[data-test="settings-item-${({ AI: 'ai', '偏好': 'prefs', '系統': 'system' } as Record<string, string>)[name] ?? name}"]`).trigger('click')
+    await wrapper.find(`[data-test="settings-item-${({ AI: 'ai', '顯示與語音': 'prefs', '系統': 'system' } as Record<string, string>)[name] ?? name}"]`).trigger('click')
 }
 
 const clickButton = async (wrapper: Awaited<ReturnType<typeof mountSettings>>, text: string) => {
@@ -25,6 +27,7 @@ const clickButton = async (wrapper: Awaited<ReturnType<typeof mountSettings>>, t
 
 beforeEach(() => {
     localStorage.clear()
+    reloadDisplay()
     setActivePinia(createPinia())
 })
 
@@ -97,12 +100,31 @@ describe('SettingsModal', () => {
         expect(store.settings.aiSettings?.enableGoogleSearch).toBe(false)
     })
 
-    it('偏好分頁：切換時間格式', async () => {
+    it('搜尋：打字列出項目和位置，點了打開那一頁；找不到會說', async () => {
+        const wrapper = await mountSettings()
+        const search = wrapper.find('[data-test="settings-search"]')
+        await search.setValue('匯率')
+        expect(wrapper.find('[data-test="settings-result"]').text()).toContain('這趟行程 → 行程資訊')
+        await search.setValue('通知')
+        await wrapper.find('[data-test="settings-result"]').trigger('click')
+        await flushPromises()
+        expect(wrapper.find('[data-test="settings-notify"]').exists()).toBe(true)
+        await search.setValue('不存在的東西')
+        expect(wrapper.find('[data-test="settings-results"]').text()).toContain('找不到')
+    })
+
+    it('搜尋清單的每個位置，畫面程式裡都有', () => {
+        const src = Object.values(import.meta.glob('../settings/*.vue', { query: '?raw', import: 'default', eager: true })).join('')
+        for (const e of SETTINGS_INDEX) if (e.at) expect(src, e.label).toContain(`data-setting="${e.at}"`)
+    })
+
+    it('顯示與語音：切換時間格式只存這台，不改行程', async () => {
         const store = useTripStore()
         const wrapper = await mountSettings()
-        await clickTab(wrapper, '偏好')
+        await clickTab(wrapper, '顯示與語音')
         await clickButton(wrapper, '12小時制')
-        expect(store.settings.timeFormat).toBe('12h')
+        expect(displayPrefs.timeFormat).toBe('12h')
+        expect(store.settings.timeFormat).toBe('24h')
     })
 
     it('系統分頁：清空資料後關閉設定並顯示提示', async () => {

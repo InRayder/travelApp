@@ -26,7 +26,7 @@
 
       <!-- Import Section -->
       <div class="space-y-2">
-        <button @click="showImportOptions = !showImportOptions" class="w-full py-3 rounded-xl bg-gray-50 border border-gray-200 text-gray-700 font-bold hover:bg-gray-100 flex items-center justify-center gap-2 text-sm">
+        <button @click="showImportOptions = !showImportOptions" data-setting="import" class="w-full py-3 rounded-xl bg-gray-50 border border-gray-200 text-gray-700 font-bold hover:bg-gray-100 flex items-center justify-center gap-2 text-sm">
           <font-awesome-icon icon="fa-solid fa-file-import" /> 匯入備份 (JSON)
           <font-awesome-icon :icon="showImportOptions ? 'fa-solid fa-chevron-up' : 'fa-solid fa-chevron-down'" class="text-xs text-gray-400 ml-1" />
         </button>
@@ -79,12 +79,12 @@
 
       <div class="space-y-2">
         <label class="block text-xs font-bold text-gray-500">載入範例行程</label>
-        <button @click="handleLoadExample()" class="w-full py-3 rounded-xl bg-blue-50 border border-blue-100 text-blue-600 font-bold hover:bg-blue-100 flex items-center justify-center gap-2 text-sm">
+        <button @click="handleLoadExample()" data-setting="example" class="w-full py-3 rounded-xl bg-blue-50 border border-blue-100 text-blue-600 font-bold hover:bg-blue-100 flex items-center justify-center gap-2 text-sm">
           <font-awesome-icon icon="fa-solid fa-book-open" /> 載入福岡 (九州) 範例行程
         </button>
 
       </div>
-      <button @click="openOnboarding" class="w-full py-3 rounded-xl bg-orange-50 border border-orange-100 text-orange-600 font-bold hover:bg-orange-100 flex items-center justify-center gap-2 text-sm">
+      <button @click="openOnboarding" data-setting="tour" class="w-full py-3 rounded-xl bg-orange-50 border border-orange-100 text-orange-600 font-bold hover:bg-orange-100 flex items-center justify-center gap-2 text-sm">
         <font-awesome-icon icon="fa-solid fa-circle-play" /> 重看開場影片
       </button>
       <button @click="startTour" class="w-full py-3 rounded-xl bg-orange-50 border border-orange-100 text-orange-600 font-bold hover:bg-orange-100 flex items-center justify-center gap-2 text-sm" data-test="settings-tour">
@@ -136,7 +136,7 @@
 
     <hr class="border-gray-100 mb-3">
 
-    <button @click="handleReset" class="w-full py-3 rounded-xl bg-red-50 text-red-500 font-bold hover:bg-red-100 flex items-center justify-center gap-2 text-sm">
+    <button @click="handleReset" data-setting="reset" class="w-full py-3 rounded-xl bg-red-50 text-red-500 font-bold hover:bg-red-100 flex items-center justify-center gap-2 text-sm">
       <font-awesome-icon icon="fa-solid fa-trash-can" /> 清空所有資料
     </button>
   </div>

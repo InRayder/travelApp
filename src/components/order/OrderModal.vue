@@ -34,6 +34,7 @@
 </template>
 
 <script setup lang="ts">
+import { displayPrefs } from '../../services/displayPrefs'
 import { computed, onBeforeUnmount } from 'vue'
 import { orderBox, useRouteOrder } from '../../composables/useRouteOrder'
 import { useDynamicZIndex } from '../../composables/useZIndex'
@@ -47,7 +48,7 @@ const { plans, apply } = useRouteOrder()
 const plan = computed(() => plans.value[orderBox.day] || null)
 const { zIndex } = useDynamicZIndex(computed(() => !!plan.value))
 const was = computed(() => new Map(store.days[orderBox.day]?.events.map(e => [e.id!, e.time])))
-const time = (t: string) => formatTime(t, store.settings.timeFormat)
+const time = (t: string) => formatTime(t, displayPrefs.timeFormat)
 
 const close = () => { orderBox.day = -1 }
 function use() {

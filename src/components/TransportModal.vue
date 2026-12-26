@@ -35,9 +35,9 @@
                 <div class="bg-gray-50 rounded-xl p-3 border border-gray-100 mb-2">
                   <div class="flex justify-between items-center mb-2">
                     <div class="flex items-center gap-2">
-                      <div class="font-mono text-lg font-bold text-jp-dark">{{ formatTime(t.dep || (index === 0 ? transportData?.time || '' : ''), store.settings.timeFormat) }}</div>
+                      <div class="font-mono text-lg font-bold text-jp-dark">{{ formatTime(t.dep || (index === 0 ? transportData?.time || '' : ''), displayPrefs.timeFormat) }}</div>
                       <div class="text-gray-400 text-xs"><font-awesome-icon icon="fa-solid fa-arrow-right" /></div>
-                      <div class="font-mono text-lg font-bold text-jp-dark">{{ t.arr ? formatTime(t.arr, store.settings.timeFormat) : '--:--' }}</div>
+                      <div class="font-mono text-lg font-bold text-jp-dark">{{ t.arr ? formatTime(t.arr, displayPrefs.timeFormat) : '--:--' }}</div>
                     </div>
                     <div class="flex items-center gap-2">
                       <button 
@@ -82,8 +82,8 @@
                   <div class="space-y-1">
                     <div v-for="(sch, sIdx) in t.schedules" :key="sIdx" class="flex items-center justify-between bg-white border border-gray-100 p-1.5 rounded-lg text-[10px]">
                       <div class="flex items-center gap-2 font-mono font-bold text-gray-600">
-                        <span>{{ formatTime(sch.dep, store.settings.timeFormat) }}</span>
-                        <span v-if="sch.arr" class="text-gray-400">-> {{ formatTime(sch.arr, store.settings.timeFormat) }}</span>
+                        <span>{{ formatTime(sch.dep, displayPrefs.timeFormat) }}</span>
+                        <span v-if="sch.arr" class="text-gray-400">-> {{ formatTime(sch.arr, displayPrefs.timeFormat) }}</span>
                       </div>
                       <div class="text-gray-500">{{ sch.note }}</div>
                     </div>
@@ -110,6 +110,7 @@
 </template>
 
 <script setup lang="ts">
+import { displayPrefs } from '../services/displayPrefs'
 import type { Transport, TransportPass } from '../stores/trip.ts'
 import { useTripStore } from '../stores/trip.ts'
 import { formatTime } from '../utils/time.ts'

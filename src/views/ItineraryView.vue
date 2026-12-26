@@ -117,7 +117,7 @@
             </div>
             <div class="text-xs text-gray-500 mt-1 flex items-center gap-1">
               <font-awesome-icon icon="fa-regular fa-clock" class="text-[10px]" />
-              <span class="font-mono font-bold">{{ formatTime(checkoutHotel.stayInfo?.checkOut || '11:00', store.settings.timeFormat) }}</span>
+              <span class="font-mono font-bold">{{ formatTime(checkoutHotel.stayInfo?.checkOut || '11:00', displayPrefs.timeFormat) }}</span>
             </div>
             <div v-if="checkoutHotel.stayInfo?.notes" class="text-[10px] text-gray-400 mt-1 truncate">
               {{ checkoutHotel.stayInfo.notes }}
@@ -157,8 +157,8 @@
             <div class="flex relative event-item">
               <!-- 時間軸欄位 (Timeline Columns) -->
               <div class="w-16 flex-shrink-0 flex flex-col items-end text-right pr-3 pt-1 transition-opacity duration-200" :class="{ 'opacity-30': isDragging }">
-                <span class="text-sm font-bold text-jp-dark font-mono">{{ formatTime(item.time, store.settings.timeFormat) }}</span>
-                <span v-if="item.endTime" class="text-[10px] text-gray-400 mt-0.5">{{ formatTime(item.endTime, store.settings.timeFormat) }}</span>
+                <span class="text-sm font-bold text-jp-dark font-mono">{{ formatTime(item.time, displayPrefs.timeFormat) }}</span>
+                <span v-if="item.endTime" class="text-[10px] text-gray-400 mt-0.5">{{ formatTime(item.endTime, displayPrefs.timeFormat) }}</span>
               </div>
               
               <div class="w-8 flex-shrink-0 flex flex-col items-center relative timeline-axis timeline-insert-zone">
@@ -388,6 +388,7 @@
 </template>
 
 <script setup lang="ts">
+import { displayPrefs } from '../services/displayPrefs'
 import { ref, computed, onMounted, onUnmounted, nextTick, watch } from 'vue'
 import { useTripStore } from '../stores/trip.ts'
 import { useAiAvailable } from '../composables/useAiAvailable'
@@ -563,7 +564,7 @@ const initMap = () => {
   // Default to Fukuoka
   map = L.map(mapContainer.value).setView([33.5902, 130.4207], 13)
   
-  baseLayers = addBaseLayers(map, store.settings.mapStyle)
+  baseLayers = addBaseLayers(map, displayPrefs.mapStyle)
   
   updateMap()
 }
@@ -814,7 +815,7 @@ onUnmounted(() => {
   store.setHeaderCollapsed(false)
 })
 
-watch(() => store.settings.mapStyle, (style) => {
+watch(() => displayPrefs.mapStyle, (style) => {
   if (map) baseLayers = replaceBaseLayers(map, baseLayers, style)
 })
 

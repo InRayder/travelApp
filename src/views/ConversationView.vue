@@ -166,6 +166,7 @@
 </template>
 
 <script setup lang="ts">
+import { voiceFor } from '../services/displayPrefs'
 import { ref, computed, watch } from 'vue'
 import { useConversationStore } from '../stores/conversations'
 import { useTripStore } from '../stores/trip.ts'
@@ -308,7 +309,7 @@ const handleAiAction = async (mode: 'translate' | 'scenario') => {
 }
 
 const speakLocal = () => {
-  speak(newPhrase.value.japanese, dest.value.language, tripStore.settings.voiceURI)
+  speak(newPhrase.value.japanese, dest.value.language, voiceFor(dest.value.language, tripStore.settings.voiceURI))
 }
 
 const savePhrase = () => {

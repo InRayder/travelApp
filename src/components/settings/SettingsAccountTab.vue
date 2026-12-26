@@ -74,7 +74,7 @@
 
       <div class="space-y-2">
         <div class="flex items-center justify-between">
-          <div class="text-xs font-bold text-gray-500">雲端上的行程</div>
+          <div class="text-xs font-bold text-gray-500" data-setting="cloud-trips">雲端上的行程</div>
           <button type="button" class="text-xs font-bold text-gray-400 hover:text-gray-600 disabled:opacity-50" :disabled="refreshing" @click="refresh">
             {{ refreshing ? '讀取中…' : '重新讀取' }}
           </button>
@@ -128,6 +128,7 @@
           class="w-full py-3 rounded-xl border border-[#C2363B]/40 text-[#C2363B] font-bold text-sm hover:bg-[#C2363B]/5 disabled:opacity-50"
           :disabled="auth.busy"
           data-test="delete-account"
+          data-setting="delete-account"
           @click="handleDeleteAccount"
         >
           {{ auth.busy ? '正在刪除帳號與雲端行程…' : '刪除帳號' }}

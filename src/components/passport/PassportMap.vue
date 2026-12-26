@@ -4,20 +4,19 @@
 
 <script setup lang="ts">
 // 旅行護照的足跡地圖：每趟一種顏色的路線，點路線顯示是哪一趟
+import { displayPrefs } from '../../services/displayPrefs'
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 // @ts-ignore
 import L from 'leaflet'
 import 'leaflet/dist/leaflet.css'
 import { addBaseLayers } from '../../utils/mapTiles'
 import { escapeHtml } from '../../utils/escapeHtml'
-import { useTripStore } from '../../stores/trip'
 import { dayColor } from '../recap/recapColors'
 import type { PassportEntry } from '../../utils/passport'
 
 const props = defineProps<{ trips: Array<{ id: string; entry: PassportEntry }> }>()
 
 const container = ref<HTMLElement | null>(null)
-const store = useTripStore()
 let map: L.Map | null = null
 let layer: L.LayerGroup | null = null
 
@@ -41,7 +40,7 @@ function render() {
 onMounted(() => {
   if (!container.value) return
   map = L.map(container.value, { zoomControl: false, attributionControl: true, worldCopyJump: true }).setView([25, 121], 3)
-  addBaseLayers(map, store.settings.mapStyle)
+  addBaseLayers(map, displayPrefs.mapStyle)
   layer = L.layerGroup().addTo(map)
   render()
 })
