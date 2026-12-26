@@ -5,6 +5,7 @@
  * - GET /.well-known/oauth-protected-resource[/api/mcp]：連接器由誰授權
  * - GET /.well-known/oauth-authorization-server：授權頁、換鑰匙的網址
  * - POST /api/oauth/token：用授權碼或更新鑰匙換一組新的
+ * - POST /api/oauth/register：Grok 要先註冊；只認得名單上的 App，回固定的編號
  * App 來問的（需登入）：
  * - POST ?action=authorize：在授權頁按了「允許」，產生一次性的授權碼
  * - POST ?action=status：連了哪些 App、有幾個修改等著看
@@ -21,7 +22,7 @@ import { RequestError } from './aiCore.js'
 import { authenticate } from './authenticate.js'
 import { overLimit } from './dailyLimit.js'
 import { countProposals, dropProposals } from './proposals.js'
-import { ALL_SCOPES, MCP_PATH, callbackUrl, readAuthRequest } from '../../shared/connector.js'
+import { ALL_SCOPES, MCP_PATH, callbackUrl, readAuthRequest, registerClient } from '../../shared/connector.js'
 import { HOME_ZONE, validTimeZone } from '../../shared/reminders.js'
 
 export const CODE_MS = 5 * 60_000
@@ -31,7 +32,7 @@ export const GRANT_MS = 90 * 86400_000
 /** 兩個請求同時更新，或回應在路上掉了：這段時間內舊的更新鑰匙還能再用一次 */
 export const REUSE_GRACE_MS = 60_000
 /** 網頁、手機、電腦版共用一個連接；Claude Code 每台電腦各一個。不同 App 可以同時連 */
-const MAX_GRANTS = { claude: 1, chatgpt: 1, code: 5 }
+const MAX_GRANTS = { claude: 1, chatgpt: 1, grok: 1, code: 5 }
 const USED_EVERY_MS = 60 * 60_000
 
 const TOKEN = /^et([ar])_([a-f0-9]{32})_[A-Za-z0-9_-]{43}$/
@@ -128,12 +129,21 @@ async function token(request, now) {
     return grantError('unsupported_grant_type', 'Use authorization_code or refresh_token')
 }
 
+async function register(request) {
+    if (request.method !== 'POST') return json(405, { error: 'invalid_request' })
+    const body = await request.json().catch(() => null)
+    const client = registerClient(body?.redirect_uris)
+    if (!client) return grantError('invalid_redirect_uri', 'Only Claude, ChatGPT and Grok can connect')
+    return json(201, { ...client, token_endpoint_auth_method: 'none', grant_types: ['authorization_code', 'refresh_token'], response_types: ['code'], scope: ALL_SCOPES.join(' ') })
+}
+
 const resourceInfo = (origin) => ({
     resource: origin + MCP_PATH, authorization_servers: [origin], scopes_supported: ALL_SCOPES,
     bearer_methods_supported: ['header'], resource_name: 'Easy Trip',
 })
 const serverInfo = (origin) => ({
     issuer: origin, authorization_endpoint: `${origin}/connect`, token_endpoint: `${origin}/api/oauth/token`,
+    registration_endpoint: `${origin}/api/oauth/register`,
     scopes_supported: ALL_SCOPES, response_types_supported: ['code'], grant_types_supported: ['authorization_code', 'refresh_token'],
     // 這兩項都要有，Claude 和 ChatGPT 才會用自己的網址當 client_id，不用另外註冊
     token_endpoint_auth_methods_supported: ['none'], client_id_metadata_document_supported: true,
@@ -197,6 +207,7 @@ export default async function handler(request) {
         if (action === 'resource') return json(200, resourceInfo(origin))
         if (action === 'server') return json(200, serverInfo(origin))
         if (action === 'token') return await token(request, now)
+        if (action === 'register') return await register(request)
         if (!['authorize', 'status', 'revoke'].includes(action)) throw new RequestError(404, 'not_found', 'Not found')
         if (request.method !== 'POST') throw new RequestError(405, 'method', 'Method not allowed')
 

@@ -14,11 +14,12 @@ export const SCOPES = { read: 'trips:read', propose: 'trips:propose' }
 export const ALL_SCOPES = Object.values(SCOPES)
 
 /**
- * 能連的聊天 App。授權碼只會送到這裡列的網址，所以不用去抓 client_id 指到的文件，也不開放自由註冊：
+ * 能連的聊天 App。授權碼只會送到這裡列的網址，所以不用去抓 client_id 指到的文件：
  * - claude：claude.ai 的固定網址（網頁、電腦版、手機 App 都是這個）
  * - code：Claude Code 在自己電腦上開的網址，埠號每次不同
  * - chatgpt：固定網址，或每個連接器自己的編號
- * https://claude.com/docs/connectors/building/authentication.md 、https://developers.openai.com/plugins/build/auth.md
+ * - grok：固定網址；它沒有自己的 client_id，要先來註冊（見 registerClient）
+ * https://claude.com/docs/connectors/building/authentication.md 、https://developers.openai.com/plugins/build/auth.md 、https://docs.x.com/x-ads-api/mcp
  */
 const CLAUDE = /^https:\/\/claude\.(ai|com)\/[A-Za-z0-9/_.-]{1,200}$/
 const CLIENTS = [
@@ -28,12 +29,26 @@ const CLIENTS = [
         kind: 'chatgpt', id: /^https:\/\/chatgpt\.com\/oauth\/([A-Za-z0-9_-]{1,100}\/)?client\.json$/,
         back: /^https:\/\/chatgpt\.com\/(connector_platform_oauth_redirect|connector\/oauth\/[A-Za-z0-9_-]{1,100})$/,
     },
+    { kind: 'grok', id: /^grok$/, back: /^https:\/\/grok\.com\/(connectors-oauth-exchange-code\/?|connectors\/oauth\/callback)$/ },
 ]
-export const APP_NAMES = { claude: 'Claude', code: 'Claude Code', chatgpt: 'ChatGPT' }
+export const APP_NAMES = { claude: 'Claude', code: 'Claude Code', chatgpt: 'ChatGPT', grok: 'Grok' }
 
 /** 是哪一個 App；不認得回 null */
 export function clientKind(clientId, redirectUri) {
     return CLIENTS.find(c => c.id.test(String(clientId || '')) && c.back.test(String(redirectUri || '')))?.kind || null
+}
+
+/** 註冊時每個 App 固定拿到的 client_id */
+const CLIENT_IDS = { claude: 'https://claude.ai/oauth/mcp-oauth-client-metadata', chatgpt: 'https://chatgpt.com/oauth/client.json', grok: 'grok' }
+
+/**
+ * 給只會「自動註冊」（RFC 7591）的 App 用。不是真的開放註冊：回呼網址全部都要是上面列的同一個 App，
+ * 才回那個 App 固定的 client_id，什麼都不存。不認得回 null。
+ */
+export function registerClient(redirectUris) {
+    if (!Array.isArray(redirectUris) || !redirectUris.length || redirectUris.length > 10) return null
+    const kind = Object.keys(CLIENT_IDS).find(k => redirectUris.every(u => clientKind(CLIENT_IDS[k], u) === k))
+    return kind ? { client_id: CLIENT_IDS[kind], client_name: APP_NAMES[kind], redirect_uris: redirectUris } : null
 }
 
 const noSlash = (u) => String(u || '').replace(/\/+$/, '')
@@ -45,7 +60,7 @@ const noSlash = (u) => String(u || '').replace(/\/+$/, '')
 export function readAuthRequest(q, origin) {
     const s = (k) => typeof q?.[k] === 'string' ? q[k] : ''
     const kind = clientKind(s('client_id'), s('redirect_uri'))
-    if (!kind) return { error: '只有 Claude 和 ChatGPT 能連接，這個網址不是它們開的。' }
+    if (!kind) return { error: '只有 Claude、ChatGPT 和 Grok 能連接，這個網址不是它們開的。' }
     if (s('response_type') !== 'code' || s('code_challenge_method') !== 'S256' || !/^[A-Za-z0-9_-]{43}$/.test(s('code_challenge')) || s('state').length > 2000)
         return { error: '授權資料不完整。回到剛剛的 App 再按一次「連接」。' }
     const resource = origin + MCP_PATH
