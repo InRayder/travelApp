@@ -7,7 +7,7 @@
  * - POST ?action=unlink（需登入）：中斷，順便清掉還沒處理的東西
  * - POST ?action=file（需登入）：取回自己傳的檔案，直接從 LINE 拿，不留在這裡
  * - POST ?action=seen | remove（需登入）：看過了、不要了
- * - POST ?action=ungroup（需登入）：不再給某個群組看行程
+ * - POST ?action=ungroup（需登入）：不再給某個群組看行程；指定的人和行程擁有者都可以
  *
  * 環境變數：LINE_CHANNEL_SECRET、LINE_CHANNEL_ACCESS_TOKEN（docs/cloud-setup.md）。
  * 只用「回覆」，不主動傳訊息，所以不會用到官方帳號每月的則數。
@@ -406,14 +406,28 @@ async function webhook(request, { secret, token }) {
 
 // ---------- App 來問的 ----------
 
+/** Firestore 的 in 一次最多 30 個 */
+const IN_MAX = 30
+
+/** 旅伴把我的行程開給哪些群組看；開的人已經不能編輯的，群組也問不到了，不用列 */
+async function groupsOnMyTrips(db, uid) {
+    const trips = new Map((await db.collection('trips').where('ownerId', '==', uid).get()).docs.map(d => [d.id, d.data()])), ids = [...trips.keys()]
+    const found = await Promise.all(Array.from({ length: Math.ceil(ids.length / IN_MAX) }, (_, i) =>
+        db.collection('lineGroups').where('tripId', 'in', ids.slice(i * IN_MAX, (i + 1) * IN_MAX)).get()))
+    return found.flatMap(s => s.docs).map(d => ({ id: d.id, ...d.data() })).filter(g => g.uid !== uid && canEditTrip(trips.get(g.tripId), g.uid)).map(g => {
+        const main = trips.get(g.tripId)
+        return { id: g.id, name: g.name, trip: String(main.title || ''), by: String(main.members?.[g.uid]?.name || '旅伴').slice(0, 40), createdAt: g.createdAt }
+    })
+}
+
 async function status(db, uid, now) {
-    const [links, items, groups] = await Promise.all(['lineLinks', 'lineInbox', 'lineGroups'].map(col => mine(db, col, uid)))
+    const [[links, items, groups], others] = await Promise.all([Promise.all(['lineLinks', 'lineInbox', 'lineGroups'].map(col => mine(db, col, uid))), groupsOnMyTrips(db, uid)])
     const link = links[0]?.data()
     const titles = await Promise.all(groups.map(async g => String((await db.doc(`trips/${g.data().tripId}`).get()).data()?.title || '')))
     return {
         ready: true,
         link: link ? { name: link.name, createdAt: link.createdAt, usedAt: link.usedAt } : null,
-        groups: groups.map((g, i) => ({ id: g.id, name: g.data().name, trip: titles[i], createdAt: g.data().createdAt })).sort((a, b) => b.createdAt - a.createdAt),
+        groups: [...groups.map((g, i) => ({ id: g.id, name: g.data().name, trip: titles[i], by: '', createdAt: g.data().createdAt })), ...others].sort((a, b) => b.createdAt - a.createdAt),
         items: items.map(d => ({ id: d.id, ...d.data() })).filter(i => i.at >= now - KEEP_DAYS * 86400_000)
             .sort((a, b) => b.at - a.at).map(({ id, kind, name, url, text, at, seen }) => ({ id, kind, name, url, text, at, seen })),
     }
@@ -475,8 +489,9 @@ export default async function handler(request) {
             return json(200, { ok: true })
         }
         if (action === 'ungroup') {
-            const ref = GROUP_ID.test(id) && db.doc(`lineGroups/${id}`)
-            if (!ref || (await ref.get()).data()?.uid !== uid) throw new RequestError(404, 'not_found', '這個群組已經取消了')
+            const ref = GROUP_ID.test(id) && db.doc(`lineGroups/${id}`), group = ref && (await ref.get()).data()
+            const ok = group && (group.uid === uid || (await db.doc(`trips/${group.tripId}`).get()).data()?.ownerId === uid)
+            if (!ok) throw new RequestError(404, 'not_found', '這個群組已經取消了')
             await ref.delete()
             return json(200, { ok: true })
         }

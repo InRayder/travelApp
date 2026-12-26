@@ -17,7 +17,7 @@
       <button v-if="lineState.link" type="button" class="h-9 px-3 rounded-lg bg-gray-100 text-sm font-bold text-gray-700 shrink-0 disabled:opacity-50" :disabled="busy" aria-label="中斷 LINE" data-test="line-unlink" @click="askUnlink">中斷</button>
     </div>
 
-    <div v-if="lineState.link" class="mt-3 pt-3 border-t border-[#EDE6D3] text-xs text-gray-600 leading-relaxed" data-test="line-groups">
+    <div v-if="lineState.link || lineState.groups.length" class="mt-3 pt-3 border-t border-[#EDE6D3] text-xs text-gray-600 leading-relaxed" data-test="line-groups">
       <div class="text-sm font-bold text-jp-dark">能問行程的群組</div>
       <p v-if="!lineState.groups.length">還沒有。在 LINE 跟阿琵一對一聊天，傳「群組」就能選。</p>
       <template v-else>
@@ -27,6 +27,7 @@
             <div class="flex-1 min-w-0">
               <div class="font-bold text-jp-dark truncate">{{ g.name || 'LINE 群組' }}</div>
               <div class="truncate">看「{{ g.trip || '我的行程' }}」，{{ dateText(g.createdAt) }}開始</div>
+              <div v-if="g.by" class="truncate" data-test="line-group-by">{{ g.by }}開的，你是這趟的擁有者，也可以取消</div>
             </div>
             <button type="button" class="h-9 px-3 rounded-lg bg-gray-100 text-sm font-bold text-gray-700 shrink-0 disabled:opacity-50" :disabled="busy" :aria-label="`取消 ${g.name || 'LINE 群組'}`" data-test="line-group-remove" @click="askGroup(g)">取消</button>
           </li>
@@ -120,7 +121,7 @@ function askGroup(g: LineGroup) {
 }
 
 function askUnlink() {
-  dialog.open('中斷 LINE？', `阿琵就看不到你的行程了。${lineState.items.length ? `傳來的 ${lineState.items.length} 份檔案和連結也會清掉。` : ''}${lineState.groups.length ? '群組也不能再問。' : ''}`, async () => {
+  dialog.open('中斷 LINE？', `阿琵就看不到你的行程了。${lineState.items.length ? `傳來的 ${lineState.items.length} 份檔案和連結也會清掉。` : ''}${lineState.groups.some(g => !g.by) ? '你開的群組也不能再問。' : ''}`, async () => {
     busy.value = true
     try {
       await unlinkLine()
