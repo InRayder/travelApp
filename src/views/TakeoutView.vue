@@ -51,6 +51,8 @@
           <p v-if="error" class="mt-2 text-sm text-red-600" role="alert" data-test="cal-error">{{ error }}</p>
         </section>
 
+        <WallpaperCard />
+
         <!-- LINE 和地圖：都是一次一天 -->
         <section class="card" data-test="takeout-day">
           <div v-if="store.days.length" class="flex flex-wrap gap-2" role="group" aria-label="選哪一天">
@@ -97,6 +99,7 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
 import ConfirmModal from '../components/ConfirmModal.vue'
+import WallpaperCard from '../components/takeout/WallpaperCard.vue'
 import { useConfirmModal } from '../composables/useConfirmModal'
 import { calendarState, createFeed, deviceKind, feedUrl, googleAddUrl, loadFeeds, setFeedNotes, webcalUrl } from '../services/calendarFeed'
 import { useAuthStore } from '../stores/auth'
