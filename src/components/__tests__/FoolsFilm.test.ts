@@ -2,6 +2,8 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { mount } from '@vue/test-utils'
 import FoolsFilm from '../fools/FoolsFilm.vue'
+import VersionTag from '../fools/VersionTag.vue'
+import { fools } from '../../composables/useFools'
 import { markFoolsSeen, shouldPlayFools, type FoolsContext } from '../../utils/fools'
 
 const APRIL = new Date(2027, 3, 1, 9)
@@ -80,5 +82,32 @@ describe('愚人節影片：畫面', () => {
         vi.stubGlobal('innerWidth', 1280); vi.stubGlobal('innerHeight', 800)
         expect(make().get('video').attributes('src')).toBe('/fools/landscape.mp4')
         vi.unstubAllGlobals()
+    })
+})
+
+describe('彩蛋：連點版本號', () => {
+    it('連點 10 次才播，中間停太久就重新算', async () => {
+        vi.useFakeTimers()
+        fools.open = false
+        const w = mount(VersionTag, { props: { name: 'Easy Trip' } })
+        const taps = async (n: number) => { for (let i = 0; i < n; i++) { vi.advanceTimersByTime(200); await w.trigger('click') } }
+        await taps(9)
+        vi.advanceTimersByTime(3000)
+        await taps(9)
+        expect(fools.open).toBe(false)
+        await taps(1)
+        expect([fools.open, fools.from]).toEqual([true, 'egg'])
+        // 看完關掉，要再點滿 10 次
+        fools.open = false
+        await taps(9)
+        expect(fools.open).toBe(false)
+        vi.useRealTimers()
+    })
+
+    it('結尾說「被你找到了」，一樣說明 App 沒有改版', async () => {
+        const w = mount(FoolsFilm, { props: { egg: true }, global: { stubs: { FontAwesomeIcon: true } } })
+        await w.get('[data-test="fools-go"]').trigger('click')
+        await w.get('[data-test="fools-skip"]').trigger('click')
+        expect(w.get('[data-test="fools-end"]').text()).toMatch(/被你找到了.*App 沒有改版/s)
     })
 })

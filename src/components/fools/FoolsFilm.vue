@@ -1,5 +1,5 @@
 <template>
-  <!-- 愚人節影片：假裝改版成 RPG（按了才能出聲）→ 影片 → 說明是開玩笑 → 回 App。4 月 1 日打開時出現一次 -->
+  <!-- 愚人節影片：假裝改版成 RPG（按了才能出聲）→ 影片 → 說明是開玩笑 → 回 App。4 月 1 日打開時出現一次，連點版本號 10 次也會出現 -->
   <div ref="root" class="fools fixed inset-0" :style="{ zIndex }" role="dialog" aria-modal="true" aria-label="Easy Trip 特別影片"
     tabindex="-1" data-test="fools-film" @keydown.esc="skip">
     <img v-if="step !== 'film'" class="fools-bg" :src="`${dir}${kind}.jpg`" alt="" />
@@ -29,8 +29,8 @@
     <button v-else-if="step === 'film' && paused" type="button" class="fools-play" aria-label="繼續播放" @click="toggle"><font-awesome-icon icon="fa-solid fa-play" /></button>
 
     <div v-if="step === 'end'" class="fools-box" data-test="fools-end">
-      <p class="fools-tag">4 月 1 日</p>
-      <h2>愚人節快樂！</h2>
+      <p class="fools-tag">{{ egg ? '隱藏彩蛋' : '4 月 1 日' }}</p>
+      <h2>{{ egg ? '被你找到了！' : '愚人節快樂！' }}</h2>
       <p>App 沒有改版，<br />你的行程都好好的。</p>
       <button ref="mainBtn" type="button" class="fools-go" data-test="fools-back" @click="close">回到 App</button>
     </div>
@@ -42,6 +42,8 @@ import { nextTick, onMounted, ref } from 'vue'
 import { useDynamicZIndex } from '../../composables/useZIndex'
 import '@fontsource/huninn/400.css'
 
+/** egg：從彩蛋打開的，不一定是愚人節，結尾換一句話 */
+defineProps<{ egg?: boolean }>()
 /** started：按了任何一個按鈕，今年就不再出現 */
 const emit = defineEmits<{ close: []; started: [] }>()
 const { zIndex } = useDynamicZIndex(ref(true))

@@ -80,7 +80,7 @@
               </span>
               <font-awesome-icon icon="fa-solid fa-chevron-right" class="text-xs text-[#C9BE9F]" />
             </button>
-            <p class="text-center text-[11px] text-gray-400 pt-5">{{ appName }} v{{ appVersion }}</p>
+            <VersionTag :name="appName" class="text-center text-[11px] text-gray-400 pt-5 pb-2" />
           </div>
         </nav>
 
@@ -136,6 +136,7 @@ import { useAuthStore } from '../stores/auth'
 import { aiAccess } from '../services/aiProxy'
 import { syncState } from '../services/cloudSync'
 import ConfirmModal from './ConfirmModal.vue'
+import VersionTag from './fools/VersionTag.vue'
 import SettingsTripTab from './settings/SettingsTripTab.vue'
 import SettingsPrefsTab from './settings/SettingsPrefsTab.vue'
 import SettingsAiTab from './settings/SettingsAiTab.vue'
@@ -163,7 +164,6 @@ import pkg from '../../package.json'
 import { useRouter } from 'vue-router'
 
 const appName = pkg.name
-const appVersion = pkg.version
 
 const props = defineProps<{
   isOpen: boolean
