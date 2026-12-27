@@ -5,6 +5,7 @@ import type { QuickAction, SwipeLeft } from '../utils/quickPrefs'
 import type { MenuItem } from '../data/menuItems'
 import { openLink, seenNew } from '../services/menu'
 import { ticketsOf } from '../services/tickets'
+import { parkSheet } from '../services/parked'
 import { directionsUrl } from '../utils/today'
 import { openAiSnap } from './useAiSnap'
 import { openTickets } from './useTickets'
@@ -71,6 +72,7 @@ export function usePhoneActions(openTrips: () => void) {
             case 'nav': return next || current ? navigate((next || current)!) : openFind('nav')
             case 'find': return openFind()
             case 'ai': store.isAiAssistantOpen = true; return
+            case 'park': parkSheet.open = true; return
             case 'stay': if (during('回住宿')) { if (trip.stay.value) openSheet('stay'); else phoneToast('行程裡還沒有今晚的住宿') } return
             case 'replan': if (during('計畫有變') && store.guardEdit()) openSheet('replan'); return
             case 'train': case 'weather': case 'diary': if (during(a.label)) openSheet(a.id); return

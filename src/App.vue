@@ -59,6 +59,7 @@
       <SettingsModal :isOpen="store.isSettingsOpen" @close="store.setSettingsOpen(false)" />
       <AiSnapModal v-if="aiAvailable" />
       <TicketBox />
+      <ParkSheet />
       <OrderImportModal />
       <TripListImport v-if="listImportOpen || listImportUsed" />
       <AiAssistantModal 
@@ -118,6 +119,7 @@ import AiSnapModal from './components/AiSnapModal.vue'
 import OrderImportModal from './components/orders/OrderImportModal.vue'
 import { listImportOpen } from './composables/useListImport'
 import TicketBox from './components/ticket/TicketBox.vue'
+import ParkSheet from './components/parked/ParkSheet.vue'
 import { useRouteLoading } from './composables/useRouteLoading'
 import { startWait } from './composables/useWait'
 import WaitOverlay from './components/WaitOverlay.vue'
@@ -187,6 +189,7 @@ import { startDiary } from './services/diary'
 import { startActual } from './services/actual'
 import { startRefunds } from './services/refunds'
 import { startTickets } from './services/tickets'
+import { startParked } from './services/parked'
 import { startRates } from './services/rates'
 import { startStamps } from './services/stampBox'
 import { startPassport } from './services/passport'
@@ -277,6 +280,7 @@ onMounted(() => {
   startActual()
   startRefunds()
   startTickets()
+  startParked()
   startRates()
   startStamps()
   // 旅行護照：行程結束後自動整理一份到自己的護照

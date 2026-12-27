@@ -23,6 +23,8 @@
         </button>
       </header>
 
+      <ParkedCards :now="now" />
+
       <!-- 還沒出發／已經回國：倒數或回顧，並可預覽旅途中的樣子 -->
       <!-- 出發前：阿琵收行李，下面的事勾一件，箱子就關起來一點 -->
       <section v-if="!activeDay && phase.phase === 'before'" class="rounded-[18px] overflow-hidden bg-[#F6D48A] text-[#3D2E06]" data-tour="today" data-test="today-phase">
@@ -168,6 +170,11 @@
             :tomorrowFirst="tomorrowFirst" :place="placeName" :spend="spend" :planned="planned" :money="money"
             :stops="stops" :canCheckIn="canCheckIn" :demo="demo" :near="near" @arrive="arrive" @leave="leave" @undo="e => record(e.id!, null)" />
         </div>
+
+        <!-- 記過的卡片在最上面（ParkedCards） -->
+        <button type="button" class="min-h-[52px] px-4 rounded-[18px] bg-white border border-[#EDE6D3] flex items-center gap-3 text-left text-[15px]" :style="ord('tiles')" data-test="today-park" @click="parkSheet.open = true">
+          <font-awesome-icon icon="fa-solid fa-square-parking" class="text-xl text-[#2F5D73]" /><span class="flex-1 min-w-0"><b>東西放哪</b><span class="text-[#6E695F]">，停好車、放好行李按一下</span></span><font-awesome-icon icon="fa-solid fa-chevron-right" class="text-xs text-[#6E695F]" />
+        </button>
 
         <RainCard v-if="phase.phase === 'during' && previewIndex === null" :style="ord('rain')" :now="now" />
 
@@ -337,6 +344,8 @@ import { useNotificationStore } from '../stores/notification'
 import { useTripListStore } from '../stores/tripList'
 import TodayBento from '../components/today/TodayBento.vue'
 import AlertCard from '../components/alerts/AlertCard.vue'
+import ParkedCards from '../components/parked/ParkedCards.vue'
+import { parkSheet } from '../services/parked'
 import RainCard from '../components/rain/RainCard.vue'
 import { REPLAN_REASONS, remainingEvents, type ReplanReason } from '../services/replan'
 import {
