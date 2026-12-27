@@ -1,5 +1,5 @@
 import { computed, shallowRef, watch } from 'vue'
-import { homeOutfit } from '../services/wardrobe'
+import { homeBg, homeLook, homeOutfit } from '../services/wardrobe'
 import { outfitKey, STARTER } from '../utils/wardrobe'
 
 /**
@@ -8,6 +8,9 @@ import { outfitKey, STARTER } from '../utils/wardrobe'
  */
 const custom = computed(() => outfitKey(homeOutfit.value) !== outfitKey(STARTER))
 const kit = shallowRef<typeof import('../components/mascot/doll') | null>(null)
+/** 存過穿搭、或換過背景才用衣櫃的背景 */
+const scenic = computed(() => !!homeLook.value || homeBg.value !== 'meadow')
+const back = shallowRef<typeof import('../components/mascot/backdrop') | null>(null)
 let started = false
 
 export function useHomeApei() {
@@ -17,6 +20,10 @@ export function useHomeApei() {
             if (!on || kit.value) return
             try { kit.value = await import('../components/mascot/doll') } catch (e) { console.warn('[apei] 衣櫃的圖載不到', e) }
         }, { immediate: true })
+        watch(scenic, async on => {
+            if (!on || back.value) return
+            try { back.value = await import('../components/mascot/backdrop') } catch (e) { console.warn('[apei] 背景的圖載不到', e) }
+        }, { immediate: true })
     }
     const ready = computed(() => (custom.value ? kit.value : null))
     return {
@@ -24,6 +31,8 @@ export function useHomeApei() {
         dress: computed(() => { const k = ready.value, on = homeOutfit.value; return (svg: string) => (k ? k.dressScene(svg, on) : svg) }),
         /** 整隻阿琵；還是原本那套就回傳空的，用原本的圖 */
         doll: computed(() => ready.value?.dollInner(homeOutfit.value, true) || ''),
+        /** 衣櫃的背景（362×280）；沒換過是空的，維持黃色 */
+        backdrop: computed(() => (scenic.value && back.value ? back.value.backdropStill(homeBg.value) : '')),
         /** 下雨的頭像自己有傘，手上的就不畫 */
         dollInRain: computed(() => ready.value?.dollInner({ ...homeOutfit.value, hand: undefined }, true) || ''),
     }

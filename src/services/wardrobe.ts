@@ -24,6 +24,8 @@ export const looks = computed(() => doc.data.value.saved)
 /** 主畫面（今天頁、左上角頭像、手機中間的按鈕）的阿琵穿什麼：選好的那套，沒選就第一套，都沒存就是現在穿的 */
 export const homeLook = computed(() => homeOf(looks.value))
 export const homeOutfit = computed<Outfit>(() => (homeLook.value ? cleanOutfit(homeLook.value.on, owned.value) : wearing.value.on))
+/** 主畫面那一套的背景 */
+export const homeBg = computed(() => { const bg = homeLook.value?.bg; return !homeLook.value ? wearing.value.bg : bg && owned.value.has(`bg:${bg}`) ? bg : 'meadow' })
 export const setHomeLook = (id: string) => doc.set({ ...doc.data.value, saved: looks.value.map(({ home: _, ...l }) => (l.id === id ? { ...l, home: true as const } : l)) })
 
 /** 換裝或換背景；還沒拿到的會被拿掉 */
