@@ -459,7 +459,8 @@ service cloud.firestore {
           && request.resource.data.v is int && request.resource.data.hash is string && request.resource.data.hash.size() == 32;
       }
       function sharedPageOk(d) {
-        return d.keys().hasOnly(['v', 'uid', 'by', 'name', 'desc', 'icon', 'color', 'needs', 'format', 'hash', 'size', 'at'])
+        return d.keys().hasOnly(['v', 'uid', 'by', 'name', 'desc', 'icon', 'color', 'needs', 'format', 'hash', 'size', 'at', 'together', 'room'])
+          && d.get('together', false) is bool && shortText(d.get('room', ''), 40)
           && shortText(d.by, 40) && shortText(d.name, 40) && shortText(d.desc, 120) && shortText(d.icon, 30) && shortText(d.color, 20)
           && d.needs is list && d.needs.size() <= 20 && d.format is int && d.size is int && shortText(d.at, 40);
       }
@@ -473,6 +474,19 @@ service cloud.firestore {
         allow create, update: if pageId.size() <= 40 && ownShare()
           && request.resource.data.keys().hasOnly(['v', 'uid', 'hash', 'body']) && shortText(request.resource.data.body, 210000);
         allow delete: if signedIn() && (resource.data.uid == me() || tripData(tripId).ownerId == me());
+      }
+
+      // 一起記的紀錄（見 src/services/pageTogether.ts）：成員都能記。分享收回、換了代號或封存後就不能再寫，還看得到。
+      // rev 一定是上一版加 1，沒看過最新的就寫不進去
+      match /pageData/{room} {
+        allow read: if isMemberOf(tripData(tripId));
+        allow create, update: if isMemberOf(tripData(tripId)) && !archived(tripData(tripId))
+          && request.resource.data.keys().hasOnly(['v', 'page', 'body', 'rev', 'by', 'at'])
+          && request.resource.data.v is int && request.resource.data.by == me() && shortText(request.resource.data.at, 40)
+          && shortText(request.resource.data.body, 65536) && shortText(request.resource.data.page, 40)
+          && request.resource.data.rev == (resource == null ? 1 : resource.data.rev + 1)
+          && getAfter(/databases/$(database)/documents/trips/$(tripId)/pages/$(request.resource.data.page)).data.get('room', '') == room;
+        allow delete: if signedIn() && tripData(tripId).ownerId == me();
       }
 
       // 攻略留言：成員都能留言，只能刪自己的（擁有者可以刪全部）

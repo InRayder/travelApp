@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <title>踩點集章</title>
 <script type="application/json" id="easy-trip">
-{"format":1,"name":"踩點集章","desc":"每一站一格，去過就蓋章","icon":"stamp","color":"#F3E7CA","needs":["trip","been"]}
+{"format":1,"name":"踩點集章","desc":"每一站一格，去過就蓋章","icon":"stamp","color":"#F3E7CA","needs":["trip","been"],"together":true}
 </script>
 <style>
 .sum { display: flex; align-items: center; gap: 16px; }
@@ -82,7 +82,8 @@ const dayText = iso => {
 }
 
 async function main() {
-  const trip = await ET.get('trip'), been = await ET.get('been') || [], all = await ET.load() || {}
+  const trip = await ET.get('trip'), been = await ET.get('been') || [], saved = await ET.load()
+  let all = saved || {}
   const tip = document.getElementById('tip'), days = document.getElementById('days')
   if (!trip || !trip.days.some(d => d.stops.length)) {
     document.querySelector('.sum').hidden = true
@@ -91,8 +92,9 @@ async function main() {
     return
   }
   // 每一趟分開記
-  const key = trip.start + ' ' + trip.title, got = new Set(all[key] || []), arrived = new Map(been.map(b => [b.id, b.arrived || '']))
-  const stops = trip.days.flatMap(d => d.stops), has = s => got.has(s.id) || arrived.has(s.id), marks = []
+  const key = trip.start + ' ' + trip.title, arrived = new Map(been.map(b => [b.id, b.arrived || '']))
+  const stops = trip.days.flatMap(d => d.stops), has = s => got.has(s.id) || arrived.has(s.id), marks = [], cells = []
+  let got = new Set(all[key] || [])
 
   function count() {
     const n = stops.filter(has).length
@@ -119,18 +121,25 @@ async function main() {
         // 在 App 按過「到了」的一定有章，不能拿掉
         if (arrived.has(s.id)) return
         got.has(s.id) ? got.delete(s.id) : got.add(s.id)
+        show()
+        count()
+        all = { ...all, [key]: [...got] }
+        ET.save(all)
+      })
+      const show = () => {
+        if (b.classList.contains('on') === has(s)) return
         b.classList.toggle('on', has(s))
         b.classList.toggle('new', has(s))
         b.setAttribute('aria-pressed', has(s))
-        count()
-        all[key] = [...got]
-        ET.save(all)
-      })
+      }
+      cells.push(show)
       grid.append(b)
     })
     days.append(h, grid)
   })
   count()
+  // 旅伴蓋了章
+  ET.onChange(v => { all = v || {}; got = new Set(all[key] || []); cells.forEach(f => f()); count() })
 }
 main()
 </script>

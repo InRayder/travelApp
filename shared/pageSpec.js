@@ -21,6 +21,9 @@ export const PAGE_ICONS = ['star', 'heart', 'stamp', 'shirt', 'wallet', 'gift', 
 export const PAGE_COLORS = ['#DFE8F2', '#E3ECD6', '#F3E7CA', '#F6E3D6', '#F4DCE0', '#EAE1F2']
 
 export const byteLength = s => new TextEncoder().encode(s).length
+/** 一起記時不給的：只有本人看得到，寫進共用的紀錄旅伴就看到了 */
+export const TOGETHER_HIDDEN = ['collect', 'been']
+export const TOGETHER_FIX = '請讓這一頁可以和旅伴一起記：照規格「和旅伴一起記」那一段，清單的每一筆都加 id，讀完舊資料後用 ET.onChange 更新畫面，並在頁面說明加上 "together":true。以前存的資料沒有 id，讀進來時要補上。'
 const MANIFEST = /<script\b(?=[^>]*\bid\s*=\s*["']?easy-trip\b)[^>]*>([\s\S]*?)<\/script\s*>/i
 const text = (v, max) => typeof v === 'string' ? Array.from(v.replace(/\s+/g, ' ').trim()).slice(0, max).join('') : ''
 
@@ -44,6 +47,7 @@ export function readManifest(html) {
         icon: PAGE_ICONS.includes(m.icon) ? m.icon : 'star',
         color: PAGE_COLORS.includes(m.color) ? m.color : PAGE_COLORS[0],
         needs: Array.isArray(m.needs) ? DATA_IDS.filter(id => m.needs.includes(id)) : [],
+        ...(m.together === true && /\bET\.onChange\s*\(/.test(html) ? { together: true } : {}),
     }
 }
 
@@ -69,6 +73,7 @@ export function pageWarnings(html) {
     if (has(/(?:^|[^.\w])(?:alert|confirm|prompt)\s*\(/m)) out.push('用了 alert、confirm 或 prompt，這裡不會跳出來，要改成畫在頁面上')
     if (has(/\bdocument\.write(?:ln)?\s*\(/)) out.push('用 document.write 寫畫面，這裡不會動，要改用 innerHTML 或 createElement')
     if (has(/<iframe\b/i)) out.push('在裡面放別的網頁，這裡不會顯示')
+    if (/"together"\s*:\s*true/.test(MANIFEST.exec(html)?.[1] || '') && !has(/\bET\.onChange\s*\(/)) out.push('寫了 "together":true，但沒有用 ET.onChange()，所以不能一起記')
     return out
 }
 
@@ -126,6 +131,15 @@ ${PAGE_DATA.map(d => `- ${d.id}：${d.name}。${d.desc}`).join('\n')}
 - await ET.save(資料)：存這一頁自己的東西，例如勾了哪些。整份覆蓋，要能轉成 JSON，最多 ${PAGE_LIMITS.data / 1024} KB。存好回傳 true，太大回傳 false。會跟著使用者的帳號同步。
 - ET.open(網址)：請 App 打開外部網站，只收 https。App 會先讓使用者看過網址再開。一般的 <a href="https://…"> 也會這樣處理。
 - 每一站的 id 不會變，可以拿來對照自己存的東西。使用者換一趟行程時，頁面會重新打開；存的東西是所有行程共用的，要分開的話用行程的 start 和 title 當 key。
+
+## 和旅伴一起記（使用者可能會把頁面分享給旅伴，大家記在同一份）
+會存一整份清單的頁面都照這樣做，並在開頭的說明加上 "together":true。做不到就不要寫。
+- 清單裡每一筆都要有自己的 id（文字），一建立就不變、不重複。同樣的東西應該算同一筆時，直接用名稱當 id；其他用 crypto.randomUUID()。清單裡面還有清單時，裡面每一筆也要有 id。
+- 只記勾了哪些時，存一個文字清單就好，例如 ["a1","a3"]，不用 id。
+- ET.onChange(資料 => { … })：旅伴記了東西時會收到最新的整份資料。用它換掉手上的資料、重畫畫面，不要清掉使用者正在填的欄位。
+- 順序很重要：先 data = await ET.load()，把資料放好，再呼叫 ET.onChange。
+- 改資料前不要自己留舊的一份再整份蓋回去；「復原」只補回那一筆。
+- 一起記時，collect 和 been 一定拿到 null。
 
 ## 資料長這樣（這是範例，不是使用者的真實資料）
 ${Object.entries(SAMPLE).map(([k, v]) => `ET.get('${k}') → ${JSON.stringify(v)}`).join('\n')}

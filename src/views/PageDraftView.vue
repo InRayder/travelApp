@@ -33,7 +33,8 @@
         </div>
 
         <div class="space-y-5">
-          <p v-if="page.draft.source === 'share'" class="rounded-2xl bg-[#E9F0F5] p-3 text-sm leading-relaxed" data-test="page-from">{{ page.from?.by || '旅伴' }} 分享的，沒有人審過。啟用後是你自己的一份，記的東西只有你看得到。</p>
+          <p v-if="page.draft.source === 'share'" class="rounded-2xl bg-[#E9F0F5] p-3 text-sm leading-relaxed" data-test="page-from">{{ page.from?.by || '旅伴' }} 分享的，沒有人審過。{{ page.draft.together && page.from?.room ? '這一頁是一起記的：在那一趟裡，你記的東西旅伴都看得到，也改得到。它看不到你的圖鑑和「到了」紀錄。' : '啟用後是你自己的一份，記的東西只有你看得到。' }}</p>
+          <p v-if="page.joined && !page.draft.together" class="rounded-2xl bg-[#FFF4D2] p-3 text-sm leading-relaxed" data-test="page-not-together">這一版不能一起記。換了以後，你會變成自己記自己的，旅伴不受影響。</p>
           <section v-if="notes.length" class="rounded-2xl bg-[#FFF4D2] p-3 text-sm" data-test="page-warnings">
             <h2 class="font-bold">有些地方可能不會動</h2>
             <ul class="mt-1 list-disc space-y-1 pl-5"><li v-for="w in notes" :key="w">{{ w }}</li></ul>

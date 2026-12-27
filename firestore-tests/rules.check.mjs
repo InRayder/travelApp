@@ -343,10 +343,32 @@ await t('share: unknown keys rejected', assertFails(setDoc(doc(bob, `${T8}/pages
 await t('share: too big rejected', assertFails(setDoc(doc(bob, `${T8}/pageCode/p_xxxxxx`), { ...code8('u2'), body: 'x'.repeat(210001) })))
 await t('share: owner withdraws others', assertSucceeds(back8(owner, 'p_bbbbbb')))
 await t('share: shares again', assertSucceeds(send8(bob, 'u2', 'p_bbbbbb')))
+// 一起記：代號要對得上目前的分享，每次只能從最新那版往上加
+const R8 = 'r' + 'a'.repeat(20), data8 = (by, rev, more = {}) => ({ v: 1, page: 'p_bbbbbb', body: '{}', rev, by, at: now, ...more })
+const room8 = (id) => `${T8}/pageData/${id}`
+await t('together: no room yet cannot write', assertFails(setDoc(doc(bob, room8(R8)), data8('u2', 1))))
+await t('together: sharer opens room with first record', assertSucceeds((() => { const b = writeBatch(bob); b.set(doc(bob, `${T8}/pages/p_bbbbbb`), { ...share8('u2'), together: true, room: R8 }); b.set(doc(bob, room8(R8)), data8('u2', 1)); return b.commit() })()))
+await t('together: another member writes next rev', assertSucceeds(setDoc(doc(cat, room8(R8)), data8('u4', 2))))
+await t('together: stale rev rejected', assertFails(setDoc(doc(bob, room8(R8)), data8('u2', 2))))
+await t('together: skipping rev rejected', assertFails(setDoc(doc(bob, room8(R8)), data8('u2', 9))))
+await t('together: cannot write as someone else', assertFails(setDoc(doc(cat, room8(R8)), data8('u2', 3))))
+await t('together: member reads', assertSucceeds(getDoc(doc(owner, room8(R8)))))
+await t('together: outsider cannot read', assertFails(getDoc(doc(eve, room8(R8)))))
+await t('together: outsider cannot write', assertFails(setDoc(doc(eve, room8(R8)), data8('u3', 3))))
+await t('together: too big rejected', assertFails(setDoc(doc(cat, room8(R8)), data8('u4', 3, { body: 'x'.repeat(65537) }))))
+await t('together: unknown keys rejected', assertFails(setDoc(doc(cat, room8(R8)), data8('u4', 3, { evil: 1 }))))
+await t('together: other room rejected', assertFails(setDoc(doc(cat, room8('r' + 'b'.repeat(20))), data8('u4', 1))))
+await t('together: member cannot delete', assertFails(deleteDoc(doc(cat, room8(R8)))))
 await t('share: owner archives', assertSucceeds(updateDoc(doc(owner, T8), { archivedAt: now, archivedBy: 'u1' })))
 await t('share: archived cannot share', assertFails(send8(cat, 'u4', 'p_cccccc')))
 await t('share: archived member still reads', assertSucceeds(getDoc(doc(cat, `${T8}/pageCode/p_bbbbbb`))))
+await t('together: archived cannot write', assertFails(setDoc(doc(cat, room8(R8)), data8('u4', 3))))
+await t('together: archived still reads', assertSucceeds(getDoc(doc(cat, room8(R8)))))
 await t('share: archived sharer withdraws', assertSucceeds(back8(bob, 'p_bbbbbb')))
+await updateDoc(doc(owner, T8), { archivedAt: deleteField(), archivedBy: deleteField() })
+await t('together: withdrawn cannot write', assertFails(setDoc(doc(cat, room8(R8)), data8('u4', 3))))
+await t('together: withdrawn still reads', assertSucceeds(getDoc(doc(cat, room8(R8)))))
+await t('together: owner deletes with trip', assertSucceeds(deleteDoc(doc(owner, room8(R8)))))
 // 封存：擁有者封存後大家只能看，少數屬於自己的還能改
 const T9 = 'trips/t9'
 const lock9 = { lockedAt: now, currency: 'JPY', transfers: [{ from: 'x1', to: 'x2', amount: 100 }], paid: {} }
