@@ -589,6 +589,19 @@ service cloud.firestore {
       }
     }
 
+    // 用連結給朋友的行程（見 src/services/tripLinks.ts）：和 pageLinks 一樣，有連結、有登入、還沒過期就能讀，不能改；內容是挑過的（沒有日期、備註、旅伴、花費）
+    match /tripLinks/{code} {
+      allow get: if signedIn() && (resource.data.uid == me() || resource.data.expiresAt > request.time);
+      allow list: if signedIn() && resource.data.uid == me();
+      allow create: if signedIn() && code.matches('^[a-z0-9]{24}$')
+        && request.resource.data.keys().hasOnly(['v', 'uid', 'by', 'trip', 'name', 'body', 'expiresAt'])
+        && request.resource.data.v is int && request.resource.data.uid == me() && shortText(request.resource.data.by, 40)
+        && shortText(request.resource.data.trip, 80) && shortText(request.resource.data.name, 80) && shortText(request.resource.data.body, 250000)
+        && request.resource.data.expiresAt is timestamp && request.resource.data.expiresAt > request.time
+        && request.resource.data.expiresAt < request.time + duration.value(26, 'h');
+      allow delete: if signedIn() && resource.data.uid == me();
+    }
+
     // 其他一律禁止，包含 App 提供的 AI 用的 aiInvites／aiAccess／aiUsage（只有 api/ai.js 的 Admin SDK 能讀寫）
     match /{document=**} {
       allow read, write: if false;

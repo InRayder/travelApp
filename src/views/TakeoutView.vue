@@ -52,6 +52,7 @@
         </section>
 
         <WallpaperCard />
+        <TripLinkCard v-if="auth.configured" />
 
         <!-- LINE 和地圖：都是一次一天 -->
         <section class="card" data-test="takeout-day">
@@ -100,6 +101,7 @@
 import { computed, ref, watch } from 'vue'
 import ConfirmModal from '../components/ConfirmModal.vue'
 import WallpaperCard from '../components/takeout/WallpaperCard.vue'
+import TripLinkCard from '../components/takeout/TripLinkCard.vue'
 import { useConfirmModal } from '../composables/useConfirmModal'
 import { calendarState, createFeed, deviceKind, feedUrl, googleAddUrl, loadFeeds, setFeedNotes, webcalUrl } from '../services/calendarFeed'
 import { useAuthStore } from '../stores/auth'

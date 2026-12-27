@@ -7,38 +7,22 @@
 import { reactive } from 'vue'
 import { getCloudUser } from './cloudSync'
 import { getFirebase } from './firebase'
+import { explain, HOUR, isDenied, LINK_CODE as CODE, LINK_HOURS, millis, newCode, pendingLink, shareUrl } from './linkShare'
 import { addDraft, cleanVersion, fingerprint, LINK_TRIP, myPages, PAGE_ID, pageCode, type MyPage, type PageVersion } from './myPages'
 import { payProfile } from './payProfile'
 import { getTripStorageKey, useTripListStore } from '../stores/tripList'
 import { accountWords, findPrivate, tripWords, type PrivateHit } from '../utils/pagePrivacy'
 
 export const LINK_PARAM = 'page'
-export const LINK_HOURS = 24
-const HOUR = 3600000
-const CODE = /^[a-z0-9]{24}$/
+export { hoursLeft, LINK_HOURS } from './linkShare'
 
 export interface PageLink extends PageVersion { code: string; /** 分享的人那邊的頁面 id */ page: string; uid: string; by: string; expires: number }
 
 export function readLink(code: string, d: Record<string, unknown> | undefined): PageLink | null {
     const v = d && CODE.test(code) && PAGE_ID.test(String(d.page)) && typeof d.uid === 'string' ? cleanVersion({ ...d, source: 'share' }) : null
-    const until = (d?.expiresAt as { toMillis?: () => number } | undefined)?.toMillis?.() || 0
-    return v && { ...v, code, page: String(d!.page), uid: String(d!.uid), by: typeof d!.by === 'string' ? d!.by.slice(0, 40) : '', expires: until }
+    return v && { ...v, code, page: String(d!.page), uid: String(d!.uid), by: typeof d!.by === 'string' ? d!.by.slice(0, 40) : '', expires: millis(d!.expiresAt) }
 }
-/** openExternalBrowser 是 LINE 認得的參數：直接用手機的瀏覽器開，LINE 裡面的瀏覽器不能用 Google 登入 */
-export const linkUrl = (code: string) => `${location.origin}/?${LINK_PARAM}=${code}&openExternalBrowser=1`
-export const hoursLeft = (l: PageLink, now = Date.now()) => Math.max(1, Math.ceil((l.expires - now) / HOUR))
-
-function explain(e: unknown, what: string): Error {
-    console.warn('[pageLinks]', what, e)
-    if (String((e as { code?: string })?.code || '').includes('permission-denied')) return new Error(`${what}，管理者可能還沒更新資料庫規則`)
-    return new Error(`${what}，連上網路後再試一次`)
-}
-const newCode = () => {
-    // 256 除以 36 不整除，超過 252 的重抽，每個字的機會才一樣
-    let s = ''
-    while (s.length < 24) for (const b of crypto.getRandomValues(new Uint8Array(32))) if (b < 252 && s.length < 24) s += (b % 36).toString(36)
-    return s
-}
+export const linkUrl = (code: string) => shareUrl(LINK_PARAM, code)
 
 // ---- 分享的人 ----
 /** 我做的、還沒過期的連結。一頁一個 */
@@ -119,23 +103,9 @@ export async function deleteMyLinks(uid: string) {
 }
 
 // ---- 拿到連結的人 ----
-const PENDING = 'easy_trip_pending_page_v1'
-export const pendingPage = reactive({ code: '' })
-/** App 啟動時呼叫：登入可能會整頁跳走再回來，所以先記在手機 */
-export function capturePageLink() {
-    const url = new URL(location.href), code = url.searchParams.get(LINK_PARAM)
-    if (code != null) {
-        // 網址不完整也留著，才能說「連結不能用了」，不會按了卻什麼都沒有
-        localStorage.setItem(PENDING, CODE.test(code) ? code : 'x')
-        url.searchParams.delete(LINK_PARAM)
-        history.replaceState(history.state, '', url.pathname + url.search + url.hash)
-    }
-    pendingPage.code = localStorage.getItem(PENDING) || ''
-}
-export function clearPageLink() {
-    localStorage.removeItem(PENDING)
-    pendingPage.code = ''
-}
+const pending = pendingLink(LINK_PARAM, 'easy_trip_pending_page_v1')
+/** App 啟動時呼叫 capturePageLink */
+export const pendingPage = pending.state, capturePageLink = pending.capture, clearPageLink = pending.clear
 
 /** 過期、收回、打錯都一樣讀不到，回傳 null */
 export async function fetchLink(code: string): Promise<PageLink | null> {
@@ -146,7 +116,7 @@ export async function fetchLink(code: string): Promise<PageLink | null> {
         const l = readLink(code, (await getDocFromServer(doc(db, 'pageLinks', code))).data())
         return l && l.expires > Date.now() ? l : null
     } catch (e) {
-        if (String((e as { code?: string })?.code || '').includes('permission-denied')) return null
+        if (isDenied(e)) return null
         throw new Error('讀不到這個連結，連上網路後再試一次')
     }
 }
