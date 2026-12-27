@@ -93,10 +93,12 @@ export default defineConfig({
         },
         // Android 長按 App 圖示的捷徑（iOS 不支援）
         shortcuts: [
-          { name: '今天', short_name: '今天', url: '/today', icons: [{ src: `${iconDir}pwa-192x192.png`, sizes: '192x192' }] },
+          // 手機只顯示前面幾個，最常用的放前面，順序跟阿琵的快速動作一樣
           { name: '拍收據記帳', short_name: '拍收據', url: '/today?snap=receipt', icons: [{ src: `${iconDir}pwa-192x192.png`, sizes: '192x192' }] },
+          { name: '記一筆', short_name: '記一筆', url: '/accounting?add=1', icons: [{ src: `${iconDir}pwa-192x192.png`, sizes: '192x192' }] },
+          { name: '出示票券', short_name: '票券', url: '/today?find=ticket', icons: [{ src: `${iconDir}pwa-192x192.png`, sizes: '192x192' }] },
           { name: '拍菜單翻譯', short_name: '拍菜單', url: '/today?snap=menu', icons: [{ src: `${iconDir}pwa-192x192.png`, sizes: '192x192' }] },
-          { name: '記一筆', short_name: '記一筆', url: '/accounting?add=1', icons: [{ src: `${iconDir}pwa-192x192.png`, sizes: '192x192' }] }
+          { name: '今天', short_name: '今天', url: '/today', icons: [{ src: `${iconDir}pwa-192x192.png`, sizes: '192x192' }] }
         ],
         icons: [
           {

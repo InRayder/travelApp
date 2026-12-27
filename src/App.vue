@@ -107,7 +107,7 @@ import { useTripListStore } from './stores/tripList.ts'
 import AppHeader from './components/AppHeader.vue'
 import BottomNav from './components/BottomNav.vue'
 import PhoneHost from './components/phone/PhoneHost.vue'
-import { ownHeader } from './composables/usePhone'
+import { openFind, ownHeader } from './composables/usePhone'
 import TripSwitcherModal from './components/TripSwitcherModal.vue'
 import ArchiveModal from './components/ArchiveModal.vue'
 import { canArchive, openArchive } from './services/archive'
@@ -295,6 +295,12 @@ onMounted(() => {
     const snap = route.query.snap
     if (snap === 'receipt' || snap === 'menu') {
       if (aiAvailable.value) openAiSnap(snap)
+      router.replace({ path: route.path })
+      return
+    }
+    // Android 捷徑「出示票券」：/today?find=ticket 列出有票券的站
+    if (route.query.find === 'ticket') {
+      if (isPhone.value) openFind('ticket')
       router.replace({ path: route.path })
       return
     }

@@ -98,6 +98,26 @@ export function moveTo(p: MenuPrefs, id: string, place: Place, at?: number): Men
 /** 放進選單列：手機放滿了就排最後一個，原本那個往後移（手機上從「更多」打開） */
 export const barSlot = (bar: unknown[], size: number) => Math.min(bar.length, size - 1)
 
+/**
+ * 手機底部選單的第 at 格換成 id。shown 是現在看得到的那幾格。
+ * 已經在別格就對調；不然原本那個退到看得到的後面，手機上改從「更多」最前面打開。
+ */
+export function putBar(p: MenuPrefs, shown: string[], at: number, id: string): MenuPrefs {
+  const out = placesOf(p), old = shown[at]
+  if (old === id) return p
+  if (shown.includes(id)) {
+    if (!old) return p
+    out.bar = out.bar.map(x => x === id ? old : x === old ? id : x)
+    return { ...out, links: p.links }
+  }
+  for (const k of PLACES) out[k] = out[k].filter(x => x !== id)
+  const last = shown[shown.length - 1]
+  if (!old) { out.bar.splice(last ? out.bar.indexOf(last) + 1 : 0, 0, id); return { ...out, links: p.links } }
+  out.bar[out.bar.indexOf(old)] = id
+  out.bar.splice(out.bar.indexOf(old === last ? id : last) + 1, 0, old)
+  return { ...out, links: p.links }
+}
+
 /** 拖完之後三個位置的順序；畫面上沒列出來的（不認得的）接在後面 */
 export function reorder(p: MenuPrefs, next: Record<Place, string[]>): MenuPrefs {
   const now = placesOf(p), listed = new Set(PLACES.flatMap(k => next[k]))

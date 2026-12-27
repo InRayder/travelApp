@@ -29,52 +29,31 @@
   <Transition name="slide-up">
     <div 
       v-if="isMoreMenuOpen" 
-      class="fixed bottom-0 left-0 right-0 z-[70] bg-white rounded-t-3xl shadow-2xl pb-safe overflow-hidden"
-      :style="layer(3)"
+      role="dialog" aria-modal="true" aria-label="更多"
+      class="fixed bottom-0 left-0 right-0 z-[70] max-h-[88dvh] flex flex-col bg-[#FDFCF6] text-[#2E2C29] rounded-t-3xl shadow-2xl pb-safe overflow-hidden"
+      :style="{ ...layer(3), ...(pull ? { transform: `translateY(${pull}px)`, transition: 'none' } : {}) }"
     >
-      <!-- 拉動條指示器 -->
-      <div class="flex justify-center pt-3 pb-2">
-        <div class="w-10 h-1 bg-gray-300 rounded-full"></div>
-      </div>
-      
-      <div class="absolute top-2 right-3">
-        <button type="button" class="h-11 px-3 rounded-xl text-sm font-bold text-[#8A6A00] hover:bg-amber-50" data-test="more-edit" @click="editMenu"><font-awesome-icon icon="fa-solid fa-pen" class="mr-1.5 text-xs" />編輯</button>
-      </div>
-      <!-- 選單項目：上面是「這趟旅行」的功能，下面是跨旅程的「我的」，避免搞混看的是哪一趟 -->
-      <div class="max-h-[70dvh] overflow-y-auto">
-        <template v-for="g in groups" :key="g.title">
-          <div class="px-6 pt-3 pb-1 pr-24 flex items-baseline gap-2 min-w-0" :class="g.line ? 'border-t border-gray-100' : ''">
-            <h3 class="shrink-0 text-sm font-bold text-jp-dark">{{ g.title }}</h3>
-            <span class="text-xs text-gray-500 truncate" :data-test="g.id === 'trip' ? 'more-trip-title' : undefined">{{ g.note }}</span>
-          </div>
-          <div class="px-4 pt-1 pb-3 grid grid-cols-4 gap-2">
-            <button
-              v-for="item in g.items" :key="item.id" type="button" class="more-item"
-              :class="item.to === route.path ? 'bg-amber-50 text-jp-mustard' : 'text-gray-600 hover:bg-gray-50'"
-              :aria-current="item.to === route.path ? 'page' : undefined"
-              :data-test="`more-${item.id}`" @click="pick(item)"
-            >
-              <span class="more-icon relative" :class="item.to === route.path ? 'bg-amber-100' : 'bg-gray-100'" :style="item.color ? { background: item.color } : undefined"><span v-if="item.isNew" class="absolute -top-1.5 -right-2 px-1.5 rounded-full bg-[#C2363B] text-white text-[10px] font-bold">新</span><font-awesome-icon :icon="item.icon" class="text-xl" /></span>
-              <span class="text-xs font-medium max-w-full truncate">{{ item.label }}</span>
+      <!-- 往下拉就收起來 -->
+      <div class="shrink-0 h-7 flex justify-center items-center touch-none" data-test="more-grab" @pointerdown="grab" @pointermove="drag" @pointerup="drop" @pointercancel="pull = 0; from = null"><span class="w-10 h-1.5 bg-[#D9CFB8] rounded-full"></span></div>
+      <!-- 上面是「這趟旅行」的功能，下面是跨旅程的「我的」，避免搞混看的是哪一趟 -->
+      <div class="flex-1 min-h-0 overflow-y-auto px-3">
+        <section v-for="g in groups" :key="g.id" class="pb-2">
+          <h3 class="px-2 pt-1.5 flex items-baseline gap-2 min-w-0"><span class="shrink-0 text-[15px] font-black">{{ g.title }}</span><span class="text-[13px] text-[#6A645A] truncate" :data-test="g.id === 'trip' ? 'more-trip-title' : undefined">{{ g.note }}</span></h3>
+          <div class="grid grid-cols-4 gap-1">
+            <button v-for="item in g.items" :key="item.id" type="button" class="more-item" :aria-current="item.to === route.path ? 'page' : undefined" :data-test="`more-${item.id}`" @click="pick(item)">
+              <span class="more-icon relative" :style="{ background: item.to === route.path ? '#E6B422' : item.color || '#F3ECDA' }"><span v-if="item.isNew" class="absolute -top-1.5 -right-2 px-1.5 rounded-full bg-[#C2363B] text-white text-[11px] font-bold">新</span><font-awesome-icon :icon="item.icon" class="text-lg" /></span>
+              <span class="max-w-full truncate">{{ item.label }}</span>
             </button>
           </div>
-        </template>
+        </section>
       </div>
 
-      <div class="px-4 pt-3 pb-2 flex gap-2 border-t border-gray-100">
+      <!-- 拇指按得到的地方：右下角關閉，跟打開時同一個位置 -->
+      <div class="shrink-0 px-3 pt-2.5 flex gap-2 border-t border-[#EAE3D0]">
         <button type="button" class="more-tool" data-test="more-find" @click="tool(() => openFind())"><font-awesome-icon icon="fa-solid fa-magnifying-glass" />找東西</button>
         <button v-if="aiAvailable" type="button" class="more-tool" data-test="more-ai" @click="tool(openAi)"><font-awesome-icon icon="fa-solid fa-wand-magic-sparkles" />AI 助理</button>
-        <button type="button" class="more-tool" data-test="more-quick" @click="tool(() => openSheet('custom'))"><font-awesome-icon icon="fa-solid fa-pen" />自訂阿琵</button>
-      </div>
-
-      <!-- 取消按鈕 -->
-      <div class="px-4 pb-4">
-        <button 
-          @click="closeMoreMenu"
-          class="w-full py-3 rounded-xl bg-gray-100 text-gray-600 font-medium hover:bg-gray-200 transition-colors"
-        >
-          取消
-        </button>
+        <button type="button" class="more-tool" data-test="more-edit" @click="editMenu"><font-awesome-icon icon="fa-solid fa-pen" />自訂</button>
+        <button type="button" class="more-tool more-close" aria-label="關閉" data-test="more-close" @click="closeMoreMenu"><font-awesome-icon icon="fa-solid fa-xmark" /></button>
       </div>
     </div>
   </Transition>
@@ -87,7 +66,7 @@ import { useRoute, useRouter } from 'vue-router'
 import { useTripStore } from '../stores/trip.ts'
 import { settingsLayer } from '../composables/useZIndex'
 import { openAiSnap } from '../composables/useAiSnap'
-import { openFind, openSheet, phone } from '../composables/usePhone'
+import { openFind, phone } from '../composables/usePhone'
 import { useAiAvailable } from '../composables/useAiAvailable'
 import { BAR_SIZE, type MenuItem } from '../data/menuItems'
 import { menuPrefs, openLink, seenNew } from '../services/menu'
@@ -122,6 +101,13 @@ const closeMoreMenu = () => {
   isMoreMenuOpen.value = false
 }
 
+/** 抓著上緣往下拉 */
+const pull = ref(0)
+const from = ref<number | null>(null)
+const grab = (e: PointerEvent) => { from.value = e.clientY; (e.currentTarget as HTMLElement).setPointerCapture?.(e.pointerId) }
+const drag = (e: PointerEvent) => { if (from.value !== null) pull.value = Math.max(0, e.clientY - from.value) }
+const drop = () => { if (pull.value > 70) closeMoreMenu(); pull.value = 0; from.value = null }
+
 const pick = (item: MenuItem) => {
   closeMoreMenu()
   seenNew(item)
@@ -152,9 +138,11 @@ const layer = (offset: number) => settingsLayer.value ? { zIndex: settingsLayer.
 </script>
 
 <style scoped>
-.more-item { min-width: 0; display: flex; flex-direction: column; align-items: center; gap: 8px; padding: 10px 4px; border-radius: 16px; transition: all .15s; }
-.more-icon { width: 48px; height: 48px; border-radius: 12px; display: flex; align-items: center; justify-content: center; }
-.more-tool { flex: 1; min-width: 0; height: 48px; border-radius: 14px; background: #F3ECDA; color: #2E2C29; font-size: 14px; font-weight: 700; display: flex; align-items: center; justify-content: center; gap: 7px; }
+.more-item { min-width: 0; min-height: 76px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; border-radius: 16px; font-size: 13px; font-weight: 700; }
+.more-item:active { background: #F6F1E4; }
+.more-icon { width: 44px; height: 44px; border-radius: 14px; display: grid; place-items: center; }
+.more-tool { flex: 1; min-width: 0; height: 50px; border-radius: 16px; background: #F3ECDA; font-size: 14px; font-weight: 700; display: flex; align-items: center; justify-content: center; gap: 7px; white-space: nowrap; }
+.more-close { flex: 0 0 60px; background: #2E2C29; color: #fff; font-size: 18px; }
 .tab-item {
   flex: 1; min-width: 0; height: 54px; border-radius: 16px; color: #D7D2C6;
   display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; font-size: 11px;

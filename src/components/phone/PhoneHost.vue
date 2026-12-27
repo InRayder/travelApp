@@ -2,7 +2,7 @@
   <!-- 手機的全域面板：阿琵的快速動作、找東西、怎麼去、下面的提示 -->
   <QuickActions v-if="bar" :actions="actions" @run="run" />
 
-  <CustomSheet :isOpen="phone.sheet === 'custom'" @close="customDone" />
+  <CustomSheet :isOpen="phone.sheet === 'custom'" @close="customDone" @more="() => { close(); store.setSettingsOpen(true, 'menu') }" />
   <FindSheet :isOpen="phone.sheet === 'find'" :purpose="phone.findFor" @close="close" @stop="found" @page="p => { close(); go(p) }" />
   <HowSheet :isOpen="phone.sheet === 'how'" :event="stop?.event || null" :day="stop?.day ?? -1" @close="close" @edit="editTransport" />
   <WeatherSheet :isOpen="phone.sheet === 'weather'" :weather="weather" :now="trip.now.value" @close="close" />
