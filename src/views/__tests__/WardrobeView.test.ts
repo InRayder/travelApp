@@ -7,7 +7,7 @@ vi.mock('../../services/firebase', () => ({ isCloudConfigured: false, firebaseCo
 
 import WardrobeView from '../WardrobeView.vue'
 import { collectionState } from '../../services/collection'
-import { buyGear, looks, owned, points, removeLook, startWardrobe, wear, wearing } from '../../services/wardrobe'
+import { buyGear, homeLook, homeOutfit, looks, owned, points, removeLook, startWardrobe, wear, wearing } from '../../services/wardrobe'
 import { useNotificationStore } from '../../stores/notification'
 import type { TripFacts } from '../../utils/collection'
 
@@ -66,6 +66,45 @@ describe('阿琵的衣櫃', () => {
         removeLook(looks.value[0].id)
         await flushPromises()
         expect(w.find(t('wardrobe-looks')).exists()).toBe(false)
+    })
+    it('主畫面的阿琵：沒存過跟著現在穿的，存了就用第一套，也能自己選', async () => {
+        const w = open()
+        expect(homeOutfit.value).toEqual({ hat: 'bamboo' })
+        await w.find(t('wardrobe-save')).trigger('click')
+        await w.find(t('wardrobe-clear')).trigger('click')
+        await w.find(t('wardrobe-save')).trigger('click')
+        await flushPromises()
+        expect(homeOutfit.value).toEqual({ hat: 'bamboo' })
+        expect(w.findAll(t('wardrobe-look')).map(l => l.find(t('wardrobe-home-mark')).exists())).toEqual([true, false])
+        await w.find(t('wardrobe-home')).trigger('click')
+        expect(homeLook.value!.name).toBe('穿搭 2')
+        expect(homeOutfit.value).toEqual({})
+        expect(w.find(t('wardrobe-home')).text()).toBe('在主畫面')
+        expect(w.find(t('wardrobe-home')).attributes('disabled')).toBeDefined()
+        expect(JSON.parse(localStorage.getItem('easy_trip_wardrobe_v1:me')!).saved.map((l: { home?: boolean }) => l.home)).toEqual([undefined, true])
+        // 選的那套刪掉，就回到第一套
+        removeLook(homeLook.value!.id)
+        expect(homeLook.value!.name).toBe('穿搭 1')
+    })
+    it('存過之後再換帽子，按一下就存起來並放到主畫面', async () => {
+        const w = open()
+        await w.find(t('wardrobe-save')).trigger('click')
+        wear({ on: { feet: 'slip' } })
+        await flushPromises()
+        expect(homeOutfit.value).toEqual({ hat: 'bamboo' })
+        expect(w.find(t('wardrobe-home')).text()).toBe('放主畫面')
+        await w.find(t('wardrobe-home')).trigger('click')
+        expect(homeOutfit.value).toEqual({ feet: 'slip' })
+        expect(looks.value).toHaveLength(2)
+        expect(w.find(t('wardrobe-home')).text()).toBe('在主畫面')
+    })
+    it('主畫面的背景可以選，記在這台裝置', async () => {
+        const w = open()
+        await w.find(t('home-back-wardrobe')).trigger('click')
+        expect(w.find(t('home-back-wardrobe')).attributes('aria-checked')).toBe('true')
+        expect(localStorage.getItem('easy_trip_home_back_v1')).toBe('wardrobe')
+        await w.find(t('home-back-weather')).trigger('click')
+        expect(w.find(t('home-back-wardrobe')).attributes('aria-checked')).toBe('false')
     })
     it('用點數換：不夠只能試穿，夠了換到就穿上，重新讀也還在', async () => {
         collectionState.local = { a: castles(9) }

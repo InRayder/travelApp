@@ -39,6 +39,15 @@
     <!-- Content Area -->
     <div class="flex-1 min-w-0 overflow-y-auto p-6 pb-24" :class="{ 'px-8 pt-[max(28px,env(safe-area-inset-top))] pb-32': !isPhone }">
       <div class="grid gap-4">
+        <!-- 給店員、司機看的大字卡 -->
+        <div class="max-w-[1100px] w-full mx-auto grid grid-cols-2 gap-3" data-test="show-cards">
+          <button type="button" class="min-h-[76px] px-4 py-3 rounded-2xl bg-[#F6D568] text-[#2E2C29] text-left flex items-center gap-3" data-test="open-taxi" @click="showCards.mode = 'pick'">
+            <font-awesome-icon icon="fa-solid fa-taxi" class="text-2xl" /><span class="min-w-0"><b class="block text-[17px]">計程車卡</b><span class="block text-[13px] leading-snug">給司機看地址</span></span>
+          </button>
+          <button type="button" class="min-h-[76px] px-4 py-3 rounded-2xl bg-[#F9C9BE] text-[#2E2C29] text-left flex items-center gap-3" data-test="open-food" @click="showCards.mode = 'diet'">
+            <font-awesome-icon icon="fa-solid fa-utensils" class="text-2xl" /><span class="min-w-0"><b class="block text-[17px]">飲食卡</b><span class="block text-[13px] leading-snug">不吃、會過敏</span></span>
+          </button>
+        </div>
         <div v-if="!store.hasDefaultsForLang" class="max-w-[1100px] w-full mx-auto rounded-2xl border border-dashed border-jp-mustard/60 bg-white p-5 text-center space-y-3" data-test="generate-defaults">
           <p class="text-sm text-gray-700">這趟去{{ dest.country }}，還沒有{{ dest.languageName }}的常用句。</p>
           <button
@@ -167,6 +176,7 @@
 
 <script setup lang="ts">
 import { voiceFor } from '../services/displayPrefs'
+import { showCards } from '../composables/useShowCards'
 import { ref, computed, watch } from 'vue'
 import { useConversationStore } from '../stores/conversations'
 import { useTripStore } from '../stores/trip.ts'

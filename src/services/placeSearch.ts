@@ -24,6 +24,47 @@ export function pointFromText(text: string): { lat: number; lng: number } | null
     return p && Math.abs(p.lat) <= 90 && Math.abs(p.lng) <= 180 ? p : null
 }
 
+/** 當地寫法的店名和地址（給司機看的大字卡）。sure：用店名找到的；false 是只照座標查到附近的地址 */
+export interface LocalPlace { name: string; addr: string; sure: boolean }
+
+/** 照那個國家的寫法排地址。查到的常常沒有門牌，所以只當草稿，要請使用者核對 */
+export function localAddr(r: any, lang: string): string {
+    const a = r?.address || {}, full = String(r?.display_name || '')
+    if (a.country_code === 'jp' && lang === 'ja') {
+        const town = a.quarter || a.neighbourhood || ''
+        // 「中洲」和「中洲五丁目」兩層都有時，用比較細的那層
+        const block = [a.neighbourhood, a.administrative].find(x => x && town && x !== town && String(x).startsWith(town))
+        return [a.province || a.state, a.city || a.town || a.village || a.county, a.suburb || a.city_district, block || town, a.house_number].filter(Boolean).join('')
+    }
+    if (a.country_code === 'kr' && lang === 'ko') {
+        return [a.city || a.province || a.state, a.borough || a.county, a.road || a.quarter, a.house_number].filter(Boolean).join(' ')
+    }
+    const name = String(r?.name || '')
+    return full.split(', ').filter(x => x && x !== name && x !== a.country).join(', ')
+}
+
+export async function findLocal(q: string, lang: string, ctx: Ctx): Promise<LocalPlace | null> {
+    const params = { format: 'jsonv2', addressdetails: '1', 'accept-language': lang }
+    const url = (path: string, more: Record<string, string>) => {
+        const u = new URL(path, HOST)
+        Object.entries({ ...params, ...more }).forEach(([k, v]) => u.searchParams.set(k, v))
+        return u
+    }
+    const near = ctx.near
+    const country: Record<string, string> = ctx.country && /^[a-z]{2}$/.test(ctx.country) ? { countrycodes: ctx.country } : {}
+    for (const v of searchVariants(q.trim().slice(0, 100), ctx.country).slice(0, 2)) {
+        // 有座標就只認附近 1 公里內的，免得拿到別家同名的店
+        const box: Record<string, string> = near ? { bounded: '1', viewbox: [near.lng - .01, near.lat + .009, near.lng + .01, near.lat - .009].map(n => n.toFixed(4)).join(',') } : {}
+        const list = await get(url('search', { ...country, ...box, q: v, limit: '1' }), ctx.signal)
+        const r = Array.isArray(list) ? list[0] : null
+        if (r?.name) return { name: String(r.name).slice(0, 60), addr: localAddr(r, lang).slice(0, 160), sure: true }
+    }
+    if (!near) return null
+    const r = await get(url('reverse', { lat: String(near.lat), lon: String(near.lng), zoom: '18' }), ctx.signal)
+    const addr = localAddr(r, lang).slice(0, 160)
+    return addr ? { name: '', addr, sure: false } : null
+}
+
 interface Ctx { country?: string; near?: { lat: number; lng: number } | null; signal?: AbortSignal }
 
 /** 日本的地名用日文漢字登記，台灣習慣的寫法常找不到 */
@@ -65,31 +106,36 @@ async function ask(q: string, ctx: Ctx, onlyNear: boolean): Promise<FoundPlace[]
     const key = u.search
     const hit = cache.get(key)
     if (hit) return hit
+    const raw = await get(u, ctx.signal)
+    const out: FoundPlace[] = []
+    for (const r of Array.isArray(raw) ? raw : []) {
+        const lat = Number(r?.lat), lng = Number(r?.lon), address = String(r?.display_name || '')
+        const name = String(r?.name || address.split(',')[0] || '').trim()
+        if (!name || !Number.isFinite(lat) || !Number.isFinite(lng)) continue
+        // 同一個地方常有好幾筆（建築、入口、公車站）
+        if (out.some(x => x.name === name && distanceKm(x, { lat, lng })! < .3)) continue
+        out.push({ name: name.slice(0, 60), address: address.slice(0, 120), lat, lng })
+    }
+    cache.set(key, out)
+    return out
+}
+
+/** 排隊問 Nominatim，每秒最多一次 */
+async function get(u: URL, signal?: AbortSignal): Promise<any> {
     const wait = lastAt + gapMs - Date.now()
     lastAt = Date.now() + Math.max(0, wait)
     if (wait > 0) await new Promise(r => setTimeout(r, wait))
     const controller = new AbortController()
     const stop = () => controller.abort()
-    ctx.signal?.addEventListener('abort', stop)
-    if (ctx.signal?.aborted) stop()
+    signal?.addEventListener('abort', stop)
+    if (signal?.aborted) stop()
     const timer = setTimeout(stop, TIMEOUT_MS)
     try {
         const res = await fetch(u.toString(), { signal: controller.signal })
         if (!res.ok) throw new Error(`搜尋失敗：${res.status}`)
-        const raw = await res.json()
-        const out: FoundPlace[] = []
-        for (const r of Array.isArray(raw) ? raw : []) {
-            const lat = Number(r?.lat), lng = Number(r?.lon), address = String(r?.display_name || '')
-            const name = String(r?.name || address.split(',')[0] || '').trim()
-            if (!name || !Number.isFinite(lat) || !Number.isFinite(lng)) continue
-            // 同一個地方常有好幾筆（建築、入口、公車站）
-            if (out.some(x => x.name === name && distanceKm(x, { lat, lng })! < .3)) continue
-            out.push({ name: name.slice(0, 60), address: address.slice(0, 120), lat, lng })
-        }
-        cache.set(key, out)
-        return out
+        return await res.json()
     } finally {
         clearTimeout(timer)
-        ctx.signal?.removeEventListener('abort', stop)
+        signal?.removeEventListener('abort', stop)
     }
 }

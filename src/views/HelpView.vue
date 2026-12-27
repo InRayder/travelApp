@@ -156,8 +156,9 @@
                     <dd class="text-[#5A5348]">{{ f.ai }}</dd>
                   </template>
                 </dl>
+                <HelpShots v-if="HELP_SHOTS[f.id]" :guide="HELP_SHOTS[f.id]" />
                 <template v-if="f.steps?.length">
-                  <div class="mt-3 text-xs font-bold text-[#8A8375]">怎麼用</div>
+                  <div class="mt-3 text-xs font-bold text-[#8A8375]">{{ HELP_SHOTS[f.id] ? '詳細說明' : '怎麼用' }}</div>
                   <ol class="mt-1 flex flex-col gap-1">
                     <li v-for="(step, i) in f.steps" :key="i" class="flex gap-2">
                       <span class="w-5 h-5 rounded-full bg-[#F3E7CA] text-[#8A6A00] text-[11px] font-black flex items-center justify-center shrink-0 mt-0.5">{{ i + 1 }}</span>
@@ -210,11 +211,13 @@
 <script setup lang="ts">
 import { computed, nextTick, onMounted, ref, watch } from 'vue'
 import { useRoute } from 'vue-router'
+import HelpShots from '../components/HelpShots.vue'
 import ScrollRow from '../components/ScrollRow.vue'
 import VersionTag from '../components/fools/VersionTag.vue'
 import { useTripStore } from '../stores/trip'
 import { fools } from '../composables/useFools'
 import { HELP_SECTIONS, HELP_TAGS, allHelpFeatures, matchesHelp, type HelpTag } from '../data/helpContent'
+import { HELP_SHOTS } from '../data/helpShots'
 
 const appName = 'Easy Trip'
 

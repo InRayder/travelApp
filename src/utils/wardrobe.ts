@@ -4,14 +4,16 @@ import type { Collection } from './collection'
 
 /** 每個部位一次一件 */
 export type Outfit = Partial<Record<Slot, string>>
-export interface SavedLook { id: string; name: string; on: Outfit; bg: string }
+export interface SavedLook { id: string; name: string; on: Outfit; bg: string; /** 選來放在主畫面的那一套；都沒選就用第一套 */ home?: true }
 /** 用點數換到的：wearKey → 當時花了幾點 */
 export type Bought = Record<string, number>
 export interface Wardrobe { on: Outfit; bg: string; saved: SavedLook[]; /** 沒換過就沒有這一欄 */ buy?: Bought }
 
 export const MAX_LOOKS = 12
 export const NAME_MAX = 12
-export const emptyWardrobe = (): Wardrobe => ({ on: { hat: 'bamboo', hand: 'bag', feet: 'slip' }, bg: 'meadow', saved: [] })
+/** 一開始穿的那一套 */
+export const STARTER: Outfit = { hat: 'bamboo', hand: 'bag', feet: 'slip' }
+export const emptyWardrobe = (): Wardrobe => ({ on: { ...STARTER }, bg: 'meadow', saved: [] })
 
 export const wearKey = (slot: Slot, id: string) => `${slot}:${id}`
 const START = [...WEARS.filter(w => !w.need && !w.cost).map(w => wearKey(w.slot, w.id)), ...BACKS.filter(b => !b.need).map(b => `bg:${b.id}`)]
@@ -75,11 +77,17 @@ export function cleanWardrobe(raw: unknown): Wardrobe {
     const r = (raw && typeof raw === 'object' ? raw : null) as Partial<Wardrobe> | null
     if (!r) return emptyWardrobe()
     const buy = cleanBought(r.buy)
+    let home = false
+    /** 主畫面只放一套 */
+    const first = (v: unknown): { home?: true } => (v === true && !home ? (home = true, { home: true }) : {})
     return {
         ...(buy ? { buy } : {}), on: cleanOutfit(r.on), bg: cleanBg(r.bg),
-        saved: (Array.isArray(r.saved) ? r.saved : []).filter(s => s && typeof s === 'object').slice(0, MAX_LOOKS).map((s, i) => ({ id: String(s.id || i), name: cleanName(s.name) || `穿搭 ${i + 1}`, on: cleanOutfit(s.on), bg: cleanBg(s.bg) })),
+        saved: (Array.isArray(r.saved) ? r.saved : []).filter(s => s && typeof s === 'object').slice(0, MAX_LOOKS).map((s, i) => ({ id: String(s.id || i), name: cleanName(s.name) || `穿搭 ${i + 1}`, on: cleanOutfit(s.on), bg: cleanBg(s.bg), ...first(s.home) })),
     }
 }
+
+/** 主畫面放哪一套：選好的，沒選就第一套；一套都沒存是 undefined */
+export const homeOf = (saved: SavedLook[]) => saved.find(l => l.home) || saved[0]
 
 /** 同一套穿搭的 key 一樣（跟欄位順序無關） */
 export const outfitKey = (on: Outfit) => WEARS.filter(w => on[w.slot] === w.id).map(w => wearKey(w.slot, w.id)).join()

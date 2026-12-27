@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { clearSearchCacheForTest, pointFromText, searchPlaces, searchVariants, setSearchGapForTest } from '../placeSearch'
+import { clearSearchCacheForTest, findLocal, localAddr, pointFromText, searchPlaces, searchVariants, setSearchGapForTest } from '../placeSearch'
 
 const reply = (rows: unknown, ok = true) => vi.fn(async (_url: string) => ({ ok, status: ok ? 200 : 500, json: async () => rows }))
 const row = (name: string, lat: number, lon: number) => ({ name, display_name: `${name}, 福岡縣`, lat: String(lat), lon: String(lon) })
@@ -55,5 +55,27 @@ describe('搜尋地點', () => {
         expect(f).toHaveBeenCalledTimes(2)
         expect(new URL(f.mock.calls[0][0]).searchParams.has('bounded')).toBe(false)
         expect(new URL(f.mock.calls[1][0]).searchParams.get('bounded')).toBe('1')
+    })
+})
+
+describe('當地寫法的地址', () => {
+    const ichiran = { name: '一蘭', display_name: '一蘭, 2, 中洲五丁目, 中洲, 博多区, 福岡市, 福岡県, 810-0801, 日本', address: { house_number: '2', administrative: '中洲五丁目', quarter: '中洲', suburb: '博多区', city: '福岡市', province: '福岡県', country: '日本', country_code: 'jp' } }
+    it('日本從大寫到小，韓國寫到路名門牌，其他照原本的', () => {
+        expect(localAddr(ichiran, 'ja')).toBe('福岡県福岡市博多区中洲五丁目2')
+        expect(localAddr({ address: { country_code: 'kr', house_number: '48', road: '명동길', borough: '중구', city: '서울특별시' } }, 'ko')).toBe('서울특별시 중구 명동길 48')
+        expect(localAddr({ name: 'Le Café', display_name: 'Le Café, 5, Rue X, Paris, 75001, France', address: { country: 'France' } }, 'fr')).toBe('5, Rue X, Paris, 75001')
+        expect(localAddr({ error: 'Unable to geocode' }, 'ja')).toBe('')
+    })
+    it('用當地語言、只在附近找；找到店名才算確定', async () => {
+        const f = reply([ichiran])
+        vi.stubGlobal('fetch', f)
+        expect(await findLocal('一蘭', 'ja', { country: 'jp', near: { lat: 33.593, lng: 130.404 } })).toEqual({ name: '一蘭', addr: '福岡県福岡市博多区中洲五丁目2', sure: true })
+        const u = new URL(f.mock.calls[0][0])
+        expect([u.searchParams.get('accept-language'), u.searchParams.get('bounded')]).toEqual(['ja', '1'])
+    })
+    it('店名找不到就照座標查，標成不確定；沒有座標就說找不到', async () => {
+        vi.stubGlobal('fetch', vi.fn(async (url: string) => ({ ok: true, json: async () => (url.includes('/reverse') ? { ...ichiran, name: '別家' } : []) })))
+        expect(await findLocal('海景咖啡廳', 'ja', { country: 'jp', near: { lat: 33.6, lng: 130.2 } })).toEqual({ name: '', addr: '福岡県福岡市博多区中洲五丁目2', sure: false })
+        expect(await findLocal('海景咖啡廳', 'ja', { country: 'jp' })).toBeNull()
     })
 })
