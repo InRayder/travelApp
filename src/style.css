@@ -57,27 +57,6 @@
     border: none;
 }
 
-.custom-pin {
-    background-color: #E6B422;
-    width: 24px;
-    height: 24px;
-    border-radius: 50% 50% 50% 0;
-    transform: rotate(-45deg);
-    border: 2px solid #fff;
-    box-shadow: 0 2px 5px rgba(0, 0, 0, 0.2);
-    display: flex;
-    align-items: center;
-    justify-content: center;
-}
-
-.custom-pin::after {
-    content: '';
-    width: 8px;
-    height: 8px;
-    background: #fff;
-    border-radius: 50%;
-}
-
 /* 地圖上的捷運：路線名、站名、要搭的那一段 */
 .metro-label { background: none; border: 0; }
 .metro-label > span {
