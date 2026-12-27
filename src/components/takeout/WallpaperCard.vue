@@ -28,6 +28,7 @@
     </button>
     <p class="mt-2 text-sm leading-relaxed text-[#6E695F]" data-test="wallpaper-how">{{ HOW[device] }}</p>
     <p class="mt-1 text-sm leading-relaxed text-[#6E695F]">只放時間和站名，最多 6 站。住宿、確認碼和備註不會放。行程改了要重新存一張。</p>
+    <WallpaperDaily v-if="auth.configured" :look="style" :size="size" />
   </section>
 </template>
 
@@ -36,6 +37,7 @@ import { computed, onBeforeUnmount, ref, shallowRef, watch } from 'vue'
 import { useOnScreen } from '../../composables/useOnScreen'
 import { deviceKind } from '../../services/calendarFeed'
 import { homeOutfit } from '../../services/wardrobe'
+import { useAuthStore } from '../../stores/auth'
 import { useNotificationStore } from '../../stores/notification'
 import { useTripStore } from '../../stores/trip'
 import { useTripListStore } from '../../stores/tripList'
@@ -44,6 +46,7 @@ import { downloadFiles, shareFiles } from '../../utils/shareFiles'
 import { dayLabel } from '../../utils/takeout'
 import { tripPhase } from '../../utils/today'
 import { WALLPAPERS, wallpaperData, wallpaperSize, type WallpaperStyle } from '../../utils/wallpaper'
+import WallpaperDaily from './WallpaperDaily.vue'
 
 const HOW = {
   iphone: '在分享選單選「儲存影像」，再到「照片」打開它，按分享 →「作為背景圖片」。',
@@ -53,7 +56,7 @@ const HOW = {
 const KEY = 'easy_trip_wallpaper_v1'
 const read = (): WallpaperStyle => { try { return WALLPAPERS.find(s => s.id === localStorage.getItem(KEY))?.id || 'collage' } catch { return 'collage' } }
 
-const store = useTripStore(), tripList = useTripListStore(), notify = useNotificationStore()
+const auth = useAuthStore(), store = useTripStore(), tripList = useTripListStore(), notify = useNotificationStore()
 const device = deviceKind()
 const size = wallpaperSize(window.screen.width, window.screen.height, window.devicePixelRatio)
 const style = ref<WallpaperStyle>(read())
