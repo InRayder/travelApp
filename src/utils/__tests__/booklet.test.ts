@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { Day, Event } from '../../stores/types'
-import { BOARD_COLS, bingoCard, bingoPool, boardAt, boardOf, cleanPages, defaultPages, INNER, MAX_BOOKS, missingDays, missionsOf, newGame, packDays, playTurn, putPage, SHEET_ORDER, swapPages, type Square } from '../booklet'
+import { BOARD_COLS, bingoCard, bingoPool, boardAt, boardOf, cleanPages, defaultPages, INNER, MAX_BOOKS, missingDays, missionsOf, newGame, packDays, placeFor, playTurn, putPage, SHEET_ORDER, swapPages, tripBrief, type InnerPage, type Square } from '../booklet'
 
 const ev = (time: string, title: string, category: Event['category'] = 'fun') => ({ id: title, time, title, category }) as unknown as Event
 const day = (i: number, n: number) => ({ dateStr: `1/${i + 4} (Mon)`, events: Array.from({ length: n }, (_, k) => ev(`${String(9 + k).padStart(2, '0')}:00`, `第${i}天${k}站`)) }) as unknown as Day
@@ -106,4 +106,25 @@ describe('雙六', () => {
         expect(playTurn(r.game, b, 1).game).toBe(r.game)
     })
     it('一個人玩停一次也不會卡住', () => { expect(playTurn(newGame(1), [sq(), sq({ stop: true }), sq()], 1).game).toMatchObject({ turn: 0, rest: [false] }) })
+})
+
+describe('請 Claude 做的頁', () => {
+    it('還沒讀好時先留著，讀好了沒有的才拿掉', () => {
+        const raw = ['day:0', 'b_abc123', 'b_gone00', 'help']
+        expect(cleanPages(raw, 1)!.slice(0, 4)).toEqual(raw)
+        expect(cleanPages(raw, 1, { made: ['b_abc123'] })!.slice(0, 3)).toEqual(['day:0', 'b_abc123', 'help'])
+    })
+    it('放進書裡時不會換掉行程和應急頁', () => {
+        const pages: InnerPage[] = ['day:0', 'day:1', 'help', 'bingo', 'mission', 'b_abc123']
+        expect(placeFor(pages, 3)).toBe(3)
+        expect(placeFor(pages, 0)).toBe(4)
+        expect(placeFor(pages, null)).toBe(4)
+        expect(placeFor(pages, 5)).toBe(4)
+        expect(placeFor(['day:0', 'blank', 'say', 'help'], null)).toBe(1)
+        expect(placeFor(['day:0', 'day:1'], null)).toBe(1)
+    })
+    it('給 Claude 看的行程只有站名和時間', () => {
+        const d = { dateStr: '1/4 (Mon)', events: [{ ...ev('12:00', '一蘭'), cost: 777, notes: '備註X', booking: { code: 'CODE9' } }, ev('10:00', '門司港')] } as unknown as Day
+        expect(tripBrief('九州', { country: '日本', city: '福岡' }, [d])).toBe('九州（日本 福岡）\n第 1 天 1/4 (Mon)：10:00 門司港、12:00 一蘭')
+    })
 })

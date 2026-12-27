@@ -29,9 +29,12 @@ export const EXTRA_PAGES = [
     { id: 'diet', name: '不能吃的' }, { id: 'blank', name: '空白頁' },
 ] as const
 export type ExtraPage = (typeof EXTRA_PAGES)[number]['id']
-export type InnerPage = ExtraPage | `day:${number}`
-/** 沒有資料就不能選的頁 */
-export interface Has { diet?: boolean; list?: boolean }
+/** b_ 開頭的是請 Claude 做的（services/bookPages.ts） */
+export type MadePageId = `b_${string}`
+export type InnerPage = ExtraPage | `day:${number}` | MadePageId
+export const isMade = (id: string): id is MadePageId => id.startsWith('b_')
+/** 沒有資料就不能選的頁。made：Claude 做的有哪些；還沒讀好就不給，書裡的先留著 */
+export interface Has { diet?: boolean; list?: boolean; made?: string[] }
 
 // ---- 每天的行程排進頁 ----
 export interface DayBlock { index: number; date: string; week: string; stops: { time: string; title: string }[]; /** 放不下的站數 */ more: number }
@@ -82,7 +85,7 @@ export function cleanPages(raw: unknown, dayPages: number, has: Has = {}): Inner
     const known = new Set<string>([...EXTRA_PAGES.map(p => p.id).filter(id => (id !== 'diet' || has.diet) && (id !== 'list' || has.list)), ...Array.from({ length: dayPages }, (_, i) => `day:${i}`)])
     const seen = new Set<string>()
     const ok = raw.filter((id): id is InnerPage => {
-        if (typeof id !== 'string' || !known.has(id) || (id !== 'blank' && seen.has(id))) return false
+        if (typeof id !== 'string' || !(known.has(id) || (isMade(id) && (has.made?.includes(id) ?? true))) || (id !== 'blank' && seen.has(id))) return false
         seen.add(id)
         return true
     })
@@ -96,9 +99,25 @@ export function putPage(pages: InnerPage[], at: number, id: InnerPage): InnerPag
     out[at] = id
     return out
 }
+/**
+ * 新的一頁要放哪：翻到的那頁；沒翻到裡面、或翻到的是行程和應急頁，就從後面找一頁可以換的
+ */
+export function placeFor(pages: InnerPage[], open: number | null): number {
+    const spare = (i: number) => !!pages[i] && pages[i] !== 'help' && !pages[i].startsWith('day:')
+    // 剛放進去的下一頁通常是再放一頁，不要把上一張換掉
+    if (open !== null && spare(open) && !isMade(pages[open])) return open
+    const list = pages.map((_, i) => i).filter(spare).reverse()
+    return list.find(i => pages[i] === 'blank') ?? list.find(i => !isMade(pages[i])) ?? list[0] ?? open ?? pages.length - 1
+}
 export const swapPages = (pages: InnerPage[], a: number, b: number): InnerPage[] => (pages[a] && pages[b] ? pages.map((p, i) => (i === a ? pages[b] : i === b ? pages[a] : p)) : pages)
 /** 沒放進書裡的行程頁 */
 export const missingDays = (pages: InnerPage[], dayPages: number) => Array.from({ length: dayPages }, (_, i) => i).filter(i => !pages.includes(`day:${i}`))
+
+/** 給 Claude 看的行程摘要：只有每天的站名和時間，其他都不給 */
+export function tripBrief(title: string, dest: { country?: string; city?: string } | undefined, days: Day[]): string {
+    const stops = (d: Day) => [...(d.events || [])].filter(Boolean).sort(byTime).map(e => `${e.time || ''} ${plainTitle(e.title || '')}`.trim()).join('、')
+    return [`${title || '我的旅程'}${dest?.city || dest?.country ? `（${[dest.country, dest.city].filter(Boolean).join(' ')}）` : ''}`, ...days.map((d, i) => `第 ${i + 1} 天 ${d.dateStr || ''}：${stops(d) || '還沒排'}`)].join('\n')
+}
 
 // ---- 固定的亂數：同一個人、同一趟每次打開都一樣 ----
 export function shuffled<T>(list: readonly T[], key: string): T[] {

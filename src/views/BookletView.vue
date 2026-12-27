@@ -16,13 +16,25 @@
 </template>
 
 <script setup lang="ts">
-import { ref } from 'vue'
-import { useRouter } from 'vue-router'
+import { ref, watch } from 'vue'
+import { useRoute, useRouter } from 'vue-router'
 import A4Booklet from '../components/booklet/A4Booklet.vue'
 import PocketBook from '../components/booklet/PocketBook.vue'
+import { useTripStore } from '../stores/trip'
+import { useTripListStore } from '../stores/tripList'
 
 const KINDS = [{ id: 'pocket', name: '折成小書' }, { id: 'a4', name: 'A4 大本' }] as const
 const kind = ref<'pocket' | 'a4'>('pocket')
-const router = useRouter()
+const router = useRouter(), route = useRoute()
+const store = useTripStore(), trips = useTripListStore()
+// Claude 給的連結（?draft=…&trip=…）指到別趟行程時直接切過去；只切一次，之後使用者自己換行程不會被拉回來
+let jumped = false
+watch(() => trips.trips.find(t => t.id === route.query.trip)?.id, id => {
+  if (!id || jumped) return
+  jumped = true
+  if (id === store.id) return
+  trips.setActiveTrip(id)
+  store.loadData(id)
+}, { immediate: true })
 const goBack = () => { if (window.history.length > 1) router.back(); else void router.push('/') }
 </script>
