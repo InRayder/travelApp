@@ -91,6 +91,7 @@
       <ArchiveModal />
       <CloudMigrationModal v-if="authStore.configured && !isConsent" />
       <JoinTripModal v-if="authStore.configured" />
+      <PageLinkModal v-if="authStore.configured && pendingPage.code && !pendingInvite.code" />
       <TravelerPickModal v-if="authStore.configured && !isConsent" />
     </div>
   </div>
@@ -172,6 +173,8 @@ import GlobalNotification from './components/GlobalNotification.vue'
 import TabletNav from './components/tablet/TabletNav.vue'
 import CloudMigrationModal from './components/CloudMigrationModal.vue'
 import JoinTripModal from './components/JoinTripModal.vue'
+import PageLinkModal from './components/pages/PageLinkModal.vue'
+import { capturePageLink, pendingPage } from './services/pageLinks'
 import TravelerPickModal from './components/TravelerPickModal.vue'
 import { captureInviteFromUrl, pendingInvite } from './services/inviteLink'
 import { startBadge } from './services/appBadge'
@@ -264,10 +267,12 @@ const handleInstallPrompt = (e: Event) => {
 
 function stripInviteParams() {
   const query = { ...router.currentRoute.value.query }
-  if (!('invite' in query) && !('ai' in query) && !('trip' in query)) return
+  if (!['invite', 'ai', 'trip', 'page', 'openExternalBrowser'].some(k => k in query)) return
   delete query.invite
   delete query.ai
   delete query.trip
+  delete query.page
+  delete query.openExternalBrowser
   void router.replace({ query, hash: router.currentRoute.value.hash })
 }
 
@@ -322,6 +327,8 @@ onMounted(() => {
   })
   // 從邀請連結打開：先處理加入行程，不跳出新手導覽
   captureInviteFromUrl()
+  // 朋友用連結給的頁面：先看那一頁，開場影片下次再播
+  capturePageLink()
   const aiFromLink = captureAiInviteFromUrl()
   // 路由第一次導覽會把原本的網址（含 ?invite=／?ai=）寫回去，等它好了再換成沒參數的網址，重新整理就不會再觸發
   void router.isReady().then(stripInviteParams)
@@ -330,7 +337,7 @@ onMounted(() => {
     notify.add('登入後就會自動開通 App 提供的 AI', 'info', 8000)
   }
   // 從 Claude 來的（授權、看修改）先讓他把事情做完，開場影片下次再播
-  if (!pendingInvite.code && location.pathname !== '/connect') {
+  if (!pendingInvite.code && !pendingPage.code && location.pathname !== '/connect') {
     store.checkOnboarding()
     const now = new Date()
     if (shouldPlayFools({

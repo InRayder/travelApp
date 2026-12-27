@@ -1,5 +1,5 @@
 /**
- * 我的頁面：請 Claude 做好、貼進來的小網頁。只有自己看得到，存在 docBox（IndexedDB＋帳號）；分享給旅伴見 pageShares.ts。
+ * 我的頁面：請 Claude 做好、貼進來的小網頁。只有自己看得到，存在 docBox（IndexedDB＋帳號）；分享給旅伴見 pageShares.ts，用連結給朋友見 pageLinks.ts。
  * 每一頁拆成幾份：
  * - p_xxx：名稱、圖示、同意給哪些資料、現在用哪一版、前 3 版、還沒啟用的草稿
  * - p_xxx.<指紋>：一版的程式碼，不會再改
@@ -11,9 +11,9 @@ import type { Joined } from './pageTogether'
 import { useAuthStore } from '../stores/auth'
 import { byteLength, PAGE_COLORS, PAGE_DATA, PAGE_FORMAT, PAGE_ICONS, PAGE_LIMITS, pageProblem, readManifest, unwrapPage, type PageDataId, type PageManifest } from '../../shared/pageSpec'
 
-/** 一版。source 是哪裡來的：自己貼的、Claude 放的、旅伴分享的 */
+/** 一版。source 是哪裡來的：自己貼的、Claude 放的、旅伴或朋友分享的 */
 export interface PageVersion extends PageManifest { format: number; hash: string; at: string; size: number; source: 'paste' | 'claude' | 'share' }
-/** 從哪趟、哪位旅伴的哪一頁拿來的；hash 是最後看過的那一版 */
+/** 從哪趟、哪位旅伴的哪一頁拿來的（用連結拿的 trip 是 LINK_TRIP）；hash 是最後看過的那一版 */
 export interface PageFrom { trip: string; id: string; uid: string; by: string; hash: string; /** 一起記的話，共用的是哪一份 */ room?: string }
 export interface MyPage {
     id: string
@@ -37,6 +37,8 @@ export const pagesState = box.state
 export const syncPages = box.sync
 export const deleteMyPages = box.forget
 
+/** 用連結拿來的（pageLinks.ts），不屬於哪一趟 */
+export const LINK_TRIP = 'link'
 export const PAGE_ID = /^p_[a-z0-9]{6,20}$/
 const DATA_IDS = PAGE_DATA.map(d => d.id)
 const str = (v: unknown, max: number) => typeof v === 'string' ? v.slice(0, max) : ''
