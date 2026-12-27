@@ -201,7 +201,7 @@ header button {
     touch-action: manipulation;
 }
 
-/* 列印樣式 (旅遊小冊) ---------------------------------------------------- */
+/* 列印樣式 (口袋書) ---------------------------------------------------- */
 /* 一般畫面不受影響；只有在觸發瀏覽器列印/另存 PDF 時才會套用。 */
 @media print {
 
@@ -225,7 +225,7 @@ header button {
         overflow: visible !important;
     }
 
-    /* 旅遊小冊的捲動容器（手機單欄、平板左右分欄）列印時也要解除裁切 */
+    /* 口袋書大本的捲動容器（手機單欄、平板左右分欄）列印時也要解除裁切 */
     .print-scroll {
         display: block !important;
         height: auto !important;
@@ -265,10 +265,57 @@ header button {
     }
 }
 
-/* 旅遊小冊：主題色票與裝飾樣式 (BookletView.vue / BookletGuideCard.vue) ---- */
+/* 口袋書的小書：一張 A4 橫放。畫面上 4 = 1mm，印的時候換算回來 */
+.pocket-print {
+    display: none;
+}
+
+@media print {
+    .pocket-print {
+        display: block;
+    }
+
+    .pocket-print .sheet {
+        width: 297mm;
+        height: 209.8mm;
+        overflow: hidden;
+        break-after: page;
+        break-inside: avoid;
+    }
+
+    .pocket-print .sheet:last-child {
+        break-after: auto;
+    }
+
+    .pocket-print .sheet > div {
+        width: 1188px;
+        height: 840px;
+        transform: scale(0.94488);
+        transform-origin: 0 0;
+    }
+
+    .pocket-print,
+    .pocket-print * {
+        -webkit-print-color-adjust: exact !important;
+        print-color-adjust: exact !important;
+    }
+}
+
+/* 著色頁：把阿琵變成線稿。黑色的地方（臉、嘴）留著 */
+.line-art svg [fill]:not([fill="none"]):not([fill="#2E2C29"]) {
+    fill: #fff;
+    stroke: #2E2C29;
+    stroke-width: 2;
+}
+
+.line-art svg [stroke]:not([stroke="none"]) {
+    stroke: #2E2C29;
+}
+
+/* 口袋書大本：主題色票與裝飾樣式 (A4Booklet.vue / BookletGuideCard.vue) ---- */
 /* 這些樣式需同時套用於畫面預覽與列印輸出，因此放在全域樣式而非元件 scoped style，
    讓 BookletGuideCard.vue 子元件也能共用。色票透過 CSS 變數 --booklet-accent /
-   --booklet-accent-rgb / --booklet-accent-soft 驅動，由 BookletView.vue 動態設定。 */
+   --booklet-accent-rgb / --booklet-accent-soft 驅動，由 A4Booklet.vue 動態設定。 */
 .booklet-accent-text {
     color: var(--booklet-accent, #E6B422);
 }
@@ -297,7 +344,7 @@ header button {
     color: rgba(var(--booklet-accent-rgb, 230, 180, 34), 0.06);
 }
 
-/* 小冊底色：簡約／雜誌版型維持純白；手帳旅誌版型套用和風紙紋底色 */
+/* 小冊底色：簡約／雜誌版型維持純白；紙膠帶版型套用和風紙紋底色 */
 .print-area.theme-minimal,
 .print-area.theme-magazine {
     background-color: #fff;

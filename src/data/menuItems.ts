@@ -7,6 +7,8 @@ export type MenuAction = 'snap' | 'trips' | 'settings'
 export interface MenuItem {
   id: string
   label: string
+  /** 名稱容易搞混的，在「更多」裡多一行小字 */
+  hint?: string
   icon: string
   /** trip：只看目前這趟；mine：跨所有旅行；added：自己加的連結和頁面 */
   group: 'trip' | 'mine' | 'added'
@@ -42,9 +44,9 @@ export const MENU_ITEMS: MenuItem[] = [
   { id: 'accounting', to: '/accounting', label: '記帳', icon: 'fa-solid fa-calculator', group: 'trip' },
   { id: 'checklist', to: '/checklist', label: '清單', icon: 'fa-solid fa-list-check', group: 'trip' },
   { id: 'conversation', to: '/conversation', label: '會話', icon: 'fa-solid fa-comments', group: 'trip' },
-  { id: 'booklet', to: '/booklet', label: '旅遊小冊', icon: 'fa-solid fa-book-bookmark', group: 'trip' },
-  { id: 'recap', to: '/recap', label: '旅程回顧', icon: 'fa-solid fa-images', group: 'trip' },
-  { id: 'journal', to: '/journal', label: '旅行手札', icon: 'fa-solid fa-book-open-reader', group: 'trip' },
+  { id: 'booklet', to: '/booklet', label: '口袋書', hint: '出發前印', icon: 'fa-solid fa-book-bookmark', group: 'trip' },
+  { id: 'journal', to: '/journal', label: '旅行手札', hint: '路上自己貼', icon: 'fa-solid fa-book-open-reader', group: 'trip' },
+  { id: 'recap', to: '/recap', label: '旅程回顧', hint: '回來後看', icon: 'fa-solid fa-images', group: 'trip' },
   { id: 'ai-snap', action: 'snap', label: 'AI 拍拍', icon: 'fa-solid fa-camera', group: 'trip', ai: true },
   { id: 'takeout', to: '/takeout', label: '帶出去', icon: 'fa-solid fa-paper-plane', group: 'trip' },
   { id: 'share', to: '/share', label: '貼上分享', icon: 'fa-solid fa-share-from-square', group: 'trip' },

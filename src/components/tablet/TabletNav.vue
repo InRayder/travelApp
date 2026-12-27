@@ -11,7 +11,7 @@
     </button>
     <!-- 上面是排好的選單，放不下時只捲這一段；下面的編輯和設定固定看得到 -->
     <div v-for="(items, i) in rail" :key="i" class="rail-group" :class="i ? 'shrink-0 border-t border-white/15 pt-1.5' : 'flex-1 min-h-0 overflow-y-auto hide-scrollbar'">
-      <button v-for="item in items" :key="item.id" type="button" class="rail-item" :data-tour="item.to ? `nav:${item.to}` : undefined" :data-test="`nav-${item.id}`" :class="item.to === route.path ? 'is-active' : ''" :aria-current="item.to === route.path ? 'page' : undefined" @click="pick(item)">
+      <button v-for="item in items" :key="item.id" type="button" class="rail-item" :title="item.hint ? `${item.label}：${item.hint}` : undefined" :data-tour="item.to ? `nav:${item.to}` : undefined" :data-test="`nav-${item.id}`" :class="item.to === route.path ? 'is-active' : ''" :aria-current="item.to === route.path ? 'page' : undefined" @click="pick(item)">
         <font-awesome-icon :icon="item.icon" class="text-lg" /><span class="max-w-full px-0.5 truncate">{{ item.label }}</span>
       </button>
     </div>
@@ -32,7 +32,7 @@
         <div v-if="g.line" class="mx-3 my-1 border-t border-[#EDE6D3]"></div>
         <div class="px-4 pt-2 pb-1 text-xs font-bold text-[#6E695F] truncate">{{ g.title }}・{{ g.note }}</div>
         <button v-for="item in g.items" :key="item.id" type="button" class="more-item" :data-test="`more-${item.id}`" @click="pick(item)">
-          <font-awesome-icon :icon="item.icon" class="w-5" /><span class="truncate">{{ item.label }}</span><span v-if="item.isNew" class="px-1.5 rounded-full bg-[#C2363B] text-white text-[10px] font-bold">新</span>
+          <font-awesome-icon :icon="item.icon" class="w-5" /><span class="truncate">{{ item.label }}</span><span v-if="item.hint" class="text-xs font-normal text-[#6E695F] whitespace-nowrap">{{ item.hint }}</span><span v-if="item.isNew" class="px-1.5 rounded-full bg-[#C2363B] text-white text-[10px] font-bold">新</span>
         </button>
       </template>
       <button type="button" class="more-item border-t border-[#EDE6D3]" data-test="more-edit" @click="editMenu"><font-awesome-icon icon="fa-solid fa-pen" class="w-5" />編輯選單</button>
