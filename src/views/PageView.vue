@@ -3,7 +3,7 @@
     <!-- 這一條是 App 畫的，頁面蓋不到：看得出這是自己或旅伴做的頁面，不是 Easy Trip 的畫面 -->
     <header class="flex shrink-0 items-center gap-2 border-b border-[#E6DDC8] bg-white px-3 pt-[env(safe-area-inset-top)]">
       <span v-if="page" class="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-sm text-[#2E2C29]" :style="{ background: page.color }"><font-awesome-icon :icon="`fa-solid fa-${page.icon}`" /></span>
-      <div class="flex h-12 min-w-0 flex-1 items-center gap-2"><h1 class="truncate font-bold text-jp-dark">{{ page?.name || '我的頁面' }}</h1><span class="shrink-0 rounded-full bg-[#F3ECDA] px-2 py-0.5 text-[11px] text-[#6E695F]">{{ sample ? '範例頁面' : joined ? '和旅伴一起記' : shared ? '旅伴做的頁面' : '自己做的頁面' }}</span></div>
+      <div class="flex h-12 min-w-0 flex-1 items-center gap-2"><h1 class="truncate font-bold text-jp-dark">{{ page?.name || '我的頁面' }}</h1><span class="shrink-0 rounded-full bg-[#F3ECDA] px-2 py-0.5 text-[11px] text-[#6E695F]">{{ sample ? '範例頁面' : joined ? '和旅伴一起記' : shared ? `${own?.from?.trip === LINK_TRIP ? '朋友' : '旅伴'}做的頁面` : '自己做的頁面' }}</span></div>
       <RouterLink to="/pages" class="flex h-11 shrink-0 items-center px-2 text-sm font-bold text-[#8A6A00]" data-test="page-to-list">管理</RouterLink>
     </header>
 
@@ -28,7 +28,7 @@ import { computed, onBeforeUnmount, onMounted, ref, shallowRef, watch } from 'vu
 import { useRoute, useRouter } from 'vue-router'
 import PageBox from '../components/pages/PageBox.vue'
 import { answerPage } from '../services/pageAnswers'
-import { changePage, markClosed, markOpen, pageCode, pageOf, pagesState, pageStored, storePageData, syncPages, wasStuck } from '../services/myPages'
+import { LINK_TRIP, changePage, markClosed, markOpen, pageCode, pageOf, pagesState, pageStored, storePageData, syncPages, wasStuck } from '../services/myPages'
 import { examplePages, exampleStored, storeExample } from '../services/examplePages'
 import { sharerName, shareUpdate } from '../services/pageShares'
 import { openTogether, type TogetherPage } from '../services/pageTogether'

@@ -563,6 +563,32 @@ service cloud.firestore {
       allow delete: if signedIn() && resource.data.createdBy == me();
     }
 
+    // 用連結給朋友的頁面（見 src/services/pageLinks.ts）：有連結、有登入、還沒過期就能讀；最多 26 小時（App 做的是 24 小時，多的留給時鐘不準的手機）。
+    // 做好就不能改，要換新版是做新的連結。提早收回就是刪掉
+    match /pageLinks/{code} {
+      function linkOk(d) {
+        return d.keys().hasOnly(['v', 'uid', 'by', 'page', 'name', 'desc', 'icon', 'color', 'needs', 'format', 'hash', 'size', 'at', 'together', 'expiresAt'])
+          && d.v is int && d.uid == me() && shortText(d.by, 40) && shortText(d.page, 40)
+          && shortText(d.name, 40) && shortText(d.desc, 120) && shortText(d.icon, 30) && shortText(d.color, 20)
+          && d.needs is list && d.needs.size() <= 20 && d.format is int && d.size is int && shortText(d.at, 40)
+          && d.hash is string && d.hash.size() == 32 && d.get('together', false) is bool
+          && d.expiresAt is timestamp && d.expiresAt > request.time && d.expiresAt < request.time + duration.value(26, 'h');
+      }
+      allow get: if signedIn() && (resource.data.uid == me() || resource.data.expiresAt > request.time);
+      allow list: if signedIn() && resource.data.uid == me();
+      allow create: if signedIn() && code.matches('^[a-z0-9]{24}$') && linkOk(request.resource.data);
+      allow delete: if signedIn() && resource.data.uid == me();
+
+      match /code/{part} {
+        function link() { return get(/databases/$(database)/documents/pageLinks/$(code)).data; }
+        allow get: if signedIn() && (link().uid == me() || link().expiresAt > request.time);
+        allow create: if signedIn() && part == 'body' && !exists(/databases/$(database)/documents/pageLinks/$(code))
+          && getAfter(/databases/$(database)/documents/pageLinks/$(code)).data.uid == me()
+          && request.resource.data.keys().hasOnly(['body']) && shortText(request.resource.data.body, 210000);
+        allow delete: if signedIn() && link().uid == me();
+      }
+    }
+
     // 其他一律禁止，包含 App 提供的 AI 用的 aiInvites／aiAccess／aiUsage（只有 api/ai.js 的 Admin SDK 能讀寫）
     match /{document=**} {
       allow read, write: if false;

@@ -10,7 +10,7 @@
 
       <PageMake v-if="making" :key="editing?.id" :page="editing" />
       <template v-else>
-        <p class="mb-4 text-sm leading-relaxed text-[#6E695F]">用一句話請 Claude 做一頁自己要的工具，例如踩點集章、藥妝比價。你看過、同意它能看什麼，才會出現在選單。只有你自己看得到，也可以分享給旅伴。</p>
+        <p class="mb-4 text-sm leading-relaxed text-[#6E695F]">用一句話請 Claude 做一頁自己要的工具，例如踩點集章、藥妝比價。你看過、同意它能看什麼，才會出現在選單。只有你自己看得到，也可以分享給旅伴和朋友。</p>
         <RouterLink :to="{ path: '/pages', query: { make: '1' } }" class="mb-4 flex h-12 items-center justify-center rounded-xl bg-[#E6B422] font-bold text-[#2E2C29]" :class="full ? 'pointer-events-none opacity-50' : ''" :aria-disabled="full" data-test="pages-new"><font-awesome-icon icon="fa-solid fa-plus" class="mr-1.5" />做一頁新的</RouterLink>
         <p v-if="full" class="-mt-2 mb-4 text-xs text-[#6E695F]">最多 {{ PAGE_LIMITS.pages }} 頁，先刪掉不用的。</p>
         <p v-if="pagesState.error" class="mb-4 rounded-xl bg-[#F8E3DE] p-3 text-sm" role="alert">{{ pagesState.error }}</p>
@@ -34,7 +34,7 @@
 </template>
 
 <script setup lang="ts">
-import { computed } from 'vue'
+import { computed, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import ConfirmModal from '../components/ConfirmModal.vue'
 import PageCard from '../components/pages/PageCard.vue'
@@ -43,6 +43,8 @@ import PageMake from '../components/pages/PageMake.vue'
 import { useConfirmModal } from '../composables/useConfirmModal'
 import { EXAMPLE_PAGES, type ExamplePage } from '../data/examplePages'
 import { examplePages } from '../services/examplePages'
+import { loadLinks } from '../services/pageLinks'
+import { useAuthStore } from '../stores/auth'
 import { useNotificationStore } from '../stores/notification'
 import { addDraft, myPages, pageOf, pagesState, syncPages } from '../services/myPages'
 import { PAGE_LIMITS } from '../../shared/pageSpec'
@@ -53,6 +55,9 @@ const making = computed(() => !!route.query.make)
 const editing = computed(() => pageOf(String(route.query.make || '')))
 const full = computed(() => myPages.value.length >= PAGE_LIMITS.pages)
 void syncPages()
+const auth = useAuthStore()
+// 知道哪一頁有連結，刪頁面時才會一起收回
+watch(() => auth.user?.uid, uid => { if (uid) void loadLinks() }, { immediate: true })
 
 /** 拿範例來用：跟貼上的一樣，先看過、同意資料才啟用 */
 async function take(p: ExamplePage) {
