@@ -138,7 +138,7 @@
           <TabletTransport compact :event="events[selectedIndex + 1]" :index="selectedIndex + 1" @open="(e, i) => emit('open-transport', e, i)" @add="(e, i) => emit('edit', e, i, true)" />
         </div>
         <!-- 窄的時候卡片比較矮，常用的四顆按鈕固定在卡片下緣 -->
-        <div class="grid grid-cols-4 gap-2 max-[1119px]:sticky max-[1119px]:bottom-0 max-[1119px]:py-2 max-[1119px]:bg-white">
+        <div class="grid grid-cols-4 gap-2 max-[1119px]:sticky max-[1119px]:-bottom-5 max-[1119px]:pt-2 max-[1119px]:pb-4 max-[1119px]:bg-white">
           <a :href="mapLink(selected)" target="_blank" rel="noopener" class="act is-primary"><font-awesome-icon icon="fa-solid fa-location-arrow" />導航</a>
           <button type="button" class="act" :disabled="!guideKey(selected)" @click="emit('open-guide', selected)">攻略</button>
           <button type="button" class="act" @click="emit('open-expense', selected)">記帳</button>
