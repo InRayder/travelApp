@@ -1,7 +1,8 @@
 <template>
   <!-- 手機底部導覽：參考 iPad 直向的深色浮動膠囊，項目在 src/data/menuItems.ts。中間留給阿琵（phone/QuickActions.vue） -->
+  <!-- 阿琵打開時整條不能點，點下去只會收起阿琵，不會誤跳頁 -->
   <nav
-    aria-label="主選單"
+    aria-label="主選單" :inert="phone.fan"
     class="fixed left-3 right-3 bottom-[max(10px,env(safe-area-inset-bottom))] z-50 grid grid-cols-[1fr_76px_1fr] p-1.5 rounded-[22px] bg-[#2E2C29]/95 backdrop-blur shadow-[0_10px_30px_rgba(0,0,0,0.25)] transition-transform duration-300 ease-out"
     :style="layer(1)"
   >
