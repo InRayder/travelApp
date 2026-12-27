@@ -16,7 +16,8 @@ const uids = (s: string) => [...unfold(s).matchAll(/UID:(.+)\r/g)].map(m => m[1]
 
 describe('對外資料清單', () => {
     it('確認碼、花費、連結、各種備註都不給；備註要打開才給', () => {
-        const texts = [JSON.stringify(outEvent(SECRET)), tripToIcs(trip([SECRET])), dayText('九州', '2027-01-04', { events: [SECRET] }, 0)]
+        // 時間固定：日曆檔有產生時間，10:26:0x 會剛好含有票價 260
+        const texts = [JSON.stringify(outEvent(SECRET)), tripToIcs(trip([SECRET]), { now: Date.UTC(2026, 0, 1) }), dayText('九州', '2027-01-04', { events: [SECRET] }, 0)]
         for (const s of texts) expect(s).not.toMatch(/HKT|N-9|1290|260|note-x|stay-x|seat-x|example/)
         const open = unfold(tripToIcs(trip([SECRET]), { notes: true }))
         expect(open).toContain('N-9')
