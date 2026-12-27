@@ -1,7 +1,17 @@
 <template>
   <!-- 今天和明天要去的地方有沒有氣象警報。查不到要說查不到，不能說沒有 -->
-  <section v-if="stops.length && result" aria-label="氣象警報" data-test="alert-card">
-    <div v-if="view.groups.length" class="rounded-[22px] bg-[#FBE9E5] border border-[#E3A79A] px-4 py-3.5 text-[#3A1E18]" role="status">
+  <!-- strip（手機的今天頁）：有警報先收成一行，點開才看細節；沒有警報就排到最下面 -->
+  <section v-if="stops.length && result" aria-label="氣象警報" :style="strip ? { order: view.groups.length || undo || result.failed ? 0 : 20 } : undefined" data-test="alert-card">
+    <button v-if="strip && view.groups.length" type="button" class="w-full min-h-11 px-3.5 rounded-[14px] bg-[#A33D2B] text-white flex items-center gap-2.5 text-left text-[15px]" :class="open ? 'mb-2' : ''" :aria-expanded="open" data-test="alert-strip" @click="open = !open">
+      <font-awesome-icon icon="fa-solid fa-triangle-exclamation" />
+      <span class="flex-1 min-w-0 truncate"><b>{{ titleOf(view.groups[0]) }}</b>，影響 {{ hit }} 站</span>
+      <font-awesome-icon :icon="open ? 'fa-solid fa-chevron-up' : 'fa-solid fa-chevron-down'" class="text-xs" />
+    </button>
+    <button v-else-if="strip && result.failed" type="button" class="w-full min-h-11 px-3.5 rounded-[14px] bg-[#F3ECDA] flex items-center gap-2.5 text-left text-sm" :class="open ? 'mb-2' : ''" :aria-expanded="open" data-test="alert-strip" @click="open = !open">
+      <span class="flex-1 min-w-0 truncate">現在查不到氣象警報，不代表沒有</span>
+      <font-awesome-icon :icon="open ? 'fa-solid fa-chevron-up' : 'fa-solid fa-chevron-down'" class="text-xs" />
+    </button>
+    <div v-if="view.groups.length && (!strip || open)" class="rounded-[22px] bg-[#FBE9E5] border border-[#E3A79A] px-4 py-3.5 text-[#3A1E18]" role="status">
       <div v-for="(g, i) in view.groups" :key="g.code" :class="i ? 'mt-4 pt-3.5 border-t border-[#EBC2B8]' : ''" data-test="alert-group">
         <h2 class="font-black text-[17px] flex items-start gap-2">
           <font-awesome-icon icon="fa-solid fa-triangle-exclamation" class="mt-1 text-[#A33D2B]" />
@@ -30,7 +40,7 @@
       <button type="button" class="shrink-0 h-11 px-2 text-sm font-bold text-[#8A6A00]" data-test="alert-undo" @click="back">復原</button>
     </div>
 
-    <div v-if="lines.length" class="rounded-[18px] bg-white border border-[#EDE6D3] px-4 py-2.5 text-[13px] leading-relaxed text-[#55504A]" :class="view.groups.length || undo ? 'mt-2' : ''" data-test="alert-note">
+    <div v-if="lines.length && (!strip || open || !(view.groups.length || result.failed))" class="rounded-[18px] bg-white border border-[#EDE6D3] px-4 py-2.5 text-[13px] leading-relaxed text-[#55504A]" :class="view.groups.length || undo ? 'mt-2' : ''" data-test="alert-note">
       <p v-for="l in lines" :key="l">{{ l }}</p>
       <p class="flex flex-wrap items-center gap-x-4">
         <button v-if="result.failed" type="button" class="min-h-11 font-bold text-[#8A6A00]" :disabled="busy" data-test="alert-retry" @click="load">{{ busy ? '查詢中…' : '再查一次' }}</button>
@@ -50,7 +60,8 @@ import { alertStops, canMove, groupAlerts, hasPoint, moveToBackups, type AlertGr
 import { nowMinutes } from '../../utils/today'
 
 /** today：今天是第幾天，-1 是明天才出發。preview：預覽某一天，用現在的警報看那天的地點 */
-const props = defineProps<{ now: Date; today: number; preview?: boolean }>()
+const props = defineProps<{ now: Date; today: number; preview?: boolean; strip?: boolean }>()
+const open = ref(false)
 const store = useTripStore()
 
 const REFRESH_MS = 10 * 60_000
@@ -89,6 +100,9 @@ onMounted(() => document.addEventListener('visibilitychange', onShow))
 onUnmounted(() => { asked = ''; document.removeEventListener('visibilitychange', onShow) })
 
 const view = computed(() => result.value ? groupAlerts(stops.value, result.value) : { groups: [], advisories: [] })
+
+/** 會受影響的有幾站（同一站可能在兩種警報裡） */
+const hit = computed(() => new Set(view.value.groups.flatMap(g => g.stops.map(s => s.event))).size)
 
 const titleOf = (g: AlertGroup) => g.alerts.map(a => a.name ? a.name + (a.seaOnly ? '（只有海上）' : '') : '有新公告，請看原文').filter((x, i, all) => all.indexOf(x) === i).join('、')
 const urgent = (g: AlertGroup) => g.alerts.some(a => a.level >= 4)

@@ -195,7 +195,7 @@ import PhoneItinerary from '../components/phone/PhoneItinerary.vue'
 import { useLayoutMode } from '../composables/useLayoutMode'
 import { useConfirmModal } from '../composables/useConfirmModal'
 import { useRoute, useRouter } from 'vue-router'
-import { tripPhase } from '../utils/today'
+import { checkoutStay, dayIsoDate, tripPhase } from '../utils/today'
 import type { Event, Expense, Transport } from '../stores/trip.ts'
 
 const store = useTripStore()
@@ -268,25 +268,7 @@ const dailyTotal = computed(() => {
   }, 0)
 })
 
-const checkoutHotel = computed(() => {
-  if (!store.startDate) return null
-  
-  // Robust date calculation (Timezone independent)
-  // Parse YYYY-MM-DD manually to avoid local timezone shifts
-  const [y, m, d] = store.startDate.split('-').map(Number)
-  const date = new Date(Date.UTC(y, m - 1, d + currentDayIndex.value))
-  const currentStr = date.toISOString().split('T')[0]
-  
-  // Find stay event where endDate matches current date
-  for (const day of store.days) {
-    for (const event of day.events) {
-      if (event.category === 'stay' && event.stayInfo && event.stayInfo.endDate === currentStr) {
-        return event
-      }
-    }
-  }
-  return null
-})
+const checkoutHotel = computed(() => store.startDate ? checkoutStay(store.days, dayIsoDate(store.startDate, currentDayIndex.value)) : null)
 // 模態視窗狀態 (Modal States)
 const editModalOpen = ref(false)
 const insertModalOpen = ref(false)

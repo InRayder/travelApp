@@ -98,7 +98,7 @@
 </template>
 
 <script setup lang="ts">
-import { computed, onBeforeUnmount, ref, shallowRef, watch } from 'vue'
+import { computed, onBeforeUnmount, ref, watch } from 'vue'
 import { RouterLink, useRouter } from 'vue-router'
 import { useTripStore } from '../../stores/trip'
 import { useNotificationStore } from '../../stores/notification'
@@ -106,19 +106,19 @@ import type { Day, Event, Expense } from '../../stores/types'
 import type { DayWeather } from '../../services/weather'
 import { pushState } from '../../services/pushReminders'
 import { ideaPool, poolIdOf, poolVisible, rankPool, setPick, tallyOf } from '../../services/ideaPool'
-import { departureTime, directionsUrl, leaveText, nowMinutes } from '../../utils/today'
+import { departureTime, directionsUrl, nowMinutes } from '../../utils/today'
 import { heroScene } from '../../utils/heroScene'
 import { skyOf } from '../../utils/navAvatar'
-import { hm, minutesLate, recorded, type ActualStops, type LiveNext } from '../../utils/actual'
+import { hm, recorded, type ActualStops, type LiveNext } from '../../utils/actual'
 import { getTransportIcon, legArrival, legTitle } from '../../utils/transportDisplay'
-import { parseTime } from '../../utils/time'
 import { getDayLight, lightHint } from '../../utils/sunTimes'
 import { openAiSnap, aiSnap } from '../../composables/useAiSnap'
 import { openTickets } from '../../composables/useTickets'
 import { ticketsOf } from '../../services/tickets'
 import { useAiAvailable } from '../../composables/useAiAvailable'
 import { useJournalStatus } from '../../composables/useJournalStatus'
-import { wearing } from '../../services/wardrobe'
+import { useWornHat } from '../../composables/useWornHat'
+import { nextChip } from '../../utils/nextChip'
 import { useOnScreen } from '../../composables/useOnScreen'
 import ExpenseModal from '../ExpenseModal.vue'
 import GuideVotes from '../pool/GuideVotes.vue'
@@ -171,15 +171,7 @@ watch(() => props.dayIndex, () => { sheet.value = '' })
 // 大格的圖跟著要去的地方換：神社走鳥居、水族館看鯨鯊、海邊衝浪…
 const scene = computed(() => heroScene(props.nowNext.next || props.nowNext.current, [...props.day.events].sort((a, b) => b.time.localeCompare(a.time))[0], nowMinutes(props.now)))
 const placeArt = computed(() => scene.value === 'sea' ? { bg: '#CFE6EE', ink: '#20303A', art: TD_HERO } : PLACE_SCENES[scene.value])
-// 阿琵在今天頁也戴衣櫃裡現在那頂帽子；戴斗笠時不用載入衣櫃的圖
-const wearHat = shallowRef((s: string) => s)
-watch(() => wearing.value.on.hat, async hat => {
-  if (hat === 'bamboo') { wearHat.value = s => s; return }
-  try {
-    const { swapHat } = await import('../mascot/doll')
-    if (wearing.value.on.hat === hat) wearHat.value = s => swapHat(s, hat)
-  } catch (e) { console.warn('[today] 帽子載不到', e) }
-}, { immediate: true })
+const wearHat = useWornHat()
 const hero = computed(() => wearHat.value(placeArt.value.art))
 const book = computed(() => wearHat.value(TD_BOOK))
 const heroEl = ref<HTMLElement | null>(null)
@@ -211,12 +203,7 @@ const photoTip = computed(() => {
 // ---- 到了 ----
 /** 要記的那一站：下一站；最後一站時間過了還沒按，就是現在這一站 */
 const target = computed(() => { const e = next.value || (props.nowNext.here ? null : props.nowNext.current); return e?.id ? e : null })
-const heroChip = computed(() => {
-  if (props.near && props.canCheckIn) return '你在附近，到了嗎？'
-  const e = next.value, over = e ? minutesLate(e.time, hm(props.now)) : 0
-  // 時間過了還沒按到了：告訴他晚多久，比「該出門了」有用
-  return e && over >= 0 && parseTime(e.time) <= nowMinutes(props.now) ? (over ? `比計畫晚 ${over} 分了` : '現在該到了') : leaveText(props.nowNext.leaveInMinutes)
-})
+const heroChip = computed(() => nextChip(next.value, props.now, props.nowNext.leaveInMinutes, props.near && props.canCheckIn))
 const arrivedId = ref('')
 const arrived = computed(() => props.day.events.find(e => e.id && e.id === arrivedId.value) || null)
 const arrivedRec = computed(() => { const r = props.stops[arrivedId.value]; return recorded(r) ? r : null })

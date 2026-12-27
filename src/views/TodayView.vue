@@ -1,10 +1,19 @@
 <template>
   <!-- 「今天」：旅途中打開就知道下一步（下一站、幾點出門、怎麼去、今晚住哪、今天花多少） -->
   <div class="h-full overflow-y-auto bg-[#FDFCF6] text-[#33312D]" data-test="today-view">
-    <div class="mx-auto px-3.5 lg:px-6 pt-4 lg:pt-6 pb-[calc(120px+env(safe-area-inset-bottom))] flex flex-col gap-4" :class="activeDay ? 'max-w-[1160px]' : 'max-w-[720px]'">
+    <!-- 手機旅途中：上面是一站一張的大卡片，其他往下捲；每一塊的順序跟著時間換（ord） -->
+    <div class="mx-auto px-3.5 lg:px-6 pb-[calc(120px+env(safe-area-inset-bottom))] flex flex-col" :class="[activeDay ? 'max-w-[1160px]' : 'max-w-[720px]', phoneDay ? 'gap-2.5' : 'pt-4 lg:pt-6 gap-4']">
 
       <!-- 標題 -->
-      <header class="flex items-center gap-2">
+      <header v-if="phoneDay" class="sticky top-0 z-20 -mx-3.5 -mb-2.5 pl-4 pr-1.5 h-[54px] bg-[#FDFCF6] flex items-center">
+        <button type="button" class="flex-1 min-w-0 h-11 flex items-center gap-2 text-left" aria-label="切換行程" @click="tripsOpen = true">
+          <h1 class="text-[19px] font-black truncate" data-test="today-day">第 {{ dayIndex + 1 }} 天，{{ dateText(activeDay!.dateStr) }}</h1><font-awesome-icon icon="fa-solid fa-chevron-down" class="shrink-0 text-xs text-[#6A645A]" />
+        </button>
+        <button type="button" class="w-11 h-11 shrink-0 text-lg" aria-label="找東西" data-test="phone-find" @click="openFind()"><font-awesome-icon icon="fa-solid fa-magnifying-glass" /></button>
+        <RouterLink :to="{ path: '/', query: { day: String(dayIndex) } }" class="w-11 h-11 shrink-0 text-lg grid place-items-center" aria-label="看整天行程" data-test="today-list"><font-awesome-icon icon="fa-solid fa-list" /></RouterLink>
+        <button type="button" class="w-11 h-11 shrink-0 text-lg" aria-label="設定：打開 App 先看哪一頁" data-test="today-settings" @click="store.setSettingsOpen(true, 'prefs')"><font-awesome-icon icon="fa-solid fa-sliders" /></button>
+      </header>
+      <header v-else class="flex items-center gap-2">
         <div class="flex-1 min-w-0">
           <div class="text-[13px] text-[#6E695F] truncate" data-test="today-day">{{ activeDay ? `第 ${dayIndex + 1} 天，${activeDay.dateStr}` : store.title || '我的旅程' }}<template v-if="placeName">・{{ placeName }}</template></div>
           <h1 class="text-[23px] lg:text-[28px] leading-snug font-black" data-test="today-title">{{ heading }}</h1>
@@ -32,7 +41,7 @@
             <div class="text-xs text-[#E8D9A8]">每天的亮點</div>
             <div v-for="h in highlights" :key="h.day" class="text-[13px] truncate"><span class="text-[#BDB8AD]">Day {{ h.day }}</span>　<font-awesome-icon icon="fa-solid fa-star" class="text-[#E6B422] text-[11px]" /> {{ h.title }}<span v-if="h.note" class="text-[#BDB8AD]">・{{ h.note }}</span></div>
           </div>
-          <RouterLink to="/recap" class="mt-4 h-12 rounded-xl bg-[#E6B422] text-[#2E2C29] font-bold flex items-center justify-center gap-2" data-test="today-recap">
+          <RouterLink to="/recap" class="mt-4 h-12 rounded-xl bg-[#E6B422] text-[#2E2C29] font-bold flex items-center justify-center gap-2" data-test="today-recap" :style="ord('fav')">
             <font-awesome-icon icon="fa-solid fa-images" />{{ store.title || '這趟' }}的回顧做好了，來看看
           </RouterLink>
           <button v-if="canArchive(tripMeta) && !askArchive" type="button" class="mt-1 -mb-2 w-full h-11 text-sm text-[#D7D2C6] flex items-center justify-center gap-2" data-test="today-archive" @click="openArchive(store.id)">
@@ -132,13 +141,16 @@
       </section>
 
       <template v-if="activeDay">
-        <div v-if="previewIndex !== null && phase.phase !== 'during'" class="text-xs text-[#6E695F] -mt-2 flex items-center gap-2">
+        <div v-if="previewIndex !== null && phase.phase !== 'during'" class="text-xs text-[#6E695F] flex items-center gap-2" :class="phoneDay ? '' : '-mt-2'">
           預覽模式：用現在的時間看 Day {{ dayIndex + 1 }}
           <button type="button" class="font-bold text-[#C99A12]" data-test="today-preview-exit" @click="previewIndex = null">結束預覽</button>
         </div>
 
         <!-- 日本的最後一天：退稅要在託運行李前辦 -->
-        <section v-if="isLastDay && store.destination.id === 'jp'" class="rounded-[18px] bg-[#FFF6DC] border border-[#F1DDB0] px-4 py-3" data-test="today-tax-refund">
+        <button v-if="phoneDay && isLastDay && store.destination.id === 'jp'" type="button" class="w-full min-h-11 px-3.5 rounded-[14px] bg-[#1F5A3A] text-white flex items-center gap-2.5 text-left text-[15px]" data-test="today-refund-open" @click="refundOpen = true">
+          <font-awesome-icon icon="fa-solid fa-receipt" /><b class="flex-1 min-w-0 truncate">託運行李前，先辦退稅{{ refundTotal.todo ? `（${refundTotal.todo} 張）` : '' }}</b><font-awesome-icon icon="fa-solid fa-chevron-right" class="text-xs" />
+        </button>
+        <section v-else-if="isLastDay && store.destination.id === 'jp'" class="rounded-[18px] bg-[#FFF6DC] border border-[#F1DDB0] px-4 py-3" data-test="today-tax-refund">
           <h2 class="font-black">託運行李前，先辦退稅</h2>
           <p class="mt-0.5 text-[14px] leading-relaxed text-[#55504A]">買的人自己帶護照去退稅機台，東西和收據先別放進託運行李。同一張收據少帶一樣，整張都不能退。</p>
           <p v-if="refundTotal.todo" class="mt-1 text-[15px] font-black" data-test="today-refund-todo">有 {{ refundTotal.todo }} 張收據要辦</p>
@@ -146,27 +158,32 @@
           <a :href="TAX_REFUND_URL" target="_blank" rel="noopener" class="min-h-11 -mb-2 inline-flex items-center gap-1.5 text-[13px] font-bold text-[#8A6A06]">看觀光廳說明（日文）<font-awesome-icon icon="fa-solid fa-arrow-up-right-from-square" class="text-[11px]" /></a>
         </section>
 
-        <AlertCard :now="now" :today="dayIndex" :preview="phase.phase !== 'during'" />
+        <AlertCard :now="now" :today="dayIndex" :preview="phase.phase !== 'during'" :strip="phoneDay" />
 
-        <TodayBento :dayIndex="dayIndex" :day="activeDay" :isoDate="isoDate" :now="now" :nowNext="nowNext" :weather="weather" :stay="stay"
-          :tomorrowFirst="tomorrowFirst" :place="placeName" :spend="spend" :planned="planned" :money="money"
-          :stops="stops" :canCheckIn="canCheckIn" :demo="demo" :near="near" @arrive="arrive" @leave="leave" @undo="e => record(e.id!, null)" />
+        <PhoneToday v-if="phoneDay" :dayIndex="dayIndex" :day="activeDay" :isoDate="isoDate" :now="now" :events="sortedEvents" :nowNext="nowNext" :weather="weather" :stay="stay"
+          :tomorrowFirst="tomorrowFirst" :stops="stops" :canCheckIn="canCheckIn" :demo="demo" :near="near" @arrive="arrive" @leave="leave" @undo="e => record(e.id!, null)" />
 
-        <RainCard v-if="phase.phase === 'during' && previewIndex === null" :now="now" />
+        <div :style="ord('tiles')">
+          <TodayBento :lower="phoneDay" :dayIndex="dayIndex" :day="activeDay" :isoDate="isoDate" :now="now" :nowNext="nowNext" :weather="weather" :stay="stay"
+            :tomorrowFirst="tomorrowFirst" :place="placeName" :spend="spend" :planned="planned" :money="money"
+            :stops="stops" :canCheckIn="canCheckIn" :demo="demo" :near="near" @arrive="arrive" @leave="leave" @undo="e => record(e.id!, null)" />
+        </div>
 
-        <div class="grid gap-4 md:grid-cols-2 items-start">
-        <div class="flex flex-col gap-4 min-w-0">
+        <RainCard v-if="phase.phase === 'during' && previewIndex === null" :style="ord('rain')" :now="now" />
+
+        <div :class="phoneDay ? 'contents' : 'grid gap-4 md:grid-cols-2 items-start'">
+        <div :class="phoneDay ? 'contents' : 'flex flex-col gap-4 min-w-0'">
         <!-- 今天的行程 -->
-        <section class="rounded-[22px] bg-white border border-[#EDE6D3] px-4 py-3" data-test="today-timeline">
-          <div class="flex items-baseline gap-2" data-test="today-progress">
-            <h2 class="flex-1 font-black">今天的行程</h2>
-            <span v-if="progress.total" class="text-[13px] text-[#6E695F] tabular-nums">走完 {{ progress.done }} / {{ progress.total }} 站</span>
+        <section class="rounded-[22px] bg-white border border-[#EDE6D3] px-4 py-3" data-test="today-timeline" :style="ord('timeline')">
+          <div class="flex items-baseline gap-2" :data-test="phoneDay ? undefined : 'today-progress'">
+            <h2 class="flex-1 font-black">{{ phoneDay ? `走過的 ${walked.length} 站` : '今天的行程' }}</h2>
+            <span v-if="progress.total && !phoneDay" class="text-[13px] text-[#6E695F] tabular-nums">走完 {{ progress.done }} / {{ progress.total }} 站</span>
           </div>
-          <div v-if="progress.total" class="mt-1.5 h-1.5 rounded-full bg-[#F1EDE2] overflow-hidden">
+          <div v-if="progress.total && !phoneDay" class="mt-1.5 h-1.5 rounded-full bg-[#F1EDE2] overflow-hidden">
             <div class="h-full rounded-full bg-[#E6B422] transition-all duration-700" :style="{ width: progress.pct + '%' }"></div>
           </div>
           <ol class="mt-1">
-            <li v-for="e in sortedEvents" :key="e.id || e.title + e.time" class="flex items-center gap-3 min-h-11 py-1.5 border-b border-[#F4F0E4] last:border-0" :class="statusOf(e) === 'done' ? 'text-[#7A7568]' : ''">
+            <li v-for="e in phoneDay ? walked : sortedEvents" :key="e.id || e.title + e.time" class="flex items-center gap-3 min-h-11 py-1.5 border-b border-[#F4F0E4] last:border-0" :class="statusOf(e) === 'done' ? 'text-[#7A7568]' : ''">
               <span class="w-12 text-sm tabular-nums font-bold shrink-0">{{ e.time }}</span>
               <span class="flex-1 min-w-0 truncate text-[15px]" :class="statusOf(e) === 'done' ? 'line-through' : statusOf(e) === 'later' ? '' : 'font-bold'">{{ e.title }}</span>
               <button v-if="ticketsOf(e.id).length" type="button" class="shrink-0 w-11 h-11 -my-1.5 rounded-full text-[#8A6A06]" :aria-label="`出示${e.title}的票券`" data-test="today-row-ticket" @click="openTickets(e)"><font-awesome-icon icon="fa-solid fa-qrcode" /></button>
@@ -192,7 +209,7 @@
         </section>
 
         <!-- 計畫有變：AI 現場重排今天剩下的 -->
-        <section v-if="aiAvailable && store.canEditTrip && remainingCount" class="rounded-[22px] bg-white border border-[#EDE6D3] px-4 py-3" data-test="today-replan">
+        <section v-if="aiAvailable && store.canEditTrip && remainingCount" class="rounded-[22px] bg-white border border-[#EDE6D3] px-4 py-3" data-test="today-replan" :style="ord('replan')">
           <div class="flex items-baseline gap-2 mb-2">
             <h2 class="flex-1 font-black">計畫有變？<span class="font-normal text-[13px] text-[#6E695F]">AI 重排剩下的 {{ remainingCount }} 站</span></h2>
             <button v-if="lastReplan && lastReplan.dayIndex === dayIndex" type="button" class="text-[13px] font-bold text-[#8A6A06]" data-test="today-replan-undo" @click="undoReplan">復原剛剛的重排</button>
@@ -207,7 +224,7 @@
         </section>
         </div>
 
-        <div class="flex flex-col gap-4 min-w-0">
+        <div :class="phoneDay ? 'contents' : 'flex flex-col gap-4 min-w-0'">
         <!-- 晚上的回顧：今天最喜歡哪一站 -->
         <section v-if="showRecap" class="rounded-[18px] bg-gradient-to-br from-[#FFF6DC] to-[#FDE9D2] border border-[#F1DDB0] px-4 py-4" data-test="today-recap">
           <template v-if="activeDay.highlight && !editingRecap">
@@ -236,7 +253,7 @@
         </section>
 
         <!-- 一分鐘日記：每人每天一篇，旅伴的也看得到 -->
-        <section v-if="showDiary" class="rounded-[18px] bg-white border border-[#EDE6D3] px-4 py-4" data-test="today-diary">
+        <section v-if="showDiary" class="rounded-[18px] bg-white border border-[#EDE6D3] px-4 py-4" data-test="today-diary" :style="ord('diary')">
           <div class="flex items-center gap-2">
             <div class="flex-1 min-w-0">
               <div class="font-bold">一分鐘日記</div>
@@ -264,7 +281,7 @@
         </section>
 
         <!-- 明天預告 -->
-        <section v-if="tomorrow" class="rounded-[18px] bg-white border border-[#EDE6D3] px-4 py-4" data-test="today-tomorrow">
+        <section v-if="tomorrow" class="rounded-[18px] bg-white border border-[#EDE6D3] px-4 py-4" data-test="today-tomorrow" :style="ord('tomorrow')">
           <div class="flex items-center gap-2">
             <div class="flex-1 text-xs text-[#6E695F]">明天預告・Day {{ dayIndex + 2 }}・{{ tomorrow.count }} 站</div>
             <RouterLink :to="{ path: '/', query: { day: String(dayIndex + 1) } }" class="text-xs font-bold text-[#C99A12]">看行程</RouterLink>
@@ -277,7 +294,7 @@
         </section>
 
         <!-- 最後一天晚上：先偷看回顧 -->
-        <RouterLink v-if="isLastDay && showRecap" to="/recap" class="rounded-[18px] bg-[#2E2C29] text-white px-4 py-4 flex items-center gap-3" data-test="today-recap-peek">
+        <RouterLink v-if="isLastDay && showRecap" to="/recap" class="rounded-[18px] bg-[#2E2C29] text-white px-4 py-4 flex items-center gap-3" data-test="today-recap-peek" :style="ord('peek')">
           <font-awesome-icon icon="fa-solid fa-images" class="text-xl text-[#E6B422]" />
           <span class="flex-1 min-w-0">
             <span class="block font-bold">最後一晚了，先偷看回顧</span>
@@ -292,6 +309,7 @@
 
     <ActualDaySheet v-if="activeDay" :isOpen="actualOpen" :day="activeDay" :date="isoDate" :stops="stops" :demo="demo" @close="actualOpen = false" @set="record" />
     <DiaryModal v-if="activeDay" :isOpen="diaryOpen" :dayIndex="dayIndex" :date="isoDate" @close="diaryOpen = false" />
+    <TripSwitcherModal :isOpen="tripsOpen" @close="tripsOpen = false" />
     <RefundSheet :isOpen="refundOpen" @close="refundOpen = false" />
     <ReplanModal v-if="activeDay" :isOpen="replanOpen" :dayIndex="dayIndex" :nowMin="nowMinutes(now)" :weather="weatherText" :stay="stay"
       :initialReason="replanReason" @close="replanOpen = false" @applied="lastReplan = $event" />
@@ -324,7 +342,13 @@ import { REPLAN_REASONS, remainingEvents, type ReplanReason } from '../services/
 import {
   dayIsoDate, nowMinutes, plannedSpend, spendOn, tomorrowSummary, tonightStay, tripPhase
 } from '../utils/today'
-import { fetchDayWeather, type DayWeather } from '../services/weather'
+import { useDayWeather, weatherLine } from '../composables/useDayWeather'
+import { useLayoutMode } from '../composables/useLayoutMode'
+import { openFind, useOwnHeader } from '../composables/usePhone'
+import { demoStops, setDemoStop } from '../composables/useTripNow'
+import PhoneToday from '../components/phone/PhoneToday.vue'
+import TripSwitcherModal from '../components/TripSwitcherModal.vue'
+import { dateText } from '../utils/dayLabel'
 import { expensesInCurrency } from '../utils/settlementUtil'
 import { COUNTDOWN_TASKS, TAX_REFUND_URL, tasksFor } from '../data/countdownTasks'
 import RefundSheet from '../components/refund/RefundSheet.vue'
@@ -363,6 +387,11 @@ const passportLine = computed(() => {
 const previewIndex = ref<number | null>(null)
 const dayIndex = computed(() => phase.value.phase === 'during' ? phase.value.dayIndex : (previewIndex.value ?? -1))
 const activeDay = computed(() => store.days[dayIndex.value] || null)
+/** 手機、旅途中（或預覽某一天）：換成一站一張的版面，頁首也自己放 */
+const { isPhone } = useLayoutMode()
+const phoneDay = computed(() => isPhone.value && !!activeDay.value)
+useOwnHeader(phoneDay)
+const tripsOpen = ref(false)
 const isoDate = computed(() => dayIndex.value >= 0 ? dayIsoDate(store.startDate, dayIndex.value) : '')
 
 const placeName = computed(() => store.destination.city || store.destination.country)
@@ -381,15 +410,12 @@ const sortedEvents = computed(() => [...(activeDay.value?.events || [])].sort((a
 const tripList = useTripListStore()
 /** 預覽和範例行程：按了只是試試看，不存 */
 const demo = computed(() => phase.value.phase === 'before' || (phase.value.phase === 'during' && tripList.isPristineExample(tripList.activeTripId)))
-const demoStops = ref<ActualStops>({})
 watch(previewIndex, () => { demoStops.value = {} })
 const stops = computed<ActualStops>(() => (demo.value ? demoStops.value : actual.tripId === store.id ? actual.stops : {}))
 const canCheckIn = computed(() => !!activeDay.value && phase.value.phase !== 'after')
 const record = (id: string, stop: Omit<ActualStop, 'at'> | null) => {
-  if (demo.value) {
-    const { [id]: _old, ...rest } = demoStops.value
-    demoStops.value = stop ? { ...rest, [id]: { ...stop, at: new Date().toISOString() } } : rest
-  } else if (!setStop(id, stop)) useNotificationStore().add('這台裝置的空間不夠，紀錄沒有存起來', 'error')
+  if (demo.value) setDemoStop(id, stop)
+  else if (!setStop(id, stop)) useNotificationStore().add('這台裝置的空間不夠，紀錄沒有存起來', 'error')
 }
 const recOf = (e: Event) => { const r = e.id ? stops.value[e.id] : undefined; return recorded(r) ? r : null }
 const lateOf = (e: Event) => { const r = recOf(e), plan = r?.p || e.time; return r?.a && plan ? minutesLate(plan, r.a) : null }
@@ -434,6 +460,8 @@ const progress = computed(() => {
   const done = sortedEvents.value.filter(e => statusOf(e) === 'done').length
   return { done, total, pct: total ? Math.round(done / total * 100) : 0 }
 })
+
+const walked = computed(() => sortedEvents.value.filter(e => statusOf(e) === 'done' || recOf(e)))
 
 const refundOpen = ref(false)
 const { people: refundPeople, total: refundTotal } = useRefunds()
@@ -492,18 +520,7 @@ const packingLine = computed(() => packing.value.left ? `還差 ${packing.value.
   : phase.value.phase === 'before' && phase.value.daysUntil <= 1 ? '箱子關好了，等出發' : '目前該做的都好了')
 const todoCount = computed(() => (store.checklists.find(c => c.id === 'pre-trip')?.items || []).filter(i => !i.checked).length)
 
-// 天氣：用今天第一個有座標的地點（沒有就用今晚住宿）
-const weatherSpot = computed(() => {
-  const e = sortedEvents.value.find(ev => ev.lat && ev.lng) || stay.value
-  return e?.lat && e?.lng ? { lat: e.lat, lng: e.lng } : null
-})
-const weather = ref<DayWeather | null>(null)
-watch([weatherSpot, isoDate], async ([spot, date]) => {
-  weather.value = null
-  if (!spot || !date) return
-  const result = await fetchDayWeather(spot.lat, spot.lng, date)
-  if (weatherSpot.value === spot && isoDate.value === date) weather.value = result
-}, { immediate: true })
+const weather = useDayWeather(sortedEvents, stay, isoDate)
 
 // 一分鐘日記：晚上的回顧時段，或今天已經有人寫了
 const diaryOpen = ref(false)
@@ -529,11 +546,14 @@ const undoReplan = () => {
   store.undoReplan(lastReplan.value.dayIndex, lastReplan.value.snapshot)
   lastReplan.value = null
 }
-const weatherText = computed(() => {
-  const w = weather.value
-  if (!w) return ''
-  const rainy = w.hours.filter(h => h.rain !== null && h.rain >= 50).map(h => `${h.hour} 點`)
-  return `${w.label}，${w.min}–${w.max}°C${rainy.length ? `，${rainy.join('、')}可能下雨` : ''}`
-})
+const weatherText = computed(() => weatherLine(weather.value))
 
+// 手機：下面每一塊的順序。白天先看記帳和重排，晚上先寫日記
+type Block = 'rain' | 'tiles' | 'replan' | 'timeline' | 'tomorrow' | 'fav' | 'diary' | 'peek'
+const order = computed<Block[]>(() => {
+  if (isLastDay.value) return ['rain', 'tiles', 'peek', 'replan', 'timeline', 'fav', 'diary']
+  const night = now.value.getHours() >= 17 || (!nowNext.value.next && !nowNext.value.current)
+  return night ? ['fav', 'diary', 'tomorrow', 'rain', 'tiles', 'timeline', 'replan'] : ['rain', 'tiles', 'replan', 'timeline', 'tomorrow', 'fav', 'diary']
+})
+const ord = (b: Block) => phoneDay.value ? { order: order.value.indexOf(b) + 1 } : undefined
 </script>

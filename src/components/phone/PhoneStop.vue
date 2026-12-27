@@ -63,16 +63,12 @@
 
 <script setup lang="ts">
 import { computed } from 'vue'
-import { useAiAvailable } from '../../composables/useAiAvailable'
-import { openAiSnap } from '../../composables/useAiSnap'
 import { openTickets, ticketLabel } from '../../composables/useTickets'
 import { ticketsOf } from '../../services/tickets'
 import { useTripStore } from '../../stores/trip'
 import type { Event } from '../../stores/types'
 import type { ActualStop } from '../../utils/actual'
 import { BADGE_TONE, bookingBadges } from '../../utils/booking'
-import { webUrl } from '../../utils/discounts'
-import { placeLink } from '../../utils/foodLink'
 import { kindOf } from '../../utils/placeKind'
 import { convertAmount } from '../../utils/eventForm'
 import { localIsoDate } from '../../utils/today'
@@ -83,6 +79,7 @@ import { useTabletItinerary } from '../tablet/useTabletItinerary'
 import LegLines from './LegLines.vue'
 import PassButton from './PassButton.vue'
 import { catTint } from './tint'
+import { useStopLinks } from './useStopLinks'
 
 const props = defineProps<{
   item: Event
@@ -103,7 +100,6 @@ const emit = defineEmits<{
 }>()
 
 const store = useTripStore()
-const ai = useAiAvailable()
 const { time, guideKey, categoryIcon } = useTabletItinerary()
 const canEdit = computed(() => store.canEditTrip)
 const done = computed(() => !!props.rec)
@@ -132,14 +128,10 @@ const converted = computed(() => {
   return from === to ? '' : `${store.currencies[to]?.symbol || ''}${Math.round(convertAmount(props.item.cost, from, to, store.currencies)).toLocaleString()}`
 })
 
-type Link = { id: string; label: string; icon: string; url?: string; act?: () => void }
 /** 有資料才出現的連結 */
+const linksOf = useStopLinks()
 const links = computed(() => {
-  const e = props.item, p = placeLink(e), out: Link[] = []
-  if (p) out.push({ id: 'link', label: p.label, icon: p.icon, url: webUrl(e.link) })
-  if (e.category === 'food' && ai.value) out.push({ id: 'menu', label: '拍菜單', icon: 'fa-solid fa-language', act: () => openAiSnap('menu') })
-  if (webUrl(e.ticketLink)) out.push({ id: 'buy', label: '買門票', icon: 'fa-solid fa-ticket', url: webUrl(e.ticketLink) })
-  if (webUrl(e.bookingLink)) out.push({ id: 'booking', label: '訂房頁', icon: 'fa-solid fa-calendar-check', url: webUrl(e.bookingLink) })
+  const e = props.item, out = linksOf(e)
   if (guideKey(e)) out.push({ id: 'guide', label: '攻略', icon: 'fa-solid fa-book-open', act: () => emit('open-guide') })
   if (e.discounts?.length) out.push({ id: 'discount', label: '優惠', icon: 'fa-solid fa-tags', act: () => emit('open-discount') })
   return out
