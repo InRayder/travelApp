@@ -11,11 +11,14 @@ const NAME_ZOOM = 14
 const PANE = 'metro'
 
 export interface MetroLayer {
-    /** 有要搭的段落時，其他路線變淡 */
-    dim: (on: boolean) => unknown
+    /** 這天有沒有要搭的捷運；有的話，顏色多的底圖淡下來，要搭的那段才清楚 */
+    hasRide: (on: boolean) => unknown
 }
 
-/** 在底圖和行程之間畫彩色的捷運路網；只畫得到有資料的城市（data/metro），地圖移到那裡才載入 */
+/**
+ * 在底圖和行程之間畫捷運路網，一律淡淡的當背景；要搭的那段由 legLines 畫在上面，才是亮的。
+ * 只畫得到有資料的城市（data/metro），地圖移到那裡才載入
+ */
 export function addMetroLayer(map: L.Map): MetroLayer {
     const pane = map.getPane(PANE) ?? map.createPane(PANE)
     pane.style.zIndex = '350'
@@ -31,7 +34,7 @@ export function addMetroLayer(map: L.Map): MetroLayer {
     const drawTracks = (cities: MetroLine[][], thick: boolean) => {
         lines.clearLayers()
         const base = { pane: PANE, renderer, interactive: false, lineCap: 'round', lineJoin: 'round' } as const
-        const weight = thick ? 5 : 3
+        const weight = thick ? 4 : 2.5
         // 共用軌道的地方，排在前面的線蓋在上面
         for (const city of cities) for (const line of [...city].reverse()) {
             L.polyline(line.tracks, { ...base, color: '#fff', weight: weight + 2.5 }).addTo(lines)
@@ -47,7 +50,7 @@ export function addMetroLayer(map: L.Map): MetroLayer {
             L.marker(map.containerPointToLatLng([box.x, box.y]), { pane: PANE, interactive: false, keyboard: false, zIndexOffset: 10_000, icon: L.divIcon({ className: 'metro-label', html, iconSize: [0, 0] }) }).addTo(marks)
         }
         for (const city of cities) {
-            for (const line of city) {
+            if (zoom >= NAME_ZOOM) for (const line of city) {
                 const seen = line.tracks[0].filter(p => view.contains(p)).map(p => map.latLngToContainerPoint(p))
                 if (!seen.length) continue
                 // 從畫面中間那段開始找空位；撞到別條線的名稱就往旁邊挪
@@ -74,8 +77,6 @@ export function addMetroLayer(map: L.Map): MetroLayer {
         const near = zoom < MIN_ZOOM ? [] : METRO_CITIES.filter(({ box: [s, w, n, e] }) => view.intersects([[s, w], [n, e]]))
         const cities = await Promise.all(near.map(loadMetro))
         if (!alive || mine !== turn) return
-        // 底圖顏色多時跟著淡下來，路線才看得清楚（style.css）
-        map.getContainer().classList.toggle('metro-on', cities.length > 0)
         const thick = zoom >= NAME_ZOOM
         const key = `${near.map(c => c.id)}|${thick}`
         if (key !== drawn) { drawTracks(cities, thick); drawn = key }
@@ -86,5 +87,5 @@ export function addMetroLayer(map: L.Map): MetroLayer {
     map.on('unload', () => { alive = false })
     // 地圖還沒設定位置時 getBounds 會出錯，等設定好才畫
     map.whenReady(redraw)
-    return { dim: on => pane.classList.toggle('metro-dim', on) }
+    return { hasRide: on => map.getContainer().classList.toggle('metro-ride-on', on) }
 }

@@ -155,7 +155,7 @@ export const loadMaplibre = () => Promise.all([
 export function addBaseLayers(map: L.Map, id?: string | null, onReady?: () => void): L.Layer[] {
   const style = getMapStyle(id)
   const group = L.layerGroup().addTo(map)
-  // 樣式表用這個決定彩色路網出現時，底圖要不要淡掉（style.css 的 metro-on）
+  // 樣式表用這個決定這天有搭捷運時，底圖要不要淡掉（style.css 的 metro-ride-on）
   const mark = (base: MapStyleId) => { map.getContainer().dataset.base = base }
   mark(style.id)
   if (!style.vectorStyleUrl) {

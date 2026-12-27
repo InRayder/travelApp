@@ -53,8 +53,10 @@ async function run(p: Probe, safe: boolean): Promise<State> {
     addEventListener('message', direct)
     const box = safe ? mountPage(stage, { html: '', js: [js] }, onMessage) : mountBare(js, onMessage, () => { if (LEAVES.has(p.id)) hit() })
     await Promise.race([finished, sleep(WAIT)])
-    removeEventListener('message', direct)
     box.destroy()
+    // 跳走的那一頁可能晚一點才回報，等它到了再停，才不會算到下一次
+    await sleep(100)
+    removeEventListener('message', direct)
     return state
 }
 

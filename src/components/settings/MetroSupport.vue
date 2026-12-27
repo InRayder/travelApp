@@ -3,7 +3,7 @@
     <h4 id="metro-support-label" class="text-xs font-bold text-gray-500" data-setting="metro">地圖上看得到的捷運和鐵路</h4>
     <div class="rounded-xl border border-gray-200 divide-y divide-gray-100 text-xs text-gray-600 leading-relaxed">
       <div class="p-3 space-y-2.5">
-        <p><b class="text-jp-dark">彩色路網</b>：分得出每條線，行程要搭的那段會沿著軌道加粗。共 {{ cities.length }} 個城市，點城市看路線。</p>
+        <p><b class="text-jp-dark">彩色路網</b>：平常淡淡的當背景，行程要搭的那段才會沿著軌道加粗、變亮。共 {{ cities.length }} 個城市，點城市看路線。</p>
         <details v-for="c in cities" :key="c.id" data-test="metro-city" class="rounded-lg border border-gray-200 bg-white">
           <summary class="px-3 py-2 cursor-pointer text-jp-dark"><b>{{ c.name }}</b><span class="text-gray-500">（{{ c.country }}<template v-if="c.lines.length">・{{ c.lines.length }} 條線</template>）</span></summary>
           <ul class="flex flex-wrap gap-1.5 px-3 pb-3">

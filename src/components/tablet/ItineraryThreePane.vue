@@ -98,7 +98,7 @@
 
     <section class="relative flex-1 min-w-0 overflow-hidden bg-[#ECEFE2]" aria-label="地圖">
       <div class="absolute inset-0 z-0 isolate">
-        <TripMap :events="events" :selected-index="selectedIndex" :fit-padding="[90, 60, 60, 460]" @select="pick" />
+        <TripMap :events="events" :selected-index="selectedIndex" :fit-padding="[90, 60, 60, 460]" ref="mapRef" card-at="left" own-stop-card @leg="to => legOn = to !== null" @select="fromMap" />
       </div>
 
       <div class="absolute top-5 right-5 z-10 flex gap-2.5">
@@ -107,8 +107,8 @@
         </button>
       </div>
 
-      <article v-if="selected && cardOpen" class="absolute left-5 bottom-5 z-10 w-[400px] max-w-[calc(100%-40px)] max-h-[calc(100%-100px)] overflow-y-auto rounded-[20px] bg-white p-5 shadow-[0_10px_30px_rgba(0,0,0,0.14)] flex flex-col gap-3" aria-label="行程詳細">
-        <button type="button" class="absolute top-3 right-3 w-10 h-10 rounded-full bg-[#F6F3EA] text-[#6E695F] hover:text-[#2E2C29] flex items-center justify-center" aria-label="關閉詳細資訊" title="關閉" @click="cardOpen = false">
+      <article v-if="selected && cardOpen && !legOn" class="absolute left-5 bottom-5 z-10 w-[400px] max-w-[calc(100%-40px)] max-h-[calc(100%-100px)] overflow-y-auto rounded-[20px] bg-white p-5 shadow-[0_10px_30px_rgba(0,0,0,0.14)] flex flex-col gap-3" aria-label="行程詳細">
+        <button type="button" class="absolute top-3 right-3 w-10 h-10 rounded-full bg-[#F6F3EA] text-[#6E695F] hover:text-[#2E2C29] flex items-center justify-center" aria-label="關閉詳細資訊" title="關閉" @click="cardOpen = false; mapRef?.clearFocus()">
           <font-awesome-icon icon="fa-solid fa-xmark" />
         </button>
         <div class="flex items-center gap-2 pr-12 text-[13px] text-[#6E695F]">
@@ -133,6 +133,10 @@
         <p v-if="selected.notes" class="text-sm leading-relaxed bg-[#FBF8EE] rounded-xl px-3 py-2.5 whitespace-pre-line">{{ selected.notes }}</p>
 
         <TabletTransport :event="selected" :index="selectedIndex" @open="(e, i) => emit('open-transport', e, i)" @add="(e, i) => emit('edit', e, i, true)" />
+        <div v-if="events[selectedIndex + 1]" data-test="next-leg">
+          <div class="mb-1.5 text-[13px] text-[#6E695F] truncate">往下一站：<b class="text-[#2E2C29]">{{ selectedIndex + 2 }}. {{ events[selectedIndex + 1].title }}</b></div>
+          <TabletTransport compact :event="events[selectedIndex + 1]" :index="selectedIndex + 1" @open="(e, i) => emit('open-transport', e, i)" @add="(e, i) => emit('edit', e, i, true)" />
+        </div>
         <div class="grid grid-cols-4 gap-2">
           <a :href="mapLink(selected)" target="_blank" rel="noopener" class="act is-primary"><font-awesome-icon icon="fa-solid fa-location-arrow" />導航</a>
           <button type="button" class="act" :disabled="!guideKey(selected)" @click="emit('open-guide', selected)">攻略</button>
@@ -228,8 +232,13 @@ const isTripSwitcherOpen = ref(false)
 
 // 浮動詳細卡可關閉：按 X，或再點一次同一個行程／圖釘；點其他行程時重新打開
 const cardOpen = ref(true)
+/** 正在看地圖上的一段路，詳細卡先讓開 */
+const legOn = ref(false)
+const mapRef = ref<InstanceType<typeof TripMap> | null>(null)
+const fromMap = (idx: number, on: boolean) => { cardOpen.value = on; emit('select-event', idx) }
 const pick = (idx: number) => {
-  if (idx === props.selectedIndex) cardOpen.value = !cardOpen.value
+  if (legOn.value) { cardOpen.value = true; mapRef.value?.clearFocus() }
+  else if (idx === props.selectedIndex) cardOpen.value = !cardOpen.value
   else cardOpen.value = true
   emit('select-event', idx)
 }
