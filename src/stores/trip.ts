@@ -10,6 +10,7 @@ import {
     createDefaultSettings
 } from './tripCore/defaults'
 import { formatDayDateStr, recalculateDayStrings, sortEventsByTime } from './tripCore/dates'
+import type { TripCopy } from '../utils/copyTrip'
 import { normalizeSavedTrip, parseImportJson, sanitizeImportedTrip } from './tripCore/migrations'
 import { seedDisplay } from '../services/displayPrefs'
 import { loadDeviceAiSettings, resolveAiSettings, saveDeviceAiSettings, stripAiSettings } from './tripCore/deviceAi'
@@ -503,6 +504,19 @@ export const useTripStore = defineStore('trip', {
                 this.travelers.push(id)
                 this.travelerNames[id] = `旅伴${this.travelers.length}`
             }
+            this.saveData()
+        },
+        /** 複製行程：寫進剛建立的空白行程（utils/copyTrip.ts 已經挑過、和原本那趟分開） */
+        applyCopiedTrip(copy: TripCopy) {
+            if (copy.destination) this.setDestination(copy.destination)
+            this.settings.currency = copy.currency
+            if (copy.currencies) this.currencies = copy.currencies
+            this.startDate = copy.startDate
+            this.days = copy.days.map((events, i) => ({ dateStr: formatDayDateStr(copy.startDate, i), events }))
+            this.backups = copy.backups
+            this.passes = copy.passes
+            this.attractionGuides = copy.guides
+            this.checklists = copy.checklists
             this.saveData()
         },
         /**

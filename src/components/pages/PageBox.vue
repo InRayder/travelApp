@@ -23,11 +23,12 @@
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 import { useDynamicZIndex } from '../../composables/useZIndex'
 import { mountPage } from '../../services/pageFrame'
+import type { TogetherPage } from '../../services/pageTogether'
 import { compilePage } from '../../utils/pageCode'
 import { byteLength, PAGE_DATA, PAGE_LIMITS, type PageDataId } from '../../../shared/pageSpec'
 
 /** 換頁面、換行程、改了同意的資料時，用 key 整個重開 */
-const props = defineProps<{ html: string; answer: (key: PageDataId) => unknown; stored: unknown }>()
+const props = defineProps<{ html: string; answer: (key: PageDataId) => unknown; stored: unknown; /** 一起記：用旅伴共用的那一份 */ live?: TogetherPage }>()
 const emit = defineEmits<{ save: [body: string]; error: [text: string] }>()
 
 const host = ref<HTMLElement>()
@@ -39,13 +40,14 @@ let mine = props.stored ?? null
 const ASK_GAP_MS = 2000, MAX_REFUSED = 3
 let closedAt = -ASK_GAP_MS, refused = 0
 
-async function reply(op: unknown, arg: unknown): Promise<unknown> {
+async function reply(op: unknown, arg: unknown, seen: unknown): Promise<unknown> {
   if (op === 'get') return PAGE_DATA.some(d => d.id === arg) ? await props.answer(arg as PageDataId) : null
   if (op === 'load') return mine
   if (op === 'save') {
     let body: string | undefined
     try { body = JSON.stringify(arg) } catch { /* 轉不成文字就當沒存 */ }
     if (body === undefined || byteLength(body) > PAGE_LIMITS.data) return false
+    if (props.live) return props.live.save(body, Number(seen) || 0)
     mine = JSON.parse(body)
     emit('save', body)
     return true
@@ -61,11 +63,12 @@ async function reply(op: unknown, arg: unknown): Promise<unknown> {
   return null
 }
 async function onMessage(data: unknown) {
-  const m = data as { t?: unknown; id?: unknown; op?: unknown; arg?: unknown; text?: unknown } | null
+  const m = data as { t?: unknown; id?: unknown; op?: unknown; arg?: unknown; seen?: unknown; text?: unknown } | null
   if (!m || typeof m !== 'object') return
   if (m.t === 'page-error') return emit('error', String(m.text).slice(0, 300))
   if (m.t !== 'page-ask' || typeof m.id !== 'number') return
-  const value = await Promise.resolve(reply(m.op, m.arg)).catch(e => { console.warn('[page] 資料沒拿到', e); return null })
+  if (props.live && m.op === 'load') return box?.send({ t: 'page-answer', id: m.id, ...JSON.parse(JSON.stringify(props.live.load())) })
+  const value = await Promise.resolve(reply(m.op, m.arg, m.seen)).catch(e => { console.warn('[page] 資料沒拿到', e); return null })
   // 一定要能複製過去；資料是響應式物件時先轉成普通的
   box?.send({ t: 'page-answer', id: m.id, value: JSON.parse(JSON.stringify(value ?? null)) })
 }
@@ -76,7 +79,10 @@ function go() {
   refused = 0
   close()
 }
-onMounted(() => { if (host.value) box = mountPage(host.value, compilePage(props.html), d => void onMessage(d)) })
+onMounted(() => {
+  props.live?.listen((value, ver) => box?.send({ t: 'page-data', value: JSON.parse(JSON.stringify(value)), ver }))
+  if (host.value) box = mountPage(host.value, compilePage(props.html), d => void onMessage(d))
+})
 onBeforeUnmount(() => box?.destroy())
 </script>
 

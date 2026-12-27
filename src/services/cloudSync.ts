@@ -750,12 +750,14 @@ export async function deleteCloudTrip(tripId: string) {
         const snap = await getDocs(collection(db, 'trips', tripId, name))
         snap.docs.forEach(d => ops.push({ path: `trips/${tripId}/${name}/${d.id}` }))
     }
-    // 加入時用的邀請碼（規則還沒更新時讀不到，不影響刪除行程）
-    try {
-        const joins = await getDocs(collection(db, 'trips', tripId, 'joins'))
-        joins.docs.forEach(d => ops.push({ path: `trips/${tripId}/joins/${d.id}` }))
-    } catch (e) {
-        console.warn('讀取加入紀錄失敗', e)
+    // 加入時用的邀請碼、分享給旅伴的頁面（規則還沒更新時讀不到，不影響刪除行程）
+    for (const name of ['joins', 'pages', 'pageCode', 'pageData']) {
+        try {
+            const snap = await getDocs(collection(db, 'trips', tripId, name))
+            snap.docs.forEach(d => ops.push({ path: `trips/${tripId}/${name}/${d.id}` }))
+        } catch (e) {
+            console.warn(`讀取 ${name} 失敗`, e)
+        }
     }
     // 一分鐘日記：先刪 Storage 上的照片，再刪日記文件
     const diarySnap = await getDocs(collection(db, 'trips', tripId, 'diary'))

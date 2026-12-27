@@ -8,7 +8,7 @@ export function canShareType(name: string, type: string): boolean {
     }
 }
 
-function download(files: File[]) {
+export function downloadFiles(files: File[]) {
     files.forEach((f, i) => {
         const url = URL.createObjectURL(f)
         const a = document.createElement('a')
@@ -22,7 +22,7 @@ function download(files: File[]) {
 /** 要在按下去的當下呼叫，檔案得先做好（等太久瀏覽器會拒絕）。回傳要給使用者看的錯誤，沒事是空字串 */
 export async function shareFiles(files: File[], title: string): Promise<string> {
     if (!files.length) return ''
-    if (!canShareType(files[0].name, files[0].type) || !navigator.canShare({ files })) { download(files); return '' }
+    if (!canShareType(files[0].name, files[0].type) || !navigator.canShare({ files })) { downloadFiles(files); return '' }
     try {
         await navigator.share({ files, title })
     } catch (e) {

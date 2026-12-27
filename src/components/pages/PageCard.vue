@@ -17,6 +17,8 @@
         <RouterLink :to="{ path: '/pages', query: { make: page.id } }" class="act" data-test="page-edit">請 Claude 改</RouterLink>
         <button v-if="page.on" type="button" class="act" data-test="page-off" @click="run(() => changePage(page.id, { on: false }), '停用了，內容和紀錄都還在')">停用</button>
       </div>
+      <PageShare :page="page" />
+      <PageLinkShare :page="page" />
       <section v-if="page.cur.needs.length">
         <h4 class="mb-2 text-sm font-bold text-jp-dark">它可以看</h4>
         <PageConsent :model-value="page.allow" :needs="page.cur.needs" @update:model-value="allow => run(() => changePage(page.id, { allow }))" />
@@ -34,7 +36,7 @@
       </section>
       <div class="grid grid-cols-2 gap-2">
         <button type="button" class="act text-[#C2363B]" data-test="page-clear" @click="emit('ask', '清除紀錄', `「${page.name}」自己記的東西會清空，例如勾過的項目。頁面還在。`, () => run(() => clearPageData(page.id), '清空了'))">清除紀錄</button>
-        <button type="button" class="act text-[#C2363B]" data-test="page-remove" @click="emit('ask', '刪除頁面', `「${page.name}」和它記的東西都會刪掉，不能復原。`, () => run(remove, '刪掉了'))">刪除</button>
+        <button type="button" class="act text-[#C2363B]" data-test="page-remove" @click="emit('ask', '刪除頁面', `「${page.name}」和它記的東西都會刪掉，不能復原。${linkOf(page.id) ? '給朋友的連結也會失效。' : ''}`, () => run(remove, '刪掉了'))">刪除</button>
       </div>
     </div>
   </article>
@@ -44,13 +46,18 @@
 import { computed, ref, watch } from 'vue'
 import PageConsent from './PageConsent.vue'
 import PageLook from './PageLook.vue'
+import PageLinkShare from './PageLinkShare.vue'
+import PageShare from './PageShare.vue'
+import { shareOfMine } from '../../services/pageShares'
+import { linkOf, stopLink } from '../../services/pageLinks'
 import { changePage, clearPageData, removePage, restoreVersion, type MyPage } from '../../services/myPages'
 import { dropFromMenu } from '../../services/menu'
 import { useNotificationStore } from '../../stores/notification'
+import { useTripStore } from '../../stores/trip'
 
 const props = defineProps<{ page: MyPage }>()
 const emit = defineEmits<{ ask: [title: string, text: string, yes: () => void] }>()
-const notify = useNotificationStore()
+const notify = useNotificationStore(), trip = useTripStore()
 const open = ref(false)
 const lookOf = () => ({ name: props.page.name, icon: props.page.icon, color: props.page.color })
 const look = ref(lookOf())
@@ -58,9 +65,11 @@ watch(() => JSON.stringify(lookOf()), () => { look.value = lookOf() })
 const changed = computed(() => JSON.stringify(look.value) !== JSON.stringify(lookOf()) && !!look.value.name.trim())
 
 const day = (iso: string) => { const d = new Date(iso); return `${d.getMonth() + 1}/${d.getDate()}` }
-const status = computed(() => props.page.draft ? (props.page.cur ? '有新版本，看過再換' : '草稿，看過再啟用') : props.page.on ? props.page.cur?.desc || '使用中' : '停用中，選單上看不到')
+const status = computed(() => props.page.draft ? (props.page.cur ? '有新版本，看過再換' : '草稿，看過再啟用') : props.page.on ? props.page.joined?.trip === trip.id ? '和這趟的旅伴一起記' : shareOfMine(props.page.id) ? '分享給這趟的旅伴了' : props.page.cur?.desc || '使用中' : '停用中，選單上看不到')
 async function remove() {
-  const id = props.page.id
+  const id = props.page.id, link = linkOf(id)
+  // 先收回連結：頁面刪掉後就沒有地方可以收回了
+  if (link) await stopLink(link)
   await removePage(id)
   dropFromMenu(id)
 }

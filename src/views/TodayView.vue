@@ -92,6 +92,11 @@
       <AlertCard v-if="!activeDay && phase.phase === 'before' && phase.daysUntil === 1" :now="now" :today="-1" />
       <RainCard v-if="!activeDay && phase.phase === 'before'" :now="now" />
 
+      <!-- 出發前一晚也能用床頭鐘 -->
+      <button v-if="!activeDay && phase.phase === 'before' && phase.daysUntil === 1" type="button" class="min-h-[52px] w-full px-4 rounded-[18px] bg-[#36416A] text-[#FFF6E2] flex items-center gap-3 text-left text-[15px]" data-test="today-bedside" @click="bedside = true">
+          <font-awesome-icon icon="fa-solid fa-moon" class="text-xl text-[#F6CF57]" /><span class="flex-1 min-w-0"><b>床頭鐘</b><span class="opacity-85">，明天就出發，睡前看幾點出門</span></span><font-awesome-icon icon="fa-solid fa-chevron-right" class="text-xs opacity-85" />
+        </button>
+
       <!-- 出發倒數：這個時間點該做的事（勾了會寫進清單的「行前準備」） -->
       <section v-if="!activeDay && (countdownTasks.length || bookingTodo)" class="rounded-[18px] bg-white border border-[#EDE6D3] px-4 py-3" data-test="today-countdown-tasks">
         <div class="flex items-center text-xs text-[#6E695F] mb-1">
@@ -170,6 +175,11 @@
             :tomorrowFirst="tomorrowFirst" :place="placeName" :spend="spend" :planned="planned" :money="money"
             :stops="stops" :canCheckIn="canCheckIn" :demo="demo" :near="near" @arrive="arrive" @leave="leave" @undo="e => record(e.id!, null)" />
         </div>
+
+        <!-- 床頭鐘：睡前放在床頭 -->
+        <button type="button" class="min-h-[52px] w-full px-4 rounded-[18px] bg-[#36416A] text-[#FFF6E2] flex items-center gap-3 text-left text-[15px]" :style="ord('bedside')" data-test="today-bedside" @click="bedside = true">
+          <font-awesome-icon icon="fa-solid fa-moon" class="text-xl text-[#F6CF57]" /><span class="flex-1 min-w-0"><b>床頭鐘</b><span class="opacity-85">，睡前看明天幾點出門</span></span><font-awesome-icon icon="fa-solid fa-chevron-right" class="text-xs opacity-85" />
+        </button>
 
         <!-- 記過的卡片在最上面（ParkedCards） -->
         <button type="button" class="min-h-[52px] px-4 rounded-[18px] bg-white border border-[#EDE6D3] flex items-center gap-3 text-left text-[15px]" :style="ord('tiles')" data-test="today-park" @click="parkSheet.open = true">
@@ -314,6 +324,7 @@
       </template>
     </div>
 
+    <BedsideClock v-if="bedside" :dayIndex="dayIndex" @close="bedside = false" />
     <ActualDaySheet v-if="activeDay" :isOpen="actualOpen" :day="activeDay" :date="isoDate" :stops="stops" :demo="demo" @close="actualOpen = false" @set="record" />
     <DiaryModal v-if="activeDay" :isOpen="diaryOpen" :dayIndex="dayIndex" :date="isoDate" @close="diaryOpen = false" />
     <TripSwitcherModal :isOpen="tripsOpen" @close="tripsOpen = false" />
@@ -328,7 +339,7 @@ import { archiveLater, canArchive, openArchive, REMIND_AFTER_DAYS, skipArchiveRe
 import { photoUrl } from '../utils/discounts'
 import { openTickets } from '../composables/useTickets'
 import { ticketsOf } from '../services/tickets'
-import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
+import { computed, defineAsyncComponent, onMounted, onUnmounted, ref, watch } from 'vue'
 import { RouterLink } from 'vue-router'
 import { useTripStore } from '../stores/trip.ts'
 import type { Event } from '../stores/types'
@@ -368,6 +379,10 @@ import { passportEntries } from '../services/passport'
 import { onThisDay, passportTotals } from '../utils/passport'
 import { localIsoDate } from '../utils/today'
 import SuitcaseScene from '../components/mascot/SuitcaseScene.vue'
+
+// 按了才下載，字型和房間的圖不小
+const BedsideClock = defineAsyncComponent(() => import('../components/bedside/BedsideClock.vue'))
+const bedside = ref(false)
 
 const store = useTripStore()
 const aiAvailable = useAiAvailable()
@@ -561,11 +576,11 @@ const undoReplan = () => {
 const weatherText = computed(() => weatherLine(weather.value))
 
 // 手機：下面每一塊的順序。白天先看記帳和重排，晚上先寫日記
-type Block = 'rain' | 'tiles' | 'replan' | 'timeline' | 'tomorrow' | 'fav' | 'diary' | 'peek'
+type Block = 'rain' | 'tiles' | 'replan' | 'timeline' | 'tomorrow' | 'fav' | 'diary' | 'peek' | 'bedside'
 const order = computed<Block[]>(() => {
-  if (isLastDay.value) return ['rain', 'tiles', 'peek', 'replan', 'timeline', 'fav', 'diary']
+  if (isLastDay.value) return ['rain', 'tiles', 'peek', 'replan', 'timeline', 'fav', 'diary', 'bedside']
   const night = now.value.getHours() >= 17 || (!nowNext.value.next && !nowNext.value.current)
-  return night ? ['fav', 'diary', 'tomorrow', 'rain', 'tiles', 'timeline', 'replan'] : ['rain', 'tiles', 'replan', 'timeline', 'tomorrow', 'fav', 'diary']
+  return night ? ['fav', 'diary', 'tomorrow', 'bedside', 'rain', 'tiles', 'timeline', 'replan'] : ['rain', 'tiles', 'replan', 'timeline', 'tomorrow', 'fav', 'diary', 'bedside']
 })
 const ord = (b: Block) => phoneDay.value ? { order: order.value.indexOf(b) + 1 } : undefined
 </script>

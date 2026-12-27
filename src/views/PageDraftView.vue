@@ -33,6 +33,8 @@
         </div>
 
         <div class="space-y-5">
+          <p v-if="page.draft.source === 'share'" class="rounded-2xl bg-[#E9F0F5] p-3 text-sm leading-relaxed" data-test="page-from">{{ page.from?.by || (friend ? '朋友' : '旅伴') }} 分享的，沒有人審過。{{ friend ? '不認識的人做的，不要勾旅伴名字和花費。' : '' }}{{ page.draft.together && page.from?.room ? '這一頁是一起記的：在那一趟裡，你記的東西旅伴都看得到，也改得到。它看不到你的圖鑑和「到了」紀錄。' : '啟用後是你自己的一份，記的東西只有你看得到。' }}</p>
+          <p v-if="page.joined && !page.draft.together" class="rounded-2xl bg-[#FFF4D2] p-3 text-sm leading-relaxed" data-test="page-not-together">這一版不能一起記。換了以後，你會變成自己記自己的，旅伴不受影響。</p>
           <section v-if="notes.length" class="rounded-2xl bg-[#FFF4D2] p-3 text-sm" data-test="page-warnings">
             <h2 class="font-bold">有些地方可能不會動</h2>
             <ul class="mt-1 list-disc space-y-1 pl-5"><li v-for="w in notes" :key="w">{{ w }}</li></ul>
@@ -72,7 +74,7 @@ import PageConsent from '../components/pages/PageConsent.vue'
 import PageLook from '../components/pages/PageLook.vue'
 import { BAR_SIZE } from '../data/menuItems'
 import { menuPrefs, saveMenu } from '../services/menu'
-import { dropDraft, enableDraft, markClosed, markOpen, pageCode, pageOf, pagesState, syncPages, wasStuck } from '../services/myPages'
+import { dropDraft, enableDraft, LINK_TRIP, markClosed, markOpen, pageCode, pageOf, pagesState, syncPages, wasStuck } from '../services/myPages'
 import { useAuthStore } from '../stores/auth'
 import { useNotificationStore } from '../stores/notification'
 import { barSlot, menuEntries, moveTo } from '../utils/menuPrefs'
@@ -83,6 +85,7 @@ const PLACES = [{ id: 'bar', name: '選單列' }, { id: 'more', name: '更多' }
 const route = useRoute(), router = useRouter(), notify = useNotificationStore(), auth = useAuthStore()
 const id = computed(() => String(route.params.id || ''))
 const page = computed(() => pageOf(id.value))
+const friend = computed(() => page.value?.from?.trip === LINK_TRIP)
 /** 草稿不滿意：回去寫想改什麼，或貼上改好的，會換掉這份草稿 */
 const fixTo = computed(() => ({ path: '/pages', query: { make: id.value } }))
 const width = ref<'phone' | 'wide'>('phone'), place = ref<'bar' | 'more'>('more')
