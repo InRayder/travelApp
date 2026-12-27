@@ -241,6 +241,8 @@
           </ul>
         </section>
 
+        <SecretRecap />
+
         <!-- 沒寫日記時的提示 -->
         <section v-if="!recap.stats.diaries" class="rounded-[18px] rc-card px-4 py-3.5 text-sm rc-body" data-test="recap-no-diary">
           <font-awesome-icon icon="fa-solid fa-pen-to-square" class="rc-accent" />
@@ -323,6 +325,7 @@ import { myCards } from '../services/myCards'
 import RecapMap from '../components/recap/RecapMap.vue'
 import { dayColor } from '../components/recap/recapColors'
 import ConfirmModal from '../components/ConfirmModal.vue'
+import SecretRecap from '../components/secret/SecretRecap.vue'
 import RecapShareModal from '../components/recap/RecapShareModal.vue'
 import { useConfirmModal } from '../composables/useConfirmModal'
 import { useAiAvailable } from '../composables/useAiAvailable'

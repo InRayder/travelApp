@@ -82,7 +82,7 @@ export const shuffle = <T>(l: T[], r: Rand = Math.random): T[] => {
   return a
 }
 export const CN = (n: number) => ['零', '一', '兩', '三', '四', '五', '六'][n] || String(n)
-export const fillN = (t: string, n: number) => t.replaceAll('{n}', CN(n))
+export const fillN = (t: string, n: number) => t.replace(/\{n\}/g, CN(n))
 
 /** 目前的任務 */
 export const taskOf = (h: SecretHand): Task | undefined => h.deck[h.spy ? h.swap * 3 + h.lv : h.swap]
@@ -180,7 +180,7 @@ export function deal(p: DealInput, r: Rand = Math.random): Deal {
 export function envOf(mode: SecretMode, h: SecretHand): Record<string, SecretEnv> {
   const t = taskOf(h)
   if (!t) return {}
-  return mode === 'spy' ? { '0': { [h.slot]: `臥底的任務和${t.k}有關。` }, '1': { [h.slot]: t.c }, v: { [h.slot]: t.t } } : { '0': { [h.slot]: t.k }, '1': { [h.slot]: t.w || '？？？' }, v: { [h.slot]: t.t } }
+  return mode === 'spy' ? { '0': { [h.slot]: `今天的任務，和${t.k}有關。` }, '1': { [h.slot]: t.c }, v: { [h.slot]: t.t } } : { '0': { [h.slot]: t.k }, '1': { [h.slot]: t.w || '？？？' }, v: { [h.slot]: t.t } }
 }
 /** 上一次結算星星最少的人；大家一樣多就沒有 */
 export function boxOf(past: SecretDay[], players: string[]): string {

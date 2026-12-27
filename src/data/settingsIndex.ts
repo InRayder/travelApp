@@ -13,6 +13,7 @@ export const SETTINGS_INDEX: SettingEntry[] = [
   { tab: 'trip', label: '旅伴名單', keywords: '新增旅伴 改名 同行', at: 'travelers' },
   { tab: 'trip', label: '預設幣別', keywords: '貨幣 日圓 韓元 台幣 錢', at: 'currency' },
   { tab: 'trip', label: '匯率', keywords: '換算 台幣 更新匯率 TWD', at: 'rate' },
+  { tab: 'trip', label: '祕密行動', keywords: '臥底 任務 遊戲 參加 打開 關掉', at: 'secret' },
   { tab: 'passes', label: '交通票券', keywords: '周遊券 一日券 JR Pass 票價' },
   { tab: 'members', label: '成員與邀請', keywords: '共用 分享 邀請連結 權限 退出 旅伴 一起編輯' },
   { tab: 'account', label: '登入與登出', keywords: 'Google 帳號' },

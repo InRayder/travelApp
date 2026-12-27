@@ -409,4 +409,13 @@ export function startSecret(on: { letter: (n: number) => void; reveal: () => voi
   setInterval(() => void settleOverdue(), 5 * 60_000)
   window.addEventListener('online', () => { for (const d of Object.values(secret.days)) if (d.phase !== 'done') void pull(d.date) })
 }
+/** 信裡的線索，一行一條。順序照格子的亂數代號排，看不出是誰的 */
+export function clueLines(d: SecretDay, id: string): string[] {
+  const e = boxOn(d.date).env[id] || {}
+  return Object.keys(e).sort().map(k => d.mode === 'spy' ? e[k] : id === '0' ? `有一個任務，和${e[k]}有關。` : `有一個任務，關鍵字是「${e[k]}」。`)
+}
+/** 看以前那一天的時候才讀 */
+export const loadDay = (date: string) => { const d = secret.days[date]; return !d || Object.keys(boxOn(date).hands).length >= d.players.length ? Promise.resolve() : pull(date) }
+/** 旅伴剛選好超能力時，重看一次 */
+export const refreshDay = (date: string) => pull(date)
 export const myTask = (date: string, uid = secret.uid) => { const h = boxOn(date).hands[uid]; return h ? taskOf(h) : undefined }
