@@ -32,18 +32,20 @@ const BOOK = { part: 'collect', route: '/passport', tab: 'collect' } as const
 
 export const TOUR_STEPS: TourStep[] = [
   { id: 'trip', part: 'plan', route: '/', at: ['trip'], title: '這是你的行程', text: '點名稱可以換一趟，或開一趟新的。', tablet: '名稱和預估花費在這裡。換一趟或開新的，在「更多 → 我的行程」。', wide: { text: '點名稱可以換一趟，或開一趟新的。' } },
-  { id: 'days', part: 'plan', route: '/', at: ['days'], title: '一天一頁', text: '點日期看那一天。最後面的＋，可以多加一天。' },
-  { id: 'event', part: 'plan', route: '/', at: ['event'], title: '一張卡片就是一站', text: '下面的按鈕可以開地圖、記帳、編輯。按住右上角的六個點，拖到想要的順序。', tablet: '點一張看細節、導航、編輯。按住右上角的六個點，拖到想要的順序。' },
-  { id: 'kind', part: 'plan', route: '/', kindDay: true, at: ['kind'], title: '這一站是什麼地方', text: '神社、市場、溫泉會自動標好，之後圖鑑就照這個收集。標錯了，點一下就能改。', tablet: '神社、市場、溫泉會自動標好，之後圖鑑就照這個收集。標錯了，點開那一站再改。' },
-  { id: 'transport', part: 'plan', route: '/', at: ['transport'], title: '中間接的是交通', text: '搭什麼、幾點出發都寫在這。點一下看完整路線，也能改。' },
-  { id: 'add', part: 'plan', route: '/', at: ['add'], title: '想多加一站', text: '點左邊的時間軸，會跑出這個＋，新的一站就插在這裡。', tablet: '按這個＋，新增一站。' },
-  { id: 'check', part: 'plan', route: '/', at: ['check'], title: '排完按一下「體檢」', text: '找出時間撞到、交通來不及、走太遠的地方，很多可以一鍵修好。裡面的「省錢」會算周遊券划不划算。' },
+  { id: 'days', part: 'plan', route: '/', at: ['days'], title: '一天一頁', text: '點日期，或按著左右滑，一天一天看。想改成顯示 Day 1、Day 2，按上面那排的「⋯」。', tablet: '點日期看那一天。最後面的＋，可以多加一天。' },
+  { id: 'event', part: 'plan', route: '/', at: ['event'], title: '一張卡片就是一站', text: '點開有怎麼去、票券、記帳、編輯。往右滑是「到了」，往左滑可以記一筆。按住不放，拖到想要的順序。', tablet: '點一張看細節、導航、編輯。按住右上角的六個點，拖到想要的順序。' },
+  { id: 'kind', part: 'plan', route: '/', kindDay: true, at: ['kind'], title: '這一站是什麼地方', text: '點開一站就看得到。神社、市場、溫泉會自動標好，之後圖鑑就照這個收集。標錯了，點一下就能改。', tablet: '神社、市場、溫泉會自動標好，之後圖鑑就照這個收集。標錯了，點開那一站再改。' },
+  { id: 'transport', part: 'plan', route: '/', at: ['transport'], title: '中間接的是交通', text: '點一下就展開每一段：搭什麼、幾點、幾號月台。有票券的，旁邊按了就能出示。', tablet: '搭什麼、幾點出發都寫在這。點一下看完整路線，也能改。' },
+  { id: 'add', part: 'plan', route: '/', at: ['add'], title: '想多加一站', text: '按這裡加在最後面。想插在中間，點開前一站，按「在這站後面加一站」。', tablet: '按這個＋，新增一站。' },
+  { id: 'check', part: 'plan', route: '/', at: ['check'], title: '排完按一下「體檢」', text: '點這排的「⋯」就有預訂、體檢和備案。體檢會找出時間撞到、交通來不及、走太遠的地方，很多可以一鍵修好。', tablet: '找出時間撞到、交通來不及、走太遠的地方，很多可以一鍵修好。裡面的「省錢」會算周遊券划不划算。' },
   { id: 'guides', part: 'plan', route: '/guides', at: ['votes', 'nav:/guides'], title: '想去的先收在「攻略」', text: '按「想去」投票，一起去的旅伴也看得到。決定了再排進行程。' },
 
   { id: 'checklist', part: 'go', route: '/checklist', at: ['checklist', 'nav:/checklist'], title: '行李用「智慧清單」', text: '照目的地、季節和天數列好要帶什麼，勾一勾就加進來。' },
-  { id: 'today', part: 'go', route: '/today', at: ['today', 'nav:/today'], title: '出門看「今天」就好', text: '出發前提醒你還差什麼。旅途中告訴你下一站去哪、幾點該出門。每到一站按「到了」，就會記下時間，也會收集到貼紙。' },
+  { id: 'today', part: 'go', route: '/today', at: ['today', 'nav:/today'], title: '出門看「今天」就好', text: '出發前提醒你還差什麼。旅途中一站一張卡片，左右滑看下一站、幾點該出門。每到一站按「到了」，就會記下時間，也會收集到貼紙。' },
   { id: 'phrase', part: 'go', route: '/conversation', at: ['phrase', 'nav:/conversation'], title: '不會說，就給店員看', text: '點餐、問路、購物的常用句都有，按喇叭會唸出來。' },
   { id: 'accounting', part: 'go', route: '/accounting', at: ['expense', 'nav:/accounting'], title: '花了錢就「記一筆」', text: '選誰付的、分給誰，最後自動算好誰該給誰。' },
+  // 只有手機有這顆按鈕，iPad、電腦會跳過
+  { id: 'quick', part: 'go', route: '/', at: ['quick'], title: '點我，常用的都在這', text: '點一下會打開五個快速動作：記一筆、到了、出示票券……想放什麼，按「自訂」自己換。' },
   { id: 'more', part: 'go', route: '/', at: ['more'], title: '其他都收在「更多」', text: '清單、會話、旅行手札、旅行護照都在裡面。忘了怎麼用，就看「使用說明」。', tablet: '會話、旅行手札、旅行護照都在裡面。忘了怎麼用，就看「使用說明」。', wide: { title: '其他都在左邊這排', text: '清單、會話、旅行手札、旅行護照，往下捲還有。忘了怎麼用，就看「使用說明」。' } },
 
   { ...BOOK, id: 'passport', at: ['passport', 'nav:/passport'], title: '收集都在「旅行護照」', text: '「旅程」是去過的每一趟，「圖鑑」收貼紙，「印章盒」放自己做的印章。這裡先用範例給你看。' },

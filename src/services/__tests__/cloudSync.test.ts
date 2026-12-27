@@ -463,6 +463,19 @@ describe('共用行程：邀請與權限', () => {
         expect(db.has(`invites/${unused.code}`)).toBe(true)
     })
 
+    it('舊行程裡的「AI 智能匯入教學」，擁有者打開就從雲端拿掉，其他攻略不動', async () => {
+        const { id, store } = await setupUploaded()
+        await flush(100)
+        const g = { color: '', icon: '', desc: '', tags: [], highlights: [], tips: '', location: { name: '' }, status: 'want_to_go' }
+        remoteWrite(`trips/${id}/guides/gx`, { ...g, id: 'gx', _key: '測試島', _order: 1 })
+        remoteWrite(`trips/${id}/guides/guide_ai_tutorial`, { ...g, id: 'guide_ai_tutorial', _key: 'AI 智能匯入教學', _order: 2 })
+        await flush(1500)
+        expect(Object.keys(store.attractionGuides)).toContain('測試島')
+        expect(Object.keys(store.attractionGuides)).not.toContain('AI 智能匯入教學')
+        expect(db.has(`trips/${id}/guides/guide_ai_tutorial`)).toBe(false)
+        expect(db.has(`trips/${id}/guides/gx`)).toBe(true)
+    })
+
     it('擁有者編輯行程主文件時不會蓋掉剛加入的成員', async () => {
         const { id, store } = await setupUploaded()
         await flush(100)

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { MENU_ITEMS, type MenuLink } from '../../data/menuItems'
-import { barSlot, cleanMenu, fillLink, inMore, linkProblem, menuEntries, menuLayout, moveTo, nameFromUrl, placesOf, reorder, type MenuPrefs } from '../menuPrefs'
+import { barSlot, cleanMenu, fillLink, inMore, linkProblem, menuEntries, menuLayout, moveTo, nameFromUrl, placesOf, putBar, reorder, type MenuPrefs } from '../menuPrefs'
 
 const none = cleanMenu(null)
 const link = (o: Partial<MenuLink> = {}): MenuLink => ({ id: 'l_1', name: '租車', url: 'https://car.example/', icon: 'car', color: '#DFE8F2', ...o })
@@ -28,6 +28,18 @@ describe('預設的選單', () => {
 })
 
 describe('排選單', () => {
+  it('手機底部的一格換掉：原本那個退到「更多」最前面，已經在別格就對調', () => {
+    const three = (p: MenuPrefs) => ids(menuLayout(p, { ...opt, size: 3 }).bar)
+    const a = putBar(none, three(none), 1, 'journal')
+    expect(three(a)).toEqual(['today', 'journal', 'guides'])
+    expect(ids(menuLayout(a, { ...opt, size: 3 }).trip)[0]).toBe('itinerary')
+    expect(three(putBar(a, three(a), 0, 'guides'))).toEqual(['guides', 'journal', 'today'])
+    const last = putBar(none, three(none), 2, 'help')
+    expect(placesOf(last).bar.slice(0, 4)).toEqual(['today', 'itinerary', 'help', 'guides'])
+    const empty = cleanMenu({ bar: ['today'], more: ['settings'], off: [] })
+    expect(three(putBar(empty, ['today'], 2, 'settings'))).toEqual(['today', 'settings'])
+    for (const p of [a, last]) expect(flat(p)).toEqual(all)
+  })
   it('搬動之後一項不漏；設定不能收起來', () => {
     let p = moveTo(none, 'journal', 'bar', 0)
     p = moveTo(p, 'guides', 'off')

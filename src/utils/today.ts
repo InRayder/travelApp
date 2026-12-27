@@ -91,6 +91,11 @@ export function tonightStay(days: Day[], isoDate: string): Event | null {
     return null
 }
 
+/** 這天要退房的住宿 */
+export function checkoutStay(days: Day[], isoDate: string): Event | null {
+    return days.flatMap(d => d.events || []).find(e => e.category === 'stay' && e.stayInfo?.endDate === isoDate) || null
+}
+
 /** 今天的花費（換算成 base 幣別）；記帳的 date 是 `1/5` 這種格式 */
 export function spendOn(expenses: Expense[], dateKey: string, base: string, currencies: Record<string, Currency>) {
     // 結算時的「A 轉帳給 B」不是花費

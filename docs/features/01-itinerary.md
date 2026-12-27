@@ -24,17 +24,17 @@
 ### 2.1 對應檔案與元件
 - **路徑**：`src/views/ItineraryView.vue`
 - **附屬元件**：
-  - `src/components/DateSelector.vue` (上方日期分頁標籤)
-  - `src/components/EventCard.vue` (單筆行程的卡片UI)
-  - `src/components/TransportConnector.vue` (行程間的交通邏輯連接線)
+  - `src/components/phone/PhoneItinerary.vue` (手機：時間軸、地圖抽屜和手勢)
+  - `src/components/phone/PhoneStop.vue` (手機：一站，含前面的交通)
+  - `src/components/phone/DayStrip.vue` (手機：下面的日期列)
   - `src/components/EditEventModal.vue` (行程詳情編輯器)
 
 ### 2.2 核心技術實作
 1. **拖曳排序的互動 (SortableJS)**：
-   - 以 `sortablejs` 實作行程區塊的拖移排序。
+   - iPad、電腦用 `sortablejs`；手機用 `utils/gesture.ts` 自己處理按住拖曳、左右滑和往下拉。
    - **時間連鎖反應算子 (Ripple Effect)**：在 `handleDragEnd` 中實作演算法，當 Index A 移動至 Index B 時，自目標區段起，將前一筆結束時間(EndTime)作為下一筆的起始時間，並考量預設的停留時長 (如 60 mins) 更新所有受到牽連的 Object 時間。
 2. **地圖模組 (Leaflet)**：
-   - 整合 `leaflet` 庫。切換為 Map Mode 時，透過讀取當日 Events 裡的 `lat`/`lng` 自動繪製 Marker，並用 `L.polyline` 把地點連線，最後呼叫 `fitBounds` 將視角自適應定位到該路線。
+   - 整合 `leaflet` 庫（`tablet/TripMap.vue`，手機放在時間軸後面，往下拉才載入）。透過讀取當日 Events 裡的 `lat`/`lng` 自動繪製 Marker，並用 `L.polyline` 把地點連線，最後呼叫 `fitBounds` 將視角自適應定位到該路線。
 3. **衝突與防呆檢查**：
    - 每當行程時間異動，呼叫 store 的 `validateConflicts` 掃描所有起訖時間，若發現重疊（Overlapping），則動態亮起紅框 (透過傳入 Conflict IDs 至元件 class) 並觸發 Notification。
 

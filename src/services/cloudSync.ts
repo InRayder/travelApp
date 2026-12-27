@@ -304,7 +304,7 @@ function applyRemote(remoteWins = false) {
     // 舊資料（旅伴記名字）由擁有者轉成 ID 格式：擁有者一定有權限改行程與記帳，轉完照一般流程上傳
     // 封存時主文件不能改，等解除封存再轉
     if (currentUser && s.remote[TRIP_DOC] && !archivedAtOf(s.remote[TRIP_DOC]) && permsOf(s.remote[TRIP_DOC], currentUser.uid).role === 'owner') {
-        const migrated = store.migrateTravelerIds()
+        const migrated = [store.migrateTravelerIds(), store.dropTutorialGuide()].some(Boolean)
         void linkMembersById(s.tripId, s.remote[TRIP_DOC])
         void retireExposedInvites(s.tripId, s.remote[TRIP_DOC])
         if (migrated) return

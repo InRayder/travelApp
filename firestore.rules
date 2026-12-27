@@ -192,9 +192,18 @@ service cloud.firestore {
         && d.links is list && d.links.size() <= 20
         && d.updatedAt is string && d.updatedAt.size() <= 40;
     }
+    // _quick：手機上阿琵的快速動作、日期列寫法（見 src/utils/quickPrefs.ts）
+    function quickOk(d) {
+      return d.keys().hasOnly(['v', 'slots', 'left', 'label', 'updatedAt'])
+        && d.v is int
+        && d.slots is list && d.slots.size() <= 5
+        && d.left in ['expense', 'ticket', 'nav']
+        && d.label in ['date', 'day', 'both']
+        && d.updatedAt is string && d.updatedAt.size() <= 40;
+    }
     match /users/{uid}/collection/{tripId} {
       allow read, delete: if signedIn() && me() == uid;
-      allow create, update: if signedIn() && me() == uid && (tripId == '_me' ? picksOk(request.resource.data) : tripId == '_wardrobe' ? wardrobeOk(request.resource.data) : tripId == '_menu' ? menuOk(request.resource.data) : collectionOk(request.resource.data));
+      allow create, update: if signedIn() && me() == uid && (tripId == '_me' ? picksOk(request.resource.data) : tripId == '_wardrobe' ? wardrobeOk(request.resource.data) : tripId == '_menu' ? menuOk(request.resource.data) : tripId == '_quick' ? quickOk(request.resource.data) : collectionOk(request.resource.data));
     }
 
     // 旅行手札和印章：只有本人能讀寫，旅伴看不到（見 src/services/journalCloud.ts、stampBox.ts）

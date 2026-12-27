@@ -293,6 +293,16 @@ describe('其他 CRUD', () => {
         expect(store.expenses).toEqual([])
     })
 
+    it('拿掉以前範例附的教學卡；自己取同名的攻略不動', () => {
+        const store = useTripStore()
+        const guide = { id: 'mine', color: '', icon: '', desc: '', tags: [], highlights: [], tips: '', location: { name: '福岡' }, status: 'planned' as const }
+        store.updateGuide('AI 智能匯入教學', guide)
+        expect(store.dropTutorialGuide()).toBe(false)
+        store.updateGuide('AI 智能匯入教學', { ...guide, id: 'guide_ai_tutorial' })
+        expect(store.dropTutorialGuide()).toBe(true)
+        expect(store.attractionGuides).toEqual({})
+    })
+
     it('導覽改名時移除舊 key', () => {
         const store = useTripStore()
         const guide = { id: 'g', color: '', icon: '', desc: '', tags: [], highlights: [], tips: '', location: { name: '' }, status: 'planned' as const }

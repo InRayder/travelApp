@@ -249,9 +249,9 @@ graph LR
           </ul>
           <div class="pt-1 flex flex-wrap gap-1.5">
             <span class="badge">ItineraryView.vue</span>
-            <span class="badge">DateSelector.vue</span>
-            <span class="badge">EventCard.vue</span>
-            <span class="badge">TransportConnector.vue</span>
+            <span class="badge">phone/PhoneItinerary.vue</span>
+            <span class="badge">phone/PhoneStop.vue</span>
+            <span class="badge">phone/DayStrip.vue</span>
             <span class="badge">EditEventModal.vue</span>
           </div>
         </div>
@@ -260,7 +260,7 @@ graph LR
       <div class="mermaid">
 sequenceDiagram
   participant U as 使用者
-  participant EC as EventCard (SortableJS)
+  participant EC as PhoneStop（按住拖曳）
   participant IV as ItineraryView
   participant Store as useTripStore
   U->>EC: 拖曳調整行程順序

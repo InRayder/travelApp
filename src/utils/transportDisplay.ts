@@ -61,3 +61,39 @@ export const summarizeTransports = (legs: Transport[] = []) => {
   if (totalMinutes <= 0) totalMinutes = legs.reduce((s, t) => s + (t.duration || 0), 0)
   return { totalCost, totalMinutes, firstDep, arrival }
 }
+
+/** 有路線名稱就用路線名稱（例如「特急 由布院之森 1 號」），比車次號好懂 */
+export const legTitle = (t: Transport) => (['public', 'express', 'ferry'].includes(t.type) && t.line) ? t.line : getTransportTitle(t)
+
+/** 這一段幾分鐘；看不出來是 0 */
+export const legMinutes = (t: Transport): number => {
+  if (t.duration) return t.duration
+  const n = t.dep && t.arr ? parseTime(t.arr) - parseTime(t.dep) : 0
+  return n < 0 ? n + 1440 : n
+}
+
+/** 分鐘寫成「46 分」「1 小時 5 分」 */
+export const minutesText = (n: number): string => n < 60 ? `${n} 分` : `${Math.floor(n / 60)} 小時${n % 60 ? ` ${n % 60} 分` : ''}`
+
+/** 查班次、訂車的 Google 搜尋 */
+export const scheduleSearchUrl = (t: Transport): string => {
+  const q = t.type === 'express' ? `${t.trainNumber || t.line || ''} 時刻表`
+    : t.type === 'taxi' ? `${t.company || '計程車'} 預約`
+    : t.type === 'drive' ? `${t.company || '租車'} 預約`
+    : t.type === 'walk' ? '步行路線'
+    : t.type === 'flight' ? `${t.company || ''} ${t.flightNo || ''} 航班動態`
+    : `${t.company || ''} ${t.line || ''} 時刻表`
+  return `https://www.google.com/search?q=${encodeURIComponent(q.trim())}`
+}
+
+/**
+ * 時間軸上，一站的交通分成兩邊：before 是走到這一站之前的那行，own 是這一站自己就是車或飛機（寫在站裡面）。
+ */
+export const splitLegs = (e: { category?: string; transports?: Transport[] }): { before: Transport[]; own: Transport[] } => {
+  const list = e.transports || []
+  if (e.category === 'flight') {
+    const main = list.find(t => t.type === 'flight') || list[0]
+    return { before: list.filter(t => t !== main), own: main ? [main] : [] }
+  }
+  return e.category === 'transport' && list[0] && list[0].type !== 'drive' ? { before: [], own: list } : { before: list, own: [] }
+}

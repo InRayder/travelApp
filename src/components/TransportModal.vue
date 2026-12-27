@@ -27,7 +27,7 @@
                     <h4 class="font-bold text-lg text-jp-dark leading-tight">{{ getTitle(t) }}</h4>
                     <p class="text-xs text-gray-500">{{ getSubtitle(t) }}</p>
                   </div>
-                  <a :href="getScheduleSearchLink(t)" target="_blank" class="text-[10px] font-bold bg-blue-50 text-blue-600 px-2 py-1 rounded-full hover:bg-blue-100 transition-colors flex items-center gap-1 shrink-0">
+                  <a :href="scheduleSearchUrl(t)" target="_blank" class="text-[10px] font-bold bg-blue-50 text-blue-600 px-2 py-1 rounded-full hover:bg-blue-100 transition-colors flex items-center gap-1 shrink-0">
                     <font-awesome-icon icon="fa-solid fa-magnifying-glass" />
                   </a>
                 </div>
@@ -114,7 +114,7 @@ import { displayPrefs } from '../services/displayPrefs'
 import type { Transport, TransportPass } from '../stores/trip.ts'
 import { useTripStore } from '../stores/trip.ts'
 import { formatTime } from '../utils/time.ts'
-import { fareText } from '../utils/transportDisplay'
+import { fareText, scheduleSearchUrl } from '../utils/transportDisplay'
 import PassDisplayModal from './PassDisplayModal.vue'
 import { ref, toRef } from 'vue'
 import { useDynamicZIndex } from '../composables/useZIndex'
@@ -166,34 +166,6 @@ const getSubtitle = (t: Transport) => {
   if (t.type === 'walk') return ''
   if (t.type === 'flight') return t.company || '航空公司'
   return t.company || '大眾運輸'
-}
-
-const getScheduleSearchLink = (t: Transport) => {
-  let query = ''
-  switch (t.type) {
-    case 'public':
-    case 'ferry':
-      query = `${t.company || ''} ${t.line || ''} 時刻表`
-      break
-    case 'express':
-      query = `${t.trainNumber || t.line || ''} 時刻表`
-      break
-    case 'taxi':
-      query = `${t.company || '計程車'} 預約`
-      break
-    case 'drive':
-      query = `${t.company || '租車'} 預約`
-      break
-    case 'walk':
-      query = `步行路線`
-      break
-    case 'flight':
-      query = `${t.company || ''} ${t.flightNo || ''} 航班動態`
-      break
-    default:
-      query = `${t.company || ''} ${t.line || ''} 時刻表`
-  }
-  return `https://www.google.com/search?q=${encodeURIComponent(query.trim())}`
 }
 
 // Pass Display Logic

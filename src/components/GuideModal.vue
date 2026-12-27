@@ -1,5 +1,6 @@
 <template>
-  <transition name="slide-up">
+  <GuideDetail v-if="isPhone && !isEditing" :isOpen="isOpen && !!guide" :guideKey="guide?.title || ''" @close="closeModal" @edit="startEdit" />
+  <transition v-else name="slide-up">
     <div v-if="isOpen && guide" class="fixed inset-0 flex items-end justify-center pointer-events-none md:items-center md:p-6" :style="{ zIndex }">
       <div class="absolute inset-0 bg-black/40 pointer-events-auto transition-opacity backdrop-blur-sm" @click="closeModal"></div>
       <div class="bg-white w-full max-w-md h-[min(92dvh,calc(100dvh-env(safe-area-inset-top)-12px))] rounded-t-3xl md:max-w-2xl md:h-[88vh] md:rounded-3xl pointer-events-auto shadow-2xl flex flex-col relative z-[100] overflow-hidden">
@@ -17,14 +18,14 @@
           <div class="absolute inset-0 flex items-center justify-center text-white/20">
             <font-awesome-icon :icon="displayData.icon" class="text-9xl transform -rotate-12 translate-x-10 translate-y-4" />
           </div>
-          <button @click="closeModal" class="absolute top-4 right-4 w-8 h-8 rounded-full bg-black/20 text-white flex items-center justify-center backdrop-blur-md hover:bg-black/30 transition-colors z-20">
+          <button v-if="!isPhone" @click="closeModal" class="absolute top-4 right-4 w-8 h-8 rounded-full bg-black/20 text-white flex items-center justify-center backdrop-blur-md hover:bg-black/30 transition-colors z-20">
             <font-awesome-icon icon="fa-solid fa-times" />
           </button>
           <!-- 編輯/儲存按鈕 -->
           <button v-if="!isEditing" @click="startEdit" class="absolute top-4 right-14 w-8 h-8 rounded-full bg-white/20 text-white flex items-center justify-center backdrop-blur-md hover:bg-white/30 transition-colors z-20 border border-white/30">
             <font-awesome-icon icon="fa-solid fa-pen" class="text-xs" />
           </button>
-          <button v-else @click="saveEdit" class="absolute top-4 right-14 w-8 h-8 rounded-full bg-jp-mustard text-white flex items-center justify-center shadow-lg hover:bg-yellow-600 transition-colors z-20">
+          <button v-else-if="!isPhone" @click="saveEdit" class="absolute top-4 right-14 w-8 h-8 rounded-full bg-jp-mustard text-white flex items-center justify-center shadow-lg hover:bg-yellow-600 transition-colors z-20">
             <font-awesome-icon icon="fa-solid fa-check" class="text-xs" />
           </button>
           
@@ -32,7 +33,7 @@
             <div class="flex gap-2 mb-2">
               <span v-for="tag in displayData.tags" :key="tag" class="text-[10px] bg-white/20 text-white backdrop-blur-md px-2 py-0.5 rounded-full border border-white/20">#{{ tag }}</span>
             </div>
-            <h2 class="text-3xl font-black text-white tracking-wide shadow-black drop-shadow-md">{{ guide.title }}</h2>
+            <h2 class="text-3xl font-black text-white tracking-wide shadow-black drop-shadow-md">{{ guide.title || '新的地方' }}</h2>
              <div v-if="displayData.location?.name" class="flex items-center text-white/80 text-xs mt-1">
                 <font-awesome-icon icon="fa-solid fa-location-dot" class="mr-1" />
                 {{ displayData.location.name }}
@@ -83,19 +84,19 @@
         </div>
 
         <!-- 編輯模式 (Edit Mode) -->
-        <div v-else class="flex-1 overflow-y-auto p-6 bg-gray-50 relative space-y-4">
+        <div v-else class="flex-1 overflow-y-auto p-6 bg-gray-50 relative space-y-4 max-md:[&_:is(input,textarea,select)]:text-base">
           <div>
-            <label class="text-xs font-bold text-gray-500 block mb-1">景點名稱 (Title)</label>
+            <label class="text-xs font-bold text-gray-500 block mb-1">景點名稱</label>
             <input v-model="editForm.title" class="w-full bg-white p-3 rounded-xl outline-none border border-gray-200 text-sm font-bold text-jp-dark" placeholder="景點名稱">
           </div>
 
            <div class="grid grid-cols-2 gap-4">
                 <div>
-                    <label class="text-xs font-bold text-gray-500 block mb-1">地點 (Location)</label>
-                    <input v-model="editForm.location.name" class="w-full bg-white p-3 rounded-xl outline-none border border-gray-200 text-sm" placeholder="e.g. 東京">
+                    <label class="text-xs font-bold text-gray-500 block mb-1">地點</label>
+                    <input v-model="editForm.location.name" class="w-full bg-white p-3 rounded-xl outline-none border border-gray-200 text-sm" placeholder="例如 福岡・博多">
                 </div>
                  <div>
-                    <label class="text-xs font-bold text-gray-500 block mb-1">狀態 (Status)</label>
+                    <label class="text-xs font-bold text-gray-500 block mb-1">狀態</label>
                     <select v-model="editForm.status" class="w-full bg-white p-3 rounded-xl outline-none border border-gray-200 text-sm">
                         <option value="want_to_go">想去</option>
                         <option value="planned">已排程</option>
@@ -105,7 +106,7 @@
             </div>
 
           <div>
-            <label class="text-xs font-bold text-gray-500 block mb-1">背景圖片連結 (Image URL)</label>
+            <label class="text-xs font-bold text-gray-500 block mb-1">背景圖片連結</label>
             <input v-model="editForm.thumbnail_url" @input="editForm.thumbnail_credit = ''; editForm.thumbnail_page = ''" class="w-full bg-white p-3 rounded-xl outline-none border border-gray-200 text-sm" placeholder="https://...">
             <button type="button" class="mt-2 h-9 px-3 rounded-lg bg-jp-dark text-white text-xs font-bold disabled:opacity-50" :disabled="imgLoading || !editForm.title" data-test="find-guide-image" @click="findImages">
               <font-awesome-icon :icon="imgLoading ? 'fa-solid fa-spinner' : 'fa-solid fa-images'" :spin="imgLoading" class="mr-1" />從圖庫找圖片
@@ -126,37 +127,37 @@
           </div>
 
           <div>
-            <label class="text-xs font-bold text-gray-500 block mb-1">簡介 (Description)</label>
+            <label class="text-xs font-bold text-gray-500 block mb-1">簡介</label>
             <textarea v-model="editForm.desc" rows="4" class="w-full bg-white p-3 rounded-xl outline-none border border-gray-200 text-sm resize-none"></textarea>
           </div>
 
           <div>
-             <label class="text-xs font-bold text-gray-500 block mb-1">個人筆記 (User Notes)</label>
+             <label class="text-xs font-bold text-gray-500 block mb-1">個人筆記</label>
              <textarea v-model="editForm.user_notes" rows="2" class="w-full bg-white p-3 rounded-xl outline-none border border-gray-200 text-sm resize-none" placeholder="為什麼想去？"></textarea>
            </div>
 
           <div>
-            <label class="text-xs font-bold text-gray-500 block mb-1">標籤 (Tags, comma separated)</label>
+            <label class="text-xs font-bold text-gray-500 block mb-1">標籤（用逗號分開）</label>
             <input v-model="tagsInput" class="w-full bg-white p-3 rounded-xl outline-none border border-gray-200 text-sm" placeholder="標籤1, 標籤2">
           </div>
 
           <div>
-            <label class="text-xs font-bold text-gray-500 block mb-1">必看重點 (Highlights, one per line)</label>
+            <label class="text-xs font-bold text-gray-500 block mb-1">必看重點（一行一個）</label>
             <textarea v-model="highlightsInput" rows="4" class="w-full bg-white p-3 rounded-xl outline-none border border-gray-200 text-sm resize-none" placeholder="重點1&#10;重點2&#10;重點3"></textarea>
           </div>
 
           <div>
-            <label class="text-xs font-bold text-gray-500 block mb-1">參觀小撇步 (Tips)</label>
+            <label class="text-xs font-bold text-gray-500 block mb-1">參觀小撇步</label>
             <textarea v-model="editForm.tips" rows="3" class="w-full bg-white p-3 rounded-xl outline-none border border-gray-200 text-sm resize-none"></textarea>
           </div>
 
           <div>
-            <label class="text-xs font-bold text-gray-500 block mb-1">相關連結 (Link)</label>
+            <label class="text-xs font-bold text-gray-500 block mb-1">相關連結</label>
             <input v-model="editForm.original_url" class="w-full bg-white p-3 rounded-xl outline-none border border-gray-200 text-sm" placeholder="https://...">
           </div>
           
           <div>
-            <label class="text-xs font-bold text-gray-500 block mb-2">主題顏色 (Theme Color)</label>
+            <label class="text-xs font-bold text-gray-500 block mb-2">主題顏色</label>
             <div class="grid grid-cols-5 gap-2">
               <button 
                 v-for="color in PRESET_COLORS" 
@@ -173,7 +174,7 @@
           </div>
 
           <div>
-            <label class="text-xs font-bold text-gray-500 block mb-2">圖示 (Icon)</label>
+            <label class="text-xs font-bold text-gray-500 block mb-2">圖示</label>
             <div class="grid grid-cols-6 gap-2 max-h-40 overflow-y-auto p-1">
               <button 
                 v-for="icon in PRESET_ICONS" 
@@ -193,7 +194,10 @@
 
           <div class="h-8"></div>
         </div>
-
+        <div v-if="isEditing && isPhone" class="shrink-0 flex gap-2 px-3 pt-2 pb-[max(12px,env(safe-area-inset-bottom))] bg-[#F3ECDA]">
+          <button type="button" class="w-24 h-[52px] rounded-2xl bg-white font-bold text-[#2E2C29]" @click="cancelEdit">取消</button>
+          <button type="button" class="flex-1 h-[52px] rounded-2xl bg-[#E6B422] font-black text-[#2E2C29] disabled:opacity-50" :disabled="!editForm.title.trim()" data-test="guide-save" @click="saveEdit">儲存</button>
+        </div>
       </div>
     </div>
   </transition>
@@ -204,11 +208,14 @@ import { webUrl } from '../utils/discounts'
 import { ref, computed, watch, toRef } from 'vue'
 import type { Guide } from '../stores/trip.ts'
 import { useDynamicZIndex } from '../composables/useZIndex'
+import { useNotificationStore } from '../stores/notification'
 import { useTripStore } from '../stores/trip'
 import { findGuideImages, type ImageCandidate } from '../services/guideImages'
 import GuideVotes from './pool/GuideVotes.vue'
 import GuideComments from './pool/GuideComments.vue'
 import { poolIdOf, poolVisible } from '../services/ideaPool'
+import { useLayoutMode } from '../composables/useLayoutMode'
+import GuideDetail from './phone/guides/GuideDetail.vue'
 
 const props = defineProps<{
   isOpen: boolean
@@ -220,6 +227,7 @@ const { zIndex } = useDynamicZIndex(toRef(props, 'isOpen'))
 
 const emit = defineEmits(['close', 'save'])
 const tripStore = useTripStore()
+const { isPhone } = useLayoutMode()
 
 // 還沒存進行程的新攻略不能投票、留言
 const isNew = computed(() => !props.guide || !tripStore.attractionGuides[props.guide.title])
@@ -337,6 +345,14 @@ const startEdit = () => {
 
 const saveEdit = () => {
   if (!props.guide) return
+  const name = editForm.value.title.trim()
+  if (!name) return
+  // 同名的會互相蓋掉
+  if (name !== props.guide.title && tripStore.attractionGuides[name]) {
+    useNotificationStore().add(`已經有「${name}」了，換個名稱`, 'warning')
+    return
+  }
+  editForm.value.title = name
 
   // Process inputs
   editForm.value.tags = tagsInput.value.split(',').map(t => t.trim()).filter(t => t)
@@ -344,9 +360,14 @@ const saveEdit = () => {
   
   const { title, ...data } = editForm.value
   const dataToSave = JSON.parse(JSON.stringify(data))
-  console.log('GuideModal emitting save:', title, dataToSave)
   emit('save', title, dataToSave, props.guide.title) // Emit new title, data, and old title
   isEditing.value = false
+}
+
+/** 手機：編輯到一半按取消，回到剛剛看的那一篇；新的就直接關掉 */
+const cancelEdit = () => {
+  isEditing.value = false
+  if (isNew.value) emit('close')
 }
 
 const closeModal = () => {

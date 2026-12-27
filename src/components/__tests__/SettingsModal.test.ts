@@ -129,7 +129,7 @@ describe('SettingsModal', () => {
         }
         const rows = (place: string) => wrapper.findAll(`[data-test="menu-${place}"] > li`).map(l => l.attributes('data-id'))
         await act('journal', 'menu-to-bar')
-        expect(rows('bar')).toEqual(['today', 'itinerary', 'guides', 'journal', 'accounting', 'checklist'])
+        expect(rows('bar')).toEqual(['today', 'itinerary', 'journal', 'guides', 'accounting', 'checklist'])
         await act('guides', 'menu-to-off')
         expect(rows('off')).toEqual(['guides'])
         await wrapper.find('[data-test="menu-row-settings"] button').trigger('click')
