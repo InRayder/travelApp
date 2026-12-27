@@ -321,6 +321,32 @@ await t('pages: others cannot write', assertFails(setDoc(doc(bob, 'users/u1/page
 await t('pages: too big rejected', assertFails(setDoc(doc(owner, 'users/u1/pages/p_2'), { ...stampDoc, body: 'x'.repeat(210001) })))
 await t('pages: unknown keys rejected', assertFails(setDoc(doc(owner, 'users/u1/pages/p_2'), { ...stampDoc, evil: 1 })))
 await t('pages: owner deletes', assertSucceeds(deleteDoc(doc(owner, 'users/u1/pages/p_1'))))
+// 分享給旅伴的頁面：成員都能分享，只能改自己的，自己或擁有者能收回；封存後不能分享、還能收回
+const T8 = 'trips/t8', H = 'a'.repeat(32)
+const share8 = (uid) => ({ v: 1, uid, by: 'B', name: '藥妝比價', desc: 'x', icon: 'wallet', color: '#F4DCE0', needs: ['trip'], format: 1, hash: H, size: 9, at: now })
+const code8 = (uid) => ({ v: 1, uid, hash: H, body: 'x'.repeat(205000) })
+const send8 = (db, uid, id) => { const b = writeBatch(db); b.set(doc(db, `${T8}/pages/${id}`), share8(uid)); b.set(doc(db, `${T8}/pageCode/${id}`), code8(uid)); return b.commit() }
+const back8 = (db, id) => { const b = writeBatch(db); b.delete(doc(db, `${T8}/pageCode/${id}`)); b.delete(doc(db, `${T8}/pages/${id}`)); return b.commit() }
+await env.withSecurityRulesDisabled(c => setDoc(doc(c.firestore(), T8), { ...tripDoc, memberIds: ['u1', 'u2', 'u4'], members: { u1: { role: 'owner', name: 'A' }, u2: { role: 'member', name: 'B' }, u4: { role: 'member', name: 'C', canEdit: true } } }))
+await t('share: view-only member shares', assertSucceeds(send8(bob, 'u2', 'p_bbbbbb')))
+await t('share: sharer updates', assertSucceeds(send8(bob, 'u2', 'p_bbbbbb')))
+await t('share: members list', assertSucceeds(getDocs(collection(cat, `${T8}/pages`))))
+await t('share: member reads code', assertSucceeds(getDoc(doc(cat, `${T8}/pageCode/p_bbbbbb`))))
+await t('share: outsider cannot list', assertFails(getDocs(collection(eve, `${T8}/pages`))))
+await t('share: outsider cannot read code', assertFails(getDoc(doc(eve, `${T8}/pageCode/p_bbbbbb`))))
+await t('share: outsider cannot share', assertFails(send8(eve, 'u3', 'p_eeeeee')))
+await t('share: cannot share as someone else', assertFails(send8(cat, 'u2', 'p_cccccc')))
+await t('share: editor cannot replace others page', assertFails(send8(cat, 'u4', 'p_bbbbbb')))
+await t('share: owner cannot replace others code', assertFails(setDoc(doc(owner, `${T8}/pageCode/p_bbbbbb`), code8('u1'))))
+await t('share: editor cannot withdraw others', assertFails(back8(cat, 'p_bbbbbb')))
+await t('share: unknown keys rejected', assertFails(setDoc(doc(bob, `${T8}/pages/p_xxxxxx`), { ...share8('u2'), evil: 1 })))
+await t('share: too big rejected', assertFails(setDoc(doc(bob, `${T8}/pageCode/p_xxxxxx`), { ...code8('u2'), body: 'x'.repeat(210001) })))
+await t('share: owner withdraws others', assertSucceeds(back8(owner, 'p_bbbbbb')))
+await t('share: shares again', assertSucceeds(send8(bob, 'u2', 'p_bbbbbb')))
+await t('share: owner archives', assertSucceeds(updateDoc(doc(owner, T8), { archivedAt: now, archivedBy: 'u1' })))
+await t('share: archived cannot share', assertFails(send8(cat, 'u4', 'p_cccccc')))
+await t('share: archived member still reads', assertSucceeds(getDoc(doc(cat, `${T8}/pageCode/p_bbbbbb`))))
+await t('share: archived sharer withdraws', assertSucceeds(back8(bob, 'p_bbbbbb')))
 // 封存：擁有者封存後大家只能看，少數屬於自己的還能改
 const T9 = 'trips/t9'
 const lock9 = { lockedAt: now, currency: 'JPY', transfers: [{ from: 'x1', to: 'x2', amount: 100 }], paid: {} }
