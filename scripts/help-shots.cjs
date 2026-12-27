@@ -82,6 +82,18 @@ const RECIPES = [
         ['按「記下現在的位置」', T('park-save'), async (p, k) => { await tap(T('park-save'))(p, k); await p.waitForTimeout(1500) }],
         ['要拿的時候按「帶我回去」，拿到了就按「拿到了」', p => p.getByText('帶我回去')],
     ] },
+    { id: 'meet', open: '/today', steps: [
+        ['在「今天」頁往下捲，按「約集合」', T('today-meet'), tap(T('today-meet'))],
+        ['點接下來的站，或自己寫地點', T('meet-place-input'), async (p, k) => { await tap(T('meet-place-pick'))(p, k); await fill(T('meet-place-input'), '一樓鋼彈前面')(p, k) }],
+        ['選幾點，按「約好，通知旅伴」', T('meet-save'), async (p, k) => { await tap(T('meet-save'))(p, k); await p.waitForTimeout(3500) }],
+        ['看得到還有幾分鐘、誰到了。到了按「我到了」', T('meet-here')],
+    ] },
+    { id: 'lot', open: '/today', steps: [
+        ['在「今天」頁往下捲，按「阿琵抽籤」', T('today-lot'), tap(T('today-lot'), T('lot-kind-meal'))],
+        ['選要抽什麼，按「抽一支」', T('lot-draw'), async (p, k) => { await tap(T('lot-draw'))(p, k); await p.waitForTimeout(900) }],
+        ['決定了就排進今天', T('lot-put')],
+        ['不喜歡就再抽一次', T('lot-draw')],
+    ] },
     { id: 'plan-steps', open: '/plan', steps: [
         ['選「一步一步排」', T('plan-begin'), tap(T('plan-begin'))],
         ['選城市', T('plan-city-fukuoka')],

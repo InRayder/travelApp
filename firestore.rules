@@ -489,6 +489,28 @@ service cloud.firestore {
         allow delete: if signedIn() && tripData(tripId).ownerId == me();
       }
 
+      // 集合（見 src/services/meet.ts）：_main 是約好的地點和時間，其他每人一份「到了、會晚到」。
+      // 成員都能約、改、取消，by 一定是自己；回覆只能寫自己的。at 是毫秒，最遠兩天後
+      function meetOk(d) {
+        return d.keys().hasOnly(['v', 'id', 'place', 'at', 'tz', 'by', 'off', 'lat', 'lng'])
+          && d.v is int && d.by == me() && d.off is bool
+          && shortText(d.id, 40) && shortText(d.tz, 60)
+          && shortText(d.place, 60) && d.place.size() > 0
+          && d.at is int && d.at < request.time.toMillis() + 172800000
+          && d.get('lat', 0.0) is number && d.get('lng', 0.0) is number;
+      }
+      function meetReplyOk(d) {
+        return d.keys().hasOnly(['v', 'meet', 's', 'min'])
+          && d.v is int && shortText(d.meet, 40) && d.s in ['here', 'late']
+          && d.min is int && d.min >= 0 && d.min <= 60;
+      }
+      match /meet/{docId} {
+        allow read: if isMemberOf(tripData(tripId));
+        allow create, update: if isMemberOf(tripData(tripId)) && !archived(tripData(tripId))
+          && (docId == '_main' ? meetOk(request.resource.data) : docId == me() && meetReplyOk(request.resource.data));
+        allow delete: if signedIn() && tripData(tripId).ownerId == me();
+      }
+
       // 攻略留言：成員都能留言，只能刪自己的（擁有者可以刪全部）
       match /comments/{commentId} {
         allow read: if isMemberOf(tripData(tripId));

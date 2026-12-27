@@ -69,7 +69,7 @@ const options: { key: ToggleKey; name: string; desc: string }[] = [
   { key: 'deadline', name: '預訂期限', desc: '免費取消期限、還沒訂的截止日，前 3 天和前 1 天早上 9:00' },
   { key: 'evening', name: '晚上回顧（21:30）', desc: '記今天的花費、選出今天最喜歡的一站' },
   { key: 'recap', name: '旅程回顧做好了', desc: '回國隔天 20:00，點開直接看回顧' },
-  { key: 'companions', name: '旅伴動態', desc: '旅伴留言、寫日記、加入行程、結算時通知；同一個人 10 分鐘內只通知一則，22:30–7:30 不吵你' },
+  { key: 'companions', name: '旅伴動態', desc: '旅伴約集合、留言、寫日記、加入行程、結算時通知；同一個人 10 分鐘內只通知一則，22:30–7:30 不吵你（兩小時內的集合除外）' },
 ]
 
 const fmt = (t: number) => new Date(t).toLocaleString('zh-TW', { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' })

@@ -164,6 +164,16 @@ export function notifyCompanions(tripId: string, kind: ActivityKind, id = ''): v
     call('notify', { tripId, kind, id }, true).catch(e => console.warn('旅伴動態通知失敗', e))
 }
 
+/** 集合：約好、改了、取消（meet），或會晚到（meetlate）。回傳誰沒收到（uid），沒送成是 null */
+export async function notifyMeet(tripId: string, kind: 'meet' | 'meetlate'): Promise<string[] | null> {
+    try {
+        return (await call<{ missed?: string[] }>('notify', { tripId, kind }, true)).missed ?? null
+    } catch (e) {
+        console.warn('集合通知失敗', e)
+        return null
+    }
+}
+
 /**
  * 雲端行程改了：等 2 分鐘把連續的修改合併成一次，再請伺服器替所有開了提醒的旅伴重排。
  * 離開 App（切到背景）時馬上送，避免還沒送就被關掉。

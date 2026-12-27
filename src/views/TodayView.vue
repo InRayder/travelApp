@@ -23,6 +23,7 @@
         </button>
       </header>
 
+      <MeetCard :now="now" :day="dayIndex" />
       <ParkedCards :now="now" />
 
       <!-- 還沒出發／已經回國：倒數或回顧，並可預覽旅途中的樣子 -->
@@ -180,6 +181,16 @@
         <button type="button" class="min-h-[52px] w-full px-4 rounded-[18px] bg-[#36416A] text-[#FFF6E2] flex items-center gap-3 text-left text-[15px]" :style="ord('bedside')" data-test="today-bedside" @click="bedside = true">
           <font-awesome-icon icon="fa-solid fa-moon" class="text-xl text-[#F6CF57]" /><span class="flex-1 min-w-0"><b>床頭鐘</b><span class="opacity-85">，睡前看明天幾點出門</span></span><font-awesome-icon icon="fa-solid fa-chevron-right" class="text-xs opacity-85" />
         </button>
+
+        <!-- 約集合（有旅伴才有，約好了在最上面）、阿琵抽籤 -->
+        <div class="grid gap-2" :class="canMeet && !activeMeet(now) ? 'grid-cols-2' : ''" :style="ord('tiles')">
+          <button v-if="canMeet && !activeMeet(now)" type="button" class="min-h-[60px] px-3.5 py-2 rounded-[18px] bg-white border border-[#EDE6D3] flex items-center gap-3 text-left" data-test="today-meet" @click="openMeet(dayIndex)">
+            <font-awesome-icon icon="fa-solid fa-flag" class="text-xl text-[#C8372F]" /><span class="min-w-0"><b class="block text-[15px]">約集合</b><span class="block text-[13px] text-[#6E695F]">分頭逛街時用</span></span>
+          </button>
+          <button type="button" class="min-h-[60px] px-3.5 py-2 rounded-[18px] bg-white border border-[#EDE6D3] flex items-center gap-3 text-left" data-test="today-lot" @click="openLots(dayIndex)">
+            <font-awesome-icon icon="fa-solid fa-dice" class="text-xl text-[#8A5A2B]" /><span class="min-w-0"><b class="block text-[15px]">阿琵抽籤</b><span class="block text-[13px] text-[#6E695F]">不知道吃什麼</span></span>
+          </button>
+        </div>
 
         <!-- 記過的卡片在最上面（ParkedCards） -->
         <button type="button" class="min-h-[52px] px-4 rounded-[18px] bg-white border border-[#EDE6D3] flex items-center gap-3 text-left text-[15px]" :style="ord('tiles')" data-test="today-park" @click="parkSheet.open = true">
@@ -356,6 +367,9 @@ import { useTripListStore } from '../stores/tripList'
 import TodayBento from '../components/today/TodayBento.vue'
 import AlertCard from '../components/alerts/AlertCard.vue'
 import ParkedCards from '../components/parked/ParkedCards.vue'
+import MeetCard from '../components/meet/MeetCard.vue'
+import { activeMeet, canMeet, openMeet } from '../services/meet'
+import { openLots } from '../composables/useLots'
 import { parkSheet } from '../services/parked'
 import RainCard from '../components/rain/RainCard.vue'
 import { REPLAN_REASONS, remainingEvents, type ReplanReason } from '../services/replan'

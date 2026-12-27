@@ -12,7 +12,7 @@
           <div>上次使用：{{ dateText(lineState.link.usedAt, true) }}</div>
           <button v-if="lineState.items.length" type="button" class="mt-1 min-h-9 text-sm font-bold text-[#8A6A00] underline underline-offset-2" data-test="line-items" @click="emit('share')">去看傳來的 {{ lineState.items.length }} 份</button>
         </template>
-        <div v-else>在 LINE 問「今天」「下一站」「住哪」，打「拉麵 1200」記帳，或把訂單 PDF、截圖、連結傳給阿琵。</div>
+        <div v-else>在 LINE 問「今天」「下一站」「住哪」「集合」「抽晚餐」，打「拉麵 1200」記帳，或把訂單 PDF、截圖、連結傳給阿琵。</div>
       </div>
       <button v-if="lineState.link" type="button" class="h-9 px-3 rounded-lg bg-gray-100 text-sm font-bold text-gray-700 shrink-0 disabled:opacity-50" :disabled="busy" aria-label="中斷 LINE" data-test="line-unlink" @click="askUnlink">中斷</button>
     </div>

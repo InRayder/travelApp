@@ -288,6 +288,27 @@ describe('在 LINE 記帳', () => {
 })
 
 describe('LINE 群組', () => {
+    it('集合、抽籤：群組問得到，按鈕帶名字；備註和花費不會出去', async () => {
+        await bind()
+        expect((await said('Ux', '阿琵 集合')).text).toContain('現在沒有約集合')
+        store.set('trips/t1/meet/_main', { v: 1, id: 'm1', place: '一樓鋼彈前面', at: Date.parse('2027-01-04T10:00:00+09:00'), tz: 'Asia/Tokyo', by: 'amy', off: false })
+        store.set('trips/t1/meet/amy', { v: 1, meet: 'm1', s: 'here', min: 0 })
+        store.set('trips/t1/meet/ben', { v: 1, meet: '上一次', s: 'here', min: 0 })
+        const m = JSON.stringify(await said('Ux', '阿琵 在哪集合'))
+        for (const x of ['10:00 集合', '一樓鋼彈前面', '還有 30 分鐘', '小美：到了', '阿本：還沒回']) expect(m).toContain(x)
+        store.set('trips/t1/meet/_main', { ...store.get('trips/t1/meet/_main'), off: true })
+        expect((await said('Ux', '阿琵 集合')).text).toContain('現在沒有約集合')
+
+        expect((await said('Ux', '阿琵 抽晚餐')).text).toContain('籤筒裡沒有吃的')
+        store.set('trips/t1/guides/g1', { _key: '一蘭拉麵', id: 'g1', icon: 'fa-solid fa-bowl-food', status: 'want_to_go', user_notes: '備註X', location: { name: '博多' } })
+        const lot = JSON.stringify(await said('Ux', '阿琵 抽晚餐'))
+        for (const x of ['一蘭拉麵', '博多', '"label":"再抽一次","text":"阿琵 抽吃的"']) expect(lot).toContain(x)
+        expect(lot).not.toContain('備註X')
+        expect(JSON.stringify(await said('Ux', '阿琵 抽吃的'))).toContain('一蘭拉麵')
+        expect((await said('Ux', '阿琵 抽咖啡')).text).toContain('籤筒裡沒有咖啡甜點')
+        expect(JSON.stringify(await type('U1', '抽籤'))).toContain('"text":"抽吃的"')
+    })
+
     const G = { type: 'group', groupId: 'G' }
     const said = (userId, text, more = {}, source = G) => send(userId, { type: 'text', text, ...more }, { source: { ...source, ...(userId ? { userId } : {}) } })
     const event = async (ev) => { replies = []; await hook({ events: [{ replyToken: 'r', ...ev }] }); return replies[0] }

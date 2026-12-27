@@ -7,14 +7,20 @@
  * notifyLog（只有 Admin SDK 能讀寫，兩天後由每日重排順手清掉）：
  *   notifyLog/{tripId}_{key}         同一件事只送一次
  *   notifyLog/{tripId}_from_{uid}    同一個人 10 分鐘內只送一則
+ *   notifyLog/{tripId}_meet_{uid}    集合另外算：10 分鐘內最多 6 則，剛留過言也送得出去
  */
+import { meetTime } from './meetCore.js'
 import { HOME_ZONE, hmToMinutes, normalizePrefs, validTimeZone } from '../../shared/reminders.js'
 
-export const ACTIVITY_KINDS = ['comment', 'diary', 'join', 'settle']
+export const ACTIVITY_KINDS = ['comment', 'diary', 'join', 'settle', 'meet', 'meetlate']
 /** 只接受剛剛發生的事 */
 export const FRESH_MS = 5 * 60_000
 /** 同一個人多久內只送一則 */
 export const THROTTLE_MS = 10 * 60_000
+/** 集合：10 分鐘內最多幾則 */
+export const MEET_MAX = 6
+/** 這麼快就要集合的，半夜也送 */
+const MEET_SOON_MS = 2 * 3600_000
 const LOG_KEEP_MS = 2 * 86400_000
 
 const QUIET_FROM = hmToMinutes('22:30')
@@ -41,14 +47,14 @@ export function isQuiet(now, timeZone) {
 const isFresh = (t, now) => Number.isFinite(t) && Math.abs(now - t) <= FRESH_MS
 
 /** 行程裡看到的名字：綁定的旅伴名字，沒有就用帳號名字 */
-function nameOf(trip, uid) {
+export function memberName(trip, uid) {
     const m = trip.members?.[uid] || {}
     return clip(trip.travelerNames?.[m.travelerId] || m.traveler || m.name, 20) || '旅伴'
 }
 
 /** 讀出這件事並確認是本人剛剛做的；不成立回傳 null */
 async function readActivity(db, tripId, trip, uid, kind, id, now) {
-    const who = nameOf(trip, uid)
+    const who = memberName(trip, uid)
     if (kind === 'comment') {
         if (!DOC_ID.test(id)) return null
         const snap = await db.doc(`trips/${tripId}/comments/${id}`).get()
@@ -78,6 +84,21 @@ async function readActivity(db, tripId, trip, uid, kind, id, now) {
         if (trip.settlement?.lockedBy !== uid || !isFresh(lockedAt, now)) return null
         return { key: `settle_${lockedAt}`, title: `${who} 按了結算`, body: '記帳已鎖住，看看誰要轉給誰', path: '/accounting' }
     }
+    if (kind === 'meet' || kind === 'meetlate') {
+        const [mainSnap, mine] = await Promise.all([db.doc(`trips/${tripId}/meet/_main`).get(), kind === 'meetlate' ? db.doc(`trips/${tripId}/meet/${uid}`).get() : null])
+        const m = mainSnap.data(), snap = mine || mainSnap, updated = snap.updateTime?.toMillis()
+        // 同一份文件會一直改，看伺服器記的修改時間
+        if (!mainSnap.exists || !snap.exists || !isFresh(updated, now) || !Number.isFinite(m.at)) return null
+        const when = meetTime(m, now), place = clip(m.place, 60)
+        const act = { key: `${kind}_${uid}_${updated}`, path: '/today', meet: true, soon: Math.abs(m.at - now) <= MEET_SOON_MS }
+        if (mine) {
+            const r = mine.data()
+            if (m.off || r.meet !== m.id || r.s !== 'late') return null
+            return { ...act, title: `${who} 會晚 ${Math.max(1, Math.min(60, Math.round(Number(r.min)) || 10))} 分鐘`, body: `${when} 集合：${place}` }
+        }
+        if (m.by !== uid) return null
+        return m.off ? { ...act, title: `${who} 取消了集合`, body: `原本是 ${when}，${place}` } : { ...act, title: `${when} 集合`, body: `${place}（${who} 約的）` }
+    }
     return null
 }
 
@@ -94,27 +115,42 @@ function claim(db, tripId, uid, key, now) {
     })
 }
 
+/** 集合的登記：同一次修改只送一次，10 分鐘內有上限 */
+function claimMeet(db, tripId, uid, key, now) {
+    const once = db.doc(`notifyLog/${tripId}_${key}`), from = db.doc(`notifyLog/${tripId}_meet_${uid}`)
+    return db.runTransaction(async (tx) => {
+        const [a, b] = [await tx.get(once), await tx.get(from)]
+        const old = b.exists && now - b.data().at < THROTTLE_MS ? b.data() : { at: now, n: 0 }
+        if (a.exists || old.n >= MEET_MAX) return false
+        tx.set(once, { at: now })
+        tx.set(from, { at: old.at, n: old.n + 1 })
+        return true
+    })
+}
+
 /**
  * 通知同行程、開了「旅伴動態」、現在不是半夜的其他成員。
- * notify(uid, payload) 由 pushHandler 提供。回傳送了幾則；行程不存在或不是成員回傳 null。
+ * notify(uid, payload) 由 pushHandler 提供。回傳 { sent: 送了幾則 }，集合多一個 missed（沒收到的人）；行程不存在或不是成員回傳 null。
  */
 export async function notifyActivity(db, { tripId, uid, kind, id }, notify, now = Date.now()) {
     const snap = await db.doc(`trips/${tripId}`).get()
     const trip = snap.data()
     if (!snap.exists || !(trip.memberIds || []).includes(uid)) return null
-    if (!ACTIVITY_KINDS.includes(kind)) return 0
+    if (!ACTIVITY_KINDS.includes(kind)) return { sent: 0 }
 
     const act = await readActivity(db, tripId, trip, uid, kind, String(id || ''), now)
-    if (!act) return 0
+    if (!act) return { sent: 0 }
 
     const others = await Promise.all(trip.memberIds.filter(m => m !== uid).map(m => db.doc(`pushPrefs/${m}`).get()))
-    const to = others.filter(p => p.exists && normalizePrefs(p.data().prefs).companions && !isQuiet(now, p.data().homeZone))
-    if (!to.length || !(await claim(db, tripId, uid, act.key, now))) return 0
+    const to = others.filter(p => p.exists && normalizePrefs(p.data().prefs).companions && (act.soon || !isQuiet(now, p.data().homeZone)))
+    const everyone = trip.memberIds.filter(m => m !== uid)
+    if (!to.length || !(await (act.meet ? claimMeet : claim)(db, tripId, uid, act.key, now))) return { sent: 0, ...(act.meet ? { missed: everyone } : {}) }
 
     // trip：點開時切到這個行程（收件人可能正開著別趟）；badge：App 圖示的未讀數字加一
     const payload = { title: act.title, body: act.body, url: `${act.path}?trip=${tripId}`, tag: `c-${act.key}`, badge: true }
     const counts = await Promise.all(to.map(p => notify(p.id, payload)))
-    return counts.reduce((a, b) => a + b, 0)
+    const got = to.filter((_, i) => counts[i] > 0).map(p => p.id)
+    return { sent: counts.reduce((a, b) => a + b, 0), ...(act.meet ? { missed: everyone.filter(m => !got.includes(m)) } : {}) }
 }
 
 export async function cleanNotifyLog(db, now = Date.now()) {

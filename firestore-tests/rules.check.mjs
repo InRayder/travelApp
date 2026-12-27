@@ -369,6 +369,29 @@ await updateDoc(doc(owner, T8), { archivedAt: deleteField(), archivedBy: deleteF
 await t('together: withdrawn cannot write', assertFails(setDoc(doc(cat, room8(R8)), data8('u4', 3))))
 await t('together: withdrawn still reads', assertSucceeds(getDoc(doc(cat, room8(R8)))))
 await t('together: owner deletes with trip', assertSucceeds(deleteDoc(doc(owner, room8(R8)))))
+// 集合：成員都能約、改、取消，回覆只能寫自己的
+const main8 = (by, more = {}) => ({ v: 1, id: 'm1', place: '一樓鋼彈前面', at: Date.now() + 3600000, tz: 'Asia/Tokyo', by, off: false, ...more })
+const meet8 = (db, id, d) => setDoc(doc(db, `${T8}/meet/${id}`), d)
+const reply8 = { v: 1, meet: 'm1', s: 'late', min: 10 }
+await t('meet: view-only member sets', assertSucceeds(meet8(bob, '_main', main8('u2', { lat: 33.5, lng: 130 }))))
+await t('meet: another member changes', assertSucceeds(meet8(cat, '_main', main8('u4'))))
+await t('meet: members read', assertSucceeds(getDocs(collection(bob, `${T8}/meet`))))
+await t('meet: outsider cannot read', assertFails(getDocs(collection(eve, `${T8}/meet`))))
+await t('meet: outsider cannot set', assertFails(meet8(eve, '_main', main8('u3'))))
+await t('meet: cannot set as someone else', assertFails(meet8(cat, '_main', main8('u2'))))
+await t('meet: empty place rejected', assertFails(meet8(bob, '_main', main8('u2', { place: '' }))))
+await t('meet: long place rejected', assertFails(meet8(bob, '_main', main8('u2', { place: 'x'.repeat(61) }))))
+await t('meet: far future rejected', assertFails(meet8(bob, '_main', main8('u2', { at: Date.now() + 5 * 86400000 }))))
+await t('meet: unknown keys rejected', assertFails(meet8(bob, '_main', main8('u2', { evil: 1 }))))
+await t('meet: replies for self', assertSucceeds(meet8(bob, 'u2', reply8)))
+await t('meet: cannot reply for others', assertFails(meet8(bob, 'u4', reply8)))
+await t('meet: odd reply rejected', assertFails(meet8(bob, 'u2', { ...reply8, min: 999 })))
+await t('meet: outsider cannot reply', assertFails(meet8(eve, 'u3', reply8)))
+await t('meet: member cannot delete', assertFails(deleteDoc(doc(bob, `${T8}/meet/_main`))))
+await updateDoc(doc(owner, T8), { archivedAt: now, archivedBy: 'u1' })
+await t('meet: archived cannot set', assertFails(meet8(bob, '_main', main8('u2'))))
+await updateDoc(doc(owner, T8), { archivedAt: deleteField(), archivedBy: deleteField() })
+await t('meet: owner deletes with trip', assertSucceeds(deleteDoc(doc(owner, `${T8}/meet/_main`))))
 // 封存：擁有者封存後大家只能看，少數屬於自己的還能改
 const T9 = 'trips/t9'
 const lock9 = { lockedAt: now, currency: 'JPY', transfers: [{ from: 'x1', to: 'x2', amount: 100 }], paid: {} }

@@ -1,4 +1,5 @@
 /** 手機攻略頁：排好了沒看行程、離哪一天最近、一句重點、搜尋。都只看手上的資料，不用 AI、不連網路 */
+import { iconCategory } from '../../shared/lots'
 import { distanceKm } from '../services/tripCheck'
 import type { Day, Event, Guide } from '../stores/types'
 import { dateText } from './dayLabel'
@@ -88,9 +89,4 @@ export function guideHit(key: string, g: Guide, q: string): boolean {
 }
 
 /** 排進行程後的分類：吃的、買的、住的看攻略的圖示，其他當景點 */
-export function guideCategory(g: Guide): Event['category'] {
-    const i = g.icon || ''
-    if (/utensils|bowl|mug|beer|burger|pizza|fish|ice-cream|wine/.test(i)) return 'food'
-    if (/bag|cart|store|shop/.test(i)) return 'shop'
-    return /hotel|bed/.test(i) ? 'stay' : 'fun'
-}
+export const guideCategory = (g: Guide): Event['category'] => iconCategory(g.icon)
