@@ -2,7 +2,7 @@
   <!-- iPad 直向：地圖鋪滿＋可拉高的底部抽屜（POC 方案 D） -->
   <div class="relative h-full overflow-hidden bg-[#ECEFE2] text-[#33312D]">
     <div class="absolute inset-0 z-0 isolate">
-      <TripMap ref="mapRef" :events="events" :selected-index="selectedIndex" :fit-padding="[210, 90, 660, 50]" @select="i => emit('select-event', i)" />
+      <TripMap ref="mapRef" :events="events" :selected-index="selectedIndex" :fit-padding="[210, 90, 660, 50]" card-at="top" @select="i => emit('select-event', i)" />
     </div>
 
     <header class="absolute top-[max(16px,env(safe-area-inset-top))] left-5 right-5 z-10 rounded-[22px] bg-[#FDFCF6]/95 backdrop-blur shadow-[0_6px_20px_rgba(0,0,0,0.10)] px-4 py-3.5">
