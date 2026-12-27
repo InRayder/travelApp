@@ -23,13 +23,12 @@
 </template>
 
 <script setup lang="ts">
-import { computed, ref } from 'vue'
+import { onBeforeUnmount, ref } from 'vue'
 import NavAvatar from '../tablet/NavAvatar.vue'
 import { homeBack } from '../../services/homeBack'
 import { AP_SITTING } from '../mascot/apei'
 import type { QuickAction } from '../../utils/quickPrefs'
 import { useHomeApei } from '../../composables/useHomeApei'
-import { settingsLayer } from '../../composables/useZIndex'
 import { buzz, openSheet, phone } from '../../composables/usePhone'
 
 /** 五格，空著的是 null */
@@ -37,8 +36,8 @@ const props = defineProps<{ actions: (QuickAction | null)[] }>()
 const emit = defineEmits<{ run: [a: QuickAction] }>()
 
 const { doll, backdrop } = useHomeApei()
-/** 導覽列是 50；設定開著時整組疊在設定上面 */
-const base = computed(() => settingsLayer.value ? settingsLayer.value : 49)
+/** 導覽列是 50 */
+const base = 49
 const POS: [number, number][] = [[-140, -80], [-84, -160], [0, -196], [84, -160], [140, -80]]
 const spot = ([x, y]: [number, number]) => ({ '--x': `${x}px`, '--y': `${y}px` })
 /** 手指離圖示多近算選到 */
@@ -91,6 +90,8 @@ function cancel() {
   hot.value = -1
   phone.fan = false
 }
+/** 設定打開時會整個收起來（PhoneHost），扇形不能留著，不然導覽列點不動 */
+onBeforeUnmount(cancel)
 /** 鍵盤和螢幕報讀按的，沒有經過 pointer */
 const onClick = (e: MouseEvent) => { if (!e.detail) phone.fan = !phone.fan }
 </script>
