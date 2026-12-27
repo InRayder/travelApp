@@ -4,7 +4,8 @@
     <!-- eslint-disable vue/no-v-html -- 都是 App 自己畫的圖 -->
     <svg viewBox="0 0 362 280" preserveAspectRatio="xMidYMax slice" class="absolute inset-0 w-full h-full" aria-hidden="true" v-html="layers.still"></svg>
     <svg :key="bg" viewBox="0 0 362 280" preserveAspectRatio="xMidYMax slice" class="absolute inset-0 w-full h-full will-change-transform" aria-hidden="true" v-html="layers.moving"></svg>
-    <svg viewBox="0 0 362 280" preserveAspectRatio="xMidYMax slice" class="absolute inset-0 w-full h-full will-change-transform" aria-hidden="true">
+    <!-- 背景鋪滿就好，阿琵要整隻放得下：舞台又寬又矮時不切到頭 -->
+    <svg viewBox="0 0 362 280" preserveAspectRatio="xMidYMax meet" class="absolute inset-0 w-full h-full overflow-visible will-change-transform" aria-hidden="true">
       <ellipse cx="177" cy="250" rx="58" ry="7" fill="#14202A" opacity=".28" />
       <g transform="translate(87 66) scale(.9)"><g class="ap-do" :class="doing && `ap-do-${doing}`" @animationend="ended"><g class="ap-hop" v-html="art"></g></g></g>
     </svg>

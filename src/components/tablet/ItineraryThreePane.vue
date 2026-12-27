@@ -107,7 +107,7 @@
         </button>
       </div>
 
-      <article v-if="selected && cardOpen && !legOn" class="absolute left-5 bottom-5 z-10 w-[400px] max-w-[calc(100%-40px)] max-h-[calc(100%-100px)] overflow-y-auto rounded-[20px] bg-white p-5 shadow-[0_10px_30px_rgba(0,0,0,0.14)] flex flex-col gap-3" aria-label="行程詳細">
+      <article v-if="selected && cardOpen && !legOn" class="absolute left-5 bottom-5 z-10 w-[400px] max-w-[calc(100%-40px)] max-h-[calc(100%-100px)] max-[1119px]:max-h-[55%] overflow-y-auto rounded-[20px] bg-white p-5 shadow-[0_10px_30px_rgba(0,0,0,0.14)] flex flex-col gap-3" aria-label="行程詳細">
         <button type="button" class="absolute top-3 right-3 w-10 h-10 rounded-full bg-[#F6F3EA] text-[#6E695F] hover:text-[#2E2C29] flex items-center justify-center" aria-label="關閉詳細資訊" title="關閉" @click="cardOpen = false; mapRef?.clearFocus()">
           <font-awesome-icon icon="fa-solid fa-xmark" />
         </button>
@@ -137,7 +137,8 @@
           <div class="mb-1.5 text-[13px] text-[#6E695F] truncate">往下一站：<b class="text-[#2E2C29]">{{ selectedIndex + 2 }}. {{ events[selectedIndex + 1].title }}</b></div>
           <TabletTransport compact :event="events[selectedIndex + 1]" :index="selectedIndex + 1" @open="(e, i) => emit('open-transport', e, i)" @add="(e, i) => emit('edit', e, i, true)" />
         </div>
-        <div class="grid grid-cols-4 gap-2">
+        <!-- 窄的時候卡片比較矮，常用的四顆按鈕固定在卡片下緣 -->
+        <div class="grid grid-cols-4 gap-2 max-[1119px]:sticky max-[1119px]:-bottom-5 max-[1119px]:pt-2 max-[1119px]:pb-4 max-[1119px]:bg-white">
           <a :href="mapLink(selected)" target="_blank" rel="noopener" class="act is-primary"><font-awesome-icon icon="fa-solid fa-location-arrow" />導航</a>
           <button type="button" class="act" :disabled="!guideKey(selected)" @click="emit('open-guide', selected)">攻略</button>
           <button type="button" class="act" @click="emit('open-expense', selected)">記帳</button>

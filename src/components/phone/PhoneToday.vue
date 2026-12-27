@@ -2,10 +2,10 @@
   <!-- 手機「今天」的上半部：三格重點、進度，和一站一張的大卡片（左右滑） -->
   <div class="-mx-3.5" data-tour="today" data-test="phone-today">
     <div class="px-3.5 grid grid-flow-col auto-cols-fr gap-2">
-      <button v-for="g in glances" :key="g.id" type="button" class="min-w-0 min-h-[70px] px-2.5 py-1.5 rounded-2xl bg-[#F3ECDA] text-left" :data-test="`today-${g.id}`" @click="g.act()">
+      <button v-for="g in glances" :key="g.id" type="button" class="min-w-0 px-2.5 py-1.5 rounded-2xl bg-[#F3ECDA] text-left" :class="short ? 'min-h-[50px]' : 'min-h-[70px]'" :data-test="`today-${g.id}`" @click="g.act()">
         <span class="flex items-center gap-1.5 text-xs text-[#6A645A] whitespace-nowrap"><font-awesome-icon :icon="g.icon" />{{ g.label }}</span>
         <b class="block text-[17px] leading-tight font-black truncate tabular-nums">{{ g.value }}</b>
-        <span class="block text-xs text-[#6A645A] truncate">{{ g.sub }}</span>
+        <span v-if="!short" class="block text-xs text-[#6A645A] truncate">{{ g.sub }}</span>
       </button>
     </div>
 
@@ -206,12 +206,17 @@ const undoArrived = () => { if (arrivedEvent.value) emit('undo', arrivedEvent.va
 
 // ---- 大卡片剛好放滿第一個畫面，下面露出一點提示可以往下捲 ----
 const height = ref(440)
+/** 畫面很矮（iPhone Duo 合起來、舊的小手機）：上面三格收成兩行，卡片縮到選單上面，「到了」才按得到 */
+const short = ref(false)
+const NAV = 88
 let watcher: ResizeObserver | undefined
 function measure() {
   const page = deck.value?.closest<HTMLElement>('[data-test="today-view"]')
   if (!page || !deck.value || !page.clientHeight) return
+  short.value = page.clientHeight < 620
   const top = deck.value.getBoundingClientRect().top - page.getBoundingClientRect().top + page.scrollTop
-  height.value = Math.max(330, Math.round(page.clientHeight - top - 134))
+  const room = Math.round(page.clientHeight - top)
+  height.value = Math.max(short.value ? 286 : 330, room - 134, Math.min(330, room - NAV))
 }
 onMounted(() => {
   measure()
