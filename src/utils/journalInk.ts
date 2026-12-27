@@ -323,15 +323,15 @@ export function neaten(p: Pt[]): Neat | null {
     return { kind: sq ? 'square' : 'rect', p: [[cx - A, cy - B], [cx + A, cy - B], [cx + A, cy + B], [cx - A, cy + B], [cx - A, cy - B]] }
 }
 /**
- * 變成圖形之後還沒放開：筆往哪裡移，靠近筆的那個角就跟到哪裡，對面的角不動。
- * from 是剛變成圖形時筆的位置；圓和正方形維持一樣的寬高
+ * 變成圖形之後還沒放開：中心不動，筆往外拉就變大、往裡推就變小。
+ * from 是剛變成圖形時筆的位置。長方形和橢圓的寬、高分開調，其他的照比例
  */
 export function pullShape(n: Neat, from: Pt, to: Pt): Neat {
-    const X = n.p.map(q => q[0]), Y = n.p.map(q => q[1]), x0 = Math.min(...X), x1 = Math.max(...X), y0 = Math.min(...Y), y1 = Math.max(...Y), w = x1 - x0, h = y1 - y0
-    const right = from[0] >= (x0 + x1) / 2, low = from[1] >= (y0 + y1) / 2, ox = right ? x0 : x1, oy = low ? y0 : y1
-    let kx = Math.max(12, w + (right ? 1 : -1) * (to[0] - from[0])) / w, ky = Math.max(12, h + (low ? 1 : -1) * (to[1] - from[1])) / h
-    if (n.kind === 'circle' || n.kind === 'square') kx = ky = (kx + ky) / 2
-    return { kind: n.kind, p: n.p.map(q => [ox + (q[0] - ox) * kx, oy + (q[1] - oy) * ky]) }
+    const X = n.p.map(q => q[0]), Y = n.p.map(q => q[1]), x0 = Math.min(...X), x1 = Math.max(...X), y0 = Math.min(...Y), y1 = Math.max(...Y), w = x1 - x0, h = y1 - y0, c: Pt = [(x0 + x1) / 2, (y0 + y1) / 2]
+    const out = (axis: 0 | 1) => Math.abs(to[axis] - c[axis]) - Math.abs(from[axis] - c[axis]), grow = (size: number, by: number) => Math.max(12, size + by * 2) / size
+    let kx = grow(w, out(0)), ky = grow(h, out(1))
+    if (n.kind !== 'rect' && n.kind !== 'ellipse') kx = ky = grow(Math.max(w, h), dist(to, c) - dist(from, c))
+    return { kind: n.kind, p: n.p.map(q => [c[0] + (q[0] - c[0]) * kx, c[1] + (q[1] - c[1]) * ky]) }
 }
 function corners(ring: Pt[], tol: number): Pt[] {
     // 頭尾是同一點，先找最遠的一點切成兩半
