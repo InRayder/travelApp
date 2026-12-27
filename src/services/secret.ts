@@ -1,0 +1,412 @@
+/**
+ * 祕密行動的存取。行程設定打開才有，預設不玩。怎麼發牌、怎麼算星星在 src/utils/secret.ts。
+ *   trips/{tripId}/secret/_main               開關、幾支手機、誰參加
+ *   trips/{tripId}/secret/{日期}              那一天大家都看得到的
+ *   trips/{tripId}/secret/{日期}/hand|card|vote/{uid}   今晚揭曉前只有本人讀得到，主揪也不行（見 firestore.rules）
+ *   trips/{tripId}/secret/{日期}/env/{0|1|v}  信封裡的字，那一封打開後才讀得到
+ * 一支手機輪流玩（沒登入的旅伴也能玩）：全部只存在這支手機。範例行程：旅伴由程式代打，不存。
+ * 「到了」的紀錄還是只有本人看得到，這裡只寫「第幾封信打開了」。
+ */
+import { computed, reactive, watch } from 'vue'
+import type { DocumentReference, Firestore } from 'firebase/firestore'
+import { EXAMPLE_POOL_NAMES } from '../data/examplePool'
+import { FAKES, type CardId } from '../data/secretTasks'
+import { useAuthStore } from '../stores/auth'
+import { useTripStore } from '../stores/trip'
+import { useTripListStore } from '../stores/tripList'
+import { dayIsoDate, localIsoDate, tripPhase } from '../utils/today'
+import {
+  boxOf, deal, dueLetters, envOf, guessWho, isOverdue, readDay, settle, taskOf, taskOpen, totals,
+  type CustomTask, type GameResult, type SecretCard, type SecretDay, type SecretEnv, type SecretHand, type SecretMode, type SecretVote, type Stop,
+} from '../utils/secret'
+import { syncState } from './cloudSync'
+import { getFirebase } from './firebase'
+import { voterName } from './ideaPool'
+
+export interface SecretMain { v: number; on: boolean; /** own 每人一支、one 一支輪流傳 */ phones: 'own' | 'one'; by: string; in: Record<string, 'y' | 'n'> }
+interface Box { hands: Record<string, SecretHand>; cards: Record<string, SecretCard>; votes: Record<string, SecretVote>; env: Record<string, SecretEnv> }
+const emptyBox = (): Box => ({ hands: {}, cards: {}, votes: {}, env: {} })
+
+const ME = 'me', KEY = 'easy_trip_secret_v1:', SEEN = 'easy_trip_secret_seen_v1:', NOTES = 'easy_trip_secret_notes_v1:'
+
+export const secret = reactive({
+  tripId: '',
+  uid: '',
+  kind: '' as '' | 'cloud' | 'local' | 'demo',
+  /** 讀得到；雲端行程規則還沒更新時是 false */
+  ready: false,
+  main: null as SecretMain | null,
+  days: {} as Record<string, SecretDay>,
+  /** 讀得到的祕密，一天一份 */
+  boxes: {} as Record<string, Box>,
+  /** 範例行程在玩哪一天 */
+  demoDate: '',
+  /** 看過（拆開過）哪些信 */
+  seen: [] as string[],
+})
+/** 拆信的畫面（掛在 App.vue） */
+export const letterBox = reactive({ date: '', queue: [] as string[] })
+
+/** 這趟有開，而且我沒有說不參加。false 的時候畫面上完全沒有祕密行動 */
+export const secretOn = computed(() => !!secret.main?.on && secret.main.in[secret.uid] !== 'n' && !elsewhere.value)
+/** 雲端行程、每人一支手機，還沒回答要不要參加 */
+export const askedToJoin = computed(() => secretOn.value && secret.kind === 'cloud' && secret.main!.phones === 'own' && !secret.main!.in[secret.uid])
+/** 一支手機輪流玩，但手機不是這一支 */
+export const elsewhere = computed(() => secret.kind === 'cloud' && secret.main?.phones === 'one' && secret.main.by !== secret.uid)
+/** 一支手機輪流傳 */
+export const onePhone = computed(() => secret.kind === 'local' || (secret.kind === 'cloud' && secret.main?.phones === 'one'))
+/** 資料放在這支手機，不用網路 */
+const offline = computed(() => secret.kind !== 'cloud' || secret.main?.phones === 'one')
+
+/** 可以玩的人 */
+export const secretPeople = computed<{ uid: string; name: string }[]>(() => {
+  if (secret.kind === 'demo') return [{ uid: ME, name: '你' }, ...Object.entries(EXAMPLE_POOL_NAMES).map(([uid, name]) => ({ uid, name }))]
+  if (onePhone.value) return useTripStore().travelerList.map(t => ({ uid: t.id, name: t.name }))
+  return syncState.members.filter(m => secret.main?.in[m.uid] === 'y').map(m => ({ uid: m.uid, name: voterName(m.uid) }))
+})
+/** 還沒回答的旅伴 */
+export const waitingJoin = computed(() => secret.kind === 'cloud' && !onePhone.value ? syncState.members.filter(m => !secret.main?.in[m.uid]).map(m => voterName(m.uid)) : [])
+
+// ---- 今天是哪一天 ----
+export function secretToday(now: Date): { date: string; index: number } | null {
+  const store = useTripStore()
+  if (secret.kind === 'demo') {
+    const i = Math.max(0, store.days.findIndex((_, k) => dayIsoDate(store.startDate, k) === secret.demoDate))
+    return store.days.length ? { date: dayIsoDate(store.startDate, i), index: i } : null
+  }
+  const p = tripPhase(store.startDate, store.days.length, now)
+  return p.phase === 'during' ? { date: localIsoDate(now), index: p.dayIndex } : null
+}
+export const stopsOn = (date: string): Stop[] => {
+  const store = useTripStore(), day = store.days.find((_, i) => dayIsoDate(store.startDate, i) === date)
+  return [...(day?.events || [])].filter(e => e.id).sort((a, b) => a.time.localeCompare(b.time)).map(e => ({ id: e.id!, title: e.title, food: e.category === 'food' }))
+}
+export const pastDays = (date = '9999') => Object.values(secret.days).filter(d => d.date < date).sort((a, b) => a.date.localeCompare(b.date))
+export const boxOn = (date: string): Box => secret.boxes[date] || emptyBox()
+export const secretTotals = computed(() => totals(Object.values(secret.days)))
+
+// ---- 寫入：雲端是一筆一筆改，這支手機就直接改 ----
+class Add { constructor(public list: string[]) {} }
+const add = (...list: string[]) => new Add(list)
+type Patch = Record<string, unknown>
+const plain = <T>(v: T): T => JSON.parse(JSON.stringify(v))
+
+/** 「judge.a.b」這種路徑，照著改 */
+export function applyPatch(target: Record<string, unknown>, p: Patch) {
+  for (const [path, v] of Object.entries(p)) {
+    const keys = path.split('.'), last = keys.pop()!
+    let o = target
+    for (const k of keys) o = (o[k] ??= {}) as Record<string, unknown>
+    o[last] = v instanceof Add ? [...new Set([...(o[last] as string[] || []), ...v.list])] : v
+  }
+}
+function save() {
+  if (secret.kind === 'demo' || !offline.value) return
+  try {
+    localStorage.setItem(KEY + secret.tripId, JSON.stringify({ main: secret.kind === 'local' ? secret.main : null, days: secret.days, boxes: secret.boxes }))
+  } catch (e) { console.warn('[secret] 這台裝置存不下', e) }
+}
+const why = (e: unknown) => new Error(String((e as { code?: string })?.code || '').includes('permission-denied')
+  ? '存不進去，你可能已經不在這趟行程，或管理者還沒更新資料庫規則' : '沒有送出去，看一下網路再試一次')
+
+async function cloud<T>(run: (db: Firestore, fs: typeof import('firebase/firestore'), at: (...p: string[]) => DocumentReference) => Promise<T>): Promise<T> {
+  if (navigator.onLine === false) throw new Error('沒有網路，連上後再試一次')
+  const trip = secret.tripId
+  try {
+    const { db } = await getFirebase(), fs = await import('firebase/firestore')
+    return await run(db, fs, (...p) => fs.doc(db, 'trips', trip, 'secret', ...p))
+  } catch (e) {
+    console.warn('[secret] 寫入失敗', e)
+    throw why(e)
+  }
+}
+const guard = () => useTripStore().guardArchived()
+
+async function patchDay(date: string, p: Patch) {
+  if (!guard()) return
+  if (offline.value) { applyPatch(secret.days[date] as unknown as Record<string, unknown>, p); save(); return }
+  await cloud((_db, fs, at) => fs.updateDoc(at(date), Object.fromEntries(Object.entries(p).map(([k, v]) => [k, v instanceof Add ? fs.arrayUnion(...v.list) : plain(v)]))))
+}
+type Priv = 'hands' | 'cards' | 'votes'
+const SUB: Record<Priv, string> = { hands: 'hand', cards: 'card', votes: 'vote' }
+async function put<K extends Priv>(date: string, kind: K, uid: string, v: Box[K][string]) {
+  if (!guard()) return
+  if (!offline.value) await cloud((_db, fs, at) => fs.setDoc(at(date, SUB[kind], uid), plain(v) as unknown as Record<string, unknown>))
+  ;(secret.boxes[date] ??= emptyBox())[kind][uid] = plain(v)
+  save()
+}
+
+// ---- 開關、參加 ----
+export async function setSecretOn(on: boolean, phones: SecretMain['phones'] = 'own') {
+  if (!guard()) return
+  const was = secret.main, mine = { ...(was?.in || {}), [secret.uid]: 'y' as const }
+  const next: SecretMain = { v: 1, on, phones: secret.kind === 'local' ? 'one' : phones, by: secret.uid, in: mine }
+  if (secret.kind === 'cloud') {
+    if (!secret.ready) throw new Error('管理者還沒更新資料庫規則，更新後就能玩')
+    await cloud((_db, fs, at) => fs.setDoc(at('_main'), next))
+    secret.main = next
+    if (phones === 'one') loadHere()
+  } else { secret.main = next; save() }
+}
+export async function joinSecret(yes: boolean) {
+  if (!guard()) return
+  const v = yes ? 'y' : 'n'
+  if (secret.kind === 'cloud') await cloud((_db, fs, at) => fs.updateDoc(at('_main'), { [`in.${secret.uid}`]: v }))
+  if (secret.main) secret.main.in[secret.uid] = v
+}
+
+// ---- 發牌 ----
+export async function startSecretDay(date: string, mode: SecretMode, players: string[], custom: CustomTask | null = null) {
+  if (!guard()) return
+  const names = Object.fromEntries(secretPeople.value.map(p => [p.uid, p.uid === ME && secret.kind === 'demo' ? '你' : p.name]))
+  const past = pastDays(date), by = onePhone.value ? players[0] : secret.uid
+  const d = deal({ date, mode, by, players, names, stops: stopsOn(date), past, custom })
+  if (offline.value) {
+    secret.days[date] = d.day
+    secret.boxes[date] = { hands: d.hands, cards: {}, votes: {}, env: d.env }
+    if (secret.kind === 'demo') for (const u of players) if (u !== ME) secret.boxes[date].cards[u] = { v: 1, id: d.hands[u].cards[0], on: false }
+    save()
+    return
+  }
+  try {
+    await cloud(async (db, fs, at) => {
+      const b = fs.writeBatch(db)
+      b.set(at(date), plain(d.day))
+      for (const [u, h] of Object.entries(d.hands)) b.set(at(date, 'hand', u), plain(h))
+      for (const [k, e] of Object.entries(d.env)) b.set(at(date, 'env', k), plain(e))
+      await b.commit()
+    })
+  } catch (e) {
+    // 兩個人同時按：先到的算，等畫面換過去就好
+    if (secret.days[date]) return
+    throw e
+  }
+}
+
+// ---- 白天 ----
+export async function openLetters(date: string, ids: string[]) {
+  if (!ids.length) return
+  await patchDay(date, { shown: add(...ids) })
+  Object.assign(letterBox, { date, queue: [...ids] })
+}
+/** 在今天頁按「到了」：這一站（和前面沒去的站）的信一起打開 */
+export async function secretArrived(eventId: string, dayIndex: number, now: Date) {
+  if (!secretOn.value || askedToJoin.value) return
+  const store = useTripStore(), date = dayIsoDate(store.startDate, dayIndex), t = secretToday(now), d = secret.days[date]
+  if (!d || d.phase !== 'play' || (secret.kind !== 'demo' && t?.date !== date) || !isPlayer(d)) return
+  await openLetters(date, dueLetters(d, stopsOn(date).map(s => s.id), { arrived: eventId }).map(l => l.id))
+}
+/** 這一天我有沒有玩（一支手機的話都算） */
+export const isPlayer = (d: SecretDay) => onePhone.value || d.players.includes(secret.uid)
+
+/** 換任務、換膽量：自己那一格的線索也要一起改 */
+async function rewrite(date: string, uid: string, next: Partial<Pick<SecretHand, 'swap' | 'lv'>>) {
+  const d = secret.days[date], h = boxOn(date).hands[uid]
+  if (!d || !h || !taskOpen(d) || !guard()) return
+  const to = { ...h, ...next }, env = (d.mode === 'spy' && !h.spy) ? {} : envOf(d.mode, to)
+  if (offline.value) {
+    secret.boxes[date].hands[uid] = to
+    for (const [k, e] of Object.entries(env)) Object.assign(secret.boxes[date].env[k], e)
+    save()
+    return
+  }
+  await cloud(async (db, fs, at) => {
+    const b = fs.writeBatch(db)
+    b.update(at(date, 'hand', uid), next)
+    for (const [k, e] of Object.entries(env)) b.update(at(date, 'env', k), e)
+    await b.commit()
+  })
+  secret.boxes[date].hands[uid] = to
+}
+export const swapTask = (date: string, uid: string) => rewrite(date, uid, { swap: (boxOn(date).hands[uid]?.swap || 0) + 1 })
+export const setLevel = (date: string, uid: string, lv: number) => rewrite(date, uid, { lv })
+
+export const pickCard = (date: string, uid: string, id: CardId) => put(date, 'cards', uid, { v: 1, id, on: false })
+export async function useCard(date: string, uid: string, more: Partial<SecretCard> = {}) {
+  const c = boxOn(date).cards[uid], d = secret.days[date]
+  if (!c || !d) return
+  const next = { ...c, ...more, on: true }
+  if (c.id === 'double') next.at = d.games.filter(g => g.c).length
+  await put(date, 'cards', uid, next)
+  if (next.fake && FAKES.includes(next.fake)) await patchDay(date, { fakes: add(next.fake) })
+  if (next.who) await pull(date)
+}
+export const addGame = (date: string, g: GameResult) => patchDay(date, { games: [...plain(secret.days[date].games), g] })
+export function knockEgg(date: string, at: number, uid: string, k: number) {
+  const games = plain(secret.days[date].games)
+  if (!games[at] || Object.values(games[at].got).includes(k)) return Promise.resolve()
+  games[at].got[uid] = k
+  return patchDay(date, { games })
+}
+export const setEvent = (date: string, v: string) => patchDay(date, { ev: v })
+export const setMeal = (date: string, uid: string, n: number) => patchDay(date, { [`meal.${uid}`]: n })
+export const setGoalOk = (date: string, ok: boolean) => patchDay(date, { goalOk: ok })
+
+// ---- 晚上 ----
+/** 開始結算：還沒打開的信全部打開，猜任務的選項也拿得到了 */
+export const startNight = (date: string) => patchDay(date, { shown: add(...secret.days[date].letters.map(l => l.id), 'v') })
+export async function castVote(date: string, uid: string, v: Omit<SecretVote, 'v'>) {
+  await put(date, 'votes', uid, { v: 1, ...plain(v) })
+  await patchDay(date, { voted: add(uid) })
+  if (secret.kind === 'demo') botVotes(date)
+}
+export async function revealDay(date: string) {
+  await patchDay(date, { phase: 'reveal' })
+  await pull(date)
+}
+export const judgeTask = (date: string, target: string, voter: string, ok: boolean) => patchDay(date, { [`judge.${target}.${voter}`]: ok })
+export async function finishDay(date: string) {
+  await pull(date)
+  const d = secret.days[date]
+  if (!d || d.phase !== 'reveal') return
+  await patchDay(date, { phase: 'done', end: settle(d, boxOn(date)) })
+}
+/** 明天有補給箱的人 */
+export const nextBox = (d: SecretDay) => boxOf([d], d.players)
+
+/** 範例行程的旅伴：隨便猜、都說有做到 */
+function botVotes(date: string) {
+  const d = secret.days[date], b = secret.boxes[date], any = <T>(l: T[]) => l[Math.floor(Math.random() * l.length)]
+  for (const u of d.players) if (u !== ME && !b.votes[u]) {
+    const slots = Object.keys(b.env.v).filter(s => s !== b.hands[u].slot)
+    b.votes[u] = d.mode === 'spy' ? { v: 1, who: any(d.players.filter(x => x !== u)), task: any(slots), done: true } : { v: 1, jobs: Object.fromEntries(guessWho(d, u).map(x => [x, any(slots)])), done: true }
+    applyPatch(d as unknown as Record<string, unknown>, { voted: add(u), [`meal.${u}`]: Math.random() < .5 ? 1 : 0 })
+  }
+}
+
+/** 隔天早上還沒結算的，自動公布。沒說做到的不算，沒投票的算棄權 */
+export async function settleOverdue(now = new Date()) {
+  if (!secretOn.value || askedToJoin.value || secret.kind === 'demo' || useTripStore().isArchived) return
+  for (const d of Object.values(secret.days)) if (isOverdue(d, localIsoDate(now), now) && isPlayer(d)) {
+    try {
+      if (d.phase === 'play') await revealDay(d.date)
+      await finishDay(d.date)
+    } catch (e) { console.warn('[secret] 自動結算沒有成功，可能旅伴的手機先算好了', e) }
+  }
+}
+
+// ---- 看過的信、筆記：只存在這支手機 ----
+const readJson = <T>(k: string, no: T): T => { try { return JSON.parse(localStorage.getItem(k) || 'null') ?? no } catch { return no } }
+const writeJson = (k: string, v: unknown) => { try { localStorage.setItem(k, JSON.stringify(v)) } catch { /* 存不下就算了 */ } }
+export const isSeen = (date: string, id: string) => secret.seen.includes(`${date}:${id}`)
+export function markSeen(date: string, id: string) {
+  if (isSeen(date, id)) return
+  secret.seen = [...secret.seen, `${date}:${id}`]
+  if (secret.kind !== 'demo') writeJson(SEEN + secret.tripId, secret.seen)
+}
+export interface SecretNotes { x: Record<string, { feel?: number; t?: string }>; free: string }
+const notesKey = (date: string) => `${NOTES}${secret.tripId}:${secret.uid}:${date}`
+export const readNotes = (date: string): SecretNotes => ({ x: {}, free: '', ...readJson<Partial<SecretNotes>>(notesKey(date), {}) })
+export const saveNotes = (date: string, n: SecretNotes) => { if (secret.kind !== 'demo') writeJson(notesKey(date), n) }
+
+/** 刪除行程時，這支手機上的也刪掉 */
+export function deleteSecretHere(tripId: string) {
+  for (let i = localStorage.length - 1; i >= 0; i--) {
+    const k = localStorage.key(i)
+    if (k === KEY + tripId || k === SEEN + tripId || k?.startsWith(`${NOTES}${tripId}:`)) localStorage.removeItem(k)
+  }
+}
+/** 雲端上每一天底下的祕密。擁有者讀不到內容，用名單推出文件 id 來刪 */
+export const secretPaths = (tripId: string, id: string, d: Record<string, unknown>) => id === '_main' ? [] : [
+  ...(Array.isArray(d.players) ? d.players : []).flatMap(u => ['hand', 'card', 'vote'].map(s => `trips/${tripId}/secret/${id}/${s}/${u}`)),
+  ...['0', '1', 'v'].map(l => `trips/${tripId}/secret/${id}/env/${l}`),
+]
+
+// ---- 讀 ----
+function loadHere() {
+  const raw = readJson<{ main?: SecretMain; days?: Record<string, unknown>; boxes?: Record<string, Box> }>(KEY + secret.tripId, {})
+  secret.days = Object.fromEntries(Object.entries(raw.days || {}).flatMap(([k, d]) => { const x = readDay(d, k); return x ? [[k, x]] : [] }))
+  secret.boxes = raw.boxes || {}
+  if (secret.kind === 'local') secret.main = raw.main || null
+}
+function readMain(d: Record<string, unknown> | undefined): SecretMain | null {
+  if (!d || typeof d.on !== 'boolean') return null
+  const who = d.in && typeof d.in === 'object' ? d.in as Record<string, unknown> : {}
+  return { v: 1, on: d.on, phones: d.phones === 'one' ? 'one' : 'own', by: String(d.by || ''), in: Object.fromEntries(Object.entries(who).filter((x): x is [string, 'y' | 'n'] => x[1] === 'y' || x[1] === 'n')) }
+}
+
+/** 把這一天讀得到、還沒讀的祕密讀進來 */
+async function pull(date: string, again = 2): Promise<void> {
+  const d = secret.days[date]
+  if (offline.value || !d || !d.players.includes(secret.uid)) return
+  const trip = secret.tripId, uid = secret.uid
+  const { db } = await getFirebase(), { doc, getDoc, getDocs, collection } = await import('firebase/firestore')
+  const b: Box = secret.boxes[date] ??= emptyBox()
+  const one = async (sub: string, id: string) => (await getDoc(doc(db, 'trips', trip, 'secret', date, sub, id))).data()
+  try {
+    if (d.phase === 'play') {
+      const envs = ['0', '1', 'v'].filter(k => !b.env[k] && (d.shown.includes(k) || (k === '1' && d.box === uid && d.shown.includes('0'))))
+      const spied = b.cards[uid]?.who
+      await Promise.all([
+        ...envs.map(async k => { const v = await one('env', k); if (v) b.env[k] = v as SecretEnv }),
+        ...(b.hands[uid] ? [] : [one('hand', uid).then(v => { if (v) b.hands[uid] = v as SecretHand })]),
+        ...(b.cards[uid] ? [] : [one('card', uid).then(v => { if (v) b.cards[uid] = v as SecretCard })]),
+        ...(b.votes[uid] ? [] : [one('vote', uid).then(v => { if (v) b.votes[uid] = v as SecretVote })]),
+        ...(spied && !b.cards[spied] ? [one('card', spied).then(v => { if (v) b.cards[spied] = v as SecretCard })] : []),
+      ])
+    } else await Promise.all((['hands', 'cards', 'votes', 'env'] as const).map(async k => {
+      const s = await getDocs(collection(db, 'trips', trip, 'secret', date, k === 'env' ? 'env' : SUB[k]))
+      if (!s.empty) (b[k] as Record<string, unknown>) = Object.fromEntries(s.docs.map(x => [x.id, x.data()]))
+    }))
+  } catch (e) {
+    // 剛打開的信，伺服器可能慢一點才認得
+    if (again && secret.tripId === trip) { await new Promise(r => setTimeout(r, 1200)); return pull(date, again - 1) }
+    console.warn('[secret] 讀不到', e)
+  }
+}
+
+let stop: (() => void) | undefined
+/** App.vue 呼叫一次。onLetter：旅伴按了「到了」，信打開了；onReveal：今晚揭曉了 */
+export function startSecret(on: { letter: (n: number) => void; reveal: () => void }) {
+  const list = useTripListStore(), auth = useAuthStore()
+  watch(() => [list.activeTripId, !!list.activeTrip?.cloud, auth.user?.uid || ''] as const, async ([tripId, isCloud, uid]) => {
+    stop?.()
+    stop = undefined
+    Object.assign(letterBox, { date: '', queue: [] })
+    const demo = !!tripId && !isCloud && list.isPristineExample(tripId), kind = !tripId ? '' : demo ? 'demo' : isCloud ? (uid ? 'cloud' : '') : 'local'
+    Object.assign(secret, { tripId, uid: kind === 'cloud' ? uid : ME, kind, ready: kind === 'local' || kind === 'demo', main: null, days: {}, boxes: {}, demoDate: '', seen: kind === 'demo' ? [] : readJson<string[]>(SEEN + tripId, []) })
+    if (kind === 'local') loadHere()
+    if (kind !== 'cloud') { void settleOverdue(); return }
+    let live = true, off = () => {}, first = true
+    stop = () => { live = false; off() }
+    try {
+      const { db } = await getFirebase(), { collection, onSnapshot } = await import('firebase/firestore')
+      if (!live) return
+      off = onSnapshot(collection(db, 'trips', tripId, 'secret'), { includeMetadataChanges: true }, snap => {
+        const was = secret.days, days: Record<string, SecretDay> = {}
+        let main = secret.main
+        for (const d of snap.docs) {
+          // 自己剛改、還沒送到的先不算：信封裡的字要等伺服器認得才讀得到
+          if (d.metadata.hasPendingWrites) { if (was[d.id]) days[d.id] = was[d.id]; continue }
+          if (d.id === '_main') main = readMain(d.data())
+          else { const x = readDay(d.data(), d.id); if (x) days[d.id] = x }
+        }
+        if (!snap.docs.some(d => d.id === '_main')) main = null
+        secret.main = main
+        const wasReady = secret.ready
+        secret.ready = true
+        if (offline.value) { if (!wasReady) loadHere(); return }
+        secret.days = days
+        const today = days[localIsoDate(new Date())], before = today && was[today.date]
+        if (!first && today && before && isPlayer(today) && secretOn.value) {
+          const fresh = today.letters.filter(l => today.shown.includes(l.id) && !before.shown.includes(l.id) && !(letterBox.date === today.date && letterBox.queue.includes(l.id)))
+          if (fresh.length && !today.shown.includes('v')) on.letter(today.letters.indexOf(fresh[fresh.length - 1]) + 1)
+          if (before.phase === 'play' && today.phase === 'reveal') on.reveal()
+        }
+        first = false
+        if (!snap.metadata.fromCache) void settleOverdue()
+      }, e => {
+        // 規則還沒更新時讀不到，就當沒有這個功能
+        console.warn('[secret] 讀取失敗', e)
+        Object.assign(secret, { main: null, days: {}, ready: false })
+      })
+    } catch (e) { console.warn('[secret]', e) }
+  }, { immediate: true })
+  // 今天和昨天的祕密跟著公開的紀錄讀
+  watch(() => Object.values(secret.days).filter(d => d.phase !== 'done').map(d => `${d.date}|${d.phase}|${d.shown.join()}|${d.players.includes(secret.uid)}`).join('\n'), k => {
+    for (const l of k.split('\n')) if (l) void pull(l.split('|')[0])
+  }, { immediate: true })
+  setInterval(() => void settleOverdue(), 5 * 60_000)
+  window.addEventListener('online', () => { for (const d of Object.values(secret.days)) if (d.phase !== 'done') void pull(d.date) })
+}
+export const myTask = (date: string, uid = secret.uid) => { const h = boxOn(date).hands[uid]; return h ? taskOf(h) : undefined }
