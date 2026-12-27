@@ -1,13 +1,14 @@
 <template>
   <div class="flex h-full flex-col bg-[#FAF7EF]" data-test="page-view">
-    <!-- 這一條是 App 畫的，頁面蓋不到：看得出這是自己做的頁面，不是 Easy Trip 的畫面 -->
+    <!-- 這一條是 App 畫的，頁面蓋不到：看得出這是自己或旅伴做的頁面，不是 Easy Trip 的畫面 -->
     <header class="flex shrink-0 items-center gap-2 border-b border-[#E6DDC8] bg-white px-3 pt-[env(safe-area-inset-top)]">
       <span v-if="page" class="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-sm text-[#2E2C29]" :style="{ background: page.color }"><font-awesome-icon :icon="`fa-solid fa-${page.icon}`" /></span>
-      <div class="flex h-12 min-w-0 flex-1 items-center gap-2"><h1 class="truncate font-bold text-jp-dark">{{ page?.name || '我的頁面' }}</h1><span class="shrink-0 rounded-full bg-[#F3ECDA] px-2 py-0.5 text-[11px] text-[#6E695F]">{{ sample ? '範例頁面' : '自己做的頁面' }}</span></div>
+      <div class="flex h-12 min-w-0 flex-1 items-center gap-2"><h1 class="truncate font-bold text-jp-dark">{{ page?.name || '我的頁面' }}</h1><span class="shrink-0 rounded-full bg-[#F3ECDA] px-2 py-0.5 text-[11px] text-[#6E695F]">{{ sample ? '範例頁面' : shared ? '旅伴做的頁面' : '自己做的頁面' }}</span></div>
       <RouterLink to="/pages" class="flex h-11 shrink-0 items-center px-2 text-sm font-bold text-[#8A6A00]" data-test="page-to-list">管理</RouterLink>
     </header>
 
     <p v-if="page?.draft && ready" class="shrink-0 bg-[#FFF4D2] px-4 py-1.5 text-sm text-jp-dark">有新版本。<RouterLink :to="`/pages/${page.id}/draft`" class="inline-flex min-h-9 items-center font-bold underline">看看新版</RouterLink></p>
+    <p v-else-if="update && ready" class="shrink-0 bg-[#FFF4D2] px-4 py-1.5 text-sm text-jp-dark" data-test="page-share-news">{{ sharerName(update) }} 出了新版。<RouterLink to="/pages" class="inline-flex min-h-9 items-center font-bold underline">去看看</RouterLink></p>
     <PageBox v-if="ready && page" :key="boxKey" class="my-page-frame min-h-0 flex-1" :html="html" :stored="stored" :answer="k => answerPage(k, page!.allow)" @save="keep" @error="onError" />
     <div v-else-if="message" class="flex flex-1 flex-col items-center justify-center px-8 pb-28 text-center" data-test="page-message">
       <p class="font-bold text-jp-dark">{{ message.title }}</p>
@@ -28,6 +29,7 @@ import PageBox from '../components/pages/PageBox.vue'
 import { answerPage } from '../services/pageAnswers'
 import { changePage, markClosed, markOpen, pageCode, pageOf, pagesState, pageStored, storePageData, syncPages, wasStuck } from '../services/myPages'
 import { examplePages, exampleStored, storeExample } from '../services/examplePages'
+import { sharerName, shareUpdate } from '../services/pageShares'
 import { EXAMPLE_PAGES } from '../data/examplePages'
 import { useNotificationStore } from '../stores/notification'
 import { useTripStore } from '../stores/trip'
@@ -39,6 +41,9 @@ const id = computed(() => String(route.params.id || ''))
 const sample = computed(() => examplePages.value.find(p => p.id === id.value))
 /** 範例頁和自己做的頁面，畫面用得到的部分長得一樣 */
 const page = computed(() => sample.value ? { ...sample.value, on: true, draft: null, cur: { hash: 'example' } } : pageOf(id.value))
+const own = computed(() => sample.value ? undefined : pageOf(id.value))
+const shared = computed(() => own.value?.cur?.source === 'share')
+const update = computed(() => own.value && shareUpdate(own.value))
 const loaded = computed(() => pagesState.loaded || !!sample.value)
 const storedOf = (id: string) => EXAMPLE_IDS.includes(id) ? exampleStored(id) : pageStored(id)
 const state = ref<'wait' | 'ready' | 'stuck' | 'broken'>('wait')

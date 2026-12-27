@@ -33,6 +33,7 @@
         </div>
 
         <div class="space-y-5">
+          <p v-if="page.draft.source === 'share'" class="rounded-2xl bg-[#E9F0F5] p-3 text-sm leading-relaxed" data-test="page-from">{{ page.from?.by || '旅伴' }} 分享的，沒有人審過。啟用後是你自己的一份，記的東西只有你看得到。</p>
           <section v-if="notes.length" class="rounded-2xl bg-[#FFF4D2] p-3 text-sm" data-test="page-warnings">
             <h2 class="font-bold">有些地方可能不會動</h2>
             <ul class="mt-1 list-disc space-y-1 pl-5"><li v-for="w in notes" :key="w">{{ w }}</li></ul>
