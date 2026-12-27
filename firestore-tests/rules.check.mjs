@@ -423,7 +423,7 @@ await t('then deletes everything', assertSucceeds(wipe9()))
 
 // 用連結給朋友的頁面：有連結、有登入、還沒過期才讀得到；做好不能改；只有自己列得出來、收得回來
 const L = (n) => n.repeat(24), days = (n) => Timestamp.fromMillis(Date.now() + n * 86400000)
-const link = (uid, more = {}) => ({ v: 1, uid, by: 'A', page: 'p_aaaaaa', name: '比價', desc: '', icon: 'star', color: '#DFE8F2', needs: ['trip'], format: 1, hash: 'a'.repeat(32), size: 1, at: now, expiresAt: days(7), ...more })
+const link = (uid, more = {}) => ({ v: 1, uid, by: 'A', page: 'p_aaaaaa', name: '比價', desc: '', icon: 'star', color: '#DFE8F2', needs: ['trip'], format: 1, hash: 'a'.repeat(32), size: 1, at: now, expiresAt: days(1), ...more })
 const putLink = (db, code, d, body = { body: '<p>1</p>' }) => { const b = writeBatch(db); b.set(doc(db, `pageLinks/${code}`), d); b.set(doc(db, `pageLinks/${code}/code/body`), body); return b.commit() }
 const nobody = env.unauthenticatedContext().firestore()
 await t('link: create', assertSucceeds(putLink(owner, L('a'), link('u1'))))
@@ -436,12 +436,12 @@ await t('link: cannot list others', assertFails(getDocs(query(collection(eve, 'p
 await t('link: list mine', assertSucceeds(getDocs(query(collection(owner, 'pageLinks'), where('uid', '==', 'u1')))))
 await t('link: body cannot be listed', assertFails(getDocs(collection(eve, `pageLinks/${L('a')}/code`))))
 await t('link: cannot create as someone else', assertFails(putLink(eve, L('b'), link('u1'))))
-await t('link: over 8 days rejected', assertFails(putLink(owner, L('b'), link('u1', { expiresAt: days(9) }))))
+await t('link: over 26 hours rejected', assertFails(putLink(owner, L('b'), link('u1', { expiresAt: days(1.2) }))))
 await t('link: already expired rejected', assertFails(putLink(owner, L('b'), link('u1', { expiresAt: days(-1) }))))
 await t('link: short code rejected', assertFails(putLink(owner, 'abc', link('u1'))))
 await t('link: unknown keys rejected', assertFails(putLink(owner, L('b'), link('u1', { trip: 't1' }))))
 await t('link: too big rejected', assertFails(putLink(owner, L('b'), link('u1'), { body: 'x'.repeat(210001) })))
-await t('link: cannot extend or change', assertFails(updateDoc(doc(owner, `pageLinks/${L('a')}`), { expiresAt: days(7) })))
+await t('link: cannot extend or change', assertFails(updateDoc(doc(owner, `pageLinks/${L('a')}`), { expiresAt: days(1) })))
 await t('link: cannot change body', assertFails(setDoc(doc(owner, `pageLinks/${L('a')}/code/body`), { body: '2' })))
 await t('link: others cannot add body', assertFails(setDoc(doc(eve, `pageLinks/${L('a')}/code/more`), { body: '2' })))
 await t('link: others cannot delete', assertFails(deleteDoc(doc(eve, `pageLinks/${L('a')}`))))

@@ -563,7 +563,7 @@ service cloud.firestore {
       allow delete: if signedIn() && resource.data.createdBy == me();
     }
 
-    // 用連結給朋友的頁面（見 src/services/pageLinks.ts）：有連結、有登入、還沒過期就能讀；最多 8 天（留一天給時鐘不準的手機）。
+    // 用連結給朋友的頁面（見 src/services/pageLinks.ts）：有連結、有登入、還沒過期就能讀；最多 26 小時（App 做的是 24 小時，多的留給時鐘不準的手機）。
     // 做好就不能改，要換新版是做新的連結。提早收回就是刪掉
     match /pageLinks/{code} {
       function linkOk(d) {
@@ -572,7 +572,7 @@ service cloud.firestore {
           && shortText(d.name, 40) && shortText(d.desc, 120) && shortText(d.icon, 30) && shortText(d.color, 20)
           && d.needs is list && d.needs.size() <= 20 && d.format is int && d.size is int && shortText(d.at, 40)
           && d.hash is string && d.hash.size() == 32 && d.get('together', false) is bool
-          && d.expiresAt is timestamp && d.expiresAt > request.time && d.expiresAt < request.time + duration.value(8, 'd');
+          && d.expiresAt is timestamp && d.expiresAt > request.time && d.expiresAt < request.time + duration.value(26, 'h');
       }
       allow get: if signedIn() && (resource.data.uid == me() || resource.data.expiresAt > request.time);
       allow list: if signedIn() && resource.data.uid == me();

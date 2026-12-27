@@ -21,7 +21,7 @@
 
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
-import { checkPage, createLink, daysLeft, LINK_DAYS, linkOf, linkUrl, stopLink, type PageLink } from '../../services/pageLinks'
+import { checkPage, createLink, hoursLeft, LINK_HOURS, linkOf, linkUrl, stopLink, type PageLink } from '../../services/pageLinks'
 import { pageCode, type MyPage } from '../../services/myPages'
 import { useAuthStore } from '../../stores/auth'
 import { useNotificationStore } from '../../stores/notification'
@@ -36,8 +36,8 @@ const link = computed(() => linkOf(props.page.id))
 const newer = computed(() => !!link.value && link.value.hash !== props.page.cur?.hash)
 const groups = computed(() => [...new Set(hits.value.map(h => h.kind))].map(kind => ({ kind, texts: hits.value.filter(h => h.kind === kind).map(h => h.text) })))
 const text = computed(() => newer.value ? '朋友拿到的還是之前那版。做新的連結後，舊的就不能用了。'
-  : link.value ? `連結還有 ${daysLeft(link.value)} 天。拿到連結的人登入後就能拿一份，不要貼在公開的地方。`
-  : `不在同一趟的朋友也能用。連結 ${LINK_DAYS} 天失效，每人一份，你記的東西不會給出去。朋友會看到是「${auth.user?.name || ''}」分享的。`)
+  : link.value ? `連結還有 ${hoursLeft(link.value)} 小時。拿到連結的人登入後就能拿一份，不要貼在公開的地方。`
+  : `不在同一趟的朋友也能用。連結 ${LINK_HOURS} 小時失效，每人一份，你記的東西不會給出去。朋友會看到是「${auth.user?.name || ''}」分享的。`)
 // 換了版本就要重新檢查
 watch(() => props.page.cur?.hash, () => { hits.value = []; sure.value = false; manual.value = '' })
 
@@ -53,7 +53,7 @@ const make = () => run(async () => {
   await createLink(props.page)
   hits.value = []
   sure.value = false
-  notify.add(`連結做好了，${LINK_DAYS} 天內有效`, 'success', 3500)
+  notify.add(`連結做好了，${LINK_HOURS} 小時內有效`, 'success', 3500)
 })
 async function copy(value: string, done: string) {
   try { await navigator.clipboard.writeText(value); notify.add(done, 'success', 3500); return true } catch { return false }
@@ -61,7 +61,7 @@ async function copy(value: string, done: string) {
 async function send(l: PageLink) {
   const url = linkUrl(l.code)
   if (canSend) {
-    try { await navigator.share({ title: l.name, text: `給你用我在 Easy Trip 的頁面「${l.name}」，${daysLeft(l)} 天內有效`, url }); return } catch (e) { if ((e as Error)?.name === 'AbortError') return }
+    try { await navigator.share({ title: l.name, text: `給你用我在 Easy Trip 的頁面「${l.name}」，${hoursLeft(l)} 小時內有效`, url }); return } catch (e) { if ((e as Error)?.name === 'AbortError') return }
   }
   if (!await copy(url, '連結複製好了')) notify.add('不能自動複製，請點下面的連結全選後複製', 'info', 5000)
 }

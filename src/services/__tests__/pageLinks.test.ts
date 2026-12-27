@@ -26,7 +26,7 @@ vi.mock('../payProfile', () => ({ payProfile: { accounts: [] } }))
 vi.mock('../../stores/tripList', () => ({ useTripListStore: () => ({ trips: [{ id: 't1' }, { id: 'broken' }] }), getTripStorageKey: (id: string) => `trip:${id}` }))
 vi.mock('../cloudSync', () => ({ getCloudUser: () => cloud.user }))
 
-import { capturePageLink, checkPage, clearPageLink, createLink, daysLeft, deleteMyLinks, fetchLink, linkOf, linkUrl, loadLinks, pageLinks, pendingPage, stopLink, takeLink } from '../pageLinks'
+import { capturePageLink, checkPage, clearPageLink, createLink, hoursLeft, deleteMyLinks, fetchLink, linkOf, linkUrl, loadLinks, pageLinks, pendingPage, stopLink, takeLink } from '../pageLinks'
 import { addDraft, enableDraft, fingerprint, myPages, pageOf, pageStored, removePage, storePageData } from '../myPages'
 
 const html = (n: string) => `<!doctype html><html><head><script type="application/json" id="easy-trip">${JSON.stringify({ format: 1, name: '比價', icon: 'wallet', needs: ['trip', 'cost'] })}</script></head><body>${n}</body></html>`
@@ -50,15 +50,15 @@ describe('用連結給朋友', () => {
         clearPageLink()
     })
 
-    it('給出去的只有頁面，沒有自己記的東西；7 天後失效', async () => {
+    it('給出去的只有頁面，沒有自己記的東西；24 小時後失效', async () => {
         const id = await make('a')
         await storePageData(id, '{"secret":"我記的"}')
         const l = await createLink(pageOf(id)!)
         expect(JSON.stringify([...cloud.docs])).not.toContain('我記的')
         expect(l.code).toMatch(/^[a-z0-9]{24}$/)
-        expect(daysLeft(l)).toBe(7)
+        expect(hoursLeft(l)).toBe(24)
         expect(linkOf(id)?.code).toBe(l.code)
-        vi.useFakeTimers({ now: Date.now() + 7 * 86400000 + 1000 })
+        vi.useFakeTimers({ now: Date.now() + 86400000 + 1000 })
         expect(linkOf(id)).toBeUndefined()
         expect(await fetchLink(l.code)).toBeNull()
         vi.useRealTimers()

@@ -1,5 +1,5 @@
 /**
- * 用連結把「我的頁面」給不在同一趟的朋友。7 天失效，可以提早收回；朋友拿到的是自己的一份。
+ * 用連結把「我的頁面」給不在同一趟的朋友。24 小時失效，可以提早收回；朋友拿到的是自己的一份。
  *   pageLinks/{code}            名稱、圖示、要看哪些資料、誰分享的、到期時間
  *   pageLinks/{code}/code/body  程式碼（按「看看」才讀）
  * code 是 24 碼亂數，有連結、有登入、還沒過期才讀得到（firestore.rules）。頁面自己記的東西不會放上去。
@@ -13,8 +13,8 @@ import { getTripStorageKey, useTripListStore } from '../stores/tripList'
 import { accountWords, findPrivate, tripWords, type PrivateHit } from '../utils/pagePrivacy'
 
 export const LINK_PARAM = 'page'
-export const LINK_DAYS = 7
-const DAY = 86400000
+export const LINK_HOURS = 24
+const HOUR = 3600000
 const CODE = /^[a-z0-9]{24}$/
 
 export interface PageLink extends PageVersion { code: string; /** 分享的人那邊的頁面 id */ page: string; uid: string; by: string; expires: number }
@@ -26,7 +26,7 @@ export function readLink(code: string, d: Record<string, unknown> | undefined): 
 }
 /** openExternalBrowser 是 LINE 認得的參數：直接用手機的瀏覽器開，LINE 裡面的瀏覽器不能用 Google 登入 */
 export const linkUrl = (code: string) => `${location.origin}/?${LINK_PARAM}=${code}&openExternalBrowser=1`
-export const daysLeft = (l: PageLink, now = Date.now()) => Math.max(1, Math.ceil((l.expires - now) / DAY))
+export const hoursLeft = (l: PageLink, now = Date.now()) => Math.max(1, Math.ceil((l.expires - now) / HOUR))
 
 function explain(e: unknown, what: string): Error {
     console.warn('[pageLinks]', what, e)
@@ -81,7 +81,7 @@ export async function checkPage(page: MyPage): Promise<PrivateHit[]> {
     return findPrivate(`${page.name}\n${page.cur!.desc}\n${body}`, [...accountWords(getCloudUser() || {}, payProfile.accounts), ...words])
 }
 
-/** 做一個 7 天的連結；這一頁原本的連結同時失效 */
+/** 做一個 24 小時的連結；這一頁原本的連結同時失效 */
 export async function createLink(page: MyPage): Promise<PageLink> {
     const user = getCloudUser(), cur = page.cur
     if (!user || !cur) throw new Error('要先登入才能做連結')
@@ -94,7 +94,7 @@ export async function createLink(page: MyPage): Promise<PageLink> {
         const data = {
             v: 1, uid: user.uid, by: (user.name === '旅伴' ? '朋友' : user.name).slice(0, 40), page: page.id, name: page.name, desc: cur.desc, icon: page.icon, color: page.color,
             needs: [...cur.needs], format: cur.format, hash: cur.hash, size: cur.size, at: new Date().toISOString(),
-            ...(cur.together ? { together: true } : {}), expiresAt: Timestamp.fromMillis(Date.now() + LINK_DAYS * DAY),
+            ...(cur.together ? { together: true } : {}), expiresAt: Timestamp.fromMillis(Date.now() + LINK_HOURS * HOUR),
         }
         await runTransaction(db, async tx => {
             tx.set(doc(db, 'pageLinks', code), data)
