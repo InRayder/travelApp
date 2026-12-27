@@ -28,7 +28,7 @@
       <p v-if="f.d.begun" class="text-[13px] text-[#6E695F] text-center">重新開始的話，上次排到一半的會換掉</p>
     </div>
     <div>
-      <MapScene class="h-[232px] md:h-auto md:aspect-[490/326] rounded-[22px] overflow-hidden bg-[#CFE6EE]" />
+      <MapScene class="h-[232px] min-[480px]:h-auto min-[480px]:aspect-[490/326] rounded-[22px] overflow-hidden bg-[#CFE6EE]" />
       <p class="mt-2 text-center text-sm md:text-base text-[#5F5A50]">阿琵先把地圖打開了，一起排吧</p>
     </div>
   </div>
