@@ -63,6 +63,11 @@ export default defineConfig({
         importScripts: ['push-sw.js', 'share-sw.js'],
         // 圖卡字型分成上百個小檔，不預先下載；用過的留在裝置上，下次不用重抓
         runtimeCaching: [{
+          // 使用說明的配圖：打開那一項才下載，看過的離線也看得到；檔名不變，所以有網路時順便換新的
+          urlPattern: /\/help\/[^/]+\.webp$/,
+          handler: 'StaleWhileRevalidate',
+          options: { cacheName: 'help-shots', expiration: { maxEntries: 200 }, cacheableResponse: { statuses: [200] } }
+        }, {
           urlPattern: /\/assets\/[^/]+\.woff2$/,
           handler: 'CacheFirst',
           options: { cacheName: 'card-fonts', expiration: { maxEntries: 300 }, cacheableResponse: { statuses: [200] } }

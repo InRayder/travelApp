@@ -1,5 +1,5 @@
 <template>
-  <div class="fixed top-20 left-4 right-4 z-50 flex flex-col items-center gap-2 pointer-events-none">
+  <div class="fixed top-20 left-4 right-4 z-50 flex flex-col items-center gap-2 pointer-events-none" data-test="toasts">
     <TransitionGroup 
       enter-active-class="transition ease-out duration-300 transform"
       enter-from-class="-translate-y-2 opacity-0 scale-95"
