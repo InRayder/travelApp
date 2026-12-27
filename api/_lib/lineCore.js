@@ -21,6 +21,9 @@ export function validSignature(raw, signature, secret) {
 }
 
 const ASKS = [
+    // 「明天集合」「今天抽晚餐」問的是集合和抽籤，所以放前面
+    ['meet', /集合/],
+    ['lot', /抽.{0,3}(籤|早餐|午餐|晚餐|宵夜|吃|咖啡|甜點|下午茶|景點|去哪|哪玩|哪裡玩)/],
     ['next', /下一站|下個行程|接下來/],
     ['stay', /住哪|住宿|飯店|旅館/],
     ['tomorrow', /明天|明日/],
@@ -92,7 +95,7 @@ export const SOFT = '#6E695F', GOLD = '#8A6A00'
 /** LINE 不收空字串，太長的先剪掉 */
 export const text = (s, more = {}) => ({ type: 'text', text: String(s || '').trim().slice(0, 300) || '未命名', wrap: true, color: INK, size: 'sm', ...more })
 // primary 的 color 是底色，字固定是白的
-const button = (label, uri, style = 'link') => ({ type: 'button', style, height: 'sm', ...(style === 'primary' ? { color: INK } : {}), action: { type: 'uri', label, uri } })
+export const button = (label, uri, style = 'link') => ({ type: 'button', style, height: 'sm', ...(style === 'primary' ? { color: INK } : {}), action: { type: 'uri', label, uri } })
 
 /** 手機底部的快速按鈕，每次回覆都帶著 */
 export const QUICK = { items: ['今天', '下一站', '住哪', '明天', '換行程'].map(t => ({ type: 'action', action: { type: 'message', label: t, text: t } })) }
@@ -111,7 +114,7 @@ export function card({ alt, kicker, title, body, footer }) {
     }
 }
 
-const mapUrl = (e) => `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(Number.isFinite(e.lat) && Number.isFinite(e.lng) ? `${e.lat},${e.lng}` : String(e.location || e.title || '').slice(0, 80))}`
+export const mapUrl = (e) => `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(Number.isFinite(e.lat) && Number.isFinite(e.lng) ? `${e.lat},${e.lng}` : String(e.location || e.title || '').slice(0, 80))}`
 /** 用外面的瀏覽器開：LINE 裡面的瀏覽器沒有登入，Google 也不讓人在那裡登入 */
 export const appUrl = (origin, path) => `${origin}${path}${path.includes('?') ? '&' : '?'}openExternalBrowser=1`
 

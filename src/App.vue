@@ -60,6 +60,8 @@
       <AiSnapModal v-if="aiAvailable" />
       <TicketBox />
       <ParkSheet />
+      <MeetSheet />
+      <LotSheet v-if="lotSheet.open || lotUsed" />
       <ShowCards />
       <OrderImportModal />
       <TripListImport v-if="listImportOpen || listImportUsed" />
@@ -126,6 +128,7 @@ import OrderImportModal from './components/orders/OrderImportModal.vue'
 import { listImportOpen } from './composables/useListImport'
 import TicketBox from './components/ticket/TicketBox.vue'
 import ParkSheet from './components/parked/ParkSheet.vue'
+import MeetSheet from './components/meet/MeetSheet.vue'
 import ShowCards from './components/showcard/ShowCards.vue'
 import { useRouteLoading } from './composables/useRouteLoading'
 import { startWait } from './composables/useWait'
@@ -137,6 +140,10 @@ import InstallPrompt from './components/InstallPrompt.vue'
 const TripListImport = defineAsyncComponent(() => import('./components/plan/TripListImport.vue'))
 const listImportUsed = ref(false)
 watch(listImportOpen, open => { if (open) listImportUsed.value = true })
+/** 阿琵抽籤：阿琵的圖不小，按了才載入 */
+const LotSheet = defineAsyncComponent(() => import('./components/lot/LotSheet.vue'))
+const lotUsed = ref(false)
+watch(() => lotSheet.open, open => { if (open) lotUsed.value = true })
 const IntroFilm = defineAsyncComponent({
   loader: () => import('./components/intro/IntroFilm.vue'),
   delay: 0,
@@ -201,6 +208,9 @@ import { startActual } from './services/actual'
 import { startRefunds } from './services/refunds'
 import { startTickets } from './services/tickets'
 import { startParked } from './services/parked'
+import { meetName, startMeet } from './services/meet'
+import { whenText } from './utils/meet'
+import { lotSheet } from './composables/useLots'
 import { startRates } from './services/rates'
 import { startStamps } from './services/stampBox'
 import { startPassport } from './services/passport'
@@ -309,6 +319,7 @@ onMounted(() => {
   // 個人收款帳號：登入後讀取，並同步到開著的雲端行程
   void installPayProfileSync()
   startIdeaPool()
+  startMeet(m => notify.add(`${meetName(m.by)}約 ${whenText(m.at, new Date())} 在「${m.place}」集合`, 'info', 8000))
   startPageShares(list => {
     // 清單就在眼前的話不用再說
     if (route.path !== '/pages') notify.add(`${sharerName(list[0])} ${takenFrom(list[0]) ? '更新了' : '分享了'}「${list[0].name}」${list.length > 1 ? `等 ${list.length} 頁` : ''}，到「更多 → 我的頁面」看`, 'info', 8000)

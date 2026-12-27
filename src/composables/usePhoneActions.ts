@@ -6,8 +6,10 @@ import type { MenuItem } from '../data/menuItems'
 import { openLink, seenNew } from '../services/menu'
 import { ticketsOf } from '../services/tickets'
 import { parkSheet } from '../services/parked'
+import { activeMeet, canMeet, openMeet } from '../services/meet'
 import { directionsUrl } from '../utils/today'
 import { openAiSnap } from './useAiSnap'
+import { openLots } from './useLots'
 import { openTickets } from './useTickets'
 import { buzz, openFind, openSheet, phone, phoneToast, type FindFor } from './usePhone'
 import { showCards } from './useShowCards'
@@ -76,6 +78,12 @@ export function usePhoneActions(openTrips: () => void) {
             case 'taxi': showCards.mode = 'pick'; return
             case 'food': showCards.mode = 'diet'; return
             case 'park': parkSheet.open = true; return
+            case 'meet': {
+                if (activeMeet(new Date())) { void router.push('/today'); return }
+                if (!during('約集合')) return
+                return canMeet.value ? openMeet(day) : phoneToast('要有旅伴加入這趟雲端行程，才能約集合')
+            }
+            case 'lot': if (during('阿琵抽籤')) openLots(day); return
             case 'stay': if (during('回住宿')) { if (trip.stay.value) openSheet('stay'); else phoneToast('行程裡還沒有今晚的住宿') } return
             case 'replan': if (during('計畫有變') && store.guardEdit()) openSheet('replan'); return
             case 'train': case 'weather': case 'diary': if (during(a.label)) openSheet(a.id); return

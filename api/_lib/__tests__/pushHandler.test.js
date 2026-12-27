@@ -8,7 +8,7 @@ function docRef(path) {
     const id = path.split('/').pop()
     const ref = {
         id, path,
-        get: async () => ({ id, exists: store.has(path), ref, createTime: { toMillis: () => created.get(path) }, data: () => clone(store.get(path)) }),
+        get: async () => ({ id, exists: store.has(path), ref, createTime: { toMillis: () => created.get(path) }, updateTime: { toMillis: () => created.get(path) }, data: () => clone(store.get(path)) }),
         set: async (data) => { store.set(path, clone(data)) },
         update: async (data) => { store.set(path, { ...store.get(path), ...clone(data) }) },
         delete: async () => { store.delete(path) },
@@ -133,6 +133,41 @@ describe('旅伴動態', () => {
         created.set(`trips/t1/comments/${id}`, at)
     }
     const say = (id, uid = 'ben', kind = 'comment') => call('notify', { uid, body: { tripId: 't1', kind, id } })
+
+    it('集合：約、會晚到、取消都通知，會說誰沒收到；10 分鐘最多 6 則，快到的半夜也送', async () => {
+        const put = (id, d) => { store.set(`trips/t1/meet/${id}`, { v: 1, ...d }); created.set(`trips/t1/meet/${id}`, Date.now()) }
+        const main = (over = {}) => put('_main', { id: 'm1', place: '一樓鋼彈前面', at: Date.now() + 3600_000, tz: 'Asia/Tokyo', by: 'ben', off: false, ...over })
+        store.set('trips/t1', { ...store.get('trips/t1'), memberIds: ['amy', 'ben', 'cat'] })
+        sent.length = 0
+        main()
+        expect((await say('', 'ben', 'meet')).body).toEqual({ sent: 1, missed: ['cat'] })
+        expect(sent[0].payload).toMatchObject({ title: '14:00 集合', body: '一樓鋼彈前面（小班 約的）', url: '/today?trip=t1' })
+        // 同一次修改不重送；不是自己約的不能送
+        expect((await say('', 'ben', 'meet')).body.sent).toBe(0)
+        expect((await say('', 'amy', 'meet')).body.sent).toBe(0)
+
+        put('ben', { meet: 'm1', s: 'late', min: 10 })
+        expect((await say('', 'ben', 'meetlate')).body.sent).toBe(1)
+        expect(sent[1].payload.title).toBe('小班 會晚 10 分鐘')
+        put('ben', { meet: '上一次', s: 'late', min: 10 })
+        vi.setSystemTime(NOON + 1000)
+        expect((await say('', 'ben', 'meetlate')).body.sent).toBe(0)
+
+        for (let i = 2; i < 8; i++) {
+            vi.setSystemTime(NOON + i * 1000)
+            main({ off: true })
+            expect((await say('', 'ben', 'meet')).body.sent).toBe(i < 6 ? 1 : 0)
+        }
+        expect(sent[2].payload.title).toBe('小班 取消了集合')
+
+        const NIGHT = NOON + 12 * 3600_000
+        vi.setSystemTime(NIGHT)
+        main()
+        expect((await say('', 'ben', 'meet')).body.sent).toBe(1)
+        vi.setSystemTime(NIGHT + 1000)
+        main({ at: NIGHT + 10 * 3600_000 })
+        expect((await say('', 'ben', 'meet')).body).toEqual({ sent: 0, missed: ['amy', 'cat'] })
+    })
 
     beforeEach(async () => {
         vi.setSystemTime(NOON)
