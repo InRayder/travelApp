@@ -33,6 +33,8 @@ export interface HelpFeature {
   /** 會用掉幾次 AI；有填就會列進「AI 次數一覽」 */
   ai?: string
   tags?: HelpTag[]
+  /** 驚喜：自己找到了才會列出來 */
+  secret?: boolean
   /** 搜尋用的額外關鍵字 */
   keywords?: string[]
 }
@@ -73,8 +75,9 @@ export const HELP_SECTIONS: HelpSection[] = [
       },
       {
         id: 'fools-film',
+        secret: true,
         title: '4 月 1 日的特別影片',
-        where: '4 月 1 日打開 App 自動出現，一年一次',
+        where: '4 月 1 日打開 App 自動出現，一年一次；其他日子連點版本號 10 次（設定最下面，或這一頁最上面）',
         what: '愚人節限定，62 秒的像素風小短片。只是好玩，App 和你的行程都不會變。',
         steps: [
           '按「開始冒險」播放，有配樂；不想出聲就按「靜音看」，不想看按「直接進 App」。',
@@ -83,9 +86,10 @@ export const HELP_SECTIONS: HelpSection[] = [
         notes: [
           '手機直放播直式的，橫放、平板橫放和電腦播橫式的。',
           '正在旅途中、沒有網路，或手機開了「減少動態效果」，就不會出現。從通知、捷徑或連結打開也不會。',
-          '影片約 8 MB，按了才會下載整支。'
+          '影片約 8 MB，按了才會下載整支。',
+          '這一項要自己找到影片才會出現，旅伴還沒找到的話先別說。'
         ],
-        keywords: ['愚人節', '影片', 'RPG', '像素', '四月一日']
+        keywords: ['愚人節', '彩蛋', '影片', 'RPG', '像素', '四月一日']
       },
       {
         id: 'app-tour',
