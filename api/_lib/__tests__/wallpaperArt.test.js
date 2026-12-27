@@ -17,6 +17,10 @@ describe('伺服器畫的桌布', () => {
     it('打包檔是最新的。失敗的話：npm run build:wallpaper，再一起提交', async () => {
         expect(await bundle() === readFileSync(OUT, 'utf8')).toBe(true)
     }, 30_000)
+    it('Vercel 帶字型上去的路徑不能超過 256 個字，超過會整個部署失敗', () => {
+        const { functions } = JSON.parse(readFileSync(new URL('../../../vercel.json', import.meta.url), 'utf8'))
+        expect(functions['api/wallpaper.js'].includeFiles.length).toBeLessThanOrEqual(256)
+    })
     it('三款都畫得出來，大小正確', async () => {
         expect(STYLES).toEqual(['collage', 'poster', 'railway'])
         for (const style of STYLES) expect(await pixels({ style, day: day('門司港') })).toMatchObject({ w: 603, h: 1311 })

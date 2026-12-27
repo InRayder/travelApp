@@ -64,7 +64,7 @@
     },
     "api/wallpaper.js": {
       "maxDuration": 30,
-      "includeFiles": "node_modules/@fontsource/{barlow-condensed/files/barlow-condensed-latin-{600,800}-normal.woff2,huninn/{400.css,files/*-400-normal.woff2},lxgw-marker-gothic/{400.css,files/*-400-normal.woff2},lxgw-wenkai-tc/{700.css,files/*-700-normal.woff2},noto-sans-kr/{400.css,files/*-400-normal.woff2}}"
+      "includeFiles": "node_modules/@fontsource/{barlow-condensed,huninn,lxgw-marker-gothic,lxgw-wenkai-tc,noto-sans-kr}/{[47]00.css,files/*-[4678]00-normal*.woff2}"
     }
   }
 }
