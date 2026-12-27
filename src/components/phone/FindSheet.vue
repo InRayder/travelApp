@@ -10,7 +10,7 @@
           <span class="flex-1 min-w-0"><b class="block truncate">{{ p.label }}</b><span class="block text-[13px] text-[#6A645A]">功能</span></span>
         </button>
         <button v-for="s in stops" :key="s.event.id" type="button" class="row" data-test="find-stop" @click="emit('stop', s.day, s.event)">
-          <span class="dot" :style="{ background: catTint(s.event.category) }"><font-awesome-icon :icon="icon(s.event)" /></span>
+          <StopIcon :event="s.event" />
           <span class="flex-1 min-w-0"><b class="block truncate">{{ s.event.title }}</b><span class="block text-[13px] text-[#6A645A] truncate">{{ [dateText(store.days[s.day].dateStr), s.event.time, s.event.booking?.code && `確認碼 ${s.event.booking.code}`, s.event.location].filter(Boolean).join('・') }}</span></span>
           <font-awesome-icon v-if="ticketsOf(s.event.id).length" icon="fa-solid fa-qrcode" class="text-[#8A6A00]" />
         </button>
@@ -36,7 +36,7 @@ import { useTripStore } from '../../stores/trip'
 import type { Event } from '../../stores/types'
 import { dateText } from '../../utils/dayLabel'
 import { menuEntries } from '../../utils/menuPrefs'
-import { catTint } from './tint'
+import StopIcon from './StopIcon.vue'
 
 const props = defineProps<{ isOpen: boolean; purpose: FindFor }>()
 const emit = defineEmits<{ close: []; stop: [day: number, e: Event]; page: [item: MenuItem] }>()
@@ -46,7 +46,6 @@ const ai = useAiAvailable()
 const q = ref('')
 const input = ref<HTMLInputElement | null>(null)
 const title = computed(() => props.purpose === 'ticket' ? '出示哪一站的票券？' : props.purpose === 'nav' ? '導航到哪一站？' : '找東西')
-const icon = (e: Event) => store.categories.find(c => c.id === e.category)?.icon || 'fa-solid fa-circle'
 
 const word = computed(() => q.value.trim().toLowerCase())
 const all = computed(() => store.days.flatMap((d, day) => d.events.map(event => ({ event, day }))))

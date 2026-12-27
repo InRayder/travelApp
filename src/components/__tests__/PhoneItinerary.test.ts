@@ -83,6 +83,14 @@ describe('手機行程頁', () => {
         expect(w.emitted('check')).toHaveLength(1)
     })
 
+    it('左邊的圖示是地點類型；看不出來的景點不放鳥居', async () => {
+        const { w, store } = show(new Date(2026, 11, 20))
+        await w.setProps({ days: [{ dateStr: '1/4 (Mon)', events: [ev('櫛田神社', '09:00'), ev('自由活動', '10:00')] }, store.days[1]] })
+        const icons = w.findAll('[data-test="stop-icon"]')
+        expect(icons.map(i => i.attributes('data-kind'))).toEqual(['shrine', undefined])
+        expect(icons[1].html()).toContain('location-dot')
+    })
+
     it('從別的地方跳過來，打開那一站', async () => {
         const { w } = show(new Date(2026, 11, 20))
         await w.setProps({ focus: { id: '一蘭', n: 1 } })

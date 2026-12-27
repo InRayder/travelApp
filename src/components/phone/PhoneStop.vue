@@ -23,7 +23,7 @@
         <div class="flex items-center">
           <button type="button" class="top" data-grip :aria-expanded="open" data-test="stop-top" @click="emit('toggle')">
             <span class="w-11 shrink-0 tabular-nums leading-tight"><b class="block text-[15px]" :class="conflict ? 'text-red-600' : ''">{{ time(item.time) }}</b><span v-if="item.endTime" class="block text-xs text-[#6A645A]">{{ time(item.endTime) }}</span></span>
-            <span class="w-8 h-8 shrink-0 rounded-[11px] grid place-items-center text-sm" :style="{ background: done ? '#E4DECF' : catTint(item.category) }"><font-awesome-icon :icon="done ? 'fa-solid fa-check' : icon" /></span>
+            <StopIcon :event="item" :done="done" />
             <span class="flex-1 min-w-0">
               <b class="block text-base leading-snug" :class="[open ? 'break-words' : 'truncate', done ? 'font-bold text-[#6A645A]' : '']">{{ item.title }}</b>
               <span class="block text-[13px] text-[#6A645A]" :class="open ? 'break-words' : 'truncate'">{{ sub }}</span>
@@ -78,7 +78,7 @@ import TabletStayInfo from '../tablet/TabletStayInfo.vue'
 import { useTabletItinerary } from '../tablet/useTabletItinerary'
 import LegLines from './LegLines.vue'
 import PassButton from './PassButton.vue'
-import { catTint } from './tint'
+import StopIcon from './StopIcon.vue'
 import { useStopLinks } from './useStopLinks'
 
 const props = defineProps<{
@@ -100,10 +100,9 @@ const emit = defineEmits<{
 }>()
 
 const store = useTripStore()
-const { time, guideKey, categoryIcon } = useTabletItinerary()
+const { time, guideKey } = useTabletItinerary()
 const canEdit = computed(() => store.canEditTrip)
 const done = computed(() => !!props.rec)
-const icon = computed(() => categoryIcon(props.item.category))
 
 const legs = computed(() => splitLegs(props.item))
 const legText = computed(() => {

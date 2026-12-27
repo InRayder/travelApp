@@ -28,7 +28,7 @@
       <!-- 地圖最大時：一站一張小卡，左右滑，地圖跟著移 -->
       <div v-if="snap === 'peek'" ref="caro" class="shrink-0 flex gap-2.5 overflow-x-auto no-scrollbar snap-x snap-mandatory px-5 pt-0.5 overscroll-x-contain" data-test="phone-caro" @scroll.passive="onCaro">
         <button v-for="(e, i) in events" :key="e.id || i" type="button" class="snap-center shrink-0 w-[calc(100%-26px)] h-[66px] px-3 rounded-2xl bg-white border-[1.5px] border-[#EAE3D0] flex items-center gap-3 text-left" @click="openSheet('how', { day: currentDayIndex, event: e })">
-          <span class="w-8 h-8 shrink-0 rounded-[11px] grid place-items-center text-sm" :style="{ background: catTint(e.category) }"><font-awesome-icon :icon="categoryIcon(e.category)" /></span>
+          <StopIcon :event="e" />
           <span class="flex-1 min-w-0"><b class="block truncate">{{ i + 1 }}. {{ e.title }}</b><span class="block text-sm text-[#6A645A] truncate">{{ [time(e.time), e.location, trip.recOf(e) && '到了'].filter(Boolean).join('・') }}</span></span>
           <font-awesome-icon icon="fa-solid fa-chevron-up" class="text-xs" />
         </button>
@@ -91,7 +91,7 @@ import TripSwitcherModal from '../TripSwitcherModal.vue'
 import DayMenuSheet from './DayMenuSheet.vue'
 import DayStrip from './DayStrip.vue'
 import PhoneStop from './PhoneStop.vue'
-import { catTint } from './tint'
+import StopIcon from './StopIcon.vue'
 
 const TripMap = defineAsyncComponent(() => import('../tablet/TripMap.vue'))
 
@@ -119,7 +119,7 @@ const emit = defineEmits<{
 const store = useTripStore()
 const ai = useAiAvailable()
 const { height } = useLayoutMode()
-const { time, categoryIcon } = useTabletItinerary()
+const { time } = useTabletItinerary()
 const tripsOpen = ref(false)
 const menuOpen = ref(false)
 const { trip, onStop, arrive: markArrived } = usePhoneActions(() => { tripsOpen.value = true })
