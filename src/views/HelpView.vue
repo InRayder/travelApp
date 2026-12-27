@@ -213,6 +213,7 @@ import { useRoute } from 'vue-router'
 import ScrollRow from '../components/ScrollRow.vue'
 import VersionTag from '../components/fools/VersionTag.vue'
 import { useTripStore } from '../stores/trip'
+import { fools } from '../composables/useFools'
 import { HELP_SECTIONS, HELP_TAGS, allHelpFeatures, matchesHelp, type HelpTag } from '../data/helpContent'
 
 const appName = 'Easy Trip'
@@ -233,6 +234,7 @@ const visibleSections = computed(() =>
   HELP_SECTIONS.map(s => ({
     ...s,
     features: s.features.filter(f =>
+      (!f.secret || fools.found) &&
       matchesHelp(f, query.value) &&
       (!tagFilter.value || f.tags?.includes(tagFilter.value) || (tagFilter.value === 'ai' && !!f.ai))
     )
@@ -279,7 +281,7 @@ function openFeature(id: string) {
 // /help?f=<功能 id> 直接打開那一項（之後各頁的「？」可以連過來）
 function openFromQuery() {
   const f = route.query.f
-  if (typeof f === 'string' && allHelpFeatures().some(x => x.id === f)) openFeature(f)
+  if (typeof f === 'string' && allHelpFeatures().some(x => x.id === f && (!x.secret || fools.found))) openFeature(f)
 }
 onMounted(openFromQuery)
 watch(() => route.query.f, openFromQuery)

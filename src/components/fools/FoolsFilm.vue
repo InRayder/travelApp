@@ -32,6 +32,7 @@
       <p class="fools-tag">{{ egg ? '隱藏彩蛋' : '4 月 1 日' }}</p>
       <h2>{{ egg ? '被你找到了！' : '愚人節快樂！' }}</h2>
       <p>App 沒有改版，<br />你的行程都好好的。</p>
+      <p class="fools-note">「使用說明」多了這支影片的介紹</p>
       <button ref="mainBtn" type="button" class="fools-go" data-test="fools-back" @click="close">回到 App</button>
     </div>
   </div>
@@ -119,6 +120,7 @@ onMounted(() => mainBtn.value?.focus())
 .fools-box { position: absolute; left: 50%; top: 42%; transform: translate(-50%, -50%); width: min(88vw, 400px); padding: 28px 22px 20px; text-align: center; font-size: 17px; line-height: 1.6; background: linear-gradient(#1D2A5E, #10173A); border: 3px solid #E9C877; box-shadow: 0 0 0 3px #10173A, 0 12px 36px rgba(0, 0, 0, .45); }
 .fools-box h2 { margin: 4px 0 10px; font-size: 27px; line-height: 1.3; color: #FFE9B0; }
 .fools-tag { font-size: 14px; color: #E9C877; letter-spacing: .1em; }
+.fools-note { margin-top: 8px; font-size: 14px; color: #E9C877; }
 .fools-go { width: 100%; min-height: 50px; margin-top: 20px; font-size: 19px; background: #E9C877; color: #10173A; }
 .fools-alt { display: flex; justify-content: center; gap: 8px; margin-top: 8px; }
 .fools-alt button { display: inline-flex; align-items: center; gap: .4em; min-height: 44px; padding: 0 14px; font-size: 16px; }

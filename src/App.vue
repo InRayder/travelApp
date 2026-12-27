@@ -97,7 +97,7 @@ import { installPayProfileSync } from './services/payProfile'
 import { RouterView, useRoute, useRouter } from 'vue-router'
 import { tripPhase } from './utils/today'
 import { getOpenPage } from './utils/openPage'
-import { fools, openFools } from './composables/useFools'
+import { fools, markFoolsFound, openFools } from './composables/useFools'
 import { isFoolsPreview, markFoolsSeen, shouldPlayFools } from './utils/fools'
 import { useTripStore } from './stores/trip.ts'
 import { useTripListStore } from './stores/tripList.ts'
@@ -136,7 +136,10 @@ const FoolsFilm = defineAsyncComponent({
   onError: (_e, _retry, fail) => { fools.open = false; fail() }
 })
 // 先看的、從彩蛋看的都不算，4 月 1 日還是會出現
-const onFoolsStarted = () => { if (fools.from === 'day') markFoolsSeen(new Date()) }
+const onFoolsStarted = () => {
+  markFoolsFound()
+  if (fools.from === 'day') markFoolsSeen(new Date())
+}
 const closeIntro = (settings?: string) => {
   store.completeOnboarding()
   if (settings) store.setSettingsOpen(true, settings)
