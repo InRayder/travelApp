@@ -13,17 +13,19 @@ const makeMap = () => {
 
 afterEach(() => { document.body.innerHTML = '' })
 
-it('彩色路網出現時才標記，離開那個城市或縮小就拿掉', async () => {
+it('到了有資料的城市才畫路網，縮小就收掉；底圖只在有要搭的捷運時淡下來', async () => {
     const map = makeMap().setView([33.59, 130.41], 13)
-    addMetroLayer(map)
-    const on = () => map.getContainer().classList.contains('metro-on')
-    await vi.waitFor(() => expect(on()).toBe(true))
+    const metro = addMetroLayer(map)
+    const tracks = () => map.getPane('metro')!.querySelectorAll('path').length
+    const faded = () => map.getContainer().classList.contains('metro-ride-on')
+    await vi.waitFor(() => expect(tracks()).toBeGreaterThan(5))
+    expect(faded()).toBe(false)
+    metro.hasRide(true)
+    expect(faded()).toBe(true)
+    metro.hasRide(false)
+    expect(faded()).toBe(false)
     map.setView([33.59, 130.41], 8)
-    await vi.waitFor(() => expect(on()).toBe(false))
-    map.setView([33.59, 130.41], 13)
-    await vi.waitFor(() => expect(on()).toBe(true))
-    map.setView([38.26, 140.87], 13)
-    await vi.waitFor(() => expect(on()).toBe(false))
+    await vi.waitFor(() => expect(tracks()).toBe(0))
 })
 
 it('底圖換樣式時，記下現在是哪一種', () => {
