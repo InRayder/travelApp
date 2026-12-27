@@ -263,7 +263,7 @@
           </template>
           <template v-else>
             <div class="font-bold">今天最喜歡哪一站？</div>
-            <div class="text-xs text-[#8A6A1E]">記下來，回國後在旅遊小冊和回憶裡都看得到</div>
+            <div class="text-xs text-[#8A6A1E]">記下來，回國後在旅行手札和旅程回顧裡都看得到</div>
             <div class="mt-2.5 flex flex-wrap gap-1.5">
               <button
                 v-for="e in sortedEvents" :key="'r' + (e.id || e.title)" type="button"

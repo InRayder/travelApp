@@ -44,7 +44,7 @@
           <div class="grid grid-cols-4 gap-1">
             <button v-for="item in g.items" :key="item.id" type="button" class="more-item" :aria-current="item.to === route.path ? 'page' : undefined" :data-test="`more-${item.id}`" @click="pick(item)">
               <span class="more-icon relative" :style="{ background: item.to === route.path ? '#E6B422' : item.color || '#F3ECDA' }"><span v-if="item.isNew" class="absolute -top-1.5 -right-2 px-1.5 rounded-full bg-[#C2363B] text-white text-[11px] font-bold">新</span><font-awesome-icon :icon="item.icon" class="text-lg" /></span>
-              <span class="max-w-full truncate">{{ item.label }}</span>
+              <span class="max-w-full leading-tight"><span class="block truncate">{{ item.label }}</span><span v-if="item.hint" class="block text-[12px] font-normal text-[#6A645A] whitespace-nowrap">{{ item.hint }}</span></span>
             </button>
           </div>
         </section>
@@ -140,7 +140,7 @@ const layer = (offset: number) => settingsLayer.value ? { zIndex: settingsLayer.
 </script>
 
 <style scoped>
-.more-item { min-width: 0; min-height: 76px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; border-radius: 16px; font-size: 13px; font-weight: 700; }
+.more-item { min-width: 0; min-height: 76px; display: flex; flex-direction: column; align-items: center; justify-content: flex-start; padding-top: 4px; gap: 6px; border-radius: 16px; font-size: 13px; font-weight: 700; }
 .more-item:active { background: #F6F1E4; }
 .more-icon { width: 44px; height: 44px; border-radius: 14px; display: grid; place-items: center; }
 .more-tool { flex: 1; min-width: 0; height: 50px; border-radius: 16px; background: #F3ECDA; font-size: 14px; font-weight: 700; display: flex; align-items: center; justify-content: center; gap: 7px; white-space: nowrap; }
