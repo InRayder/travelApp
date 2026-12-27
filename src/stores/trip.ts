@@ -388,7 +388,8 @@ export const useTripStore = defineStore('trip', {
                 const list = useTripListStore()
                 if (!list.trips.find(t => t.id === id)?.cloud) {
                     const pristine = list.isPristineExample(id)
-                    if (this.migrateTravelerIds() && pristine) list.markExample(id)
+                    const changed = [this.migrateTravelerIds(), this.dropTutorialGuide()].some(Boolean)
+                    if (changed && pristine) list.markExample(id)
                 }
             } catch (e) {
                 console.error("Data load failed", e)
@@ -686,6 +687,14 @@ export const useTripStore = defineStore('trip', {
             }))
             if (!r.changed && !owners) return false
             if (save) this.saveData()
+            return true
+        },
+        /** 以前範例附的「AI 智能匯入教學」不是真的地點，現在看使用說明就好：存在行程裡的也拿掉。回傳有沒有拿掉 */
+        dropTutorialGuide(): boolean {
+            const key = 'AI 智能匯入教學', g = this.attractionGuides[key]
+            if (!g || (g.id !== 'guide_ai_tutorial' && g.location?.name !== 'Easy Trip AI')) return false
+            delete this.attractionGuides[key]
+            this.saveData()
             return true
         },
         /** 新增旅伴，回傳新的 ID；名字重複或空白時回傳空字串 */
