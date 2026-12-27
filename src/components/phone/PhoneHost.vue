@@ -1,6 +1,7 @@
 <template>
   <!-- 手機的全域面板：阿琵的快速動作、找東西、怎麼去、下面的提示 -->
-  <QuickActions v-if="bar" :actions="actions" @run="run" />
+  <!-- 設定裡用不到快速動作，留著會蓋住設定的內容、「更多」和跳出來的視窗 -->
+  <QuickActions v-if="bar && !settingsLayer" :actions="actions" @run="run" />
 
   <CustomSheet :isOpen="phone.sheet === 'custom'" @close="customDone" @more="() => { close(); store.setSettingsOpen(true, 'menu') }" />
   <FindSheet :isOpen="phone.sheet === 'find'" :purpose="phone.findFor" @close="close" @stop="found" @page="p => { close(); go(p) }" />
@@ -28,6 +29,7 @@ import { computed, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import { useAiAvailable } from '../../composables/useAiAvailable'
 import { useDayWeather, weatherLine } from '../../composables/useDayWeather'
+import { settingsLayer } from '../../composables/useZIndex'
 import { openSheet, phone, phoneToast } from '../../composables/usePhone'
 import { usePhoneActions } from '../../composables/usePhoneActions'
 import { useTravelerLinks } from '../../composables/useTravelerLinks'
