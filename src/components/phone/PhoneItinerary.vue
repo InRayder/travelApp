@@ -147,11 +147,11 @@ const openId = computed(() => {
 })
 const toggle = (e: Event, i: number) => { picked.value = openId.value === keyOf(e, i) ? '' : keyOf(e, i); emit('select-event', i) }
 const toggleLeg = (e: Event, i: number) => { const k = keyOf(e, i); if (!legsOpen.delete(k)) legsOpen.add(k) }
-/** 旅途中，今天前面已經走完的收成一行 */
+/** 旅途中，今天前面已經走完的收成一行；人還在的那一站留著，票券、拍菜單還用得到 */
 const lead = computed(() => {
   if (!isToday.value) return 0
   let n = 0
-  while (n < events.value.length && recorded(trip.recOf(events.value[n]) || undefined)) n++
+  while (n < events.value.length && events.value[n] !== trip.live.value.current && recorded(trip.recOf(events.value[n]) || undefined)) n++
   return n < events.value.length ? n : 0
 })
 function reveal(id: string, block: ScrollLogicalPosition = 'center') {

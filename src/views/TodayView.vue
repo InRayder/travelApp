@@ -1,6 +1,6 @@
 <template>
   <!-- 「今天」：旅途中打開就知道下一步（下一站、幾點出門、怎麼去、今晚住哪、今天花多少） -->
-  <div class="h-full overflow-y-auto bg-[#FDFCF6] text-[#33312D]" data-test="today-view">
+  <div class="h-full overflow-y-auto bg-[#FDFCF6] text-[#33312D]" ref="page" data-test="today-view">
     <!-- 手機旅途中：上面是一站一張的大卡片，其他往下捲；每一塊的順序跟著時間換（ord） -->
     <div class="mx-auto px-3.5 lg:px-6 pb-[calc(120px+env(safe-area-inset-bottom))] flex flex-col" :class="[activeDay ? 'max-w-[1160px]' : 'max-w-[720px]', phoneDay ? 'gap-2.5' : 'pt-4 lg:pt-6 gap-4']">
 
@@ -391,6 +391,9 @@ const activeDay = computed(() => store.days[dayIndex.value] || null)
 const { isPhone } = useLayoutMode()
 const phoneDay = computed(() => isPhone.value && !!activeDay.value)
 useOwnHeader(phoneDay)
+// 預覽的按鈕在很下面，換成大卡片後回到最上面
+const page = ref<HTMLElement | null>(null)
+watch([phoneDay, dayIndex], () => { if (phoneDay.value && page.value) page.value.scrollTop = 0 }, { flush: 'post' })
 const tripsOpen = ref(false)
 const isoDate = computed(() => dayIndex.value >= 0 ? dayIsoDate(store.startDate, dayIndex.value) : '')
 
