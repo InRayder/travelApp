@@ -47,6 +47,7 @@
 import { computed, nextTick, onBeforeUnmount, reactive, ref, watch } from 'vue'
 import TodaySheet from '../today/TodaySheet.vue'
 import { ticketBox } from '../../composables/useTickets'
+import { useStayAwake } from '../../composables/useStayAwake'
 import { useDynamicZIndex } from '../../composables/useZIndex'
 import { addTickets, removeTicket, ticketFile, tickets, ticketsOf } from '../../services/tickets'
 import { zoomWidth } from '../../utils/ticketImage'
@@ -101,21 +102,8 @@ function go(i: number, smooth = true) {
   el.scrollTo({ left: i * el.clientWidth, behavior: smooth ? 'smooth' : 'auto' })
 }
 
-// 給人掃的時候螢幕不要自己暗掉；瀏覽器不支援就算了。切到別的 App 會自動失效，回來再要一次
-let lock: { release(): Promise<void> } | null = null
-async function stayAwake() {
-  if (!showing.value || document.visibilityState !== 'visible') return
-  try {
-    const got = await navigator.wakeLock?.request('screen')
-    if (!got) return
-    if (showing.value) lock = got
-    else void got.release()
-  } catch { /* 省電模式會拒絕 */ }
-}
+useStayAwake(showing)
 function cleanup() {
-  document.removeEventListener('visibilitychange', stayAwake)
-  void lock?.release().catch(() => {})
-  lock = null
   for (const id of Object.keys(files)) { if (files[id]) URL.revokeObjectURL(files[id]!); delete files[id] }
 }
 let back: HTMLElement | null = null
@@ -125,8 +113,6 @@ watch(showing, async open => {
   back = document.activeElement as HTMLElement | null
   zoomed.value = false
   at.value = ticketBox.at
-  document.addEventListener('visibilitychange', stayAwake)
-  void stayAwake()
   await nextTick()
   viewer.value?.focus({ preventScroll: true })
   go(ticketBox.at, false)

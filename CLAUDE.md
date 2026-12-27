@@ -8,6 +8,7 @@ Easy Trip：Vue 3 `<script setup>` + Pinia + Tailwind 的旅遊規劃 PWA。
    - 每一項寫清楚：入口 `where`、做什麼 `what`、步驟 `steps`、注意事項 `notes`、AI 次數 `ai`、標籤 `tags`（`ai` 用到 AI、`companions` 有旅伴才出現、`login` 需要登入、`edit` 需要編輯權限、`setup` 需要管理者設定）。
    - 新增頁面（router）要加一個有 `route` 的章節，否則 `helpContent` 測試會失敗。
    - 移除的功能要從說明裡拿掉。
+   - 有配圖的功能（`src/data/helpShots.json` 裡的 id）改了畫面、按鈕名稱或步驟，用 `scripts/help-shots.cjs` 重拍那一項，看過圖再提交。
 2. **CHANGELOG.md**：寫在 `## [Unreleased]`，用一般使用者看得懂的話。
 3. **firestore.rules / storage.rules**：有改的話在 PR 說明與 CHANGELOG 寫「需要重新發布」。
 4. 跑 `npm test` 和 `npm run typecheck`。

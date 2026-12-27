@@ -2,14 +2,15 @@ import { describe, expect, it } from 'vitest'
 import { BACKDROPS } from '../../components/mascot/backdropArt'
 import { backdropStill } from '../../components/mascot/backdrop'
 import { itemElement } from '../../components/journal/itemDom'
-import { dollBox, dollInner, dollSvg, swapHat, wearThumb } from '../../components/mascot/doll'
+import { AP_CHEER, AP_FLYING, AP_FOUND, AP_LOST, AP_SITTING, AP_SQUASH } from '../../components/mascot/apei'
+import { dollBox, dollInner, dollSvg, dressScene, wearThumb } from '../../components/mascot/doll'
 import { DOLL_PARTS, PART_BOX, THUMB_BOX } from '../../components/mascot/wardrobeArt'
 import { TD_BOOK, TD_HERO } from '../../components/today/art'
 import { PLACE_SCENES } from '../../components/today/placeScenes'
 import { ACHIEVEMENTS } from '../../data/achievements'
 import { BACKS, SETS, WEARS } from '../../data/wardrobe'
 import { buildCollection, type TripFacts } from '../collection'
-import { cleanName, cleanOutfit, cleanWardrobe, earnedPoints, emptyWardrobe, gearNames, joinBought, lookOf, MAX_LOOKS, outfitKey, ownedGear, pointsLeft, progress, setKeys } from '../wardrobe'
+import { cleanName, cleanOutfit, cleanWardrobe, homeOf, earnedPoints, emptyWardrobe, gearNames, joinBought, lookOf, MAX_LOOKS, outfitKey, ownedGear, pointsLeft, progress, setKeys } from '../wardrobe'
 
 const facts = (o: Partial<TripFacts> = {}): TripFacts => ({ v: 1, title: '九州', start: '2026-07-04', end: '2026-07-08', places: [], moves: [], hits: {}, updatedAt: '', ...o })
 const castle = (n: number) => Array.from({ length: n }, (_, i) => ({ n: `城 ${i}`, d: '2026-07-04', k: 'castle' as const }))
@@ -124,11 +125,35 @@ describe('阿琵的圖', () => {
     it('撐傘時貼紙範圍變大', () => {
         expect(dollBox({ hand: 'umbrella' })[3]).toBeGreaterThan(dollBox({})[3])
     })
-    it('今天頁換得掉斗笠', () => {
+    it('今天頁的插圖換得上主畫面那一套的頭、臉、脖子', () => {
+        const hat = wearThumb('hat', 'bamboo').match(/d="[^"]+"/)![0], knit = wearThumb('hat', 'knit').match(/d="[^"]+"/)![0]
         for (const scene of [TD_HERO, TD_BOOK, ...Object.values(PLACE_SCENES).map(s => s.art)]) {
-            expect(swapHat(scene, 'bamboo')).toBe(scene)
-            expect(swapHat(scene).length).toBeLessThan(scene.length)
-            expect(swapHat(scene, 'knit')).not.toBe(swapHat(scene))
+            expect(dressScene(scene, { hat: 'bamboo' })).toBe(scene)
+            expect(dressScene(scene, {})).not.toContain(hat)
+            const worn = dressScene(scene, { hat: 'knit', neck: 'scarf', feet: 'boots' })
+            expect(worn).toContain(knit)
+            expect(worn).not.toContain(hat)
+            // 圍巾在頭的後面
+            expect(worn.indexOf('128px 106px')).toBeLessThan(worn.indexOf(knit))
         }
+    })
+    it('沒畫帽子的姿勢（出發前收行李、空白的一天、飛行）也戴得上', () => {
+        const knit = wearThumb('hat', 'knit').match(/d="[^"]+"/)![0]
+        for (const pose of [AP_SQUASH, AP_SITTING, AP_LOST, AP_FOUND, AP_CHEER, AP_FLYING]) {
+            const worn = dressScene(pose, { hat: 'knit' })
+            expect(worn).toContain(knit)
+            // 在頭那一組裡面，才會跟著點頭
+            expect(worn.indexOf(knit)).toBeGreaterThan(worn.indexOf('class="ap-head"'))
+            expect(worn.match(/<g[\s>]/g)!.length).toBe(worn.match(/<\/g>/g)!.length)
+            expect(dressScene(pose, {})).toBe(pose)
+        }
+    })
+    it('主畫面放選好的那一套，沒選就第一套；只會有一套', () => {
+        const look = (id: string, home?: unknown) => ({ id, name: id, on: {}, bg: 'sea', home })
+        const saved = (...l: object[]) => cleanWardrobe({ saved: l }).saved
+        expect(homeOf([])).toBeUndefined()
+        expect(homeOf(saved(look('a'), look('b')))?.id).toBe('a')
+        expect(homeOf(saved(look('a'), look('b', true), look('c', true)))?.id).toBe('b')
+        expect(saved(look('a', 1), look('b', true), look('c', true)).map(l => l.home)).toEqual([undefined, true, undefined])
     })
 })

@@ -21,13 +21,22 @@
             <button type="button" class="shrink-0 h-9 px-3 rounded-xl font-bold bg-white" data-test="wardrobe-untry" @click="trial = null">脫下</button>
           </p>
           <div v-else class="mt-2 flex gap-2">
-            <button type="button" class="flex-1 h-11 rounded-2xl bg-[#2E2C29] text-white text-sm font-bold" data-test="wardrobe-save" @click="save">存這一套</button>
-            <button type="button" class="h-11 px-3.5 rounded-2xl border border-[#E0D8C3] bg-white text-sm font-bold" data-test="wardrobe-shuffle" @click="shuffle">隨便搭</button>
-            <button type="button" class="h-11 px-3.5 rounded-2xl border border-[#E0D8C3] bg-white text-sm font-bold disabled:opacity-45" :disabled="!Object.keys(shown.on).length" data-test="wardrobe-clear" @click="change({ on: {} })">全脫掉</button>
+            <button type="button" class="flex-1 min-w-0 h-11 rounded-2xl text-sm font-bold" :class="atHome ? 'bg-[#E3ECD6] text-[#3E5124]' : 'bg-[#2E2C29] text-white'" :disabled="atHome" data-test="wardrobe-home" @click="toHome"><font-awesome-icon v-if="atHome" icon="fa-solid fa-check" class="mr-1" />{{ atHome ? '在主畫面' : '放主畫面' }}</button>
+            <button type="button" class="h-11 px-3 rounded-2xl border border-[#E0D8C3] bg-white text-sm font-bold" data-test="wardrobe-save" @click="save">存這一套</button>
+            <button type="button" class="h-11 px-3 rounded-2xl border border-[#E0D8C3] bg-white text-sm font-bold" data-test="wardrobe-shuffle" @click="shuffle">隨便搭</button>
+            <button type="button" class="h-11 px-3 rounded-2xl border border-[#E0D8C3] bg-white text-sm font-bold disabled:opacity-45" :disabled="!Object.keys(shown.on).length" data-test="wardrobe-clear" @click="change({ on: {} })">全脫掉</button>
           </div>
         </div>
 
         <div class="min-w-0 flex flex-col gap-4">
+          <section class="rounded-2xl bg-white ring-1 ring-[#EDE6D3] px-4 py-3" data-test="wardrobe-home-card">
+            <h2 class="font-bold">主畫面的阿琵</h2>
+            <p class="mt-0.5 text-sm text-[#6E695F]">{{ atHome ? '跟現在這一套一樣。' : homeLook ? `還穿著「${homeLook.name}」。喜歡現在這一套，就按「放主畫面」。` : '跟著現在穿的。' }}</p>
+            <div class="mt-3 text-sm font-bold" id="home-back">{{ isPhone ? '中間按鈕的背景' : '左上角頭像的背景' }}</div>
+            <div class="mt-1.5 grid grid-cols-2 gap-2" role="radiogroup" aria-labelledby="home-back">
+              <button v-for="b in HOME_BACKS" :key="b.id" type="button" role="radio" :aria-checked="back === b.id" class="min-h-14 px-3 py-2 rounded-xl text-left" :class="back === b.id ? 'bg-[#2E2C29] text-white' : 'bg-[#F3ECDA]'" :data-test="`home-back-${b.id}`" @click="setHomeBack(b.id)"><b class="block text-sm">{{ b.name }}</b><span class="block text-xs leading-snug" :class="back === b.id ? 'text-white/80' : 'text-[#6E695F]'">{{ b.hint }}</span></button>
+            </div>
+          </section>
           <section class="rounded-2xl bg-white ring-1 ring-[#EDE6D3] px-4 py-3 flex items-center gap-4" data-test="wardrobe-points">
             <p class="shrink-0 text-center"><b class="block text-[28px] leading-none font-black tabular-nums">{{ points }}</b><span class="text-xs text-[#6E695F]">點可以用</span></p>
             <p class="flex-1 min-w-0 text-sm text-[#6E695F]">圖鑑每張貼紙 {{ POINTS.sticker }} 點，每個成就 {{ POINTS.ach }} 點，拿來換生活服裝。</p>
@@ -36,9 +45,10 @@
           <section v-if="looks.length" data-test="wardrobe-looks">
             <h2 class="mb-2 font-bold">存好的穿搭 <span class="font-normal text-sm text-[#6E695F]">{{ looks.length }} / {{ MAX_LOOKS }}，手札也能貼</span></h2>
             <div class="flex gap-2.5 overflow-x-auto no-scrollbar -mx-4 px-4 md:mx-0 md:px-0.5 py-0.5">
-              <button v-for="l in looks" :key="l.id" type="button" class="w-[88px] shrink-0 rounded-2xl bg-white p-1 pb-1.5 ring-1" :class="same(l) ? 'ring-3 ring-[#E6B422]' : 'ring-[#EDE6D3]'" :aria-pressed="same(l)" data-test="wardrobe-look" @click="useLook(l)">
+              <button v-for="l in looks" :key="l.id" type="button" class="relative w-[88px] shrink-0 rounded-2xl bg-white p-1 pb-1.5 ring-1" :class="same(l) ? 'ring-3 ring-[#E6B422]' : 'ring-[#EDE6D3]'" :aria-pressed="same(l)" data-test="wardrobe-look" @click="useLook(l)">
                 <LookCard :on="cleanOutfit(l.on, owned)" :bg="l.bg" class="w-full rounded-xl" />
                 <span class="mt-1 block text-[13px] font-bold truncate">{{ l.name }}</span>
+                <span v-if="l.id === homeLook?.id" class="absolute right-2 top-2 w-6 h-6 rounded-full bg-[#2E2C29] text-white text-[11px] flex items-center justify-center" data-test="wardrobe-home-mark"><font-awesome-icon icon="fa-solid fa-house" /><span class="sr-only">放在主畫面</span></span>
               </button>
             </div>
             <form v-if="editing" class="mt-2 flex gap-2" data-test="wardrobe-edit" @submit.prevent="nameEl?.blur()">
@@ -85,10 +95,12 @@ import DollStage from '../components/mascot/DollStage.vue'
 import LookCard from '../components/mascot/LookCard.vue'
 import { backdropThumb } from '../components/mascot/backdrop'
 import { dollSvg, wearThumb } from '../components/mascot/doll'
+import { useLayoutMode } from '../composables/useLayoutMode'
 import { useConfirmModal } from '../composables/useConfirmModal'
 import { BACKS, POINTS, SETS, SLOTS, WEARS, type Gear, type Slot } from '../data/wardrobe'
 import { collection, fillPastTrips } from '../services/collection'
-import { buyGear, looks, markGearSeen, newGear, owned, points, removeLook, renameLook, saveLook, wear, wearing } from '../services/wardrobe'
+import { buyGear, homeLook, looks, markGearSeen, newGear, owned, points, removeLook, renameLook, saveLook, setHomeLook, wear, wearing } from '../services/wardrobe'
+import { HOME_BACKS, homeBack, setHomeBack } from '../services/homeBack'
 import { useNotificationStore } from '../stores/notification'
 import { useTripStore } from '../stores/trip'
 import { cleanOutfit, MAX_LOOKS, NAME_MAX, outfitKey, progress, setKeys, wearKey, type Outfit, type SavedLook } from '../utils/wardrobe'
@@ -177,6 +189,20 @@ async function save() {
   await nextTick()
   nameEl.value?.focus()
   nameEl.value?.select()
+}
+/** 主畫面穿的就是現在這一套；一套都沒存時，主畫面本來就跟著現在穿的 */
+const atHome = computed(() => !trial.value && (!homeLook.value || same(homeLook.value)))
+const { isPhone } = useLayoutMode()
+/** 還沒選過時，頭像跟著天氣，手機中間的按鈕跟著衣櫃 */
+const back = computed(() => homeBack.value || (isPhone.value ? 'wardrobe' : 'weather'))
+/** 一次做完：還沒存過就先存起來，再放到主畫面 */
+function toHome() {
+  const l = looks.value.find(same) || saveLook()
+  if (!l) return void notify.add(`最多存 ${MAX_LOOKS} 套，先刪掉一套再放`, 'warning')
+  editId.value = l.id
+  setHomeLook(l.id)
+  notify.add(`主畫面的阿琵換上「${l.name}」了`, 'success')
+  stage.value?.jump()
 }
 const askRemove = (l: SavedLook) => ask.open('刪除這一套？', `「${l.name}」會從衣櫃拿掉。已經貼在手札上的不受影響。`, () => removeLook(l.id))
 

@@ -6,6 +6,7 @@
       <LegLines v-if="event.transports?.length" :legs="event.transports" :currency="event.currency" passes full class="mt-3" />
       <p v-else class="mt-3 text-sm text-[#6A645A]">這一站還沒填交通方式，可以按導航查。</p>
       <p v-if="photoTip" class="mt-3 text-[13px] text-[#6A645A]"><font-awesome-icon icon="fa-solid fa-camera" class="text-[11px]" /> 拍照：{{ photoTip }}</p>
+      <button type="button" class="mt-4 -mb-2 w-full h-12 rounded-2xl bg-[#F3ECDA] font-bold flex items-center justify-center gap-2" data-test="how-taxi" @click="openTaxi(event)"><font-awesome-icon icon="fa-solid fa-taxi" />給司機看地址</button>
       <div class="mt-4 flex gap-2">
         <a :href="stopMapUrl(event)" target="_blank" rel="noopener" class="h-12 px-4 rounded-2xl bg-[#F3ECDA] font-bold flex items-center" data-test="how-map">看地點</a>
         <button v-if="store.canEditTrip" type="button" class="h-12 px-4 rounded-2xl bg-[#F3ECDA] font-bold" data-test="how-edit" @click="emit('edit')">{{ event.transports?.length ? '改交通' : '填交通' }}</button>
@@ -17,6 +18,7 @@
 
 <script setup lang="ts">
 import { computed } from 'vue'
+import { openTaxi } from '../../composables/useShowCards'
 import { displayPrefs } from '../../services/displayPrefs'
 import { useTripStore } from '../../stores/trip'
 import type { Event } from '../../stores/types'
