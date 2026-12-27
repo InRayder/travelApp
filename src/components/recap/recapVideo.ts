@@ -4,7 +4,7 @@
  * 用 WebCodecs 一格一格編碼，不用 MediaRecorder 錄畫面：不必等影片真的播完，也不會因為手機卡頓而掉格。
  * 同一時間最多只留兩張圖卡在記憶體，做完的馬上放掉。這個檔案只在要做影片時才載入。
  */
-import { BufferTarget, CanvasSource, Mp4OutputFormat, Output, canEncodeVideo } from 'mediabunny'
+import { AudioBufferSource, BufferTarget, canEncodeAudio, CanvasSource, Mp4OutputFormat, Output, canEncodeVideo } from 'mediabunny'
 import { layersAt, videoSeconds, VIDEO_FPS } from '../../utils/recapVideoPlan'
 
 export class VideoUnsupportedError extends Error { override name = 'VideoUnsupportedError' }
@@ -20,6 +20,12 @@ export async function renderRecapVideo(o: {
     draw: (i: number) => HTMLCanvasElement
     /** 會動的風格：直接畫第 t 秒的整個畫面（座標 1080×1920），有給就不用 draw */
     frame?: (ctx: CanvasRenderingContext2D, t: number) => void
+    /** 沒給就照張數算 */
+    seconds?: number
+    /** 配樂；瀏覽器編不出 AAC 就做沒聲音的 */
+    audio?: AudioBuffer | null
+    /** 做出來的影片有沒有聲音 */
+    onSound?: (on: boolean) => void
     onProgress?: (ratio: number) => void
     signal: AbortSignal
 }): Promise<Blob> {
@@ -36,6 +42,11 @@ export async function renderRecapVideo(o: {
     const source = new CanvasSource(canvas, { codec: 'avc', bitrate, keyFrameInterval: 2 })
     output.addVideoTrack(source, { frameRate: VIDEO_FPS })
 
+    const sound = o.audio && await canEncodeAudio('aac', { numberOfChannels: o.audio.numberOfChannels, sampleRate: o.audio.sampleRate, bitrate: 128_000 }).catch(() => false)
+        ? new AudioBufferSource({ codec: 'aac', bitrate: 128_000 }) : null
+    if (sound) output.addAudioTrack(sound)
+    o.onSound?.(!!sound)
+
     const live = new Map<number, HTMLCanvasElement>()
     const release = (i: number) => {
         const c = live.get(i)
@@ -43,7 +54,8 @@ export async function renderRecapVideo(o: {
     }
     try {
         await output.start()
-        const frames = Math.round(videoSeconds(o.cards, o.sec) * VIDEO_FPS)
+        if (sound) { await sound.add(o.audio!); sound.close() }
+        const frames = Math.round((o.seconds ?? videoSeconds(o.cards, o.sec)) * VIDEO_FPS)
         for (let f = 0; f < frames; f++) {
             o.signal.throwIfAborted()
             if (o.frame) {

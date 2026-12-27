@@ -1,10 +1,11 @@
 <template>
   <!-- 年度回顧：左右滑看圖卡，可以分享 -->
   <section class="flex flex-col gap-3" data-test="year-recap">
-    <header class="flex items-center gap-1">
+    <header class="flex items-center gap-1.5">
       <button type="button" class="-ml-2 w-11 h-11 shrink-0 rounded-full" aria-label="回旅行護照" data-test="year-back" @click="emit('close')"><font-awesome-icon icon="fa-solid fa-chevron-left" /></button>
-      <h1 class="flex-1 min-w-0 text-2xl font-black truncate">{{ yearTitle(recap) }}</h1>
-      <button type="button" class="shrink-0 h-11 px-4 rounded-full pp-dark text-sm font-bold disabled:opacity-50" :disabled="!art" data-test="year-share" @click="openShare"><font-awesome-icon icon="fa-solid fa-share-nodes" class="mr-1.5" />分享</button>
+      <h1 class="flex-1 min-w-0 text-lg sm:text-2xl leading-tight font-black line-clamp-2">{{ yearTitle(recap) }}</h1>
+      <button type="button" class="shrink-0 h-11 px-4 rounded-full bg-[#E6B422] text-[#2E2C29] text-sm font-bold disabled:opacity-50" :disabled="!art" data-test="year-film" @click="playFilm"><font-awesome-icon icon="fa-solid fa-play" class="mr-1.5" />看動畫</button>
+      <button type="button" class="shrink-0 h-11 min-w-11 sm:px-4 rounded-full pp-dark text-sm font-bold disabled:opacity-50" :disabled="!art" aria-label="分享" data-test="year-share" @click="openShare"><font-awesome-icon icon="fa-solid fa-share-nodes" class="sm:mr-1.5" /><span class="hidden sm:inline">分享</span></button>
     </header>
 
     <div v-if="years.length > 1" class="flex gap-2 overflow-x-auto no-scrollbar" role="group" aria-label="哪一年">
@@ -22,6 +23,8 @@
       <button v-for="(k, i) in cards" :key="k" type="button" class="w-9 h-11 grid place-items-center" :aria-label="`第 ${i + 1} 張：${YEAR_CARDS[k]}`" :aria-current="i === at" @click="to(i)"><i class="block h-2.5 rounded-full transition-all" :class="i === at ? 'w-6 bg-[#2E2C29]' : 'w-2.5 bg-[#CFC6B0]'"></i></button>
     </div>
 
+    <YearFilm v-if="film && art" :art="art" :music="film" @close="closeFilm" />
+
     <TodaySheet :isOpen="sharing" title="分享年度回顧" @close="sharing = false">
       <label v-if="recap.spendTwd" class="flex items-start gap-3 rounded-2xl bg-white ring-1 ring-[#EDE6D3] px-4 py-3">
         <input v-model="money" type="checkbox" class="mt-1 w-5 h-5 accent-[#E6B422]" data-test="year-money" />
@@ -37,11 +40,12 @@
 </template>
 
 <script setup lang="ts">
-import { computed, nextTick, onBeforeUnmount, reactive, ref, shallowRef, watch } from 'vue'
+import { computed, defineAsyncComponent, nextTick, onBeforeUnmount, reactive, ref, shallowRef, watch } from 'vue'
 import { homeOutfit } from '../../services/wardrobe'
 import { canShareType, shareFiles } from '../../utils/shareFiles'
 import { YEAR_CARDS, yearCards, type YearCard, type YearRecap } from '../../utils/yearRecap'
 import { canvasToBlob } from '../recap/recapCardDraw'
+import { makeMusic, type Music } from '../intro/music'
 import TodaySheet from '../today/TodaySheet.vue'
 import { drawYearCard, loadYearArt, yearTitle, type YearArt } from './yearDraw'
 
@@ -76,7 +80,7 @@ async function load() {
     if (mine === turn) failed.value = true
   }
 }
-watch(() => [JSON.stringify(props.recap), JSON.stringify(homeOutfit.value)], () => { sharing.value = false; void load() })
+watch(() => [JSON.stringify(props.recap), JSON.stringify(homeOutfit.value)], () => { sharing.value = false; closeFilm(); void load() })
 onBeforeUnmount(() => { turn++; clear() })
 
 /** 圖卡上的字，給螢幕報讀聽 */
@@ -112,6 +116,13 @@ function to(i: number) {
   if (k) deck.value!.scrollTo({ left: k.offsetLeft - (deck.value!.clientWidth - k.offsetWidth) / 2, behavior: 'smooth' })
 }
 watch(() => props.recap.year, async () => { at.value = 0; await nextTick(); deck.value?.scrollTo({ left: 0 }) })
+
+// ---- 動畫：聲音要在按下去的當下打開，瀏覽器才准 ----
+const YearFilm = defineAsyncComponent(() => import('./YearFilm.vue'))
+const film = shallowRef<Music | null>(null)
+function playFilm() { film.value = makeMusic('/intro/bgm.mp3'); film.value.unlock() }
+function closeFilm() { film.value?.destroy(); film.value = null }
+onBeforeUnmount(closeFilm)
 
 // ---- 分享：打開面板就先把原尺寸做好，按下去才叫得出手機的分享選單 ----
 const sharing = ref(false), money = ref(false), files = shallowRef<File[]>([]), error = ref('')

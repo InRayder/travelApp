@@ -168,7 +168,9 @@ const RECIPES = [
     { id: 'year-recap', open: '/passport', seed: { easy_trip_passport_v1: PASSPORT }, time: '2026-12-27T15:00:00+09:00', steps: [
         ['在旅行護照點最上面的大卡片', T('year-teaser'), async (p, k) => { await tap(T('year-teaser'))(p, k); await p.waitForTimeout(5000) }],
         ['左右滑看每一張', T('year-card-cover')],
-        ['按「分享」', T('year-share'), async (p, k) => { await tap(T('year-share'))(p, k); await p.waitForTimeout(3500) }],
+        ['按「看動畫」', T('year-film'), async (p, k) => { await tap(T('year-film'))(p, k); await p.waitForTimeout(6000); await tap(T('film-screen'))(p, k) }],
+        ['按「做成影片」', T('film-make'), async p => { await p.keyboard.press('Escape'); await p.waitForTimeout(400) }],
+        ['按分享按鈕', T('year-share'), async (p, k) => { await tap(T('year-share'))(p, k); await p.waitForTimeout(3500) }],
         ['一次分享全部，或只要正在看的這一張', T('year-share-all')],
     ] },
     { id: 'wardrobe-home', open: '/wardrobe', seed: { 'easy_trip_wardrobe_v1:me': WARDROBE }, steps: [

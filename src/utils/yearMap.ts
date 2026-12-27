@@ -14,7 +14,7 @@ export const decodeWorld = (raw: Record<string, number[][]>): World => Object.fr
 })]))
 
 /** 這個點在不在這個國家：在裡面，或離海岸不到半度（港口、小島） */
-function isIn(p: Spot, rings: number[][]): boolean {
+export function isIn(p: Spot, rings: number[][]): boolean {
     return rings.some(r => {
         let inside = false, near = false
         for (let i = 0, j = r.length - 2; i < r.length; j = i, i += 2) {

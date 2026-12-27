@@ -1516,18 +1516,38 @@
     ]
    },
    {
-    "text": "按「分享」",
+    "text": "按「看動畫」",
     "img": "year-recap-2-phone",
     "mark": [
-     74.49,
+     58.08,
      3.5,
-     21.41,
+     25,
+     5.5
+    ]
+   },
+   {
+    "text": "按「做成影片」",
+    "img": "year-recap-3-phone",
+    "mark": [
+     4.1,
+     91.75,
+     91.79,
+     6.5
+    ]
+   },
+   {
+    "text": "按分享按鈕",
+    "img": "year-recap-4-phone",
+    "mark": [
+     84.62,
+     3.5,
+     11.28,
      5.5
     ]
    },
    {
     "text": "一次分享全部，或只要正在看的這一張",
-    "img": "year-recap-3-phone",
+    "img": "year-recap-5-phone",
     "mark": [
      4.1,
      84,
@@ -1558,8 +1578,28 @@
     ]
    },
    {
-    "text": "按「分享」",
+    "text": "按「看動畫」",
     "img": "year-recap-2-desktop",
+    "mark": [
+     68.39,
+     3.68,
+     8.26,
+     5.79
+    ]
+   },
+   {
+    "text": "按「做成影片」",
+    "img": "year-recap-3-desktop",
+    "mark": [
+     33.05,
+     91.32,
+     33.9,
+     6.84
+    ]
+   },
+   {
+    "text": "按分享按鈕",
+    "img": "year-recap-4-desktop",
     "mark": [
      77.16,
      3.68,
@@ -1569,7 +1609,7 @@
    },
    {
     "text": "一次分享全部，或只要正在看的這一張",
-    "img": "year-recap-3-desktop",
+    "img": "year-recap-5-desktop",
     "mark": [
      32.37,
      47.11,

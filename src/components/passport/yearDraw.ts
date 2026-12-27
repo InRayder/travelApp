@@ -16,9 +16,9 @@ import { at, box, fitLines, fitSize, HAND, measure, newCanvas, shadow, text, W, 
 const H = CARD_SIZES.post.h
 /** 地圖那張照片裡面的大小 */
 const MAP_W = 908, MAP_H = 788
-const PEN_HAND = { f: HAND, c: INK }
+export const PEN_HAND = { f: HAND, c: INK }
 /** 每一趟一個顏色，字是白的 */
-const TRIP_COLORS = ['#8C2F2A', '#2F5D8A', '#8A4F12', '#3E6B45', '#6A4C93', '#A03A66', '#2B6F73']
+export const TRIP_COLORS = ['#8C2F2A', '#2F5D8A', '#8A4F12', '#3E6B45', '#6A4C93', '#A03A66', '#2B6F73']
 
 export interface YearArt {
     r: YearRecap
@@ -48,13 +48,13 @@ export async function loadYearArt(r: YearRecap, on: Outfit): Promise<YearArt> {
     return { r, photos: photos.filter(x => !!x), badges: badges.flatMap(b => (b.im ? [{ id: b.id, im: b.im }] : [])), doll: im && { im, w: doll[2], h: doll[3] }, globe, maps }
 }
 
-async function loadGlobe(r: YearRecap): Promise<YearArt['globe']> {
-    const world = decodeWorld((await import('../../data/worldMap.json')).default as Record<string, number[][]>), { ids, spots } = visitedOf(r.trips, world), frame = frameOf(world, ids, spots, MAP_W / MAP_H)
+export async function loadGlobe(r: YearRecap, ratio = MAP_W / MAP_H): Promise<YearArt['globe']> {
+    const world = decodeWorld((await import('../../data/worldMap.json')).default as Record<string, number[][]>), { ids, spots } = visitedOf(r.trips, world), frame = frameOf(world, ids, spots, ratio)
     return frame && { world, ids, spots, frame }
 }
 
 /** 圖鑑的貼紙本來就有白邊，只加影子；w 是寬 */
-function badge(c: Ctx, a: YearArt, id: string, x: number, y: number, rot: number, w: number) {
+export function badge(c: Ctx, a: YearArt, id: string, x: number, y: number, rot: number, w: number) {
     const b = a.badges.find(q => q.id === id)
     if (!b) return
     const v = stickerBox(id), h = w * v[3] / v[2]
@@ -70,7 +70,7 @@ function apei(c: Ctx, a: YearArt, x: number, y: number, h: number, maxW = 620) {
     c.restore()
 }
 /** 撕邊紙上置中寫一兩行 */
-function label(c: Ctx, x: number, y: number, rot: number, w: number, h: number, color: string, seed: number, lines: { t: string; s: number; c?: string }[]) {
+export function label(c: Ctx, x: number, y: number, rot: number, w: number, h: number, color: string, seed: number, lines: { t: string; s: number; c?: string }[]) {
     at(c, x, y, rot, 1, () => {
         torn(c, -w / 2, -h / 2, w, h, color, seed, 1)
         const sized = lines.map(l => ({ ...l, s: fitSize(c, l.t, w - 90, { s: l.s, f: HAND }) })), total = sized.reduce((n, l) => n + l.s * 1.28, 0)
@@ -78,7 +78,7 @@ function label(c: Ctx, x: number, y: number, rot: number, w: number, h: number, 
         for (const l of sized) { text(c, l.t, 0, top + l.s, { f: HAND, c: l.c || INK, s: l.s, al: 'center' }); top += l.s * 1.28 }
     })
 }
-const cityBadges = (a: YearArt) => a.badges.filter(b => b.id.startsWith('city:') || b.id.startsWith('region:')).map(b => b.id)
+export const cityBadges = (a: YearArt) => a.badges.filter(b => b.id.startsWith('city:') || b.id.startsWith('region:')).map(b => b.id)
 
 export const yearTitle = (r: YearRecap) => (r.early ? `${r.year} 年到目前的旅行` : `${r.year} 年的旅行`)
 
@@ -136,9 +136,11 @@ function months(c: Ctx, a: YearArt) {
 }
 
 const LAND = '#F2EFDC', VISITED = '#F0A183', STAYED = '#D9553F'
+/** 地圖畫多大；only 是影片用的：'land' 全部畫成淡色，國碼就只畫那一國塗亮的樣子，疊在上面 */
+interface MapPaint { w?: number; h?: number; only?: string }
 /** 周邊國家用淡色，去過的國家塗亮；台灣、日本、韓國去過的縣市再深一點 */
-function paintMap(c: Ctx, g: NonNullable<YearArt['globe']>, maps: YearArt['maps']): (lat: number, lng: number) => Pt {
-    const { frame: f } = g, w = MAP_W, h = MAP_H
+export function paintMap(c: Ctx, g: NonNullable<YearArt['globe']>, maps: YearArt['maps'], { w = MAP_W, h = MAP_H, only }: MapPaint = {}): (lat: number, lng: number) => Pt {
+    const { frame: f } = g, base = !only || only === 'land', lit = (id: string) => (only ? id === only : true)
     const X = (lng: number) => (lng - f.lng) / f.w * w, Y = (lat: number) => (f.lat - lat) / f.h * h
     /** 經度轉到畫面這一圈 */
     const turn = (lng: number) => lng + Math.round((f.lng - lng) / 360) * 360
@@ -161,14 +163,14 @@ function paintMap(c: Ctx, g: NonNullable<YearArt['globe']>, maps: YearArt['maps'
     c.beginPath()
     c.rect(-w / 2, -h / 2, w, h)
     c.clip()
-    c.fillStyle = '#B9D7DD'
-    c.fillRect(-w / 2, -h / 2, w, h)
+    if (base) { c.fillStyle = '#B9D7DD'; c.fillRect(-w / 2, -h / 2, w, h) }
     c.lineJoin = 'round'
     // 有縣市地圖的，那一國改用縣市畫，海岸線才對得起來
     const fine = new Set(maps.map(m => m.id)), rest = Object.keys(g.world).filter(id => !fine.has(id))
-    for (const id of rest) if (!g.ids.includes(id)) draw(g.world[id], LAND, '#B9BFA6', 2)
-    for (const id of rest) if (g.ids.includes(id)) draw(g.world[id], VISITED, '#FFF6EA', 3)
-    for (const { map, hit } of maps) for (const q of drawOrder(map)) draw(q.p, hit.has(q.c) ? STAYED : VISITED, '#FBD3BF', f.h > 14 ? 1 : 2)
+    if (base) for (const id of rest) if (only || !g.ids.includes(id)) draw(g.world[id], LAND, '#B9BFA6', 2)
+    if (only === 'land') for (const { map } of maps) for (const q of drawOrder(map)) draw(q.p, LAND, LAND, 1.5)
+    for (const id of rest) if (g.ids.includes(id) && lit(id)) draw(g.world[id], VISITED, '#FFF6EA', 3)
+    for (const { id, map, hit } of maps) if (lit(id)) for (const q of drawOrder(map)) draw(q.p, hit.has(q.c) ? STAYED : VISITED, '#FBD3BF', f.h > 14 ? 1 : 2)
     c.restore()
     return (lat, lng) => [X(turn(lng)), Y(lat)]
 }
@@ -176,10 +178,10 @@ function paintMap(c: Ctx, g: NonNullable<YearArt['globe']>, maps: YearArt['maps'
 /** 地圖四周可以貼貼紙的位置 */
 const SLOTS: Pt[] = [[-355, -285], [355, -285], [-355, 290], [355, 290], [0, -290], [0, 300], [375, 0], [-375, 0]]
 /** 每座城市的貼紙貼在離它最近的空位，畫一條線連回去，才不會蓋住地圖 */
-function pinCities(c: Ctx, a: YearArt, xy: (lat: number, lng: number) => Pt) {
+export function placePins(a: YearArt, xy: (lat: number, lng: number) => Pt, w = MAP_W, h = MAP_H): { id: string; from: Pt; to: Pt }[] {
     const where = new Map<string, Pt>()
     for (const p of a.globe?.spots || []) { const n = nearestCity(p); if (n && !where.has(`city:${n.country}:${n.name}`)) where.set(`city:${n.country}:${n.name}`, xy(p.lat, p.lng)) }
-    const free = [...SLOTS], put: { id: string; from: Pt; to: Pt }[] = []
+    const free = SLOTS.map(([x, y]): Pt => [x * w / MAP_W, y * h / MAP_H]), put: { id: string; from: Pt; to: Pt }[] = []
     for (const id of cityBadges(a).slice(0, 6)) {
         const from = where.get(id)
         if (!from) continue
@@ -187,6 +189,10 @@ function pinCities(c: Ctx, a: YearArt, xy: (lat: number, lng: number) => Pt) {
         free.sort((x, y) => far(x) - far(y))
         put.push({ id, from, to: free.shift()! })
     }
+    return put
+}
+function pinCities(c: Ctx, a: YearArt, xy: (lat: number, lng: number) => Pt) {
+    const put = placePins(a, xy)
     c.save()
     c.strokeStyle = PEN
     c.lineWidth = 5
@@ -232,7 +238,7 @@ function partly(c: Ctx, r: YearRecap, y = 1300) {
     if (r.known < r.trips.length) text(c, `只算這台裝置上有的 ${r.known} 趟`, 540, y, { f: HAND, s: 40, c: '#fff', al: 'center' })
 }
 /** 一個人的小圖示，(x, y) 是腳底中間 */
-function person(c: Ctx, x: number, y: number, h: number, col: string) {
+export function person(c: Ctx, x: number, y: number, h: number, col: string) {
     c.fillStyle = col
     c.beginPath()
     c.arc(x, y - h * .74, h * .22, 0, Math.PI * 2)
