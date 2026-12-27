@@ -50,10 +50,11 @@ import { shareOfMine } from '../../services/pageShares'
 import { changePage, clearPageData, removePage, restoreVersion, type MyPage } from '../../services/myPages'
 import { dropFromMenu } from '../../services/menu'
 import { useNotificationStore } from '../../stores/notification'
+import { useTripStore } from '../../stores/trip'
 
 const props = defineProps<{ page: MyPage }>()
 const emit = defineEmits<{ ask: [title: string, text: string, yes: () => void] }>()
-const notify = useNotificationStore()
+const notify = useNotificationStore(), trip = useTripStore()
 const open = ref(false)
 const lookOf = () => ({ name: props.page.name, icon: props.page.icon, color: props.page.color })
 const look = ref(lookOf())
@@ -61,7 +62,7 @@ watch(() => JSON.stringify(lookOf()), () => { look.value = lookOf() })
 const changed = computed(() => JSON.stringify(look.value) !== JSON.stringify(lookOf()) && !!look.value.name.trim())
 
 const day = (iso: string) => { const d = new Date(iso); return `${d.getMonth() + 1}/${d.getDate()}` }
-const status = computed(() => props.page.draft ? (props.page.cur ? '有新版本，看過再換' : '草稿，看過再啟用') : props.page.on ? shareOfMine(props.page.id) ? '分享給這趟的旅伴了' : props.page.cur?.desc || '使用中' : '停用中，選單上看不到')
+const status = computed(() => props.page.draft ? (props.page.cur ? '有新版本，看過再換' : '草稿，看過再啟用') : props.page.on ? props.page.joined?.trip === trip.id ? '和這趟的旅伴一起記' : shareOfMine(props.page.id) ? '分享給這趟的旅伴了' : props.page.cur?.desc || '使用中' : '停用中，選單上看不到')
 async function remove() {
   const id = props.page.id
   await removePage(id)

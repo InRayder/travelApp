@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <title>藥妝比價</title>
 <script type="application/json" id="easy-trip">
-{"format":1,"name":"藥妝比價","desc":"記下每一家的價格，標出最便宜的","icon":"wallet","color":"#F4DCE0","needs":["trip","info"]}
+{"format":1,"name":"藥妝比價","desc":"記下每一家的價格，標出最便宜的","icon":"wallet","color":"#F4DCE0","needs":["trip","info"],"together":true}
 </script>
 <style>
 label { display: block; margin-bottom: 10px; }
@@ -65,9 +65,21 @@ function el(tag, cls, text) {
   if (text != null) e.textContent = text
   return e
 }
-// items: [{ name, done, prices: [{ shop, price, cur }] }]
-let data = { items: [] }, rates = null, tripShops = [], undoData = '', timer
+// items: [{ id, name, done, prices: [{ id, shop, price, cur }] }]。id 就是名稱、店名：旅伴同時記同一樣東西，也算同一筆
+let data = { items: [] }, rates = null, tripShops = [], undoData = null, timer
 
+/** 收下存過的資料：以前存的沒有 id，補上；價格都刪光的不留 */
+function take(saved) {
+  if (!saved || !Array.isArray(saved.items)) return
+  data = { ...saved, items: saved.items.map(i => ({ ...i, id: i.name, prices: (i.prices || []).map(p => ({ ...p, id: p.shop })) })).filter(i => i.prices.length) }
+}
+/** 記一筆；同一家再記一次就是改價格 */
+function put(name, p, done) {
+  let item = data.items.find(i => i.id === name)
+  if (!item) data.items.unshift(item = { id: name, name, ...(done ? { done } : {}), prices: [] })
+  item.prices = item.prices.filter(x => x.id !== p.id)
+  item.prices.push(p)
+}
 /** 換算成台幣；沒有匯率就回傳 null */
 function twd(p) {
   if (p.cur === 'TWD') return p.price
@@ -94,7 +106,7 @@ function row(item, p, best) {
   del.append(ET.icon('xmark'))
   del.setAttribute('aria-label', '刪除「' + p.shop + '」的價格')
   del.addEventListener('click', () => {
-    undoData = JSON.stringify(data)
+    undoData = [item.name, p, item.done]
     item.prices = item.prices.filter(x => x !== p)
     data.items = data.items.filter(i => i.prices.length)
     save()
@@ -139,11 +151,7 @@ function add() {
   const bad = !name ? ['name', '還沒寫是什麼東西'] : !shop ? ['shop', '還沒寫哪一家'] : !(price > 0 && price < 1e9) ? ['price', '價格要填數字'] : null
   $('msg').textContent = bad ? bad[1] : ''
   if (bad) return $(bad[0]).focus()
-  let item = data.items.find(i => i.name === name)
-  if (!item) data.items.unshift(item = { name, prices: [] })
-  // 同一家再記一次就是改價格
-  item.prices = item.prices.filter(p => p.shop !== shop)
-  item.prices.push({ shop, price, cur: $('cur').value })
+  put(name, { id: shop, shop, price, cur: $('cur').value })
   $('shop').value = $('price').value = ''
   $('undo').hidden = true
   document.querySelector('.wrap').classList.remove('adding')
@@ -152,7 +160,8 @@ function add() {
 }
 async function main() {
   const [saved, trip, info] = await Promise.all([ET.load(), ET.get('trip'), ET.get('info')])
-  if (saved && Array.isArray(saved.items)) data = saved
+  take(saved)
+  ET.onChange(v => { take(v || { items: [] }); draw() })
   const cur = trip && BY_COUNTRY[trip.country] || 'JPY'
   for (const k in CUR) $('cur').append(new Option(CUR[k][0], k, k === cur, k === cur))
   if (trip) tripShops = [...new Set(trip.days.flatMap(d => d.stops).filter(s => s.type === '購物' && !/採購|行李/.test(s.name)).map(s => s.name.slice(0, 20)))]
@@ -166,7 +175,7 @@ async function main() {
 $('open').addEventListener('click', () => { document.querySelector('.wrap').classList.add('adding'); $('name').focus() })
 $('add').addEventListener('click', add)
 $('price').addEventListener('keydown', e => { if (e.key === 'Enter' && !e.isComposing) add() })
-$('undoGo').addEventListener('click', () => { data = JSON.parse(undoData); $('undo').hidden = true; save() })
+$('undoGo').addEventListener('click', () => { put(...undoData); $('undo').hidden = true; save() })
 main()
 </script>
 </body>

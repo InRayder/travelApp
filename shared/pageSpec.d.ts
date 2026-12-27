@@ -5,7 +5,7 @@ export const PAGE_DATA: { id: PageDataId; name: string; desc: string; /** 一般
 export const PAGE_ICONS: string[]
 export const PAGE_COLORS: string[]
 
-export interface PageManifest { name: string; desc: string; icon: string; color: string; needs: PageDataId[] }
+export interface PageManifest { name: string; desc: string; icon: string; color: string; needs: PageDataId[]; /** 做得到和旅伴一起記 */ together?: boolean }
 export interface PageStop { id: string; name: string; time: string; endTime?: string; place?: string; type: string; kind?: string; lat?: number; lng?: number }
 /** 頁面用 ET.get() 拿得到的東西；加欄位前先想過能不能給陌生人看 */
 export interface PageData {
@@ -21,6 +21,10 @@ export interface PageData {
 export function byteLength(s: string): number
 export function unwrapPage(raw: string): string
 export function readManifest(html: string): PageManifest
+/** 一起記時不給的：只有本人看得到的資料 */
+export const TOGETHER_HIDDEN: PageDataId[]
+/** 請 Claude 讓舊頁面能一起記 */
+export const TOGETHER_FIX: string
 export function pageProblem(html: string): string
 export function pageWarnings(html: string): string[]
 export function pageSample(): PageData
