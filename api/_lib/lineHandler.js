@@ -27,7 +27,7 @@ import { getAdmin } from './firebaseAdmin.js'
 import { RequestError } from './aiCore.js'
 import { authenticate } from './authenticate.js'
 import { overLimit } from './dailyLimit.js'
-import { tripFromDocs } from './pushCore.js'
+import { loadTrip, myTrips } from './myTrips.js'
 import { answer, appUrl, CODE_CHARS, fileKind, pickTrip, readText, say, tripClock, tripMenu, validSignature, validStart } from './lineCore.js'
 import { draftOf, expenseDoc, payerOk, readSpend, readUndo, savedReply, spendCard, spendHelp, unpack, whyNot } from './lineSpend.js'
 import { calledText, canEditTrip, forGroup, GROUP_HELP, groupMenu, groupSay, HOW, JOINED, NOT_BOUND, packGroup, readGroup, readGroupPick, readGroupTap, savedInGroup, shareCard } from './lineGroup.js'
@@ -63,21 +63,6 @@ const newCode = () => Array.from({ length: 8 }, () => CODE_CHARS[randomInt(CODE_
 
 /** 「換行程」最多列幾趟 */
 const MENU_TRIPS = 8
-
-async function loadTrip(db, id, main) {
-    const days = await db.collection(`trips/${id}/days`).get()
-    return { id, main, ...tripFromDocs(main, days.docs.map(d => d.data())) }
-}
-
-/** 這個人看得到、有填日期的行程，出發日新的在前；只讀可能用到的幾趟 */
-async function myTrips(db, uid, now, coming, ok = () => true) {
-    const snap = await db.collection('trips').where('memberIds', 'array-contains', uid).get()
-    const trips = snap.docs.map(d => ({ id: d.id, main: d.data() })).filter(t => validStart(t.main.startDate) && ok(t.main))
-        .sort((a, b) => b.main.startDate.localeCompare(a.main.startDate))
-    const today = new Date(now + 86400_000).toISOString().slice(0, 10)
-    const started = trips.filter(t => t.main.startDate <= today).slice(0, 3)
-    return Promise.all([...trips.filter(t => t.main.startDate > today).slice(-coming), ...started].map(t => loadTrip(db, t.id, t.main)))
-}
 
 /** 指定的那一趟；結束了、刪了、已經不是成員就回 null，改由阿琵自己挑 */
 async function chosenTrip(db, link, now) {
