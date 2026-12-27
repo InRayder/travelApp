@@ -1,5 +1,4 @@
 /** 把阿琵和身上的裝扮疊成一張 SVG */
-import { WEARS } from '../../data/wardrobe'
 import type { Outfit } from '../../utils/wardrobe'
 import { DOLL_PARTS, PART_BOX, THUMB_BOX } from './wardrobeArt'
 
@@ -36,8 +35,12 @@ export function wearThumb(slot: string, id: string): string {
     return `<svg viewBox="${THUMB_BOX[id]}" aria-hidden="true">${ownIds(still(art))}</svg>`
 }
 
-/** 今天頁的插圖畫好時戴斗笠：換成現在戴的那頂，沒戴就拿掉 */
-export function swapHat(scene: string, hat?: string): string {
-    const art = (id: string) => DOLL_PARTS.find(p => p[0] === `hat:${id}`)?.[1] || ''
-    return hat === 'bamboo' ? scene : scene.replace(art('bamboo'), () => (hat && WEARS.some(w => w.slot === 'hat' && w.id === hat) ? art(hat) : ''))
+const partOf = (key: string) => DOLL_PARTS.filter(p => p[0] === key).map(p => p[1]).join('')
+/** 今天頁的插圖每張姿勢都不一樣，只有頭和脖子對得上：把畫好的斗笠換成主畫面那一套的，脖子上的疊在頭後面 */
+export function dressScene(scene: string, on: Outfit): string {
+    const wear = (slot: 'neck' | 'face' | 'hat') => (on[slot] ? ownIds(partOf(`${slot}:${on[slot]}`)) : '')
+    const [before, ...after] = scene.split(partOf('hat:bamboo'))
+    if (!after.length) return scene
+    const head = before.lastIndexOf('<g class="ap-head"')
+    return `${before.slice(0, head)}${wear('neck')}${before.slice(head)}${wear('face')}${wear('hat')}${after.join('')}`
 }

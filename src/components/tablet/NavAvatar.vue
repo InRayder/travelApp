@@ -11,7 +11,7 @@
     <path d="M10 150c60-10 150-10 214 0v30H10z" :fill="look.ground" />
     <g transform="translate(153 97)" v-html="AVATAR_PLACES[scene]"></g>
     <path v-if="sky === 'rain'" d="M112-16v120" stroke="#7B4A3A" stroke-width="6" />
-    <g v-html="AP_LOST"></g>
+    <g v-html="(sky === 'rain' ? dollInRain : doll) || AP_LOST"></g>
 
     <g v-if="sky === 'rain'">
       <path d="M22 18C30-22 72-30 112-30s82 8 90 48c-10-8-22-8-30 0-10-9-22-9-30 0-10-9-50-9-60 0-8-9-20-9-30 0-8-8-20-8-30 0z" fill="#D64045" />
@@ -29,11 +29,13 @@ import { actual } from '../../services/actual'
 import { fetchDayWeather, type DayWeather } from '../../services/weather'
 import { avatarPlace, skyOf } from '../../utils/navAvatar'
 import { localIsoDate } from '../../utils/today'
+import { useHomeApei } from '../../composables/useHomeApei'
 import { AP_LOST } from '../mascot/apei'
 import '../mascot/mascot.css'
 import { AVATAR_PLACES } from './avatarArt'
 
 const store = useTripStore()
+const { doll, dollInRain } = useHomeApei()
 const now = ref(new Date())
 let timer: ReturnType<typeof setInterval> | undefined
 onMounted(() => { timer = setInterval(() => { now.value = new Date() }, 60_000) })

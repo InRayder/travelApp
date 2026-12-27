@@ -14,7 +14,7 @@
     :style="{ zIndex: base + 3 }" aria-label="阿琵的快速動作" :aria-expanded="phone.fan" data-tour="quick" data-test="quick-button"
     @pointerdown="down" @pointermove="move" @pointerup="up" @pointercancel="cancel" @click="onClick" @contextmenu.prevent
   >
-    <svg viewBox="30 4 140 140" class="w-[66px] h-[66px] mt-1.5 -ml-px pointer-events-none" aria-hidden="true" v-html="AP_SITTING"></svg>
+    <svg :viewBox="doll ? '24 -10 154 154' : '30 4 140 140'" class="w-[66px] h-[66px] mt-1.5 -ml-px pointer-events-none" aria-hidden="true" v-html="doll || AP_SITTING"></svg>
   </button>
 </template>
 
@@ -22,6 +22,7 @@
 import { computed, ref } from 'vue'
 import { AP_SITTING } from '../mascot/apei'
 import type { QuickAction } from '../../utils/quickPrefs'
+import { useHomeApei } from '../../composables/useHomeApei'
 import { settingsLayer } from '../../composables/useZIndex'
 import { buzz, openSheet, phone } from '../../composables/usePhone'
 
@@ -29,6 +30,7 @@ import { buzz, openSheet, phone } from '../../composables/usePhone'
 const props = defineProps<{ actions: (QuickAction | null)[] }>()
 const emit = defineEmits<{ run: [a: QuickAction] }>()
 
+const { doll } = useHomeApei()
 /** 導覽列是 50；設定開著時整組疊在設定上面 */
 const base = computed(() => settingsLayer.value ? settingsLayer.value : 49)
 const POS: [number, number][] = [[-140, -80], [-84, -160], [0, -196], [84, -160], [140, -80]]

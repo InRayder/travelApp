@@ -35,14 +35,17 @@
 
           <section v-if="looks.length" data-test="wardrobe-looks">
             <h2 class="mb-2 font-bold">存好的穿搭 <span class="font-normal text-sm text-[#6E695F]">{{ looks.length }} / {{ MAX_LOOKS }}，手札也能貼</span></h2>
+            <p class="-mt-1 mb-2 text-sm text-[#6E695F]"><font-awesome-icon icon="fa-solid fa-house" class="mr-1.5 text-xs" />主畫面的阿琵現在穿「{{ homeLook?.name }}」。想換，點一套再按「放主畫面」。</p>
             <div class="flex gap-2.5 overflow-x-auto no-scrollbar -mx-4 px-4 md:mx-0 md:px-0.5 py-0.5">
-              <button v-for="l in looks" :key="l.id" type="button" class="w-[88px] shrink-0 rounded-2xl bg-white p-1 pb-1.5 ring-1" :class="same(l) ? 'ring-3 ring-[#E6B422]' : 'ring-[#EDE6D3]'" :aria-pressed="same(l)" data-test="wardrobe-look" @click="useLook(l)">
+              <button v-for="l in looks" :key="l.id" type="button" class="relative w-[88px] shrink-0 rounded-2xl bg-white p-1 pb-1.5 ring-1" :class="same(l) ? 'ring-3 ring-[#E6B422]' : 'ring-[#EDE6D3]'" :aria-pressed="same(l)" data-test="wardrobe-look" @click="useLook(l)">
                 <LookCard :on="cleanOutfit(l.on, owned)" :bg="l.bg" class="w-full rounded-xl" />
                 <span class="mt-1 block text-[13px] font-bold truncate">{{ l.name }}</span>
+                <span v-if="l.id === homeLook?.id" class="absolute right-2 top-2 w-6 h-6 rounded-full bg-[#2E2C29] text-white text-[11px] flex items-center justify-center" data-test="wardrobe-home-mark"><font-awesome-icon icon="fa-solid fa-house" /><span class="sr-only">放在主畫面</span></span>
               </button>
             </div>
             <form v-if="editing" class="mt-2 flex gap-2" data-test="wardrobe-edit" @submit.prevent="nameEl?.blur()">
               <input ref="nameEl" :key="editing.id" :value="editing.name" :maxlength="NAME_MAX" aria-label="這套的名字" class="flex-1 min-w-0 h-11 px-3 rounded-xl border border-[#E0D8C3] bg-white text-base" data-test="wardrobe-name" @change="renameLook(editing.id, ($event.target as HTMLInputElement).value)" />
+              <button v-if="editing.id !== homeLook?.id" type="button" class="shrink-0 h-11 px-3 rounded-xl bg-[#2E2C29] text-white text-sm font-bold" data-test="wardrobe-home" @click="toHome(editing)">放主畫面</button>
               <button type="button" class="shrink-0 h-11 px-3.5 rounded-xl border border-[#E0D8C3] bg-white text-sm font-bold text-[#B03030]" data-test="wardrobe-delete" @click="askRemove(editing)">刪除</button>
             </form>
           </section>
@@ -88,7 +91,7 @@ import { dollSvg, wearThumb } from '../components/mascot/doll'
 import { useConfirmModal } from '../composables/useConfirmModal'
 import { BACKS, POINTS, SETS, SLOTS, WEARS, type Gear, type Slot } from '../data/wardrobe'
 import { collection, fillPastTrips } from '../services/collection'
-import { buyGear, looks, markGearSeen, newGear, owned, points, removeLook, renameLook, saveLook, wear, wearing } from '../services/wardrobe'
+import { buyGear, homeLook, looks, markGearSeen, newGear, owned, points, removeLook, renameLook, saveLook, setHomeLook, wear, wearing } from '../services/wardrobe'
 import { useNotificationStore } from '../stores/notification'
 import { useTripStore } from '../stores/trip'
 import { cleanOutfit, MAX_LOOKS, NAME_MAX, outfitKey, progress, setKeys, wearKey, type Outfit, type SavedLook } from '../utils/wardrobe'
@@ -177,6 +180,11 @@ async function save() {
   await nextTick()
   nameEl.value?.focus()
   nameEl.value?.select()
+}
+function toHome(l: SavedLook) {
+  setHomeLook(l.id)
+  notify.add(`主畫面的阿琵換上「${l.name}」了`, 'success')
+  stage.value?.jump()
 }
 const askRemove = (l: SavedLook) => ask.open('刪除這一套？', `「${l.name}」會從衣櫃拿掉。已經貼在手札上的不受影響。`, () => removeLook(l.id))
 

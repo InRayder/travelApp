@@ -11,7 +11,7 @@
       </div>
       <div class="mt-1 grid grid-cols-5 gap-1 border-t border-white/15 pt-1.5">
         <template v-for="i in [0, 1, 2]" :key="i">
-          <span v-if="i === 2" class="grid place-items-center" aria-hidden="true"><svg viewBox="30 4 140 140" class="w-11 h-11 rounded-full bg-[#E6B422]" v-html="AP_SITTING"></svg></span>
+          <span v-if="i === 2" class="grid place-items-center" aria-hidden="true"><svg viewBox="30 4 140 140" class="w-11 h-11 rounded-full bg-[#E6B422]" v-html="doll || AP_SITTING"></svg></span>
           <button type="button" class="min-w-0 h-14 rounded-2xl flex flex-col items-center justify-center gap-1 text-[13px] font-bold" :class="isAt('bar', i) ? 'bg-[#E6B422] text-[#2E2C29]' : ''"
             :aria-pressed="isAt('bar', i)" :aria-label="`底部選單第 ${i + 1} 格，${bar[i]?.label || '空的'}`" :data-test="`bar-slot-${i}`" @click="at = { on: 'bar', i }">
             <font-awesome-icon :icon="bar[i]?.icon || 'fa-solid fa-plus'" class="text-lg" /><span class="max-w-full truncate">{{ bar[i]?.label || '空的' }}</span>
@@ -47,11 +47,13 @@ import { quickPrefs, saveQuick, slotsNow } from '../../services/quick'
 import { useTripStore } from '../../stores/trip'
 import { menuLayout, putBar } from '../../utils/menuPrefs'
 import { putSlot, quickChoices } from '../../utils/quickPrefs'
+import { useHomeApei } from '../../composables/useHomeApei'
 import { AP_SITTING } from '../mascot/apei'
 
 interface Choice { id: string; label: string; icon: string; color?: string }
 
 const store = useTripStore()
+const { doll } = useHomeApei()
 const ai = useAiAvailable()
 const at = ref<{ on: 'fan' | 'bar'; i: number }>({ on: 'fan', i: 0 })
 const isAt = (on: 'fan' | 'bar', i: number) => at.value.on === on && at.value.i === i

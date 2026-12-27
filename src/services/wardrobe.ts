@@ -6,7 +6,7 @@
 import { computed, ref, watch } from 'vue'
 import { collection, myDoc } from './collection'
 import { useNotificationStore } from '../stores/notification'
-import { cleanName, cleanOutfit, cleanWardrobe, costOf, gearNames, isStarter, joinBought, MAX_LOOKS, ownedGear, pointsLeft, type Outfit, type SavedLook } from '../utils/wardrobe'
+import { cleanName, cleanOutfit, cleanWardrobe, costOf, gearNames, homeOf, isStarter, joinBought, MAX_LOOKS, ownedGear, pointsLeft, type Outfit, type SavedLook } from '../utils/wardrobe'
 
 const TOLD_KEY = 'easy_trip_wardrobe_told_v1'
 const SEEN_KEY = 'easy_trip_wardrobe_seen_v1'
@@ -21,6 +21,10 @@ export const wearing = computed<{ on: Outfit; bg: string }>(() => {
     return { on: cleanOutfit(on, owned.value), bg: owned.value.has(`bg:${bg}`) ? bg : 'meadow' }
 })
 export const looks = computed(() => doc.data.value.saved)
+/** 主畫面（今天頁、左上角頭像、手機中間的按鈕）的阿琵穿什麼：選好的那套，沒選就第一套，都沒存就是現在穿的 */
+export const homeLook = computed(() => homeOf(looks.value))
+export const homeOutfit = computed<Outfit>(() => (homeLook.value ? cleanOutfit(homeLook.value.on, owned.value) : wearing.value.on))
+export const setHomeLook = (id: string) => doc.set({ ...doc.data.value, saved: looks.value.map(({ home: _, ...l }) => (l.id === id ? { ...l, home: true as const } : l)) })
 
 /** 換裝或換背景；還沒拿到的會被拿掉 */
 export function wear(next: { on?: Outfit; bg?: string }) {

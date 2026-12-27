@@ -117,7 +117,7 @@ import { openTickets } from '../../composables/useTickets'
 import { ticketsOf } from '../../services/tickets'
 import { useAiAvailable } from '../../composables/useAiAvailable'
 import { useJournalStatus } from '../../composables/useJournalStatus'
-import { useWornHat } from '../../composables/useWornHat'
+import { useHomeApei } from '../../composables/useHomeApei'
 import { nextChip } from '../../utils/nextChip'
 import { useOnScreen } from '../../composables/useOnScreen'
 import ExpenseModal from '../ExpenseModal.vue'
@@ -171,9 +171,9 @@ watch(() => props.dayIndex, () => { sheet.value = '' })
 // 大格的圖跟著要去的地方換：神社走鳥居、水族館看鯨鯊、海邊衝浪…
 const scene = computed(() => heroScene(props.nowNext.next || props.nowNext.current, [...props.day.events].sort((a, b) => b.time.localeCompare(a.time))[0], nowMinutes(props.now)))
 const placeArt = computed(() => scene.value === 'sea' ? { bg: '#CFE6EE', ink: '#20303A', art: TD_HERO } : PLACE_SCENES[scene.value])
-const wearHat = useWornHat()
-const hero = computed(() => wearHat.value(placeArt.value.art))
-const book = computed(() => wearHat.value(TD_BOOK))
+const { dress } = useHomeApei()
+const hero = computed(() => dress.value(placeArt.value.art))
+const book = computed(() => dress.value(TD_BOOK))
 const heroEl = ref<HTMLElement | null>(null)
 const heroAwake = useOnScreen(heroEl)
 const jumping = ref(false)

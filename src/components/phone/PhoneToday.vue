@@ -18,7 +18,7 @@
 
     <div ref="deck" class="deck flex gap-2.5 overflow-x-auto no-scrollbar snap-x snap-mandatory overscroll-x-contain px-[18px]" :class="{ 'is-tight': height < 400 }" :style="{ height: height + 'px' }" data-test="today-deck" @scroll.passive="onScroll">
       <article v-for="(e, i) in events" :key="e.id || i" class="card ap-scene" :class="{ 'ap-rest': i !== sel || !awake, 'td-on': jumping && i === sel }" :style="{ background: art(e).bg, color: art(e).ink }" :aria-label="e.title" :data-stop="e.id" :data-test="e === next ? 'today-next' : 'today-card'">
-        <svg v-if="Math.abs(i - sel) <= 1" aria-hidden="true" viewBox="0 0 600 490" preserveAspectRatio="xMidYMax slice" class="scene" v-html="wearHat(art(e).art)"></svg>
+        <svg v-if="Math.abs(i - sel) <= 1" aria-hidden="true" viewBox="0 0 600 490" preserveAspectRatio="xMidYMax slice" class="scene" v-html="dress(art(e).art)"></svg>
         <button type="button" class="absolute left-[30%] top-[40%] w-[46%] h-[26%] rounded-3xl" aria-label="讓阿琵跳一下" data-test="today-jump" @click="jump"></button>
         <div class="relative px-4 pt-3.5 pointer-events-none">
           <span class="text-[15px] font-bold tabular-nums">{{ e === next ? '下一站・' : e === nowNext.current ? '現在・' : '' }}{{ time(e.time) }}{{ e.endTime ? `–${time(e.endTime)}` : '' }}</span>
@@ -45,7 +45,7 @@
       </article>
 
       <article class="card ap-scene" :class="{ 'ap-rest': sel !== events.length || !awake }" :style="{ background: end.bg, color: end.ink }" data-test="today-end">
-        <svg v-if="sel >= events.length - 1" aria-hidden="true" viewBox="0 0 600 490" preserveAspectRatio="xMidYMax slice" class="scene" v-html="wearHat(end.art)"></svg>
+        <svg v-if="sel >= events.length - 1" aria-hidden="true" viewBox="0 0 600 490" preserveAspectRatio="xMidYMax slice" class="scene" v-html="dress(end.art)"></svg>
         <div class="relative px-4 pt-3.5">
           <span class="text-[15px] font-bold">{{ !events.length ? '今天沒有排行程' : todo ? `還有 ${todo} 站沒走` : '今天走完了' }}</span>
           <h2 class="title font-black">{{ lastDay ? '回家囉' : !events.length || !todo ? '好好休息' : '走完就休息' }}</h2>
@@ -74,7 +74,7 @@ import { useAiAvailable } from '../../composables/useAiAvailable'
 import { useOnScreen } from '../../composables/useOnScreen'
 import { buzz, openSheet, phoneToast } from '../../composables/usePhone'
 import { openTickets, ticketLabel } from '../../composables/useTickets'
-import { useWornHat } from '../../composables/useWornHat'
+import { useHomeApei } from '../../composables/useHomeApei'
 import { ticketsOf } from '../../services/tickets'
 import type { DayWeather } from '../../services/weather'
 import { useTripStore } from '../../stores/trip'
@@ -122,7 +122,7 @@ const emit = defineEmits<{ arrive: [e: Event, time: string]; leave: [e: Event]; 
 const store = useTripStore()
 const ai = useAiAvailable()
 const linksOf = useStopLinks()
-const wearHat = useWornHat()
+const { dress } = useHomeApei()
 const { time } = useTabletItinerary()
 const next = computed(() => props.nowNext.next)
 const lastDay = computed(() => props.dayIndex === store.days.length - 1)
