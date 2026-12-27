@@ -1,6 +1,6 @@
 <template>
   <!-- 旅行手札：一趟一本，自己貼照片、寫字、蓋章的手帳 -->
-  <div class="jv h-full" :class="{ 'is-reading': ui?.reading }" data-test="journal-view">
+  <div ref="rootEl" class="jv h-full" :class="{ 'is-reading': ui?.reading }" data-test="journal-view">
     <header class="jv-head">
       <button type="button" class="jv-ic" aria-label="返回" data-test="journal-back" @click="back"><font-awesome-icon icon="fa-solid fa-chevron-left" /></button>
       <h1 class="flex-1 min-w-0 truncate text-[17px] font-black max-[359px]:invisible" :class="{ 'max-[479px]:invisible': cloudNote }">{{ store.title || '我的旅行' }}</h1>
@@ -32,6 +32,7 @@
           <button v-for="(p, n) in pageTabs" :key="p.id" type="button" class="jn-ui" :aria-pressed="n === ui.cur" data-test="journal-page" @click="desk.turn(n)">{{ p.name || `第 ${n} 頁` }}</button>
           <button v-if="!ui.reading" type="button" class="jn-ui" aria-label="在這頁後面加一頁" data-test="journal-add-page" @click="desk.addPage()"><font-awesome-icon icon="fa-solid fa-plus" /></button>
         </div>
+        <button v-if="!ui.locked && ui.zoom <= 1.01" type="button" class="jv-spread jn-ui" :aria-label="ui.two ? '現在左右攤開，改成一次一頁' : '現在一次一頁，改成左右攤開'" data-test="journal-spread" @click="desk.setSpread(ui.two ? 'one' : 'two')"><font-awesome-icon :icon="ui.two ? 'fa-solid fa-book-open' : 'fa-regular fa-file'" />{{ ui.two ? '兩頁' : '一頁' }}</button>
       </template>
     </div>
 
@@ -68,7 +69,7 @@ import { autoLayout, isDark, MAX_PAGES, newBook, refreshDays, tripPoints, type I
 import { localIsoDate, dayIsoDate } from '../utils/today'
 
 const store = useTripStore(), auth = useAuthStore(), notify = useNotificationStore(), router = useRouter()
-const deskEl = ref<HTMLElement | null>(null), tabsEl = ref<HTMLElement | null>(null)
+const rootEl = ref<HTMLElement | null>(null), deskEl = ref<HTMLElement | null>(null), tabsEl = ref<HTMLElement | null>(null)
 const desk = shallowRef<JournalDesk | null>(null)
 const ui = computed(() => desk.value?.ui ?? null)
 const error = ref(''), busy = ref(false), making = ref(false), exporting = ref(false), armed = ref(''), showAll = ref(false)
@@ -172,7 +173,10 @@ async function open() {
     error.value = '手札打不開。用無痕視窗的話，換成一般視窗再試一次。'
   }
 }
-onMounted(open)
+// 編手札時兩指、觸控板縮放只放大紙，不要把整個網頁放大（離開手札就恢復）
+const stay = (e: globalThis.Event) => { if (e.type !== 'wheel' || (e as WheelEvent).ctrlKey) e.preventDefault() }
+const HOLD = ['wheel', 'gesturestart', 'gesturechange'] as const
+onMounted(() => { HOLD.forEach(t => rootEl.value?.addEventListener(t, stay, { passive: false })); void open() })
 watch([journal, () => auth.ready], ([id]) => { if (!id || id !== tripId) void open() })
 // 導覽停在這一頁就結束：重新打開，變回一般的手札
 watch(() => store.tour, t => { if (!t) void open() })
@@ -336,6 +340,8 @@ async function exportPage() {
 
 <style scoped>
 .jv { display: grid; grid-template: auto minmax(0, 1fr) auto / minmax(0, 1fr); background: #1F5748; color: #2E2C29; }
+.jv { user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; touch-action: pan-x pan-y; }
+.jv :deep(:is(input, textarea)) { user-select: text; -webkit-user-select: text; }
 .jv-head { grid-row: 1; grid-column: 1; display: flex; align-items: center; padding: max(8px, env(safe-area-inset-top)) 12px 8px 4px; color: #fff; }
 .jv-ic { width: 44px; height: 44px; flex: none; border-radius: 12px; font-size: 17px; }
 .jv-ic:disabled { opacity: .35; }
@@ -347,9 +353,10 @@ async function exportPage() {
 .jv-desk { grid-row: 2; grid-column: 1; }
 .jv-tip { position: absolute; left: 50%; top: 10px; transform: translateX(-50%); max-width: calc(100% - 24px); padding: 7px 16px; border-radius: 20px; background: #2E2C29; color: #fff; font-size: 15px; pointer-events: none; opacity: 0; transition: opacity .2s; text-align: center; width: max-content; }
 .jv-tip.on { opacity: 1; }
-.jv-pages { position: absolute; left: 0; right: 0; bottom: 2px; padding: 6px 10px; display: flex; justify-content: safe center; gap: 6px; overflow-x: auto; touch-action: pan-x; pointer-events: none; }
+.jv-pages { position: absolute; left: 0; right: 86px; bottom: 2px; padding: 6px 10px; display: flex; justify-content: safe center; gap: 6px; overflow-x: auto; touch-action: pan-x; pointer-events: none; }
 .jv-pages button { flex: none; pointer-events: auto; min-height: 40px; padding: 0 13px; border-radius: 20px; font-size: 14px; white-space: nowrap; background: #17463AE6; color: #fff; }
 .jv-pages [aria-pressed='true'] { background: #fff; color: #2E2C29; font-weight: 700; }
+.jv-spread { position: absolute; right: 8px; bottom: 8px; height: 40px; padding: 0 12px; display: flex; align-items: center; gap: 6px; border-radius: 20px; font-size: 14px; background: #17463A; color: #fff; }
 .jv-zoom { position: absolute; left: 50%; bottom: 7px; transform: translateX(-50%); display: flex; align-items: center; gap: 2px; padding: 2px 4px; border-radius: 24px; background: #fff; box-shadow: 0 3px 10px #0005; }
 .jv-zoom button { min-width: 44px; height: 44px; padding: 0 10px; font-size: 15px; }
 .jv-zoom output { min-width: 52px; text-align: center; font-size: 15px; font-variant-numeric: tabular-nums; }

@@ -5,6 +5,8 @@
       <button v-if="sel.lk" type="button" class="jp-btn" @click="desk.toggleLock()">解鎖</button>
       <button v-for="m in MOVES" :key="m.id" type="button" class="jp-btn" :data-test="`journal-raise-${m.id}`" @click="desk.raise(m.id)">{{ m.label }}</button>
       <template v-if="!sel.lk">
+        <button type="button" class="jp-btn" data-test="journal-center-x" @click="desk.center('x')">左右置中</button>
+        <button type="button" class="jp-btn" data-test="journal-center-y" @click="desk.center('y')">上下置中</button>
         <button type="button" class="jp-btn" data-test="journal-copy" @click="desk.duplicate()">複製</button>
         <button v-if="sel.r" type="button" class="jp-btn" @click="desk.patch({ r: 0 })">轉正</button>
         <button v-if="sel.w || sel.h" type="button" class="jp-btn" @click="desk.resetShape()">還原形狀</button>
@@ -13,7 +15,15 @@
       </template>
     </div>
 
-    <div ref="optsEl" class="jp-opts" :class="{ 'with-act': sel }">
+    <div v-else-if="ui.group.length" class="jp-act no-scrollbar" data-test="journal-group-actions">
+      <span class="self-center text-sm font-bold">選了 {{ ui.group.length }} 樣</span>
+      <button type="button" class="jp-btn" data-test="journal-group-copy" @click="desk.copyGroup()">複製</button>
+      <button type="button" class="jp-btn" data-test="journal-group-bigger" @click="desk.scaleGroup(1.15)">放大</button>
+      <button type="button" class="jp-btn" @click="desk.scaleGroup(1 / 1.15)">縮小</button>
+      <button type="button" class="jp-btn text-[#B5302A]" data-test="journal-group-delete" @click="desk.removeGroup()">刪除</button>
+    </div>
+
+    <div ref="optsEl" class="jp-opts" :class="{ 'with-act': sel || ui.group.length }">
       <JournalLayers v-if="ui.tool === 'layer'" :desk="desk" :fileUrl="fileUrl" />
 
       <!-- 照片 -->
@@ -64,12 +74,58 @@
 
       <!-- 畫筆 -->
       <template v-else-if="ui.tool === 'pen'">
-        <div class="jp-row no-scrollbar">
-          <button v-for="p in PENS" :key="p.id" type="button" class="jp-chip" :aria-pressed="ui.pen.mode === p.id" :data-test="`journal-pen-${p.id}`" @click="ui.pen.mode = p.id">{{ p.label }}</button>
-          <input v-if="ui.pen.mode === 'pen'" v-model.number="ui.pen.size" type="range" min="3" max="22" class="jp-range" aria-label="筆的粗細" />
+        <div class="jp-row no-scrollbar" role="group" aria-label="拿什麼">
+          <button type="button" class="jp-chip" :aria-pressed="drawing" data-test="journal-hold-pen" @click="desk.setPen({ mode: lastPen })"><font-awesome-icon icon="fa-solid fa-pen" class="mr-1.5 text-sm" />筆</button>
+          <button type="button" class="jp-chip" :aria-pressed="ui.pen.mode === 'erase'" data-test="journal-pen-erase" @click="desk.setPen({ mode: 'erase' })"><font-awesome-icon icon="fa-solid fa-eraser" class="mr-1.5 text-sm" />橡皮擦</button>
+          <button type="button" class="jp-chip" :aria-pressed="ui.pen.mode === 'lasso'" data-test="journal-pen-lasso" @click="desk.setPen({ mode: 'lasso' })"><font-awesome-icon icon="fa-solid fa-draw-polygon" class="mr-1.5 text-sm" />套索</button>
+          <button type="button" class="jp-chip" :aria-pressed="ui.ruler" data-test="journal-ruler" @click="desk.setRuler(!ui.ruler)"><font-awesome-icon icon="fa-solid fa-ruler" class="mr-1.5 text-sm" />尺</button>
         </div>
-        <div v-if="ui.pen.mode !== 'erase'" class="jp-row no-scrollbar"><ColorDots :colors="PEN_COLORS" :value="ui.pen.color" @pick="ui.pen.color = $event" /></div>
-        <p class="jp-note">{{ ui.pen.mode === 'erase' ? '碰到的那一筆會整筆擦掉。只擦筆跡，不會擦到別的東西。' : '用手指、滑鼠或觸控筆都可以寫。兩指可以放大，寫小字比較好寫。' }}</p>
+        <template v-if="ui.pen.mode === 'erase'">
+          <div class="jp-row no-scrollbar" role="group" aria-label="橡皮擦怎麼擦">
+            <button v-for="r in RUBS" :key="r.id" type="button" class="jp-chip" :aria-pressed="ui.pen.erase === r.id" :data-test="`journal-erase-${r.id}`" @click="desk.setPen({ erase: r.id })">{{ r.label }}</button>
+            <input v-if="ui.pen.erase === 'part'" type="range" min="10" max="90" :value="ui.pen.rub" class="jp-range" aria-label="橡皮擦的大小" @input="desk.setPen({ rub: Number(val($event)) })" />
+          </div>
+          <p class="jp-note">{{ ui.pen.erase === 'part' ? '只擦掉碰到的地方，剩下的留著。' : '碰到的那一筆會整筆擦掉。' }}只擦筆跡，不會擦到照片和貼紙。</p>
+        </template>
+        <template v-else-if="ui.pen.mode === 'lasso'">
+          <template v-if="ui.group.length">
+            <div class="jp-row no-scrollbar"><ColorDots :colors="PEN_COLORS" value="" @pick="desk.colorGroup($event)" /></div>
+            <div v-if="ui.group.length > 1" class="jp-row no-scrollbar" role="group" aria-label="排整齊">
+              <button v-for="a in ALIGNS" :key="a.id" type="button" class="jp-chip" :data-test="`journal-align-${a.id}`" @click="desk.alignGroup(a.id)">{{ a.label }}</button>
+            </div>
+          </template>
+          <p class="jp-note">{{ ui.group.length ? '按住框裡面拖曳就能一起搬。點框外面取消。' : '在紙上圈起來，可以一次搬動、放大、換色、複製或刪掉。筆跡、照片、貼紙都能圈，鎖住的不會選到。' }}</p>
+        </template>
+        <template v-else>
+          <div class="jp-row no-scrollbar" role="group" aria-label="哪一種筆">
+            <button v-for="p in PENS" :key="p.id" type="button" class="jp-pen" :aria-pressed="ui.pen.mode === p.id" :data-test="`journal-pen-${p.id}`" @click="desk.setPen({ mode: p.id })">
+              <!-- eslint-disable-next-line vue/no-v-html -- App 自己畫的筆跡 -->
+              <span v-if="p.id === 'tape'" class="jp-pen-tape" :class="`jn-tape${ui.pen.tape}`"></span><svg v-else viewBox="0 0 64 24" width="64" height="24" aria-hidden="true" v-html="previews[p.id]"></svg>{{ p.label }}
+            </button>
+          </div>
+          <div v-if="ui.pen.mode === 'trail'" class="jp-row no-scrollbar" role="group" aria-label="圖案">
+            <button v-for="p in PATTERNS" :key="p.id" type="button" class="jp-chip" :aria-pressed="ui.pen.pat === p.id" :data-test="`journal-pat-${p.id}`" @click="desk.setPen({ pat: p.id })">{{ p.label }}</button>
+          </div>
+          <div v-if="ui.pen.mode === 'tape'" class="jp-row no-scrollbar" role="group" aria-label="紙膠帶">
+            <button v-for="n in TAPE_COUNT" :key="n" type="button" class="jp-thumb flex items-center" :aria-label="`紙膠帶 ${n}`" :aria-pressed="ui.pen.tape === n - 1" @click="desk.setPen({ tape: n - 1 })"><span class="block w-full h-6" :class="`jn-tape${n - 1}`"></span></button>
+          </div>
+          <div v-else class="jp-row no-scrollbar">
+            <input v-if="ui.pen.mode !== 'hl'" type="range" min="2" max="26" :value="ui.pen.size" class="jp-range" aria-label="筆的粗細" @input="desk.setPen({ size: Number(val($event)) })" />
+            <template v-if="ui.pen.mode !== 'rainbow'">
+              <ColorDots :colors="PEN_COLORS" :value="ui.pen.color" @pick="desk.setPen({ color: $event })" />
+              <label class="jp-color jp-any" :class="{ on: !PEN_COLORS.includes(ui.pen.color) }" :style="{ '--c': ui.pen.color }"><input type="color" :value="ui.pen.color" class="sr-only" aria-label="自己選顏色" data-test="journal-any-color" @input="desk.setPen({ color: val($event) })" /></label>
+            </template>
+          </div>
+        </template>
+        <div class="jp-row no-scrollbar" role="group" aria-label="輔助">
+          <template v-if="drawing">
+            <button type="button" class="jp-chip" :aria-pressed="ui.pen.hold" data-test="journal-hold" @click="desk.setPen({ hold: !ui.pen.hold })">停住變直</button>
+            <button type="button" class="jp-chip" :aria-pressed="ui.pen.steady" data-test="journal-steady" @click="desk.setPen({ steady: !ui.pen.steady })">防手抖</button>
+          </template>
+          <button type="button" class="jp-chip" :aria-pressed="!!ui.pen.only" data-test="journal-pen-only" @click="desk.setPen({ only: !ui.pen.only })">只用觸控筆畫</button>
+          <button type="button" class="jp-chip" :aria-pressed="ui.aid.grid" data-test="journal-grid" @click="desk.setAid({ grid: !ui.aid.grid })">貼齊格點</button>
+        </div>
+        <p v-if="drawing" class="jp-note">{{ PEN_NOTES[ui.pen.mode] || '用手指、滑鼠或觸控筆都可以寫。' }}{{ ui.pen.hold && ui.pen.mode !== 'tape' ? '畫完先別放開，停一下就變成整齊的直線、圓形或方形。' : '' }}</p>
       </template>
 
       <!-- 印章 -->
@@ -157,12 +213,15 @@ import { RouterLink } from 'vue-router'
 import { ICON_ARTS } from '../../data/placeIcons'
 import {
   COLOR_NAMES, COVERS, INK_COLORS, isDark, JOURNAL_FONTS, PAPERS, PEN_COLORS, TAPE_COUNT, TEXT_COLORS, text,
-  type DayMaterials, type ItemOf, type JournalDraft, type JournalItem, type Material,
+  type InkBrush, type InkPattern, type DayMaterials, type ItemOf, type JournalDraft, type JournalItem, type Material,
 } from '../../utils/journal'
 import { stickerLabel, type Sticker } from '../../utils/collection'
 import StickerArt from '../collect/StickerArt.vue'
 import type { Stamp } from '../../services/stampBox'
-import type { JournalDesk, JournalTool, LayerMove } from './desk'
+import { shapesBody } from '../../utils/journalDraw'
+import { inkShapes, polyPath } from '../../utils/journalInk'
+import type { AlignTo } from '../../utils/journalSnap'
+import type { JournalDesk, JournalTool, LayerMove, PenMode } from './desk'
 import { looks, wearing } from '../../services/wardrobe'
 import { lookOf, outfitKey } from '../../utils/wardrobe'
 import JournalLayers from './JournalLayers.vue'
@@ -187,7 +246,16 @@ const MOVES: { id: LayerMove; label: string }[] = [{ id: 'top', label: '最上�
 const FRAMES: { id: ItemOf<'photo'>['frame']; label: string }[] = [{ id: 'pola', label: '拍立得' }, { id: 'edge', label: '白邊' }, { id: 'plain', label: '無框' }]
 const BACKS: { id: ItemOf<'text'>['bg']; label: string }[] = [{ id: '', label: '沒有底' }, { id: 'note', label: '黃便條' }, { id: 'pink', label: '粉便條' }, { id: 'torn', label: '撕紙' }, { id: 'label', label: '標籤' }]
 const LOOKS: { id: ItemOf<'map'>['look']; label: string }[] = [{ id: 'paper', label: '紙地圖' }, { id: 'sketch', label: '手繪線條' }]
-const PENS = [{ id: 'pen', label: '筆' }, { id: 'hl', label: '螢光筆' }, { id: 'erase', label: '橡皮擦' }] as const
+const PENS: { id: PenMode; label: string }[] = [
+  { id: 'pen', label: '原子筆' }, { id: 'fountain', label: '鋼筆' }, { id: 'pencil', label: '鉛筆' }, { id: 'hl', label: '螢光筆' }, { id: 'trail', label: '圖案' },
+  { id: 'rainbow', label: '彩虹' }, { id: 'outline', label: '白邊筆' }, { id: 'dash', label: '虛線' }, { id: 'tape', label: '紙膠帶' },
+]
+const PATTERNS: { id: InkPattern; label: string }[] = [{ id: 'foot', label: '阿琵腳印' }, { id: 'star', label: '星星' }, { id: 'sakura', label: '櫻花' }, { id: 'heart', label: '愛心' }]
+const RUBS = [{ id: 'whole', label: '整筆' }, { id: 'part', label: '部分' }] as const
+const ALIGNS: { id: AlignTo; label: string }[] = [{ id: 'left', label: '靠左' }, { id: 'center', label: '左右對中' }, { id: 'right', label: '靠右' }, { id: 'top', label: '靠上' }, { id: 'middle', label: '上下對中' }, { id: 'bottom', label: '靠下' }]
+const PEN_NOTES: Partial<Record<PenMode, string>> = {
+  fountain: '觸控筆壓得重就粗、輕就細；手指和滑鼠是寫得快就細。', pencil: '觸控筆斜著拿會變寬，可以塗陰影。', trail: '沿著畫的線排一串圖案。', tape: '按住往旁邊拉，要多長就多長。',
+}
 
 /** 一排顏色 */
 const ColorDots: FunctionalComponent<{ colors: string[]; value: string }, { pick: (c: string) => void }> = (p, { emit: send }) => p.colors.map(c => h('button', {
@@ -197,6 +265,17 @@ ColorDots.props = ['colors', 'value']
 ColorDots.emits = ['pick']
 
 const ui = props.desk.ui
+const drawing = computed(() => ui.pen.mode !== 'erase' && ui.pen.mode !== 'lasso')
+/** 用完橡皮擦按「筆」，回到剛才那一種 */
+const lastPen = ref<PenMode>(drawing.value ? ui.pen.mode : 'pen')
+watch(() => ui.pen.mode, m => { if (drawing.value) lastPen.value = m })
+/** 每種筆畫一小段給人看 */
+const WAVE = Array.from({ length: 25 }, (_, i): [number, number] => [6 + i * 52 / 24, 12 + Math.sin(i / 24 * Math.PI * 2) * 6])
+const previews = computed(() => Object.fromEntries(PENS.filter(p => p.id !== 'tape').map(p => {
+  const b = p.id === 'pen' || p.id === 'hl' ? undefined : p.id as InkBrush, trail = b === 'trail', size = p.id === 'hl' ? 10 : trail ? 1.5 : b === 'fountain' || b === 'pencil' ? 5 : 3.4
+  const ws = b === 'fountain' ? { ws: WAVE.map((_, i) => 40 + 110 * Math.sin(i / 24 * Math.PI)) } : {}
+  return [p.id, `<g opacity="${p.id === 'hl' ? .5 : 1}">${shapesBody(inkShapes({ color: ui.pen.color, size, b, pat: ui.pen.pat, d: polyPath(trail ? WAVE.map(([x]) => [x, 12]) : WAVE), ...ws }))}</g>`]
+})))
 // 手札的內容不是響應式的，每次變動 rev 會加一，靠它重新拿一份
 const sel = computed(() => { void ui.rev; const i = ui.sel ? props.desk.selected : null; return i ? { ...i } : null })
 const page = computed(() => { void ui.rev; void ui.cur; return { ...props.desk.page } })
@@ -245,6 +324,11 @@ watch(() => [ui.tool, ui.cur], () => { if (optsEl.value) optsEl.value.scrollTop 
 .jp-range { width: 140px; height: 44px; accent-color: #2E2C29; }
 .jp-color { width: 40px; height: 40px; border-radius: 50%; background: var(--c); border: 4px solid #fff; box-shadow: 0 0 0 1.5px #CFC7B3; }
 .jp-color[aria-pressed='true'] { box-shadow: 0 0 0 3px #2E2C29; }
+.jp-any { position: relative; background: conic-gradient(#C23B3B, #E6B422, #2F7D4F, #2B6CB0, #8A4FB0, #C23B3B); cursor: pointer; }
+.jp-any.on { box-shadow: 0 0 0 3px #2E2C29; background: var(--c); }
+.jp-pen { width: 78px; height: 58px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; border-radius: 12px; border: 1.5px solid #DDD6C4; background: #fff; font-size: 13px; }
+.jp-pen[aria-pressed='true'] { border-color: #2E2C29; box-shadow: 0 0 0 2px #2E2C29; font-weight: 700; }
+.jp-pen-tape { width: 60px; height: 18px; margin: 3px 0; }
 .jp-thumb { position: relative; width: 76px; height: 76px; border-radius: 12px; border: 1.5px solid #DDD6C4; background: #fff; overflow: hidden; }
 .jp-ap { width: 76px; font-size: 12px; line-height: 1.5; }
 .jp-ap .jp-thumb { display: block; }

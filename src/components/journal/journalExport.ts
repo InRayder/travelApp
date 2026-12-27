@@ -1,6 +1,7 @@
 /** 把手札的一頁畫成圖片。畫面是 HTML，這裡用 canvas 照同樣的尺寸重畫一次，不用另外裝套件 */
-import { COVERS, fontOf, HAND, isDark, PAGE_H, PAGE_W, scalePath, sizeOf, type JournalItem, type JournalPage } from '../../utils/journal'
+import { COVERS, fontOf, HAND, isDark, PAGE_H, PAGE_W, sizeOf, type JournalItem, type JournalPage } from '../../utils/journal'
 import { loadStickerArt } from '../collect/stickerArt'
+import { itemShapes } from '../../utils/journalInk'
 import { mapShapes, shapesToCanvas, ticketShapes, TICKET_H, TICKET_W } from '../../utils/journalDraw'
 import { lookOf } from '../../utils/wardrobe'
 import { dollBox, dollSvg } from '../mascot/doll'
@@ -169,9 +170,7 @@ async function drawItem(g: G, i: JournalItem, fileUrl: (id: string) => string, d
     } else {
         at(0, 0)
         if (i.hl) { g.globalAlpha = .55; if (!dark) g.globalCompositeOperation = 'multiply' }
-        g.lineCap = g.lineJoin = 'round'
-        g.strokeStyle = i.color; g.lineWidth = i.size
-        g.stroke(new Path2D(i.w || i.h ? scalePath(i.d, w / i.bw, h / i.bh) : i.d))
+        shapesToCanvas(g, itemShapes(i))
     }
 }
 

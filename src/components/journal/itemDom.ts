@@ -6,7 +6,8 @@ import { lookOf, outfitLabel } from '../../utils/wardrobe'
 import { apBack } from './apBack'
 import { loadStickerArt, stickerSvg } from '../collect/stickerArt'
 import { fontOf, scalePath, sizeOf, type ItemOf, type JournalItem, type MapPoint } from '../../utils/journal'
-import { coastKeys, mapShapes, mapView, shapesToSvg, ticketShapes, TICKET_H, TICKET_W, type CoastTile } from '../../utils/journalDraw'
+import { itemShapes } from '../../utils/journalInk'
+import { coastKeys, mapShapes, mapView, shapesBody, shapesToSvg, ticketShapes, TICKET_H, TICKET_W, type CoastTile } from '../../utils/journalDraw'
 
 export const iconArt = (k: string) => ICON_ARTS.find(a => a.k === k) || ICON_ARTS[0]
 export const iconName = (k: string) => iconArt(k).name
@@ -132,9 +133,10 @@ function content(i: JournalItem, fileUrl: (id: string) => string): HTMLElement {
         }
         case 'ticket': return div('jn-ticket', shapesToSvg(ticketShapes(i.ticket), TICKET_W, TICKET_H, `${i.ticket.title}車票`))
         case 'ink': {
+            // 花樣只負責好看，點得到的是另一條看不見、寬一點的線
             const d = i.w || i.h ? scalePath(i.d, w / i.bw, h / i.bh) : i.d
-            const b = div('', `<svg width="${w}" height="${h}" viewBox="${-w / 2} ${-h / 2} ${w} ${h}"><path/></svg>`), p = b.querySelector('path')!
-            p.setAttribute('d', d); p.setAttribute('stroke', i.color); p.setAttribute('stroke-width', String(i.size))
+            const b = div('', `<svg width="${w}" height="${h}" viewBox="${-w / 2} ${-h / 2} ${w} ${h}">${shapesBody(itemShapes(i))}<path class="jn-touch"/></svg>`), p = b.querySelector('.jn-touch')!
+            p.setAttribute('d', d); p.setAttribute('stroke-width', String(Math.max(i.size, 14)))
             return b
         }
     }
