@@ -73,7 +73,7 @@ function merge(e: Event, set: ProposalSet): Event {
     const next: Event = { ...e, ...set }
     // 換了地點：舊座標和地圖連結是別的地方；自己選過的類型也一樣
     if (set.location !== undefined && set.location !== e.location) {
-        for (const k of ['lat', 'lng', 'mapUrl', 'kind', 'dish'] as const) delete next[k]
+        for (const k of ['lat', 'lng', 'mapUrl', 'kind', 'dish', 'local'] as const) delete next[k]
     }
     if (set.time || set.endTime) {
         // 加一天再取餘數：跨過半夜的也算得對

@@ -252,6 +252,13 @@ describe('行程與衝突', () => {
         expect(store.days[0].events[0].booking).toEqual({ status: 'booked' })
         store.updateEvent(0, 'a', { booking: undefined })
         expect('booking' in store.days[0].events[0]).toBe(false)
+        // 給司機看的當地地址：改時間留著，換地點就拿掉
+        const local = { name: '櫛田神社', addr: '福岡市博多区上川端町1-41' }
+        store.updateEvent(0, 'a', { local })
+        store.updateEvent(0, 'a', { ...store.days[0].events[0], time: '08:10' })
+        expect(store.days[0].events[0].local).toEqual(local)
+        store.updateEvent(0, 'a', { ...store.days[0].events[0], location: '糸島' })
+        expect('local' in store.days[0].events[0]).toBe(false)
         store.moveEventToBackup(0, 'a')
         expect(store.backups.map(b => b.id)).toContain('a')
         store.removeEvent(0, 'b')

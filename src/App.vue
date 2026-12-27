@@ -60,6 +60,7 @@
       <AiSnapModal v-if="aiAvailable" />
       <TicketBox />
       <ParkSheet />
+      <ShowCards />
       <OrderImportModal />
       <TripListImport v-if="listImportOpen || listImportUsed" />
       <AiAssistantModal 
@@ -120,6 +121,7 @@ import OrderImportModal from './components/orders/OrderImportModal.vue'
 import { listImportOpen } from './composables/useListImport'
 import TicketBox from './components/ticket/TicketBox.vue'
 import ParkSheet from './components/parked/ParkSheet.vue'
+import ShowCards from './components/showcard/ShowCards.vue'
 import { useRouteLoading } from './composables/useRouteLoading'
 import { startWait } from './composables/useWait'
 import WaitOverlay from './components/WaitOverlay.vue'

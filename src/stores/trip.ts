@@ -814,6 +814,10 @@ export const useTripStore = defineStore('trip', {
                     const merged: Event = { ...day.events[eventIndex], ...updatedEvent }
                     // 明確設成 undefined 的欄位（例如預訂改回「不用訂」）要真的拿掉
                     for (const [k, v] of Object.entries(updatedEvent)) if (v === undefined) delete (merged as unknown as Record<string, unknown>)[k]
+                    // 換了地點，給司機看的當地地址是舊地方的
+                    const old = day.events[eventIndex]
+                    const moved = merged.location !== old.location || merged.lat !== old.lat || merged.lng !== old.lng
+                    if (moved && JSON.stringify(merged.local) === JSON.stringify(old.local)) delete merged.local
                     day.events[eventIndex] = merged
                     sortEventsByTime(day.events)
                     this.validateConflicts(dayIndex)
