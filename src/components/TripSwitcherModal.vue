@@ -107,14 +107,22 @@
       </div>
 
       <!-- New Trip -->
-      <div class="p-3 border-t border-gray-100 shrink-0 flex flex-col gap-2">
+      <div class="p-3 border-t border-gray-100 shrink-0 flex gap-2">
         <button
           @click="openPlan"
-          class="w-full py-3 rounded-xl bg-[#2E2C29] text-white text-sm font-bold flex items-center justify-center gap-2"
+          class="flex-1 py-3 rounded-xl bg-[#2E2C29] text-white text-sm font-bold flex items-center justify-center gap-2"
           data-test="new-trip"
         >
           <font-awesome-icon icon="fa-solid fa-plus" class="text-[#F3D06B]" />
           新增行程
+        </button>
+        <button
+          @click="copy"
+          class="flex-1 py-3 rounded-xl border border-gray-200 text-sm font-bold flex items-center justify-center gap-2"
+          data-test="copy-trip-open"
+        >
+          <font-awesome-icon icon="fa-solid fa-copy" />
+          複製行程
         </button>
       </div>
     </div>
@@ -152,6 +160,7 @@ import ConfirmModal from './ConfirmModal.vue'
 import { useAuthStore } from '../stores/auth'
 import { useNotificationStore } from '../stores/notification'
 import { canArchive, openArchive } from '../services/archive'
+import { openCopy } from '../services/copyTrip'
 import { deleteTrip, unsyncTrip, uploadLocalTrip } from '../services/cloudSync'
 
 const props = defineProps({
@@ -224,6 +233,11 @@ const handleSwitch = (id: string) => {
 const openPlan = () => {
   emit('close')
   router.push('/plan')
+}
+
+const copy = () => {
+  emit('close')
+  openCopy()
 }
 
 const handleUpload = async (id: string) => {

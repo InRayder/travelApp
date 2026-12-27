@@ -61,6 +61,10 @@
     },
     "api/push.js": {
       "maxDuration": 60
+    },
+    "api/wallpaper.js": {
+      "maxDuration": 30,
+      "includeFiles": "node_modules/@fontsource/{barlow-condensed,huninn,lxgw-marker-gothic,lxgw-wenkai-tc,noto-sans-kr}/{[47]00.css,files/*-[4678]00-normal*.woff2}"
     }
   }
 }

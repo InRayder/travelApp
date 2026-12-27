@@ -9,6 +9,15 @@
     <template v-else>
       <LineConnect @share="goShare" />
       <ConnectorCard data-setting="connector" @review="goReview" />
+      <div v-if="wallpaperFeed.links.length" class="flex items-start gap-3 p-3 rounded-xl bg-white border border-[#EDE6D3]" data-setting="wallpaper" data-test="service-wallpaper">
+        <span class="w-9 h-9 rounded-lg bg-[#FBE0D6] text-[#9A3B1E] flex items-center justify-center shrink-0"><font-awesome-icon icon="fa-solid fa-image" /></span>
+        <div class="flex-1 min-w-0 text-xs text-gray-600 leading-relaxed">
+          <div class="text-sm font-bold text-jp-dark">iPhone 每天自動換的桌布</div>
+          <div>看得到：每天的日期、城市、時間和站名（所有行程）</div>
+          <div>{{ wallpaperUsed ? `上次讀取：${dateText(wallpaperUsed, true)}` : 'iPhone 還沒讀取過' }}</div>
+        </div>
+        <button type="button" class="h-9 px-3 rounded-lg bg-gray-100 text-sm font-bold text-gray-700 shrink-0 disabled:opacity-50" :disabled="busy === 'wallpaper'" aria-label="中斷每天自動換的桌布" data-test="service-wallpaper-revoke" @click="askWallpaper">中斷</button>
+      </div>
       <div data-setting="calendar">
         <p v-if="error" class="p-3 rounded-xl bg-red-50 text-red-600 text-sm" role="alert">
           {{ error }}<button type="button" class="ml-2 font-bold underline underline-offset-2" @click="load">再試一次</button>
@@ -38,9 +47,10 @@
 </template>
 
 <script setup lang="ts">
-import { onMounted, ref } from 'vue'
+import { computed, onMounted, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import { calendarState, loadFeeds, revokeFeed, type CalendarFeed } from '../../services/calendarFeed'
+import { loadWallpaperLinks, revokeWallpaper, wallpaperFeed } from '../../services/wallpaperFeed'
 import ConnectorCard from './ConnectorCard.vue'
 import LineConnect from './LineConnect.vue'
 import { useAuthStore } from '../../stores/auth'
@@ -66,7 +76,8 @@ async function load() {
     error.value = message(e)
   }
 }
-onMounted(() => { if (auth.user) void load() })
+onMounted(() => { if (auth.user) { void load(); void loadWallpaperLinks().catch(() => {}) } })
+const wallpaperUsed = computed(() => Math.max(0, ...wallpaperFeed.links.map(l => l.usedAt)))
 
 function goTakeout() {
   emit('close')
@@ -81,6 +92,19 @@ function goReview() {
 function goShare() {
   emit('close')
   router?.push('/share')
+}
+
+function askWallpaper() {
+  dialog.open('中斷每天自動換的桌布？', '桌布網址會失效。iPhone 上的自動化要自己關掉，不然每天會跳出錯誤。', async () => {
+    busy.value = 'wallpaper'
+    try {
+      await revokeWallpaper()
+    } catch (e) {
+      dialog.openAlert(`沒有中斷成功：${message(e)}`)
+    } finally {
+      busy.value = ''
+    }
+  })
 }
 
 function ask(f: CalendarFeed) {

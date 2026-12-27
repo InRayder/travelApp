@@ -171,7 +171,7 @@ export const SCENES:Scene[]=[
  moves:[go('.k0',.15,.55,'translateY(260px)','none',E.back),
   ...[1,2].flatMap((n):Move[]=>[pop('.c'+n,n*1.15+.1,.5),[`.k${n-1}`,n*1.15+.1,.12,{opacity:[1,0]},E.lin],[`.k${n}`,n*1.15+.1,.5,{transform:['translateY(-16px) scale(.7,1.08)','translateY(-10px) scale(1.06,.96)','none'],opacity:[0,1,1]},E.out]])]},
 
-{id:'mine',t:56,d:6,key:5.2,bg:'#F2B8A8',ink:INK,title:['選單自己排','缺的請 Claude 做'],sub:'常用網站也能放進來',
+{id:'mine',t:56,d:6,key:5.2,bg:'#F2B8A8',ink:INK,title:['選單自己排','缺的請 Claude 做'],sub:'做好還能分享給旅伴和朋友',
  art(){// 上半：網站收進「更多」、記帳往前搬；下半：說一句話，做好的頁面變成選單裡的一格
   const X=[62,131,200,269,338];
   const tab=(c:string,i:number,n:string,ic:string,f=W)=>k('tb '+c,at(X[i],428,1,ic+T(0,33,n,14,f,'middle')));

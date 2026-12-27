@@ -6,7 +6,7 @@
  * - unsubscribe（POST，需登入）：刪掉這台裝置的訂閱；沒有其他裝置時也刪掉提醒
  * - test（POST，需登入）：馬上送一則測試通知到這個人的所有裝置
  * - tripChanged（POST，需登入、是行程成員）：雲端行程改了，替這趟所有開了提醒的成員重排
- * - notify（POST，需登入、是行程成員）：剛留言、寫日記、加入、結算，通知同行程的旅伴（pushActivity.js）
+ * - notify（POST，需登入、是行程成員）：剛留言、寫日記、加入、結算、約集合，通知同行程的旅伴（pushActivity.js）
  * - tick（GET/POST，需 CRON_SECRET）：排程每幾分鐘呼叫一次，送出 4 分鐘內到時間的提醒；
  *   台灣 03:00 那一小時內第一次執行時，順便把所有雲端行程的提醒重排一次
  *
@@ -184,11 +184,11 @@ export default async function handler(req, res) {
 
         if (action === 'notify') {
             const tripId = String(body.tripId || '')
-            const sent = TRIP_ID.test(tripId)
+            const result = TRIP_ID.test(tripId)
                 ? await notifyActivity(db, { tripId, uid: user.uid, kind: body.kind, id: body.id }, (uid, payload) => notifyUser(db, uid, payload, keys))
                 : null
-            if (sent === null) throw new RequestError(403, 'forbidden', '你不是這個行程的成員')
-            return send(res, 200, { sent })
+            if (result === null) throw new RequestError(403, 'forbidden', '你不是這個行程的成員')
+            return send(res, 200, result)
         }
 
         const sub = sanitizeSubscription(body.subscription)

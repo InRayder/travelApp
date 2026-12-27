@@ -1,12 +1,13 @@
 <template>
-  <!-- 手機底部導覽：參考 iPad 直向的深色浮動膠囊，項目在 src/data/menuItems.ts。中間留給阿琵（phone/QuickActions.vue） -->
+  <!-- 手機底部導覽：參考 iPad 直向的深色浮動膠囊，項目在 src/data/menuItems.ts。中間留給阿琵（phone/QuickActions.vue），設定打開時阿琵不在，就不留 -->
   <!-- 阿琵打開時整條不能點，點下去只會收起阿琵，不會誤跳頁 -->
   <nav
     aria-label="主選單" :inert="phone.fan"
-    class="fixed left-3 right-3 bottom-[max(10px,env(safe-area-inset-bottom))] z-50 grid grid-cols-[1fr_76px_1fr] p-1.5 rounded-[22px] bg-[#2E2C29]/95 backdrop-blur shadow-[0_10px_30px_rgba(0,0,0,0.25)] transition-transform duration-300 ease-out"
+    class="fixed left-3 right-3 bottom-[max(10px,env(safe-area-inset-bottom))] z-50 grid p-1.5 rounded-[22px] bg-[#2E2C29]/95 backdrop-blur shadow-[0_10px_30px_rgba(0,0,0,0.25)] transition-transform duration-300 ease-out"
+    :class="settingsLayer ? 'grid-cols-2 gap-1' : 'grid-cols-[1fr_76px_1fr]'"
     :style="layer(1)"
   >
-    <div v-for="(side, n) in sides" :key="n" class="min-w-0 flex gap-1 transition-opacity" :class="[n ? 'col-start-3' : '', phone.fan ? 'opacity-25' : '']">
+    <div v-for="(side, n) in sides" :key="n" class="min-w-0 flex gap-1 transition-opacity" :class="[n && !settingsLayer ? 'col-start-3' : '', phone.fan ? 'opacity-25' : '']">
     <button v-for="item in side" :key="item.id" type="button" class="tab-item" :data-tour="item.to ? `nav:${item.to}` : undefined" :data-test="`tab-${item.id}`" :class="isOn(item) ? 'is-active' : ''" :aria-current="item.to === route.path ? 'page' : undefined" @click="pick(item)">
       <font-awesome-icon :icon="item.icon" class="text-lg" /><span class="max-w-full px-0.5 truncate">{{ item.label }}</span>
     </button>

@@ -17,9 +17,12 @@ import { deleteMyParked } from '../services/parked'
 import { deleteMyCollection } from '../services/collection'
 import { backupJournals, claimJournals, deleteMyJournals } from '../services/journal'
 import { deleteMyPages } from '../services/myPages'
+import { deleteMyLinks } from '../services/pageLinks'
+import { deleteMyTripLinks } from '../services/tripLinks'
 import { deleteMyTogether } from '../services/pageTogether'
 import { deleteMyStamps } from '../services/stampBox'
 import { forgetCalendarLinks, revokeAllFeeds } from '../services/calendarFeed'
+import { forgetWallpaperLink, revokeWallpaper } from '../services/wallpaperFeed'
 import { forgetLine, unlinkLine } from '../services/lineLink'
 import { forgetConnector, revokeAllConnections } from '../services/connectorLink'
 import { forgetPending } from '../services/orders'
@@ -222,8 +225,11 @@ export const useAuthStore = defineStore('auth', {
                 await deleteMyJournals(fbUser.uid).catch(e => console.warn('[auth] 刪除手札失敗', e))
                 await deleteMyPages(fbUser.uid).catch(e => console.warn('[auth] 刪除我的頁面失敗', e))
                 await deleteMyTogether(fbUser.uid).catch(e => console.warn('[auth] 刪除一起記的暫存失敗', e))
+                await deleteMyLinks(fbUser.uid).catch(e => console.warn('[auth] 收回頁面連結失敗', e))
+                await deleteMyTripLinks(fbUser.uid).catch(e => console.warn('[auth] 收回行程連結失敗', e))
                 await deleteMyStamps(fbUser.uid).catch(e => console.warn('[auth] 刪除印章失敗', e))
                 await revokeAllFeeds().catch(e => console.warn('[auth] 中斷行事曆網址失敗', e))
+                await revokeWallpaper().catch(e => console.warn('[auth] 中斷桌布網址失敗', e))
                 await unlinkLine().catch(e => console.warn('[auth] 中斷 LINE 失敗', e))
                 await revokeAllConnections().catch(e => console.warn('[auth] 中斷聊天 App 失敗', e))
                 await fbUser.delete()
@@ -250,6 +256,7 @@ export const useAuthStore = defineStore('auth', {
             list.removeCloudTrips()
             clearSyncRecords()
             forgetCalendarLinks()
+            forgetWallpaperLink()
             forgetLine()
             forgetConnector()
             forgetPending()

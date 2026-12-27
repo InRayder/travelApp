@@ -27,10 +27,11 @@ import { getAdmin } from './firebaseAdmin.js'
 import { RequestError } from './aiCore.js'
 import { authenticate } from './authenticate.js'
 import { overLimit } from './dailyLimit.js'
-import { tripFromDocs } from './pushCore.js'
+import { loadTrip, myTrips } from './myTrips.js'
 import { answer, appUrl, CODE_CHARS, fileKind, pickTrip, readText, say, tripClock, tripMenu, validSignature, validStart } from './lineCore.js'
 import { draftOf, expenseDoc, payerOk, readSpend, readUndo, savedReply, spendCard, spendHelp, unpack, whyNot } from './lineSpend.js'
 import { calledText, canEditTrip, forGroup, GROUP_HELP, groupMenu, groupSay, HOW, JOINED, NOT_BOUND, packGroup, readGroup, readGroupPick, readGroupTap, savedInGroup, shareCard } from './lineGroup.js'
+import { playReply } from './linePlay.js'
 import { HOME_ZONE, validTimeZone } from '../../shared/reminders.js'
 
 export const CODE_MINUTES = 10
@@ -63,21 +64,6 @@ const newCode = () => Array.from({ length: 8 }, () => CODE_CHARS[randomInt(CODE_
 
 /** 「換行程」最多列幾趟 */
 const MENU_TRIPS = 8
-
-async function loadTrip(db, id, main) {
-    const days = await db.collection(`trips/${id}/days`).get()
-    return { id, main, ...tripFromDocs(main, days.docs.map(d => d.data())) }
-}
-
-/** 這個人看得到、有填日期的行程，出發日新的在前；只讀可能用到的幾趟 */
-async function myTrips(db, uid, now, coming, ok = () => true) {
-    const snap = await db.collection('trips').where('memberIds', 'array-contains', uid).get()
-    const trips = snap.docs.map(d => ({ id: d.id, main: d.data() })).filter(t => validStart(t.main.startDate) && ok(t.main))
-        .sort((a, b) => b.main.startDate.localeCompare(a.main.startDate))
-    const today = new Date(now + 86400_000).toISOString().slice(0, 10)
-    const started = trips.filter(t => t.main.startDate <= today).slice(0, 3)
-    return Promise.all([...trips.filter(t => t.main.startDate > today).slice(-coming), ...started].map(t => loadTrip(db, t.id, t.main)))
-}
 
 /** 指定的那一趟；結束了、刪了、已經不是成員就回 null，改由阿琵自己挑 */
 async function chosenTrip(db, link, now) {
@@ -151,7 +137,7 @@ async function undoSpend(db, link, { tripId, id }) {
     })
 }
 
-const HELLO = '嗨，我是阿琵。你可以問我「今天」「下一站」「住哪」，傳「換行程」選要看哪一趟。打「拉麵 1200」可以記帳。也可以把訂單 PDF、截圖、網頁連結傳給我，我先幫你收著，打開 App 再放進行程。\n\n想讓旅伴群組也能問我，傳「群組」。'
+const HELLO = '嗨，我是阿琵。你可以問我「今天」「下一站」「住哪」，傳「換行程」選要看哪一趟。「集合」看約在哪、幾點，「抽晚餐」幫你抽一個。打「拉麵 1200」可以記帳。也可以把訂單 PDF、截圖、網頁連結傳給我，我先幫你收著，打開 App 再放進行程。\n\n想讓旅伴群組也能問我，傳「群組」。'
 const NOT_LINKED = '還沒連到你的 Easy Trip。打開 App 的「設定 → 已連接的服務 → 連接 LINE」，拿到代碼後傳給我。'
 
 /** 用代碼把 LINE 和 App 帳號連起來。同時傳兩次也只有一次會成功 */
@@ -216,7 +202,7 @@ async function bindGroup(db, groupRef, source, code, token, now) {
     // 名稱只用來在 App 認出是哪個群組，拿不到就算了
     const info = source.type === 'group' ? await lineApi(`group/${source.groupId}/summary`, token).then(r => r.ok ? r.json() : null).catch(() => null) : null
     if (info?.groupName) await groupRef.update({ name: String(info.groupName).slice(0, 60) }).catch(() => {})
-    return groupSay(`好，這個群組現在看「${result.title}」。每個人都問得到站名、時間、地點和交通。\n\n${GROUP_HELP}`)
+    return groupSay(`好，這個群組現在看「${result.title}」。每個人都問得到站名、時間、地點、交通、集合和想去的地方。\n\n${GROUP_HELP}`)
 }
 
 /** 這個群組看的那一趟；指定的人不能編輯了、行程刪了，就當作沒指定 */
@@ -294,7 +280,7 @@ async function handleGroup(ev, { db, token, origin, now, later }) {
     if (read.type !== 'ask') return groupSay(GROUP_HELP)
     const trip = await loadTrip(db, bound.group.tripId, bound.main)
     if (!validStart(trip.startDate) || !trip.days.length) return say(NO_DATE)
-    return forGroup(answer(read.ask, trip, { now, origin, homeZone: bound.group.homeZone }))
+    return forGroup(await playReply(db, read.ask, trip, { now, origin, said: called.text }) || answer(read.ask, trip, { now, origin, homeZone: bound.group.homeZone }))
 }
 
 /** 一個事件要回什麼；回 null 就不出聲 */
@@ -353,7 +339,8 @@ async function handleEvent(ev, ctx) {
     }
     if (want?.type === 'ask') {
         const trip = await reading
-        return trip ? answer(want.ask, trip, { now, origin, homeZone: link.homeZone }) : say(NO_TRIPS)
+        if (!trip) return say(NO_TRIPS)
+        return await playReply(db, want.ask, trip, { now, origin, said: m.text }) || answer(want.ask, trip, { now, origin, homeZone: link.homeZone })
     }
     if (m.type === 'image') {
         const reply = await keep(db, link.uid, m.id, { kind: 'image' }, origin, now)
