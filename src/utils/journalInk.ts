@@ -130,13 +130,19 @@ function stampPath(d: string, x: number, y: number, k: number, a: number): strin
 
 /** 沿著線每隔一段走一步；from 是這條線從第幾點開始算 */
 function walk(p: Pt[], step: number, from: number, fn: (at: Pt, angle: number, n: number) => void) {
+    // 整齊的圖形頭尾相接，最後一步離第一步太近就不踩，才不會疊在一起
+    const ring = p.length > 3 && dist(p[0], p[p.length - 1]) < .5, end = from + p.reduce((m, q, i) => m + (i ? dist(p[i - 1], q) : 0), 0), stop = ring ? end - step * .6 : end
     let gone = from, n = Math.ceil(from / step)
     for (let i = 1; i < p.length; i++) {
         const a = p[i - 1], b = p[i], l = dist(a, b)
-        while (l && n * step <= gone + l) {
+        while (l && n * step <= Math.min(gone + l, stop)) {
             const t = (n * step - gone) / l
-            // 方向看前後幾點，才不會一個一個亂轉
-            const u = p[Math.max(0, i - 3)], v = p[Math.min(p.length - 1, i + 2)]
+            // 手畫的點很密，方向看前後一小段才不會亂轉；直的一長段（方形的邊）就照那一段，不能看到轉角後面去
+            let u = a, v = b
+            if (l < step * .5) {
+                for (let k = i - 2; k >= 0 && dist(p[k], a) < step * .5; k--) u = p[k]
+                for (let k = i + 1; k < p.length && dist(p[k], b) < step * .5; k++) v = p[k]
+            }
             fn([a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t], Math.atan2(v[1] - u[1], v[0] - u[0]), n)
             n++
         }
@@ -184,9 +190,14 @@ export function inkShapes(i: Look): Shape[] {
             let run: Pt[] = [p[0]], gone = o, hue = Math.floor(gone / 5)
             const put = () => { if (run.length > 1) out.push(line(polyPath(run), `hsl(${hue * 4 % 360} 78% 60%)`, size)) }
             for (let n = 1; n < p.length; n++) {
-                gone += dist(p[n - 1], p[n])
-                run.push(p[n])
-                if (Math.floor(gone / 5) !== hue || n === p.length - 1) { put(); run = [p[n]]; hue = Math.floor(gone / 5) }
+                // 直線和方形的一邊只有頭尾兩點，切成小段才會漸漸變色
+                const a = p[n - 1], b = p[n], l = dist(a, b), cut = Math.max(1, Math.ceil(l / 5))
+                for (let k = 1; k <= cut; k++) {
+                    const q: Pt = [a[0] + (b[0] - a[0]) * k / cut, a[1] + (b[1] - a[1]) * k / cut]
+                    gone += l / cut
+                    run.push(q)
+                    if (Math.floor(gone / 5) !== hue || (n === p.length - 1 && k === cut)) { put(); run = [q]; hue = Math.floor(gone / 5) }
+                }
             }
             return out
         }

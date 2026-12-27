@@ -53,6 +53,24 @@ describe('橡皮擦', () => {
     })
 })
 
+describe('變成方形之後的花樣', () => {
+    const box: Pt[] = [[0, 0], [300, 0], [300, 300], [0, 300], [0, 0]]
+    it('腳印沿著每一邊走，不會看到轉角後面去', () => {
+        const i = inkOf(box, one(), { ...pen, b: 'trail', pat: 'foot' }, true), d = (itemShapes(i)[0] as { d: string }).d
+        // 每個腳印的第一筆是腳跟到中間腳趾，就是走的方向
+        const toes = d.split('M').slice(1).filter((_, n) => n % 4 === 0).map(l => l.match(/-?\d+(\.\d+)?/g)!.map(Number))
+        const side = (n: number) => toes.map(([x, y, u, v]) => [Math.round(Math.atan2(v - y, u - x) * 180 / Math.PI), x, y]).filter(([a]) => Math.abs(Math.abs(a) - n) < 2)
+        expect(toes.length).toBeGreaterThan(20)
+        expect(side(0).length + side(90).length + side(180).length).toBe(toes.length)
+        expect(side(0).every(([, , y]) => y < -100)).toBe(true) // 上面那一邊往右走
+        expect(side(180).every(([, , y]) => y > 100)).toBe(true) // 下面那一邊往左走
+    })
+    it('彩虹筆在直線上也會漸漸變色', () => {
+        const colors = new Set(itemShapes(inkOf([[0, 0], [200, 0]], one(), { ...pen, b: 'rainbow' }, true)).map(s => (s as { stroke?: string }).stroke))
+        expect(colors.size).toBeGreaterThan(20)
+    })
+})
+
 describe('停住變成圖形', () => {
     const wob = (p: Pt, i: number): Pt => [p[0] + Math.sin(i * 1.7) * 2, p[1] + Math.cos(i * 2.3) * 2]
     const poly = (c: Pt[]) => c.slice(0, -1).flatMap((a, k) => Array.from({ length: 20 }, (_, i): Pt => [a[0] + (c[k + 1][0] - a[0]) * i / 20, a[1] + (c[k + 1][1] - a[1]) * i / 20])).map(wob)
