@@ -4,7 +4,7 @@
 import { HAND, type MapPoint, type TicketInfo } from './journal'
 
 export type Shape =
-    | { p: 'path'; d: string; fill?: string; stroke?: string; w?: number; dash?: number[] }
+    | { p: 'path'; d: string; fill?: string; stroke?: string; w?: number; dash?: number[]; /** 虛線從哪裡開始 */ off?: number; /** 透明度 */ a?: number; /** 疊在一起的地方也塗滿 */ nz?: boolean }
     | { p: 'circle'; x: number; y: number; r: number; fill: string; stroke?: string; w?: number }
     | { p: 'rect'; x: number; y: number; w: number; h: number; r?: number; fill: string }
     | { p: 'text'; x: number; y: number; text: string; size: number; fill: string; font?: string; weight?: number; anchor?: 'start' | 'middle' | 'end'; halo?: string }
@@ -12,13 +12,16 @@ export type Shape =
 const esc = (s: string) => s.replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`)
 const SANS = '"Noto Sans TC","PingFang TC","Microsoft JhengHei",sans-serif'
 
-export function shapesToSvg(shapes: Shape[], w: number, h: number, label: string): string {
-    const body = shapes.map(s => {
-        if (s.p === 'path') return `<path d="${esc(s.d)}" fill="${esc(s.fill || 'none')}" fill-rule="evenodd"${s.stroke ? ` stroke="${esc(s.stroke)}" stroke-width="${s.w || 1}" stroke-linejoin="round" stroke-linecap="round"` : ''}${s.dash ? ` stroke-dasharray="${s.dash.join(' ')}"` : ''}/>`
-        if (s.p === 'circle') return `<circle cx="${s.x}" cy="${s.y}" r="${s.r}" fill="${esc(s.fill)}"${s.stroke ? ` stroke="${esc(s.stroke)}" stroke-width="${s.w || 1}"` : ''}/>`
+export function shapesBody(shapes: Shape[]): string {
+    return shapes.map(s => {
+        if (s.p === 'path') return `<path d="${esc(s.d)}" fill="${esc(s.fill || 'none')}" fill-rule="${s.nz ? 'nonzero' : 'evenodd'}"${s.stroke ? ` stroke="${esc(s.stroke)}" stroke-width="${esc(String(s.w || 1))}" stroke-linejoin="round" stroke-linecap="round"` : ''}${s.dash ? ` stroke-dasharray="${s.dash.join(' ')}"` : ''}${s.off ? ` stroke-dashoffset="${esc(String(s.off))}"` : ''}${s.a ? ` opacity="${esc(String(s.a))}"` : ''}/>`
+        if (s.p === 'circle') return `<circle cx="${s.x}" cy="${s.y}" r="${s.r}" fill="${esc(s.fill)}"${s.stroke ? ` stroke="${esc(s.stroke)}" stroke-width="${esc(String(s.w || 1))}"` : ''}/>`
         if (s.p === 'rect') return `<rect x="${s.x}" y="${s.y}" width="${s.w}" height="${s.h}" rx="${s.r || 0}" fill="${esc(s.fill)}"/>`
         return `<text x="${s.x}" y="${s.y}" font-size="${s.size}" font-family="${esc(s.font || SANS)}" font-weight="${s.weight || 400}" fill="${esc(s.fill)}" text-anchor="${s.anchor || 'start'}"${s.halo ? ` stroke="${esc(s.halo)}" stroke-width="5" stroke-linejoin="round" paint-order="stroke"` : ''}>${esc(s.text)}</text>`
     }).join('')
+}
+export function shapesToSvg(shapes: Shape[], w: number, h: number, label: string): string {
+    const body = shapesBody(shapes)
     return `<svg viewBox="0 0 ${w} ${h}" width="${w}" height="${h}" role="img" aria-label="${esc(label)}">${body}</svg>`
 }
 
@@ -27,10 +30,13 @@ export function shapesToCanvas(g: CanvasRenderingContext2D, shapes: Shape[]) {
     g.lineCap = g.lineJoin = 'round'
     for (const s of shapes) {
         g.setLineDash([])
+        g.lineDashOffset = 0
         if (s.p === 'path') {
-            const d = new Path2D(s.d)
-            if (s.fill && s.fill !== 'none') { g.fillStyle = s.fill; g.fill(d, 'evenodd') }
-            if (s.stroke) { g.strokeStyle = s.stroke; g.lineWidth = s.w || 1; g.setLineDash(s.dash || []); g.stroke(d) }
+            const d = new Path2D(s.d), alpha = g.globalAlpha
+            g.globalAlpha = alpha * (s.a ?? 1)
+            if (s.fill && s.fill !== 'none') { g.fillStyle = s.fill; g.fill(d, s.nz ? 'nonzero' : 'evenodd') }
+            if (s.stroke) { g.strokeStyle = s.stroke; g.lineWidth = s.w || 1; g.setLineDash(s.dash || []); g.lineDashOffset = s.off || 0; g.stroke(d) }
+            g.globalAlpha = alpha
         } else if (s.p === 'circle') {
             g.beginPath(); g.arc(s.x, s.y, s.r, 0, 7)
             g.fillStyle = s.fill; g.fill()
