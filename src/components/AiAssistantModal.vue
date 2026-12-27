@@ -18,7 +18,7 @@
             </div>
             <div>
               <h3 class="font-bold text-jp-dark flex items-center gap-2">
-                {{ isAllPowerfulMode ? '全能助手' : 'AI 行程助手' }}
+                {{ isAllPowerfulMode ? '全能模式' : 'AI 助理' }}
                 <span v-if="isAllPowerfulMode" class="text-[10px] bg-red-100 text-red-600 px-1.5 py-0.5 rounded border border-red-200">BETA</span>
               </h3>
               <div class="flex items-center gap-2">
@@ -77,7 +77,7 @@
               <font-awesome-icon :icon="isAllPowerfulMode ? 'fa-solid fa-dragon' : 'fa-solid fa-robot'" />
             </div>
             <div class="bg-white p-3 rounded-2xl rounded-tl-none shadow-sm text-sm text-gray-700 max-w-[85%] border border-gray-100">
-              <p v-if="!isAllPowerfulMode">你好！我是你的 AI 行程助手。我可以回答關於你行程的問題，或是提供旅遊建議。請問有什麼我可以幫你的嗎？</p>
+              <p v-if="!isAllPowerfulMode">你好！我是你的 AI 助理。我可以回答關於你行程的問題，或是提供旅遊建議。請問有什麼我可以幫你的嗎？</p>
               <p v-else>已切換至全能模式！我可以協助您<span class="font-bold">修改現有行程</span>、調整順序或重新規劃。請告訴我您想怎麼調整？(修改操作需要您的確認)</p>
             </div>
           </div>

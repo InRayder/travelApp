@@ -16,7 +16,7 @@
     <div class="sheet absolute inset-0 z-10 bg-[#FDFCF6] flex flex-col" :class="{ 'is-drag': dragging, 'is-round': snap !== 'full' || dragging }" :style="{ transform: `translateY(${offset}px)` }">
       <div ref="grab" class="shrink-0 px-4 touch-none">
         <div class="h-5 grid place-items-center" data-test="phone-grab" @click="cycle"><i class="w-11 h-[5px] rounded-full bg-[#CFC6AF]"></i></div>
-        <button type="button" class="w-full min-h-11 flex items-center gap-2 text-sm text-[#6A645A] whitespace-nowrap text-left" data-tour="check" data-test="day-more" :aria-label="`${dayTitle}的預訂、體檢和備案`" @click="menuOpen = true">
+        <button type="button" class="w-full min-h-11 flex items-center gap-2 text-sm text-[#6A645A] whitespace-nowrap text-left" data-tour="check" data-test="day-more" :aria-label="`${dayTitle}的預訂、體檢和備案`" @click="menuBackups = false; menuOpen = true">
           <b class="text-[15px] text-[#2E2C29] tabular-nums">{{ dateText(day?.dateStr || '') }}</b>
           <span class="min-w-0 flex"><span v-if="area" class="truncate">{{ area.split('、')[0] }}</span><span class="shrink-0">{{ area ? '・' : '' }}{{ events.length }} 站</span></span>
           <span v-if="todoToday" class="shrink-0 px-2 py-0.5 rounded-full bg-[#FFE9AE] text-[#5E4500] text-[13px] font-bold">待訂 {{ todoToday }}</span>
@@ -56,7 +56,7 @@
           <template v-if="store.canEditTrip">
             <button type="button" class="h-12 px-6 rounded-full bg-[#E6B422] font-bold flex items-center gap-2" data-tour="add" @click="emit('add')"><font-awesome-icon icon="fa-solid fa-plus" />新增第一個行程</button>
             <button v-if="ai" type="button" class="mt-2.5 h-12 px-6 rounded-full bg-[#2E2C29] text-white font-bold flex items-center gap-2" data-test="ai-fill-days" @click="emit('ai-fill')"><font-awesome-icon icon="fa-solid fa-wand-magic-sparkles" class="text-[#F3D06B]" />用 AI 生成行程</button>
-            <button v-else type="button" class="mt-1 h-11 text-sm underline text-[#6A645A]" @click="store.setSettingsOpen(true, 'system')">設定 AI 功能來自動生成行程</button>
+            <button v-else type="button" class="mt-1 h-11 text-sm underline text-[#6A645A]" @click="store.setSettingsOpen(true, 'ai')">設定 AI 功能來自動生成行程</button>
           </template>
         </div>
       </div>
@@ -64,8 +64,8 @@
 
     <DayStrip v-if="days.length > 1" :days="days" :current="currentDayIndex" :label="quickPrefs.label" :today="trip.today.value" @select="i => emit('select-day', i)" />
 
-    <DayMenuSheet :isOpen="menuOpen" :title="dayTitle" :dayIndex="currentDayIndex" :checkCount="checkCount || 0" :bookingCount="bookingCount || 0" :backups="backups" :cost="cost" @close="menuOpen = false"
-      @check="emit('check')" @bookings="emit('bookings')" @delete-day="emit('delete-day', currentDayIndex)" @add-backup="emit('add-backup')" @edit-backup="(b, i) => emit('edit-backup', b, i)" @promote-backup="i => emit('promote-backup', i)" @delete-backup="i => emit('delete-backup', i)" />
+    <DayMenuSheet :isOpen="menuOpen" :title="dayTitle" :dayIndex="currentDayIndex" :checkCount="checkCount || 0" :bookingCount="bookingCount || 0" :backups="backups" :cost="cost" :startBackups="menuBackups" @close="menuOpen = false"
+      @check="emit('check')" @savings="emit('savings')" @bookings="emit('bookings')" @delete-day="emit('delete-day', currentDayIndex)" @add-backup="emit('add-backup')" @edit-backup="(b, i) => emit('edit-backup', b, i)" @promote-backup="i => emit('promote-backup', i)" @delete-backup="i => emit('delete-backup', i)" />
     <TripSwitcherModal :isOpen="tripsOpen" @close="tripsOpen = false" />
   </div>
 </template>
@@ -108,9 +108,10 @@ const props = defineProps<{
   bookingCount?: number
   /** 從別的地方跳過來：打開這一站並捲到看得到（n 每次都不同，同一站也能再跳一次） */
   focus?: { id: string; n: number } | null
+  openBackups?: number
 }>()
 const emit = defineEmits<{
-  'select-day': [index: number]; 'select-event': [index: number]; add: []; 'ai-fill': []; check: []; bookings: []; kinds: []
+  'select-day': [index: number]; 'select-event': [index: number]; add: []; 'ai-fill': []; check: []; savings: []; bookings: []; kinds: []
   edit: [item: Event, index: number, scrollToTransport?: boolean]
   'open-guide': [item: Event]; 'open-expense': [item: Event]; 'open-discount': [item: Event]
   reorder: [oldIndex: number, newIndex: number]; insert: [afterIndex: number]; 'delete-day': [index: number]
@@ -123,6 +124,9 @@ const { height } = useLayoutMode()
 const { time } = useTabletItinerary()
 const tripsOpen = ref(false)
 const menuOpen = ref(false)
+/** 從「找東西」過來看備案：打開「⋯」並展開 */
+const menuBackups = ref(false)
+watch(() => props.openBackups, n => { if (n) { menuBackups.value = true; menuOpen.value = true } }, { immediate: true })
 const { trip, onStop, arrive: markArrived } = usePhoneActions(() => { tripsOpen.value = true })
 useOwnHeader(ref(true))
 

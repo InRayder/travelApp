@@ -384,6 +384,8 @@ export interface TripState {
     isSettingsOpen: boolean;
     isAiAssistantOpen: boolean;
     settingsTab: string;
+    /** 打開設定後要捲到哪一項（data-setting） */
+    settingsAt: string;
     transportConflictIds: string[];
     eventConflictIds: string[];
 }

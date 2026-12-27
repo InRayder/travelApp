@@ -351,7 +351,7 @@ import { photoUrl } from '../utils/discounts'
 import { openTickets } from '../composables/useTickets'
 import { ticketsOf } from '../services/tickets'
 import { computed, defineAsyncComponent, onMounted, onUnmounted, ref, watch } from 'vue'
-import { RouterLink } from 'vue-router'
+import { RouterLink, useRoute, useRouter } from 'vue-router'
 import { useTripStore } from '../stores/trip.ts'
 import type { Event } from '../stores/types'
 import DiaryModal from '../components/DiaryModal.vue'
@@ -397,6 +397,14 @@ import SuitcaseScene from '../components/mascot/SuitcaseScene.vue'
 // 按了才下載，字型和房間的圖不小
 const BedsideClock = defineAsyncComponent(() => import('../components/bedside/BedsideClock.vue'))
 const bedside = ref(false)
+const route = useRoute(), router = useRouter()
+// 「找東西」帶 ?bedside=1 過來：旅途中和出發前一天直接打開
+watch(() => route?.query.bedside, v => {
+  if (!v) return
+  void router.replace({ query: {} })
+  const p = tripPhase(store.startDate, store.days.length, new Date())
+  if (p.phase === 'during' || (p.phase === 'before' && p.daysUntil === 1)) bedside.value = true
+}, { immediate: true })
 
 const store = useTripStore()
 const aiAvailable = useAiAvailable()

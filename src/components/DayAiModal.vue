@@ -15,7 +15,7 @@
 
         <div class="flex-1 overflow-y-auto px-5 pb-4 flex flex-col gap-4 [&>*]:shrink-0">
           <div v-if="!aiAvailable" class="rounded-xl bg-[#FFF6DB] text-[#7A5B00] text-sm px-4 py-3 flex flex-col gap-2">
-            <span>要先開通 AI 才能用：在「設定 → AI 助手」輸入邀請碼，或填自己的 Gemini API Key。</span>
+            <span>要先開通 AI 才能用：在「設定 → AI 設定」輸入邀請碼，或填自己的 Gemini API Key。</span>
             <button type="button" class="self-start font-bold underline" @click="openAiSettings">前往設定</button>
           </div>
 

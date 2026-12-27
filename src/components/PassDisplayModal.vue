@@ -15,7 +15,7 @@
         <img v-if="pass.imageUrl" :src="pass.imageUrl" :alt="pass.name" class="max-w-full max-h-[80vh] object-contain block">
         <div v-else class="w-72 max-w-full px-6 pt-10 pb-24 text-center text-sm text-gray-500" data-test="pass-no-image">
           <font-awesome-icon icon="fa-solid fa-ticket" class="text-4xl text-jp-mustard mb-3" />
-          <p>還沒有票券照片，可以到「設定 → 交通票券」補上。</p>
+          <p>還沒有票券照片，可以到「設定 → 周遊券」補上。</p>
         </div>
         
         <div class="absolute bottom-0 left-0 right-0 bg-gradient-to-t from-black/60 to-transparent p-4 text-white">

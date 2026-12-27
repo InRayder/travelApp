@@ -15,7 +15,7 @@
 
         <div class="flex-1 overflow-y-auto px-5 py-3 flex flex-col gap-3 [&>*]:shrink-0">
           <p v-if="!store.days.length" class="rounded-xl bg-[#FFF6DB] text-[#7A5B00] text-sm px-4 py-3">行程還沒有任何一天，先到行程頁加上日期再排。</p>
-          <p v-else-if="!candidates.length" class="rounded-xl bg-[#FFF6DB] text-[#7A5B00] text-sm px-4 py-3">想去池是空的：攻略狀態是「想去」的才會排。</p>
+          <p v-else-if="!candidates.length" class="rounded-xl bg-[#FFF6DB] text-[#7A5B00] text-sm px-4 py-3">攻略都排進行程了，沒有要排的。</p>
           <div v-else-if="loading" class="py-10 flex flex-col items-center gap-3 text-[#6E695F]" data-test="pool-loading">
             <font-awesome-icon icon="fa-solid fa-spinner" spin class="text-2xl text-[#C99A12]" />
             <span class="text-sm font-bold">AI 正在看哪天順路…</span>

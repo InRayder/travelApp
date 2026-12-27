@@ -296,7 +296,7 @@ const analyze = async () => {
   
   const apiKey = store.settings.aiSettings?.apiKey || ''
   if (!aiAvailable.value) {
-    error.value = '請先登入並輸入邀請碼，或在「設定 → AI 助手」輸入自己的 Gemini API Key。'
+    error.value = '請先登入並輸入邀請碼，或在「設定 → AI 設定」輸入自己的 Gemini API Key。'
     return
   }
 

@@ -103,10 +103,10 @@ export function getAiErrorMessage(error: unknown): string {
         return '這把 Gemini API Key 所在專案的「支出上限」到了，Google 暫停了這個專案的 AI（同專案的 Key 都不能用）。到 Google AI Studio 的帳單／支出上限調高，或等下個計費週期。'
     }
     if (/API_KEY_INVALID|API key not valid|API key expired/i.test(raw)) {
-        return 'Gemini API Key 無效（打錯、被刪除或已過期），請至「設定 → AI 助手」重新貼上 Google AI Studio 上的 Key。'
+        return 'Gemini API Key 無效（打錯、被刪除或已過期），請至「設定 → AI 設定」重新貼上 Google AI Studio 上的 Key。'
     }
     if (/leaked/i.test(detail)) {
-        return 'Google 判定這把 Gemini API Key 已外流並自動停用了。請到 Google AI Studio 建一把新的，貼到「設定 → AI 助手」。'
+        return 'Google 判定這把 Gemini API Key 已外流並自動停用了。請到 Google AI Studio 建一把新的，貼到「設定 → AI 設定」。'
     }
     if (/denied access/i.test(detail)) {
         return 'Google 停用了這把 Key 所在專案的 Gemini API 使用權（同一個專案的 Key 都會失敗）。請到 Google AI Studio 確認專案狀態或申訴，或改用其他專案的 Key。'

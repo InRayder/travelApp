@@ -1,5 +1,5 @@
 <template>
-  <!-- 一張票券的欄位：設定的「交通票券」與體檢的「省錢」共用 -->
+  <!-- 一張票券的欄位：設定的「周遊券」與體檢的「省錢」共用 -->
   <form class="rounded-2xl bg-white border border-[#EDE6D3] p-4 flex flex-col gap-3" data-test="pass-form" @submit.prevent="save">
     <label class="flex flex-col gap-1 text-xs text-[#6E695F]">票券名稱
       <input v-model="f.name" maxlength="60" class="pf" placeholder="例如 JR 北九州周遊券 3 日" data-test="pass-name" />

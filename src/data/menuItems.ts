@@ -57,10 +57,11 @@ export const MENU_ITEMS: MenuItem[] = [
   { id: 'settings', action: 'settings', label: '設定', icon: 'fa-solid fa-gear', group: 'mine' },
 ]
 
-/** 預設放在選單列的；iPad 直向放得下 5 個，其他的在「更多」 */
-export const DEFAULT_BAR = ['today', 'itinerary', 'guides', 'accounting', 'checklist']
-/** 手機的預設：中間讓給阿琵，只放得下前 3 個，所以記帳排前面 */
-export const DEFAULT_PHONE_BAR = ['today', 'itinerary', 'accounting', 'guides', 'checklist']
+/**
+ * 預設放在選單列的：手機放得下前 3 個（中間是阿琵），iPad 直向 5 個，其他的在「更多」。
+ * 每種裝置都用同一份，在電腦排選單時，手機才不會跟著變。
+ */
+export const DEFAULT_BAR = ['today', 'itinerary', 'accounting', 'guides', 'checklist']
 export const BAR_SIZE = { phone: 3, tablet: 5 }
 
 /** 自訂連結可以選的圖示和底色 */

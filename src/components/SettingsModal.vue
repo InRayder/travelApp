@@ -212,7 +212,7 @@ const groups = computed<{ name: string; note: string; items: Item[] }[]>(() => {
       items: [
         { id: 'trip', name: '行程資訊', icon: 'fa-solid fa-suitcase-rolling', bg: '#F3E7CA', fg: '#8A6A00',
           summary: [store.title || '未命名行程', start && `${start} 起`, `${store.travelers.length} 位旅伴`, store.settings.currency || 'JPY'].filter(Boolean).join(' · ') },
-        { id: 'passes', name: '交通票券', icon: 'fa-solid fa-ticket', bg: '#F3E7CA', fg: '#8A6A00',
+        { id: 'passes', name: '周遊券', icon: 'fa-solid fa-ticket', bg: '#F3E7CA', fg: '#8A6A00',
           summary: store.passes.length ? `${store.passes.length} 張` : '還沒有票券' },
         { id: 'members', name: '成員與邀請', icon: 'fa-solid fa-user-group', bg: '#E3ECD6', fg: '#3E5124',
           summary: !trip?.cloud ? '只在這台裝置' : members > 1 ? `${members} 人共用` : '只有你，邀請旅伴一起編輯' }
@@ -240,7 +240,7 @@ const groups = computed<{ name: string; note: string; items: Item[] }[]>(() => {
           summary: `${displayPrefs.timeFormat === '12h' ? '12 小時制' : '24 小時制'} · 地圖樣式、語音` },
         { id: 'notify', name: '旅途提醒', icon: 'fa-solid fa-bell', bg: '#F6E3D6', fg: '#8A4B1E',
           summary: pushState.enabled ? (pushState.count ? `已開啟 · ${pushState.count} 則提醒` : '已開啟') : '出門、天氣、記帳提醒' },
-        { id: 'ai', name: 'AI 助手', icon: 'fa-solid fa-wand-magic-sparkles', bg: '#EAE1F2', fg: '#5B3F7A',
+        { id: 'ai', name: 'AI 設定', icon: 'fa-solid fa-wand-magic-sparkles', bg: '#EAE1F2', fg: '#5B3F7A',
           summary: ai?.apiKey ? `自己的 API Key · ${ai.model || '預設模型'}` : aiAccess.hasAccess ? `App 提供 · 今天 ${aiAccess.used}/${aiAccess.limit} 次` : '尚未開通' },
         { id: 'system', name: '備份與資料', icon: 'fa-solid fa-box-archive', bg: '#EEEEEE', fg: '#5A5348',
           summary: '匯出、匯入、範例行程' }
@@ -272,7 +272,7 @@ const whereOf = (id: ItemId) => {
   return `${g.name} → ${g.items.find(i => i.id === id)!.name}`
 }
 const content = ref<HTMLElement | null>(null)
-const jump = async (e: SettingEntry) => {
+const jump = async (e: Pick<SettingEntry, 'tab' | 'at'>) => {
   open(e.tab)
   await nextTick()
   if (content.value) content.value.scrollTop = 0
@@ -288,12 +288,13 @@ const openPay = () => {
   focusPay.value = true
 }
 
-// 從別的地方指定要打開哪一項（例如 AI 助手的「設定」按鈕）
+// 從別的地方指定要打開哪一項（例如 AI 助理的「設定」按鈕）
 const applyRequested = () => {
   if (store.settingsTab === 'pay') return openPay()
   const tab = store.settingsTab as ItemId | ''
   focusPay.value = false
   if (tab && allItems.value.some(i => i.id === tab)) {
+    if (store.settingsAt) return void jump({ tab, at: store.settingsAt })
     activeTab.value = tab
     detailOpen.value = true
   } else {
@@ -301,7 +302,7 @@ const applyRequested = () => {
     detailOpen.value = false
   }
 }
-watch(() => store.settingsTab, applyRequested, { immediate: true })
+watch(() => [store.settingsTab, store.settingsAt], applyRequested, { immediate: true })
 watch(() => props.isOpen, (isOpen) => { if (isOpen) { query.value = ''; applyRequested() } })
 </script>
 

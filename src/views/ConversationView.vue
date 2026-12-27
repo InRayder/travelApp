@@ -274,7 +274,7 @@ const handleAiAction = async (mode: 'translate' | 'scenario') => {
       const text = encodeURIComponent(newPhrase.value.chinese)
       window.open(`https://translate.google.com/?sl=zh-TW&tl=${dest.value.lang}&text=${text}&op=translate`, '_blank')
     } else {
-      alert('請先登入並輸入邀請碼，或在「設定 → AI 助手」輸入自己的 Gemini API Key')
+      alert('請先登入並輸入邀請碼，或在「設定 → AI 設定」輸入自己的 Gemini API Key')
     }
     return
   }

@@ -8,6 +8,7 @@
       :selectedIndex="selectedEventIndex"
       :conflictIds="store.eventConflictIds"
       :backups="store.backups"
+      :openBackups="openBackups"
       :cost="costSummary"
       :checkoutHotel="checkoutHotel"
       :checkCount="checkWarnCount"
@@ -40,6 +41,7 @@
       :selectedIndex="selectedEventIndex"
       :conflictIds="store.eventConflictIds"
       :backups="store.backups"
+      :openBackups="openBackups"
       :cost="costSummary"
       :checkoutHotel="checkoutHotel"
       :checkCount="checkWarnCount"
@@ -71,12 +73,14 @@
       :selectedIndex="selectedEventIndex"
       :conflictIds="store.eventConflictIds"
       :backups="store.backups"
+      :openBackups="openBackups"
       :cost="costSummary"
       :checkoutHotel="checkoutHotel"
       :checkCount="checkWarnCount"
       :bookingCount="bookingTodoCount"
       :focus="focusStop"
       @check="checkOpen = true"
+      @savings="openSavings"
       @bookings="bookingsOpen = true"
       @kinds="kindsOpen = true"
       @reorder="handleTabletReorder"
@@ -395,11 +399,18 @@ const closeCheck = () => {
   checkOpen.value = false
   checkTab.value = 'issues'
 }
-// 今天頁的周遊券任務、精靈建立完會帶 ?savings=1 過來，直接開「省錢」
-watch(() => route.query.savings, v => {
-  if (!v) return
+const openSavings = () => {
   checkTab.value = 'savings'
   checkOpen.value = true
+}
+/** 「找東西」過來看備案，每次加 1 */
+const openBackups = ref(0)
+// 今天頁的周遊券任務、精靈建立完會帶 ?savings=1；「找東西」會帶 ?check=1、?backups=1
+watch(() => [route.query.savings, route.query.check, route.query.backups], ([savings, check, backups]) => {
+  if (!savings && !check && !backups) return
+  if (savings) openSavings()
+  if (check) checkOpen.value = true
+  if (backups) openBackups.value++
   router.replace({ query: {} })
 }, { immediate: true })
 /** 這趟有哪些地點類型（點行程上的類型圖示打開） */
@@ -413,11 +424,12 @@ const goToBooking = (dayIndex: number, eventId?: string) => {
   bookingsOpen.value = false
   goToIssue(dayIndex, eventId)
 }
-if (route.query.bookings) {
-  bookingsFilter.value = route.query.bookings === 'todo' || route.query.bookings === 'cancel' ? route.query.bookings : 'all'
+watch(() => route.query.bookings, v => {
+  if (!v) return
+  bookingsFilter.value = v === 'todo' || v === 'cancel' ? v : 'all'
   bookingsOpen.value = true
   router.replace({ query: {} })
-}
+}, { immediate: true })
 
 const goToIssue = (dayIndex: number, eventId?: string) => {
   selectDay(dayIndex)

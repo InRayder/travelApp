@@ -97,6 +97,12 @@
       </section>
     </template>
 
+    <button type="button" class="w-full min-h-12 px-4 rounded-2xl bg-white border border-[#EDE6D3] flex items-center gap-3 text-left text-sm" data-test="savings-open-passes" @click="store.setSettingsOpen(true, 'passes')">
+      <font-awesome-icon icon="fa-solid fa-ticket" class="text-[#8A6A00]" />
+      <span class="flex-1 min-w-0"><b>我的周遊券</b>：照片、期限、官網</span>
+      <font-awesome-icon icon="fa-solid fa-chevron-right" class="text-xs text-[#8A8478]" />
+    </button>
+
     <DealsSection />
 
     <section v-if="base !== 'TWD'" class="flex flex-col gap-2" data-test="savings-cards">

@@ -8,9 +8,8 @@ import { useAuthStore } from '../stores/auth'
 import { useTripStore } from '../stores/trip'
 import { activePages } from './myPages'
 import { examplePages } from './examplePages'
-import { resolveLayoutMode } from '../composables/useLayoutMode'
-import { cleanMenu, fillLink, isSorted, placesOf, type LinkVars, type MenuPrefs } from '../utils/menuPrefs'
-import { DEFAULT_PHONE_BAR, type MenuItem } from '../data/menuItems'
+import { cleanMenu, fillLink, placesOf, type LinkVars, type MenuPrefs } from '../utils/menuPrefs'
+import type { MenuItem } from '../data/menuItems'
 import { localIsoDate, tripPhase } from '../utils/today'
 
 const KEY = 'easy_trip_menu_v1:'
@@ -23,11 +22,7 @@ const last = ref(read(LAST_KEY))
 
 const pages = computed<MenuItem[]>(() => [...examplePages.value, ...activePages.value].map(p => ({ id: p.id, to: `/pages/${p.id}`, label: p.name, icon: `fa-solid fa-${p.icon}`, group: 'added', color: p.color })))
 
-export const menuPrefs = computed<MenuPrefs>(() => {
-  const p = { ...stored.value, pages: pages.value }
-  // 沒排過的人在手機上用手機的預設順序
-  return isSorted(p) || resolveLayoutMode(window.innerWidth, window.innerHeight) !== 'phone' ? p : { ...p, ...placesOf(p), bar: [...DEFAULT_PHONE_BAR] }
-})
+export const menuPrefs = computed<MenuPrefs>(() => ({ ...stored.value, pages: pages.value }))
 const stored = computed<MenuPrefs>(() => {
   if (!useAuthStore().ready) return last.value
   const mine = doc.data.value, uid = collectionState.uid

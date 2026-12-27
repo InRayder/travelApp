@@ -73,13 +73,13 @@
     />
     </div>
     
-    <!-- AI Assistant FAB：行程頁、手機的今天頁不放，會蓋到內容（手機從「更多」或阿琵打開） -->
+    <!-- AI Assistant FAB：只有 iPad、電腦有，行程頁不放，會蓋到內容。手機從「更多」或阿琵打開 -->
     <button
-      v-if="aiAvailable && !isFullPage && !isMyPage && route.path !== '/' && !(isPhone && route.path === '/today')"
+      v-if="aiAvailable && !isPhone && !isFullPage && !isMyPage && route.path !== '/'"
       @click="store.isAiAssistantOpen = true"
       :class="layoutMode === 'tablet-portrait' ? 'bottom-28 right-6' : 'bottom-24 right-4'"
       class="no-print fixed z-40 w-14 h-14 rounded-full bg-gradient-to-r from-indigo-500 to-purple-600 text-white shadow-lg flex items-center justify-center hover:scale-110 transition-transform cursor-pointer"
-      aria-label="AI 助手"
+      aria-label="AI 助理"
     >
       <font-awesome-icon icon="wand-magic-sparkles" class="text-xl" />
     </button>

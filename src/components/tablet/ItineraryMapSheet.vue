@@ -123,7 +123,7 @@
         </div>
         <TabletDayExtras
           class="mt-4"
-          :backups="backups" :cost="cost"
+          :backups="backups" :cost="cost" :openBackups="openBackups"
           @add="emit('add-backup')"
           @edit="(b, i) => emit('edit-backup', b, i)"
           @promote="i => emit('promote-backup', i)"
@@ -160,6 +160,7 @@ const props = defineProps<{
   selectedIndex: number
   conflictIds: string[]
   backups: Event[]
+  openBackups?: number
   cost: CostSummary
   checkoutHotel: Event | null
   /** 行程體檢要處理的問題數 */

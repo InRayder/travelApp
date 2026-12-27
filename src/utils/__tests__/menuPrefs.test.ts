@@ -11,7 +11,7 @@ const flat = (p: MenuPrefs) => Object.values(placesOf(p)).flat().sort()
 
 describe('預設的選單', () => {
   it('跟以前一樣：手機 4 個、iPad 5 個，加上「更多」一項不漏', () => {
-    for (const [size, bar] of [[4, ['today', 'itinerary', 'guides', 'accounting']], [5, ['today', 'itinerary', 'guides', 'accounting', 'checklist']]] as const) {
+    for (const [size, bar] of [[4, ['today', 'itinerary', 'accounting', 'guides']], [5, ['today', 'itinerary', 'accounting', 'guides', 'checklist']]] as const) {
       const l = menuLayout(none, { ...opt, size })
       expect(ids(l.bar)).toEqual(bar)
       expect([...ids(l.bar), ...ids(l.trip), ...ids(l.mine)].sort()).toEqual(all)
@@ -31,11 +31,11 @@ describe('排選單', () => {
   it('手機底部的一格換掉：原本那個退到「更多」最前面，已經在別格就對調', () => {
     const three = (p: MenuPrefs) => ids(menuLayout(p, { ...opt, size: 3 }).bar)
     const a = putBar(none, three(none), 1, 'journal')
-    expect(three(a)).toEqual(['today', 'journal', 'guides'])
+    expect(three(a)).toEqual(['today', 'journal', 'accounting'])
     expect(ids(menuLayout(a, { ...opt, size: 3 }).trip)[0]).toBe('itinerary')
-    expect(three(putBar(a, three(a), 0, 'guides'))).toEqual(['guides', 'journal', 'today'])
+    expect(three(putBar(a, three(a), 0, 'accounting'))).toEqual(['accounting', 'journal', 'today'])
     const last = putBar(none, three(none), 2, 'help')
-    expect(placesOf(last).bar.slice(0, 4)).toEqual(['today', 'itinerary', 'help', 'guides'])
+    expect(placesOf(last).bar.slice(0, 4)).toEqual(['today', 'itinerary', 'help', 'accounting'])
     const empty = cleanMenu({ bar: ['today'], more: ['settings'], off: [] })
     expect(three(putBar(empty, ['today'], 2, 'settings'))).toEqual(['today', 'settings'])
     for (const p of [a, last]) expect(flat(p)).toEqual(all)
@@ -52,8 +52,8 @@ describe('排選單', () => {
   it('手機選單列滿了，新的排第 4 個；沒滿就接在後面', () => {
     expect([barSlot([1, 2, 3, 4, 5], 4), barSlot([1, 2], 4)]).toEqual([3, 2])
     const p = moveTo(none, 'journal', 'bar', 3)
-    expect(ids(menuLayout(p, { ...opt, size: 4 }).bar)).toEqual(['today', 'itinerary', 'guides', 'journal'])
-    expect(ids(menuLayout(p, { ...opt, size: 4 }).trip).slice(0, 2)).toEqual(['accounting', 'checklist'])
+    expect(ids(menuLayout(p, { ...opt, size: 4 }).bar)).toEqual(['today', 'itinerary', 'accounting', 'journal'])
+    expect(ids(menuLayout(p, { ...opt, size: 4 }).trip).slice(0, 2)).toEqual(['guides', 'checklist'])
   })
   it('排好之後才推出的功能進「更多」並標「新」；沒排過的不標', () => {
     const p = moveTo(none, 'guides', 'off')

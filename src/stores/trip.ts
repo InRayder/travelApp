@@ -105,6 +105,7 @@ export const useTripStore = defineStore('trip', {
         isAiAssistantOpen: false,
         // 空字串：手機版先顯示設定清單；有值：直接打開那一項
         settingsTab: '',
+        settingsAt: '',
         transportConflictIds: [] as string[],
         eventConflictIds: [] as string[],
         categories: createDefaultCategories(),
@@ -900,10 +901,11 @@ export const useTripStore = defineStore('trip', {
                 this.saveData()
             }
         },
-        setSettingsOpen(isOpen: boolean, tab: string = '') {
+        setSettingsOpen(isOpen: boolean, tab: string = '', at: string = '') {
             this.isSettingsOpen = isOpen
             if (isOpen) {
                 this.settingsTab = tab
+                this.settingsAt = at
             }
         },
         setInstallPrompt(event: any) {

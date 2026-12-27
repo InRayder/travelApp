@@ -46,7 +46,7 @@ export function buildAiInviteMessage(code: string, opts: { link: string; dailyLi
         '② 用 Google 帳號登入，就會自動開通',
         opts.link,
         '',
-        `（沒有自動開通的話，到「設定 → AI 助手」輸入邀請碼 ${code}${extra ? `；${extra}` : ''}）`,
+        `（沒有自動開通的話，到「設定 → AI 設定」輸入邀請碼 ${code}${extra ? `；${extra}` : ''}）`,
     ].join('\n')
 }
 

@@ -31,7 +31,7 @@
                 <template v-if="aiState === 'loading'">檢查中，大約 20 秒…</template>
                 <template v-else-if="aiState === 'done'">查完了，找到 {{ aiIssues.length }} 個</template>
                 <template v-else-if="aiState === 'error'"><span class="text-red-600">{{ aiError }}</span></template>
-                <template v-else-if="!aiAvailable">要先在「設定 → AI 助手」開通</template>
+                <template v-else-if="!aiAvailable">要先在「設定 → AI 設定」開通</template>
                 <template v-else>會用掉 1 次 AI</template>
               </div>
             </div>

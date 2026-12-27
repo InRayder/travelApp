@@ -97,7 +97,7 @@ Easy Trip 用 Firebase（Authentication＋Firestore）做 Google 登入與跨裝
 
 ## 8. App 提供的 AI（邀請碼＋每日上限）
 
-使用者不用自己申請 Gemini 金鑰：登入後在「設定 → AI 助手」輸入你發的邀請碼就能用，每天有次數上限。金鑰只在 Vercel 伺服器（`api/ai.js`、`api/_lib/aiHandler.js`），不會出現在前端程式、Firestore 或瀏覽器。
+使用者不用自己申請 Gemini 金鑰：登入後在「設定 → AI 設定」輸入你發的邀請碼就能用，每天有次數上限。金鑰只在 Vercel 伺服器（`api/ai.js`、`api/_lib/aiHandler.js`），不會出現在前端程式、Firestore 或瀏覽器。
 
 **1. 準備 Gemini 金鑰（建議另開一把專用的）**
 - [Google AI Studio](https://aistudio.google.com/app/apikey) 建立金鑰。若要超過免費額度，需要在該 Google Cloud 專案綁定帳單。
@@ -125,7 +125,7 @@ Easy Trip 用 Firebase（Authentication＋Firestore）做 Google 登入與跨裝
 設定完重新部署（環境變數改了不會套用到已經部署好的版本）。`package.json` 的 `engines.node` 已指定 24.x，Vercel 會自動用 Node 24（新版 Firebase 套件要求 Node 24.12 以上）。
 
 **4. 發邀請碼**
-- 用 `AI_ADMIN_EMAILS` 裡的帳號登入 → 設定 → AI 助手 → 「邀請碼管理」→ 產生邀請碼 → 按「分享邀請」。手機會打開系統分享（LINE、訊息…），電腦會複製一段邀請文字。
+- 用 `AI_ADMIN_EMAILS` 裡的帳號登入 → 設定 → AI 設定 → 「邀請碼管理」→ 產生邀請碼 → 按「分享邀請」。手機會打開系統分享（LINE、訊息…），電腦會複製一段邀請文字。
 - 邀請文字裡的連結長這樣：`https://你的網址/?ai=ABCD-2345`。對方點開、用 Google 登入後就會自動開通，不用輸入邀請碼，也不用自己的金鑰；自動開通失敗時，設定頁會打開並預先填好邀請碼。
 - 可設定可用人數、有效天數、每人每天次數；可作廢邀請碼（已開通的人不受影響）、調整個人上限或停用某個人。
 - 每日用量在台灣時間午夜歸零；AI 呼叫失敗不扣次數。
