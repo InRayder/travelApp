@@ -29,16 +29,16 @@
 
     <template v-if="got">
       <p v-if="put" class="mt-3 min-h-12 px-4 py-2 rounded-2xl bg-[#E3ECD6] text-[#2F4A1C] font-bold flex items-center" role="status" data-test="lot-done">
-        <span class="flex-1 min-w-0">{{ got.title }}排進 {{ dayText }} {{ put.time }}</span><button type="button" class="h-11 px-3 font-black underline" data-test="lot-undo" @click="undo">復原</button>
+        <span class="flex-1 min-w-0">{{ got.title }}排進{{ dayText }} {{ put.time }}</span><button type="button" class="h-11 px-3 font-black underline" data-test="lot-undo" @click="undo">復原</button>
       </p>
       <div v-else-if="store.canEditTrip" class="mt-3 flex gap-2">
-        <input v-model="time" type="time" class="h-14 w-[118px] px-3 rounded-2xl border border-[#D8CFBA] bg-white text-base tabular-nums" aria-label="排在幾點" data-test="lot-time" />
+        <input v-model="time" type="time" class="h-14 w-[142px] shrink-0 px-3 rounded-2xl border border-[#D8CFBA] bg-white text-base tabular-nums" aria-label="排在幾點" data-test="lot-time" />
         <button type="button" class="flex-1 h-14 rounded-2xl bg-[#E6B422] font-black text-[17px]" :disabled="!time" data-test="lot-put" @click="add">排進{{ dayText }}</button>
       </div>
     </template>
     <button v-if="pool.length" type="button" class="mt-2 w-full h-14 rounded-2xl font-black text-[17px] disabled:opacity-60" :class="got ? 'bg-[#F3ECDA]' : 'bg-[#E6B422]'" :disabled="shaking" data-test="lot-draw" @click="draw">{{ got ? '不要這個，再抽一次' : '抽一支' }}</button>
 
-    <button type="button" role="switch" :aria-checked="near" class="mt-3 w-full min-h-12 flex items-center gap-3 text-left" :disabled="locating" data-test="lot-near" @click="toggleNear">
+    <button v-if="all.length" type="button" role="switch" :aria-checked="near" class="mt-3 w-full min-h-12 flex items-center gap-3 text-left" :disabled="locating" data-test="lot-near" @click="toggleNear">
       <span class="flex-1 min-w-0"><span class="block text-[15px] font-bold">只抽附近的</span><span class="block text-[13px] text-[#6E695F]" data-test="lot-near-note">{{ nearNote }}</span></span>
       <span class="shrink-0 w-11 h-6 rounded-full p-0.5 transition-colors" :class="near ? 'bg-[#2F6B33]' : 'bg-[#CFC6AF]'"><span class="block w-5 h-5 rounded-full bg-white transition-transform" :class="near ? 'translate-x-5' : ''"></span></span>
     </button>
@@ -59,6 +59,7 @@ import { useTripStore } from '../../stores/trip'
 import type { Event, Guide } from '../../stores/types'
 import { dateText } from '../../utils/dayLabel'
 import { guideCategory } from '../../utils/guidePlan'
+import { dayIsoDate, localIsoDate } from '../../utils/today'
 import { lotTime, mealName, nearLots } from '../../utils/lot'
 import { kmText } from '../../utils/routeOrder'
 import { dollBox, dollInner } from '../mascot/doll'
@@ -72,14 +73,15 @@ const doll = computed(() => dollInner(homeOutfit.value, true)), box = computed((
 
 const kind = ref<LotKind>('meal'), now = ref(new Date())
 const KINDS = computed<{ id: LotKind; name: string }[]>(() => [{ id: 'meal', name: mealName(now.value) }, { id: 'cafe', name: '咖啡甜點' }, { id: 'spot', name: '去哪玩' }])
-const all = computed(() => lotPool({ guides: Object.entries(store.attractionGuides || {}).map(([key, guide]) => ({ key, guide })), backups: store.backups, days: store.days }).filter(l => l.kind === kind.value))
+const lots = computed(() => lotPool({ guides: Object.entries(store.attractionGuides || {}).map(([key, guide]) => ({ key, guide })), backups: store.backups, days: store.days }))
+const all = computed(() => lots.value.filter(l => l.kind === kind.value))
 
 // ---- 只抽附近的：位置只在這個視窗用，不存也不上傳 ----
 const near = ref(false), locating = ref(false), here = ref<{ lat: number; lng: number } | null>(null), noPlace = ref(false)
-const close1 = computed(() => here.value ? nearLots(all.value, here.value) : { near: [], lost: 0 })
-const pool = computed(() => near.value ? close1.value.near : all.value)
+const nearby = computed(() => here.value ? nearLots(all.value, here.value) : { near: [], lost: 0 })
+const pool = computed(() => near.value ? nearby.value.near : all.value)
 const nearNote = computed(() => locating.value ? '找現在的位置…' : noPlace.value ? '抓不到現在的位置，到瀏覽器設定允許位置再試'
-  : near.value && close1.value.lost ? `1 公里內；有 ${close1.value.lost} 個不知道位置，沒放進去` : '離現在的位置 1 公里內，走得到')
+  : near.value && nearby.value.lost ? `1 公里內；有 ${nearby.value.lost} 個不知道位置，沒放進去` : '離現在的位置 1 公里內，走得到')
 async function toggleNear() {
   reset()
   if (near.value) { near.value = false; return }
@@ -129,7 +131,7 @@ const about = computed(() => {
 const mapOf = (l: Lot) => `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent([l.title, l.place !== l.title ? l.place : ''].filter(Boolean).join(' '))}`
 
 // ---- 排進今天 ----
-const dayText = computed(() => { const d = store.days[lotSheet.day]; return d ? dateText(d.dateStr).replace(/（.*/, '') : '' })
+const dayText = computed(() => { const d = store.days[lotSheet.day]; return !d ? '' : dayIsoDate(store.startDate, lotSheet.day) === localIsoDate(now.value) ? '今天' : ` ${dateText(d.dateStr).replace(/（.*/, '')} ` })
 function add() {
   const l = got.value, day = lotSheet.day
   if (!l || !store.days[day] || !store.guardEdit()) return
@@ -169,9 +171,9 @@ watch(() => lotSheet.open, open => {
   now.value = new Date()
   near.value = noPlace.value = false
   here.value = null
-  // 下午先抽咖啡，其他時間先抽吃飯的
-  const h = now.value.getHours()
-  kind.value = h >= 14 && h < 17 ? 'cafe' : 'meal'
+  // 下午先抽咖啡，沒有就看吃飯的；都沒有才是去哪玩
+  const h = now.value.getHours(), order: LotKind[] = h >= 14 && h < 17 ? ['cafe', 'meal', 'spot'] : ['meal', 'cafe', 'spot']
+  kind.value = order.find(k => lots.value.some(l => l.kind === k)) || order[0]
 }, { immediate: true })
 watch(() => store.id, () => { lotSheet.open = false })
 onBeforeUnmount(() => clearTimeout(timer))

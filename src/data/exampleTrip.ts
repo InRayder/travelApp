@@ -201,7 +201,10 @@ export const EXAMPLE_TRIP: Partial<TripState> = {
     backups: [
         { title: 'teamLab 森林', location: '福岡 BOSS E・ZO', category: 'fun', time: '14:00', notes: '下雨或太冷時的室內備案', cost: 2400, lat: 33.5952, lng: 130.3617, ticketLink: 'https://www.teamlab.art/e/forest/' },
         { title: '福岡塔夜景', location: '百道濱', category: 'fun', time: '19:00', notes: '晚上有空再去', cost: 1000, lat: 33.5933, lng: 130.3515 },
-        { title: '柳川遊船', location: '柳川', category: 'fun', time: '10:00', notes: '冬季有暖桌船（こたつ舟）', cost: 1800, lat: 33.1630, lng: 130.4058 }
+        { title: '柳川遊船', location: '柳川', category: 'fun', time: '10:00', notes: '冬季有暖桌船（こたつ舟）', cost: 1800, lat: 33.1630, lng: 130.4058 },
+        { title: '因幡烏龍麵', location: '博多駅', category: 'food', time: '18:30', notes: '麵很軟，配牛蒡天婦羅', cost: 800, lat: 33.5898, lng: 130.4212 },
+        { title: '華味鳥 水炊鍋', location: '中洲', category: 'food', time: '18:30', notes: '人多時吃雞肉鍋', cost: 4500, lat: 33.5938, lng: 130.4057 },
+        { title: '鈴懸 甜點', location: '上川端町', category: 'food', time: '15:00', notes: '和菓子和草莓聖代', cost: 1200, lat: 33.5946, lng: 130.4084 }
     ] as Event[],
     days: [
         {
