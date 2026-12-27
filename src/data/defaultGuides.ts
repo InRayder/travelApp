@@ -127,7 +127,7 @@ export const DEFAULT_GUIDES: Record<string, Guide> = {
         tips: '園區非常大，強烈建議租借腳踏車。旁邊就是「海洋世界海之中道」水族館，可安排一日遊。',
         original_url: 'https://uminaka-park.jp/',
         media_type: 'web',
-        location: { name: '福岡・海之中道' },
+        location: { name: '福岡・海之中道', coordinates: [33.664, 130.364] },
         user_notes: '租腳踏車',
         status: 'want_to_go'
     },
@@ -148,23 +148,5 @@ export const DEFAULT_GUIDES: Record<string, Guide> = {
         location: { name: '福岡・天神' },
         user_notes: '逛街',
         status: 'want_to_go'
-    },
-    'AI 智能匯入教學': {
-        id: 'guide_ai_tutorial',
-        color: 'from-violet-500 to-fuchsia-600',
-        icon: 'fa-solid fa-wand-magic-sparkles',
-        desc: '這是一個強大的 AI 助手功能，可以幫您將 Instagram 貼文、部落格文章或任何旅遊資訊，一鍵轉換成精美的旅遊卡片！',
-        tags: ['AI助手', '自動匯入', '省時神器'],
-        highlights: [
-            '複製貼上：支援 IG 貼文內容或網誌文字',
-            '自動分析：AI 會自動抓取地點、重點與建議',
-            '一鍵生成：馬上建立專屬的旅遊卡片'
-        ],
-        tips: '1. 點擊上方的「AI 智能匯入」按鈕。\n2. 貼上您看到的旅遊資訊文字。\n3. 按下「開始分析」，AI 就會幫您整理好囉！',
-        original_url: '',
-        media_type: 'web',
-        location: { name: 'Easy Trip AI' },
-        user_notes: '試試看用 AI 幫我整理行程！',
-        status: 'planned'
     }
 }

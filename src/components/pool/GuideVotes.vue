@@ -23,22 +23,11 @@
 
 <script setup lang="ts">
 import { computed } from 'vue'
-import { setPick, tallyOf, type Pick } from '../../services/ideaPool'
-import { useTripStore } from '../../stores/trip'
-import { useNotificationStore } from '../../stores/notification'
+import { tallyOf, type Pick } from '../../services/ideaPool'
+import { useVote } from './useVote'
 
 const props = defineProps<{ poolId: string; compact?: boolean }>()
 const tally = computed(() => tallyOf(props.poolId))
-const notify = useNotificationStore()
-const store = useTripStore()
-
-const toggle = async (p: Pick) => {
-  if (!store.guardArchived()) return
-  try {
-    await setPick(props.poolId, tally.value.mine === p ? null : p)
-  } catch (e: any) {
-    console.error(e)
-    notify.add(String(e?.code || '').includes('permission') ? '投票被拒絕：請確認 firestore.rules 已更新' : '投票沒有存到，請稍後再試', 'error')
-  }
-}
+const vote = useVote()
+const toggle = (p: Pick) => vote(props.poolId, p)
 </script>

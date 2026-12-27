@@ -75,7 +75,7 @@ import { toAiError } from '../../services/geminiClient'
 import { experience, historyFor, pastTripCount } from '../../services/experience'
 import type { Event } from '../../stores/types'
 
-const props = defineProps<{ isOpen: boolean }>()
+const props = defineProps<{ isOpen: boolean; /** 只排這幾篇；沒給就排狀態是「想去」的 */ only?: string[] }>()
 const emit = defineEmits<{ (e: 'close'): void }>()
 const { zIndex } = useDynamicZIndex(toRef(props, 'isOpen'))
 const store = useTripStore()
@@ -93,7 +93,7 @@ const tallyFor = (key: string) => {
 }
 
 const candidates = computed<PoolCandidate[]>(() => {
-  const want = Object.entries(store.attractionGuides).filter(([, g]) => g.status === 'want_to_go').map(([key, guide]) => ({ key, guide }))
+  const want = Object.entries(store.attractionGuides).filter(([key, g]) => props.only ? props.only.includes(key) : g.status === 'want_to_go').map(([key, guide]) => ({ key, guide }))
   return rankPool(want).slice(0, 30).map(({ key, guide }) => {
     const t = tallyOf(poolIdOf(key, guide))
     return { key, guide, love: t.love, must: t.must }

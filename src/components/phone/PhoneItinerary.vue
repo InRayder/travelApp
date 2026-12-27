@@ -15,7 +15,7 @@
 
     <div class="sheet absolute inset-0 z-10 bg-[#FDFCF6] flex flex-col" :class="{ 'is-drag': dragging, 'is-round': snap !== 'full' || dragging }" :style="{ transform: `translateY(${offset}px)` }">
       <div ref="grab" class="shrink-0 px-4 touch-none">
-        <div class="h-5 grid place-items-center" data-test="phone-grab" @click="setSnap(snap === 'peek' ? 'half' : snap === 'half' ? 'full' : 'half')"><i class="w-11 h-[5px] rounded-full bg-[#CFC6AF]"></i></div>
+        <div class="h-5 grid place-items-center" data-test="phone-grab" @click="cycle"><i class="w-11 h-[5px] rounded-full bg-[#CFC6AF]"></i></div>
         <button type="button" class="w-full min-h-11 flex items-center gap-2 text-sm text-[#6A645A] whitespace-nowrap text-left" data-tour="check" data-test="day-more" :aria-label="`${dayTitle}的預訂、體檢和備案`" @click="menuOpen = true">
           <b class="text-[15px] text-[#2E2C29] tabular-nums">{{ dateText(day?.dateStr || '') }}</b>
           <span class="min-w-0 flex"><span v-if="area" class="truncate">{{ area.split('、')[0] }}</span><span class="shrink-0">{{ area ? '・' : '' }}{{ events.length }} 站</span></span>
@@ -26,7 +26,7 @@
       </div>
 
       <!-- 地圖最大時：一站一張小卡，左右滑，地圖跟著移 -->
-      <div v-if="snap === 'peek'" ref="caro" class="shrink-0 flex gap-2.5 overflow-x-auto no-scrollbar snap-x snap-mandatory px-5 pt-0.5 overscroll-x-contain" data-test="phone-caro" @scroll.passive="onCaro">
+      <div v-if="snap === 'peek'" ref="caro" class="shrink-0 flex gap-2.5 overflow-x-auto no-scrollbar snap-x snap-mandatory px-5 pt-0.5 overscroll-x-contain" data-test="phone-caro" @scroll.passive="cards.onScroll">
         <button v-for="(e, i) in events" :key="e.id || i" type="button" class="snap-center shrink-0 w-[calc(100%-26px)] h-[66px] px-3 rounded-2xl bg-white border-[1.5px] border-[#EAE3D0] flex items-center gap-3 text-left" @click="openSheet('how', { day: currentDayIndex, event: e })">
           <StopIcon :event="e" />
           <span class="flex-1 min-w-0"><b class="block truncate">{{ i + 1 }}. {{ e.title }}</b><span class="block text-sm text-[#6A645A] truncate">{{ [time(e.time), e.location, trip.recOf(e) && '到了'].filter(Boolean).join('・') }}</span></span>
@@ -74,6 +74,7 @@
 import { computed, defineAsyncComponent, nextTick, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue'
 import { useAiAvailable } from '../../composables/useAiAvailable'
 import { useLayoutMode } from '../../composables/useLayoutMode'
+import { useCaro, useMapDrawer } from '../../composables/useMapDrawer'
 import { buzz, openFind, openSheet, phoneToast, useOwnHeader } from '../../composables/usePhone'
 import { usePhoneActions } from '../../composables/usePhoneActions'
 import { quickPrefs } from '../../services/quick'
@@ -159,7 +160,7 @@ function reveal(id: string, block: ScrollLogicalPosition = 'center') {
   unfold.value = true
   void nextTick(() => list.value?.querySelector(`[data-stop="${CSS.escape(id)}"]`)?.scrollIntoView?.({ block, behavior: 'smooth' }))
 }
-watch(() => [props.currentDayIndex, store.id], () => { picked.value = null; unfold.value = false; legsOpen.clear(); if (list.value) list.value.scrollTop = 0; void nextTick(syncCaro) })
+watch(() => [props.currentDayIndex, store.id], () => { picked.value = null; unfold.value = false; legsOpen.clear(); if (list.value) list.value.scrollTop = 0; void nextTick(cards.sync) })
 watch(() => props.focus, f => { if (f) { if (snap.value === 'peek') setSnap('half'); void nextTick(() => reveal(f.id)) } }, { immediate: true })
 
 function arrive(e: Event) {
@@ -169,68 +170,18 @@ function arrive(e: Event) {
   picked.value = null
 }
 
-// ---- 地圖抽屜：full 只有時間軸，half 上面四成是地圖，peek 幾乎全是地圖 ----
-type Snap = 'full' | 'half' | 'peek'
-const ORDER: Snap[] = ['full', 'half', 'peek']
-const TOP = 54
+// ---- 地圖抽屜，和地圖、小卡互相帶 ----
 const root = ref<HTMLElement | null>(null), grab = ref<HTMLElement | null>(null), list = ref<HTMLElement | null>(null), caro = ref<HTMLElement | null>(null)
 const map = ref<{ fitAll?: () => void } | null>(null)
-const snap = ref<Snap>('full')
-const mapOn = ref(false)
-const full = ref(700)
-/** 日期列和導覽列一共占多高 */
-const dock = ref(150)
-const offs = computed(() => ({ full: TOP, half: Math.round(full.value * .42), peek: full.value - dock.value - 142 }))
-const dragging = ref(false)
-const dragY = ref(0)
-const offset = computed(() => dragging.value ? dragY.value : offs.value[snap.value])
-const mapHeight = computed(() => offs.value[snap.value === 'peek' ? 'peek' : 'half'] + 24)
-
-function measure() {
-  if (!root.value) return
-  const r = root.value.getBoundingClientRect(), strip = document.querySelector('[data-test="day-strip"]')?.getBoundingClientRect()
-  if (r.height) full.value = r.height
-  dock.value = strip?.height ? Math.max(100, r.bottom - strip.top) : 104
-}
-function setSnap(to: Snap) {
-  if (to === snap.value) return
-  if (to !== 'full') mapOn.value = true
-  snap.value = to
-  void nextTick(syncCaro)
+const cards = useCaro(caro, () => events.value.length, () => props.selectedIndex, i => emit('select-event', i))
+const { snap, mapOn, dock, dragging, offset, mapHeight, measure, setSnap, dragStart, dragBy, drop, grip, cycle } = useMapDrawer(root, 142, to => {
+  cards.sync()
   if (to !== 'full') setTimeout(() => map.value?.fitAll?.(), 340)
-}
-let from = 0
-const dragStart = () => { from = offs.value[snap.value] }
-const dragBy = (dy: number) => {
-  if (!dragging.value) { dragging.value = true; mapOn.value = true }
-  dragY.value = Math.max(TOP, Math.min(offs.value.peek, from + dy))
-}
-function drop(dy: number) {
-  const o = offs.value, at = ORDER.indexOf(snap.value)
-  let to = ORDER.reduce((a, b) => Math.abs(o[b] - dragY.value) < Math.abs(o[a] - dragY.value) ? b : a)
-  if (to === snap.value && Math.abs(dy) > 45) to = ORDER[Math.max(0, Math.min(2, at + Math.sign(dy)))]
-  dragging.value = false
-  swallowClick()
-  if (to !== snap.value) { setSnap(to); buzz() }
-}
-
-// ---- 地圖和卡片互相帶 ----
+})
 function fromMap(i: number) {
   emit('select-event', i)
-  if (snap.value === 'peek') scrollCaro(i, 'smooth')
+  if (snap.value === 'peek') cards.scrollTo(i, 'smooth')
   else reveal(keyOf(events.value[i], i), 'nearest')
-}
-const step = () => { const [a, b] = Array.from(caro.value?.children || []) as HTMLElement[]; return a && b ? b.offsetLeft - a.offsetLeft : 1 }
-const scrollCaro = (i: number, behavior: ScrollBehavior) => caro.value?.scrollTo?.({ left: step() * i, behavior })
-const syncCaro = () => scrollCaro(props.selectedIndex, 'auto')
-let caroTimer: ReturnType<typeof setTimeout> | undefined
-const onCaro = () => {
-  clearTimeout(caroTimer)
-  caroTimer = setTimeout(() => {
-    if (!caro.value) return
-    const i = Math.max(0, Math.min(events.value.length - 1, Math.round(caro.value.scrollLeft / step())))
-    if (i !== props.selectedIndex) { emit('select-event', i); buzz(6) }
-  }, 90)
 }
 
 // ---- 手勢：左右滑一站、按住拖曳、在最上面往下拉 ----
@@ -289,13 +240,7 @@ function endSort(cancelled: boolean) {
 const eventOf = (el: HTMLElement | null) => events.value[Number(el?.dataset.i)]
 const cleanups: (() => void)[] = []
 onMounted(() => {
-  measure()
-  let gy = 0, gdy = 0
-  cleanups.push(track(grab.value!, {
-    down: (_x, y) => { gy = y; gdy = 0; dragStart() },
-    move: (_x, y) => { if (!dragging.value && Math.abs(y - gy) < 6) return false; gdy = y - gy; dragBy(gdy); return true },
-    up: () => { if (dragging.value) drop(gdy) },
-  }))
+  cleanups.push(track(grab.value!, grip))
   cleanups.push(track(list.value!, {
     down(x, y, t, touch) {
       mode = ''; dx = dy = 0; x0 = x; y0 = y; byTouch = touch; top0 = list.value!.scrollTop
@@ -350,7 +295,7 @@ onMounted(() => {
 })
 watch([height, () => props.days.length], () => nextTick(measure))
 watch(tripsOpen, () => nextTick(measure))
-onBeforeUnmount(() => { cleanups.forEach(f => f()); clearTimeout(press); clearTimeout(caroTimer); cancelAnimationFrame(raf) })
+onBeforeUnmount(() => { cleanups.forEach(f => f()); clearTimeout(press); cards.stop(); cancelAnimationFrame(raf) })
 </script>
 
 <style scoped>
