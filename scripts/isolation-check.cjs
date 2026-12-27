@@ -3,7 +3,7 @@
  * 自己開伺服器放 dist，記下每一個連線（含 WebRTC 用的 UDP），和頁面自己說的結果互相對照。
  * 沒有過就回傳 1。需要 playwright。
  */
-const http = require('http'), dgram = require('dgram'), fs = require('fs'), path = require('path')
+const http = require('http'), dgram = require('dgram'), fs = require('fs'), path = require('path'), os = require('os')
 const { chromium } = require('playwright')
 const dist = path.join(__dirname, '../dist')
 const TYPE = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.png': 'image/png' }
@@ -28,14 +28,20 @@ async function serve(port) {
 (async () => {
     let udp = 0
     const u = dgram.createSocket('udp4'); u.on('message', () => udp++); u.bind(3478)
-    const b = await chromium.launch()
+    // 無痕視窗不做預先連線，會誤以為擋住了，所以要用一般的設定檔；不走代理，才看得到查了哪些網域
+    const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'iso-'))
+    const looked = q => [...new Set(fs.readFileSync(path.join(tmp, `${q}.json`), 'utf8').match(/iso-pre-[a-z]+\.invalid/g) || [])]
     const open = async (port, q) => {
         const hits = await serve(port)
-        const p = await b.newPage({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2 })
+        const b = await chromium.launchPersistentContext(path.join(tmp, `p${port}`), {
+            channel: 'chromium', viewport: { width: 390, height: 844 }, deviceScaleFactor: 2,
+            ignoreDefaultArgs: ['--disable-background-networking'], args: ['--no-proxy-server', `--log-net-log=${path.join(tmp, `${port}.json`)}`]
+        })
+        const p = await b.newPage()
         await p.goto(`http://127.0.0.1:${port}/isolation.html${q}`)
         await p.click('#start')
         await p.waitForSelector('body[data-report]', { timeout: 60000 })
-        return { hits, p, report: await p.evaluate(() => document.body.dataset.report), summary: await p.innerText('#summary') }
+        return { hits, p, b, report: await p.evaluate(() => document.body.dataset.report), summary: await p.innerText('#summary') }
     }
     const safe = await open(5310, '?safe')
     const safeUdp = udp
@@ -47,7 +53,11 @@ async function serve(port) {
     await full.p.waitForSelector('body[data-hang]', { timeout: 20000 })
     console.log(await full.p.innerText('#hang-result'))
     if (shot) await full.p.screenshot({ path: shot, fullPage: true })
-    const ok = !safe.hits.size && !safeUdp && /沒有漏/.test(safe.summary) && /沒有漏/.test(full.summary) && full.hits.size > 0 && udp > safeUdp
+    await Promise.all([safe.b.close(), full.b.close()])
+    const leaked = looked(5310), control = looked(5311)
+    fs.rmSync(tmp, { recursive: true, force: true })
+    console.log('預先連線查了哪些網域：只跑隔離框', leaked.join(' ') || '0', '｜對照', control.join(' ') || '0')
+    const ok = !leaked.length && control.length > 0 && !safe.hits.size && !safeUdp && /沒有漏/.test(safe.summary) && /沒有漏/.test(full.summary) && full.hits.size > 0 && udp > safeUdp
     console.log(ok ? '通過' : '沒過')
     process.exit(ok ? 0 : 1)
 })()
