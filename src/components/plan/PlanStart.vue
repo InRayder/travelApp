@@ -17,6 +17,10 @@
         <span class="block text-[17px] font-bold">匯入 Google 地圖清單</span>
         <span class="block text-sm text-[#5F5A50]">存過的地方全部變成「想去」，再來分天</span>
       </button>
+      <button type="button" :class="CARD" class="w-full text-left p-4" data-test="plan-copy" @click="openCopy()">
+        <span class="block text-[17px] font-bold">複製以前的行程</span>
+        <span class="block text-sm text-[#5F5A50]">選新的出發日，日期自動往後排</span>
+      </button>
       <button type="button" :class="CARD" class="w-full text-left p-4" data-test="open-trip-wizard" @click="$emit('ai')">
         <span class="flex items-center gap-2 text-[17px] font-bold"><font-awesome-icon icon="fa-solid fa-wand-magic-sparkles" class="text-[#8A6A06]" />AI 幫我排一趟</span>
         <span class="block text-sm text-[#5F5A50]">回答 5 題，整趟交給 AI，會用 AI 次數</span>
@@ -37,6 +41,7 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import MapScene from '../mascot/MapScene.vue'
+import { openCopy } from '../../services/copyTrip'
 import { CARD, usePlanFlow } from './planFlow'
 
 defineEmits<{ ai: []; blank: [] }>()

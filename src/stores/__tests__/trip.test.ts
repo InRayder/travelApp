@@ -105,11 +105,14 @@ describe('loadData', () => {
         expect(store.checklists.map(c => c.id)).toEqual(['pre-trip', 'checkout'])
     })
 
-    it('儲存的備案是空陣列時載入範例備案', () => {
-        localStorage.setItem(getTripStorageKey('t1'), JSON.stringify({ title: 'x', days: [], backups: [] }))
+    it('沒有備案欄位的舊資料載入範例備案；空陣列就是沒有備案，不補', () => {
         const store = useTripStore()
+        localStorage.setItem(getTripStorageKey('t1'), JSON.stringify({ title: 'x', days: [] }))
         store.loadData('t1')
         expect(store.backups.length).toBeGreaterThan(0)
+        localStorage.setItem(getTripStorageKey('t2'), JSON.stringify({ title: '東京', days: [], backups: [] }))
+        store.loadData('t2')
+        expect(store.backups).toEqual([])
     })
 
     it('切換行程時不會殘留前一個行程的導覽或設定', () => {

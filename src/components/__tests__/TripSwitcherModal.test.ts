@@ -9,6 +9,7 @@ vi.mock('../../services/cloudSync', () => ({ uploadLocalTrip: vi.fn(), deleteTri
 import TripSwitcherModal from '../TripSwitcherModal.vue'
 import ArchiveModal from '../ArchiveModal.vue'
 import { archiveDialog } from '../../services/archive'
+import { copyDialog } from '../../services/copyTrip'
 import { useTripListStore } from '../../stores/tripList'
 
 beforeEach(() => {
@@ -24,6 +25,13 @@ describe('TripSwitcherModal 新增行程', () => {
         await wrapper.setProps({ isOpen: true })
         await wrapper.find('[data-test="new-trip"]').trigger('click')
         expect(push).toHaveBeenCalledWith('/plan')
+        expect(wrapper.emitted('close')).toBeTruthy()
+    })
+    it('按「複製行程」關掉清單，打開複製視窗', async () => {
+        const wrapper = mount(TripSwitcherModal, { props: { isOpen: false }, global: { stubs: { 'font-awesome-icon': true, transition: false } } })
+        await wrapper.setProps({ isOpen: true })
+        await wrapper.find('[data-test="copy-trip-open"]').trigger('click')
+        expect(copyDialog.open).toBe(true)
         expect(wrapper.emitted('close')).toBeTruthy()
     })
 })

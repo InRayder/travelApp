@@ -121,9 +121,8 @@ export function normalizeSavedTrip(parsed: any): LoadedTripData {
             }
         })
     } else {
-        // 備案為空時放入範例備案，讓使用者看得到用法
-        const stored: Event[] = parsed.backups || []
-        backups = stored.length > 0 ? stored : clone(EXAMPLE_TRIP.backups || [])
+        // 只有很舊、還沒有備案欄位的資料才放範例；空陣列是「沒有備案」，補了別趟會跑出九州的備案
+        backups = parsed.backups || clone(EXAMPLE_TRIP.backups || [])
     }
     backups.forEach(backup => {
         if (!backup.id) backup.id = crypto.randomUUID()
