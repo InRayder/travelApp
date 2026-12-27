@@ -4,15 +4,18 @@ import { STICKER_BOX, stickerBox } from '../../utils/badge'
 import { drawOrder, regionOf, type Region } from '../../utils/collection'
 import { CARD_SIZES, CARD_THEMES, clipChars } from '../../utils/recapCards'
 import type { Outfit } from '../../utils/wardrobe'
+import { decodeWorld, frameOf, visitedOf, type MapFrame, type Spot, type World } from '../../utils/yearMap'
 import type { YearCard, YearRecap } from '../../utils/yearRecap'
 import { loadStickerArt } from '../collect/stickerArt'
 import { dollBox, dollSvg } from '../mascot/doll'
 import { loadImage } from '../recap/recapCardDraw'
 import { loadArtFonts } from '../recap/styles'
 import { BLUE, clip, curl, INK, light, mat, PEN, penLine, print, rect, shape, squig, sticky, tape, torn } from '../recap/styles/collageParts'
-import { at, box, fitLines, fitSize, HAND, newCanvas, shadow, text, W, wrap, type Ctx, type Pt } from '../recap/styles/kit'
+import { at, box, fitLines, fitSize, HAND, measure, newCanvas, shadow, text, W, wrap, type Ctx, type Pt } from '../recap/styles/kit'
 
 const H = CARD_SIZES.post.h
+/** 地圖那張照片裡面的大小 */
+const MAP_W = 908, MAP_H = 788
 const PEN_HAND = { f: HAND, c: INK }
 /** 每一趟一個顏色，字是白的 */
 const TRIP_COLORS = ['#8C2F2A', '#2F5D8A', '#8A4F12', '#3E6B45', '#6A4C93', '#A03A66', '#2B6F73']
@@ -22,25 +25,32 @@ export interface YearArt {
     photos: HTMLImageElement[]
     badges: { id: string; im: HTMLImageElement }[]
     doll: { im: HTMLImageElement; w: number; h: number } | null
-    /** 台灣、日本、韓國的地圖和去過的縣市；都沒去過是空的 */
-    maps: { map: Region[]; hit: Set<number> }[]
+    /** 世界地圖：去過的國家塗亮；沒有位置也不知道國家就是 null */
+    globe: { world: World; ids: string[]; spots: Spot[]; frame: MapFrame } | null
+    /** 去過台灣、日本、韓國時，再加上縣市和去過哪幾個 */
+    maps: { id: string; map: Region[]; hit: Set<number> }[]
 }
 
 const svgImage = (svg: string) => loadImage(`data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`)
 
 /** 照片、貼紙、阿琵和字型先載好；載不到的就不放 */
 export async function loadYearArt(r: YearRecap, on: Outfit): Promise<YearArt> {
-    const inAsia = r.trips.some(t => t.entry.path.some(p => p.lat > 21 && p.lat < 46 && p.lng > 117 && p.lng < 147))
     const doll = dollBox(on)
-    const [photos, badges, im, regions] = await Promise.all([
+    const [photos, badges, im, globe] = await Promise.all([
         Promise.all(r.photos.map(u => loadImage(u))),
         r.stickers.length ? loadStickerArt().then(draw => Promise.all(r.stickers.slice(0, 12).map(async s => ({ id: s.id, im: await svgImage(draw(s)) })))).catch(() => []) : [],
         svgImage(dollSvg(on)),
-        inAsia ? import('../../data/regions').then(m => Object.values(m.REGIONS)).catch(() => []) : [],
-        loadArtFonts(CARD_THEMES.find(t => t.art === 'collage')!, [r, '年的旅行做好了到目前為止出門一趟每個月都在哪去了直線距離座城市國家今年最愛明年還想去收集張貼紙再見下一趟要去哪裡呢謝謝起出門的日子旅費花明天就發還有收護照裡']),
+        loadGlobe(r).catch(e => { console.warn('[year] 地圖載不到', e); return null }),
+        loadArtFonts(CARD_THEMES.find(t => t.art === 'collage')!, [r, '年的旅行做好了到目前為止出門一趟每個月都在哪去了直線距離座城市國家今年最愛明年還想去收集張貼紙再見下一趟要去哪裡呢謝謝起出門的日子旅費花明天就發還有收護照裡','和誰出門一個人起國內旅伴計畫實際排進行程沒去成臨時多想清單等只算這台裝置上的這數字搭電車段飛平均最長寫日記帳筆類型圖鑑到現在就地點美食、…0123456789/']),
     ])
-    const maps = regions.map(map => ({ map, hit: new Set(r.trips.flatMap(t => t.entry.path).map(p => regionOf(p.lat, p.lng, map)).filter((c): c is number => c != null)) }))
-    return { r, photos: photos.filter(x => !!x), badges: badges.flatMap(b => (b.im ? [{ id: b.id, im: b.im }] : [])), doll: im && { im, w: doll[2], h: doll[3] }, maps: maps.some(m => m.hit.size) ? maps : [] }
+    const regions = globe?.ids.some(id => ['tw', 'jp', 'kr'].includes(id)) ? await import('../../data/regions').then(m => m.REGIONS).catch(() => ({})) as Record<string, Region[]> : {}
+    const maps = Object.entries(regions).filter(([id]) => globe!.ids.includes(id)).map(([id, map]) => ({ id, map, hit: new Set(globe!.spots.map(p => regionOf(p.lat, p.lng, map)).filter((c): c is number => c != null)) }))
+    return { r, photos: photos.filter(x => !!x), badges: badges.flatMap(b => (b.im ? [{ id: b.id, im: b.im }] : [])), doll: im && { im, w: doll[2], h: doll[3] }, globe, maps }
+}
+
+async function loadGlobe(r: YearRecap): Promise<YearArt['globe']> {
+    const world = decodeWorld((await import('../../data/worldMap.json')).default as Record<string, number[][]>), { ids, spots } = visitedOf(r.trips, world), frame = frameOf(world, ids, spots, MAP_W / MAP_H)
+    return frame && { world, ids, spots, frame }
 }
 
 /** 圖鑑的貼紙本來就有白邊，只加影子；w 是寬 */
@@ -125,14 +135,28 @@ function months(c: Ctx, a: YearArt) {
     if (extra) badge(c, a, extra.id, 545, 1265, -0.1, 170)
 }
 
-/** 去過的縣市塗成紅色，畫面剛好框住它們 */
-function paintMap(c: Ctx, a: YearArt, w: number, h: number): (lat: number, lng: number) => Pt {
-    const k = 0.82, pts = a.maps.flatMap(m => m.map.filter(f => m.hit.has(f.c)).flatMap(f => f.p))
-    let x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity
-    // 太小的離島不拿來決定範圍
-    for (const p of pts) if (p.length > 16) for (let i = 0; i < p.length; i += 2) { x0 = Math.min(x0, p[i]); x1 = Math.max(x1, p[i]); y0 = Math.min(y0, p[i + 1]); y1 = Math.max(y1, p[i + 1]) }
-    const span = Math.max((x1 - x0) * k / w, (y1 - y0) / h, 3.2 / h) * 1.6, cx = (x0 + x1) / 2, cy = (y0 + y1) / 2
-    const X = (lng: number) => (lng - cx) * k / span, Y = (lat: number) => (cy - lat) / span
+const LAND = '#F2EFDC', VISITED = '#F0A183', STAYED = '#D9553F'
+/** 周邊國家用淡色，去過的國家塗亮；台灣、日本、韓國去過的縣市再深一點 */
+function paintMap(c: Ctx, g: NonNullable<YearArt['globe']>, maps: YearArt['maps']): (lat: number, lng: number) => Pt {
+    const { frame: f } = g, w = MAP_W, h = MAP_H
+    const X = (lng: number) => (lng - f.lng) / f.w * w, Y = (lat: number) => (f.lat - lat) / f.h * h
+    /** 經度轉到畫面這一圈 */
+    const turn = (lng: number) => lng + Math.round((f.lng - lng) / 360) * 360
+    const draw = (rings: number[][], fill: string, stroke: string, line: number) => {
+        c.beginPath()
+        for (const p of rings) for (const by of [-360, 0, 360]) {
+            let x0 = Infinity, x1 = -Infinity
+            for (let i = 0; i < p.length; i += 2) { const x = X(p[i] + by); x0 = Math.min(x0, x); x1 = Math.max(x1, x) }
+            if (x1 < -w / 2 || x0 > w / 2) continue
+            for (let i = 0; i < p.length; i += 2) c[i ? 'lineTo' : 'moveTo'](X(p[i] + by), Y(p[i + 1]))
+            c.closePath()
+        }
+        c.fillStyle = fill
+        c.fill()
+        c.strokeStyle = stroke
+        c.lineWidth = line
+        c.stroke()
+    }
     c.save()
     c.beginPath()
     c.rect(-w / 2, -h / 2, w, h)
@@ -140,17 +164,13 @@ function paintMap(c: Ctx, a: YearArt, w: number, h: number): (lat: number, lng: 
     c.fillStyle = '#B9D7DD'
     c.fillRect(-w / 2, -h / 2, w, h)
     c.lineJoin = 'round'
-    for (const { map, hit } of a.maps) for (const f of drawOrder(map)) {
-        c.beginPath()
-        for (const p of f.p) { for (let i = 0; i < p.length; i += 2) c[i ? 'lineTo' : 'moveTo'](X(p[i]), Y(p[i + 1])); c.closePath() }
-        c.fillStyle = hit.has(f.c) ? '#D9553F' : '#F2EFDC'
-        c.fill()
-        c.strokeStyle = '#9DB6A8'
-        c.lineWidth = 2
-        c.stroke()
-    }
+    // 有縣市地圖的，那一國改用縣市畫，海岸線才對得起來
+    const fine = new Set(maps.map(m => m.id)), rest = Object.keys(g.world).filter(id => !fine.has(id))
+    for (const id of rest) if (!g.ids.includes(id)) draw(g.world[id], LAND, '#B9BFA6', 2)
+    for (const id of rest) if (g.ids.includes(id)) draw(g.world[id], VISITED, '#FFF6EA', 3)
+    for (const { map, hit } of maps) for (const q of drawOrder(map)) draw(q.p, hit.has(q.c) ? STAYED : VISITED, '#FBD3BF', f.h > 14 ? 1 : 2)
     c.restore()
-    return (lat, lng) => [X(lng), Y(lat)]
+    return (lat, lng) => [X(turn(lng)), Y(lat)]
 }
 
 /** 地圖四周可以貼貼紙的位置 */
@@ -158,7 +178,7 @@ const SLOTS: Pt[] = [[-355, -285], [355, -285], [-355, 290], [355, 290], [0, -29
 /** 每座城市的貼紙貼在離它最近的空位，畫一條線連回去，才不會蓋住地圖 */
 function pinCities(c: Ctx, a: YearArt, xy: (lat: number, lng: number) => Pt) {
     const where = new Map<string, Pt>()
-    for (const p of a.r.trips.flatMap(t => t.entry.path)) { const n = nearestCity(p); if (n && !where.has(`city:${n.country}:${n.name}`)) where.set(`city:${n.country}:${n.name}`, xy(p.lat, p.lng)) }
+    for (const p of a.globe?.spots || []) { const n = nearestCity(p); if (n && !where.has(`city:${n.country}:${n.name}`)) where.set(`city:${n.country}:${n.name}`, xy(p.lat, p.lng)) }
     const free = [...SLOTS], put: { id: string; from: Pt; to: Pt }[] = []
     for (const id of cityBadges(a).slice(0, 6)) {
         const from = where.get(id)
@@ -181,15 +201,16 @@ function pinCities(c: Ctx, a: YearArt, xy: (lat: number, lng: number) => Pt) {
 function map(c: Ctx, a: YearArt) {
     const { r } = a, count = [r.countries.length ? `${r.countries.length} 個國家` : '', r.cities.length ? `${r.cities.length} 座城市` : ''].filter(Boolean).join('，')
     const names = clipChars((r.cities.length ? r.cities : r.countries).join('、'), 26)
-    if (a.maps.length) {
+    if (a.globe) {
+        const g = a.globe
         at(c, 540, 510, 0.012, 1, () => {
             curl(c, -480, -420, 960, 840)
             shape(c, rect(c, -480, -420, 960, 840), [-480, -420, 960, 840], '#FCFCFA', 1, { fa: 0.35 })
-            pinCities(c, a, paintMap(c, a, 908, 788))
+            pinCities(c, a, paintMap(c, g, a.maps))
         })
         tape(c, 540, 88, -0.04, 300, '#8CC5D6', 'dot', '#F2FCFF')
     } else {
-        // 日本、台灣、韓國以外沒有地圖：把城市寫在筆記紙上
+        // 不知道去了哪一國、也沒有位置：把城市寫在筆記紙上
         at(c, 540, 510, -0.014, 1, () => {
             curl(c, -440, -420, 880, 840)
             shape(c, rect(c, -440, -420, 880, 840), [-440, -420, 880, 840], '#FCFAF3', 1, { fa: 0.35 })
@@ -202,8 +223,146 @@ function map(c: Ctx, a: YearArt) {
         })
         clip(c, 860, 90, 0.05)
     }
-    if (!a.maps.length) cityBadges(a).slice(0, 2).forEach((id, i) => badge(c, a, id, i ? 230 : 850, 850, i ? -0.1 : 0.1, 205))
+    if (!a.globe) cityBadges(a).slice(0, 2).forEach((id, i) => badge(c, a, id, i ? 230 : 850, 850, i ? -0.1 : 0.1, 205))
     label(c, 540, 1140, -0.014, 820, 230, '#fff', 8, [{ t: count, s: 78 }, { t: names, s: 48, c: '#4B5A63' }])
+}
+
+/** 只翻得到幾趟的行程時，在最下面註明 */
+function partly(c: Ctx, r: YearRecap, y = 1300) {
+    if (r.known < r.trips.length) text(c, `只算這台裝置上有的 ${r.known} 趟`, 540, y, { f: HAND, s: 40, c: '#fff', al: 'center' })
+}
+/** 一個人的小圖示，(x, y) 是腳底中間 */
+function person(c: Ctx, x: number, y: number, h: number, col: string) {
+    c.fillStyle = col
+    c.beginPath()
+    c.arc(x, y - h * .74, h * .22, 0, Math.PI * 2)
+    c.fill()
+    box(c, x - h * .33, y - h * .46, h * .66, h * .46, [h * .3, h * .3, 4, 4])
+    c.fill()
+}
+
+function people(c: Ctx, a: YearArt) {
+    const { r } = a, p = r.people!, out = p.abroad > 0, n = out ? p.abroadMates : p.mates
+    at(c, 540, 300, -0.014, 1, () => {
+        torn(c, -470, -230, 940, 460, '#fff', 11, 1)
+        const when = r.live ? '今年' : `${r.year} 年`
+        text(c, n ? `${when}一起${out ? '出國' : '出門'}的有` : when, -410, -130, { ...PEN_HAND, s: 62 })
+        if (n) {
+            const w = measure(c, String(n), { f: HAND, s: 250 })
+            text(c, n, -410, 130, { f: HAND, s: 250, c: PEN })
+            text(c, '個人', -390 + w, 130, { ...PEN_HAND, s: 84 })
+        } else text(c, out ? '一個人出國' : '一個人出門', -410, 80, { f: HAND, s: 130, c: PEN })
+        text(c, out ? `出國 ${p.abroad} 趟，在國外 ${p.abroadDays} 天` : `一共 ${r.totals.trips} 趟，${r.totals.days} 天`, -410, 200, { ...PEN_HAND, s: 50 })
+    })
+    const rows = p.trips.slice(-6), h = 150 + rows.length * 92
+    at(c, 540, 580 + h / 2, 0.008, 1, () => {
+        const w = 940, top = -h / 2
+        curl(c, -w / 2, top, w, h)
+        shape(c, rect(c, -w / 2, top, w, h), [-w / 2, top, w, h], '#FCFAF3', 1, { fa: 0.35 })
+        text(c, '每一趟有幾個旅伴', -410, top + 82, { f: HAND, c: BLUE, s: 56 })
+        rows.forEach((t, i) => {
+            const y = top + 172 + i * 92, name = clipChars(t.place, 7)
+            text(c, `${t.month} 月`, -410, y, { ...PEN_HAND, s: 42, c: '#4B5A63' })
+            text(c, name, -285, y, { ...PEN_HAND, s: fitSize(c, name, 205, { s: 50, f: HAND }) })
+            const shown = Math.min(t.mates, 7)
+            for (let k = 0; k < shown; k++) person(c, -40 + k * 48, y + 8, 60, '#2F5D8A')
+            text(c, t.mates ? `${t.mates} 人` : '自己一個人', t.mates ? 415 : -62, y, { ...PEN_HAND, s: 46, al: t.mates ? 'right' : 'left', c: t.mates ? INK : '#4B5A63' })
+        })
+    })
+    tape(c, 540, 574, 0.03, 260, '#F0C24B', 'grid', '#FFF7DA')
+    if (rows.length < 5) apei(c, a, 760, 1270, 1270 - 600 - h, 520)
+    partly(c, r)
+}
+
+function plan(c: Ctx, a: YearArt) {
+    const { r } = a, p = r.plan!, gone = p.skipped.length
+    at(c, 540, 390, 0.006, 1, () => {
+        torn(c, -480, -310, 960, 620, '#fff', 12, 1)
+        text(c, `排了 ${p.planned} 個地方`, -420, -190, { ...PEN_HAND, s: 84 })
+        const w = 840, cut = gone ? Math.max(24, w * gone / p.planned) : 0
+        c.fillStyle = '#2F5D8A'
+        box(c, -420, -130, w - cut - (gone ? 5 : 0), 74, gone ? [10, 0, 0, 10] : 10)
+        c.fill()
+        if (gone) { c.fillStyle = '#D9553F'; box(c, 420 - cut, -130, cut, 74, [0, 10, 10, 0]); c.fill() }
+        const key = (x: number, col: string, label: string, n: number) => {
+            c.fillStyle = col
+            box(c, x, -4, 34, 34, 6)
+            c.fill()
+            text(c, label, x + 50, 28, { ...PEN_HAND, s: 48 })
+            text(c, n, x, 190, { f: HAND, s: 170, c: INK })
+        }
+        key(-420, '#2F5D8A', '去了', p.went)
+        key(-60, '#D9553F', '沒去成', gone)
+        if (p.extra) text(c, `另外臨時多去了 ${p.extra} 個地方`, -420, 262, { ...PEN_HAND, s: 46, c: '#4B5A63' })
+    })
+    tape(c, 540, 82, -0.03, 260, '#EDA9BA', 'leaf', '#FFF1F3')
+    const tall = 480, y = 1000
+    if (gone) at(c, 300, y, -0.035, 1, () => {
+        sticky(c, 500, tall, '#F6D568', 1)
+        text(c, '下次補上', -210, -150, { ...PEN_HAND, s: 58, c: PEN })
+        p.skipped.slice(0, gone > 4 ? 3 : 4).forEach((n, i) => { const s = clipChars(n, 10); text(c, s, -210, -72 + i * 72, { ...PEN_HAND, s: fitSize(c, s, 420, { s: 50, f: HAND }) }) })
+        if (gone > 4) text(c, `還有 ${gone - 3} 個`, -210, 144, { ...PEN_HAND, s: 46, c: '#5C5540' })
+    })
+    else apei(c, a, 300, 1255, 480, 480)
+    const side: [number, string, string][] = [[p.wishes, '個想去的', '還沒排進行程'], [p.upcoming, '趟排好了', '等著出發']]
+    side.filter(s => s[0]).forEach(([n, unit, note], i, l) => at(c, 790, l.length > 1 ? 870 + i * 265 : y, i ? -0.03 : 0.03, 1, () => {
+        sticky(c, 450, 240, i ? '#BFD9A8' : '#A9D3E0', 1)
+        const nw = measure(c, String(n), { f: HAND, s: 110 })
+        text(c, n, -190, 24, { f: HAND, s: 110, c: INK })
+        text(c, unit, -172 + nw, 24, { ...PEN_HAND, s: fitSize(c, unit, 372 - nw, { s: 52, f: HAND }) })
+        text(c, note, -190, 90, { ...PEN_HAND, s: 46 })
+    }))
+    if (gone && !side.some(s => s[0])) apei(c, a, 800, 1255, 480, 420)
+    partly(c, r)
+}
+
+function nums(c: Ctx, a: YearArt) {
+    const { r } = a, colors = ['#F6D568', '#A9D3E0', '#F3B6C2', '#BFD9A8', '#F6D568', '#A9D3E0'], n = r.nums.length, rows = Math.ceil(n / 2), step = rows > 2 ? 345 : 440
+    label(c, 540, 150, -0.008, 900, 170, '#fff', 14, [{ t: r.live ? '今年的數字' : `${r.year} 年的數字`, s: 84 }])
+    r.nums.forEach((x, i) => {
+        const wide = i === n - 1 && n % 2 === 1
+        at(c, wide ? 540 : i % 2 ? 790 : 290, 440 + Math.floor(i / 2) * step, [-0.03, 0.025, 0.02, -0.03, -0.015, 0.03][i], 1, () => {
+            sticky(c, 460, 310, colors[i], 1)
+            const t = x.n.toLocaleString(), uw = measure(c, x.unit, { f: HAND, s: 50 })
+            text(c, x.label, -190, -75, { ...PEN_HAND, s: 52 })
+            const s = fitSize(c, t, 365 - uw, { s: 160, f: HAND }), w = measure(c, t, { f: HAND, s })
+            text(c, t, -190, 85, { f: HAND, s, c: INK })
+            text(c, x.unit, -176 + w, 85, { ...PEN_HAND, s: 50 })
+        })
+    })
+}
+
+function collect(c: Ctx, a: YearArt) {
+    const { r } = a, prog = r.progress, top = r.tops[0].n, h1 = 190 + r.tops.length * 96, y1 = 60 + h1 / 2
+    at(c, 540, y1, -0.008, 1, () => {
+        torn(c, -480, -h1 / 2, 960, h1, '#fff', 15, 1)
+        text(c, r.live ? '今年去最多的' : `${r.year} 年去最多的`, -420, -h1 / 2 + 108, { ...PEN_HAND, s: 76 })
+        r.tops.forEach((t, i) => {
+            const y = -h1 / 2 + 200 + i * 96
+            text(c, t.name, -420, y, { ...PEN_HAND, s: fitSize(c, t.name, 210, { s: 52, f: HAND }) })
+            c.fillStyle = '#2F5D8A'
+            box(c, -190, y - 45, Math.max(16, 480 * t.n / top), 56, [0, 10, 10, 0])
+            c.fill()
+            text(c, `${t.n} 個`, -190 + Math.max(16, 480 * t.n / top) + 18, y, { ...PEN_HAND, s: 48 })
+        })
+    })
+    if (!prog.length) { apei(c, a, 540, 1290, Math.min(560, 1200 - y1 - h1 / 2)); return }
+    const h = 150 + prog.length * 104, y = Math.max(60 + h1 + 60 + h / 2, 1290 - h / 2)
+    at(c, 540, y, 0.01, 1, () => {
+        const w = 940, t0 = -h / 2
+        curl(c, -w / 2, t0, w, h)
+        shape(c, rect(c, -w / 2, t0, w, h), [-w / 2, t0, w, h], '#FCFAF3', 1, { fa: 0.35 })
+        text(c, '圖鑑到現在', -410, t0 + 90, { f: HAND, c: BLUE, s: 64 })
+        prog.forEach((p, i) => {
+            const yy = t0 + 180 + i * 104
+            text(c, p.label, -410, yy, { ...PEN_HAND, s: 50 })
+            c.fillStyle = '#E4DEC9'
+            box(c, -270, yy - 38, 450, 40, 20)
+            c.fill()
+            if (p.have) { c.fillStyle = '#3E6B45'; box(c, -270, yy - 38, Math.max(40, 450 * p.have / p.all), 40, 20); c.fill() }
+            text(c, `${p.have} / ${p.all}`, 415, yy, { ...PEN_HAND, s: 50, al: 'right' })
+        })
+    })
 }
 
 function best(c: Ctx, a: YearArt) {
@@ -282,7 +441,7 @@ export function drawYearCard(a: YearArt, kind: YearCard, scale = 1, money = fals
     const [el, c] = newCanvas(Math.round(W * scale), Math.round(H * scale))
     c.scale(scale, scale)
     mat(c, 0, H)
-    ;({ cover, months, map, best, stickers, end: (q: Ctx, x: YearArt) => end(q, x, money) })[kind](c, a)
+    ;({ cover, months, map, people, plan, nums, best, stickers, collect, end: (q: Ctx, x: YearArt) => end(q, x, money) })[kind](c, a)
     light(c, H)
     return el
 }

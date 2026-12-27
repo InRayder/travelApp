@@ -2,6 +2,8 @@ import { exampleYear } from '../../data/yearExample'
 import { describe, expect, it } from 'vitest'
 import type { Sticker } from '../collection'
 import type { PassportEntry } from '../passport'
+import { buildTripSide } from '../tripSide'
+import type { Day } from '../../stores/types'
 import { buildYearRecap, nextTripOf, yearCards, yearsOf } from '../yearRecap'
 
 const entry = (o: Partial<PassportEntry>): PassportEntry => ({
@@ -53,6 +55,32 @@ describe('年度回顧', () => {
         const r = build(2026, { stickers: [sticker('kind:shrine', '2026-10-30'), sticker('kind:shrine', '2026-10-31'), sticker('city:tw:台南', '2026-02-14'), sticker('ach:first', '2025-12-30')] })
         expect(r.stickerCount).toBe(3)
         expect(r.stickers.map(s => s.id)).toEqual(['city:tw:台南', 'kind:shrine'])
+    })
+    it('和幾個人出過國：同名算一個，國內的另外算；分不出自己的那趟扣掉一個', () => {
+        const side = (mates: string[], unsure = false) => ({ mates, unsure, planned: 3, skipped: [], extra: 0 })
+        const p = build(2026, { sides: { a: side(['小美', '媽媽']), b: side(['小美', '阿 德']) } }).people!
+        expect(p).toMatchObject({ abroad: 1, abroadDays: 5, abroadMates: 2, mates: 3, solo: 0 })
+        expect(p.trips).toEqual([{ place: '台南', month: 2, mates: 2 }, { place: '日本', month: 10, mates: 2 }])
+        expect(build(2026, { sides: { b: side(['阿哲', '小美'], true) } }).people!.abroadMates).toBe(1)
+        expect(build().people).toBeNull()
+    })
+    it('計畫和實際：沒去的、臨時多去的；只有一部分行程翻得到時看得出來', () => {
+        const day = { events: [{ id: '1', title: '錦市場', category: 'food' }, { id: '2', title: '貴船神社', category: 'fun' }, { id: '3', title: '飯店', category: 'stay' }] } as unknown as Day
+        const stop = (s: 'visited' | 'skipped', x = false) => ({ s, x, by: 'manual' as const, d: '', t: '', at: '' })
+        const b = buildTripSide({ days: [day], stops: { 2: stop('skipped'), x: stop('visited', true) }, names: ['我', '小美'], myNames: [], owner: false })
+        expect(b).toEqual({ mates: ['小美'], unsure: false, planned: 2, skipped: ['貴船神社'], extra: 1 })
+        const r = build(2026, { sides: { b }, upcoming: 2 })
+        expect(r.plan).toEqual({ planned: 2, went: 1, skipped: ['貴船神社'], extra: 1, wishes: 2, upcoming: 2 })
+        expect([r.known, r.trips.length]).toEqual([1, 2])
+        expect(buildTripSide({ days: [], stops: {}, names: ['阿哲', '小美'], myNames: ['小美'], owner: true }).mates).toEqual(['阿哲'])
+        expect(buildTripSide({ days: [], stops: {}, names: ['阿哲', '小美'], myNames: [], owner: false }).unsure).toBe(true)
+    })
+    it('去最多的類型：同一個地方只算一次；電車和飛行加起來', () => {
+        const f = { v: 1, title: '', start: '', end: '', hits: {}, updatedAt: '', places: [{ n: '八坂神社', d: '', k: 'shrine' as const }, { n: '八坂 神社', d: '', k: 'shrine' as const }, { n: '錦市場', d: '', k: 'market' as const, f: 'street' as const }, { n: '伏見稻荷', d: '', k: 'shrine' as const }], moves: [{ d: '', rail: 3, fly: 1700 }, { d: '', rail: 2, fly: 0 }] }
+        const r = build(2026, { facts: { b: f, c: f } })
+        expect(r.tops).toEqual([{ name: '神社', n: 2 }, { name: '市場', n: 1 }, { name: '小吃', n: 1 }])
+        expect(r.nums.slice(0, 2)).toEqual([{ label: '搭了電車', n: 5, unit: '段' }, { label: '飛了', n: 1700, unit: '公里' }])
+        expect(yearCards(r)).toContain('collect')
     })
     it('沒東西的卡片不放', () => {
         expect(yearCards(build())).toEqual(['cover', 'months', 'map', 'best', 'end'])
