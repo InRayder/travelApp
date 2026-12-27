@@ -22,7 +22,7 @@
       <div v-else-if="!desk" class="absolute inset-0 flex items-center justify-center text-white/80" role="status">{{ fetching ? '從雲端拿手札…' : '打開手札…' }}</div>
       <template v-if="desk && ui">
         <div class="jv-tip" :class="{ on: ui.tip }" role="status" data-test="journal-tip">{{ ui.tip }}</div>
-        <div v-if="ui.locked || ui.zoom > 1.01" class="jv-zoom jn-ui" data-test="journal-zoom">
+        <div v-if="zoomed" class="jv-zoom jn-ui" data-test="journal-zoom">
           <button type="button" aria-label="縮小" @click="desk.zoomTo(ui.zoom / 1.5 < 1.1 ? 1 : ui.zoom / 1.5)"><font-awesome-icon icon="fa-solid fa-minus" /></button>
           <output>{{ Math.round(ui.zoom * 100) }}%</output>
           <button type="button" aria-label="放大" @click="desk.zoomTo(ui.zoom * 1.5)"><font-awesome-icon icon="fa-solid fa-plus" /></button>
@@ -32,7 +32,11 @@
           <button v-for="(p, n) in pageTabs" :key="p.id" type="button" class="jn-ui" :aria-pressed="n === ui.cur" data-test="journal-page" @click="desk.turn(n)">{{ p.name || `第 ${n} 頁` }}</button>
           <button v-if="!ui.reading" type="button" class="jn-ui" aria-label="在這頁後面加一頁" data-test="journal-add-page" @click="desk.addPage()"><font-awesome-icon icon="fa-solid fa-plus" /></button>
         </div>
-        <button v-if="!ui.locked && ui.zoom <= 1.01" type="button" class="jv-spread jn-ui" :aria-label="ui.two ? '現在左右攤開，改成一次一頁' : '現在一次一頁，改成左右攤開'" data-test="journal-spread" @click="desk.setSpread(ui.two ? 'one' : 'two')"><font-awesome-icon :icon="ui.two ? 'fa-solid fa-book-open' : 'fa-regular fa-file'" />{{ ui.two ? '兩頁' : '一頁' }}</button>
+        <div class="jv-sides jn-ui" role="group" aria-label="看哪一頁">
+          <button type="button" aria-label="左頁" :disabled="!ui.cur" :aria-pressed="!ui.two && ui.cur % 2 === 1" data-test="journal-side-left" @click="desk.side(true)"><i class="l"></i></button>
+          <button type="button" aria-label="右頁" :disabled="!hasRight" :aria-pressed="!ui.two && ui.cur % 2 === 0" data-test="journal-side-right" @click="desk.side(false)"><i class="r"></i></button>
+          <button v-if="!zoomed" type="button" aria-label="兩頁一起看" :aria-pressed="ui.two" data-test="journal-side-both" @click="desk.setSpread('two')"><i class="l r"></i></button>
+        </div>
       </template>
     </div>
 
@@ -194,6 +198,9 @@ onBeforeUnmount(() => {
 const back = () => (window.history.state?.back ? router.back() : router.push('/today'))
 
 // ---- 頁 ----
+const zoomed = computed(() => !!ui.value && (ui.value.locked || ui.value.zoom > 1.01))
+/** 右頁有沒有東西可以看；封面自己就是右頁 */
+const hasRight = computed(() => !!ui.value && Math.ceil(ui.value.cur / 2) * 2 < pageTabs.value.length)
 const pageTabs = computed(() => { void ui.value?.rev; void ui.value?.cur; return desk.value?.pages.map(p => ({ id: p.id, name: p.name })) || [] })
 watch([() => ui.value?.cur, tabsEl], async () => {
   await nextTick()
@@ -353,10 +360,19 @@ async function exportPage() {
 .jv-desk { grid-row: 2; grid-column: 1; }
 .jv-tip { position: absolute; left: 50%; top: 10px; transform: translateX(-50%); max-width: calc(100% - 24px); padding: 7px 16px; border-radius: 20px; background: #2E2C29; color: #fff; font-size: 15px; pointer-events: none; opacity: 0; transition: opacity .2s; text-align: center; width: max-content; }
 .jv-tip.on { opacity: 1; }
-.jv-pages { position: absolute; left: 0; right: 86px; bottom: 2px; padding: 6px 10px; display: flex; justify-content: safe center; gap: 6px; overflow-x: auto; touch-action: pan-x; pointer-events: none; }
+.jv-pages { position: absolute; left: 0; right: 138px; bottom: 2px; padding: 6px 10px; display: flex; justify-content: safe center; gap: 6px; overflow-x: auto; touch-action: pan-x; pointer-events: none; }
 .jv-pages button { flex: none; pointer-events: auto; min-height: 40px; padding: 0 13px; border-radius: 20px; font-size: 14px; white-space: nowrap; background: #17463AE6; color: #fff; }
 .jv-pages [aria-pressed='true'] { background: #fff; color: #2E2C29; font-weight: 700; }
-.jv-spread { position: absolute; right: 8px; bottom: 8px; height: 40px; padding: 0 12px; display: flex; align-items: center; gap: 6px; border-radius: 20px; font-size: 14px; background: #17463A; color: #fff; }
+.jv-sides { position: absolute; right: 6px; bottom: 7px; display: flex; padding: 0 2px; border-radius: 22px; background: #17463A; box-shadow: 0 2px 8px #0004; }
+.jv-sides button { width: 42px; height: 44px; display: flex; align-items: center; justify-content: center; border-radius: 22px; }
+.jv-sides button:disabled { opacity: .35; }
+.jv-sides [aria-pressed='true'] { background: #fff; color: #17463A; }
+.jv-sides button:not([aria-pressed='true']) { color: #fff; }
+/* 一本小書，亮的那一半就是看的那一頁 */
+.jv-sides i { width: 24px; height: 17px; border: 2px solid currentColor; border-radius: 3px; background: linear-gradient(currentColor, currentColor) center / 2px 100% no-repeat; }
+.jv-sides i.l { background: linear-gradient(currentColor, currentColor) left / 50% 100% no-repeat; }
+.jv-sides i.r { background: linear-gradient(currentColor, currentColor) right / 50% 100% no-repeat; }
+.jv-sides i.l.r { background: linear-gradient(currentColor, currentColor) left / calc(50% - 1px) 100% no-repeat, linear-gradient(currentColor, currentColor) right / calc(50% - 1px) 100% no-repeat; }
 .jv-zoom { position: absolute; left: 50%; bottom: 7px; transform: translateX(-50%); display: flex; align-items: center; gap: 2px; padding: 2px 4px; border-radius: 24px; background: #fff; box-shadow: 0 3px 10px #0005; }
 .jv-zoom button { min-width: 44px; height: 44px; padding: 0 10px; font-size: 15px; }
 .jv-zoom output { min-width: 52px; text-align: center; font-size: 15px; font-variant-numeric: tabular-nums; }
@@ -364,6 +380,10 @@ async function exportPage() {
   .jv { grid-template: auto minmax(0, 1fr) / minmax(0, 1fr) 340px; }
   .jv.is-reading { grid-template-columns: minmax(0, 1fr); }
   .jv-panel { grid-row: 1 / 3; grid-column: 2; }
+}
+/* 手機：放大的按鈕靠左，讓位給左右頁 */
+@media (max-width: 599px) {
+  .jv-zoom { left: 6px; transform: none; }
 }
 @media (min-width: 1280px) { .jv:not(.is-reading) { grid-template-columns: minmax(0, 1fr) 392px; } }
 </style>

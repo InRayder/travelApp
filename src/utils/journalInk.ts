@@ -297,7 +297,9 @@ export function neaten(p: Pt[]): Neat | null {
     const a = p[0], b = p[p.length - 1], gap = dist(a, b)
     if (gap > diag * .3) {
         const off = Math.max(...p.map(q => Math.abs((b[0] - a[0]) * (a[1] - q[1]) - (a[0] - q[0]) * (b[1] - a[1])) / gap))
-        return off < Math.max(5, gap * .12) ? { kind: 'line', p: neatLine(a, b) } : null
+        // 隨手畫的線彎一點沒關係，但來回彎的（像波浪、字）不算
+        const long = p.reduce((n, q, i) => n + (i ? dist(p[i - 1], q) : 0), 0)
+        return off < Math.max(5, gap * .12) || (off < gap * .2 && long < gap * 1.14) ? { kind: 'line', p: neatLine(a, b) } : null
     }
     const cx = (x0 + x1) / 2, cy = (y0 + y1) / 2, rx = w / 2, ry = h / 2
     if (Math.min(w, h) < 12) return null
@@ -319,6 +321,17 @@ export function neaten(p: Pt[]): Neat | null {
     if (!flat) return { kind: 'quad', p: [...c, c[0]] }
     const sq = Math.abs(w - h) < Math.max(w, h) * .15, A = sq ? (rx + ry) / 2 : rx, B = sq ? A : ry
     return { kind: sq ? 'square' : 'rect', p: [[cx - A, cy - B], [cx + A, cy - B], [cx + A, cy + B], [cx - A, cy + B], [cx - A, cy - B]] }
+}
+/**
+ * 變成圖形之後還沒放開：筆往哪裡移，靠近筆的那個角就跟到哪裡，對面的角不動。
+ * from 是剛變成圖形時筆的位置；圓和正方形維持一樣的寬高
+ */
+export function pullShape(n: Neat, from: Pt, to: Pt): Neat {
+    const X = n.p.map(q => q[0]), Y = n.p.map(q => q[1]), x0 = Math.min(...X), x1 = Math.max(...X), y0 = Math.min(...Y), y1 = Math.max(...Y), w = x1 - x0, h = y1 - y0
+    const right = from[0] >= (x0 + x1) / 2, low = from[1] >= (y0 + y1) / 2, ox = right ? x0 : x1, oy = low ? y0 : y1
+    let kx = Math.max(12, w + (right ? 1 : -1) * (to[0] - from[0])) / w, ky = Math.max(12, h + (low ? 1 : -1) * (to[1] - from[1])) / h
+    if (n.kind === 'circle' || n.kind === 'square') kx = ky = (kx + ky) / 2
+    return { kind: n.kind, p: n.p.map(q => [ox + (q[0] - ox) * kx, oy + (q[1] - oy) * ky]) }
 }
 function corners(ring: Pt[], tol: number): Pt[] {
     // 頭尾是同一點，先找最遠的一點切成兩半

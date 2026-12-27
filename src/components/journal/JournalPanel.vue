@@ -125,7 +125,7 @@
           <button type="button" class="jp-chip" :aria-pressed="!!ui.pen.only" data-test="journal-pen-only" @click="desk.setPen({ only: !ui.pen.only })">只用觸控筆畫</button>
           <button type="button" class="jp-chip" :aria-pressed="ui.aid.grid" data-test="journal-grid" @click="desk.setAid({ grid: !ui.aid.grid })">貼齊格點</button>
         </div>
-        <p v-if="drawing" class="jp-note">{{ PEN_NOTES[ui.pen.mode] || '用手指、滑鼠或觸控筆都可以寫。' }}{{ ui.pen.hold && ui.pen.mode !== 'tape' ? '畫完先別放開，停一下就變成整齊的直線、圓形或方形。' : '' }}</p>
+        <p v-if="drawing" class="jp-note">{{ PEN_NOTES[ui.pen.mode] || '用手指、滑鼠或觸控筆都可以寫。' }}{{ ui.pen.hold && ui.pen.mode !== 'tape' ? '畫完先別放開，停一下就變成整齊的直線、圓形或方形，再拉一拉可以調整。' : '' }}</p>
       </template>
 
       <!-- 印章 -->

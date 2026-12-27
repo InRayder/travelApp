@@ -8,7 +8,7 @@ import {
     type InkBrush, type InkPattern, type JournalBook, type JournalDraft, type JournalItem, type JournalPage,
 } from '../../utils/journal'
 import { shapesBody } from '../../utils/journalDraw'
-import { cutInk, HL_SIZE, hasWidth, inkHit, inkOf, inkShapes, looped, neatLine, neaten, polyPath, pressWidth, SHAPE_NAMES, speedWidth, tiltWidth, type InkStyle, type Neat } from '../../utils/journalInk'
+import { cutInk, HL_SIZE, hasWidth, inkHit, inkOf, inkShapes, looped, neatLine, neaten, polyPath, pressWidth, pullShape, SHAPE_NAMES, speedWidth, tiltWidth, type InkStyle, type Neat } from '../../utils/journalInk'
 import { alignBoxes, fromRuler, gridOf, halfBox, onRuler, RULER_H, RULER_W, rulerSpot, snapAngle, snapBox, toGrid, type AlignTo, type Box, type Ruler } from '../../utils/journalSnap'
 import { itemElement, moveTo } from './itemDom'
 
@@ -71,15 +71,15 @@ const scaleLimit = (v: number) => clamp(v, .2, 4)
 
 /** 翻頁：紙沿著一條摺線翻過去，摺線永遠在「角落」和「手指」的正中間 */
 interface Flip {
-    root: HTMLElement; front: HTMLElement; back: HTMLElement; frontIn: HTMLElement; backIn: HTMLElement; cast: HTMLElement; roll: HTMLElement; veil: HTMLElement | null
+    root: HTMLElement; front: HTMLElement; back: HTMLElement; frontIn: HTMLElement; backIn: HTMLElement; cast: HTMLElement; roll: HTMLElement
     from: number; to: number; dir: 1 | -1; h0: number; h1: number; cy: number; x: number; y: number; raf: number; goal: Pt | null; target?: number
 }
 /** 畫到一半的一筆 */
 interface Stroke {
     id: number; type: string; n: number; last: Pt; pts: Pt[]; w: number[]; mode: PenMode; el: HTMLElement | null
-    /** 貼著尺的哪一邊 */ edge: 1 | -1 | 0; /** 停住之後變成的圖形 */ neat: Neat | null; rest: Pt; raw: Pt; t: number; raf: number; hold?: ReturnType<typeof setTimeout>
+    /** 貼著尺的哪一邊 */ edge: 1 | -1 | 0; /** 停住之後變成的圖形 */ neat: Neat | null; /** 剛變成的圖形和那時筆的位置，拉大小用 */ base: { n: Neat; at: Pt } | null; pulled?: boolean; rest: Pt; raw: Pt; t: number; raf: number; hold?: ReturnType<typeof setTimeout>
 }
-interface Swipe { id: number; x: number; y: number; lx: number; ly: number; on: boolean; stamp?: Pt; k: number; v: Pt[] }
+interface Swipe { id: number; x: number; y: number; lx: number; ly: number; on: boolean; stamp?: Pt; k: number; v: Pt[]; /** 平移到同一面的另一頁 */ to?: number }
 
 const CUT = 1400
 const STRIP = 200
@@ -103,7 +103,7 @@ export class JournalDesk {
         ruler: false,
         /** 套索圈到的 */
         group: [] as string[],
-        /** 左右攤開：自動、一次一頁、一定兩頁；two 是現在的樣子 */
+        /** 看哪裡：自動、一頁佔滿、兩頁一起看；two 是現在的樣子 */
         spread: loadSpread(), two: false,
     })
     pages: JournalPage[] = []
@@ -121,7 +121,7 @@ export class JournalDesk {
     private ro: ResizeObserver
     private off = new AbortController()
 
-    /** 寬螢幕左右攤開：1、3、5 在左邊，2、4、6 在右邊；手機一次一頁，左邊露出前一頁 */
+    /** 書一直是攤開的：1、3、5 在左邊，2、4、6 在右邊。two 是兩頁都看得到，不然就拿近看其中一頁，旁邊露出另一頁 */
     private two = false
     private base = 1
     private scale = 1
@@ -148,6 +148,7 @@ export class JournalDesk {
     private rotating: { id: number; i: JournalItem; s: number; r: number; l: number; a: number } | null = null
     private pulling: { id: number; i: JournalItem; ax: 'x' | 'y'; p: Pt; w: number; h: number; x: number; y: number } | null = null
     private flipping: Flip | null = null
+    private sliding = 0
     private lastTap: [number, number, number] = [0, 0, 0]
     private tipTimer: ReturnType<typeof setTimeout> | undefined
 
@@ -192,6 +193,7 @@ export class JournalDesk {
         clearTimeout(this.tipTimer)
         this.dropStroke()
         if (this.flipping) cancelAnimationFrame(this.flipping.raf)
+        cancelAnimationFrame(this.sliding)
         this.fit.remove()
     }
 
@@ -258,11 +260,11 @@ export class JournalDesk {
         this.drawMate()
         this.box()
     }
-    private isLeft = (n: number) => this.two && n % 2 === 1
-    private viewOf = (n: number) => (this.two ? (n + 1) >> 1 : n)
-    private firstOf = (v: number) => (this.two && v ? v * 2 - 1 : v)
-    private rightOf = (v: number) => (this.two ? v * 2 : v)
-    private leftOf = (v: number) => (this.two ? v * 2 - 1 : v - 1)
+    private isLeft = (n: number) => n % 2 === 1
+    private viewOf = (n: number) => (n + 1) >> 1
+    private firstOf = (v: number) => (v ? v * 2 - 1 : 0)
+    private rightOf = (v: number) => v * 2
+    private leftOf = (v: number) => v * 2 - 1
 
     private addPageHtml = '<span>＋ 加一頁</span>'
     /** 旁邊那一頁：寬螢幕是攤開的另一頁，手機是露出一點的前一頁 */
@@ -273,14 +275,12 @@ export class JournalDesk {
         this.pageEl.classList.toggle('jn-left', left)
         m.hidden = cur === 0
         if (m.hidden) { m.replaceChildren(); return }
-        const inner = !this.two && n === 0
         m.dataset.n = p ? String(n) : '+'
-        m.dataset.p = inner ? 'inner' : p ? p.paper : 'none'
+        m.dataset.p = p ? p.paper : 'none'
         m.classList.toggle('jn-left', !left)
         m.style.left = `${left ? PAGE_W : -PAGE_W}px`
         m.setAttribute('aria-label', p ? `翻到 ${p.name}` : '加一頁')
-        if (inner) m.replaceChildren()
-        else if (p) m.replaceChildren(...p.items.map(i => this.el(i)))
+        if (p) m.replaceChildren(...p.items.map(i => this.el(i)))
         else m.innerHTML = this.addPageHtml
     }
     redraw(i: JournalItem) {
@@ -337,7 +337,7 @@ export class JournalDesk {
 
     // ---- 視角 ----
     /** 書背（右頁左緣）離畫面中線多遠：闔上或手機時整頁置中，攤開時書背在正中間 */
-    private home = (n: number) => (this.two && n > 0 ? 0 : -PAGE_W / 2)
+    private home = (n: number) => (this.two && n > 0 ? 0 : this.isLeft(n) ? PAGE_W / 2 : -PAGE_W / 2)
     private spine = () => (this.isLeft(this.ui.cur) ? PAGE_W : 0)
     private put(r: number) { this.fit.style.transform = `translate(${(r - this.spine()) * this.scale + this.view.x}px,${-PAGE_H * this.scale / 2 + this.view.y}px) scale(${this.scale})` }
     private look(z: number, x: number, y: number) {
@@ -405,7 +405,7 @@ export class JournalDesk {
     layout() {
         const W = this.host.clientWidth, H = this.host.clientHeight
         if (!W || !H) return
-        const pad = this.ui.reading ? 16 : W > 600 ? 24 : 14, bar = 54, was = this.two
+        const pad = this.ui.reading ? 16 : W > 600 ? 24 : this.ui.spread === 'two' ? 10 : 20, bar = 54, was = this.two
         this.two = this.ui.spread === 'auto' ? W >= 640 && innerWidth > innerHeight : this.ui.spread === 'two'
         this.ui.two = this.two
         this.base = Math.max(.1, Math.min((W - pad * 2) / (this.two ? PAGE_W * 2 : PAGE_W), (H - pad - bar) / PAGE_H))
@@ -765,6 +765,7 @@ export class JournalDesk {
         if (nib && (e.button === 5 || e.buttons & 32) && !u.locked && !u.reading && u.tool !== 'pen') this.setTool('pen')
         // 手掌比筆先碰到：手掌剛才的移動、翻頁都不算
         if (nib && this.drawing() && !this.stroke) this.dropTouch()
+        this.endSlide()
         if (this.flipping || (e.button > 0 && !(nib && this.drawing()))) return
         let p = this.point(e)
         const at: [number, Pt] = [e.pointerId, [e.clientX, e.clientY]]
@@ -849,7 +850,7 @@ export class JournalDesk {
         }
         this.clearGroup()
         const edge = u.ruler && mode !== 'erase' && mode !== 'lasso' ? rulerSpot(this.ruler, p) : null
-        const k: Stroke = { id: e.pointerId, type: e.pointerType, n: 0, last: [e.clientX, e.clientY], pts: [], w: [], mode, el: null, edge: edge === 1 || edge === -1 ? edge : 0, neat: null, rest: [e.clientX, e.clientY], raw: p, t: e.timeStamp, raf: 0 }
+        const k: Stroke = { id: e.pointerId, type: e.pointerType, n: 0, last: [e.clientX, e.clientY], pts: [], w: [], mode, el: null, edge: edge === 1 || edge === -1 ? edge : 0, neat: null, base: null, rest: [e.clientX, e.clientY], raw: p, t: e.timeStamp, raf: 0 }
         this.stroke = k
         if (mode === 'erase') { this.hover(e); this.rub(p); k.pts = [p]; return }
         this.track(k, e)
@@ -915,7 +916,8 @@ export class JournalDesk {
             const n = neaten(k.pts)
             if (!n) return
             k.neat = this.neatGrid(n)
-            this.tip(SHAPE_NAMES[n.kind], 1200)
+            k.base = { n, at: k.raw }
+            this.tip(`${SHAPE_NAMES[n.kind]}：先別放開，拉一拉可以調整`, 1800)
             this.buzz()
             this.sketch()
         }, HOLD_MS)
@@ -932,8 +934,13 @@ export class JournalDesk {
         if (k.mode === 'erase') this.hover(e)
         const far = Math.hypot(e.clientX - k.rest[0], e.clientY - k.rest[1]) > 6
         if (k.neat) {
-            // 變成直線後不用放開，拉到想要的長度和角度
-            if (k.neat.kind === 'line' && far) { k.neat = this.neatGrid({ kind: 'line', p: neatLine(k.pts[0], this.point(e)) }); this.sketch() }
+            // 變整齊後不用放開：直線拉長度和角度，圖形拉大小
+            if (far || k.pulled) {
+                const p = this.point(e)
+                k.pulled = true
+                k.neat = this.neatGrid(k.neat.kind === 'line' ? { kind: 'line', p: neatLine(k.pts[0], p) } : pullShape(k.base!.n, k.base!.at, p))
+                this.sketch()
+            }
             return
         }
         if (far) { k.rest = [e.clientX, e.clientY]; this.rest(k) }
@@ -982,7 +989,7 @@ export class JournalDesk {
     /** 手掌先碰到的那些都不算，畫面停在原地 */
     private dropTouch() {
         if (this.pan) { this.pan = null; this.fit.classList.remove('jn-zooming') }
-        if (this.sw) { this.sw = null; this.dropFlip() }
+        if (this.sw) { this.sw = null; this.dropFlip(); this.put(this.home(this.ui.cur)) }
     }
     /** 筆尖的圓圈：看得到橡皮擦有多大、筆會畫在哪裡 */
     private hover(e: PointerEvent | null) {
@@ -1243,10 +1250,42 @@ export class JournalDesk {
     // ---- 翻頁 ----
     turn(n: number) {
         if (this.flipping || n === this.ui.cur || !this.pages[n]) return
-        if (this.viewOf(this.ui.cur) === this.viewOf(n) || this.calm.matches) { this.land(n); return }
+        if (this.viewOf(this.ui.cur) === this.viewOf(n)) { this.slide(n); return }
+        if (this.calm.matches) { this.land(n); return }
         if (this.view.z > 1) this.look(1, 0, 0)
         this.flip(n)
         this.glide(this.flipping!.dir > 0 ? -PAGE_W : PAGE_W, 760, easeInOut)
+    }
+    /** 換到同一面的左頁或右頁：書平移過去，不翻頁。放大時停在一樣的位置和大小 */
+    private slide(n: number, from = this.home(this.ui.cur)) {
+        this.endSlide()
+        if (n !== this.ui.cur) this.land(n)
+        const to = this.home(this.ui.cur)
+        if (from === to || this.calm.matches) { this.put(to); return }
+        let t0 = 0
+        this.put(from)
+        const step = (t: number) => {
+            t0 ||= t
+            const e = Math.min(1, (t - t0) / 260)
+            this.put(from + (to - from) * easeOut(e))
+            this.sliding = e < 1 ? requestAnimationFrame(step) : 0
+        }
+        this.sliding = requestAnimationFrame(step)
+    }
+    private endSlide() {
+        if (!this.sliding) return
+        cancelAnimationFrame(this.sliding)
+        this.sliding = 0
+        this.put(this.home(this.ui.cur))
+    }
+    /** 拿近看左頁或右頁 */
+    side(left: boolean) {
+        const v = this.viewOf(this.ui.cur), n = left ? this.leftOf(v) : this.rightOf(v)
+        this.finishFlip()
+        if (!this.pages[n]) return
+        if (!this.two) { this.turn(n); return }
+        if (n !== this.ui.cur) this.land(n)
+        this.setSpread('one')
     }
     private land(n: number) {
         this.commit() // 打字打到一半就翻頁，先記下來
@@ -1272,15 +1311,12 @@ export class JournalDesk {
         this.pick('')
         const from = this.ui.cur, dir = to > from ? 1 : -1, lo = Math.min(from, to), hi = Math.max(from, to)
         const box = (cls: string, ...k: Node[]) => { const d = document.createElement('div'); d.className = cls; d.append(...k); return d }
-        const blank = (paper: string, cls: string) => { const d = box(`jn-pg ${cls}`); d.dataset.p = paper; return d }
         const root = box('jn-flip jn-open')
         // v0：翻之前看到的，v1：翻過去之後看到的
-        const v0 = this.viewOf(lo), v1 = this.viewOf(hi), front = this.rightOf(v0), side = (n: number) => (!this.two && n === 0 ? blank('inner', 'jn-left') : this.sheet(n, 'jn-left'))
-        if (v0 > 0) { const l = side(this.leftOf(v0)); l.style.left = `${-PAGE_W}px`; root.append(l) }
+        const v0 = this.viewOf(lo), v1 = this.viewOf(hi), front = this.rightOf(v0)
+        if (v0 > 0) { const l = this.sheet(this.leftOf(v0), 'jn-left'); l.style.left = `${-PAGE_W}px`; root.append(l) }
         root.append(this.sheet(this.rightOf(v1)))
-        // 手機版的紙背先是空白，快翻到底才浮出這一頁的內容，接上左邊露出來的那一條
-        const backing = side(this.two ? this.leftOf(v1) : front), veil = this.two || front === 0 ? null : blank(this.pages[front].paper, 'jn-left jn-veil')
-        if (veil) backing.append(veil)
+        const backing = this.sheet(this.leftOf(v1), 'jn-left')
         const cast = box('jn-strip jn-cast'), roll = box('jn-strip jn-roll')
         backing.append(roll)
         const frontIn = box('jn-mv', this.sheet(front)), backIn = box('jn-mv', box('jn-drop'), backing), F = box('jn-cut', frontIn), B = box('jn-cut', backIn)
@@ -1288,7 +1324,7 @@ export class JournalDesk {
         root.style.left = `${this.spine()}px`
         this.fit.append(root)
         this.fit.classList.add('jn-turning')
-        this.flipping = { root, front: F, back: B, frontIn, backIn, cast, roll, veil, from, to, dir, h0: this.home(lo), h1: this.home(hi), cy: PAGE_H, x: dir > 0 ? PAGE_W : -PAGE_W, y: PAGE_H, raf: 0, goal: null }
+        this.flipping = { root, front: F, back: B, frontIn, backIn, cast, roll, from, to, dir, h0: this.home(lo), h1: this.home(hi), cy: PAGE_H, x: dir > 0 ? PAGE_W : -PAGE_W, y: PAGE_H, raf: 0, goal: null }
         this.bend(this.flipping.x, this.flipping.y)
     }
     private rise = (x: number, cy: number) => (cy ? -1 : 1) * 84 * Math.sin(Math.PI * clamp((PAGE_W - x) / (2 * PAGE_W), 0, 1))
@@ -1311,7 +1347,6 @@ export class JournalDesk {
         k.backIn.style.transform = inv.multiply(mirror).toString()
         k.cast.style.transform = out.translate(0, -CUT).scale(Math.min(150, 20 + w * .5) / STRIP, 1).toString()
         k.roll.style.transform = mirror.inverse().multiply(out).translate(0, -CUT).scale(-Math.max(30, w * .75) / STRIP, 1).toString()
-        if (k.veil) k.veil.style.opacity = String(clamp((x + W * .75) / (W * .7), 0, 1))
         if (k.h0 !== k.h1) this.put(k.h0 + (k.h1 - k.h0) * (W - x) / (2 * W))
         k.cast.style.opacity = k.roll.style.opacity = String(fade)
     }
@@ -1358,6 +1393,7 @@ export class JournalDesk {
     }
     /** 翻到一半就按了別的東西：直接翻完，才不會加到前一頁 */
     finishFlip() {
+        this.endSlide()
         const k = this.flipping
         if (!k) return
         const n = k.target === undefined ? k.from : (k.target < 0) === (k.dir > 0) ? k.to : k.from
@@ -1374,8 +1410,10 @@ export class JournalDesk {
         this.fit.classList.remove('jn-turning')
         if (k.h0 !== k.h1) this.put(this.home(this.ui.cur))
     }
-    private beside(d: 1 | -1): number | null { const n = this.firstOf(this.viewOf(this.ui.cur) + d); return n >= 0 && n < this.pages.length ? n : null }
+    private beside(d: 1 | -1): number | null { const n = this.two ? this.firstOf(this.viewOf(this.ui.cur) + d) : this.ui.cur + d; return n >= 0 && n < this.pages.length ? n : null }
 
+    /** 平移時手指帶著書走了多遠，最多到另一頁 */
+    private slid(w: Swipe) { const d = (w.lx - w.x) / this.scale; return w.to! > this.ui.cur ? clamp(d, -PAGE_W, 0) : clamp(d, 0, PAGE_W) }
     private swipe(e: PointerEvent) {
         const w = this.sw!, dx = e.clientX - w.x, dy = e.clientY - w.y
         w.lx = e.clientX
@@ -1389,18 +1427,22 @@ export class JournalDesk {
             this.capture(e.pointerId)
             const r = this.pageEl.getBoundingClientRect()
             w.on = true
-            this.flip(n)
-            const k = this.flipping!, px = (w.x - r.left - this.spine() * this.scale) / this.scale
-            k.cy = (w.y - r.top) / this.scale < PAGE_H * .42 ? 0 : PAGE_H
-            k.y = k.cy
-            // 從頁面中間開始滑也能翻完整頁，越靠書背放大越多
-            const far = clamp(k.dir > 0 ? px : this.two ? -px : PAGE_W - px, PAGE_W * .35, PAGE_W)
-            w.k = 2 * PAGE_W / (PAGE_W + far)
+            if (this.viewOf(n) === this.viewOf(this.ui.cur)) { this.commit(); this.pick(''); w.to = n }
+            else {
+                this.flip(n)
+                const k = this.flipping!, px = (w.x - r.left - this.spine() * this.scale) / this.scale
+                k.cy = (w.y - r.top) / this.scale < PAGE_H * .42 ? 0 : PAGE_H
+                k.y = k.cy
+                // 從頁面中間開始滑也能翻完整頁，越靠書背放大越多
+                const far = clamp(k.dir > 0 ? px : -px, PAGE_W * .35, PAGE_W)
+                w.k = 2 * PAGE_W / (PAGE_W + far)
+            }
         }
+        w.v = [...w.v, [e.timeStamp, e.clientX] as Pt].slice(-5)
+        if (w.to !== undefined) { this.put(this.home(this.ui.cur) + this.slid(w)); return }
         const k = this.flipping
         if (!k) { this.sw = null; return }
         const c = clamp((k.dir > 0 ? PAGE_W : -PAGE_W) + dx / this.scale * w.k, -PAGE_W, PAGE_W)
-        w.v = [...w.v, [e.timeStamp, e.clientX] as Pt].slice(-5)
         k.goal = [c, k.cy + this.rise(c, k.cy) + dy / this.scale * .35 * Math.sin(Math.PI * (PAGE_W - c) / (2 * PAGE_W))]
         this.chase()
     }
@@ -1418,6 +1460,12 @@ export class JournalDesk {
             const n = this.beside(d)
             if (n !== null) this.turn(n)
             else this.tip(d > 0 ? '最後一頁了' : '這是第一頁')
+            return
+        }
+        if (w.to !== undefined) {
+            const a = w.v[0], b = w.v[w.v.length - 1], v = e.timeStamp - b[0] > 120 ? 0 : (b[1] - a[1]) / Math.max(8, b[0] - a[0]), d = w.to > this.ui.cur ? -1 : 1, far = this.slid(w)
+            const go = e.type !== 'pointercancel' && (Math.abs(v) > .35 ? Math.sign(v) === d : far * d > PAGE_W * .3)
+            this.slide(go ? w.to : this.ui.cur, this.home(this.ui.cur) + far)
             return
         }
         const k = this.flipping

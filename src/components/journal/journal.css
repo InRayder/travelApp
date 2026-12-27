@@ -14,7 +14,6 @@
 .jn-fit [data-p='line'] { background: #FFFDF6 linear-gradient(transparent 46px, #CFDDE4 46px 48px) 0 0/48px 48px; }
 .jn-fit [data-p='kraft'] { background: #D3B48A radial-gradient(#C4A273 1.4px, transparent 1.8px) 0 0/13px 17px; }
 .jn-fit [data-p='night'] { background: #2C3F5C radial-gradient(#4A6187 2.2px, transparent 2.6px) 0 0/30px 30px; }
-.jn-fit [data-p='inner'] { background: #E9D9B4 radial-gradient(circle at 50% 50%, #CFA94F 5px, #0000 5.6px) 0 0/44px 44px; }
 .jn-fit [data-p^='c-'] { --c: #2F4A6A; background: linear-gradient(90deg, #0004 0 34px, #0000 34px), linear-gradient(90deg, #0000 34px, #0005 35px 38px, #fff2 40px, #0000 46px), repeating-linear-gradient(0deg, #ffffff0d 0 2px, #0000000f 2px 4px), repeating-linear-gradient(90deg, #ffffff0d 0 2px, #0000000f 2px 4px), var(--c); border-radius: 5px 16px 16px 5px; }
 .jn-fit [data-p='c-red'] { --c: #94432F; }
 .jn-fit [data-p='c-must'] { --c: #C4922F; }
@@ -49,7 +48,6 @@
 .jn-strip { width: 200px; height: 2800px; }
 .jn-cast { background: linear-gradient(90deg, #0000006b, #0000002b 30%, #0000); }
 .jn-roll { background: linear-gradient(90deg, #1b140a57, #1b140a1f 7%, #ffffff33 20%, #1b140a12 42%, #1b140a00); }
-.jn-veil { will-change: opacity; }
 .jn-turning > :is(.jn-page, .jn-mate) * { animation-play-state: paused !important; }
 .jn-turning > :is(.jn-page, .jn-mate, .jn-sel) { visibility: hidden; }
 

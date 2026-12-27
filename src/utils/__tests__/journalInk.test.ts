@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { cutInk, flatten, inkHit, inkOf, inkPoints, inkShapes, itemShapes, looped, neaten, simplify, type InkStyle, type Pt } from '../journalInk'
+import { cutInk, flatten, inkHit, inkOf, inkPoints, inkShapes, itemShapes, looped, neaten, pullShape, simplify, type InkStyle, type Pt } from '../journalInk'
 import { alignBoxes, fromRuler, gridOf, halfBox, onRuler, rulerSpot, snapAngle, snapBox } from '../journalSnap'
 import { shapesBody } from '../journalDraw'
 
@@ -70,6 +70,18 @@ describe('停住變成圖形', () => {
         ['triangle', poly([[200, 100], [300, 260], [100, 260], [200, 100]])],
         ['quad', poly([[200, 90], [300, 200], [200, 310], [100, 200], [200, 90]])],
     ] as [string, Pt[]][])('%s', (kind, p) => expect(neaten(p)?.kind).toBe(kind))
+    it('隨手畫、有點彎的線也會變直', () => expect(neaten(line().map(([x, y], i) => [x, y + Math.sin(i / 20 * Math.PI) * 32]))?.kind).toBe('line'))
+    it('變成圖形後繼續拉：對面的角不動；圓還是圓', () => {
+        const box = neaten(poly([[100, 100], [320, 100], [320, 200], [100, 200], [100, 100]]))!, b = pullShape(box, [310, 195], [360, 175])
+        const size = (p: Pt[]) => { const [x0, x1] = xs(p), [y0, y1] = xs(p.map(([x, y]) => [y, x])); return [x0, y0, x1 - x0, y1 - y0] }
+        const a = size(box.p), c = size(b.p)
+        expect(c[0]).toBeCloseTo(a[0]); expect(c[1]).toBeCloseTo(a[1])
+        expect(c[2]).toBeCloseTo(a[2] + 50); expect(c[3]).toBeCloseTo(a[3] - 20)
+        const round = size(pullShape({ kind: 'circle', p: [[0, 50], [50, 0], [100, 50], [50, 100]] }, [100, 100], [160, 120]).p)
+        expect(round[2]).toBeCloseTo(round[3])
+        // 拉過頭也不會翻面或消失
+        expect(size(pullShape(box, [310, 195], [-500, -500]).p)[2]).toBeCloseTo(12)
+    })
     it('寫字、塗色不會被改掉', () => {
         expect(neaten(Array.from({ length: 80 }, (_, i): Pt => [100 + i * 3, 200 + Math.sin(i / 5) * 40]))).toBeNull()
         expect(neaten(Array.from({ length: 200 }, (_, i): Pt => [200 + 60 * Math.cos(i * .2), 200 + 60 * Math.sin(i * .2)]))).toBeNull()
