@@ -17,6 +17,7 @@
         <RouterLink :to="{ path: '/pages', query: { make: page.id } }" class="act" data-test="page-edit">請 Claude 改</RouterLink>
         <button v-if="page.on" type="button" class="act" data-test="page-off" @click="run(() => changePage(page.id, { on: false }), '停用了，內容和紀錄都還在')">停用</button>
       </div>
+      <PageShare :page="page" />
       <section v-if="page.cur.needs.length">
         <h4 class="mb-2 text-sm font-bold text-jp-dark">它可以看</h4>
         <PageConsent :model-value="page.allow" :needs="page.cur.needs" @update:model-value="allow => run(() => changePage(page.id, { allow }))" />
@@ -44,6 +45,8 @@
 import { computed, ref, watch } from 'vue'
 import PageConsent from './PageConsent.vue'
 import PageLook from './PageLook.vue'
+import PageShare from './PageShare.vue'
+import { shareOfMine } from '../../services/pageShares'
 import { changePage, clearPageData, removePage, restoreVersion, type MyPage } from '../../services/myPages'
 import { dropFromMenu } from '../../services/menu'
 import { useNotificationStore } from '../../stores/notification'
@@ -58,7 +61,7 @@ watch(() => JSON.stringify(lookOf()), () => { look.value = lookOf() })
 const changed = computed(() => JSON.stringify(look.value) !== JSON.stringify(lookOf()) && !!look.value.name.trim())
 
 const day = (iso: string) => { const d = new Date(iso); return `${d.getMonth() + 1}/${d.getDate()}` }
-const status = computed(() => props.page.draft ? (props.page.cur ? '有新版本，看過再換' : '草稿，看過再啟用') : props.page.on ? props.page.cur?.desc || '使用中' : '停用中，選單上看不到')
+const status = computed(() => props.page.draft ? (props.page.cur ? '有新版本，看過再換' : '草稿，看過再啟用') : props.page.on ? shareOfMine(props.page.id) ? '分享給這趟的旅伴了' : props.page.cur?.desc || '使用中' : '停用中，選單上看不到')
 async function remove() {
   const id = props.page.id
   await removePage(id)

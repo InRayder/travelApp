@@ -185,6 +185,7 @@ import { loadLine, unseenItems, wasLinked } from './services/lineLink'
 import { APP_NAMES } from '../shared/connector'
 import { checkLinked, connectorState, loadProposals } from './services/connectorLink'
 import { startIdeaPool } from './services/ideaPool'
+import { sharerName, startPageShares, takenFrom } from './services/pageShares'
 import { useLayoutMode } from './composables/useLayoutMode'
 import { useAiAvailable } from './composables/useAiAvailable'
 import { startDiary } from './services/diary'
@@ -297,6 +298,10 @@ onMounted(() => {
   // 個人收款帳號：登入後讀取，並同步到開著的雲端行程
   void installPayProfileSync()
   startIdeaPool()
+  startPageShares(list => {
+    // 清單就在眼前的話不用再說
+    if (route.path !== '/pages') notify.add(`${sharerName(list[0])} ${takenFrom(list[0]) ? '更新了' : '分享了'}「${list[0].name}」${list.length > 1 ? `等 ${list.length} 頁` : ''}，到「更多 → 我的頁面」看`, 'info', 8000)
+  })
   // 旅途中打開 App：首頁直接換成「今天」（設定 → 顯示與語音可以改成停在行程）
   void router.isReady().then(() => {
     // Android 捷徑：/today?snap=receipt|menu 直接打開 AI 拍拍
