@@ -89,6 +89,7 @@
       <TourGuide v-if="!isConsent && store.tour && !store.isOnboardingOpen && !store.isSettingsOpen" :ask="store.tour === 'ask'" @close="closeTour" />
       <TripSwitcherModal :isOpen="tripsOpen" @close="tripsOpen = false" />
       <ArchiveModal />
+      <CopyTripModal />
       <CloudMigrationModal v-if="authStore.configured && !isConsent" />
       <JoinTripModal v-if="authStore.configured" />
       <PageLinkModal v-if="authStore.configured && pendingPage.code && !pendingInvite.code" />
@@ -114,6 +115,7 @@ import PhoneHost from './components/phone/PhoneHost.vue'
 import { openFind, ownHeader } from './composables/usePhone'
 import TripSwitcherModal from './components/TripSwitcherModal.vue'
 import ArchiveModal from './components/ArchiveModal.vue'
+import CopyTripModal from './components/CopyTripModal.vue'
 import { canArchive, openArchive } from './services/archive'
 import SettingsModal from './components/SettingsModal.vue'
 import AiAssistantModal from './components/AiAssistantModal.vue'
