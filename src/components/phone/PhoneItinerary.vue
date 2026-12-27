@@ -178,8 +178,9 @@ const { snap, mapOn, dock, dragging, offset, mapHeight, measure, setSnap, dragSt
   cards.sync()
   if (to !== 'full') setTimeout(() => map.value?.fitAll?.(), 340)
 })
-function fromMap(i: number) {
+function fromMap(i: number, on: boolean) {
   emit('select-event', i)
+  if (!on) return
   if (snap.value === 'peek') cards.scrollTo(i, 'smooth')
   else reveal(keyOf(events.value[i], i), 'nearest')
 }
