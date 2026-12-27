@@ -15,6 +15,7 @@ import { addBaseLayers, replaceBaseLayers } from '../../utils/mapTiles'
 import MapLegCard from './MapLegCard.vue'
 import { drawLegLines, type LegLines } from '../../utils/legLines'
 import { addMetroLayer, type MetroLayer } from '../../utils/metroLayer'
+import { fitPaddingIn, type Padding } from '../../utils/mapPadding'
 import { escapeHtml } from '../../utils/escapeHtml'
 import type { Event } from '../../stores/trip.ts'
 import { categoryStyle } from './categoryStyle'
@@ -36,6 +37,7 @@ let map: L.Map | null = null
 let layer: L.LayerGroup | null = null
 let legs: LegLines | null = null
 let pins: (L.Marker | undefined)[] = []
+const EVEN: Padding = [40, 40, 40, 40]
 const CARD_AT = { bottom: 'left-3 right-3 bottom-9', left: 'left-5 bottom-5 w-[400px] max-w-[calc(100%-40px)]', top: 'left-5 top-[190px] w-[400px]' }
 /** 點了哪一站（亮前後兩段），或哪一段（用抵達那站的順序） */
 const focus = ref<{ stop: number } | { leg: number } | null>(null)
@@ -52,11 +54,12 @@ function paint(move: boolean) {
   pins.forEach((p, i) => p?.setOpacity(!lit || lit.has(i) ? 1 : 0.35))
   if (!lit || !move || !map) return
   const at = [...lit].flatMap(i => props.events[i]?.lat != null ? [[props.events[i].lat, props.events[i].lng] as [number, number]] : [])
-  let [t, r, b, l] = props.fitPadding || [40, 40, 40, 40]
+  let [t, r, b, l] = props.fitPadding || EVEN
   // 小卡蓋住的地方不放站
   const h = card.value?.$el.offsetHeight || 0
   if (h && props.cardAt === 'top') t += h
   if (h && !props.cardAt) b = h + 56
+  ;[t, r, b, l] = fitPaddingIn(map.getSize(), [t, r, b, l])
   const box = L.latLngBounds(at)
   if (on && legs) box.extend(legs.bounds(on))
   if (at.length) map.fitBounds(box, { paddingTopLeft: [l, t], paddingBottomRight: [r, b], maxZoom: 16 })
@@ -99,7 +102,7 @@ const render = (fit: boolean) => {
   if (fit && latlngs.length > 0) {
     if (latlngs.length === 1) map.setView(latlngs[0], 15)
     else {
-      const [t, r, b, l] = props.fitPadding || [40, 40, 40, 40]
+      const [t, r, b, l] = fitPaddingIn(map.getSize(), props.fitPadding || EVEN)
       map.fitBounds(L.latLngBounds(latlngs), { paddingTopLeft: [l, t], paddingBottomRight: [r, b] })
     }
   }
