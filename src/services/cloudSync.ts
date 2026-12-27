@@ -751,7 +751,7 @@ export async function deleteCloudTrip(tripId: string) {
         snap.docs.forEach(d => ops.push({ path: `trips/${tripId}/${name}/${d.id}` }))
     }
     // 加入時用的邀請碼、分享給旅伴的頁面（規則還沒更新時讀不到，不影響刪除行程）
-    for (const name of ['joins', 'pages', 'pageCode']) {
+    for (const name of ['joins', 'pages', 'pageCode', 'pageData']) {
         try {
             const snap = await getDocs(collection(db, 'trips', tripId, name))
             snap.docs.forEach(d => ops.push({ path: `trips/${tripId}/${name}/${d.id}` }))

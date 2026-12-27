@@ -7,13 +7,14 @@
  */
 import { computed, watch } from 'vue'
 import { docBox } from './docBox'
+import type { Joined } from './pageTogether'
 import { useAuthStore } from '../stores/auth'
 import { byteLength, PAGE_COLORS, PAGE_DATA, PAGE_FORMAT, PAGE_ICONS, PAGE_LIMITS, pageProblem, readManifest, unwrapPage, type PageDataId, type PageManifest } from '../../shared/pageSpec'
 
 /** 一版。source 是哪裡來的：自己貼的、Claude 放的、旅伴分享的 */
 export interface PageVersion extends PageManifest { format: number; hash: string; at: string; size: number; source: 'paste' | 'claude' | 'share' }
 /** 從哪趟、哪位旅伴的哪一頁拿來的；hash 是最後看過的那一版 */
-export interface PageFrom { trip: string; id: string; uid: string; by: string; hash: string }
+export interface PageFrom { trip: string; id: string; uid: string; by: string; hash: string; /** 一起記的話，共用的是哪一份 */ room?: string }
 export interface MyPage {
     id: string
     name: string
@@ -27,6 +28,8 @@ export interface MyPage {
     old: PageVersion[]
     draft: PageVersion | null
     from?: PageFrom
+    /** 正在和旅伴一起記；只有打開那一趟時用共用的紀錄 */
+    joined?: Joined
 }
 
 const box = docBox('pages')
@@ -46,22 +49,28 @@ export function cleanVersion(raw: unknown): PageVersion | null {
     return {
         format: Number(v.format) || PAGE_FORMAT, hash: v.hash!, at: str(v.at, 40), size: Number(v.size) || 0, source: v.source === 'claude' || v.source === 'share' ? v.source : 'paste',
         name: str(v.name, PAGE_LIMITS.name) || '我的頁面', desc: str(v.desc, PAGE_LIMITS.desc), icon: pick(v.icon, PAGE_ICONS), color: pick(v.color, PAGE_COLORS), needs: keys(v.needs),
+        ...(v.together === true ? { together: true } : {}),
     }
+}
+export const ROOM_ID = /^r[a-z0-9]{10,30}$/
+function cleanJoined(raw: unknown): Joined | undefined {
+    const j = raw as Partial<Joined> | null
+    return j && typeof j === 'object' && j.trip && PAGE_ID.test(String(j.id)) && ROOM_ID.test(String(j.room)) ? { trip: str(j.trip, 80), id: j.id!, room: j.room! } : undefined
 }
 function cleanFrom(raw: unknown): PageFrom | undefined {
     const f = raw as Partial<PageFrom> | null
     if (!f || typeof f !== 'object' || !f.trip || !f.uid || !PAGE_ID.test(String(f.id))) return undefined
-    return { trip: str(f.trip, 80), id: f.id!, uid: str(f.uid, 128), by: str(f.by, 40), hash: str(f.hash, 32) }
+    return { trip: str(f.trip, 80), id: f.id!, uid: str(f.uid, 128), by: str(f.by, 40), hash: str(f.hash, 32), ...(ROOM_ID.test(String(f.room)) ? { room: f.room } : {}) }
 }
 function readPage(id: string, body: string): MyPage | null {
     try {
         const p = JSON.parse(body) as Partial<MyPage>, cur = cleanVersion(p.cur), draft = cleanVersion(p.draft)
         if (!cur && !draft) return null
-        const from = cleanFrom(p.from)
+        const from = cleanFrom(p.from), joined = cleanJoined(p.joined)
         return {
             id, name: str(p.name, PAGE_LIMITS.name) || (cur || draft)!.name, icon: pick(p.icon, PAGE_ICONS), color: pick(p.color, PAGE_COLORS),
             on: !!p.on && !!cur, allow: keys(p.allow), cur, draft, old: (Array.isArray(p.old) ? p.old : []).flatMap(v => cleanVersion(v) || []).slice(0, PAGE_LIMITS.old),
-            ...(from ? { from } : {}),
+            ...(from ? { from } : {}), ...(joined ? { joined } : {}),
         }
     } catch { return null }
 }
@@ -120,12 +129,19 @@ export async function enableDraft(id: string, o: { name: string; icon: string; c
     if (!p?.draft) return
     if (o.hash && o.hash !== p.draft.hash) throw new Error('草稿剛剛換成新的了，看過再啟用')
     const old = [p.cur, ...p.old].flatMap(v => v && v.hash !== p.draft!.hash ? v : []).slice(0, PAGE_LIMITS.old)
-    await save({ ...p, name: o.name.trim().slice(0, PAGE_LIMITS.name) || p.draft.name, icon: o.icon, color: o.color, allow: o.allow.filter(k => p.draft!.needs.includes(k)), on: true, cur: p.draft, old, draft: null })
+    // 旅伴分享、一起記的：啟用就是加入
+    const f = p.from, joined = p.draft.source === 'share' && p.draft.together && f?.room ? { trip: f.trip, id: f.id, room: f.room } : p.joined
+    await save({ ...p, joined, name: o.name.trim().slice(0, PAGE_LIMITS.name) || p.draft.name, icon: o.icon, color: o.color, allow: o.allow.filter(k => p.draft!.needs.includes(k)), on: true, cur: p.draft, old, draft: null })
 }
 /** 不要這份草稿；從來沒啟用過的整頁刪掉 */
 export async function dropDraft(id: string) {
     const p = pageOf(id)
     if (p) await (p.cur ? save({ ...p, draft: null }) : removePage(id))
+}
+/** 加入、離開一起記 */
+export async function setJoined(id: string, joined?: Joined) {
+    const p = pageOf(id)
+    if (p) await save({ ...p, joined })
 }
 /** 旅伴分享的這一版已經看過了，不用再提醒 */
 export async function markSeen(id: string, from: PageFrom) {
