@@ -81,8 +81,9 @@
     </button>
 
     <div class="no-print">
-      <InstallPrompt v-if="!isConsent && !store.isOnboardingOpen && !store.tour" />
+      <InstallPrompt v-if="!isConsent && !store.isOnboardingOpen && !store.tour && !foolsOpen" />
       <IntroFilm v-if="store.isOnboardingOpen" :replay="store.onboardingReplay" @started="store.markOnboardingSeen()" @close="closeIntro" />
+      <FoolsFilm v-if="foolsOpen" @started="onFoolsStarted" @close="foolsOpen = false" />
       <TourGuide v-if="!isConsent && store.tour && !store.isOnboardingOpen && !store.isSettingsOpen" :ask="store.tour === 'ask'" @close="closeTour" />
       <TripSwitcherModal :isOpen="tripsOpen" @close="tripsOpen = false" />
       <ArchiveModal />
@@ -100,6 +101,7 @@ import { installPayProfileSync } from './services/payProfile'
 import { RouterView, useRoute, useRouter } from 'vue-router'
 import { tripPhase } from './utils/today'
 import { getOpenPage } from './utils/openPage'
+import { isFoolsPreview, markFoolsSeen, shouldPlayFools } from './utils/fools'
 import { useTripStore } from './stores/trip.ts'
 import { useTripListStore } from './stores/tripList.ts'
 import AppHeader from './components/AppHeader.vue'
@@ -133,6 +135,15 @@ const IntroFilm = defineAsyncComponent({
   // 下載不到（沒網路）就直接進 App，不擋路
   onError: (_e, _retry, fail) => { store.isOnboardingOpen = false; fail() }
 })
+// 愚人節影片：4 月 1 日打開 App 才下載
+const foolsOpen = ref(false)
+const FoolsFilm = defineAsyncComponent({
+  loader: () => import('./components/fools/FoolsFilm.vue'),
+  onError: (_e, _retry, fail) => { foolsOpen.value = false; fail() }
+})
+const foolsPreview = isFoolsPreview(location.search)
+// 用 ?fools=1 先看的不算，4 月 1 日還是會出現
+const onFoolsStarted = () => { if (!foolsPreview) markFoolsSeen(new Date()) }
 const closeIntro = (settings?: string) => {
   store.completeOnboarding()
   if (settings) store.setSettingsOpen(true, settings)
@@ -300,7 +311,19 @@ onMounted(() => {
     notify.add('登入後就會自動開通 App 提供的 AI', 'info', 8000)
   }
   // 從 Claude 來的（授權、看修改）先讓他把事情做完，開場影片下次再播
-  if (!pendingInvite.code && location.pathname !== '/connect') store.checkOnboarding()
+  if (!pendingInvite.code && location.pathname !== '/connect') {
+    store.checkOnboarding()
+    const now = new Date()
+    foolsOpen.value = shouldPlayFools({
+      now,
+      pathname: location.pathname,
+      search: location.search,
+      phase: tripPhase(store.startDate, store.days.length, now).phase,
+      busy: store.isOnboardingOpen || !!store.tour,
+      online: navigator.onLine,
+      reducedMotion: !!window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
+    })
+  }
   window.addEventListener('beforeinstallprompt', handleInstallPrompt)
   // 雲端登入（沒設定 Firebase 時什麼都不做）
   void authStore.init()
@@ -385,7 +408,7 @@ watch(() => tripListStore.activeTripId, () => { void syncActiveTrip() })
 
 // 這台裝置第一次打開某個雲端行程：內容拿到前先擋住，免得在空白行程上改了又被雲端蓋掉
 let firstLoaded: (() => void) | null = null
-watch(() => syncState.firstLoad && !store.isOnboardingOpen, loading => {
+watch(() => syncState.firstLoad && !store.isOnboardingOpen && !foolsOpen.value, loading => {
   firstLoaded?.()
   firstLoaded = loading ? startWait('正在打開行程', '第一次在這台裝置打開，要先從雲端下載') : null
 })
