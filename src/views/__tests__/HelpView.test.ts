@@ -6,6 +6,7 @@ import { createPinia, setActivePinia } from 'pinia'
 const route = reactive({ query: {} as Record<string, string>, path: '/help' })
 vi.mock('vue-router', () => ({ useRoute: () => route, RouterLink: { template: '<a><slot /></a>' } }))
 import HelpView from '../HelpView.vue'
+import { fools, markFoolsFound } from '../../composables/useFools'
 
 const stubs = { 'font-awesome-icon': true, ScrollRow: { template: '<div><slot /></div>' }, RouterLink: { template: '<a><slot /></a>' } }
 
@@ -48,5 +49,21 @@ describe('使用說明頁', () => {
         const w = mount(HelpView, { global: { stubs } })
         await flushPromises()
         expect(w.find('[data-test="help-body-settle"]').exists()).toBe(true)
+    })
+
+    it('藏起來的彩蛋：找到之前列表、搜尋、連結都看不到，找到後馬上出現', async () => {
+        fools.found = false
+        route.query = { f: 'fools-film' }
+        const w = mount(HelpView, { global: { stubs } })
+        await flushPromises()
+        const shown = () => w.find('[data-help-feature="fools-film"]').exists()
+        expect(shown()).toBe(false)
+        await w.find('[data-test="help-search"]').setValue('愚人節')
+        expect(w.find('[data-test="help-empty"]').exists()).toBe(true)
+        markFoolsFound()
+        await flushPromises()
+        expect(shown()).toBe(true)
+        expect(localStorage.getItem('easy_trip_fools_found_v1')).toBe('1')
+        fools.found = false
     })
 })
