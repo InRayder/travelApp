@@ -19,6 +19,8 @@ export const MAX_PAGES = 80
 
 export type JournalKind = 'photo' | 'text' | 'stamp' | 'ap' | 'map' | 'icon' | 'badge' | 'tape' | 'ticket' | 'ink'
 export type JournalFont = 'hand' | 'pen' | 'kai' | 'round' | 'bold'
+export type InkBrush = 'fountain' | 'pencil' | 'dash' | 'rainbow' | 'outline' | 'trail'
+export type InkPattern = 'foot' | 'star' | 'sakura' | 'heart'
 export interface MapPoint { name: string; lat: number; lng: number }
 export interface TicketInfo { kind: 'flight' | 'rail' | 'ferry'; title: string; from: string; to: string; dep: string; arr: string; date: string; note: string }
 
@@ -46,7 +48,7 @@ export type JournalItem = Base & (
     | { t: 'badge'; /** 收集到的貼紙，代號像 kind:shrine */ art: string; name: string; date: string; /** 外框等級 */ lv?: number }
     | { t: 'tape'; art: number }
     | { t: 'ticket'; ticket: TicketInfo }
-    | { t: 'ink'; d: string; color: string; size: number; bw: number; bh: number; hl?: boolean }
+    | { t: 'ink'; d: string; color: string; size: number; bw: number; bh: number; hl?: boolean; /** 哪一種筆，沒寫就是原子筆 */ b?: InkBrush; pat?: InkPattern; /** 每一點的粗細，100 是原本的粗細 */ ws?: number[]; /** 被擦成好幾段時，這一段從原本的第幾點開始，花樣才接得上 */ o?: number }
 )
 export type ItemOf<K extends JournalKind> = Extract<JournalItem, { t: K }>
 type OmitEach<T, K extends PropertyKey> = T extends unknown ? Omit<T, K> : never
@@ -279,6 +281,7 @@ export function sizeOf(i: JournalItem, measured = 200): [number, number] {
     return [i.w ?? d[0], i.h ?? d[1]]
 }
 
+export const BRUSH_NAMES: Record<InkBrush, string> = { fountain: '鋼筆', pencil: '鉛筆', dash: '虛線', rainbow: '彩虹', outline: '白邊筆', trail: '圖案' }
 /** 圖層清單上的名字 */
 export function itemLabel(i: JournalItem, iconName: (k: string) => string): string {
     switch (i.t) {
@@ -291,6 +294,6 @@ export function itemLabel(i: JournalItem, iconName: (k: string) => string): stri
         case 'badge': return `貼紙 ${i.name}`
         case 'tape': return '紙膠帶'
         case 'ticket': return `車票 ${i.ticket.title}`
-        case 'ink': return i.hl ? '螢光筆' : '手寫筆跡'
+        case 'ink': return i.hl ? '螢光筆' : i.b ? `${BRUSH_NAMES[i.b] || '手寫'}筆跡` : '手寫筆跡'
     }
 }

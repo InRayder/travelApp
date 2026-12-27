@@ -1,6 +1,10 @@
 <template>
   <!-- 圖層：最上面那一列就是蓋在最上層的 -->
   <div class="flex flex-col gap-2">
+    <div class="jp-row no-scrollbar" role="group" aria-label="拖曳時對齊">
+      <button type="button" class="jp-chip" :aria-pressed="desk.ui.aid.guides" data-test="journal-guides" @click="desk.setAid({ guides: !desk.ui.aid.guides })">對齊參考線</button>
+      <button type="button" class="jp-chip" :aria-pressed="desk.ui.aid.grid" data-test="journal-layer-grid" @click="desk.setAid({ grid: !desk.ui.aid.grid })">貼齊格點</button>
+    </div>
     <button type="button" class="jp-chip self-start" :aria-pressed="desk.ui.tapToTop" data-test="journal-tap-top" @click="desk.setTapToTop(!desk.ui.tapToTop)">點到就移到最上面：{{ desk.ui.tapToTop ? '開' : '關' }}</button>
     <ul v-if="rows.length" ref="listEl" class="flex flex-col gap-1">
       <li v-for="i in rows" :key="i.id" class="lay-row" :class="{ on: i.id === desk.ui.sel, dragging: drag?.id === i.id }" data-test="journal-layer">
