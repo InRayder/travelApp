@@ -55,9 +55,11 @@ export const MENU_ITEMS: MenuItem[] = [
   { id: 'settings', action: 'settings', label: '設定', icon: 'fa-solid fa-gear', group: 'mine' },
 ]
 
-/** 預設放在選單列的；手機放得下前 4 個，iPad 直向 5 個，其他的在「更多」 */
+/** 預設放在選單列的；iPad 直向放得下 5 個，其他的在「更多」 */
 export const DEFAULT_BAR = ['today', 'itinerary', 'guides', 'accounting', 'checklist']
-export const BAR_SIZE = { phone: 4, tablet: 5 }
+/** 手機的預設：中間讓給阿琵，只放得下前 3 個，所以記帳排前面 */
+export const DEFAULT_PHONE_BAR = ['today', 'itinerary', 'accounting', 'guides', 'checklist']
+export const BAR_SIZE = { phone: 3, tablet: 5 }
 
 /** 自訂連結可以選的圖示和底色 */
 export const LINK_ICONS: { id: string; label: string }[] = [

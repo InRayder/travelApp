@@ -7,7 +7,8 @@
     <!-- 跨所有旅行的頁面（旅行護照、使用說明）不顯示目前行程的名稱，免得以為只看這一趟 -->
     <!-- 手札、五步規劃整個畫面都自己用，不放導覽；左上角可以返回 -->
     <div v-if="isPhone && !isCrossTrip && !isFullPage" class="no-print">
-      <AppHeader />
+      <AppHeader v-if="!ownHeader" />
+      <div v-else class="h-[env(safe-area-inset-top)] bg-[#FDFCF6]"></div>
       <component
         :is="readOnly.unlock ? 'button' : 'div'"
         v-if="readOnly"
@@ -50,7 +51,10 @@
       data-test="preview-badge"
     >{{ previewText }}</div>
     
-    <div v-if="isPhone && !isFullPage" class="no-print"><BottomNav /></div>
+    <div v-if="isPhone && !isConsent" class="no-print">
+      <BottomNav v-if="!isFullPage" />
+      <PhoneHost :bar="!isFullPage" />
+    </div>
     <div class="no-print">
       <SettingsModal :isOpen="store.isSettingsOpen" @close="store.setSettingsOpen(false)" />
       <AiSnapModal v-if="aiAvailable" />
@@ -65,9 +69,9 @@
     />
     </div>
     
-    <!-- AI Assistant FAB -->
+    <!-- AI Assistant FAB：行程頁、手機的今天頁不放，會蓋到內容（手機從「更多」或阿琵打開） -->
     <button
-      v-if="aiAvailable && !isFullPage && !isMyPage && (isPhone || route.path !== '/')"
+      v-if="aiAvailable && !isFullPage && !isMyPage && route.path !== '/' && !(isPhone && route.path === '/today')"
       @click="store.isAiAssistantOpen = true"
       :class="layoutMode === 'tablet-portrait' ? 'bottom-28 right-6' : 'bottom-24 right-4'"
       class="no-print fixed z-40 w-14 h-14 rounded-full bg-gradient-to-r from-indigo-500 to-purple-600 text-white shadow-lg flex items-center justify-center hover:scale-110 transition-transform cursor-pointer"
@@ -100,6 +104,8 @@ import { useTripStore } from './stores/trip.ts'
 import { useTripListStore } from './stores/tripList.ts'
 import AppHeader from './components/AppHeader.vue'
 import BottomNav from './components/BottomNav.vue'
+import PhoneHost from './components/phone/PhoneHost.vue'
+import { ownHeader } from './composables/usePhone'
 import TripSwitcherModal from './components/TripSwitcherModal.vue'
 import ArchiveModal from './components/ArchiveModal.vue'
 import { canArchive, openArchive } from './services/archive'

@@ -289,6 +289,12 @@ await t('menu: others cannot read', assertFails(getDoc(doc(bob, 'users/u1/collec
 await t('menu: others cannot write', assertFails(setDoc(doc(bob, 'users/u1/collection/_menu'), menu())))
 await t('menu: too many links rejected', assertFails(setDoc(doc(owner, 'users/u1/collection/_menu'), menu({ links: Array.from({ length: 21 }, () => ({})) }))))
 await t('menu: bad keys rejected', assertFails(setDoc(doc(owner, 'users/u1/collection/_menu'), menu({ evil: 1 }))))
+const quick = (o = {}) => ({ v: 1, slots: ['receipt', 'expense', '', 'ticket', 'find'], left: 'expense', label: 'date', updatedAt: '', ...o })
+await t('quick: owner saves', assertSucceeds(setDoc(doc(owner, 'users/u1/collection/_quick'), quick())))
+await t('quick: others cannot read', assertFails(getDoc(doc(bob, 'users/u1/collection/_quick'))))
+await t('quick: too many slots rejected', assertFails(setDoc(doc(owner, 'users/u1/collection/_quick'), quick({ slots: ['1', '2', '3', '4', '5', '6'] }))))
+await t('quick: bad swipe rejected', assertFails(setDoc(doc(owner, 'users/u1/collection/_quick'), quick({ left: 'boom' }))))
+await t('quick: bad keys rejected', assertFails(setDoc(doc(owner, 'users/u1/collection/_quick'), quick({ evil: 1 }))))
 await t('collection: others cannot delete', assertFails(deleteDoc(doc(bob, 'users/u1/collection/t1'))))
 await t('collection: owner deletes (account delete)', assertSucceeds(deleteDoc(doc(owner, 'users/u1/collection/t1'))))
 // 手札、印章：只有本人

@@ -1,16 +1,18 @@
 <template>
-  <!-- 手機底部導覽：參考 iPad 直向的深色浮動膠囊，項目在 src/data/menuItems.ts -->
+  <!-- 手機底部導覽：參考 iPad 直向的深色浮動膠囊，項目在 src/data/menuItems.ts。中間留給阿琵（phone/QuickActions.vue） -->
   <nav
     aria-label="主選單"
-    class="fixed left-3 right-3 bottom-[max(10px,env(safe-area-inset-bottom))] z-50 flex gap-1 p-1.5 rounded-[22px] bg-[#2E2C29]/95 backdrop-blur shadow-[0_10px_30px_rgba(0,0,0,0.25)] transition-transform duration-300 ease-out"
+    class="fixed left-3 right-3 bottom-[max(10px,env(safe-area-inset-bottom))] z-50 grid grid-cols-[1fr_76px_1fr] p-1.5 rounded-[22px] bg-[#2E2C29]/95 backdrop-blur shadow-[0_10px_30px_rgba(0,0,0,0.25)] transition-transform duration-300 ease-out"
     :style="layer(1)"
   >
-    <button v-for="item in menu.bar" :key="item.id" type="button" class="tab-item" :data-tour="item.to ? `nav:${item.to}` : undefined" :data-test="`tab-${item.id}`" :class="isOn(item) ? 'is-active' : ''" :aria-current="item.to === route.path ? 'page' : undefined" @click="pick(item)">
+    <div v-for="(side, n) in sides" :key="n" class="min-w-0 flex gap-1 transition-opacity" :class="[n ? 'col-start-3' : '', phone.fan ? 'opacity-25' : '']">
+    <button v-for="item in side" :key="item.id" type="button" class="tab-item" :data-tour="item.to ? `nav:${item.to}` : undefined" :data-test="`tab-${item.id}`" :class="isOn(item) ? 'is-active' : ''" :aria-current="item.to === route.path ? 'page' : undefined" @click="pick(item)">
       <font-awesome-icon :icon="item.icon" class="text-lg" /><span class="max-w-full px-0.5 truncate">{{ item.label }}</span>
     </button>
-    <button type="button" class="tab-item" data-tour="more" :class="isMoreActive || isMoreMenuOpen ? 'is-active' : ''" :aria-expanded="isMoreMenuOpen" @click="toggleMoreMenu">
+    <button v-if="n" type="button" class="tab-item" data-tour="more" :class="isMoreActive || isMoreMenuOpen ? 'is-active' : ''" :aria-expanded="isMoreMenuOpen" @click="toggleMoreMenu">
       <font-awesome-icon icon="fa-solid fa-ellipsis" class="text-lg" />更多
     </button>
+    </div>
   </nav>
 
   <!-- 更多選單遮罩 -->
@@ -59,6 +61,12 @@
         </template>
       </div>
 
+      <div class="px-4 pt-3 pb-2 flex gap-2 border-t border-gray-100">
+        <button type="button" class="more-tool" data-test="more-find" @click="tool(() => openFind())"><font-awesome-icon icon="fa-solid fa-magnifying-glass" />找東西</button>
+        <button v-if="aiAvailable" type="button" class="more-tool" data-test="more-ai" @click="tool(openAi)"><font-awesome-icon icon="fa-solid fa-wand-magic-sparkles" />AI 助理</button>
+        <button type="button" class="more-tool" data-test="more-quick" @click="tool(() => openSheet('custom'))"><font-awesome-icon icon="fa-solid fa-pen" />自訂阿琵</button>
+      </div>
+
       <!-- 取消按鈕 -->
       <div class="px-4 pb-4">
         <button 
@@ -79,6 +87,7 @@ import { useRoute, useRouter } from 'vue-router'
 import { useTripStore } from '../stores/trip.ts'
 import { settingsLayer } from '../composables/useZIndex'
 import { openAiSnap } from '../composables/useAiSnap'
+import { openFind, openSheet, phone } from '../composables/usePhone'
 import { useAiAvailable } from '../composables/useAiAvailable'
 import { BAR_SIZE, type MenuItem } from '../data/menuItems'
 import { menuPrefs, openLink, seenNew } from '../services/menu'
@@ -94,6 +103,8 @@ const isMoreMenuOpen = ref(false)
 const isTripSwitcherOpen = ref(false)
 
 const menu = computed(() => menuLayout(menuPrefs.value, { ai: aiAvailable.value, tripId: store.id, size: BAR_SIZE.phone }))
+/** 阿琵左右兩邊 */
+const sides = computed(() => [menu.value.bar.slice(0, 2), menu.value.bar.slice(2)])
 const groups = computed(() => [
   { id: 'trip', title: '這趟旅行', note: store.title || '我的行程', items: menu.value.trip },
   { id: 'added', title: '我加的', note: '連結會開新分頁', items: menu.value.added },
@@ -122,6 +133,13 @@ const pick = (item: MenuItem) => {
   if (item.to) void router.push(item.to)
 }
 
+const tool = (open: () => void) => {
+  closeMoreMenu()
+  if (store.isSettingsOpen) store.setSettingsOpen(false)
+  open()
+}
+const openAi = () => { store.isAiAssistantOpen = true }
+
 /** 設定已經開在別頁時，先關掉再打開才會換到「選單與捷徑」 */
 const editMenu = async () => {
   closeMoreMenu()
@@ -136,6 +154,7 @@ const layer = (offset: number) => settingsLayer.value ? { zIndex: settingsLayer.
 <style scoped>
 .more-item { min-width: 0; display: flex; flex-direction: column; align-items: center; gap: 8px; padding: 10px 4px; border-radius: 16px; transition: all .15s; }
 .more-icon { width: 48px; height: 48px; border-radius: 12px; display: flex; align-items: center; justify-content: center; }
+.more-tool { flex: 1; min-width: 0; height: 48px; border-radius: 14px; background: #F3ECDA; color: #2E2C29; font-size: 14px; font-weight: 700; display: flex; align-items: center; justify-content: center; gap: 7px; }
 .tab-item {
   flex: 1; min-width: 0; height: 54px; border-radius: 16px; color: #D7D2C6;
   display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; font-size: 11px;

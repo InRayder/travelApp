@@ -42,13 +42,15 @@ function cleanLink(raw: unknown): MenuLink[] {
   }]
 }
 
+/** 自己排過了沒 */
+export const isSorted = (p: MenuPrefs) => p.bar.length + p.more.length + p.off.length > 0
+
 /**
  * 每一項現在放哪裡，一項不漏。沒排過就是預設；排好之後才推出的功能放在「更多」最後面。
  * 這一版不認得的 id 留著，別台裝置比較新時才不會被洗掉。
  */
 export function placesOf(p: MenuPrefs): Record<Place, string[]> {
-  const sorted = p.bar.length + p.more.length + p.off.length > 0
-  const out = sorted ? { bar: [...p.bar], more: [...p.more], off: [...p.off] } : { bar: [...DEFAULT_BAR], more: [] as string[], off: [] as string[] }
+  const out = isSorted(p) ? { bar: [...p.bar], more: [...p.more], off: [...p.off] } : { bar: [...DEFAULT_BAR], more: [] as string[], off: [] as string[] }
   const linkIds = p.links.map(l => l.id)
   for (const k of PLACES) out[k] = out[k].filter(id => !id.startsWith('l_') || linkIds.includes(id))
   // 「設定」收起來就找不到回來的路
@@ -93,7 +95,7 @@ export function moveTo(p: MenuPrefs, id: string, place: Place, at?: number): Men
   return { ...out, links: p.links }
 }
 
-/** 放進選單列：手機放滿了就排第 4 個，原本那個往後移（手機上從「更多」打開） */
+/** 放進選單列：手機放滿了就排最後一個，原本那個往後移（手機上從「更多」打開） */
 export const barSlot = (bar: unknown[], size: number) => Math.min(bar.length, size - 1)
 
 /** 拖完之後三個位置的順序；畫面上沒列出來的（不認得的）接在後面 */

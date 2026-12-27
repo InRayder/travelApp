@@ -1,8 +1,9 @@
 <template>
   <!-- 旅途中的「今天」：手繪便當格。每格一眼看重點，點下去看細節或直接做事 -->
+  <!-- lower：手機的今天頁，下一站、天氣、末班車、住宿在上面另外放（PhoneToday），這裡只剩其他格 -->
   <div class="grid grid-cols-2 sm:grid-cols-4 gap-2.5 lg:gap-4 auto-rows-[190px] sm:auto-rows-[210px] lg:auto-rows-[236px]" data-test="today-bento">
     <!-- 下一站 -->
-    <section ref="heroEl" class="ap-scene relative col-span-2 row-span-2 rounded-[22px] overflow-hidden"
+    <section v-if="!lower" ref="heroEl" class="ap-scene relative col-span-2 row-span-2 rounded-[22px] overflow-hidden"
       :class="{ 'ap-rest': !heroAwake, 'td-on': jumping }" :style="{ background: placeArt.bg, color: placeArt.ink }" :data-scene="scene" data-tour="today" data-test="today-next">
       <svg aria-hidden="true" viewBox="0 0 600 490" preserveAspectRatio="xMidYMax slice" class="absolute inset-x-0 bottom-0 w-full h-[calc(100%-18px)] pointer-events-none" v-html="hero"></svg>
       <button type="button" class="absolute left-[42%] top-[38%] w-[42%] h-[36%] rounded-3xl focus-visible:outline-3 focus-visible:outline-[#2E2C29]" aria-label="讓阿琵跳一下" data-test="today-jump" @click="jump"></button>
@@ -38,7 +39,7 @@
       </div>
     </section>
 
-    <BentoTile :scene="sky.scene" :bg="sky.bg" :ink="sky.ink" label="今天天氣" :value="weather ? `${weather.min}°–${weather.max}°` : '還不知道'" :sub="weatherNote"
+    <BentoTile v-if="!lower" :scene="sky.scene" :bg="sky.bg" :ink="sky.ink" label="今天天氣" :value="weather ? `${weather.min}°–${weather.max}°` : '還不知道'" :sub="weatherNote"
       data-test="today-weather" @click="sheet = 'weather'" />
 
     <BentoTile :scene="book" bg="#CBDDC9" ink="#1F3A2E" label="旅行手札" :value="journalHas ? (fresh ? '有新素材' : `第 ${dayIndex + 1} 天`) : '做一本'"
@@ -74,54 +75,16 @@
     </template>
   </TodaySheet>
 
-  <!-- 剛按了「到了」 -->
-  <TodaySheet :isOpen="sheet === 'arrived' && !!arrived" :title="arrived ? `到${arrived.title}了` : ''" data-test="sheet-arrived" @close="sheet = ''">
-    <template v-if="arrived && arrivedRec">
-      <p class="text-[15px]"><b class="tabular-nums">{{ arrivedRec.a }}</b> 到<template v-if="arrivedLate !== null">，{{ arrivedLate ? `比計畫${lateText(arrivedLate)}` : '跟計畫一樣準' }}</template></p>
-      <label class="mt-3 flex items-center gap-3 text-sm text-[#55504A]">早就到了？改時間
-        <input type="time" :value="arrivedRec.a" class="h-11 px-3 rounded-xl border border-[#D8CFBA] bg-white text-base text-[#33312D]" data-test="arrived-time" @change="changeTime" />
-      </label>
-      <p v-if="gains" class="mt-3 rounded-2xl bg-[#E3EEE1] px-3.5 py-3 text-sm text-[#1F3A2E]" data-test="arrived-gains">手札多了可以貼的：{{ gains }}</p>
-      <p v-if="demo" class="mt-3 text-[13px] text-[#6E695F]">現在是預覽，這筆不會存起來。</p>
-      <div class="mt-4 flex gap-2">
-        <button type="button" class="h-12 px-4 rounded-2xl bg-[#F3ECDA] font-bold" data-test="arrived-undo" @click="undo">按錯了，復原</button>
-        <button type="button" class="flex-1 h-12 rounded-2xl bg-[#E6B422] font-black" data-test="arrived-ok" @click="sheet = ''">好</button>
-      </div>
-    </template>
-  </TodaySheet>
+  <ArrivedSheet :isOpen="sheet === 'arrived'" :event="arrived" :rec="arrivedRec" :demo="demo" @close="sheet = ''" @time="v => arrived && emit('arrive', arrived, v)" @undo="undo" />
 
-  <!-- 逐小時天氣 -->
-  <TodaySheet :isOpen="sheet === 'weather'" :title="weather ? `${weather.label}，${weather.min}°–${weather.max}°` : '還看不到今天的天氣'" data-test="sheet-weather" @close="sheet = ''">
-    <template v-if="weather">
-      <p v-if="rainAt !== null" class="text-sm font-bold text-[#23567F]">{{ rainAt }} 點左右可能下雨，記得帶傘</p>
-      <div v-if="weather.hours.length" class="mt-2 grid grid-cols-6 gap-1 text-center" data-test="today-hourly">
-        <div v-for="h in weather.hours" :key="h.hour" class="rounded-xl py-2" :class="h.rain !== null && h.rain >= 50 ? 'bg-[#DCEBF5]' : 'bg-[#F7F2E4]'">
-          <div class="text-[11px] text-[#6E695F] tabular-nums">{{ h.hour }}:00</div>
-          <font-awesome-icon :icon="h.icon" class="my-1 text-[#C99A12]" />
-          <div class="text-sm font-bold tabular-nums">{{ h.temp }}°</div>
-          <div v-if="h.rain !== null" class="text-[11px] text-[#23567F] tabular-nums">{{ h.rain }}%</div>
-        </div>
-      </div>
-      <p class="mt-3 text-xs text-[#6E695F]">百分比是降雨機率，資料來自 Open-Meteo。</p>
-    </template>
-    <p v-else class="text-sm text-[#55504A]">只查得到 16 天內的預報，而且今天要有一站標了地圖位置。沒有網路時也看不到。</p>
-  </TodaySheet>
+  <WeatherSheet :isOpen="sheet === 'weather'" :weather="weather" :now="now" @close="sheet = ''" />
 
   <!-- 回住宿的末班車：AI 查或自己填，旅途提醒會在末班前 40 分鐘通知 -->
   <TodaySheet :isOpen="sheet === 'train'" title="回住宿的末班車" data-test="sheet-train" @close="sheet = ''">
     <LastTrainCard :dayIndex="dayIndex" :stay="stay" :isoDate="isoDate" :place="store.destination.placeZh || place" :canEdit="store.canEditTrip" :aiAvailable="aiAvailable" />
   </TodaySheet>
 
-  <!-- 今晚住哪 -->
-  <TodaySheet :isOpen="sheet === 'stay' && !!stay" :title="stay?.title || ''" data-test="sheet-stay" @close="sheet = ''">
-    <template v-if="stay">
-      <p v-if="stay.location" class="text-[15px]"><font-awesome-icon icon="fa-solid fa-location-dot" class="text-xs text-[#6E695F]" /> {{ stay.location }}</p>
-      <p v-if="stay.stayInfo?.checkIn" class="mt-1 text-[15px]">{{ stay.stayInfo.checkIn }} 入住</p>
-      <p v-if="stay.stayInfo?.notes" class="mt-1 text-sm text-[#55504A] whitespace-pre-line">{{ stay.stayInfo.notes }}</p>
-      <button v-if="ticketsOf(stay.id).length" type="button" class="mt-4 w-full h-12 rounded-2xl bg-[#2E2C29] text-[#FFFDF6] font-black flex items-center justify-center gap-2" data-test="today-stay-ticket" @click="openTickets(stay)"><font-awesome-icon icon="fa-solid fa-qrcode" class="text-[#F3D06B]" />出示訂房截圖</button>
-      <a :href="directionsUrl(stay)" target="_blank" rel="noopener" class="mt-4 h-12 rounded-2xl bg-[#E6B422] text-[#2E2C29] font-black flex items-center justify-center gap-2" data-test="today-stay-navigate"><font-awesome-icon icon="fa-solid fa-diamond-turn-right" />導航回住宿</a>
-    </template>
-  </TodaySheet>
+  <StaySheet :isOpen="sheet === 'stay'" :stay="stay" @close="sheet = ''" />
 
   <!-- 旅伴想去：改自己的票 -->
   <TodaySheet :isOpen="sheet === 'vote' && !!wish" :title="wish?.key || ''" data-test="sheet-vote" @close="sheet = ''">
@@ -139,15 +102,15 @@ import { computed, onBeforeUnmount, ref, shallowRef, watch } from 'vue'
 import { RouterLink, useRouter } from 'vue-router'
 import { useTripStore } from '../../stores/trip'
 import { useNotificationStore } from '../../stores/notification'
-import type { Day, Event, Expense, Transport } from '../../stores/types'
+import type { Day, Event, Expense } from '../../stores/types'
 import type { DayWeather } from '../../services/weather'
 import { pushState } from '../../services/pushReminders'
 import { ideaPool, poolIdOf, poolVisible, rankPool, setPick, tallyOf } from '../../services/ideaPool'
 import { departureTime, directionsUrl, leaveText, nowMinutes } from '../../utils/today'
 import { heroScene } from '../../utils/heroScene'
 import { skyOf } from '../../utils/navAvatar'
-import { hm, isHm, lateText, minutesLate, recorded, type ActualStops, type LiveNext } from '../../utils/actual'
-import { getTransportIcon, getTransportTitle, legArrival } from '../../utils/transportDisplay'
+import { hm, minutesLate, recorded, type ActualStops, type LiveNext } from '../../utils/actual'
+import { getTransportIcon, legArrival, legTitle } from '../../utils/transportDisplay'
 import { parseTime } from '../../utils/time'
 import { getDayLight, lightHint } from '../../utils/sunTimes'
 import { openAiSnap, aiSnap } from '../../composables/useAiSnap'
@@ -162,6 +125,9 @@ import GuideVotes from '../pool/GuideVotes.vue'
 import BentoTile from './BentoTile.vue'
 import LastTrainCard from './LastTrainCard.vue'
 import TodaySheet from './TodaySheet.vue'
+import ArrivedSheet from './ArrivedSheet.vue'
+import StaySheet from './StaySheet.vue'
+import WeatherSheet from './WeatherSheet.vue'
 import { TD_BOOK, TD_CAMERA, TD_CLOUDY, TD_HERO, TD_ONSEN, TD_PALS, TD_PURSE, TD_RAINY, TD_SNOWY, TD_SUNNY, TD_TRAIN } from './art'
 import { PLACE_SCENES } from './placeScenes'
 import '../mascot/mascot.css'
@@ -188,6 +154,7 @@ const props = defineProps<{
   demo: boolean
   /** 走到下一站附近了 */
   near: boolean
+  lower?: boolean
 }>()
 const emit = defineEmits<{ arrive: [e: Event, time: string]; leave: [e: Event]; undo: [e: Event] }>()
 
@@ -228,8 +195,6 @@ onBeforeUnmount(() => timers.forEach(clearTimeout))
 const next = computed(() => props.nowNext.next)
 /** 放了票的下一站和現在這站：按了「到了」之後，還在門口的那一站也要打得開 */
 const withTickets = computed(() => [props.nowNext.next, props.nowNext.current].filter((e): e is Event => !!e && ticketsOf(e.id).length > 0))
-// 有路線名稱就用路線名稱（例如「特急 由布院之森 1 號」），比車次號好懂
-const legTitle = (t: Transport) => (['public', 'express', 'ferry'].includes(t.type) && t.line) ? t.line : getTransportTitle(t)
 const heroNote = computed(() => {
   const t = next.value?.transports?.[0]
   if (!t) return next.value?.location || ''
@@ -255,7 +220,6 @@ const heroChip = computed(() => {
 const arrivedId = ref('')
 const arrived = computed(() => props.day.events.find(e => e.id && e.id === arrivedId.value) || null)
 const arrivedRec = computed(() => { const r = props.stops[arrivedId.value]; return recorded(r) ? r : null })
-const arrivedLate = computed(() => (arrivedRec.value?.a && arrivedRec.value.p ? minutesLate(arrivedRec.value.p, arrivedRec.value.a) : null))
 const arrive = () => {
   const e = target.value
   if (!e) return
@@ -265,16 +229,7 @@ const arrive = () => {
   // 先讓阿琵翻完一圈，再出來講結果
   timers.push(setTimeout(() => { if (sheet.value === '' && arrivedRec.value) sheet.value = 'arrived' }, 900))
 }
-const changeTime = (ev: globalThis.Event) => { const v = (ev.target as HTMLInputElement).value; if (arrived.value && isHm(v)) emit('arrive', arrived.value, v) }
 const undo = () => { if (arrived.value) emit('undo', arrived.value); sheet.value = '' }
-/** 這一站在手札多出哪些東西（跟 utils/journal 的 materialsOf 一致） */
-const gains = computed(() => {
-  const e = arrived.value
-  if (!e) return ''
-  const stop = e.category !== 'flight' && e.category !== 'transport'
-  return [stop && '地名', stop && '到站時間', e.transports?.some(t => ['flight', 'public', 'express', 'ferry'].includes(t.type)) && '車票', stop && e.lat != null && '走過的路線'].filter(Boolean).join('、')
-})
-
 // ---- 天氣 ----
 const sky = computed(() => {
   const kind = props.weather && skyOf(props.weather)
@@ -283,7 +238,6 @@ const sky = computed(() => {
   if (kind === 'clear') return { scene: TD_SUNNY, bg: '#BFE0EC', ink: '#20303A' }
   return { scene: TD_CLOUDY, bg: '#BCD0DA', ink: '#20303A' }
 })
-const rainAt = computed(() => (props.weather?.hours || []).find(h => h.rain !== null && h.rain >= 50 && h.hour >= props.now.getHours() - 3)?.hour ?? null)
 const weatherNote = computed(() => {
   const w = props.weather
   if (!w) return '點一下看原因'
@@ -292,7 +246,7 @@ const weatherNote = computed(() => {
 })
 
 // ---- 末班車 ----
-const hasTrain = computed(() => !!props.stay || !!props.day.lastTrain)
+const hasTrain = computed(() => !props.lower && (!!props.stay || !!props.day.lastTrain))
 const trainNote = computed(() => {
   const lt = props.day.lastTrain
   if (!lt) return store.canEditTrip ? '點一下，先查好才不會趕不上' : '旅伴還沒填'
@@ -368,12 +322,12 @@ const tail = computed(() => {
       tile: { scene: TD_PALS, bg: '#CFE0F2', ink: '#1E2E40', label: wish.value.key, value: `${t.voters.length} 人想去`, sub: t.mine ? '你也投了，點開可以改' : '點一下，我也想去', state: `td-n${Math.min(3, t.voters.length)}` },
     })
   }
-  if (props.stay) list.push({
+  if (props.stay && !props.lower) list.push({
     id: 'stay', act: () => { sheet.value = 'stay' },
     tile: { scene: TD_ONSEN, bg: '#22304A', ink: '#FFFDF6', label: '今晚住', value: props.stay.title, sub: props.stay.stayInfo?.checkIn ? `${props.stay.stayInfo.checkIn} 入住` : '走累了，泡一下', on: sheet.value === 'stay' },
   })
   // 手機兩欄、平板四欄都不留空格：缺的格數由最後一格（缺兩格時是最後兩格）加寬補滿
-  const n = list.length, odd = n % 2 === 1, gap = (4 - (n + (hasTrain.value ? 0 : 2)) % 4) % 4
+  const n = list.length, odd = (n + (props.lower ? 1 : 0)) % 2 === 1, gap = (4 - (n + (hasTrain.value ? 0 : 2)) % 4) % 4
   return list.map((t, i) => {
     const last = i === n - 1
     const phone = last && odd ? 'col-span-2' : ''
