@@ -67,6 +67,7 @@ export function pageWarnings(html) {
     if (/<img\b[^>]*\bsrc\s*=\s*["']?(?:https?:)?\/\//i.test(body) || /url\(\s*["']?(?:https?:)?\/\//i.test(body)) out.push('用到網路上的圖片，這裡不會顯示，要改成 SVG 或 data: 圖片')
     if (has(/\b(?:local|session)Storage\b|\bindexedDB\b/)) out.push('用 localStorage 存東西，這裡關掉就不見，要改用 ET.save() 和 ET.load()')
     if (has(/(?:^|[^.\w])(?:alert|confirm|prompt)\s*\(/m)) out.push('用了 alert、confirm 或 prompt，這裡不會跳出來，要改成畫在頁面上')
+    if (has(/\bdocument\.write(?:ln)?\s*\(/)) out.push('用 document.write 寫畫面，這裡不會動，要改用 innerHTML 或 createElement')
     if (has(/<iframe\b/i)) out.push('在裡面放別的網頁，這裡不會顯示')
     return out
 }
@@ -133,6 +134,7 @@ ${Object.entries(SAMPLE).map(([k, v]) => `ET.get('${k}') → ${JSON.stringify(v)
 ## 限制
 - 不能連網：fetch、外部圖片、外部字型、CDN、地圖圖磚都載不到。圖用 inline SVG 畫，或 data: 圖片。
 - 不能用 localStorage、cookie、iframe、alert、confirm、prompt、表單送出、相機、定位、通知。
+- 不能用 <link>、<meta>、document.write，也不能用 DOMParser 讀 XML。畫面用 innerHTML 或 createElement 做。
 - 不要寫 import，也不要用需要編譯的語法（JSX、TypeScript）。用一個 <script> 寫一般的 JavaScript。
 - 按鈕的動作用 addEventListener，不要寫 onclick=""。
 - 整個檔案最多 ${PAGE_LIMITS.bytes / 1024} KB。
