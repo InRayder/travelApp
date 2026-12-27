@@ -1,7 +1,9 @@
 <template>
   <!-- 找東西：輸入框在下面，拇指按得到。高度跟著鍵盤變 -->
-  <div v-if="isOpen" class="fixed inset-x-0 bg-[#FDFCF6] text-[#2E2C29] flex flex-col" :style="{ zIndex, top: box.top + 'px', height: box.height + 'px' }" role="dialog" aria-modal="true" :aria-label="title" data-test="find-sheet" @keydown.esc="emit('close')">
-    <div class="flex-1 min-h-0 overflow-y-auto flex flex-col px-4 pt-[max(12px,env(safe-area-inset-top))]">
+  <!-- 外層一定蓋滿整頁：鍵盤的高度量得慢一點或差一點，也不會露出後面的頁面 -->
+  <div v-if="isOpen" class="fixed inset-0 bg-[#F3ECDA] text-[#2E2C29]" :style="{ zIndex }" role="dialog" aria-modal="true" :aria-label="title" data-test="find-sheet" @keydown.esc="emit('close')">
+   <div class="absolute inset-x-0 flex flex-col" :style="{ top: box.top + 'px', height: box.height + 'px' }" data-test="find-box">
+    <div class="flex-1 min-h-0 bg-[#FDFCF6] overflow-y-auto flex flex-col px-4 pt-[max(12px,env(safe-area-inset-top))]">
       <div class="mt-auto pb-2">
         <h2 class="text-xl font-black mb-1">{{ title }}</h2>
         <p v-if="!q && !purpose" class="text-sm text-[#6A645A]">有確認碼、有票券的站和常用功能</p>
@@ -18,9 +20,10 @@
       </div>
     </div>
     <div class="shrink-0 flex gap-2 px-3 pt-2 pb-[max(12px,env(safe-area-inset-bottom))] bg-[#F3ECDA]">
-      <input ref="input" v-model="q" type="search" class="flex-1 min-w-0 h-[52px] px-4 rounded-2xl border-2 border-[#2E2C29] bg-white text-[17px]" placeholder="站名、確認碼、功能" aria-label="找東西" data-test="find-input" />
+      <input ref="input" v-model="q" type="search" class="flex-1 min-w-0 h-[52px] px-4 rounded-2xl border-2 border-[#2E2C29] bg-white text-[17px]" placeholder="站名、確認碼、功能" aria-label="找東西" data-test="find-input" @focus="settle" @blur="settle" />
       <button type="button" class="w-16 font-bold" data-test="find-close" @click="emit('close')">關閉</button>
     </div>
+   </div>
   </div>
 </template>
 
@@ -65,12 +68,20 @@ const pages = computed(() => {
 // 鍵盤出來時，fixed 的東西會被蓋住，要自己跟著看得到的範圍
 const box = reactive({ top: 0, height: 0 })
 const fit = () => { const v = window.visualViewport; box.top = v?.offsetTop ?? 0; box.height = v?.height ?? window.innerHeight }
-const listen = (on: boolean) => ['resize', 'scroll'].forEach(n => window.visualViewport?.[on ? 'addEventListener' : 'removeEventListener'](n, fit))
+// 有些 Android 在鍵盤滑出來的途中只通知一次，停下來的高度沒通知，所以多量幾次
+let timers: ReturnType<typeof setTimeout>[] = []
+const settle = () => { fit(); timers.forEach(clearTimeout); timers = [100, 250, 500, 900].map(ms => setTimeout(fit, ms)) }
+const listen = (on: boolean) => {
+  const act = on ? 'addEventListener' : 'removeEventListener'
+  for (const n of ['resize', 'scroll']) window.visualViewport?.[act](n, settle)
+  window[act]('resize', settle)
+  if (!on) timers.forEach(clearTimeout)
+}
 watch(() => props.isOpen, async open => {
   listen(open)
   if (!open) return
   q.value = ''
-  fit()
+  settle()
   await nextTick()
   // 挑一站時先看清單，不急著跳鍵盤
   if (!props.purpose) input.value?.focus({ preventScroll: true })
