@@ -1,5 +1,5 @@
 /** 複製行程：讀這台裝置上的那一趟，建立新的一趟並打開。原本那趟不會動 */
-import { reactive } from 'vue'
+import { markRaw, reactive } from 'vue'
 import { normalizeSavedTrip } from '../stores/tripCore/migrations'
 import { useTripStore } from '../stores/trip'
 import { getTripStorageKey, useTripListStore } from '../stores/tripList'
@@ -8,8 +8,9 @@ import { copyTrip, type CopySource } from '../utils/copyTrip'
 import { guessDestination } from '../utils/guessDestination'
 
 /** 複製視窗（App.vue 只放一個） */
-export const copyDialog = reactive({ open: false, tripId: '' })
-export const openCopy = (tripId = '') => { Object.assign(copyDialog, { open: true, tripId }) }
+export const copyDialog = reactive({ open: false, tripId: '', /** 朋友用連結給的，不是自己清單裡的 */ from: null as null | { src: CopySource; by: string } })
+export const openCopy = (tripId = '') => { Object.assign(copyDialog, { open: true, tripId, from: null }) }
+export const openCopyFrom = (src: CopySource, by: string) => { Object.assign(copyDialog, { open: true, tripId: '', from: { src: markRaw(src), by } }) }
 
 /** 沒在這台裝置打開過的雲端行程讀不到，回傳 null */
 export function readTrip(id: string): CopySource | null {

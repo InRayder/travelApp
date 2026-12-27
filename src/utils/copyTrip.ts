@@ -57,6 +57,12 @@ export function copyTrip(src: CopySource, o: { startDate: string; guides: boolea
     return JSON.parse(JSON.stringify(copy))
 }
 
+/** 朋友的行程：一個月後，星期跟他那趟一樣的那天 */
+export function sameWeekday(startDate: string, today: string): string {
+    const at = dayIsoDate(today, 30), week = (d: string) => new Date(`${d}T00:00:00Z`).getUTCDay()
+    return ISO.test(startDate) ? dayIsoDate(at, (week(startDate) - week(at) + 7) % 7) : at
+}
+
 /** 預設的出發日：今天和原本那趟之後，下一次同月同日；沒有日期就是 30 天後 */
 export function nextStart(startDate: string, today: string): string {
     if (!ISO.test(startDate)) return dayIsoDate(today, 30)
