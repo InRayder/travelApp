@@ -152,6 +152,7 @@
 </template>
 
 <script setup lang="ts">
+import { canShareType, shareFiles } from '../../utils/shareFiles'
 import { computed, nextTick, onBeforeUnmount, reactive, ref, shallowRef, toRef, watch } from 'vue'
 import { useDynamicZIndex } from '../../composables/useZIndex'
 import type { Recap } from '../../utils/recap'
@@ -233,16 +234,8 @@ const specs = computed(() => availableCards(props.recap, props.text, { myUid: pr
 const chosen = computed(() => specs.value.filter(s => selected.has(s.id)))
 const hasOthers = computed(() => props.recap.quotes.some(q => q.uid !== props.myUid) || props.recap.days.some(d => d.entries.some(e => e.uid !== props.myUid)))
 
-function canShare(name: string, type: string) {
-  if (typeof navigator === 'undefined' || typeof navigator.share !== 'function' || typeof navigator.canShare !== 'function') return false
-  try {
-    return navigator.canShare({ files: [new File([new Blob()], name, { type })] })
-  } catch {
-    return false
-  }
-}
-const canShareFiles = computed(() => canShare('a.png', 'image/png'))
-const canShareVideo = computed(() => canShare('a.mp4', 'video/mp4'))
+const canShareFiles = computed(() => canShareType('a.png', 'image/png'))
+const canShareVideo = computed(() => canShareType('a.mp4', 'video/mp4'))
 
 const cardData = (): CardData => ({
   recap: props.recap, text: props.text, tripTitle: props.tripTitle, travelers: props.travelers,
@@ -472,17 +465,6 @@ function toggleAll() {
   else specs.value.forEach(s => selected.add(s.id))
 }
 
-function download(files: File[]) {
-  files.forEach((f, i) => {
-    const url = URL.createObjectURL(f)
-    const a = document.createElement('a')
-    a.href = url
-    a.download = f.name
-    document.body.appendChild(a)
-    setTimeout(() => { a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(url), 5000) }, i * 250)
-  })
-}
-
 async function go() {
   error.value = ''
   // 手機分享：檔案要已經做好，才能在按下去的當下叫出系統分享（等太久瀏覽器會拒絕）
@@ -492,21 +474,9 @@ async function go() {
 }
 
 async function send(files: File[]) {
-  error.value = ''
-  if (canShare(files[0].name, files[0].type) && navigator.canShare({ files })) {
-    sharing.value = true
-    try {
-      await navigator.share({ files, title: props.tripTitle })
-    } catch (e) {
-      const name = (e as Error)?.name
-      if (name === 'NotAllowedError') error.value = '分享視窗沒打開，請再按一次'
-      else if (name !== 'AbortError') error.value = '分享失敗，改成下載試試'
-    } finally {
-      sharing.value = false
-    }
-    return
-  }
-  download(files)
+  sharing.value = true
+  error.value = await shareFiles(files, props.tripTitle)
+  sharing.value = false
 }
 
 function close() {

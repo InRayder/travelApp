@@ -3,6 +3,9 @@
   <div class="passport h-full overflow-y-auto" data-test="passport-view">
     <div class="max-w-[760px] mx-auto px-4 pt-[max(28px,env(safe-area-inset-top))] pb-[calc(120px+env(safe-area-inset-bottom))] flex flex-col gap-4">
 
+      <YearRecapPage v-if="yearRecap" :recap="yearRecap" :years="years" @close="closeYear" @year="openYear($event, true)" />
+      <template v-else>
+
       <header class="flex items-end gap-3">
         <div class="flex-1 min-w-0">
           <div class="text-xs pp-muted">我的・跨所有旅行（只有你看得到）</div>
@@ -33,6 +36,7 @@
       </section>
 
       <template v-else>
+        <YearTeaser v-if="latest" :recap="latest" @open="openYear(latest.year)" />
         <!-- 總數 -->
         <section class="grid grid-cols-3 sm:grid-cols-5 gap-2" data-test="passport-totals">
           <div v-for="t in totalTiles" :key="t.label" class="rounded-2xl pp-card px-3 py-3">
@@ -98,12 +102,13 @@
         </section>
       </template>
       </template>
+      </template>
     </div>
   </div>
 </template>
 
 <script setup lang="ts">
-import { computed, ref } from 'vue'
+import { computed, defineAsyncComponent, ref } from 'vue'
 import { withWait } from '../composables/useWait'
 import { useRoute, useRouter } from 'vue-router'
 import PassportMap from '../components/passport/PassportMap.vue'
@@ -112,6 +117,10 @@ import StampBox from '../components/passport/StampBox.vue'
 import { passportEntries, backfillPassport } from '../services/passport'
 import { passportBadges, passportTotals, type PassportEntry } from '../utils/passport'
 import { countryFlag } from '../data/cities'
+import { collection } from '../services/collection'
+import { nextTrip } from '../services/nextTrip'
+import { localIsoDate } from '../utils/today'
+import { buildYearRecap, yearsOf } from '../utils/yearRecap'
 import { useAuthStore } from '../stores/auth'
 import { useTripListStore } from '../stores/tripList'
 import { useTripStore } from '../stores/trip'
@@ -134,6 +143,21 @@ const trips = computed(() => Object.entries(passportEntries.value)
   .map(([id, entry]) => ({ id, entry }))
   .sort((a, b) => b.entry.start.localeCompare(a.entry.start)))
 const entries = computed(() => trips.value.map(t => t.entry))
+
+// ---- 年度回顧：網址 /passport?year=2026，按返回會回到護照 ----
+const YearTeaser = defineAsyncComponent(() => import('../components/passport/YearTeaser.vue'))
+const YearRecapPage = defineAsyncComponent(() => import('../components/passport/YearRecap.vue'))
+const years = computed(() => yearsOf(trips.value))
+const next = nextTrip()
+const yearOf = (y: number) => {
+  const today = localIsoDate(new Date())
+  // 倒數只放在最近那一年，回頭看以前的不用
+  return buildYearRecap(y, trips.value, { today, stickers: collection.value.stickers, next: y === years.value[0] ? next : null })
+}
+const latest = computed(() => (years.value.length ? yearOf(years.value[0]) : null))
+const yearRecap = computed(() => (route.query.year ? yearOf(Number(route.query.year)) : null))
+function openYear(year: number, replace = false) { router[replace ? 'replace' : 'push']({ path: '/passport', query: { year } }) }
+const closeYear = () => (window.history.state?.back === '/passport' ? router.back() : router.replace('/passport'))
 
 const totalTiles = computed(() => {
   const t = passportTotals(entries.value)
