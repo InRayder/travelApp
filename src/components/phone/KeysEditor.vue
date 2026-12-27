@@ -11,7 +11,7 @@
       </div>
       <div class="mt-1 grid grid-cols-5 gap-1 border-t border-white/15 pt-1.5">
         <template v-for="i in [0, 1, 2]" :key="i">
-          <span v-if="i === 2" class="grid place-items-center" aria-hidden="true"><span class="relative block w-11 h-11 rounded-full overflow-hidden bg-[#E6B422]"><svg v-if="backdrop" viewBox="41 0 280 280" class="absolute inset-0 w-full h-full" v-html="backdrop"></svg><svg :viewBox="doll ? '24 -10 154 154' : '30 4 140 140'" class="relative w-full h-full" v-html="doll || AP_SITTING"></svg></span></span>
+          <span v-if="i === 2" class="grid place-items-center" aria-hidden="true"><span class="relative block w-11 h-11 rounded-full overflow-hidden bg-[#E6B422]"><NavAvatar v-if="homeBack === 'weather'" /><template v-else><svg v-if="backdrop" viewBox="41 0 280 280" class="absolute inset-0 w-full h-full" v-html="backdrop"></svg><svg :viewBox="doll ? '24 -10 154 154' : '30 4 140 140'" class="relative w-full h-full" v-html="doll || AP_SITTING"></svg></template></span></span>
           <button type="button" class="min-w-0 h-14 rounded-2xl flex flex-col items-center justify-center gap-1 text-[13px] font-bold" :class="isAt('bar', i) ? 'bg-[#E6B422] text-[#2E2C29]' : ''"
             :aria-pressed="isAt('bar', i)" :aria-label="`底部選單第 ${i + 1} 格，${bar[i]?.label || '空的'}`" :data-test="`bar-slot-${i}`" @click="at = { on: 'bar', i }">
             <font-awesome-icon :icon="bar[i]?.icon || 'fa-solid fa-plus'" class="text-lg" /><span class="max-w-full truncate">{{ bar[i]?.label || '空的' }}</span>
@@ -47,6 +47,8 @@ import { quickPrefs, saveQuick, slotsNow } from '../../services/quick'
 import { useTripStore } from '../../stores/trip'
 import { menuLayout, putBar } from '../../utils/menuPrefs'
 import { putSlot, quickChoices } from '../../utils/quickPrefs'
+import NavAvatar from '../tablet/NavAvatar.vue'
+import { homeBack } from '../../services/homeBack'
 import { useHomeApei } from '../../composables/useHomeApei'
 import { AP_SITTING } from '../mascot/apei'
 

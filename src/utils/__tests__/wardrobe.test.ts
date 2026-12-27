@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { BACKDROPS } from '../../components/mascot/backdropArt'
 import { backdropStill } from '../../components/mascot/backdrop'
 import { itemElement } from '../../components/journal/itemDom'
+import { AP_CHEER, AP_FLYING, AP_FOUND, AP_LOST, AP_SITTING, AP_SQUASH } from '../../components/mascot/apei'
 import { dollBox, dollInner, dollSvg, dressScene, wearThumb } from '../../components/mascot/doll'
 import { DOLL_PARTS, PART_BOX, THUMB_BOX } from '../../components/mascot/wardrobeArt'
 import { TD_BOOK, TD_HERO } from '../../components/today/art'
@@ -134,6 +135,17 @@ describe('阿琵的圖', () => {
             expect(worn).not.toContain(hat)
             // 圍巾在頭的後面
             expect(worn.indexOf('128px 106px')).toBeLessThan(worn.indexOf(knit))
+        }
+    })
+    it('沒畫帽子的姿勢（出發前收行李、空白的一天、飛行）也戴得上', () => {
+        const knit = wearThumb('hat', 'knit').match(/d="[^"]+"/)![0]
+        for (const pose of [AP_SQUASH, AP_SITTING, AP_LOST, AP_FOUND, AP_CHEER, AP_FLYING]) {
+            const worn = dressScene(pose, { hat: 'knit' })
+            expect(worn).toContain(knit)
+            // 在頭那一組裡面，才會跟著點頭
+            expect(worn.indexOf(knit)).toBeGreaterThan(worn.indexOf('class="ap-head"'))
+            expect(worn.match(/<g[\s>]/g)!.length).toBe(worn.match(/<\/g>/g)!.length)
+            expect(dressScene(pose, {})).toBe(pose)
         }
     })
     it('主畫面放選好的那一套，沒選就第一套；只會有一套', () => {

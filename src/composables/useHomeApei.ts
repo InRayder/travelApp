@@ -1,15 +1,16 @@
 import { computed, shallowRef, watch } from 'vue'
+import { homeBack } from '../services/homeBack'
 import { homeBg, homeLook, homeOutfit } from '../services/wardrobe'
 import { outfitKey, STARTER } from '../utils/wardrobe'
 
 /**
  * 主畫面的阿琵穿什麼：今天頁的插圖、左上角頭像、手機中間的按鈕共用。
- * 還是一開始那一套時用原本畫好的圖，不用載入衣櫃（檔案不小）。
+ * 沒存過、還是一開始那一套時用原本畫好的圖，不用載入衣櫃（檔案不小）。
  */
-const custom = computed(() => outfitKey(homeOutfit.value) !== outfitKey(STARTER))
+const custom = computed(() => !!homeLook.value || outfitKey(homeOutfit.value) !== outfitKey(STARTER))
 const kit = shallowRef<typeof import('../components/mascot/doll') | null>(null)
-/** 存過穿搭、或換過背景才用衣櫃的背景 */
-const scenic = computed(() => !!homeLook.value || homeBg.value !== 'meadow')
+/** 選了衣櫃的背景、存過穿搭、或換過背景，才用衣櫃的背景 */
+const scenic = computed(() => homeBack.value === 'wardrobe' || !!homeLook.value || homeBg.value !== 'meadow')
 const back = shallowRef<typeof import('../components/mascot/backdrop') | null>(null)
 let started = false
 
@@ -27,7 +28,7 @@ export function useHomeApei() {
     }
     const ready = computed(() => (custom.value ? kit.value : null))
     return {
-        /** 今天頁的插圖：換掉頭上的斗笠 */
+        /** 插圖裡的阿琵：換上帽子、眼鏡和圍巾 */
         dress: computed(() => { const k = ready.value, on = homeOutfit.value; return (svg: string) => (k ? k.dressScene(svg, on) : svg) }),
         /** 整隻阿琵；還是原本那套就回傳空的，用原本的圖 */
         doll: computed(() => ready.value?.dollInner(homeOutfit.value, true) || ''),

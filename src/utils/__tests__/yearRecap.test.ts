@@ -1,3 +1,4 @@
+import { exampleYear } from '../../data/yearExample'
 import { describe, expect, it } from 'vitest'
 import type { Sticker } from '../collection'
 import type { PassportEntry } from '../passport'
@@ -60,5 +61,12 @@ describe('年度回顧', () => {
     it('下一趟是還沒出發裡最近的', () => {
         expect(nextTripOf([{ title: '遠', start: '2027-05-01' }, { title: '九州', start: '2027-01-05' }, { title: '今天', start: '2026-12-27' }, { title: '沒日期', start: '' }], '2026-12-27')).toEqual({ title: '九州', start: '2027-01-05', daysLeft: 9 })
         expect(nextTripOf([], '2026-12-27')).toBeNull()
+    })
+
+    it('還沒有旅行時的範例，每年都做得出來', () => {
+        const r = exampleYear(2027)
+        expect(r.totals.trips).toBe(3)
+        expect(r.totals.days).toBe(14)
+        expect(yearCards(r)).toEqual(expect.arrayContaining(['cover', 'months', 'map', 'best', 'end']))
     })
 })

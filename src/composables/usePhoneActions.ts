@@ -10,6 +10,7 @@ import { directionsUrl } from '../utils/today'
 import { openAiSnap } from './useAiSnap'
 import { openTickets } from './useTickets'
 import { buzz, openFind, openSheet, phone, phoneToast, type FindFor } from './usePhone'
+import { showCards } from './useShowCards'
 import { useTripNow } from './useTripNow'
 
 /** 阿琵的快速動作和一站往左滑，按下去真的做事的地方 */
@@ -72,6 +73,8 @@ export function usePhoneActions(openTrips: () => void) {
             case 'nav': return next || current ? navigate((next || current)!) : openFind('nav')
             case 'find': return openFind()
             case 'ai': store.isAiAssistantOpen = true; return
+            case 'taxi': showCards.mode = 'pick'; return
+            case 'food': showCards.mode = 'diet'; return
             case 'park': parkSheet.open = true; return
             case 'stay': if (during('回住宿')) { if (trip.stay.value) openSheet('stay'); else phoneToast('行程裡還沒有今晚的住宿') } return
             case 'replan': if (during('計畫有變') && store.guardEdit()) openSheet('replan'); return

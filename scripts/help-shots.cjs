@@ -172,9 +172,9 @@ const RECIPES = [
         ['一次分享全部，或只要正在看的這一張', T('year-share-all')],
     ] },
     { id: 'wardrobe-home', open: '/wardrobe', seed: { 'easy_trip_wardrobe_v1:me': WARDROBE }, steps: [
-        ['換好衣服和背景，按「存這一套」', T('wardrobe-save')],
-        ['在「存好的穿搭」點一套', p => p.locator('[data-test="wardrobe-look"]').nth(1), async (p, k) => { await p.locator('[data-test="wardrobe-look"]').nth(1).click(); await p.waitForTimeout(900) }],
-        ['按「放主畫面」', T('wardrobe-home'), async (p, k) => { await tap(T('wardrobe-home'))(p, k); await p.goto(`${BASE}/today`); await p.waitForTimeout(3000) }],
+        ['換一頂帽子，或換衣服、背景', T('gear-hat:cap'), tap(T('gear-hat:cap'))],
+        ['喜歡就按「放主畫面」', T('wardrobe-home'), tap(T('wardrobe-home'))],
+        ['選阿琵後面的背景：天氣和地點，或衣櫃的背景', p => p.locator('[aria-labelledby="home-back"]'), async (p, k) => { await p.goto(`${BASE}/today`); await p.waitForTimeout(3000) }],
         [D('中間的阿琵和今天頁就換上了', '左上角的頭像和今天頁就換上了'), D(T('quick-button'), T('nav-trips'))],
     ] },
 ]

@@ -3,7 +3,11 @@
   <div class="passport h-full overflow-y-auto" data-test="passport-view">
     <div class="max-w-[760px] mx-auto px-4 pt-[max(28px,env(safe-area-inset-top))] pb-[calc(120px+env(safe-area-inset-bottom))] flex flex-col gap-4">
 
-      <YearRecapPage v-if="yearRecap" :recap="yearRecap" :years="years" @close="closeYear" @year="openYear($event, true)" />
+      <template v-if="route.query.year === 'example'">
+        <p class="rounded-2xl pp-chip px-4 py-3 text-sm" data-test="year-example-note">這是範例，用三趟假的旅行做的。你的旅行結束後，會換成你自己的。</p>
+        <YearRecapPage :recap="example" :years="[]" @close="closeYear" />
+      </template>
+      <YearRecapPage v-else-if="yearRecap" :recap="yearRecap" :years="years" @close="closeYear" @year="openYear($event, true)" />
       <template v-else>
 
       <header class="flex items-end gap-3">
@@ -33,6 +37,11 @@
         <div class="mt-3 font-bold">還沒有蓋章</div>
         <p class="mt-1 text-sm pp-muted">旅程結束後打開 App，這趟就會自動整理進護照。以前的行程按右上角「整理過去的行程」一次補齊。</p>
         <p class="mt-1 text-xs pp-muted">範例行程不算進護照。</p>
+        <div class="mt-5 pt-5 border-t border-black/10">
+          <div class="font-bold">年度回顧也會出現在這裡</div>
+          <p class="mt-1 text-sm pp-muted">把一整年的旅行做成可以分享的圖卡。</p>
+          <button type="button" class="mt-3 h-11 px-5 rounded-full pp-dark text-sm font-bold" data-test="year-example" @click="router.push({ path: '/passport', query: { year: 'example' } })">先看範例</button>
+        </div>
       </section>
 
       <template v-else>
@@ -120,6 +129,7 @@ import { countryFlag } from '../data/cities'
 import { collection } from '../services/collection'
 import { nextTrip } from '../services/nextTrip'
 import { localIsoDate } from '../utils/today'
+import { exampleYear } from '../data/yearExample'
 import { buildYearRecap, yearsOf } from '../utils/yearRecap'
 import { useAuthStore } from '../stores/auth'
 import { useTripListStore } from '../stores/tripList'
@@ -154,6 +164,7 @@ const yearOf = (y: number) => {
   // 倒數只放在最近那一年，回頭看以前的不用
   return buildYearRecap(y, trips.value, { today, stickers: collection.value.stickers, next: y === years.value[0] ? next : null })
 }
+const example = exampleYear(new Date().getFullYear())
 const latest = computed(() => (years.value.length ? yearOf(years.value[0]) : null))
 const yearRecap = computed(() => (route.query.year ? yearOf(Number(route.query.year)) : null))
 function openYear(year: number, replace = false) { router[replace ? 'replace' : 'push']({ path: '/passport', query: { year } }) }

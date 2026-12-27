@@ -32,7 +32,7 @@
           <div class="text-[13px]">再 <b class="text-[17px] font-black tabular-nums">{{ phase.daysUntil }}</b> 天出發・{{ startLabel }}・共 {{ store.days.length }} 天</div>
           <div class="text-[22px] leading-snug font-black" data-test="today-packing" aria-live="polite">{{ packingLine }}</div>
         </div>
-        <SuitcaseScene :left="packing.left" :total="packing.total" class="h-[232px] sm:h-[290px]" />
+        <SuitcaseScene :left="packing.left" :total="packing.total" class="h-[262px] sm:h-[316px]" />
       </section>
       <section v-else-if="!activeDay" class="rounded-[18px] bg-[#2E2C29] text-white px-5 py-5" data-tour="today" data-test="today-phase">
         <template v-if="phase.phase === 'after'">

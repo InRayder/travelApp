@@ -23,6 +23,8 @@ export const QUICK_ACTIONS: QuickAction[] = [
   { id: 'train', label: '末班車', icon: 'fa-solid fa-train-subway' },
   { id: 'weather', label: '天氣', icon: 'fa-solid fa-cloud-sun' },
   { id: 'park', label: '東西放哪', icon: 'fa-solid fa-square-parking' },
+  { id: 'taxi', label: '計程車卡', icon: 'fa-solid fa-taxi' },
+  { id: 'food', label: '飲食卡', icon: 'fa-solid fa-utensils' },
   { id: 'stay', label: '回住宿', icon: 'fa-solid fa-bed' },
   { id: 'diary', label: '寫日記', icon: 'fa-solid fa-feather' },
   { id: 'replan', label: '計畫有變', icon: 'fa-solid fa-arrows-rotate', ai: true },

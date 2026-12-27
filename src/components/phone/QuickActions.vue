@@ -14,13 +14,18 @@
     :style="{ zIndex: base + 3 }" aria-label="阿琵的快速動作" :aria-expanded="phone.fan" data-tour="quick" data-test="quick-button"
     @pointerdown="down" @pointermove="move" @pointerup="up" @pointercancel="cancel" @click="onClick" @contextmenu.prevent
   >
+    <NavAvatar v-if="homeBack === 'weather'" class="absolute inset-0 pointer-events-none" />
+    <template v-else>
     <svg v-if="backdrop" viewBox="41 0 280 280" class="absolute inset-0 w-full h-full pointer-events-none" aria-hidden="true" v-html="backdrop"></svg>
     <svg :viewBox="doll ? '24 -10 154 154' : '30 4 140 140'" class="relative w-[66px] h-[66px] mt-1.5 -ml-px pointer-events-none" aria-hidden="true" v-html="doll || AP_SITTING"></svg>
+    </template>
   </button>
 </template>
 
 <script setup lang="ts">
 import { computed, ref } from 'vue'
+import NavAvatar from '../tablet/NavAvatar.vue'
+import { homeBack } from '../../services/homeBack'
 import { AP_SITTING } from '../mascot/apei'
 import type { QuickAction } from '../../utils/quickPrefs'
 import { useHomeApei } from '../../composables/useHomeApei'

@@ -10,8 +10,8 @@
       <g class="ap-drift ground" style="--p: -1200px; animation-duration: 34s"><g v-for="x in lands" :key="x" :transform="`translate(${x} 0)`" v-html="land"></g></g>
       <path :d="`M${x0} 200h${w}`" stroke="#F4ECD2" stroke-width="22" />
       <path class="ap-road ground" :d="`M${x0} 200h${w}`" stroke="#C9A64A" stroke-width="4" stroke-dasharray="14 10" />
-      <g v-if="busy" transform="translate(126 2) scale(.6) rotate(6 110 110)"><g class="ap-lift" v-html="AP_FLYING"></g></g>
-      <g v-else transform="translate(124 62) scale(.68)" v-html="AP_CHEER"></g>
+      <g v-if="busy" transform="translate(126 2) scale(.6) rotate(6 110 110)"><g class="ap-lift" v-html="dress(AP_FLYING)"></g></g>
+      <g v-else transform="translate(124 62) scale(.68)" v-html="dress(AP_CHEER)"></g>
     </svg>
   </div>
 </template>
@@ -20,9 +20,11 @@
 import { ref } from 'vue'
 import { AP_CHEER, AP_FLYING } from './apei'
 import { ICON_ARTS } from '../../data/placeIcons'
+import { useHomeApei } from '../../composables/useHomeApei'
 import { useOnScreen } from '../../composables/useOnScreen'
 import './mascot.css'
 
+const { dress } = useHomeApei()
 const props = defineProps<{ busy: boolean; full?: boolean }>()
 const el = ref<HTMLElement | null>(null)
 const awake = useOnScreen(el)
