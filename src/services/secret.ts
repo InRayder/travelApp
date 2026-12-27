@@ -412,7 +412,12 @@ export function startSecret(on: { letter: (n: number) => void; reveal: () => voi
 /** 信裡的線索，一行一條。順序照格子的亂數代號排，看不出是誰的 */
 export function clueLines(d: SecretDay, id: string): string[] {
   const e = boxOn(d.date).env[id] || {}
-  return Object.keys(e).sort().map(k => d.mode === 'spy' ? e[k] : id === '0' ? `有一個任務，和${e[k]}有關。` : `有一個任務，關鍵字是「${e[k]}」。`)
+  const all = Object.keys(e).sort().map(k => e[k])
+  if (d.mode === 'spy' || !all.length) return all
+  // 人人有任務：不說是誰的，混了幾個沒人拿到的也要講
+  const more = all.length > d.players.length ? [`其中 ${all.length - d.players.length} 個沒有人拿到。`] : []
+  if (id === '0') return [`今天的任務：${[...new Set(all)].map(x => `和${x}有關的 ${all.filter(y => y === x).length} 個`).join('，')}。`, ...more]
+  return [`任務的關鍵字：${all.join('、')}。`, ...more]
 }
 /** 看以前那一天的時候才讀 */
 export const loadDay = (date: string) => { const d = secret.days[date]; return !d || Object.keys(boxOn(date).hands).length >= d.players.length ? Promise.resolve() : pull(date) }

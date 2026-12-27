@@ -2,7 +2,7 @@
   <!-- 祕密行動：設定打開才有。今天、筆記、劇情、星星 -->
   <div ref="page" class="sg h-full overflow-y-auto bg-[#FDFCF6]" data-test="secret-view">
     <div class="max-w-[560px] mx-auto px-4 pt-4 pb-[calc(120px+env(safe-area-inset-bottom))] flex flex-col gap-4">
-      <h1 class="text-2xl font-black">祕密行動</h1>
+      <h1 v-if="!games" class="text-2xl font-black">祕密行動</h1>
 
       <section v-if="!secretOn" class="box flex flex-col gap-3" data-test="secret-off">
         <p v-if="elsewhere">這趟是大家共用一支手機玩，要用打開祕密行動的那支手機。</p>

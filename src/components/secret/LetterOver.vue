@@ -8,13 +8,14 @@
       <button type="button" class="env" :aria-label="seen ? '信' : '打開信封'" data-test="secret-unseal" @click="unseal">
         <span class="back" v-html="envBack"></span><span class="flap" v-html="envFlap"></span>
         <span class="paper" :class="{ many: lines.length > 3 }"><small>{{ { clue: '線索', game: '關卡', event: '突發事件' }[letter.k] }}</small>
-          <template v-if="letter.k === 'clue'"><span v-if="!lines.length">信還在路上，等一下…</span><span v-for="l in lines" :key="l" class="block">{{ l }}</span></template>
+          <template v-if="letter.k === 'clue'"><span v-if="!lines.length">信還在路上，等一下…</span><span v-else-if="day.mode === 'all'">{{ letter.id === '0' ? '任務是哪一類' : '任務的關鍵字' }}</span><span v-for="l in lines" v-else :key="l" class="block">{{ l }}</span></template>
           <template v-else-if="letter.k === 'game'">玩一個小遊戲<br>贏的人可以敲蛋</template>
           <template v-else>{{ event?.n }}</template>
         </span>
         <span class="pocket" v-html="envPocket"></span><span class="seal" v-html="seal"></span>
       </button>
     </div>
+    <p v-if="letter.k === 'clue' && day.mode === 'all'" class="late leading-relaxed">{{ lines.join('') }}</p>
     <p v-if="event" class="late leading-relaxed">{{ fillN(event.t, day.players.length) }}</p>
     <div class="late grid gap-2">
       <button v-if="letter.k === 'game'" type="button" class="btn" data-test="secret-letter-play" @click="play">現在玩</button>

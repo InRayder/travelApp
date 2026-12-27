@@ -14,7 +14,7 @@
         <div v-if="day.mode === 'spy'" class="grid grid-cols-3 gap-2" role="group" aria-label="膽量">
           <button v-for="(l, i) in LEVELS" :key="l.name" type="button" class="min-h-[52px] rounded-2xl leading-tight" :class="hand.lv === i ? 'bg-[#E6B422] text-[#2E2C29] font-bold' : 'bg-white/15'" :aria-pressed="hand.lv === i" :disabled="busy" @click="run(() => setLevel(day.date, uid, i))">{{ l.name }}<br>★ {{ l.star }}</button>
         </div>
-        <button type="button" class="btn" :disabled="!swappable || busy" data-test="secret-swap" @click="run(() => swapTask(day.date, uid))">{{ swappable ? `換一張任務（還能換 ${CN(MAX_SWAPS - hand.swap)}次）` : '不能再換了' }}</button>
+        <button type="button" class="btn" :disabled="!swappable || busy" data-test="secret-swap" @click="run(() => swapTask(day.date, uid))">{{ swappable ? `換一張任務（還能換${CN(MAX_SWAPS - hand.swap)}次）` : '不能再換了' }}</button>
       </template>
       <p v-else class="text-sm opacity-80">第一封信打開了，任務不能再換。</p>
       <p v-if="extra.length" class="rounded-2xl bg-[#DDEBD9] text-[#2E2C29] px-4 py-3 text-left"><b class="block">補給箱：別人還沒有的線索</b><span v-for="l in extra" :key="l" class="block">{{ l }}</span></p>

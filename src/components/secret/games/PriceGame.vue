@@ -21,7 +21,7 @@ import GameRank from './GameRank.vue'
 
 const props = defineProps<{ players: Player[]; how: number }>()
 const emit = defineEmits<{ end: [win: string[]] }>()
-const unit = useTripStore().settings.currency
+const unit = useTripStore().currentCurrency.symbol
 const ask = PRICE_ASK[Math.floor(Math.random() * PRICE_ASK.length)]
 const text = ref(''), guess = ref<number[]>([]), real = ref(0), end = ref(false)
 const at = computed(() => guess.value.length), p = computed(() => props.players[at.value]), asking = computed(() => at.value >= props.players.length)

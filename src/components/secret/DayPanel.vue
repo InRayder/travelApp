@@ -35,7 +35,7 @@
     </section>
     <button type="button" class="btn line" data-test="secret-games" @click="emit('games')">等車、排隊時玩一個</button>
 
-    <details class="box"><summary class="min-h-8 font-bold cursor-pointer">{{ waits.length ? `還有 ${waits.length} 封信沒打開` : '今天的信都打開了' }}</summary>
+    <details class="box" :open="demo"><summary class="min-h-8 font-bold cursor-pointer">{{ waits.length ? `還有 ${waits.length} 封信沒打開` : '今天的信都打開了' }}</summary>
       <ul class="mt-1"><li v-for="l in waits" :key="l.id" class="py-1.5">第 {{ letterNo(day, l.id) }} 封：{{ whenOf(l) }}</li></ul>
       <button v-if="waits.length" type="button" class="btn line mt-2" :disabled="busy" data-test="secret-open-next" @click="run(() => openLetters(day.date, [waits[0].id]))">{{ demo ? '假裝到了下一站，打開' : '不等了，現在打開下一封' }}</button>
     </details>
@@ -83,7 +83,7 @@ const waits = computed(() => props.day.letters.filter(l => !props.day.shown.incl
 const whenOf = (l: Letter) => { const s = stops.value.find(x => x.id === l.stop); return s ? `到了「${s.title}」打開` : `${l.t || '20:00'} 打開` }
 const event = computed(() => { const l = props.day.letters.find(x => x.k === 'event'); return l && props.day.shown.includes(l.id) ? EVENTS[l.ev!] : undefined })
 /** 假線索混在裡面，排在哪裡看不出來 */
-const clues = computed(() => [...['0', '1'].filter(id => props.day.shown.includes(id)).flatMap(id => clueLines(props.day, id)), ...props.day.fakes].sort())
+const clues = computed(() => [...new Set([...['0', '1'].filter(id => props.day.shown.includes(id)).flatMap(id => clueLines(props.day, id)), ...props.day.fakes])].sort((a, b) => props.day.mode === 'spy' ? a.localeCompare(b) : 0))
 const beat = computed(() => fillN(BRIEF[props.day.mode].bt[Math.min(4, props.day.shown.filter(x => x !== 'v').length)], props.day.players.length))
 const hasCard = computed(() => !!boxOn(props.day.date).cards[who.value])
 const ate = computed(() => demo.value || props.now.getHours() >= 11)
