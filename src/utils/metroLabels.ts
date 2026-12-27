@@ -25,7 +25,10 @@ const stopName = (s: MetroStation) => (s.alt && /[가-힣]/.test(s.alt) ? `${s.n
 export const rideTip = (r: MetroRide) =>
     `${escapeHtml(rideLabel(r))}<br>${escapeHtml(stopName(r.from))} → ${escapeHtml(stopName(r.to))}${r.guessed ? '（車站照距離推測）' : ''}`
 
-/** 要搭的捷運旁邊的字：路線和分鐘、上下車站名。會避開行程圖釘和彼此，擠不下就不寫（點線看得到） */
+/** 放大到這裡，才點出途中經過的站；太小的話密密麻麻，線會像虛線 */
+const VIA_ZOOM = 13
+
+/** 要搭的捷運旁邊的字：路線和分鐘、上下車站名、途中經過的站。會避開行程圖釘和彼此，擠不下就不寫（點線看得到） */
 export class RideLabels extends L.LayerGroup {
     private rides: MetroRide[] = []
     private map?: L.Map
@@ -61,6 +64,9 @@ export class RideLabels extends L.LayerGroup {
             const m = L.marker(map.containerPointToLatLng([box.x, box.y]), { interactive: !!tip, keyboard: false, icon: L.divIcon({ className: 'metro-label', html, iconSize: [0, 0] }) })
             if (tip) m.bindTooltip(tip)
             m.addTo(this)
+        }
+        if (map.getZoom() >= VIA_ZOOM) for (const s of this.rides.flatMap(r => r.via)) {
+            L.circleMarker(s.at, { radius: 2, stroke: false, fillColor: '#fff', fillOpacity: 1 }).bindTooltip(escapeHtml(s.name)).addTo(this)
         }
         for (const r of this.rides) {
             const path = r.path.map(px)

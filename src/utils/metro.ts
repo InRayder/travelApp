@@ -33,6 +33,11 @@ export interface MetroRide {
     minutes: number | null
     /** 上下車站是照距離猜的 */
     guessed: boolean
+    /** 途中經過、不用下車的站 */
+    via: MetroStation[]
+    /** 上車前、下車後還搭了別的車（公車、JR、飛機），不是走路過去的 */
+    otherBefore: boolean
+    otherAfter: boolean
 }
 
 /** 離車站超過這個距離，就不猜是從那站上下車 */
@@ -55,19 +60,26 @@ export function loadMetro(city: MetroCity): Promise<MetroLine[]> {
 }
 
 const inBox = ([s, w, n, e]: MetroCity['box'], [lat, lng]: Pt) => lat >= s && lat <= n && lng >= w && lng <= e
-/** 兩點都在路網範圍附近的城市（機場、郊區的站可能在範圍外一點） */
-export const metroCityOf = (a: Pt, b: Pt): MetroCity | null =>
-    METRO_CITIES.find(({ box: [s, w, n, e] }) => [a, b].every(p => inBox([s - 0.02, w - 0.02, n + 0.02, e + 0.02], p))) ?? null
+/** 這段交通可能搭到哪幾個城市的捷運（機場、郊區的站可能在範圍外一點）；跨城市時兩邊都算，例如先搭地鐵到車站再換特急 */
+export function metroCitiesOf(a: Pt, b: Pt): MetroCity[] {
+    const has = (p: Pt) => ({ box: [s, w, n, e] }: MetroCity) => inBox([s - 0.02, w - 0.02, n + 0.02, e + 0.02], p)
+    const both = METRO_CITIES.find(c => has(a)(c) && has(b)(c))
+    return both ? [both] : [a, b].flatMap(p => METRO_CITIES.find(has(p)) ?? [])
+}
 
 /** 日文漢字和繁體、全形半形、大小寫當成一樣；「丸ノ内、丸の内、丸之內」也一樣 */
 const VARIANTS = new Map('薬藥 呉吳 県縣 庁廳 号號 鉄鐵 桜櫻 沢澤 駅站 渋澀 浜濱 横橫 広廣 蔵藏 斎齋 楽樂 営營 内內 戸戶 浅淺 豊豐 条條 国國 辺邊 関關 栄榮 臺台 会會 円圓 黒黑 両兩 麹麴 芸藝 宝寶 学學 団團 売賣 塩鹽 霊靈 亀龜 歩步 竜龍 穂穗 温溫 稲稻 万萬 満滿 瀬瀨 恵惠 児兒 歳歲 緑綠 环環 伝傳 剣劍 桟棧 粋粹 図圖 実實 経經 来來 鴬鶯 観觀 総總 縄繩 駄馱 ノ之 の之 ヶ個 ケ個'.split(' ').map(p => [p[0], p[1]]))
 const norm = (s: string) => [...s.normalize('NFKC').toLowerCase().replace(/\s+/g, '')].map(c => VARIANTS.get(c) ?? c).join('')
 
+const GENERIC = /^(.{0,4}(地鐵|捷運|地下鐵)|metro|subway)?$/
+
 /** 這段交通搭的是哪條線；沒寫、對不到、或一格寫了好幾條時回傳 null */
 export function lineOf(t: Transport, lines: MetroLine[]): MetroLine | null {
-    if ((t.type !== 'public' && t.type !== 'express') || !t.line) return null
-    const text = norm(t.line)
-    const hits = lines.filter(l => [l.name, ...l.aliases].some(n => text.includes(norm(n))))
+    if (t.type !== 'public' && t.type !== 'express') return null
+    const hitsIn = (s = '') => lines.filter(l => [l.name, ...l.aliases].some(n => norm(s).includes(norm(n))))
+    let hits = hitsIn(t.line)
+    // 路線只寫「地鐵」或沒寫時，看備註有沒有寫是哪條線；寫了別的車（公車）就不看，備註可能在講下一段
+    if (!hits.length && GENERIC.test(norm(t.line || ''))) hits = hitsIn(t.note)
     return hits.length === 1 ? hits[0] : null
 }
 
@@ -145,38 +157,70 @@ function minutesOf(t: Transport): number | null {
     return dep == null || arr == null || dep === arr ? null : (arr - dep + 1440) % 1440
 }
 
+/** 連續幾段捷運：每段從哪站到哪站。寫了的照寫，沒寫的頭尾用 start、end，中間找最順的轉乘站；排不出來回傳 null */
+function planRun(run: MetroLine[], written: ([MetroStation, MetroStation] | null)[], start: MetroStation | null, end: MetroStation | null) {
+    interface Way { cost: number; stops: [MetroStation, MetroStation][] }
+    let ways: Way[] = [{ cost: 0, stops: [] }]
+    for (let i = 0; i < run.length; i++) {
+        const w = written[i], last = i === run.length - 1
+        const froms = w ? [w[0]] : i === 0 ? [start] : run[i] === run[i - 1] ? [] : run[i].stations
+        const tos = w ? [w[1]] : last ? [end] : run[i].stations
+        const byStop = new Map<MetroStation, Way>()
+        for (const way of ways) {
+            const prev = way.stops[way.stops.length - 1]?.[1]
+            for (const from of froms) {
+                if (!from) continue
+                const walk = prev ? km(prev.at, from.at) : 0
+                // 兩邊的站都是寫的，就算遠也照寫的
+                if (walk > TRANSFER_KM && !(w && written[i - 1])) continue
+                for (const to of tos) {
+                    if (!to || to === from) continue
+                    // 走路轉乘比坐車累，多算幾倍
+                    const cost = way.cost + walk * 4 + km(from.at, to.at)
+                    if (cost < (byStop.get(to)?.cost ?? Infinity)) byStop.set(to, { cost, stops: [...way.stops, [from, to]] })
+                }
+            }
+        }
+        ways = [...byStop.values()]
+    }
+    return ways.length ? ways.reduce((x, y) => (y.cost < x.cost ? y : x)).stops : null
+}
+
 /**
  * 從 a 到 b 的交通裡，搭捷運的每一段。
- * 中間還搭了別的車（公車、JR）就不畫：不知道在哪裡換車，畫了會誤導。最多算一次轉乘。
+ * 中間還搭了別的車（公車、JR）時，只回傳知道在哪站上下車的捷運段，其他的不猜。
  */
 export function findRides(transports: Transport[] | undefined, a: Pt, b: Pt, lines: MetroLine[]): MetroRide[] {
     const legs = (transports || []).filter(t => t.type !== 'walk')
-    if (!legs.length || legs.length > 2) return []
+    // 「搭捷運去機場＋飛機」的地點通常是出發的機場，所以飛機前那段的終點就是 b
+    while (legs[legs.length - 1]?.type === 'flight') legs.pop()
     const on = legs.map(t => lineOf(t, lines))
-    if (on.some(l => !l)) return []
-    const written = legs.map((t, i) => writtenStops(t, on[i]!))
+    const written = legs.map((t, i) => on[i] && writtenStops(t, on[i]!))
 
-    const stops = legs.map((_, i) => written[i] ?? [i === 0 ? nearest(on[i]!, a) : null, i === legs.length - 1 ? nearest(on[i]!, b) : null] as (MetroStation | null)[])
-    if (legs.length === 2 && (!stops[0][1] || !stops[1][0])) {
-        const [start, end] = [stops[0][0], stops[1][1]]
-        if (!start || !end || on[0] === on[1]) return []
-        let best = Infinity
-        for (const x of stops[0][1] ? [stops[0][1]] : on[0]!.stations) {
-            for (const y of stops[1][0] ? [stops[1][0]] : on[1]!.stations) {
-                const walk = km(x.at, y.at)
-                if (walk > TRANSFER_KM) continue
-                // 走路轉乘比坐車累，多算幾倍
-                const cost = km(start.at, x.at) + walk * 4 + km(y.at, end.at)
-                if (cost < best) { best = cost; stops[0] = [start, x]; stops[1] = [y, end] }
-            }
-        }
-        if (best === Infinity) return []
+    const found: { leg: number; from: MetroStation; to: MetroStation; path: Pt[] }[] = []
+    const add = (leg: number, [from, to]: [MetroStation, MetroStation]) => {
+        const path = ridePath(on[leg]!, from.at, to.at)
+        if (path.length > 1) found.push({ leg, from, to, path })
     }
-    if (stops.some(([from, to]) => !from || !to || from === to)) return []
-    const rides = stops.map(([from, to], i) => ({
-        line: on[i]!, from: from!, to: to!, path: ridePath(on[i]!, from!.at, to!.at), minutes: minutesOf(legs[i]), guessed: !written[i],
+    for (let s = 0; s < legs.length; s++) {
+        if (!on[s]) continue
+        let e = s
+        while (on[e + 1]) e++
+        const run = on.slice(s, e + 1) as MetroLine[]
+        const stops = planRun(run, written.slice(s, e + 1), s === 0 ? nearest(run[0], a) : null, e === legs.length - 1 ? nearest(run[run.length - 1], b) : null)
+        // 整串排不出來時，至少畫有寫上下車站的那幾段
+        for (let i = s; i <= e; i++) {
+            const pair = stops ? stops[i - s] : written[i]
+            if (pair) add(i, pair)
+        }
+        s = e
+    }
+    return found.map(({ leg, from, to, path }, i) => ({
+        line: on[leg]!, from, to, path, minutes: minutesOf(legs[leg]), guessed: !written[leg],
+        via: on[leg]!.stations.filter(x => x !== from && x !== to && locate(path, x.at).d < 0.15),
+        otherBefore: leg !== (i ? found[i - 1].leg + 1 : 0),
+        otherAfter: leg !== (found[i + 1]?.leg ?? legs.length) - 1,
     }))
-    return rides.every(r => r.path.length > 1) ? rides : []
 }
 
 /** 這一段在地圖上的說明 */

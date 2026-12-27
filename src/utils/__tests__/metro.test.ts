@@ -4,7 +4,7 @@ import { METRO_CITIES } from '../../data/metro'
 import { CITIES } from '../../../scripts/metro-lines.mjs'
 import { distanceKm } from '../../services/tripCheck'
 import type { Transport } from '../../stores/types'
-import { findRides, lineOf, loadMetro, metroCityOf, rideLabel, slicePath, type MetroLine, type Pt } from '../metro'
+import { findRides, lineOf, loadMetro, metroCitiesOf, rideLabel, slicePath, type MetroLine, type Pt } from '../metro'
 
 let lines: MetroLine[]
 beforeAll(async () => { lines = await METRO_CITIES.find(c => c.id === 'fukuoka')!.load() })
@@ -111,6 +111,37 @@ describe('從交通段找出要搭的捷運', () => {
         expect(names(rides)).toEqual(['箱崎宮前→中洲川端', '中洲川端→大濠公園'])
     })
 
+    it('後面還搭別的車：有寫上下車站的捷運照樣標出來，沒寫的不猜', () => {
+        const [r, ...rest] = findRides([metro({ note: '博多 → 天神' }), { type: 'public', line: '市民公車' }], HOTEL, [33.6, 130.35], lines)
+        expect(rest).toEqual([])
+        expect([r.from.name, r.to.name, r.otherBefore, r.otherAfter]).toEqual(['博多', '天神', false, true])
+        const [q] = findRides([{ type: 'express', line: '特急 Sonic' }, metro({ note: '博多 → 祇園' })], [33.88, 130.88], RAMEN, lines)
+        expect([q.from.name, q.otherBefore, q.otherAfter]).toEqual(['博多', true, false])
+    })
+
+    it('搭捷運去機場再搭飛機，算到機場站', () => {
+        const [r] = findRides([metro(), { type: 'flight', line: 'IT721' }], [33.5897, 130.4207], [33.5859, 130.4506], lines)
+        expect([r.from.name, r.to.name, r.otherAfter]).toEqual(['博多', '福岡空港', false])
+        expect(r.via.map(s => s.name)).toEqual(['東比恵'])
+    })
+
+    it('換兩次車也找得到轉乘站', async () => {
+        const tokyo = await loadMetro(METRO_CITIES.find(c => c.id === 'tokyo')!)
+        const go = (line: string) => ({ type: 'public' as const, line })
+        // 淺草 → 六本木
+        const rides = findRides([go('銀座線'), go('日比谷線'), go('大江戶線')], [35.711, 139.797], [35.6735, 139.7175], tokyo)
+        expect(rides.map(r => r.line.name)).toEqual(['銀座線', '日比谷線', '大江戶線'])
+        expect(rides[0].from.name).toBe('浅草')
+        expect(rides.every(r => !r.otherBefore && !r.otherAfter)).toBe(true)
+    })
+
+    it('路線只寫「地鐵」時看備註；寫了公車就不看', () => {
+        const t = (line: string, note: string) => lineOf({ type: 'public', line, note }, lines)?.name
+        expect(t('地鐵', '機場線 博多 → 天神')).toBe('機場線')
+        expect(t('', '搭七隈線')).toBe('七隈線')
+        expect(t('市民公車 5 號', '下車後轉機場線')).toBeUndefined()
+    })
+
     it('中間搭了公車、上下車同一站、離車站太遠都不畫', () => {
         expect(findRides([metro(), { type: 'public', line: '100 円循環巴士' }], HOTEL, RAMEN, lines)).toEqual([])
         expect(findRides([metro()], RAMEN, RAMEN, lines)).toEqual([])
@@ -124,7 +155,9 @@ describe('從交通段找出要搭的捷運', () => {
     })
 
     it('不在路網附近的行程不會去載入', () => {
-        expect(metroCityOf(HOTEL, RAMEN)?.id).toBe('fukuoka')
-        expect(metroCityOf(HOTEL, [33.2665, 131.369])).toBeNull()
+        expect(metroCitiesOf(HOTEL, RAMEN).map(c => c.id)).toEqual(['fukuoka'])
+        expect(metroCitiesOf([33.263, 131.358], [33.2665, 131.369])).toEqual([])
+        // 先搭地鐵再換特急出城：福岡那段還是要看
+        expect(metroCitiesOf(HOTEL, [33.2665, 131.369]).map(c => c.id)).toEqual(['fukuoka'])
     })
 })

@@ -52,8 +52,8 @@ const render = (fit: boolean) => {
       .on('click', () => emit('select', idx))
       .addTo(layer!)
   })
-  metro?.dim(false)
-  cancelLegs = drawLegLines(layer, props.events, '#2E2C29', () => metro?.dim(true))
+  metro?.hasRide(false)
+  cancelLegs = drawLegLines(layer, props.events, '#2E2C29', () => metro?.hasRide(true))
   if (fit && latlngs.length > 0) {
     if (latlngs.length === 1) map.setView(latlngs[0], 15)
     else {
