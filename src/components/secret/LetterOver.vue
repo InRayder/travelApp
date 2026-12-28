@@ -8,14 +8,19 @@
       <button type="button" class="env" :aria-label="seen ? '信' : '打開信封'" data-test="secret-unseal" @click="unseal">
         <span class="back" v-html="envBack"></span><span class="flap" v-html="envFlap"></span>
         <span class="paper" :class="{ many: lines.length > 3 }"><small>{{ { clue: '線索', game: '關卡', event: '突發事件' }[letter.k] }}</small>
-          <template v-if="letter.k === 'clue'"><span v-if="!lines.length">信還在路上，等一下…</span><span v-else-if="day.mode === 'all'">{{ letter.id === '0' ? '任務是哪一類' : '任務的關鍵字' }}</span><span v-for="l in lines" v-else :key="l" class="block">{{ l }}</span></template>
-          <template v-else-if="letter.k === 'game'">玩一個小遊戲<br>贏的人可以敲蛋</template>
+          <template v-if="letter.k === 'clue'"><span v-if="!lines.length">信還在路上，等一下…</span><span v-else-if="day.mode === 'script'">{{ day.from ? '有人留下了本子' : '新的一章到了' }}</span><span v-else-if="day.mode === 'case' && wit < 0">{{ lines[0] }}</span><span v-else-if="day.mode === 'case'">{{ witName(day, wit) }}的證詞</span><span v-else-if="day.mode === 'all'">{{ letter.id === '0' ? '任務是哪一類' : '任務的關鍵字' }}</span><span v-for="l in lines" v-else :key="l" class="block">{{ l }}</span></template>
+          <template v-else-if="letter.k === 'game'">玩一個小遊戲<br>贏的人{{ day.mode === 'script' ? '還能拿到線索' : '可以敲蛋' }}</template>
           <template v-else>{{ event?.n }}</template>
         </span>
         <span class="pocket" v-html="envPocket"></span><span class="seal" v-html="seal"></span>
       </button>
     </div>
     <p v-if="letter.k === 'clue' && day.mode === 'all'" class="late leading-relaxed">{{ lines.join('') }}</p>
+    <div v-if="letter.k === 'clue' && (day.mode === 'case' || day.mode === 'script')" class="late rounded-2xl bg-white/10 px-4 py-3 text-left leading-relaxed" data-test="letter-story">
+      <template v-if="day.mode === 'script'"><p v-for="l in lines" :key="l">{{ l }}</p><p class="mt-1 text-sm opacity-85">{{ letter.id === '4' && !day.from ? '線索到齊了，每人多一句可以貼到案件板。' : '本子只有自己看得到，文件在「案件板」大家都能看。' }}</p></template>
+      <template v-else-if="wit >= 0"><p>請{{ witName(day, wit) }}{{ day.names[day.wit?.[wit] || ''] ? '照著念給大家聽' : '說，大家一起看' }}：</p><p v-for="l in lines" :key="l">「{{ l }}」</p></template>
+      <p v-else>{{ keep }}保管，請他看完說給大家聽。東西在「案件簿」裡。</p>
+    </div>
     <p v-if="event" class="late leading-relaxed">{{ fillN(event.t, day.players.length) }}</p>
     <div class="late grid gap-2">
       <button v-if="letter.k === 'game'" type="button" class="btn" data-test="secret-letter-play" @click="play">現在玩</button>
@@ -31,10 +36,12 @@ import { useDynamicZIndex } from '../../composables/useZIndex'
 import { EVENTS } from '../../data/secretTasks'
 import { clueLines, letterBox, markSeen, onePhone, secret } from '../../services/secret'
 import { fillN, letterNo } from '../../utils/secret'
+import { keepers } from '../../utils/secretCase'
 import PhoneNeed from './PhoneNeed.vue'
 import SoundButton from './SoundButton.vue'
 import { envBack, envFlap, envPocket, waxSeal } from './art'
 import { ringLetter } from './sound'
+import { witName } from './story'
 import './secret.css'
 
 const router = useRouter()
@@ -42,6 +49,9 @@ const day = computed(() => secret.days[letterBox.date])
 const letter = computed(() => day.value?.letters.find(l => l.id === letterBox.queue[0]))
 const event = computed(() => letter.value?.k === 'event' ? EVENTS[letter.value.ev!] : undefined)
 const lines = computed(() => letter.value?.k === 'clue' ? clueLines(day.value, letter.value.id) : [])
+/** 偵探任務：第幾個證人的證詞，不是證詞就是 -1 */
+const wit = computed(() => day.value?.mode === 'case' ? ['1', '2'].indexOf(letter.value?.id || '') : -1)
+const keep = computed(() => day.value?.mode === 'case' ? keepers(day.value, letter.value?.id === '0' ? 'pic' : 'photo').map(u => day.value.names[u]).join('、') : '')
 const seen = ref(false), seal = ref(''), panel = ref<HTMLElement | null>(null)
 const { zIndex } = useDynamicZIndex(computed(() => !!letter.value))
 watch(() => letter.value?.id, async id => {

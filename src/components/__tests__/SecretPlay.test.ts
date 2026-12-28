@@ -56,7 +56,7 @@ describe('祕密行動：一支手機玩一天', () => {
     expect(clues).toContain('其中 2 個是假任務的')
     for (const n of ['小安', '小美', '阿凱']) expect(clues).not.toContain(n)
     // 筆記每天一份，劇情頁看得到
-    saveNotes(DATE, { x: { y: { feel: 2, t: '一直笑' } }, free: '先問阿凱' })
+    saveNotes(DATE, { ...readNotes(DATE), x: { y: { feel: 2, t: '一直笑' } }, free: '先問阿凱' })
     expect(readNotes('2099-01-01')).toEqual({ x: {}, free: '', nx: {}, seq: [], hl: [] })
     expect(mount(SecretPlot, { global: { stubs } }).get('[data-test="plot-notes"]').text()).toMatch(/怪怪的，一直笑.*先問阿凱/s)
     await startNight(DATE)

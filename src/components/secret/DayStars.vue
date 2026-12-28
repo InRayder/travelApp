@@ -15,13 +15,13 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import { nextBox } from '../../services/secret'
-import type { SecretDay } from '../../utils/secret'
+import { hasTasks, type SecretDay } from '../../utils/secret'
 import { doll } from './art'
 import { nightSky } from './films'
 import { playersOf } from './players'
 
 const props = defineProps<{ day: SecretDay; title?: string }>()
-const sky = nightSky(), end = computed(() => props.day.end), box = computed(() => nextBox(props.day))
+const sky = nightSky(), end = computed(() => props.day.end), box = computed(() => hasTasks(props.day) ? nextBox(props.day) : '')
 const list = computed(() => playersOf(props.day).sort((a, b) => (end.value?.stars[b.uid] || 0) - (end.value?.stars[a.uid] || 0)))
 const max = computed(() => Math.max(1, ...Object.values(end.value?.stars || {})))
 </script>

@@ -1,8 +1,8 @@
 <template>
   <div class="flex flex-col gap-3">
     <div class="flex items-center"><h2 class="flex-1 text-2xl font-black">{{ end.title }}</h2><SoundButton /></div>
-    <div class="film"><svg :key="k" viewBox="0 0 330 280" preserveAspectRatio="xMidYMid slice" role="img" :aria-label="end.text" v-html="art"></svg></div>
-    <p class="text-lg leading-snug">{{ end.text }}</p>
+    <div class="film"><svg :key="k" viewBox="0 0 330 280" preserveAspectRatio="xMidYMid slice" role="img" :aria-label="text" v-html="art"></svg></div>
+    <p class="text-lg leading-snug">{{ text }}</p>
     <button type="button" class="btn" data-test="secret-end-go" @click="emit('done')">{{ again ? '看完了' : '算星星' }}</button>
     <button type="button" class="btn line" @click="k++">再看一次</button>
   </div>
@@ -10,17 +10,21 @@
 
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
-import type { SecretMode } from '../../utils/secret'
+import { inCity } from '../../services/secret'
+import { storyOf, type SecretDay } from '../../utils/secret'
+import { scriptOf } from '../../utils/secretScript'
 import SoundButton from './SoundButton.vue'
 import { ending } from './films'
+import { hero, won as wonOn } from './outcome'
 import { playMusic } from './sound'
 
-const props = defineProps<{ mode: SecretMode; won: boolean; n: number; who: number; again?: boolean }>()
+const props = defineProps<{ day: SecretDay; again?: boolean }>()
 const emit = defineEmits<{ done: [] }>()
 const k = ref(0)
-const end = computed(() => ending(props.mode, props.won, props.n, props.who))
-const art = computed(() => (k.value, end.value.draw()))
-const play = () => { playMusic(''); playMusic(props.won ? 'win' : 'lose') }
+const won = wonOn(props.day), n = props.day.mode === 'script' ? scriptOf(props.day).roles.length : props.day.players.length
+const end = ending(storyOf(props.day), won, n, hero(props.day)), text = inCity(end.text)
+const art = computed(() => (k.value, end.draw()))
+const play = () => { playMusic(''); playMusic(won ? 'win' : 'lose') }
 watch(k, play)
 onMounted(play)
 onBeforeUnmount(() => playMusic(''))

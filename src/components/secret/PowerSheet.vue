@@ -2,10 +2,10 @@
   <SheetOver :title="card ? info!.n : '今天要哪個超能力？'" @close="emit('close')">
     <template v-if="!card">
       <p>每天三選一，只能用一次，別人不知道你選了什麼。</p>
-      <button v-for="id in hand?.cards || []" :key="id" type="button" class="rounded-2xl bg-white text-[#2E2C29] p-4 text-left leading-snug" :disabled="busy" :data-test="`power-${id}`" @click="run(() => pickCard(day.date, uid, id))"><b class="text-xl text-[#6A3F85]">{{ of(id).n }}</b><span class="block">{{ of(id).d[day.mode] }}</span></button>
+      <button v-for="id in hand?.cards || []" :key="id" type="button" class="rounded-2xl bg-white text-[#2E2C29] p-4 text-left leading-snug" :disabled="busy" :data-test="`power-${id}`" @click="run(() => pickCard(day.date, uid, id))"><b class="text-xl text-[#6A3F85]">{{ of(id).n }}</b><span class="block">{{ of(id).d[mode] }}</span></button>
     </template>
     <template v-else>
-      <p class="text-lg leading-relaxed">{{ info!.d[day.mode] }}</p>
+      <p class="text-lg leading-relaxed">{{ info!.d[mode] }}</p>
       <div class="hold"><i v-html="doll(day.players.indexOf(uid))"></i></div>
       <!-- 時光倒流：挑一場換一顆蛋 -->
       <template v-if="card.id === 'redo'">
@@ -46,6 +46,8 @@ import { useAct } from './useAct'
 const props = defineProps<{ day: SecretDay; uid: string }>()
 const emit = defineEmits<{ close: [] }>()
 const { busy, run } = useAct()
+/** 只有這兩種玩法有超能力 */
+const mode = props.day.mode === 'spy' ? 'spy' : 'all'
 const of = (id: CardId) => CARDS.find(c => c.id === id)!
 const name = (u: string) => props.day.names[u] || '旅伴'
 const players = computed(() => playersOf(props.day))

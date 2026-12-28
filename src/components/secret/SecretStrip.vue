@@ -14,7 +14,8 @@ import { computed } from 'vue'
 import { askedToJoin, isPlayer, isSeen, secret, secretOn, secretToday, stopsOn } from '../../services/secret'
 import { actual } from '../../services/actual'
 import { localIsoDate } from '../../utils/today'
-import { canSettle, dueLetters, modeName } from '../../utils/secret'
+import { answers, canSettle, dayTitle, dueLetters, hasTasks } from '../../utils/secret'
+import { goesOn } from '../../utils/secretScript'
 import SecretJoin from './SecretJoin.vue'
 import { SEALED } from './art'
 import './secret.css'
@@ -28,8 +29,8 @@ const act = computed(() => {
   if (!d) return secret.kind === 'demo' ? '試玩' : '開始'
   if (!playing.value) return ''
   if (d.phase === 'reveal') return '揭曉中'
-  if (d.phase === 'done') return isSeen(d.date, 'end') ? '' : '看結局'
-  if (d.shown.includes('v')) return d.voted.includes(secret.uid) ? '' : '投票'
+  if (d.phase === 'done') return goesOn(d) || isSeen(d.date, 'end') ? '' : '看結局'
+  if (d.shown.includes('v')) return d.voted.includes(secret.uid) || !answers(d, secret.uid) ? '' : hasTasks(d) ? '投票' : '作答'
   if (d.letters.some(l => d.shown.includes(l.id) && !isSeen(d.date, l.id)) || dueLetters(d, [], { now: props.now }).length) return '有信'
   if (secret.kind !== 'demo' && canSettle(d, stopsOn(d.date).map(s => s.id), id => actual.stops[id]?.s === 'visited', localIsoDate(props.now), props.now)) return '結算'
   return ''
@@ -38,6 +39,6 @@ const line = computed(() => {
   const d = day.value
   if (!d) return '今天還沒開始，選一種玩法'
   if (!playing.value) return `今天是${d.players.map(u => d.names[u]).join('、')}在玩`
-  return d.phase === 'done' ? '今天結算完了' : `${modeName(d.mode)}，打開了 ${d.letters.filter(l => d.shown.includes(l.id)).length} / ${d.letters.length} 封信`
+  return d.phase === 'done' ? '今天結算完了' : `${dayTitle(d)}，打開了 ${d.letters.filter(l => d.shown.includes(l.id)).length} / ${d.letters.length} 封信`
 })
 </script>

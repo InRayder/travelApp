@@ -443,10 +443,6 @@ export function toContinue(past: SecretDay[]): SecretDay | undefined {
   const d = [...past].sort((a, b) => a.date.localeCompare(b.date)).filter(x => x.phase === 'done' && goesOn(x)).pop()
   return d && !past.some(x => x.from === d.date) ? d : undefined
 }
-/** 這個人晚上要不要作答：證人不用；劇本裡想騙大家的人，說真相時不用 */
-export function answers(d: SecretDay, uid: string): boolean {
-  if (d.mode === 'case') return !d.wit?.includes(uid)
-  if (d.mode === 'script' && !goesOn(d)) return d.players.indexOf(uid) !== scriptOf(d).bad
-  return true
-}
+/** 這個人晚上要不要作答：證人不用。劇本裡想騙大家的人也要假裝作答，不然看「還在等誰」就知道是誰 */
+export const answers = (d: SecretDay, uid: string) => d.mode !== 'case' || !d.wit?.includes(uid)
 export const voters = (d: SecretDay) => d.players.filter(u => answers(d, u))

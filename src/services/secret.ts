@@ -467,6 +467,7 @@ export function startSecret(on: { letter: (n: number) => void; reveal: () => voi
 }
 /** 信裡的線索，一行一條。順序照格子的亂數代號排，看不出是誰的 */
 export function clueLines(d: SecretDay, id: string): string[] {
+  // 章節和文件的名字，內容在本子和案件板
   if (d.mode === 'script') return d.from ? ['沒人演的角色，本子多一章'] : [...(+id < 4 ? [`你的本子多了第${'一二三四'[+id]}章`] : []), ...scriptOf(d).docs.filter(x => x.at === +id).map(x => inCity(x.n))]
   if (d.mode === 'case') {
     const c = CASES[d.k ?? 0]

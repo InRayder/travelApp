@@ -133,7 +133,7 @@ describe('劇本殺', () => {
   })
   it('算星星：三題、貼對線索、守住祕密、獨家線索；想騙大家的人看有沒有被猜中', () => {
     const s = SCRIPTS[3], g = start('script', 5, { sc: 's5' }), bad = g.day.players[s.bad!], right = s.q.map(q => q[2])
-    expect(answers(g.day, bad)).toBe(false)
+    expect(answers(g.day, bad)).toBe(true)
     const d: SecretDay = { ...all(g.day), post: keyIds(s, 0), games: [{ id: 'ten', win: [g.day.players[0]], pot: [1, 2, 4], got: {}, c: true }] }
     const votes = V(Object.fromEntries(voters(d).map(u => [u, right]))), end = settle(d, { hands: g.hands, cards: {}, votes })
     expect(end.lines[bad].map(l => l.t)).toContain('把位子交出去了')

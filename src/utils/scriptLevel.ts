@@ -14,6 +14,10 @@ export const WHY: Record<ScriptId, Why> = {
   s6: [[0, [0], '320'], [0, [0], '020'], [0, [2, 3], '030'], [0, [0, 2, 3], '420'], [1, [0, 1, 3], '520'], [1, [0, 3], '220'], [1, [0, 1, 3], '230 220'], [1, [0, 1, 3], '221 521'], [2, [0], '330'], [2, [1, 3], '420'], [2, [1, 3], '520'], [2, [0, 1, 3], '530 420'], [2, [0, 1, 3], '430 420 520']],
 }
 
+export const LV_NAMES = ['很簡單', '簡單', '普通', '困難', '很困難']
+/** 難度是怎麼來的，講給玩的人聽 */
+export const lvWhy = (v: ScriptLevel) => `難度 ${v.pt} 分（滿分 100）。大家沒有特別挑線索時，${v.p < .005 ? '幾乎都解不開' : `100 隊大約有 ${Math.round(v.p * 100)} 隊解得開`}。最少要湊 ${v.sum} 句，來自 ${v.who} 個人。每人要讀大約 ${Math.round(v.chars / 10) * 10} 個字，裡面 ${Math.round(v.key * 100)}% 的句子是重點。`
+
 const lines = (s: Script) => s.roles.flatMap((r, i) => r.ch.flatMap((c, k) => c.map((l, n) => ({ k: `${i}${k}${n}`, r: i, c: k, l }))))
 /** 每題最少要哪幾句才答得出來 */
 export function needs(s: Script, why = WHY[s.id]): string[][][] {

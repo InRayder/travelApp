@@ -4,16 +4,22 @@
     <div v-if="due.length" class="night rounded-[18px] px-4 py-3 flex items-center gap-3"><i class="w-9" v-html="SEALED"></i><b class="flex-1">有{{ due.length > 1 ? ` ${due.length} 封` : '' }}信到了</b><button type="button" class="btn !w-auto" :disabled="busy" data-test="secret-open-due" @click="run(() => openLetters(day.date, due.map(l => l.id)))">打開</button></div>
     <div v-else-if="unread.length" class="night rounded-[18px] px-4 py-3 flex items-center gap-3"><i class="w-9" v-html="SEALED"></i><b class="flex-1">有還沒看的信</b><button type="button" class="btn !w-auto" data-test="secret-read" @click="Object.assign(letterBox, { date: day.date, queue: unread })">看信</button></div>
 
-    <h2 class="text-xl font-black">{{ modeName(day.mode) }}</h2>
+    <h2 class="text-xl font-black">{{ dayTitle(day) }}</h2>
     <p class="border-l-[3px] border-[#A5312A] pl-3 leading-relaxed">{{ beat }}</p>
 
-    <template v-if="onePhone">
-      <PhoneNeed kind="pass" note="選自己，看完蓋起來再傳" />
-      <FacePick v-model="who" :people="players" label="換誰看" />
+    <template v-if="tasks">
+      <template v-if="onePhone">
+        <PhoneNeed kind="pass" note="選自己，看完蓋起來再傳" />
+        <FacePick v-model="who" :people="players" label="換誰看" />
+      </template>
+      <LongPress class="w-full min-h-[56px] rounded-[18px] bg-[#2E2C29] text-white px-4 flex items-center text-left" data-test="secret-task-open" @open="sheet = 'task'"><b class="flex-1">{{ onePhone ? `${day.names[who]}的任務` : '我的任務' }}</b>按久一點打開</LongPress>
+      <LongPress class="w-full min-h-[56px] rounded-[18px] bg-[#EFE3F5] px-4 flex items-center text-left" data-test="secret-power-open" @open="sheet = 'power'"><b class="flex-1 text-[#6A3F85]">超能力</b>{{ hasCard ? '選好了，蓋著' : '今天還沒選' }}</LongPress>
+      <p v-if="ate" class="rounded-[18px] bg-[#DDEBD9] px-4 py-3"><b>餐桌諜對諜</b>：打開「我的任務」，最下面有這一餐要偷偷騙別人做的動作。</p>
     </template>
-    <LongPress class="w-full min-h-[56px] rounded-[18px] bg-[#2E2C29] text-white px-4 flex items-center text-left" data-test="secret-task-open" @open="sheet = 'task'"><b class="flex-1">{{ onePhone ? `${day.names[who]}的任務` : '我的任務' }}</b>按久一點打開</LongPress>
-    <LongPress class="w-full min-h-[56px] rounded-[18px] bg-[#EFE3F5] px-4 flex items-center text-left" data-test="secret-power-open" @open="sheet = 'power'"><b class="flex-1 text-[#6A3F85]">超能力</b>{{ hasCard ? '選好了，蓋著' : '今天還沒選' }}</LongPress>
-    <p v-if="ate" class="rounded-[18px] bg-[#DDEBD9] px-4 py-3"><b>餐桌諜對諜</b>：打開「我的任務」，最下面有這一餐要偷偷騙別人做的動作。</p>
+    <template v-else>
+      <MineEntry :day="day" />
+      <button type="button" class="w-full min-h-[60px] rounded-[18px] bg-[#FBF0CB] px-4 flex items-center gap-3 text-left" data-test="secret-to-board" @click="emit('board')"><span class="flex-1"><b class="block">{{ day.mode === 'script' ? '案件板' : '案件簿' }}</b><small>{{ day.mode === 'script' ? '公用文件和大家貼出來的句子' : '證人的話，和你保管的證物' }}</small></span><em v-if="fresh" class="nw">新</em><font-awesome-icon icon="fa-solid fa-chevron-right" class="text-xs" /></button>
+    </template>
 
     <section v-if="event" class="rounded-[18px] bg-[#F6DCD6] px-4 py-3" data-test="secret-event">
       <h3 class="font-black">突發事件：{{ event.n }}</h3><p>{{ fillN(event.t, day.players.length) }}</p>
@@ -51,11 +57,12 @@
 import { computed, ref } from 'vue'
 import { EVENTS, GOALS } from '../../data/secretTasks'
 import { actual } from '../../services/actual'
-import { boxOn, clueLines, isSeen, letterBox, onePhone, openLetters, secret, setEvent, setGoalOk, startNight, stopsOn } from '../../services/secret'
+import { boxOn, clueLines, inCity, isSeen, letterBox, onePhone, openLetters, secret, setEvent, setGoalOk, startNight, stopsOn } from '../../services/secret'
 import { localIsoDate } from '../../utils/today'
-import { canSettle, dueLetters, fillN, letterNo, modeName, type Letter, type SecretDay } from '../../utils/secret'
+import { canSettle, dayTitle, dueLetters, fillN, hasTasks, letterNo, storyOf, type Letter, type SecretDay } from '../../utils/secret'
 import FacePick from './FacePick.vue'
 import LongPress from './LongPress.vue'
+import MineEntry from './MineEntry.vue'
 import PhoneNeed from './PhoneNeed.vue'
 import PowerSheet from './PowerSheet.vue'
 import TaskSheet from './TaskSheet.vue'
@@ -64,9 +71,11 @@ import { BRIEF } from './films'
 import { playersOf } from './players'
 import { useAct } from './useAct'
 
-const props = defineProps<{ day: SecretDay; now: Date }>()
-const emit = defineEmits<{ games: [] }>()
+const props = defineProps<{ day: SecretDay; now: Date; /** 案件板有新東西 */ fresh?: boolean }>()
+const emit = defineEmits<{ games: []; board: [] }>()
 const { busy, run } = useAct()
+/** 偵探任務、劇本殺沒有任務和超能力，換成本子和案件板 */
+const tasks = computed(() => hasTasks(props.day))
 const demo = computed(() => secret.kind === 'demo')
 const players = computed(() => playersOf(props.day))
 const who = ref(onePhone.value ? props.day.players[0] : secret.uid), sheet = ref<'' | 'task' | 'power'>('')
@@ -83,8 +92,8 @@ const waits = computed(() => props.day.letters.filter(l => !props.day.shown.incl
 const whenOf = (l: Letter) => { const s = stops.value.find(x => x.id === l.stop); return s ? `到了「${s.title}」打開` : `${l.t || '20:00'} 打開` }
 const event = computed(() => { const l = props.day.letters.find(x => x.k === 'event'); return l && props.day.shown.includes(l.id) ? EVENTS[l.ev!] : undefined })
 /** 假線索混在裡面，排在哪裡看不出來 */
-const clues = computed(() => [...new Set([...['0', '1'].filter(id => props.day.shown.includes(id)).flatMap(id => clueLines(props.day, id)), ...props.day.fakes])].sort((a, b) => props.day.mode === 'spy' ? a.localeCompare(b) : 0))
-const beat = computed(() => fillN(BRIEF[props.day.mode].bt[Math.min(4, props.day.shown.filter(x => x !== 'v').length)], props.day.players.length))
+const clues = computed(() => !tasks.value ? [] : [...new Set([...['0', '1'].filter(id => props.day.shown.includes(id)).flatMap(id => clueLines(props.day, id)), ...props.day.fakes])].sort((a, b) => props.day.mode === 'spy' ? a.localeCompare(b) : 0))
+const beat = computed(() => inCity(fillN(BRIEF[storyOf(props.day)].bt[Math.min(4, props.day.shown.filter(x => x !== 'v' && (tasks.value || x !== 'g')).length)], props.day.players.length)))
 const hasCard = computed(() => !!boxOn(props.day.date).cards[who.value])
 const ate = computed(() => demo.value || props.now.getHours() >= 11)
 const night = computed(() => demo.value || canSettle(props.day, stops.value.map(s => s.id), been, localIsoDate(props.now), props.now))
