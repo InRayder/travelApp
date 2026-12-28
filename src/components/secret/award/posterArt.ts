@@ -157,9 +157,10 @@ const full = (id: ScriptId, d: Film, bare: boolean) => {
 }
 const dots = (iso: string) => iso.replace(/-/g, '.')
 /** 一張海報。bare：滿分版不放底圖，存成圖片時分開畫 */
-export function poster(f: FilmFact, bare = false): string {
+/** hide＝防爆雷：滿分版改用一般版的圖，蓋「滿分通關」的章 */
+export function poster(f: FilmFact, bare = false, hide = false): string {
   const d: Film = { city: f.c, people: f.p, top: f.top, ok: f.ok, stops: f.at, date: dots(f.d) }, p = `p${++uid}_`
-  return `<svg viewBox="0 0 ${PW} ${PH}" width="${PW}" height="${PH}" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="${scriptOf({ sc: f.s }).t}的海報">${(f.ok === 2 ? full(f.s, d, bare) : DRAW[f.s](d)).replace(/(id="|url\(#)(?=cp|w\d|v\d)/g, `$1${p}`)}</svg>`
+  return `<svg viewBox="0 0 ${PW} ${PH}" width="${PW}" height="${PH}" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="${scriptOf({ sc: f.s }).t}的海報">${(f.ok === 2 && !hide ? full(f.s, d, bare) : DRAW[f.s](d)).replace(/(id="|url\(#)(?=cp|w\d|v\d)/g, `$1${p}`)}</svg>`
 }
 
 // ---- 票根 ----

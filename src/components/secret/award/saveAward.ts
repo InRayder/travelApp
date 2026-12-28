@@ -14,11 +14,11 @@ export async function awardFile(a: { film?: FilmFact; ticket?: TicketFact; hide?
   if (!ctx) throw new Error('no canvas')
   Object.assign(canvas, { width: w, height: h })
   // 滿分版的底圖直接畫：有些手機會漏掉 SVG 裡面的圖
-  if (a.film?.ok === 2) ctx.drawImage(await load(FILM_ART[a.film.s]), 0, 0, w, h)
-  const url = URL.createObjectURL(new Blob([a.film ? poster(a.film, true) : ticket(a.ticket!, a.hide)], { type: 'image/svg+xml' }))
+  if (a.film?.ok === 2 && !a.hide) ctx.drawImage(await load(FILM_ART[a.film.s]), 0, 0, w, h)
+  const url = URL.createObjectURL(new Blob([a.film ? poster(a.film, true, a.hide) : ticket(a.ticket!, a.hide)], { type: 'image/svg+xml' }))
   try { ctx.drawImage(await load(url), 0, 0, w, h) } finally { URL.revokeObjectURL(url) }
   // 票根的齒孔是透明的
   const type = a.film ? 'image/jpeg' : 'image/png', blob = await new Promise<Blob | null>(ok => canvas.toBlob(ok, type, .92))
   if (!blob) throw new Error('沒有產生圖片')
-  return new File([blob], a.film ? `${scriptOf({ sc: a.film.s }).t}.jpg` : `偵探任務票根-${a.ticket!.d}${a.hide ? '-防爆雷' : ''}.png`, { type })
+  return new File([blob], a.film ? `${scriptOf({ sc: a.film.s }).t}${a.hide ? '-防爆雷' : ''}.jpg` : `偵探任務票根-${a.ticket!.d}${a.hide ? '-防爆雷' : ''}.png`, { type })
 }

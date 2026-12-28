@@ -10,7 +10,7 @@ import type { FilmFact, TicketFact } from '../../../utils/secretAward'
 const props = defineProps<{ film?: FilmFact; ticket?: TicketFact; hide?: boolean }>()
 const art = shallowRef<typeof import('./posterArt') | null>(null)
 void import('./posterArt').then(m => { art.value = m }).catch(e => console.warn('[award] 圖載不到', e))
-const svg = computed(() => !art.value ? '' : props.film ? art.value.poster(props.film) : props.ticket ? art.value.ticket(props.ticket, props.hide) : '')
+const svg = computed(() => !art.value ? '' : props.film ? art.value.poster(props.film, false, props.hide) : props.ticket ? art.value.ticket(props.ticket, props.hide) : '')
 </script>
 
 <style scoped>

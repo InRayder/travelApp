@@ -58,6 +58,10 @@ describe('海報', () => {
       expect(new Set(ids).size).toBe(ids.length)
       expect(poster(f, true).includes('<image')).toBe(false)
       expect(svg.includes('<image')).toBe(ok === 2)
+      // 防爆雷：滿分版換成一般版的圖，章還是滿分
+      const safe = poster(f, false, true)
+      expect(safe).not.toContain('<image')
+      if (ok === 2) expect(safe).toContain('滿分')
     }
   })
 })
