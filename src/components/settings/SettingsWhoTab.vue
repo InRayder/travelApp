@@ -1,6 +1,7 @@
 <template>
   <!-- 誰看得到：每種資料給誰看、存在哪裡 -->
   <div class="space-y-6" data-test="who-tab">
+    <p v-if="!trips.activeTrip?.cloud" class="rounded-2xl bg-[#F3E7CA] p-4 text-sm leading-relaxed text-jp-dark" data-test="who-local">這趟只在這台裝置，現在只有你看得到。上傳到雲端、邀請旅伴之後，才會像下面這樣分。</p>
     <section v-for="g in GROUPS" :key="g.name" class="space-y-2">
       <div class="flex items-center gap-3">
         <span class="w-9 h-9 rounded-xl flex items-center justify-center shrink-0" :style="{ background: g.bg, color: g.fg }"><font-awesome-icon :icon="g.icon" /></span>
@@ -14,12 +15,15 @@
     </section>
     <section class="rounded-2xl bg-[#F3E7CA] p-4 text-sm leading-relaxed text-jp-dark" data-test="who-conflict">
       <h4 class="font-black mb-1">兩個人同時改</h4>
-      各自的修改都會留下。改到同一格（例如同一站的時間），留後送出的，並提醒你。
+      改不同天、各記各的帳，都會留下。同一天、同一個清單分類、同一篇攻略、同一筆帳，留後送出的。標題、日期、預算、匯率和備案算同一份。沒網路時改的，連上後才送出，最容易蓋掉旅伴的修改。
     </section>
   </div>
 </template>
 
 <script setup lang="ts">
+import { useTripListStore } from '../../stores/tripList'
+
+const trips = useTripListStore()
 const GROUPS: { name: string; note: string; icon: string; bg: string; fg: string; items: [string, string][] }[] = [
   { name: '旅伴都看得到，一起改', note: '有權限的人都能改，改了大家都會變', icon: 'fa-solid fa-user-group', bg: '#E3ECD6', fg: '#3E5124', items: [
     ['每天行程、備案', '包含備註、訂位確認碼'], ['清單', '勾選也是共用的，你勾了旅伴那邊也會勾起來'], ['攻略', '包含筆記和「必做」的打勾'], ['記帳、預算、匯率', ''], ['周遊券、旅程回顧的文字', ''],

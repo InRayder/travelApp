@@ -182,7 +182,7 @@
         </div>
         <div>
           <div class="font-bold text-jp-dark">兩個人同時改</div>
-          改不同天、或各記各的帳不會互相影響；同時改同一天時，以最後送出的為準。
+          改不同天、或各記各的帳不會互相影響；同一天、同一個清單分類、同一筆帳，以最後送出的為準。哪些旅伴看得到，看「設定 → 誰看得到」。
         </div>
         <div>
           <div class="font-bold text-jp-dark">退出與刪除</div>
