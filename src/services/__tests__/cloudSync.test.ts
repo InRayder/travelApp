@@ -94,6 +94,7 @@ vi.mock('firebase/firestore', () => ({
         const out = await fn({
             get: async (ref: any) => { const d = db.get(ref.path); return { exists: () => d !== undefined, data: () => clone(d) } },
             set: (ref: any, data: any) => ops.push([ref.path, clone(data)]),
+            update: (ref: any, data: any) => ops.push([ref.path, applyUpdate(db.get(ref.path), data)]),
             delete: (ref: any) => ops.push([ref.path, null])
         })
         ops.forEach(([p, d]) => d === null ? db.delete(p) : db.set(p, d))
@@ -785,6 +786,100 @@ describe('兩個人改同一筆帳', () => {
         await expect(lockSettlement([], 'JPY')).rejects.toThrow('金額已經更新')
         expect(store.settlement).toBeFalsy()
         expect(db.get(`trips/${id}`).settlement).toBeFalsy()
+    }, 15000)
+})
+
+describe('兩個人改同一趟行程', () => {
+    const online = (v: boolean) => Object.defineProperty(navigator, 'onLine', { value: v, configurable: true })
+    const stop = (id: string, time: string, o: any = {}) => ({ id, time, title: id, category: 'sightseeing', location: '', ...o })
+    /** 兩天、一個清單分類，雲端和這台都一樣 */
+    const shared = async () => {
+        const { store, id } = await setupUploaded()
+        store.days = [
+            { dateStr: '', events: [stop('a', '09:00'), stop('b', '12:00')] },
+            { dateStr: '', events: [stop('c', '10:00')] }
+        ] as any
+        store.checklists = [{ id: 'k1', name: '衣物', items: [{ id: 'i1', text: '外套', checked: false }, { id: 'i2', text: '襪子', checked: false }] }] as any
+        store.saveData()
+        await flush(1200)
+        const root = `trips/${id}`, list = [...db.keys()].find(k => k.startsWith(`${root}/checklists/`) && JSON.stringify(db.get(k)).includes('外套'))!
+        const day = (i: number) => `${root}/days/d00${i}`
+        expect(db.get(day(0)).events.map((e: any) => e.id)).toEqual(['a', 'b'])
+        const change = (path: string, fn: (d: any) => void) => { const d = clone(db.get(path)); fn(d); return { ...d, updatedBy: 'u2' } }
+        return {
+            store, id, root, list, day,
+            edit: (i: number, eid: string, o: any) => store.updateEvent(i, eid, { ...store.days[i].events.find(e => e.id === eid)!, ...o }),
+            theirs: (path: string, fn: (d: any) => void) => remoteWrite(path, change(path, fn)),
+            /** 雲端已經變了，但通知還沒到這台 */
+            quietly: (path: string, fn: (d: any) => void) => { db.set(path, change(path, fn)) },
+            notes: () => useNotificationStore().notifications.map((n: any) => n.message as string)
+        }
+    }
+
+    it.each([['通知先到', false], ['通知還沒到', true]])('同一天改不同站、同一站改不同格：都留下（%s）', async (_n, quiet) => {
+        const x = await shared()
+        x.edit(0, 'a', { title: '神社' })
+        x.edit(0, 'b', { notes: '要排隊' })
+        ;(quiet ? x.quietly : x.theirs)(x.day(0), d => { d.events[1].time = '13:00'; d.events.push(stop('new', '18:00')) })
+        await flush(2500)
+        const want = [{ id: 'a', title: '神社' }, { id: 'b', time: '13:00', notes: '要排隊' }, { id: 'new' }]
+        expect(db.get(x.day(0)).events).toMatchObject(want)
+        expect(x.store.days[0].events).toMatchObject(want)
+        expect(x.notes().join()).toContain('Day 1')
+        expect(syncState.status).toBe('synced')
+    }, 15000)
+
+    it('同一格都改：留後送出的，並告訴我旅伴填什麼', async () => {
+        const x = await shared()
+        x.edit(0, 'b', { time: '11:30' })
+        x.quietly(x.day(0), d => { d.events[1].time = '12:30' })
+        await flush(2500)
+        expect(db.get(x.day(0)).events[1].time).toBe('11:30')
+        expect(x.notes().join()).toMatch(/「b」的時間.*11:30.*12:30/)
+    }, 15000)
+
+    it('沒網路時改的留在這台，連上後跟旅伴的合起來再送', async () => {
+        const x = await shared()
+        online(false)
+        try {
+            x.edit(0, 'a', { title: '神社' })
+            await flush(1200)
+            expect(syncState.status).toBe('offline')
+            x.quietly(x.day(0), d => { d.events[1].title = '拉麵' })
+        } finally { online(true) }
+        window.dispatchEvent(new Event('online'))
+        await flush(2500)
+        expect(db.get(x.day(0)).events.map((e: any) => e.title)).toEqual(['神社', '拉麵'])
+    }, 15000)
+
+    it('同一個清單分類：我打勾、旅伴加東西，都留下', async () => {
+        const x = await shared()
+        const item = x.store.checklists[0].items[0]
+        item.checked = true
+        x.store.saveData()
+        x.quietly(x.list, d => { d.items.push({ id: 'i3', text: '帽子', checked: false }) })
+        await flush(2500)
+        expect(db.get(x.list).items).toMatchObject([{ text: '外套', checked: true }, { text: '襪子' }, { text: '帽子' }])
+    }, 15000)
+
+    it('我改標題、旅伴改預算和加備案：都留下，成員名單不動', async () => {
+        const x = await shared()
+        const members = clone(db.get(x.root).members)
+        x.store.title = '九州'
+        x.store.saveData()
+        x.quietly(x.root, d => { d.backups = [stop('z', '')]; d.settings = { ...d.settings, total: 5 } })
+        await flush(2500)
+        expect(db.get(x.root)).toMatchObject({ title: '九州', backups: [{ id: 'z' }], settings: { total: 5 }, members })
+        expect(x.store.backups.map(b => b.id)).toEqual(['z'])
+    }, 15000)
+
+    it('自己連續改很多次、存的時候又改：不會誤以為是旅伴改的', async () => {
+        const x = await shared()
+        const before = x.notes().length
+        for (const t of ['1', '2', '3']) { x.edit(0, 'a', { title: t }); await flush(850) }
+        await flush(1200)
+        expect(db.get(x.day(0)).events[0].title).toBe('3')
+        expect(x.notes().length).toBe(before)
     }, 15000)
 })
 

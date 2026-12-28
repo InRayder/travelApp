@@ -617,12 +617,12 @@ const saveEdit = (data: Event) => {
     if (isAddingBackup.value) {
       // 編輯備案 - 使用封裝的 action
       if (editingIndex.value !== -1) {
-        store.updateBackup(editingIndex.value, newItem)
+        store.updateBackup(editingIndex.value, newItem, editingItem.value)
       }
     } else {
       // 編輯事件 - 使用現有的 updateEvent action
       if (editingIndex.value !== -1 && editingItem.value?.id) {
-        store.updateEvent(currentDayIndex.value, editingItem.value.id, newItem)
+        store.updateEvent(currentDayIndex.value, editingItem.value.id, newItem, editingItem.value)
       }
     }
   }
