@@ -4,8 +4,9 @@
     <SecretFilm v-if="film === 'open' && day" :day="day" again @done="film = ''" />
     <EndFilm v-else-if="film === 'end' && day" :day="day" again @done="film = ''" />
     <template v-else>
-      <p v-if="!days.length">還沒有劇情。玩過第一天之後，短片、信和真相都會收在這裡。</p>
-      <div v-else class="flex gap-1.5 overflow-x-auto no-scrollbar" role="group" aria-label="哪一天"><button v-for="d in days" :key="d.date" type="button" class="shrink-0 min-h-[52px] px-4 rounded-2xl border-2 leading-tight" :class="d === day ? 'border-[#E6B422] bg-[#FBF0CB]' : 'border-[#E6DDC8] bg-white'" :aria-pressed="d === day" @click="at = d.date"><b>{{ short(d.date) }}</b><small class="block">{{ dayTitle(d) }}</small></button></div>
+      <section v-if="books.length" class="grid gap-2" data-test="plot-longs"><h2 class="font-black">長篇劇本殺</h2><button v-for="l in books" :key="l.doc" type="button" class="night rounded-[18px] min-h-[60px] px-4 flex items-center gap-3 text-left" @click="emit('long', l.doc)"><font-awesome-icon icon="fa-solid fa-book-open" class="text-[#F2C94C]" /><span><b>{{ LONG_SHELF.find(x => x.id === l.g.id)?.t || bookOf(l.g)?.t || 'Claude 寫的長篇' }}</b><small class="block opacity-80">{{ l.g.phase === 'done' ? '玩完了，影片、本子和真相都能重看' : l.g.quit ? '收起來了' : '還在玩' }}</small></span></button></section>
+      <p v-if="!days.length && !books.length">還沒有劇情。玩過第一天之後，短片、信和真相都會收在這裡。</p>
+      <div v-else-if="days.length" class="flex gap-1.5 overflow-x-auto no-scrollbar" role="group" aria-label="哪一天"><button v-for="d in days" :key="d.date" type="button" class="shrink-0 min-h-[52px] px-4 rounded-2xl border-2 leading-tight" :class="d === day ? 'border-[#E6B422] bg-[#FBF0CB]' : 'border-[#E6DDC8] bg-white'" :aria-pressed="d === day" @click="at = d.date"><b>{{ short(d.date) }}</b><small class="block">{{ dayTitle(d) }}</small></button></div>
       <template v-if="day">
         <button type="button" class="night rounded-[18px] min-h-[64px] px-4 flex items-center gap-3 text-left" data-test="plot-open" @click="film = 'open'"><font-awesome-icon icon="fa-solid fa-play" class="text-[#F2C94C]" /><span><small class="block opacity-80">開場短片</small><b>{{ storyFor(day).film.title }}</b></span></button>
         <section v-for="l in letters" :key="l.id" class="box"><small class="text-[#A5312A]">第 {{ letterNo(day, l.id) }} 封信</small><p v-for="t in l.t" :key="t">{{ t }}</p></section>
@@ -29,6 +30,7 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
 import { EVENTS, FEELS, GAMES } from '../../data/secretTasks'
+import { LONG_SHELF, bookOf, inLong, loadBook, longList } from '../../services/longGame'
 import { clueLines, loadDay, notesDay, pastDays, readNotes } from '../../services/secret'
 import { dayTitle, fillN, hasBoard, hasTasks, letterNo } from '../../utils/secret'
 import { goesOn } from '../../utils/secretScript'
@@ -44,6 +46,9 @@ import StoryReveal from './StoryReveal.vue'
 import { storyFor } from './films'
 import { won } from './outcome'
 
+const emit = defineEmits<{ long: [doc: string] }>()
+const books = computed(() => longList.value.filter(l => inLong(l.g)))
+watch(books, l => l.forEach(x => { if (x.g.id === 'w') void loadBook(x.g).catch(() => undefined) }), { immediate: true })
 const days = computed(() => pastDays()), at = ref(''), film = ref<'' | 'open' | 'end'>('')
 const day = computed(() => days.value.find(d => d.date === at.value) || days.value[days.value.length - 1])
 watch(() => day.value?.date, d => { if (d) void loadDay(d) }, { immediate: true })

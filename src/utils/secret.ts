@@ -24,7 +24,7 @@ export const MODES: { id: SecretMode; name: string; min: number; desc: string }[
   { id: 'pin', name: '接頭', min: 3, desc: '找出真的隊友，拿到他的 PIN。有人會混進來騙。' },
   { id: 'bomb', name: '拆彈小隊', min: 2, desc: '白天收說明書，晚上兩分鐘，用說的一起拆。' },
   { id: 'case', name: '偵探任務', min: 2, desc: '兩個證人，一個說謊。對照證物，找出真相。' },
-  { id: 'script', name: '劇本殺', min: 2, desc: '每人演一個角色，本子一章一章送來，一起找出真相。' },
+  { id: 'script', name: '隨行劇本殺', min: 2, desc: '每人演一個角色，本子一章一章送來，一起找出真相。' },
 ]
 export const modeName = (m: SecretMode) => MODES.find(x => x.id === m)!.name
 /** 這一天玩的是什麼：案子和劇本用它的名字 */

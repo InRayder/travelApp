@@ -15,6 +15,8 @@ import { diary, type DiaryEntry } from './diary'
 import { journalDone, journalId } from './journal'
 import { diariesOfTrip, passportEntries } from './passport'
 import { cityName, onePhone, secret, secretOn } from './secret'
+import { inLong, loadBook, longList } from './longGame'
+import { longFactOf, type LongFact } from '../utils/secretAward'
 import { stampBox } from './stampBox'
 import { useAuthStore } from '../stores/auth'
 import { useNotificationStore } from '../stores/notification'
@@ -233,15 +235,18 @@ export function startCollection() {
     })
     /** 這趟玩完的每一天 */
     const played = () => secret.tripId === ready.value?.id ? Object.values(secret.days).filter(d => d.end) : []
+    /** 揭曉過的長篇劇本殺 */
+    const longDone = () => secret.tripId === ready.value?.id ? longList.value.filter(l => l.g.end && inLong(l.g)) : []
+    const longFacts = (): Promise<LongFact[]> => Promise.all(longDone().map(async l => longFactOf(await loadBook(l.g), l.g, l.g.end!.d)))
     let timer: ReturnType<typeof setTimeout> | undefined
-    watch(() => ready.value && JSON.stringify([ready.value, played().map(d => d.date), store.settings.destination?.city, today.value, bump.value, store.title, store.startDate, store.days, store.expenses, store.travelers.length, store.settings.budget, actual.stops, Object.values(diary.entries).map(e => [e.date, e.uid, !!e.text, e.photos?.length])]), key => {
+    watch(() => ready.value && JSON.stringify([ready.value, played().map(d => d.date), longDone().map(l => l.doc), store.settings.destination?.city, today.value, bump.value, store.title, store.startDate, store.days, store.expenses, store.travelers.length, store.settings.budget, actual.stops, Object.values(diary.entries).map(e => [e.date, e.uid, !!e.text, e.photos?.length])]), key => {
         clearTimeout(timer)
         if (!key) return
         timer = setTimeout(async () => {
             const r = ready.value
             if (!r) return
             try {
-                const facts = await factsOf(store, { journal: journalId(r.id, r.cloud ? box.uid : ''), stops: actual.stops, diaries: Object.values(diary.entries), myUid: diary.myId, secret: { days: played(), me: onePhone.value ? null : secret.uid, city: cityName(store.settings.destination?.city) } })
+                const facts = await factsOf(store, { journal: journalId(r.id, r.cloud ? box.uid : ''), stops: actual.stops, diaries: Object.values(diary.entries), myUid: diary.myId, secret: { longs: await longFacts(), days: played(), me: onePhone.value ? null : secret.uid, city: cityName(store.settings.destination?.city) } })
                 if (facts && ready.value?.id === r.id) saveFacts(r.id, facts, r.cloud)
             } catch (e) { console.warn('[collection] 沒有算好', e) }
         }, 1500)

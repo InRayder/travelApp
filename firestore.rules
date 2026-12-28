@@ -154,10 +154,11 @@ service cloud.firestore {
     // 圖鑑：每人每趟一份「去了哪些地方」，只有本人能讀寫
     // 上限跟 src/utils/collection.ts 的 FACTS_LIMITS 一致
     function secOk(s) {
-      return s is map && s.keys().hasOnly(['films', 'tickets', 'days'])
+      return s is map && s.keys().hasOnly(['films', 'tickets', 'days', 'longs'])
         && s.get('films', []) is list && s.get('films', []).size() <= 60
         && s.get('tickets', []) is list && s.get('tickets', []).size() <= 60
-        && s.get('days', []) is list && s.get('days', []).size() <= 60;
+        && s.get('days', []) is list && s.get('days', []).size() <= 60
+        && s.get('longs', []) is list && s.get('longs', []).size() <= 60;
     }
     function collectionOk(d) {
       return d.keys().hasOnly(['v', 'title', 'start', 'end', 'places', 'moves', 'hits', 'with', 'sec', 'updatedAt'])
@@ -520,6 +521,7 @@ service cloud.firestore {
 
       // 祕密行動（見 src/services/secret.ts）。這裡是大家都看得到的：
       // _main 是開關和誰參加（in[uid] 只有本人能改）；其他文件 id 是日期，一天一份。
+      // _long1 到 _long9 是長篇劇本殺，一本一份，底下只有 vote。內容大家都讀得到，手機只顯示自己的本子
       // 祕密放在每天底下：hand 任務、card 超能力、vote 投票，今晚揭曉（phase 不是 play）前只有本人讀得到，主揪也不行；
       // env 是信封裡的字，那一封打開（在 shown 裡）後大家才讀得到；z 是偵探任務的真相，揭曉後才讀得到
       match /secret/{date} {
@@ -580,9 +582,32 @@ service cloud.firestore {
             && after.shown.hasAll(before.shown) && !('z' in after.shown)
             && (('end' in after) == (after.phase == 'done'));
         }
+        function isLong() { return date.matches('^_long[1-9]$'); }
+        function longOk(d) {
+          return d.keys().hasOnly(['v', 'id', 'own', 'by', 'players', 'names', 'cast', 'days', 'start', 'city', 'open', 'said', 'chk', 'voted', 'phase', 'quit', 'end'])
+            && d.open is int && d.open >= 0 && d.open <= 18 && d.said is map && d.said.size() <= 12 && d.chk is map && d.chk.size() <= 12
+            && d.voted is list && d.voted.size() <= 4 && d.phase in ['play', 'reveal', 'done'] && d.get('quit', false) is bool
+            && d.get('end', {}) is map && d.get('end', {}).size() <= 5 && (('end' in d) == (d.phase == 'done'));
+        }
+        // 四個角色，沒有真人演的放空字串
+        function longCreate(d) {
+          return longOk(d) && d.v is int && d.id in ['photo', 'inn', 'rain', 'w'] && shortText(d.get('own', ''), 90000) && d.by == me()
+            && d.players is list && d.players.size() >= 1 && d.players.size() <= 4 && me() in d.players && trip().memberIds.hasAll(d.players)
+            && d.cast is list && d.cast.size() == 4 && d.players.concat(['']).hasAll(d.cast) && d.cast.hasAll(d.players)
+            && d.names is map && d.names.size() <= 4 && d.days is int && d.days >= 3 && d.days <= 6
+            && shortText(d.start, 10) && shortText(d.city, 24) && d.open == 0 && d.said.size() == 0 && d.chk.size() == 0 && d.voted.size() == 0 && d.phase == 'play';
+        }
+        // 說過的真話不能改，揭曉後不能退回去，算完就只能收起來
+        function longUpdate(before, after) {
+          return me() in before.players && longOk(after) && (before.phase == 'done'
+            ? after.diff(before).affectedKeys().hasOnly(['quit'])
+            : after.diff(before).affectedKeys().hasOnly(['open', 'said', 'chk', 'voted', 'phase', 'quit', 'end'])
+              && after.open >= before.open && after.said.diff(before.said).changedKeys().size() == 0 && after.said.diff(before.said).removedKeys().size() == 0
+              && after.voted.hasAll(before.voted) && (before.phase == 'play' ? after.phase in ['play', 'reveal'] : after.phase in ['reveal', 'done']));
+        }
         allow read: if isMemberOf(trip());
-        allow create: if isMemberOf(trip()) && !archived(trip()) && (date == '_main' ? mainWrite(request.resource.data) : dayCreate(request.resource.data));
-        allow update: if isMemberOf(trip()) && !archived(trip()) && (date == '_main' ? mainWrite(request.resource.data) : dayUpdate(resource.data, request.resource.data));
+        allow create: if isMemberOf(trip()) && !archived(trip()) && (date == '_main' ? mainWrite(request.resource.data) : isLong() ? longCreate(request.resource.data) : dayCreate(request.resource.data));
+        allow update: if isMemberOf(trip()) && !archived(trip()) && (date == '_main' ? mainWrite(request.resource.data) : isLong() ? longUpdate(resource.data, request.resource.data) : dayUpdate(resource.data, request.resource.data));
         allow delete: if signedIn() && trip().ownerId == me();
 
         match /hand/{uid} {
@@ -623,7 +648,7 @@ service cloud.firestore {
           allow create, update: if me() == uid && playing()
             && request.resource.data.keys().hasOnly(['v', 'who', 'task', 'jobs', 'done', 'a', 'bet'])
             && betOk(request.resource.data, resource == null ? {} : resource.data)
-            && request.resource.data.get('a', []) is list && request.resource.data.get('a', []).size() <= 5
+            && request.resource.data.get('a', []) is list && request.resource.data.get('a', []).size() <= (isLong() ? 6 : 5)
             && shortText(request.resource.data.get('who', ''), 128) && shortText(request.resource.data.get('task', ''), 12)
             && request.resource.data.get('jobs', {}) is map && request.resource.data.get('jobs', {}).size() <= 6
             && request.resource.data.get('done', false) is bool;

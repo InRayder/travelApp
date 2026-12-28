@@ -2,8 +2,11 @@
  * 祕密行動玩完拿到的東西：劇本殺的電影海報、偵探任務的票根、成就要算的數字。純函式。
  * 每一趟算好後存進圖鑑的紀錄（TripFacts.sec），行程刪掉了也還在。圖在 components/secret/award/。
  */
+import type { LongId, LongPlay, LongScene } from '../../shared/longBook'
+import type { MoodName } from '../../shared/scriptBook'
 import type { AchievementId } from '../data/achievements'
 import type { ScriptId } from '../data/secretScripts'
+import { stampsOf, wonLong, type LongGame } from './longGame'
 import type { SecretDay } from './secret'
 import { API, detectives, solved } from './secretCase'
 import { goesOn, scriptOf, teamWon } from './secretScript'
@@ -12,9 +15,13 @@ import { goesOn, scriptOf, teamWon } from './secretScript'
 export interface FilmFact { s: ScriptId; d: string; c: string; p: string[]; top: number[]; ok: 0 | 1 | 2; at: string[] }
 /** 一張票根：k 哪個案子、cops 偵探、wits 證人、a 真相（誰、哪裡，第幾個） */
 export interface TicketFact { k: number; d: string; c: string; cops: string[]; wits: string[]; ok: boolean; a: number[] }
+/** 長篇劇本殺畫郵票和海報要的：片名、氣氛、六章的名字和場景、四個造型。內建有專屬畫的兩本不用 */
+export interface MadeLook { t: string; sub: string; mood: MoodName; ch: string[]; sc: LongScene[]; lk: number[]; key?: string }
+/** 一本長篇：b 哪一本、p 海報上的名字、ok 好結局、got 六張郵票（1 走完、2 全對） */
+export interface LongFact { b: LongId; t: string; d: string; c: string; p: string; ok: boolean; got: number[]; m?: MadeLook }
 /** 一天的數字：贏了幾場小遊戲、是不是星星最多、猜中臥底、做完幾個任務 */
 export interface TallyFact { d: string; game: number; star: number; eye: number; job: number }
-export interface SecretFacts { films: FilmFact[]; tickets: TicketFact[]; days: TallyFact[] }
+export interface SecretFacts { films: FilmFact[]; tickets: TicketFact[]; days: TallyFact[]; /** 沒玩過長篇就沒有這格 */ longs?: LongFact[] }
 /** 上限（firestore.rules 也有一樣的檢查） */
 export const SECRET_LIMIT = 60
 
@@ -25,6 +32,8 @@ export interface AwardInput {
   city: string
   /** 這幾天去過哪些地方 */
   stops: (dates: string[]) => string[]
+  /** 揭曉過的長篇 */
+  longs?: LongFact[]
 }
 
 /** 每個人三題都答對；兇手劇本看有沒有人拿到滿分 7 顆（小遊戲和全隊目標不算） */
@@ -56,11 +65,20 @@ export function ticketOf(d: SecretDay, city: string): TicketFact | null {
   return { k: d.k ?? 0, d: d.date, c: city, cops: detectives(d).map(name), wits: (d.wit || []).map(name), ok: solved(d), a: d.end.ans || [] }
 }
 
+export const madeLook = (b: LongPlay): MadeLook => ({ t: b.t, sub: b.sub, mood: b.mood || '溫馨', ch: b.ch.map(c => c.t), sc: b.ch.map(c => c.scene || '老街'), lk: b.looks || [0, 1, 2, 3], ...(b.key ? { key: b.key } : {}) })
+/** 大家都是主演，沒人演的角色由阿琵客串 */
+export const longNames = (g: LongGame) => [...g.cast.filter(Boolean).map(u => g.names[u]), ...(g.cast.some(u => !u) ? ['客串', '阿琵'] : [])].join('　')
+/** done：走完的是哪幾章；揭曉後六章都算 */
+export const longFactOf = (b: LongPlay, g: LongGame, date: string, done = [0, 1, 2, 3, 4]): LongFact => ({
+  b: b.id, t: b.t, d: g.end?.d || date, c: g.city, p: longNames(g), ok: wonLong(b, g), got: stampsOf(b, g, done), ...(b.id === 'photo' || b.id === 'inn' ? {} : { m: madeLook(b) }),
+})
+
 /** 這趟玩過的每一天。都還沒結算過就是 null */
 export function secretFacts(o: AwardInput): { sec: SecretFacts; hits: Partial<Record<AchievementId, string>> } | null {
   const days = o.days.filter(d => d.end && (!o.me || d.players.includes(o.me))).sort((a, b) => a.date.localeCompare(b.date)).slice(0, SECRET_LIMIT)
-  if (!days.length) return null
-  const hits: Partial<Record<AchievementId, string>> = { mission: days[0].date, ...(days[4] ? { streak: days[4].date } : {}) }
+  const longs = (o.longs || []).slice(0, SECRET_LIMIT)
+  if (!days.length && !longs.length) return null
+  const hits: Partial<Record<AchievementId, string>> = { ...(days[0] ? { mission: days[0].date } : {}), ...(days[4] ? { streak: days[4].date } : {}) }
   const hit = (id: AchievementId, d: string, yes: boolean) => { if (yes) hits[id] ||= d }
   const tally = days.map((d): TallyFact => {
     const e = d.end!, mine = o.me ? [o.me] : d.players, most = Math.max(...Object.values(e.stars)), got = (u: string, t: string) => (e.lines[u] || []).some(l => l.t === t)
@@ -74,7 +92,7 @@ export function secretFacts(o: AwardInput): { sec: SecretFacts; hits: Partial<Re
       eye: mine.filter(u => got(u, '猜中臥底')).length, job: mine.filter(u => e.tasks[u] && e.done[u]).length,
     }
   })
-  return { hits, sec: { films: days.flatMap(d => filmOf(d, o) || []), tickets: days.flatMap(d => ticketOf(d, o.city) || []), days: tally } }
+  return { hits, sec: { films: days.flatMap(d => filmOf(d, o) || []), tickets: days.flatMap(d => ticketOf(d, o.city) || []), days: tally, ...(longs.length ? { longs } : {}) } }
 }
 /** 內容有沒有變。雲端讀回來的欄位順序不一定，照固定順序排 */
-export const secretKey = (s?: SecretFacts) => s ? [s.films.map(f => [f.s, f.d, f.c, f.p, f.top, f.ok, f.at]), s.tickets.map(t => [t.k, t.d, t.c, t.cops, t.wits, t.ok, t.a]), s.days.map(x => [x.d, x.game, x.star, x.eye, x.job])] : 0
+export const secretKey = (s?: SecretFacts) => s ? [s.films.map(f => [f.s, f.d, f.c, f.p, f.top, f.ok, f.at]), s.tickets.map(t => [t.k, t.d, t.c, t.cops, t.wits, t.ok, t.a]), s.days.map(x => [x.d, x.game, x.star, x.eye, x.job]), ...(s.longs?.length ? [s.longs.map(l => [l.b, l.t, l.d, l.c, l.p, l.ok, l.got])] : [])] : 0

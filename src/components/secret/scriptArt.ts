@@ -24,6 +24,8 @@ const dressed = (k: string, o: Outfit) => { if (!cache.has(k)) cache.set(k, doll
 export const roleArt = (id: ScriptId, r: number) => dressed(`${id}${r}`, LOOKS[id][r] || {})
 /** 請 Claude 寫的劇本從這些造型挑，都是內建角色穿過的 */
 const MADE_LOOKS: Record<LookName, [ScriptId, number]> = { 眼鏡和格子衣: ['s2', 0], 貝雷帽和眼鏡: ['s2', 1], 登山客: ['s3', 0], 眼鏡和領巾: ['s3', 1], 耳機和帽T: ['s3', 2], 水手: ['s4', 0], 送貨員: ['s4', 1], 畫家: ['s4', 2], 麵包師: ['s4', 3], 祭典頭巾: ['s5', 0], 領結紳士: ['s5', 1], 記者: ['s5', 2], 廚師: ['s5', 3], 花襯衫: ['s5', 4], 音樂家: ['s6', 0], 吊帶褲廚師: ['s6', 1], 旅客: ['s6', 2], 列車長: ['s6', 3], 圍巾長輩: ['s6', 4], 背包客: ['s6', 5] }
+/** 造型清單（LOOK_NAMES、LONG_LOOKS）的第 i 個 */
+export const lookArt = (i: number) => roleArt(...(Object.values(MADE_LOOKS)[i] || MADE_LOOKS.旅客))
 /** 這個劇本第 r 個角色的樣子 */
 export const castArt = (s: Script, r: number) => s.id === 'w' ? roleArt(...MADE_LOOKS[s.made!.looks[r]]) : roleArt(s.id, r)
 /** 鐵路工人，故意和列車長不一樣 */

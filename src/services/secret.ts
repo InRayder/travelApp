@@ -4,6 +4,7 @@
  *   trips/{tripId}/secret/{日期}              那一天大家都看得到的
  *   trips/{tripId}/secret/{日期}/hand|card|vote/{uid}   今晚揭曉前只有本人讀得到，主揪也不行（見 firestore.rules）
  *   trips/{tripId}/secret/{日期}/env/{0|1|2|3|v|z}  信封裡的字，那一封打開後才讀得到；z 是偵探任務的真相，揭曉後才讀得到
+ *   trips/{tripId}/secret/_long1 到 _long9    長篇劇本殺，一本一份（見 longGame.ts）；最後的作答也放在底下的 vote/{uid}
  * 一支手機輪流玩（沒登入的旅伴也能玩）：全部只存在這支手機。範例行程：旅伴由程式代打，不存。
  * 「到了」的紀錄還是只有本人看得到，這裡只寫「第幾封信打開了」。
  */
@@ -26,6 +27,7 @@ import { boomOf, type Boom } from '../utils/secretBomb'
 import { askOf, crimeOf, extras, isSecret, mayAsk, maySay, mayPress, myClues, pressable, tabled, waitsFor } from '../utils/secretCrime'
 import { betOpen, checks, foundAt, foundBy, foundLeft, goesOn, keyIds, lineAt, lineId, mayPost, postLeft, prizes, scriptOf } from '../utils/secretScript'
 import { spiesOf } from '../utils/secretPin'
+import { LONG_DOC, arriveOpens, readLong, type LongGame } from '../utils/longGame'
 import { syncState } from './cloudSync'
 import { getFirebase } from './firebase'
 import { voterName } from './ideaPool'
@@ -35,6 +37,8 @@ interface Box { hands: Record<string, SecretHand>; cards: Record<string, SecretC
 const emptyBox = (): Box => ({ hands: {}, cards: {}, votes: {}, env: {} })
 
 const ME = 'me', KEY = 'easy_trip_secret_v1:', SEEN = 'easy_trip_secret_seen_v1:', NOTES = 'easy_trip_secret_notes_v1:'
+/** 長篇劇本殺：讀到哪裡、重點、筆記 */
+export const LONG_HERE = 'easy_trip_long_v1:'
 
 export const secret = reactive({
   tripId: '',
@@ -46,6 +50,9 @@ export const secret = reactive({
   days: {} as Record<string, SecretDay>,
   /** 讀得到的祕密，一天一份 */
   boxes: {} as Record<string, Box>,
+  /** 長篇劇本殺，key 是 _long1 這種；作答只有自己的，揭曉後才有大家的 */
+  longs: {} as Record<string, LongGame>,
+  longVotes: {} as Record<string, Record<string, number[]>>,
   /** 範例行程在玩哪一天 */
   demoDate: '',
   /** 看過（拆開過）哪些信 */
@@ -63,7 +70,7 @@ export const elsewhere = computed(() => secret.kind === 'cloud' && secret.main?.
 /** 一支手機輪流傳 */
 export const onePhone = computed(() => secret.kind === 'local' || (secret.kind === 'cloud' && secret.main?.phones === 'one'))
 /** 資料放在這支手機，不用網路 */
-const offline = computed(() => secret.kind !== 'cloud' || secret.main?.phones === 'one')
+export const offline = computed(() => secret.kind !== 'cloud' || secret.main?.phones === 'one')
 
 /** 可以玩的人 */
 export const secretPeople = computed<{ uid: string; name: string }[]>(() => {
@@ -95,10 +102,10 @@ export const boxOn = (date: string): Box => secret.boxes[date] || emptyBox()
 export const secretTotals = computed(() => totals(Object.values(secret.days)))
 
 // ---- 寫入：雲端是一筆一筆改，這支手機就直接改 ----
-class Add { constructor(public list: string[]) {} }
+export class Add { constructor(public list: string[]) {} }
 const add = (...list: string[]) => new Add(list)
 type Patch = Record<string, unknown>
-const plain = <T>(v: T): T => JSON.parse(JSON.stringify(v))
+export const plain = <T>(v: T): T => JSON.parse(JSON.stringify(v))
 
 /** 「judge.a.b」這種路徑，照著改 */
 export function applyPatch(target: Record<string, unknown>, p: Patch) {
@@ -109,16 +116,16 @@ export function applyPatch(target: Record<string, unknown>, p: Patch) {
     o[last] = v instanceof Add ? [...new Set([...(o[last] as string[] || []), ...v.list])] : v
   }
 }
-function save() {
+export function save() {
   if (secret.kind === 'demo' || !offline.value) return
   try {
-    localStorage.setItem(KEY + secret.tripId, JSON.stringify({ main: secret.kind === 'local' ? secret.main : null, days: secret.days, boxes: secret.boxes }))
+    localStorage.setItem(KEY + secret.tripId, JSON.stringify({ main: secret.kind === 'local' ? secret.main : null, days: secret.days, boxes: secret.boxes, longs: secret.longs, longVotes: secret.longVotes }))
   } catch (e) { console.warn('[secret] 這台裝置存不下', e) }
 }
 const why = (e: unknown) => new Error(String((e as { code?: string })?.code || '').includes('permission-denied')
   ? '存不進去，你可能已經不在這趟行程，或管理者還沒更新資料庫規則' : '沒有送出去，看一下網路再試一次')
 
-async function cloud<T>(run: (db: Firestore, fs: typeof import('firebase/firestore'), at: (...p: string[]) => DocumentReference) => Promise<T>): Promise<T> {
+export async function cloud<T>(run: (db: Firestore, fs: typeof import('firebase/firestore'), at: (...p: string[]) => DocumentReference) => Promise<T>): Promise<T> {
   if (navigator.onLine === false) throw new Error('沒有網路，連上後再試一次')
   const trip = secret.tripId
   try {
@@ -129,7 +136,7 @@ async function cloud<T>(run: (db: Firestore, fs: typeof import('firebase/firesto
     throw why(e)
   }
 }
-const guard = () => useTripStore().guardArchived()
+export const guard = () => useTripStore().guardArchived()
 
 async function patchDay(date: string, p: Patch) {
   if (!guard()) return
@@ -219,9 +226,22 @@ export async function openLetters(date: string, ids: string[]) {
 /** 在今天頁按「到了」：這一站（和前面沒去的站）的信一起打開 */
 export async function secretArrived(eventId: string, dayIndex: number, now: Date) {
   if (!secretOn.value || askedToJoin.value) return
+  await longArrived(dayIsoDate(useTripStore().startDate, dayIndex), now)
   const store = useTripStore(), date = dayIsoDate(store.startDate, dayIndex), t = secretToday(now), d = secret.days[date]
   if (!d || d.phase !== 'play' || (secret.kind !== 'demo' && t?.date !== date) || !isPlayer(d)) return
   await openLetters(date, dueLetters(d, stopsOn(date).map(s => s.id), { arrived: eventId }).map(l => l.id))
+}
+/** 長篇劇本殺：到了一站，今天的下一包提早打開 */
+async function longArrived(date: string, now: Date) {
+  const id = Object.keys(secret.longs).sort().pop(), g = id && secret.longs[id]
+  if (!id || !g || secret.kind === 'demo' || date !== localIsoDate(now) || !(onePhone.value || g.players.includes(secret.uid))) return
+  const open = arriveOpens(g, now)
+  if (open) await patchLong(id, { open }).catch(e => console.warn('[secret] 長篇沒有提早打開，時間到會自己開', e))
+}
+export async function patchLong(id: string, p: Patch) {
+  if (!guard()) return
+  if (offline.value) { applyPatch(secret.longs[id] as unknown as Record<string, unknown>, p); save(); return }
+  await cloud((_db, fs, at) => fs.updateDoc(at(id), Object.fromEntries(Object.entries(p).map(([k, v]) => [k, v instanceof Add ? fs.arrayUnion(...v.list) : plain(v)]))))
 }
 /** 這一天我有沒有玩（一支手機的話都算） */
 export const isPlayer = (d: SecretDay) => onePhone.value || d.players.includes(secret.uid)
@@ -417,8 +437,8 @@ export async function settleOverdue(now = new Date()) {
 }
 
 // ---- 看過的信、筆記：只存在這支手機 ----
-const readJson = <T>(k: string, no: T): T => { try { return JSON.parse(localStorage.getItem(k) || 'null') ?? no } catch { return no } }
-const writeJson = (k: string, v: unknown) => { try { localStorage.setItem(k, JSON.stringify(v)) } catch { /* 存不下就算了 */ } }
+export const readJson = <T>(k: string, no: T): T => { try { return JSON.parse(localStorage.getItem(k) || 'null') ?? no } catch { return no } }
+export const writeJson = (k: string, v: unknown) => { try { localStorage.setItem(k, JSON.stringify(v)) } catch { /* 存不下就算了 */ } }
 export const isSeen = (date: string, id: string) => secret.seen.includes(`${date}:${id}`)
 export function markSeen(date: string, id: string) {
   if (isSeen(date, id)) return
@@ -440,20 +460,22 @@ export const saveNotes = (date: string, n: SecretNotes) => { if (secret.kind ===
 export function deleteSecretHere(tripId: string) {
   for (let i = localStorage.length - 1; i >= 0; i--) {
     const k = localStorage.key(i)
-    if (k === KEY + tripId || k === SEEN + tripId || k?.startsWith(`${NOTES}${tripId}:`)) localStorage.removeItem(k)
+    if (k === KEY + tripId || k === SEEN + tripId || k?.startsWith(`${NOTES}${tripId}:`) || k?.startsWith(`${LONG_HERE}${tripId}:`)) localStorage.removeItem(k)
   }
 }
 /** 雲端上每一天底下的祕密。擁有者讀不到內容，用名單推出文件 id 來刪 */
-export const secretPaths = (tripId: string, id: string, d: Record<string, unknown>) => id === '_main' ? [] : [
+export const secretPaths = (tripId: string, id: string, d: Record<string, unknown>) => id === '_main' ? [] : LONG_DOC.test(id) ? (Array.isArray(d.players) ? d.players : []).map(u => `trips/${tripId}/secret/${id}/vote/${u}`) : [
   ...(Array.isArray(d.players) ? d.players : []).flatMap(u => ['hand', 'card', 'vote'].map(s => `trips/${tripId}/secret/${id}/${s}/${u}`)),
   ...['0', '1', '2', '3', 'v', 'z'].map(l => `trips/${tripId}/secret/${id}/env/${l}`),
 ]
 
 // ---- 讀 ----
 function loadHere() {
-  const raw = readJson<{ main?: SecretMain; days?: Record<string, unknown>; boxes?: Record<string, Box> }>(KEY + secret.tripId, {})
+  const raw = readJson<{ main?: SecretMain; days?: Record<string, unknown>; boxes?: Record<string, Box>; longs?: Record<string, unknown>; longVotes?: Record<string, Record<string, number[]>> }>(KEY + secret.tripId, {})
   secret.days = Object.fromEntries(Object.entries(raw.days || {}).flatMap(([k, d]) => { const x = readDay(d, k); return x ? [[k, x]] : [] }))
   secret.boxes = raw.boxes || {}
+  secret.longs = Object.fromEntries(Object.entries(raw.longs || {}).flatMap(([k, d]) => { const x = LONG_DOC.test(k) && readLong(d); return x ? [[k, x]] : [] }))
+  secret.longVotes = raw.longVotes || {}
   if (secret.kind === 'local') secret.main = raw.main || null
 }
 function readMain(d: Record<string, unknown> | undefined): SecretMain | null {
@@ -501,7 +523,7 @@ export function startSecret(on: { letter: (n: number) => void; ask: () => void; 
     stop = undefined
     Object.assign(letterBox, { date: '', queue: [] })
     const demo = !!tripId && !isCloud && list.isPristineExample(tripId), kind = !tripId ? '' : demo ? 'demo' : isCloud ? (uid ? 'cloud' : '') : 'local'
-    Object.assign(secret, { tripId, uid: kind === 'cloud' ? uid : ME, kind, ready: kind === 'local' || kind === 'demo', main: null, days: {}, boxes: {}, demoDate: '', seen: kind === 'demo' ? [] : readJson<string[]>(SEEN + tripId, []) })
+    Object.assign(secret, { tripId, uid: kind === 'cloud' ? uid : ME, kind, ready: kind === 'local' || kind === 'demo', main: null, days: {}, boxes: {}, longs: {}, longVotes: {}, demoDate: '', seen: kind === 'demo' ? [] : readJson<string[]>(SEEN + tripId, []) })
     if (kind === 'local') loadHere()
     if (kind !== 'cloud') { void settleOverdue(); return }
     let live = true, off = () => {}, first = true
@@ -510,12 +532,13 @@ export function startSecret(on: { letter: (n: number) => void; ask: () => void; 
       const { db } = await getFirebase(), { collection, onSnapshot } = await import('firebase/firestore')
       if (!live) return
       off = onSnapshot(collection(db, 'trips', tripId, 'secret'), { includeMetadataChanges: true }, snap => {
-        const was = secret.days, days: Record<string, SecretDay> = {}
+        const was = secret.days, days: Record<string, SecretDay> = {}, longs: Record<string, LongGame> = {}
         let main = secret.main
         for (const d of snap.docs) {
           // 自己剛改、還沒送到的先不算：信封裡的字要等伺服器認得才讀得到
-          if (d.metadata.hasPendingWrites) { if (was[d.id]) days[d.id] = was[d.id]; continue }
+          if (d.metadata.hasPendingWrites) { if (was[d.id]) days[d.id] = was[d.id]; if (secret.longs[d.id]) longs[d.id] = secret.longs[d.id]; continue }
           if (d.id === '_main') main = readMain(d.data())
+          else if (LONG_DOC.test(d.id)) { const x = readLong(d.data()); if (x) longs[d.id] = x }
           else { const x = readDay(d.data(), d.id); if (x) days[d.id] = x }
         }
         if (!snap.docs.some(d => d.id === '_main')) main = null
@@ -524,6 +547,7 @@ export function startSecret(on: { letter: (n: number) => void; ask: () => void; 
         secret.ready = true
         if (offline.value) { if (!wasReady) loadHere(); return }
         secret.days = days
+        secret.longs = longs
         const today = days[localIsoDate(new Date())], before = today && was[today.date]
         if (!first && today && before && isPlayer(today) && secretOn.value) {
           const fresh = today.letters.filter(l => today.shown.includes(l.id) && !before.shown.includes(l.id) && !(letterBox.date === today.date && letterBox.queue.includes(l.id)))
@@ -536,7 +560,7 @@ export function startSecret(on: { letter: (n: number) => void; ask: () => void; 
       }, e => {
         // 規則還沒更新時讀不到，就當沒有這個功能
         console.warn('[secret] 讀取失敗', e)
-        Object.assign(secret, { main: null, days: {}, ready: false })
+        Object.assign(secret, { main: null, days: {}, longs: {}, ready: false })
       })
     } catch (e) { console.warn('[secret]', e) }
   }, { immediate: true })
