@@ -363,6 +363,24 @@ describe('Claude 能用的工具', () => {
         expect(await say({ type: 'remove', stop_id: 'nope' })).toContain('找不到')
     })
 
+    it('補圖釘：存成 lat、lng；換地點沒給 pin 會提醒；給一半或超出範圍不收', async () => {
+        const { access_token } = await connect('amy'), pin = { lat: 33.9450001234, lng: 130.96 }
+        const day = store.get('trips/t1/days/d000')
+        store.set('trips/t1/days/d000', { ...day, events: day.events.map(e => e.id === 'e1' ? { ...e, lat: 33.9, lng: 130.9 } : e) })
+        const ok = await propose(access_token, [{ type: 'update', stop_id: 'e1', location: '門司港站', pin }, { type: 'update', stop_id: '#2-1', pin }])
+        expect(ok).not.toHaveProperty('pins_removed')
+        const [p] = (await app(mcp, '/api/mcp?action=proposals', 'amy')).body.proposals
+        expect(p.changes.map(c => c.set)).toEqual([{ location: '門司港站', lat: 33.945, lng: 130.96 }, { lat: 33.945, lng: 130.96 }])
+        expect(p.changes[0].before).toMatchObject({ lat: 33.9, lng: 130.9 })
+
+        const lost = await propose(access_token, [{ type: 'update', stop_id: 'e1', location: '門司港站' }])
+        expect(lost).toMatchObject({ pins_removed: ['門司港'], message: expect.stringContaining('行程還沒有改') })
+        for (const bad of [{ lat: 33.9 }, { lat: 130.9, lng: 33.9 }]) {
+            await rpc(access_token, 'tools/call', { name: 'propose_changes', arguments: { trip_id: 't1', reason: '壞的', changes: [{ type: 'update', stop_id: 'e1', pin: bad }] } })
+            expect((await app(mcp, '/api/mcp?action=proposals', 'amy')).body.proposals.map(x => x.reason)).not.toContain('壞的')
+        }
+    })
+
     it('放太久、退出行程、中斷 Claude 都會清掉；太多份時先擋住', async () => {
         const { access_token } = await connect('amy')
         const add = (i) => propose(access_token, [{ type: 'add', day: 1, title: `站${i}`, time: '08:00' }])

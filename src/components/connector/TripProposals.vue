@@ -48,6 +48,7 @@
                     <span class="text-[#6E695F]">{{ l.label }}</span>
                     <template v-if="v.type === 'update'">{{ ' ' }}<del class="text-[#6E695F]">{{ l.from || '沒有' }}</del> 改成</template>
                     {{ ' ' }}<strong>{{ l.to || '清掉' }}</strong>
+                    {{ ' ' }}<a v-if="l.map" :href="l.map" target="_blank" rel="noopener" class="inline-block py-2 -my-2 font-bold text-[#23577F] underline underline-offset-2">看地圖</a>
                   </span>
                   <span v-if="NOTE[v.state]" class="mt-1 block text-sm font-bold text-[#A35A00]" :data-test="`state-${i}`">{{ NOTE[v.state] }}</span>
                 </span>

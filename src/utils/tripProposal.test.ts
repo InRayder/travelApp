@@ -11,7 +11,7 @@ const trip = () => ({
     ] as Day[],
     backups: [] as Event[],
 })
-const before = { id: 'a', title: '門司港', time: '10:00', endTime: '11:30', location: '北九州市', category: 'fun' as const, transports: [{ type: 'walk' as const }] }
+const before = { id: 'a', title: '門司港', time: '10:00', endTime: '11:30', location: '北九州市', lat: 1, lng: 2, category: 'fun' as const, transports: [{ type: 'walk' as const }] }
 const update = (set: any, more = {}): ProposalChange => ({ type: 'update', day: 0, id: 'a', before, set, ...more })
 
 describe('列出 Claude 要改什麼', () => {
@@ -21,6 +21,15 @@ describe('列出 Claude 要改什麼', () => {
             lines: [{ label: '日期', from: '第 1 天', to: '第 2 天' }, { label: '時間', from: '10:00–11:30', to: '11:00–12:30' }],
         })
         expect(viewChange(trip().days, update({ time: '10:00' })).state).toBe('same')
+    })
+
+    it('圖釘：補上、移了多遠、換地點會拿掉，都列得出來', () => {
+        const lines = (set: any) => viewChange(trip().days, update(set)).lines
+        expect(lines({ lat: 1.005, lng: 2 })).toEqual([{ label: '圖釘', from: '1, 2', to: '1.005, 2（移約 556 公尺）', map: 'https://www.google.com/maps/search/?api=1&query=1.005%2C%202' }])
+        expect(lines({ location: '下關市' })).toEqual([{ label: '地點', from: '北九州市', to: '下關市' }, { label: '圖釘', from: '1, 2', to: '' }])
+        expect(viewChange(trip().days, update({ lat: 1.000001, lng: 2 })).state).toBe('same')
+        const b: ProposalChange = { type: 'update', day: 0, id: 'b', before: { id: 'b', title: '午餐', time: '12:00', location: '', category: 'fun' }, set: { lat: 33.5, lng: 130.4 } }
+        expect(viewChange(trip().days, b)).toMatchObject({ state: 'ok', lines: [{ label: '圖釘', from: '', to: '33.5, 130.4' }] })
     })
 
     it('之後被改過、換到別天、不見了、那天沒了，都認得出來', () => {
@@ -53,6 +62,16 @@ describe('套用', () => {
         const e = applyChanges(trip(), [update({ location: '下關市' })]).days[0].events[0]
         expect(e.location).toBe('下關市')
         for (const k of ['lat', 'lng', 'mapUrl', 'kind']) expect(e).not.toHaveProperty(k)
+    })
+
+    it('圖釘：直接補上；跟地點一起改時用新的；新加的站也有', () => {
+        const pin = { lat: 33.94, lng: 130.96 }
+        expect(applyChanges(trip(), [update(pin)]).days[0].events[0]).toMatchObject({ ...pin, mapUrl: 'm', kind: 'museum' })
+        const moved = applyChanges(trip(), [update({ location: '下關市', ...pin })]).days[0].events[0]
+        expect(moved).toMatchObject({ location: '下關市', ...pin })
+        expect(moved).not.toHaveProperty('mapUrl')
+        const added = applyChanges(trip(), [{ type: 'add', day: 1, set: { title: '一蘭', time: '12:30', location: '博多', ...pin } }]).days[1].events[1]
+        expect(added).toMatchObject(pin)
     })
 
     it('換到別天：交通清掉，住宿日期跟著移', () => {
