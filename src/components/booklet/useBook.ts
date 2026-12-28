@@ -5,6 +5,8 @@ import { useConversationStore } from '../../stores/conversations'
 import { useTravelerLinks } from '../../composables/useTravelerLinks'
 import { diet } from '../../services/diet'
 import { bookPrefs } from '../../services/booklet'
+import { bookPagesOf } from '../../services/bookPages'
+import { pagesState } from '../../services/myPages'
 import { homeOutfit } from '../../services/wardrobe'
 import { LEGACY_PHRASE_LANG, resolveDestination } from '../../data/destinations'
 import { heroScene } from '../../utils/heroScene'
@@ -29,7 +31,10 @@ function useBook() {
     const dayPages = computed(() => packDays(store.days))
     const list = computed(() => store.checklists.flatMap(c => c.items).filter(i => !i.checked).map(i => i.text))
     const dietFoods = computed(() => ({ allergy: foodsAt(diet.value, 'allergy'), avoid: foodsAt(diet.value, 'avoid') }))
-    const has = computed(() => ({ diet: dietFoods.value.allergy.length + dietFoods.value.avoid.length > 0, list: list.value.length > 0 }))
+    const made = computed(() => bookPagesOf(store.id))
+    // 還沒讀好、正在同步時先不下定論，免得把書裡的頁拿掉
+    const madeReady = computed(() => pagesState.loaded && pagesState.backup !== 'busy')
+    const has = computed(() => ({ made: madeReady.value ? made.value.filter(p => p.cur).map(p => p.id as string) : undefined, diet: dietFoods.value.allergy.length + dietFoods.value.avoid.length > 0, list: list.value.length > 0 }))
 
     const backs = computed(() => {
         const found = events.value.filter(e => e.category === 'fun' || e.category === 'shop').map(e => BACK_OF[heroScene(e, undefined, 0)]).filter(Boolean)
@@ -68,7 +73,7 @@ function useBook() {
         tripId: store.id, title: store.title || '我的旅程', days: store.days.length,
         range: [store.days[0]?.dateStr, store.days[store.days.length - 1]?.dateStr].filter(Boolean).map(s => s!.split(/\s/)[0]).filter((s, i, a) => a.indexOf(s) === i).join(' 到 '),
         dest: dest.value, dayPages: dayPages.value, dateNames: store.days.map(d => d.dateStr), people: people.value,
-        list: list.value, diet: dietFoods.value, dietText: DIET_TEXT[dietLang(dest.value.lang)], dietLang: dietLang(dest.value.lang), has: has.value,
+        list: list.value, diet: dietFoods.value, dietText: DIET_TEXT[dietLang(dest.value.lang)], dietLang: dietLang(dest.value.lang), has: has.value, made: made.value,
         stays: stays.value, taxi: taxiLine(dest.value.lang), words: words.value, food: food.value, stamps: stamps.value,
         pool: pool.value, seed: seed.value, board: boardOf(store.days), custom: !!saved.value,
         pages: (saved.value || defaultPages(dayPages.value.length)) as InnerPage[],

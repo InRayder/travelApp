@@ -264,6 +264,36 @@ describe('Claude 能用的工具', () => {
         expect((await rpc(off.access_token, 'tools/call', { name: 'save_page_draft', arguments: {} })).status).toBe(403)
     })
 
+    it('口袋書的一頁也只存草稿；要是那趟的成員，別趟、別人的頁都碰不到', async () => {
+        const { access_token } = await connect('amy'), page = (text = '找貓') => ({ name: '尋寶', blocks: [{ type: 'text', text }] })
+        const save = (more) => call(access_token, 'save_booklet_page', { trip_id: 't1', page: page(), ...more })
+        const r = await save()
+        expect(r).toMatchObject({ status: 'waiting_for_user', name: '尋寶', review_url: `${ORIGIN}/booklet?draft=${r.page_id}&trip=t1` })
+        const doc = () => store.get(`users/amy/pages/${r.page_id}`)
+        expect(doc()).toMatchObject({ v: 1 })
+        expect(JSON.parse(doc().body)).toMatchObject({ trip: 't1', cur: null, draft: { source: 'claude', page: { title: '', blocks: [{ type: 'text', text: '找貓' }] } } })
+        // 使用者放進書裡以後再改：現在用的不動，時間一定比上次晚
+        const cur = JSON.parse(doc().body).draft, later = '2099-01-01T00:00:00.000Z'
+        store.set(`users/amy/pages/${r.page_id}`, { v: 1, at: later, body: JSON.stringify({ trip: 't1', cur, draft: null }) })
+        expect((await save({ page_id: r.page_id })).error).toContain('一模一樣')
+        expect((await save({ page_id: r.page_id, page: page('找狗') })).page_id).toBe(r.page_id)
+        expect(JSON.parse(doc().body)).toMatchObject({ cur, draft: { page: { blocks: [{ text: '找狗' }] } } })
+        expect(doc().at > later).toBe(true)
+        const book = await call(access_token, 'get_booklet', { trip_id: 't1' })
+        expect(book.pages).toEqual([{ page_id: r.page_id, name: '尋寶', in_use: true, has_draft: true }])
+        expect(book.spec).toContain('"type":"svg"')
+        expect((await call(access_token, 'get_booklet', { trip_id: 't1', page_id: r.page_id })).page.blocks[0].text).toBe('找狗')
+        // 不會混進「我的頁面」
+        expect((await call(access_token, 'list_pages')).pages).toEqual([])
+        expect((await save({ page: { name: 'x', blocks: [{ type: 'lines', count: 14 }, { type: 'draw', height: 300 }] } })).error).toContain('一頁放不下')
+        expect((await save({ trip_id: 'nope' })).error).toContain('找不到這趟')
+        const bob = await connect('bob')
+        expect((await call(bob.access_token, 'get_booklet', { trip_id: 't1' })).pages).toEqual([])
+        expect((await call(bob.access_token, 'save_booklet_page', { trip_id: 't1', page: page(), page_id: r.page_id })).error).toContain('沒有這一頁')
+        for (let i = 1; i < 12; i++) await save({ page: page(`${i}`) })
+        expect((await save({ page: page('多的') })).error).toContain('12 頁')
+    })
+
     it('提修改不會改到行程；重送只有一份；處理一次就沒了', async () => {
         const { access_token } = await connect('amy'), before = JSON.stringify(store.get('trips/t1/days/d000'))
         const changes = [

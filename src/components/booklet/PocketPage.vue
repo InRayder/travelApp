@@ -94,6 +94,8 @@
       <div class="gap"></div>
     </template>
 
+    <MadePage v-else-if="made" :page="made" />
+
     <div v-else class="dots"></div>
     <span class="no" :class="no % 2 ? 'r' : 'l'">{{ no || '' }}</span>
   </div>
@@ -102,9 +104,10 @@
 <script setup lang="ts">
 import { computed, inject } from 'vue'
 import { AP_CHEER, AP_SITTING } from '../mascot/apei'
-import { bingoCard, EMERGENCY, missionsOf, type InnerPage } from '../../utils/booklet'
+import { bingoCard, EMERGENCY, isMade, missionsOf, type InnerPage } from '../../utils/booklet'
 import { dateText } from '../../utils/dayLabel'
 import { coverBack, dollArt, poseArt } from './bookArt'
+import MadePage from './MadePage.vue'
 import { BOOK } from './useBook'
 
 const props = withDefaults(defineProps<{ page: 'cover' | 'back' | InnerPage; who: number; no?: number; volume?: string; qr?: string }>(), { no: 0 })
@@ -112,6 +115,7 @@ const book = inject(BOOK)!
 const SIT = poseArt(AP_SITTING), CHEER = poseArt(AP_CHEER)
 const me = computed(() => book.value.people[props.who] || book.value.people[0] || { id: '', name: '我', outfit: {}, bg: 'sky', mine: true })
 const dayPage = computed(() => (props.page.startsWith('day:') ? book.value.dayPages[Number(props.page.slice(4))] : undefined))
+const made = computed(() => (isMade(props.page) ? book.value.made.find(p => p.id === props.page)?.cur?.page : undefined))
 const art = computed(() => ({ back: props.page === 'cover' ? coverBack(me.value.bg) : '', doll: props.page === 'cover' || props.page === 'color' ? dollArt(me.value.outfit) : '' }))
 const sos = computed(() => EMERGENCY[book.value.dest.id])
 const bingo = computed(() => (props.page === 'bingo' ? bingoCard(book.value.pool, `${book.value.seed}:${me.value.id}`) : []))
