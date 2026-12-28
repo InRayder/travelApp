@@ -71,8 +71,11 @@ const fields = {
     time: time.optional(),
     end_time: time.optional().describe('只改 time 時可以不給，會照原本停留的長度一起移'),
     location: z.string().trim().max(160).optional().describe('地址，或在地圖上找得到的地點名稱'),
-    pin: z.object({ lat: z.number().min(-90).max(90), lng: z.number().min(-180).max(180) }).optional()
-        .describe('地圖圖釘的座標（WGS84）。有給，App 的地圖才會出現這一站，所以座標放這裡，不要寫進 notes。只填在地圖上查到的，不要憑印象。改 location 時一起給，不然原本的圖釘會拿掉'),
+    lat: z.number().min(-90).max(90).optional()
+        .describe('地圖圖釘的緯度（WGS84），跟 lng 一起給。有給，App 的地圖才會出現這一站，所以座標放這裡，不要寫進 notes。只填在地圖上查到的，不要憑印象。改 location 時一起給，不然原本的圖釘會拿掉'),
+    lng: z.number().min(-180).max(180).optional().describe('地圖圖釘的經度'),
+    // 剛上線時叫 pin。聊天 App 會留著舊的工具說明一陣子，所以還是收
+    pin: z.object({ lat: z.number().min(-90).max(90), lng: z.number().min(-180).max(180) }).optional().describe('舊寫法，請改用 lat、lng'),
     category: z.enum(['fun', 'food', 'shop', 'stay']).optional().describe('fun 景點、food 吃、shop 逛街、stay 住宿'),
     notes: z.string().trim().max(500).optional(),
     transports: z.array(z.object({
@@ -86,18 +89,20 @@ const fields = {
     })).max(6).optional().describe('怎麼「到」這一站。給了就整個換掉原本的，空陣列是清掉'),
 }
 const dayNo = z.number().int().min(1).max(60)
+// strict：看不懂的欄位要退回去說，默默丟掉的話 AI 會以為有改到
 const change = z.discriminatedUnion('type', [
-    z.object({ type: z.literal('add'), day: dayNo, ...fields, title: z.string().trim().min(1).max(80), time }),
-    z.object({ type: z.literal('update'), stop_id: z.string().max(100), move_to_day: dayNo.optional().describe('要換到別天才給'), ...fields }),
-    z.object({ type: z.literal('remove'), stop_id: z.string().max(100) }),
+    z.strictObject({ type: z.literal('add'), day: dayNo, ...fields, title: z.string().trim().min(1).max(80), time }),
+    z.strictObject({ type: z.literal('update'), stop_id: z.string().max(100), move_to_day: dayNo.optional().describe('要換到別天才給'), ...fields }),
+    z.strictObject({ type: z.literal('remove'), stop_id: z.string().max(100) }),
 ])
 
-const round6 = (n) => Math.round(n * 1e6) / 1e6
+const round6 = (n) => n === undefined ? n : Math.round(n * 1e6) / 1e6
 
 /** 要存的欄位名稱跟行程的一致；沒給的不放（Firestore 不收 undefined） */
-function setOf({ title, time, end_time, location, pin, category, notes, transports }) {
+function setOf({ title, time, end_time, location, lat, lng, pin = { lat, lng }, category, notes, transports }) {
+    if ((pin.lat === undefined) !== (pin.lng === undefined)) throw new ToolError('lat 和 lng 要一起給。')
     const clean = (o) => Object.fromEntries(Object.entries(o).filter(([, v]) => v !== undefined))
-    return clean({ title, time, endTime: end_time, location, lat: pin && round6(pin.lat), lng: pin && round6(pin.lng), category, notes, transports: transports?.map(clean) })
+    return clean({ title, time, endTime: end_time, location, lat: round6(pin.lat), lng: round6(pin.lng), category, notes, transports: transports?.map(clean) })
 }
 
 /** 只改開始時間：結束時間照原本停留的長度一起移，不會變成比開始還早 */
@@ -142,7 +147,7 @@ async function proposeChanges({ trip_id, reason, changes }, { db, grant, origin,
     return {
         status: 'waiting_for_user', review_url: `${origin}/connect?p=${id}`,
         ...(unpinned.length ? { pins_removed: unpinned } : {}),
-        message: (unpinned.length ? 'pins_removed 列的站換了地點但沒有給 pin，套用後地圖上的圖釘會不見。查得到座標的話，請補上 pin 再整份提一次，給使用者新的連結就好。' : '')
+        message: (unpinned.length ? 'pins_removed 列的站換了地點但沒有給 lat、lng，套用後地圖上的圖釘會不見。查得到座標的話，請補上 lat、lng 再整份提一次，給使用者新的連結就好。' : '')
             + '行程還沒有改。請把 review_url 給使用者，他打開看過、按「套用」才會改。',
     }
 }
@@ -242,7 +247,7 @@ export const TOOLS = [
     {
         name: 'get_trip', scope: SCOPES.read, run: getTrip,
         config: {
-            title: '看行程', description: '看一趟行程每一天的站：時間、名稱、地點、怎麼到。給 day 就只看那一天。有 lat、lng 的站才會出現在 App 的地圖上，沒有的可以用 propose_changes 的 pin 補。旅途中 today_is_day 是今天第幾天。每一站的 transports 是「怎麼到這一站」。',
+            title: '看行程', description: '看一趟行程每一天的站：時間、名稱、地點、怎麼到。給 day 就只看那一天。有 lat、lng 的站才會出現在 App 的地圖上，沒有的可以用 propose_changes 補 lat、lng。旅途中 today_is_day 是今天第幾天。每一站的 transports 是「怎麼到這一站」。',
             inputSchema: z.object({ trip_id: z.string().regex(/^[A-Za-z0-9_-]{1,80}$/), day: dayNo.optional().describe('第幾天，從 1 開始') }),
             annotations: { readOnlyHint: true, openWorldHint: false },
         },
