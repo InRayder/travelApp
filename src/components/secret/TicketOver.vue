@@ -12,7 +12,7 @@
     <template v-else>
       <p class="text-xl font-black" role="status">還剩 {{ left }} 秒</p>
       <div class="flex-1 grid items-center" :class="b ? '' : 'full'"><svg v-if="b" viewBox="-6 -4 240 116" role="img" aria-label="兩張票根並排"><g v-html="halfTicket(true, of(a).e, of(a).l)"></g><g transform="translate(134 0)" v-html="halfTicket(false, of(b).e, of(b).l)"></g></svg>
-        <svg v-else class="mine" :class="side ? 'l' : 'r'" :viewBox="side ? '-2 -2 114 112' : '-14 -2 114 112'" role="img" aria-label="你的半張票根" v-html="halfTicket(side, of(a).e, of(a).l)"></svg></div>
+        <svg v-else class="mine" :class="side ? 'l' : 'r'" :viewBox="side ? '-6 -2 114 112' : '-12 -2 114 112'" role="img" aria-label="你的半張票根" v-html="halfTicket(side, of(a).e, of(a).l)"></svg></div>
       <p>{{ b ? '撕開的地方合嗎？線接得起來嗎？' : `把手機的${side ? '右' : '左'}邊靠著對方的手機` }}</p>
     </template>
   </div>
@@ -45,7 +45,7 @@ onBeforeUnmount(() => clearInterval(timer))
 
 <style scoped>
 /* 兩支手機的寬度不一樣，票根用固定的大小，才會一樣高 */
-.full { width: 100vw; max-width: none; margin: 0 -16px; }
+.sg.over > .full { align-self: center; width: 100vw; max-width: none; margin: 0 -16px; flex-shrink: 0; }
 .mine { width: 285px; height: 280px; }
 .mine.l { justify-self: end; }
 .mine.r { justify-self: start; }
