@@ -296,8 +296,11 @@ export function markSeen(date: string, id: string) {
 }
 export interface SecretNotes { x: Record<string, { feel?: number; t?: string }>; free: string }
 const notesKey = (date: string) => `${NOTES}${secret.tripId}:${secret.uid}:${date}`
-export const readNotes = (date: string): SecretNotes => ({ x: {}, free: '', ...readJson<Partial<SecretNotes>>(notesKey(date), {}) })
-export const saveNotes = (date: string, n: SecretNotes) => { if (secret.kind !== 'demo') writeJson(notesKey(date), n) }
+/** 範例行程的筆記只留到關掉 App，切換頁籤時還在 */
+const demoNotes = new Map<string, SecretNotes>()
+/** 每天一份，因為每天都重新發任務 */
+export const readNotes = (date: string): SecretNotes => ({ x: {}, free: '', ...(secret.kind === 'demo' ? structuredClone(demoNotes.get(date)) : readJson<Partial<SecretNotes>>(notesKey(date), {})) })
+export const saveNotes = (date: string, n: SecretNotes) => { if (secret.kind === 'demo') demoNotes.set(date, n); else writeJson(notesKey(date), n) }
 
 /** 刪除行程時，這支手機上的也刪掉 */
 export function deleteSecretHere(tripId: string) {

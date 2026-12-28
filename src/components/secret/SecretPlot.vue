@@ -10,6 +10,7 @@
         <button type="button" class="night rounded-[18px] min-h-[64px] px-4 flex items-center gap-3 text-left" data-test="plot-open" @click="film = 'open'"><font-awesome-icon icon="fa-solid fa-play" class="text-[#F2C94C]" /><span><small class="block opacity-80">開場短片</small><b>{{ FILMS[day.mode].title }}</b></span></button>
         <section v-for="l in letters" :key="l.id" class="box"><small class="text-[#A5312A]">第 {{ letterNo(day, l.id) }} 封信</small><p v-for="t in l.t" :key="t">{{ t }}</p></section>
         <section v-if="day.games.length" class="box"><small class="text-[#A5312A]">小遊戲</small><p v-for="(g, i) in day.games" :key="i">{{ GAMES.find(x => x.id === g.id)?.n }}：{{ g.win.length === day.players.length ? g.id === 'mime' ? '全隊過關' : '大家都贏' : g.win.length ? `${g.win.map(u => day!.names[u] || '旅伴').join('、')}贏` : '沒有人贏' }}</p></section>
+        <section v-if="notes.length" class="box" data-test="plot-notes"><small class="text-[#A5312A]">我的筆記，只有這支手機看得到</small><p v-for="(t, i) in notes" :key="i" class="whitespace-pre-line [overflow-wrap:anywhere]">{{ t }}</p></section>
         <template v-if="day.end">
           <section class="night rounded-[18px] px-4 py-3.5" data-test="plot-truth"><small class="text-[#F2C94C]">今晚的真相</small>
             <p v-for="(t, u) in day.end.tasks" :key="u" class="mt-1.5"><b>{{ day.names[u] }}{{ day.mode === 'spy' ? '是臥底' : '' }}</b>：{{ t }}<span class="block text-sm opacity-80">{{ day.end.done[u] ? '有做到' : '沒做到' }}，{{ day.end.hit[u] ? day.mode === 'spy' ? '被抓到' : '被猜中' : day.mode === 'spy' ? '沒被抓到' : '沒被猜中' }}</span></p></section>
@@ -24,8 +25,8 @@
 
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
-import { EVENTS, GAMES } from '../../data/secretTasks'
-import { clueLines, loadDay, pastDays } from '../../services/secret'
+import { EVENTS, FEELS, GAMES } from '../../data/secretTasks'
+import { clueLines, loadDay, pastDays, readNotes } from '../../services/secret'
 import { fillN, letterNo, modeName } from '../../utils/secret'
 import DayStars from './DayStars.vue'
 import EndFilm from './EndFilm.vue'
@@ -37,5 +38,11 @@ const days = computed(() => pastDays()), at = ref(''), film = ref<'' | 'open' | 
 const day = computed(() => days.value.find(d => d.date === at.value) || days.value[days.value.length - 1])
 watch(() => day.value?.date, d => { if (d) void loadDay(d) }, { immediate: true })
 const short = (d: string) => `${+d.slice(5, 7)}/${+d.slice(8)}`
+const notes = computed(() => {
+  const d = day.value
+  if (!d) return []
+  const n = readNotes(d.date)
+  return [...d.players.flatMap(u => { const x = n.x[u], t = [x?.feel === undefined ? '' : FEELS[x.feel], x?.t?.trim()].filter(Boolean).join('，'); return t ? [`${d.names[u] || '旅伴'}：${t}`] : [] }), ...(n.free.trim() ? [n.free.trim()] : [])]
+})
 const letters = computed(() => { const d = day.value; return !d ? [] : d.letters.filter(l => l.k !== 'game' && d.shown.includes(l.id)).map(l => ({ id: l.id, t: l.k === 'event' ? [`突發事件：${EVENTS[l.ev!].n}`, fillN(EVENTS[l.ev!].t, d.players.length)] : clueLines(d, l.id) })).filter(l => l.t.length) })
 </script>

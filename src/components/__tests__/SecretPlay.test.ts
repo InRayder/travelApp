@@ -1,13 +1,14 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { enableAutoUnmount, flushPromises, mount } from '@vue/test-utils'
 import { createPinia, setActivePinia } from 'pinia'
-import { castVote, clueLines, finishDay, openLetters, revealDay, secret, secretOn, setSecretOn, startNight, startSecretDay, boxOn } from '../../services/secret'
+import { castVote, clueLines, finishDay, openLetters, revealDay, secret, secretOn, setSecretOn, startNight, startSecretDay, boxOn, readNotes, saveNotes } from '../../services/secret'
 import { useTripStore } from '../../stores/trip'
 import { cleanMenu, menuEntries } from '../../utils/menuPrefs'
 import { quickChoices } from '../../utils/quickPrefs'
 import { guessWho } from '../../utils/secret'
 import type { Event } from '../../stores/types'
 import SecretStrip from '../secret/SecretStrip.vue'
+import SecretPlot from '../secret/SecretPlot.vue'
 import SecretRecap from '../secret/SecretRecap.vue'
 
 vi.mock('vue-router', () => ({ useRoute: () => ({ path: '/today', query: {} }), useRouter: () => ({ push: vi.fn(), replace: vi.fn() }), RouterLink: { props: ['to'], template: '<a><slot /></a>' } }))
@@ -54,6 +55,10 @@ describe('祕密行動：一支手機玩一天', () => {
     expect(clues).toContain('桌上有 5 個任務：3 個是你們的，2 個是假的，沒有人拿到。')
     expect(clues).toContain('其中 2 個是假任務的')
     for (const n of ['小安', '小美', '阿凱']) expect(clues).not.toContain(n)
+    // 筆記每天一份，劇情頁看得到
+    saveNotes(DATE, { x: { y: { feel: 2, t: '一直笑' } }, free: '先問阿凱' })
+    expect(readNotes('2099-01-01')).toEqual({ x: {}, free: '' })
+    expect(mount(SecretPlot, { global: { stubs } }).get('[data-test="plot-notes"]').text()).toMatch(/怪怪的，一直笑.*先問阿凱/s)
     await startNight(DATE)
     for (const u of day().players) await castVote(DATE, u, { jobs: Object.fromEntries(guessWho(day(), u).map(t => [t, boxOn(DATE).hands[t].slot])), done: true })
     await revealDay(DATE)
