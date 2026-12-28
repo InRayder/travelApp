@@ -5,7 +5,7 @@ import { castVote, clueLines, finishDay, openLetters, revealDay, secret, secretO
 import { useTripStore } from '../../stores/trip'
 import { cleanMenu, menuEntries } from '../../utils/menuPrefs'
 import { quickChoices } from '../../utils/quickPrefs'
-import { guessWho } from '../../utils/secret'
+import { guessWho, taskOf } from '../../utils/secret'
 import { checks, foundBy, keyIds, lineAt, scriptOf } from '../../utils/secretScript'
 import { readTruth } from '../../utils/secretCase'
 import type { Event } from '../../stores/types'
@@ -73,8 +73,8 @@ describe('祕密行動：一支手機玩一天', () => {
     expect(day().phase).toBe('reveal')
     await finishDay(DATE)
     expect(day().phase).toBe('done')
-    // 每個人做到 2、猜中另外兩個人 2，任務都被猜中
-    expect(Object.values(day().end!.stars).sort()).toEqual([4, 4, 4])
+    // 每個人做到 2、猜中另外兩個人 2，任務都被猜中；抽到要被猜中才算演得像的那個任務，再多 2
+    for (const u of day().players) expect(day().end!.stars[u]).toBe(taskOf(boxOn(DATE).hands[u])!.id === 'cast' ? 6 : 4)
     expect(localStorage.length).toBeGreaterThan(0)
     const recap = mount(SecretRecap, { global: { stubs } })
     expect(recap.text()).toContain('3 個人完成任務，0 個人沒被猜中')
@@ -110,6 +110,42 @@ describe('祕密行動：偵探任務和劇本殺', () => {
     await openLetters(DATE, ['1', '2'])
     expect(goalOf(day(), bad).stars).toEqual([['沒被猜中', 4], ['被猜中了', 2]])
     expect(goalOf(day(), other)).toEqual(goalOf(day()))
+  })
+
+  it('有兇手的劇本：撿到東西拿去問人，被問的人選一句說，晚上看兇手有沒有逃掉', async () => {
+    await setSecretOn(true, 'one')
+    await startSecretDay(DATE, 'script', ['x', 'y', 'z', 'p'], { sc: 's7' })
+    const s = scriptOf(day()), { killer, ev } = s.crime!, clue = ev[0], by = day().players[clue.by], on = day().players[clue.on]
+    const book = (uid: string) => mount(BookSheet, { props: { day: day(), uid }, global: { stubs: { ...stubs, teleport: true } } }), board = () => mount(CaseBoard, { props: { day: day() }, global: { stubs } }).text()
+    expect(goalOf(day(), day().players[killer]).win).not.toContain('你是兇手')
+    await openLetters(DATE, ['1'])
+    expect(clueLines(day(), '1').join()).toContain('兩個人撿到了東西')
+    const mine = book(by)
+    expect(mine.text()).toContain(clue.n)
+    // 沒撿到的人看不到是什麼，案件板也只寫有幾個人還沒問
+    expect(book(on).text()).not.toContain(clue.n)
+    expect(board()).not.toContain(clue.n)
+    expect(board()).toContain('有 2 個人撿到東西')
+    await mine.find(`[data-test="ev-to-${clue.on}"]`).trigger('click')
+    await mine.find('[data-test="ev-ask"]').trigger('click')
+    await flushPromises()
+    const asked = book(on)
+    expect(asked.text()).toContain('拿著東西來問你')
+    await asked.find('[data-test="ev-say-1"]').trigger('click')
+    await asked.find('[data-test="ev-say"]').trigger('click')
+    await flushPromises()
+    expect(day().post).toEqual([`a0${clue.on}`, 's01'])
+    expect(board()).toContain(clue.say[1].replace('!', ''))
+    expect(board()).not.toContain(clue.say[0].replace('!', ''))
+    await openLetters(DATE, ['2', '3', '4'])
+    expect(goalOf(day(), day().players[killer]).win).toContain('你是兇手')
+    await startNight(DATE)
+    for (const e of ev) expect(board()).toContain(e.n)
+    for (const u of day().players) await castVote(DATE, u, { a: s.q.map(q => q[2]), done: true })
+    await revealDay(DATE)
+    await finishDay(DATE)
+    expect(day().end!.done[day().players[killer]]).toBe(false)
+    expect(mount(SecretRecap, { global: { stubs } }).text()).toContain('兇手被抓到了')
   })
 
   it('劇本殺人比角色少：第一天答檢查點，第二天補齊本子再說真相，筆記和貼的句子跟著走', async () => {

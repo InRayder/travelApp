@@ -19,7 +19,7 @@
     <template v-else>
       <MineEntry :day="day" />
       <SecretBet :day="day" />
-      <button type="button" class="w-full min-h-[60px] rounded-[18px] bg-[#FBF0CB] px-4 flex items-center gap-3 text-left" data-test="secret-to-board" @click="emit('board')"><span class="flex-1"><b class="block">{{ day.mode === 'script' ? '案件板' : '案件簿' }}</b><small>{{ day.mode === 'script' ? '公用文件和大家貼出來的句子' : '證人的話，和你保管的證物' }}</small></span><em v-if="fresh" class="nw">新</em><font-awesome-icon icon="fa-solid fa-chevron-right" class="text-xs" /></button>
+      <button type="button" class="w-full min-h-[60px] rounded-[18px] bg-[#FBF0CB] px-4 flex items-center gap-3 text-left" data-test="secret-to-board" @click="emit('board')"><span class="flex-1"><b class="block">{{ day.mode === 'script' ? '案件板' : '案件簿' }}</b><small>{{ day.mode === 'script' ? scriptOf(day).crime ? '公用文件和問出來的事' : '公用文件和大家貼出來的句子' : '證人的話，和你保管的證物' }}</small></span><em v-if="fresh" class="nw">新</em><font-awesome-icon icon="fa-solid fa-chevron-right" class="text-xs" /></button>
     </template>
 
     <section v-if="event" class="rounded-[18px] bg-[#F6DCD6] px-4 py-3" data-test="secret-event">
@@ -61,6 +61,7 @@ import { actual } from '../../services/actual'
 import { boxOn, clueLines, inCity, isSeen, letterBox, onePhone, openLetters, secret, setEvent, setGoalOk, startNight, stopsOn } from '../../services/secret'
 import { localIsoDate } from '../../utils/today'
 import { canSettle, dayTitle, dueLetters, fillN, hasTasks, letterNo, storyOf, type Letter, type SecretDay } from '../../utils/secret'
+import { scriptOf } from '../../utils/secretScript'
 import FacePick from './FacePick.vue'
 import LongPress from './LongPress.vue'
 import MineEntry from './MineEntry.vue'

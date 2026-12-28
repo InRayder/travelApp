@@ -14,7 +14,8 @@
 import { computed, ref } from 'vue'
 import { onePhone, secret } from '../../services/secret'
 import type { SecretDay } from '../../utils/secret'
-import { foundBy, postLeft, prizes, quota, roleAt } from '../../utils/secretScript'
+import { crimeOf, extras, myClues, unasked, waitsFor } from '../../utils/secretCrime'
+import { chapters, foundBy, postLeft, prizes, quota, roleAt } from '../../utils/secretScript'
 import BookSheet from './BookSheet.vue'
 import CaseSheet from './CaseSheet.vue'
 import FacePick from './FacePick.vue'
@@ -27,6 +28,10 @@ const who = ref(onePhone.value ? props.day.players[0] : secret.uid), open = ref(
 const note = computed(() => {
   const d = props.day
   if (d.mode !== 'script') return ''
+  if (crimeOf(d)) {
+    const mine = myClues(d, who.value).filter(e => unasked(d).includes(e)).length
+    return d.shown.includes('v') ? '開會了，東西都攤開了' : waitsFor(d, who.value).length ? '有人拿東西來問你' : mine ? `撿到 ${mine} 件東西，還沒拿去問人` : extras(d, who.value).length ? '有一次追問還沒用' : `看到第${'一二三四'[chapters(d).length - 1]}章`
+  }
   if (prizes(d).some(p => p.uid === who.value && !p.pub)) return '贏了一條線索，還沒看'
   const got = foundBy(d, who.value).length
   if (got) return `撿到 ${got} 章別人的本子`

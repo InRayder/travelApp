@@ -8,7 +8,7 @@
     <template v-if="end">
       <h3 class="text-xl font-black">{{ fill(brief.who) }}</h3>
       <p v-for="t in brief.tx" :key="t" class="leading-relaxed">{{ fill(t) }}</p>
-      <div v-if="cast.length" class="grid grid-cols-3 gap-2" data-test="film-cast"><div v-for="r in cast" :key="r.n" class="rounded-2xl bg-[#F3ECDA] px-1 py-2 text-center text-[15px] leading-tight"><i class="block [&_svg]:h-[78px] [&_svg]:w-full" v-html="r.art"></i>{{ r.n }}<b class="block truncate">{{ r.who || '明天才到' }}</b></div></div>
+      <div v-if="cast.length" class="grid gap-2" :class="s?.crime ? 'grid-cols-2' : 'grid-cols-3'" data-test="film-cast"><div v-for="r in cast" :key="r.n" class="rounded-2xl bg-[#F3ECDA] px-1 py-2 text-center text-[15px] leading-tight"><i class="block [&_svg]:h-[78px] [&_svg]:w-full" v-html="r.art"></i>{{ r.n }}<b class="block truncate">{{ r.who || '明天才到' }}</b><span v-if="r.see" class="block mt-1 px-1 text-left leading-snug">{{ r.see }}</span></div></div>
       <p class="rounded-2xl bg-[#FBF0CB] px-4 py-2.5"><small class="block text-[13px] text-[#A5312A]">今天的目標</small>{{ fill(brief.go) }}</p>
       <HowToWin v-if="!hasTasks(day)" :day="day" />
       <button type="button" class="btn" data-test="secret-film-go" @click="emit('done')">{{ again ? '看完了' : '接下任務' }}</button>
@@ -39,7 +39,7 @@ const story = storyOf(props.day), film = FILMS[story], brief = BRIEF[story], s =
 /** 劇本的人數是固定的，短片演角色；其他的演今天有幾個人 */
 const n = s ? s.roles.length : props.day.players.length, scenes = film.scenes(n)
 const fill = (t: string) => inCity(fillN(t, n))
-const cast = (s?.roles || []).map((r, i) => ({ n: r.n, who: props.day.names[props.day.players[i]] || '', art: roleArt(s!.id, i) }))
+const cast = (s?.roles || []).map((r, i) => ({ n: r.n, see: r.see, who: props.day.names[props.day.players[i]] || '', art: roleArt(s!.id, i) }))
 const i = ref(0), end = ref(false)
 const text = computed(() => fill(scenes[i.value][1]))
 let timer = 0

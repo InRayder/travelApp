@@ -22,6 +22,7 @@ import {
 } from '../utils/secret'
 import { CASES } from '../data/secretCases'
 import { readSay, readTruth } from '../utils/secretCase'
+import { askOf, crimeOf, extras, isSecret, mayAsk, maySay, mayPress, myClues, pressable, tabled, waitsFor } from '../utils/secretCrime'
 import { betOpen, checks, foundAt, foundBy, foundLeft, goesOn, keyIds, lineAt, lineId, mayPost, postLeft, prizes, scriptOf } from '../utils/secretScript'
 import { syncState } from './cloudSync'
 import { getFirebase } from './firebase'
@@ -68,6 +69,8 @@ export const secretPeople = computed<{ uid: string; name: string }[]>(() => {
   if (onePhone.value) return useTripStore().travelerList.map(t => ({ uid: t.id, name: t.name }))
   return syncState.members.filter(m => secret.main?.in[m.uid] === 'y').map(m => ({ uid: m.uid, name: voterName(m.uid) }))
 })
+/** 範例行程只有三個人，剛好要四個人的劇本由 App 多演一個 */
+export const EXTRA = { uid: 'ex_yu', name: '小雨' }
 /** 還沒回答的旅伴 */
 export const waitingJoin = computed(() => secret.kind === 'cloud' && !onePhone.value ? syncState.members.filter(m => !secret.main?.in[m.uid]).map(m => voterName(m.uid)) : [])
 
@@ -164,7 +167,7 @@ export async function joinSecret(yes: boolean) {
 export interface StartMore { custom?: CustomTask | null; k?: number; sc?: ScriptId; cont?: SecretDay }
 export async function startSecretDay(date: string, mode: SecretMode, players: string[], more: StartMore = {}) {
   if (!guard()) return
-  const names = Object.fromEntries(secretPeople.value.map(p => [p.uid, p.uid === ME && secret.kind === 'demo' ? '你' : p.name]))
+  const names = Object.fromEntries((players.includes(EXTRA.uid) ? [...secretPeople.value, EXTRA] : secretPeople.value).map(p => [p.uid, p.uid === ME && secret.kind === 'demo' ? '你' : p.name]))
   const past = pastDays(date), by = onePhone.value ? players[0] : secret.uid
   const d = deal({ date, mode, by, players, names, stops: stopsOn(date), past, ...more })
   if (offline.value) {
@@ -242,6 +245,7 @@ export async function addGame(date: string, g: GameResult) {
   await patchDay(date, { games: [...plain(secret.days[date].games), g] })
   // 範例行程：旅伴贏的線索，一條公開、一條留著
   const d = secret.days[date]
+  if (secret.kind === 'demo') botCrime(date)
   if (secret.kind === 'demo' && d.mode === 'script') for (const p of prizes(d)) if (p.uid !== ME && !p.pub) await setPub(date, p.i, p.i % 2 === 0)
 }
 export function knockEgg(date: string, at: number, uid: string, k: number) {
@@ -260,6 +264,33 @@ export async function postLine(date: string, uid: string, id: string) {
   const d = secret.days[date]
   if (d && mayPost(d, uid, id)) await patchDay(date, { post: add(id) })
 }
+/** 兇手劇本：拿撿到的東西去問一個人。只能問一次 */
+export async function askAbout(date: string, uid: string, e: number, to: number) {
+  const d = secret.days[date]
+  if (d && mayAsk(d, uid, e, to)) await patchDay(date, { post: add(`a${e}${to}`) })
+  if (secret.kind === 'demo') botCrime(date)
+}
+/** 被問到的人，兩句真話選一句說 */
+export async function sayOne(date: string, uid: string, e: number, k: number) {
+  const d = secret.days[date]
+  if (d && maySay(d, uid, e)) await patchDay(date, { post: add(`s${e}${k}`) })
+  if (secret.kind === 'demo') botCrime(date)
+}
+/** 用第 i 場小遊戲贏的追問，逼出另一句 */
+export async function pressMore(date: string, uid: string, e: number, i: number) {
+  const d = secret.days[date]
+  if (d && mayPress(d, uid, e, i)) await patchDay(date, { post: add(`x${e}${i}`) })
+}
+/** 範例行程的旅伴：十次有六次問對人，被問到就選不會露餡的那句，有追問就用掉 */
+function botCrime(date: string) {
+  const d = secret.days[date], ev = crimeOf(d)?.ev
+  if (!ev || tabled(d)) return
+  const any = <T>(l: T[]) => l[Math.floor(Math.random() * l.length)], put = (id: string) => { d.post = [...(d.post || []), id] }
+  const bots = d.players.filter(u => u !== ME)
+  for (const u of bots) for (const e of myClues(d, u)) if (!askOf(d, e)) put(`a${e}${Math.random() < .6 ? ev[e].on : any(d.players.map((_, r) => r).filter(r => r !== ev[e].by && r !== ev[e].on))}`)
+  for (const u of bots) for (const a of waitsFor(d, u)) put(`s${a.e}${any([0, 1].filter(k => !isSecret(ev[a.e], k)))}`)
+  for (const u of bots) for (const i of extras(d, u)) { const a = any(pressable(d, u)); if (a) put(`x${a.e}${i}`) }
+}
 /** 第二天中午押答案。放在自己的投票裡，揭曉前別人看不到；押了不能改 */
 export async function placeBet(date: string, uid: string, n: number) {
   const d = secret.days[date]
@@ -276,6 +307,7 @@ function botPosts(date: string) {
   const d = secret.days[date]
   if (d?.mode !== 'script') return
   const s = scriptOf(d)
+  if (s.crime) { botCrime(date); return }
   d.players.forEach((u, r) => {
     if (u === ME) return
     const open = d.from ? 4 : 1 + ['1', '2', '3'].filter(n => d.shown.includes(n)).length
@@ -422,8 +454,8 @@ async function pull(date: string, again = 2): Promise<void> {
 }
 
 let stop: (() => void) | undefined
-/** App.vue 呼叫一次。onLetter：旅伴按了「到了」，信打開了；onReveal：今晚揭曉了 */
-export function startSecret(on: { letter: (n: number) => void; reveal: () => void }) {
+/** App.vue 呼叫一次。letter：旅伴按了「到了」，信打開了；ask：有人拿東西來問我；reveal：今晚揭曉了 */
+export function startSecret(on: { letter: (n: number) => void; ask: () => void; reveal: () => void }) {
   const list = useTripListStore(), auth = useAuthStore()
   watch(() => [list.activeTripId, !!list.activeTrip?.cloud, auth.user?.uid || ''] as const, async ([tripId, isCloud, uid]) => {
     stop?.()
@@ -457,6 +489,7 @@ export function startSecret(on: { letter: (n: number) => void; reveal: () => voi
         if (!first && today && before && isPlayer(today) && secretOn.value) {
           const fresh = today.letters.filter(l => today.shown.includes(l.id) && !before.shown.includes(l.id) && !(letterBox.date === today.date && letterBox.queue.includes(l.id)))
           if (fresh.length && !today.shown.includes('v')) on.letter(today.letters.indexOf(fresh[fresh.length - 1]) + 1)
+          if (waitsFor(today, uid).some(a => !before.post?.includes(`a${a.e}${a.to}`))) on.ask()
           if (before.phase === 'play' && today.phase === 'reveal') on.reveal()
         }
         first = false
@@ -478,7 +511,7 @@ export function startSecret(on: { letter: (n: number) => void; reveal: () => voi
 /** 信裡的線索，一行一條。順序照格子的亂數代號排，看不出是誰的 */
 export function clueLines(d: SecretDay, id: string): string[] {
   // 章節和文件的名字，內容在本子和案件板
-  if (d.mode === 'script') return d.from ? foundAt(d, +id).map(f => `${d.names[f.uid]}撿到${scriptOf(d).roles[f.r].n}的本子，第${'一二三四'[f.c]}章`) : [...(+id < 4 ? [`你的本子多了第${'一二三四'[+id]}章`] : []), ...scriptOf(d).docs.filter(x => x.at === +id).map(x => inCity(x.n))]
+  if (d.mode === 'script') return d.from ? foundAt(d, +id).map(f => `${d.names[f.uid]}撿到${scriptOf(d).roles[f.r].n}的本子，第${'一二三四'[f.c]}章`) : [...(+id < 4 ? [`你的本子多了第${'一二三四'[+id]}章`] : []), ...scriptOf(d).docs.filter(x => x.at === +id).map(x => inCity(x.n)), ...(crimeOf(d)?.ev.some(x => x.at === +id) ? ['有兩個人撿到了東西，看看是不是你'] : [])]
   if (d.mode === 'case') {
     const c = CASES[d.k ?? 0]
     return id === '0' ? [c.one[0]] : id === '3' ? [c.four[0]] : readSay(boxOn(d.date).env[id])

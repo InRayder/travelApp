@@ -25,7 +25,7 @@
         <SecretRank v-else-if="tab === 'rank'" :over="phase.phase === 'after' || lastDone" />
 
         <template v-else>
-          <p v-if="secret.kind === 'demo'" class="rounded-2xl bg-[#E3ECD6] px-4 py-2.5 text-[15px]" data-test="secret-demo">這是試玩：小美和阿凱由 App 代打，離開後不會留下紀錄。<button v-if="day?.phase === 'done' && at && at.index < store.days.length - 1" type="button" class="underline font-bold min-h-8" @click="secret.demoDate = dayIsoDate(store.startDate, at.index + 1)">玩下一天</button></p>
+          <p v-if="secret.kind === 'demo'" class="rounded-2xl bg-[#E3ECD6] px-4 py-2.5 text-[15px]" data-test="secret-demo">這是試玩：{{ day?.players.includes(EXTRA.uid) ? '小美、阿凱和小雨' : '小美和阿凱' }}由 App 代打，離開後不會留下紀錄。<button v-if="day?.phase === 'done' && at && at.index < store.days.length - 1" type="button" class="underline font-bold min-h-8" @click="secret.demoDate = dayIsoDate(store.startDate, at.index + 1)">玩下一天</button></p>
           <section v-if="!at" class="box flex flex-col gap-3" data-test="secret-wait">
             <p>{{ phase.phase === 'before' ? `再 ${phase.daysUntil} 天出發。出發那天早上打開這裡，就能開始第一天。` : phase.phase === 'after' ? '這趟玩完了。劇情和星星都還在，隨時能回來看。' : '先到設定填出發日期，旅途中就能開始。' }}</p>
             <p v-if="phase.phase !== 'after'">參加的人：{{ secretPeople.map(p => p.name).join('、') }}</p>
@@ -71,7 +71,7 @@ import StoryReveal from '../components/secret/StoryReveal.vue'
 import StoryVote from '../components/secret/StoryVote.vue'
 import { playersOf } from '../components/secret/players'
 import '../components/secret/secret.css'
-import { askedToJoin, elsewhere, isPlayer, isSeen, markSeen, onePhone, secret, secretOn, secretPeople, secretToday, waitingJoin } from '../services/secret'
+import { EXTRA, askedToJoin, elsewhere, isPlayer, isSeen, markSeen, onePhone, secret, secretOn, secretPeople, secretToday, waitingJoin } from '../services/secret'
 import { useTripStore } from '../stores/trip'
 import { MAX_PLAYERS, dayTitle, hasTasks } from '../utils/secret'
 import { goesOn } from '../utils/secretScript'

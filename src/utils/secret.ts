@@ -10,7 +10,8 @@ import { CASES } from '../data/secretCases'
 import type { ScriptId } from '../data/secretScripts'
 import { hm } from './actual'
 import { dealCase, settleCase } from './secretCase'
-import { goesOn, isScript, lineAt, scriptOf, settleScript } from './secretScript'
+import { crimeOf, okStep, settleCrime } from './secretCrime'
+import { fitsScript, goesOn, isScript, lineAt, scriptOf, settleScript } from './secretScript'
 
 export type SecretMode = 'spy' | 'all' | 'case' | 'script'
 /** 短片、簡報、結局用哪一組 */
@@ -326,7 +327,7 @@ export function settle(d: SecretDay, s: Secrets): SecretEnd {
     who = c.who
     Object.assign(done, c.done)
     Object.assign(hit, c.hit)
-  } else if (d.mode === 'script') Object.assign(done, settleScript(d, s, add))
+  } else if (d.mode === 'script') Object.assign(done, (crimeOf(d) ? settleCrime : settleScript)(d, s, add))
   else if (spy) {
     const right = d.players.filter(u => u !== spy && s.votes[u]?.who === spy)
     hit[spy] = right.length > 1
@@ -396,7 +397,7 @@ export function awards(days: SecretDay[]): { t: string; name: string; uid: strin
   const sum = (d: SecretDay, u: string, t: (x: string) => boolean) => (d.end!.lines[u] || []).filter(l => t(l.t)).reduce((a, l) => a + l.n, 0)
   return [
     { t: '最強偵探', uid: count((d, u) => sum(d, u, x => x.startsWith('猜中') || x.startsWith('找到') || x.startsWith('認出') || x.startsWith('守住寶物') || x.startsWith('答對') || ['論破', '抓到說謊的人'].includes(x))) },
-    { t: '最會演', uid: count((d, u) => sum(d, u, x => ['完成任務', '沒被抓到', '沒被猜中', '演得夠像', '說謊沒被發現', '沒被論破', '把位子交出去了'].includes(x))) },
+    { t: '最會演', uid: count((d, u) => sum(d, u, x => ['完成任務', '沒被抓到', '沒被猜中', '演得夠像', '說謊沒被發現', '沒被論破', '把位子交出去了', '保護了兇手', '時間沒被看穿'].includes(x))) },
     { t: '遊戲王', uid: count((d, u) => countedGames(d).filter(g => g.win.includes(u)).length) },
   ].filter(a => a.uid).map(a => ({ ...a, name: name(a.uid) }))
 }
@@ -414,7 +415,7 @@ export function readDay(raw: unknown, date: string): SecretDay | null {
   const mode = d.mode as SecretMode, wit = strs(d.wit, 2)
   // 案子、劇本不認得，或人比角色多，這一天就不能玩
   if (mode === 'case' && (!CASES[int(d.k)] || wit.length !== 2 || !players.some(u => !wit.includes(u)))) return null
-  if (mode === 'script' && (!isScript(d.sc) || scriptOf({ sc: d.sc }).roles.length < players.length)) return null
+  if (mode === 'script' && (!isScript(d.sc) || !fitsScript(scriptOf({ sc: d.sc }), players.length))) return null
   const e = d.end ? obj(d.end) : null
   return {
     v: 1, date, mode, by: str(d.by, 128), players, names: mapOf(d.names, x => str(x, 40)),
@@ -427,7 +428,7 @@ export function readDay(raw: unknown, date: string): SecretDay | null {
     judge: mapOf(d.judge, x => mapOf(x, y => y === true)), box: str(d.box, 128),
     ...(mode === 'case' ? { k: int(d.k), wit } : {}),
     ...(mode === 'script' ? {
-      sc: d.sc as ScriptId, post: strs(d.post, 60, 3).filter(id => lineAt(scriptOf({ sc: d.sc as ScriptId }), id)), pub: mapOf(d.pub, x => x === 'y' ? 'y' as const : 'n' as const),
+      sc: d.sc as ScriptId, post: strs(d.post, 60, 3).filter(id => scriptOf({ sc: d.sc as ScriptId }).crime ? okStep(scriptOf({ sc: d.sc as ScriptId }), id) : lineAt(scriptOf({ sc: d.sc as ScriptId }), id)), pub: mapOf(d.pub, x => x === 'y' ? 'y' as const : 'n' as const),
       ...(/^\d{4}-\d{2}-\d{2}$/.test(str(d.from, 10)) ? { from: str(d.from, 10) } : {}), ...(d.fin === true ? { fin: true } : {}),
     } : {}),
     ...(e ? { end: {

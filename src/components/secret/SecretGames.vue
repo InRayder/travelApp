@@ -17,7 +17,7 @@
       <p v-if="!over" class="rounded-2xl bg-[#F3ECDA] px-4 py-2"><small class="block text-[13px] text-[#A5312A]">這次的玩法</small>{{ game.how[how] }}</p>
       <component :is="VIEWS[game.id]" :key="round" :players="players" :how="how" @end="finish" />
       <EggPots v-if="over && counted >= 0 && day" :day="day" :at="counted" />
-      <p v-if="prize" class="rounded-2xl bg-[#FBF0CB] px-4 py-3" data-test="games-prize"><b>{{ prize }}贏到一條線索。</b>打開「我的本子」看，要不要公開自己決定。也可能是空的。</p>
+      <p v-if="prize" class="rounded-2xl bg-[#FBF0CB] px-4 py-3" data-test="games-prize"><template v-if="day && crimeOf(day)"><b>{{ prize }}可以多逼問一句。</b>打開「我的本子」，選一個已經回答過的人，另一句也要說出來。</template><template v-else><b>{{ prize }}贏到一條線索。</b>打開「我的本子」看，要不要公開自己決定。也可能是空的。</template></p>
       <button v-if="over" type="button" class="btn line" @click="open(game)">再玩一次</button>
     </template>
   </div>
@@ -28,6 +28,7 @@ import { computed, defineAsyncComponent, ref, type Component } from 'vue'
 import { GAMES, type GameId } from '../../data/secretTasks'
 import { addGame } from '../../services/secret'
 import { useNotificationStore } from '../../stores/notification'
+import { crimeOf, extraOf } from '../../utils/secretCrime'
 import { prizes } from '../../utils/secretScript'
 import { CN, eggs, gameCounts, type SecretDay } from '../../utils/secret'
 import EggPots from './EggPots.vue'
@@ -46,8 +47,8 @@ const VIEWS: Record<GameId, Component> = {
 const game = ref<Game>(), how = ref(-1), round = ref(0), over = ref(false), counted = ref(-1)
 const fits = (g: Game) => (g.min || 2) <= props.players.length
 const done = (id: GameId) => !!props.day?.games.some(g => g.id === id)
-/** 劇本殺：這一場算星星，贏的人拿到一條線索 */
-const prize = computed(() => { const d = props.day; if (!over.value || counted.value < 0 || d?.mode !== 'script') return ''; const p = prizes(d).find(x => x.i === d.games.slice(0, counted.value).filter(g => g.c).length); return p ? d.names[p.uid] : '' })
+/** 劇本殺：這一場算星星，贏的人拿到一條線索，兇手劇本是一次追問 */
+const prize = computed(() => { const d = props.day; if (!over.value || counted.value < 0 || d?.mode !== 'script') return ''; const at = d.games.slice(0, counted.value).filter(g => g.c).length, p = crimeOf(d) ? { uid: extraOf(d, at) } : prizes(d).find(x => x.i === at); return p ? d.names[p.uid] || '' : '' })
 /** 每次換一種玩法 */
 const open = (g: Game) => {
   how.value = game.value?.id === g.id ? (how.value + 1) % g.how.length : Math.floor(Math.random() * g.how.length)

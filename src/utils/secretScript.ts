@@ -4,6 +4,8 @@ import type { Secrets, SecretDay } from './secret'
 
 export const scriptOf = (d: Pick<SecretDay, 'sc'>): Script => SCRIPTS.find(s => s.id === d.sc) || SCRIPTS[0]
 export const isScript = (v: unknown): v is ScriptId => SCRIPTS.some(s => s.id === v)
+/** 這個人數能不能玩：人少可以分兩天，兇手劇本要剛好 */
+export const fitsScript = (s: Script, n: number) => s.crime ? n === s.roles.length : n <= s.roles.length
 /** 一句話拆成：文字、是不是關鍵、是不是不想說的事 */
 export function parseLine(l: string): { t: string; key: boolean; shy: boolean } {
   const m = /^(\*?)(!?)([\s\S]*)$/.exec(l)!
@@ -38,6 +40,7 @@ export const keyIds = (s: Script, role: number) => (s.roles[role]?.ch || []).fla
 export const postsOf = (d: SecretDay, role: number) => (d.post || []).filter(id => +id[0] === role)
 /** 每封信一句（兩人劇本兩句），最後一封多一句；第二天從滿額開始，再多兩句 */
 export function quota(d: SecretDay): number {
+  if (scriptOf(d).crime) return 0
   const per = scriptOf(d).roles.length === 2 ? 2 : 1
   return d.from ? per * 4 + 3 : opened(d).length * per + (d.shown.includes('4') ? 1 : 0)
 }
@@ -57,7 +60,7 @@ export const checks = (d: SecretDay) => (scriptOf(d).ck || []).filter(c => c[0] 
 
 /** 小遊戲贏的線索：算星星的每一場一條，好幾個人贏就輪著拿。空字串是空信封 */
 export interface Prize { i: number; uid: string; t: string; pub?: 'y' | 'n' }
-export const prizes = (d: SecretDay): Prize[] => d.games.filter(g => g.c).flatMap((g, i) => g.win.length ? [{ i, uid: g.win[i % g.win.length], t: scriptOf(d).win[(i + (d.from ? 2 : 0)) % 4] || '', pub: d.pub?.[`p${i}`] }] : [])
+export const prizes = (d: SecretDay): Prize[] => scriptOf(d).crime ? [] : d.games.filter(g => g.c).flatMap((g, i) => g.win.length ? [{ i, uid: g.win[i % g.win.length], t: scriptOf(d).win[(i + (d.from ? 2 : 0)) % 4] || '', pub: d.pub?.[`p${i}`] }] : [])
 
 export function settleScript(d: SecretDay, s: Pick<Secrets, 'votes'>, add: (u: string, n: number, t: string) => void): Record<string, boolean> {
   const sc = scriptOf(d), done: Record<string, boolean> = {}
@@ -88,8 +91,15 @@ export function settleScript(d: SecretDay, s: Pick<Secrets, 'votes'>, add: (u: s
   })
   return done
 }
-/** 全隊有沒有找到真相：作答的人過半數三題全對 */
+/** 想騙大家的角色：晚上只是假裝作答 */
+export function faking(d: SecretDay, uid: string): boolean {
+  const s = scriptOf(d), r = roleAt(d, uid)
+  return s.crime ? r === s.crime.killer || r === s.crime.helper : r >= 0 && r === s.bad
+}
+/** 全隊有沒有找到真相：作答的人過半數三題全對。兇手劇本看兇手有沒有逃掉 */
 export function teamWon(d: SecretDay): boolean {
-  const sc = scriptOf(d), l = d.players.filter((_, r) => r !== sc.bad)
+  const sc = scriptOf(d)
+  if (sc.crime) return d.end?.done[d.players[sc.crime.killer]] === false
+  const l = d.players.filter((_, r) => r !== sc.bad)
   return l.filter(u => d.end?.done[u]).length * 2 >= l.length && l.some(u => d.end?.done[u])
 }

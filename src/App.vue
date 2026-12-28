@@ -327,6 +327,7 @@ onMounted(() => {
   startMeet(m => notify.add(`${meetName(m.by)}約 ${whenText(m.at, new Date())} 在「${m.place}」集合`, 'info', 8000))
   startSecret({
     letter: n => notify.add(`祕密行動：第 ${n} 封信打開了，到「今天」頁看`, 'info', 8000),
+    ask: () => notify.add('祕密行動：有人拿著東西來問你，到「我的本子」選一句回答', 'info', 8000),
     reveal: () => notify.add('祕密行動：今晚揭曉了，打開來看是誰', 'info', 8000),
   })
   startPageShares(list => {

@@ -3,9 +3,12 @@ import { CASES } from '../../data/secretCases'
 import { SCRIPTS } from '../../data/secretScripts'
 import { answers, canSettle, deal, dueLetters, readDay, settle, toContinue, voters, type SecretDay, type SecretVote, type Stop } from '../secret'
 import { API, broke, detectives, holds, keepers, readClue, readSay, readTruth, testimony } from '../secretCase'
+import { askOf, askedAll, extras, foundClues, leaked, mayAsk, mayPress, maySay, myClues, unasked, waitsFor } from '../secretCrime'
 import { asMine, chapters, checks, docsOf, foundAt, foundBy, goesOn, keyIds, leftChapters, lineAt, mayPost, parseLine, postLeft, prizes, quota, teamWon } from '../secretScript'
 import { levelOf, needs } from '../scriptLevel'
 
+/** 找真相的劇本；兇手劇本玩法不同，另外測 */
+const PLAIN = SCRIPTS.filter(s => !s.crime)
 const rnd = (seed: number) => () => { seed = (seed * 1103515245 + 12345) % 2147483648; return seed / 2147483648 }
 const U = ['a', 'b', 'c', 'd', 'e', 'f'], names = Object.fromEntries(U.map(u => [u, u.toUpperCase()]))
 const stops = (n: number): Stop[] => Array.from({ length: n }, (_, i) => ({ id: `s${i}`, title: `第${i}站` }))
@@ -71,11 +74,11 @@ describe('劇本殺', () => {
       for (const m of needs(s)) expect(m.length).toBeGreaterThan(0)
       expect(levelOf(s)).toEqual(s.lv)
       expect(s.roles.every(r => r.ch.length === 4)).toBe(true)
-      expect(s.win).toHaveLength(4)
+      expect(s.win).toHaveLength(s.crime ? 0 : 4)
       expect(s.when.filter(Boolean)).toHaveLength(4)
       for (const c of s.ck || []) expect(c[2][c[3]]).toBeTruthy()
     }
-    expect(SCRIPTS.map(s => s.roles.length)).toEqual([2, 3, 4, 5, 6])
+    expect(SCRIPTS.map(s => s.roles.length)).toEqual([2, 3, 4, 5, 6, 4])
   })
   it('貼出去改成「我」，引號裡的話不動', () => {
     expect(asMine('你聽到對方說：「你好。」你們都笑了。')).toBe('我聽到對方說：「你好。」我們都笑了。')
@@ -96,7 +99,7 @@ describe('劇本殺', () => {
     }
   })
   it('每個劇本配上能玩的人數：人剛好一天玩完，人少分兩天，第二天補齊本子', () => {
-    for (const s of SCRIPTS) for (let n = 2; n <= s.roles.length; n++) {
+    for (const s of PLAIN) for (let n = 2; n <= s.roles.length; n++) {
       const g = start('script', n, { sc: s.id }), d = g.day, less = s.roles.length - n
       expect(Object.keys(g.env)).toEqual([])
       expect(goesOn(d)).toBe(less > 0)
@@ -138,7 +141,7 @@ describe('劇本殺', () => {
     }
   })
   it('額度夠貼完自己的關鍵句', () => {
-    for (const s of SCRIPTS) s.roles.forEach((_, r) => expect(keyIds(s, r).length).toBeLessThanOrEqual(quota(all(start('script', s.roles.length, { sc: s.id }).day))))
+    for (const s of PLAIN) s.roles.forEach((_, r) => expect(keyIds(s, r).length).toBeLessThanOrEqual(quota(all(start('script', s.roles.length, { sc: s.id }).day))))
   })
   it('算星星：三題、貼對線索、守住祕密、獨家線索；想騙大家的人看有沒有被猜中', () => {
     const s = SCRIPTS[3], g = start('script', 5, { sc: 's5' }), bad = g.day.players[s.bad!], right = s.q.map(q => q[2])
@@ -160,5 +163,73 @@ describe('劇本殺', () => {
     const c = start('case', 3, { k: 0 }).day
     expect(readDay({ ...c, k: 9 }, D)).toBeNull()
     expect(readDay({ ...c, wit: ['a'] }, D)).toBeNull()
+  })
+})
+
+describe('有兇手的劇本', () => {
+  const s = SCRIPTS.find(x => x.crime)!, { killer, helper, ev } = s.crime!, n = s.roles.length
+  const g = start('script', n, { sc: s.id }), base = g.day, right = s.q.map(q => q[2]), wrong = right.map(a => (a + 1) % 4)
+  const at = (d: SecretDay, shown: string[], post: string[] = []): SecretDay => ({ ...d, shown, post }), full = ['1', '2', '3', '4']
+  const calm = base.players.filter((_, r) => r !== killer && r !== helper)
+
+  it('一封信有兩個人各撿到一件，不會撿到跟自己有關的；每個人剛好撿兩件、被問兩件', () => {
+    for (const w of [1, 2, 3, 4]) expect(new Set(ev.filter(e => e.at === w).map(e => e.by)).size).toBe(2)
+    for (const e of ev) { expect(e.by).not.toBe(e.on); expect(e.say).toHaveLength(2); expect(e.say.filter(t => t[0] === '!').length).toBeLessThan(2) }
+    s.roles.forEach((r, i) => { expect(ev.filter(e => e.by === i)).toHaveLength(2); expect(ev.filter(e => e.on === i)).toHaveLength(2); expect(r.see).toBeTruthy() })
+    expect(s.q[1][2]).toBe(killer)
+    expect(s.q[2][2]).toBe(helper)
+  })
+  it('拿東西問人：只能問一次，問對了對方選一句；追問會逼出另一句', () => {
+    const e = ev.findIndex(x => x.at === 1), c = ev[e], by = base.players[c.by], on = base.players[c.on], other = [0, 1, 2, 3].find(r => r !== c.by && r !== c.on)!
+    expect(foundClues(base)).toEqual([])
+    expect(mayAsk(base, by, e, c.on)).toBe(false)
+    const d = at(base, ['1'])
+    expect(myClues(d, by)).toContain(e)
+    expect([mayAsk(d, by, e, c.on), mayAsk(d, on, e, c.on), mayAsk(d, by, e, c.by)]).toEqual([true, false, false])
+    const miss = at(d, ['1'], [`a${e}${other}`])
+    expect(askOf(miss, e)).toMatchObject({ hit: false, said: [] })
+    expect(waitsFor(miss, base.players[other])).toEqual([])
+    expect(mayAsk(miss, by, e, c.on)).toBe(false)
+    const hit = at(d, ['1'], [`a${e}${c.on}`])
+    expect([maySay(hit, on, e), maySay(hit, by, e)]).toEqual([true, false])
+    const said: SecretDay = { ...at(d, ['1'], [`a${e}${c.on}`, `s${e}1`]), games: [{ id: 'ten', win: [by], pot: [], got: {}, c: true }] }
+    expect(askOf(said, e)!.said).toEqual([1])
+    expect(maySay(said, on, e)).toBe(false)
+    expect(extras(said, by)).toEqual([0])
+    expect([mayPress(said, by, e, 0), mayPress(said, by, e, 1), mayPress(said, on, e, 0)]).toEqual([true, false, false])
+    const more = { ...said, post: [...said.post!, `x${e}0`] }
+    expect(askOf(more, e)!.said).toEqual([1, 0])
+    expect(extras(more, by)).toEqual([])
+  })
+  it('開會後不能再問；沒選的算說第一句', () => {
+    const e = 0, d = at(base, [...full, 'v'], [`a${e}${ev[e].on}`])
+    expect(askOf(d, e)!.said).toEqual([0])
+    expect(unasked(d)).toHaveLength(ev.length - 1)
+    expect(mayAsk(d, base.players[ev[1].by], 1, ev[1].on)).toBe(false)
+  })
+  it('兩句真話不管選哪一句，問對三件就推得出兇手', () => {
+    // 每個人八點三十七分在哪裡：兩句都要說得出「那是我」
+    const where = [2, 3, 4]
+    expect(where.map(e => ev[e].on).sort()).toEqual([0, 1, 2, 3].filter(r => r !== killer))
+    for (const e of where) expect(ev[e].h).toMatch(/20:|八點/)
+  })
+  it('算星星：每種角色最多 7 顆；兩個無辜的人都猜中，兇手才輸', () => {
+    const d = all({ ...base, post: [] }), S = { hands: g.hands, cards: {}, env: g.env }, sum = (e: ReturnType<typeof settle>, u: string) => e.lines[u].reduce((a, l) => a + l.n, 0)
+    const caught = settle(d, { ...S, votes: V(Object.fromEntries(base.players.map(u => [u, right]))) }), safe = settle(d, { ...S, votes: V({ [calm[0]]: right, [calm[1]]: wrong }) })
+    for (const u of calm) expect(sum(caught, u)).toBe(7)
+    expect([sum(caught, base.players[killer]), sum(caught, base.players[helper])]).toEqual([0, 0])
+    expect([sum(safe, base.players[killer]), sum(safe, base.players[helper])]).toEqual([7, 7])
+    expect([teamWon({ ...d, end: caught }), teamWon({ ...d, end: safe })]).toEqual([true, false])
+    const e = ev.findIndex(x => x.say.some(t => t[0] === '!')), k = ev[e].say.findIndex(t => t[0] === '!'), out = { ...d, post: [`a${e}${ev[e].on}`, `s${e}${k}`] }
+    expect(leaked(out, ev[e].on)).toBe(true)
+    expect(sum(settle(out, { ...S, votes: V(Object.fromEntries(base.players.map(u => [u, right]))) }), base.players[ev[e].on])).toBe(6)
+  })
+  it('要剛好四個人；寫壞的步驟不算', () => {
+    const three = start('script', 3, { sc: 's3' }).day
+    expect(readDay({ ...three, sc: s.id }, D)).toBeNull()
+    expect(goesOn(base)).toBe(false)
+    expect(quota(at(base, full))).toBe(0)
+    expect(readDay({ ...base, post: [`a0${ev[0].on}`, `a0${ev[0].by}`, 's01', 's02', 'a91', '001'] }, D)!.post).toEqual([`a0${ev[0].on}`, 's01'])
+    expect(askedAll(base)).toEqual([])
   })
 })
