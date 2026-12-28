@@ -12,7 +12,7 @@ const flat = (p: MenuPrefs) => Object.values(placesOf(p)).flat().sort()
 describe('預設的選單', () => {
   it('跟以前一樣：手機 4 個、iPad 5 個，加上「更多」一項不漏', () => {
     for (const [size, bar] of [[4, ['today', 'itinerary', 'guides', 'accounting']], [5, ['today', 'itinerary', 'guides', 'accounting', 'checklist']]] as const) {
-      const l = menuLayout(none, { ...opt, size })
+      const l = menuLayout({ ...none, secret: true }, { ...opt, size })
       expect(ids(l.bar)).toEqual(bar)
       expect([...ids(l.bar), ...ids(l.trip), ...ids(l.mine)].sort()).toEqual(all)
       expect(ids(l.trip)[0]).toBe(size === 4 ? 'checklist' : 'conversation')

@@ -68,7 +68,7 @@ export function quickChoices(menu: MenuPrefs, o: { ai: boolean; tripId: string }
   const added = [...e.bar, ...e.more, ...e.off].filter(i => i.group === 'added' && (!i.link?.trip || i.link.trip === o.tripId))
   return [
     { title: '動作', list: QUICK_ACTIONS.filter(a => o.ai || !a.ai) },
-    { title: '頁面', list: MENU_ITEMS.filter(i => !SKIP.includes(i.id)).map(wrap) },
+    { title: '頁面', list: MENU_ITEMS.filter(i => !SKIP.includes(i.id) && (!i.secret || menu.secret)).map(wrap) },
     { title: '我加的', list: added.map(wrap) },
   ].filter(g => g.list.length)
 }

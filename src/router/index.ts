@@ -52,6 +52,11 @@ const router = createRouter({
             component: () => import('../views/RecapView.vue')
         },
         {
+            path: '/secret',
+            name: 'secret',
+            component: () => import('../views/SecretView.vue')
+        },
+        {
             path: '/journal',
             name: 'journal',
             component: () => import('../views/JournalView.vue')

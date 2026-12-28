@@ -6,6 +6,8 @@ export interface MenuPrefs {
   bar: string[]; more: string[]; off: string[]; links: MenuLink[]
   /** 啟用中的「我的頁面」：讀的時候才放進來（services/menu.ts），不存在這裡 */
   pages?: MenuItem[]
+  /** 這趟有玩祕密行動：沒有的話，那一項到處都不列出來。也是讀的時候才放 */
+  secret?: boolean
 }
 
 export const PLACES: Place[] = ['bar', 'more', 'off']
@@ -63,7 +65,7 @@ export function placesOf(p: MenuPrefs): Record<Place, string[]> {
 /** id 換成畫面要的項目；不認得的跳過 */
 export function menuEntries(p: MenuPrefs): Record<Place, MenuItem[]> {
   const known = new Set([...p.bar, ...p.more, ...p.off])
-  const byId = new Map<string, MenuItem>(MENU_ITEMS.map(i => [i.id, known.size && !known.has(i.id) ? { ...i, isNew: true } : i]))
+  const byId = new Map<string, MenuItem>(MENU_ITEMS.filter(i => !i.secret || p.secret).map(i => [i.id, known.size && !known.has(i.id) ? { ...i, isNew: true } : i]))
   for (const l of p.links) byId.set(l.id, { id: l.id, label: l.name, icon: `fa-solid fa-${l.icon}`, group: 'added', link: l, color: l.color })
   for (const i of p.pages || []) byId.set(i.id, i)
   const places = placesOf(p)

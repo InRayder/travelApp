@@ -511,6 +511,112 @@ service cloud.firestore {
         allow delete: if signedIn() && tripData(tripId).ownerId == me();
       }
 
+      // 祕密行動（見 src/services/secret.ts）。這裡是大家都看得到的：
+      // _main 是開關和誰參加（in[uid] 只有本人能改）；其他文件 id 是日期，一天一份。
+      // 祕密放在每天底下：hand 任務、card 超能力、vote 投票，今晚揭曉（phase 不是 play）前只有本人讀得到，主揪也不行；
+      // env 是信封裡的字，那一封打開（在 shown 裡）後大家才讀得到
+      match /secret/{date} {
+        function trip() { return tripData(tripId); }
+        function day() { return get(/databases/$(database)/documents/trips/$(tripId)/secret/$(date)).data; }
+        function newDay() { return getAfter(/databases/$(database)/documents/trips/$(tripId)/secret/$(date)).data; }
+        function playing() { return isMemberOf(trip()) && !archived(trip()) && me() in day().players && day().phase == 'play'; }
+        // 發牌：同一批寫入這一天和大家的祕密。這一天已經有了就不能再發
+        function dealing() {
+          return isMemberOf(trip()) && !archived(trip()) && !exists(/databases/$(database)/documents/trips/$(tripId)/secret/$(date)) && newDay().by == me();
+        }
+        function mainOk(d) {
+          return d.keys().hasOnly(['v', 'on', 'phones', 'by', 'in'])
+            && d.v is int && d.on is bool && d.phones in ['own', 'one'] && shortText(d.by, 128)
+            && d.in is map && d.in.size() <= 40;
+        }
+        function onlyMyJoin(before, after) {
+          return after.in.diff(before).affectedKeys().hasOnly([me()]) && after.in.get(me(), 'y') in ['y', 'n'];
+        }
+        function mainWrite(d) {
+          return mainOk(d) && (resource == null
+            ? can(trip(), 'canEdit') && d.by == me() && onlyMyJoin({}, d)
+            : onlyMyJoin(resource.data.in, d) && (d.diff(resource.data).affectedKeys().hasOnly(['in']) || (can(trip(), 'canEdit') && d.by == me())));
+        }
+        function dayKeys() {
+          return ['v', 'date', 'mode', 'by', 'players', 'names', 'letters', 'shown', 'fakes', 'goal', 'goalOk', 'games', 'ev', 'meal', 'voted', 'phase', 'judge', 'box', 'end'];
+        }
+        function dayOk(d) {
+          return d.keys().hasOnly(dayKeys())
+            && d.shown is list && d.shown.size() <= 8 && d.fakes is list && d.fakes.size() <= 6
+            && d.games is list && d.games.size() <= 12 && d.voted is list && d.voted.size() <= 6
+            && d.meal is map && d.meal.size() <= 6 && d.judge is map && d.judge.size() <= 6
+            && d.goalOk is bool && shortText(d.ev, 128) && d.phase in ['play', 'reveal', 'done'];
+        }
+        function dayCreate(d) {
+          return dayOk(d) && date.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$') && d.date == date && d.v is int
+            && d.by == me() && d.mode in ['spy', 'all'] && d.phase == 'play' && !('end' in d)
+            && d.players is list && d.players.size() >= 2 && d.players.size() <= 6
+            && me() in d.players && trip().memberIds.hasAll(d.players)
+            && d.names is map && d.names.size() <= 6 && d.letters is list && d.letters.size() <= 6
+            && d.shown.size() == 0 && d.voted.size() == 0 && d.goal is int && shortText(d.box, 128);
+        }
+        // 玩的人才能改；發牌的內容不能改，揭曉了就不能退回去，結算完就不能再動
+        function dayUpdate(before, after) {
+          return me() in before.players && dayOk(after)
+            && after.diff(before).affectedKeys().hasOnly(['shown', 'fakes', 'goalOk', 'games', 'ev', 'meal', 'voted', 'phase', 'judge', 'end'])
+            && (before.phase == 'play' ? after.phase in ['play', 'reveal'] && !('end' in after)
+              : before.phase == 'reveal' && after.phase in ['reveal', 'done'])
+            && after.shown.hasAll(before.shown)
+            && (('end' in after) == (after.phase == 'done'));
+        }
+        allow read: if isMemberOf(trip());
+        allow create: if isMemberOf(trip()) && !archived(trip()) && (date == '_main' ? mainWrite(request.resource.data) : dayCreate(request.resource.data));
+        allow update: if isMemberOf(trip()) && !archived(trip()) && (date == '_main' ? mainWrite(request.resource.data) : dayUpdate(resource.data, request.resource.data));
+        allow delete: if signedIn() && trip().ownerId == me();
+
+        match /hand/{uid} {
+          allow read: if isMemberOf(trip()) && (me() == uid || day().phase != 'play');
+          allow create: if dealing() && uid in newDay().players
+            && request.resource.data.keys().hasOnly(['v', 'spy', 'slot', 'deck', 'swap', 'lv', 'meal', 'cards'])
+            && request.resource.data.spy is bool && shortText(request.resource.data.slot, 12)
+            && request.resource.data.deck is list && request.resource.data.deck.size() <= 9
+            && request.resource.data.cards is list && request.resource.data.cards.size() <= 3;
+          // 第一條線索打開前可以換任務、換膽量
+          allow update: if me() == uid && playing() && !('0' in day().shown)
+            && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['swap', 'lv'])
+            && request.resource.data.swap is int && request.resource.data.swap >= resource.data.swap && request.resource.data.swap <= 2
+            && request.resource.data.lv in [0, 1, 2];
+          allow delete: if signedIn() && trip().ownerId == me();
+        }
+        match /env/{letter} {
+          // 補給箱：昨天星星最少的人，第一條線索打開後就看得到第二條
+          allow read: if isMemberOf(trip()) && (letter in day().shown || day().phase != 'play' || (letter == '1' && day().box == me() && '0' in day().shown));
+          allow create: if dealing() && letter in ['0', '1', 'v'] && request.resource.data.size() <= 12;
+          // 換了任務，把自己那一格的字換掉。讀不到別人的，也看不出是誰改的
+          allow update: if playing() && !('0' in day().shown)
+            && request.resource.data.diff(resource.data).affectedKeys().size() <= 1
+            && request.resource.data.keys().toSet() == resource.data.keys().toSet();
+          allow delete: if signedIn() && trip().ownerId == me();
+        }
+        match /vote/{uid} {
+          allow read: if isMemberOf(trip()) && (me() == uid || day().phase != 'play');
+          allow create, update: if me() == uid && playing()
+            && request.resource.data.keys().hasOnly(['v', 'who', 'task', 'jobs', 'done'])
+            && shortText(request.resource.data.get('who', ''), 128) && shortText(request.resource.data.get('task', ''), 12)
+            && request.resource.data.get('jobs', {}) is map && request.resource.data.get('jobs', {}).size() <= 6
+            && request.resource.data.get('done', false) is bool;
+          allow delete: if signedIn() && trip().ownerId == me();
+        }
+        match /card/{uid} {
+          function mine() { return get(/databases/$(database)/documents/trips/$(tripId)/secret/$(date)/card/$(me())).data; }
+          // 透視眼：用了的人看得到他選的那一個人
+          allow read: if isMemberOf(trip()) && (me() == uid || day().phase != 'play' || (mine().id == 'xray' && mine().get('who', '') == uid));
+          // 選了就不能換成別的；透視眼選了誰也不能改
+          allow create, update: if me() == uid && playing()
+            && request.resource.data.keys().hasOnly(['v', 'id', 'on', 'who', 'at', 'fake', 'egg'])
+            && request.resource.data.id in ['double', 'redo', 'copy', 'xray', 'smoke', 'shield'] && request.resource.data.on is bool
+            && shortText(request.resource.data.get('who', ''), 128) && shortText(request.resource.data.get('fake', ''), 60)
+            && (resource == null || (resource.data.id == request.resource.data.id
+              && (!('who' in resource.data) || resource.data.who == request.resource.data.get('who', ''))));
+          allow delete: if signedIn() && trip().ownerId == me();
+        }
+      }
+
       // 攻略留言：成員都能留言，只能刪自己的（擁有者可以刪全部）
       match /comments/{commentId} {
         allow read: if isMemberOf(tripData(tripId));

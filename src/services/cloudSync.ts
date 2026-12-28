@@ -761,6 +761,14 @@ export async function deleteCloudTrip(tripId: string) {
             console.warn(`讀取 ${name} 失敗`, e)
         }
     }
+    // 祕密行動：每天底下還有任務、信、投票
+    try {
+        const { secretPaths } = await import('./secret')
+        const snap = await getDocs(collection(db, 'trips', tripId, 'secret'))
+        snap.docs.forEach(d => [...secretPaths(tripId, d.id, d.data()), `trips/${tripId}/secret/${d.id}`].forEach(path => ops.push({ path })))
+    } catch (e) {
+        console.warn('讀取 secret 失敗', e)
+    }
     // 一分鐘日記：先刪 Storage 上的照片，再刪日記文件
     const diarySnap = await getDocs(collection(db, 'trips', tripId, 'diary'))
     if (diarySnap.docs.length) {
@@ -798,6 +806,7 @@ export async function deleteTrip(tripId: string) {
     if (meta.cloud) void deleteJournalCloud(tripId, currentUser?.uid || '').catch(e => console.warn('[journal] 雲端的手札沒有刪掉', e))
     void deleteActual(tripId, meta.cloud ? currentUser?.uid : '').catch(e => console.warn('[actual] 實際紀錄沒有刪掉', e))
     void deleteRefunds(tripId, meta.cloud ? currentUser?.uid : '').catch(e => console.warn('[refunds] 退稅進度沒有刪掉', e))
+    void import('./secret').then(m => m.deleteSecretHere(tripId))
     void dropTripPages(tripId).catch(e => console.warn('[booklet] 口袋書的頁沒有刪掉', e))
     void deleteTickets(tripId, currentUser?.uid).catch(e => console.warn('[tickets] 票券沒有刪掉', e))
     if (store.id !== list.activeTripId) store.loadData(list.activeTripId)
