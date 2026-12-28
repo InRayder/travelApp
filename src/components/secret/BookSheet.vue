@@ -10,6 +10,7 @@
     </section>
 
     <div class="grid grid-cols-4 gap-1 p-1 rounded-2xl bg-white/10" role="group" aria-label="章節"><button v-for="i in [0, 1, 2, 3]" :key="i" type="button" class="min-h-11 rounded-xl disabled:opacity-40" :class="ch === i ? 'bg-white text-[#2E2C29] font-bold' : ''" :aria-pressed="ch === i" :disabled="!can.includes(i)" :data-test="`book-ch-${i}`" @click="ch = i; pick = ''">第{{ '一二三四'[i] }}章</button></div>
+    <p class="text-[#F2C94C] font-bold" data-test="book-when"><font-awesome-icon icon="fa-regular fa-clock" class="mr-1.5" aria-hidden="true" />{{ s.when[ch] }}</p>
     <div class="art" v-html="chapterPic(s.id, role, ch)"></div>
     <div class="rounded-2xl bg-[#FFF9E8] text-[#2E2C29] p-2 text-left grid gap-0.5">
       <template v-for="l in lines" :key="l.id">

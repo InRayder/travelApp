@@ -22,7 +22,7 @@ const list = computed(() => {
     // 第一天的檢查點，隔天就是確認過的事
     ...(was ? [{ n: '昨晚確認的事', art: '', h: checks(was).flatMap(c => [`#${inCity(c[1])}`, inCity(`${c[2][c[3]]}。${c[4]}`)]) }] : []),
     ...docsOf(d).map(x => ({ n: inCity(x.n), art: inCity(docPic(s.id, x.n)), h: x.h.map(inCity) })),
-    ...(left.length ? s.roles.slice(d.players.length).map(r => ({ n: `${r.n}留下的本子`, art: '', h: left.flatMap(c => [`#第${'一二三四'[c]}章`, ...r.ch[c].map(l => inCity(asMine(parseLine(l).t)))]) })) : []),
+    ...(left.length ? s.roles.slice(d.players.length).map(r => ({ n: `${r.n}留下的本子`, art: '', h: left.flatMap(c => [`#第${'一二三四'[c]}章，${s.when[c]}`, ...r.ch[c].map(l => inCity(asMine(parseLine(l).t)))]) })) : []),
   ]
 })
 </script>

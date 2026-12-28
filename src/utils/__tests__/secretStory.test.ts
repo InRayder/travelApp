@@ -72,6 +72,7 @@ describe('劇本殺', () => {
       expect(levelOf(s)).toEqual(s.lv)
       expect(s.roles.every(r => r.ch.length === 4)).toBe(true)
       expect(s.win).toHaveLength(4)
+      expect(s.when.filter(Boolean)).toHaveLength(4)
       for (const c of s.ck || []) expect(c[2][c[3]]).toBeTruthy()
     }
     expect(SCRIPTS.map(s => s.roles.length)).toEqual([2, 3, 4, 5, 6])
