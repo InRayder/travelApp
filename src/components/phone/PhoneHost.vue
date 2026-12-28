@@ -4,7 +4,7 @@
   <QuickActions v-if="bar && !settingsLayer" :actions="actions" @run="run" />
 
   <CustomSheet :isOpen="phone.sheet === 'custom'" @close="customDone" @more="() => { close(); store.setSettingsOpen(true, 'menu') }" />
-  <FindSheet :isOpen="phone.sheet === 'find'" :purpose="phone.findFor" @close="close" @stop="found" @page="p => { close(); go(p) }" />
+  <FindSheet :isOpen="phone.sheet === 'find'" :purpose="phone.findFor" @close="close" @stop="found" @pick="t => { close(); openFound(t) }" />
   <HowSheet :isOpen="phone.sheet === 'how'" :event="stop?.event || null" :day="stop?.day ?? -1" @close="close" @edit="editTransport" />
   <WeatherSheet :isOpen="phone.sheet === 'weather'" :weather="weather" :now="trip.now.value" @close="close" />
   <StaySheet :isOpen="phone.sheet === 'stay'" :stay="stop?.event || trip.stay.value" @close="close" />
@@ -32,13 +32,14 @@ import { useDayWeather, weatherLine } from '../../composables/useDayWeather'
 import { settingsLayer } from '../../composables/useZIndex'
 import { openSheet, phone, phoneToast } from '../../composables/usePhone'
 import { usePhoneActions } from '../../composables/usePhoneActions'
+import { useFindOpen } from '../../composables/useFindOpen'
 import { useTravelerLinks } from '../../composables/useTravelerLinks'
 import { menuPrefs } from '../../services/menu'
 import { slotsNow } from '../../services/quick'
 import { ticketsOf } from '../../services/tickets'
 import { useTripStore } from '../../stores/trip'
 import type { Event, Expense } from '../../stores/types'
-import { quickChoices } from '../../utils/quickPrefs'
+import { QUICK_ACTIONS, quickChoices } from '../../utils/quickPrefs'
 import { dayIsoDate, nowMinutes } from '../../utils/today'
 import DiaryModal from '../DiaryModal.vue'
 import ExpenseModal from '../ExpenseModal.vue'
@@ -61,6 +62,8 @@ const ai = useAiAvailable()
 const { myTraveler } = useTravelerLinks()
 const tripsOpen = ref(false)
 const { trip, run, go, pickFor } = usePhoneActions(() => { tripsOpen.value = true })
+
+const openFound = useFindOpen({ page: go, trips: () => { tripsOpen.value = true }, quick: id => run(QUICK_ACTIONS.find(a => a.id === id)!) })
 
 const day = trip.today
 const iso = computed(() => day.value >= 0 ? dayIsoDate(store.startDate, day.value) : '')

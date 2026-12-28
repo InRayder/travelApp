@@ -98,8 +98,8 @@
                  <div>
                     <label class="text-xs font-bold text-gray-500 block mb-1">狀態</label>
                     <select v-model="editForm.status" class="w-full bg-white p-3 rounded-xl outline-none border border-gray-200 text-sm">
-                        <option value="want_to_go">想去</option>
-                        <option value="planned">已排程</option>
+                        <!-- 排好了沒看行程，這裡只記去過了沒 -->
+                        <option :value="editForm.status === 'planned' ? 'planned' : 'want_to_go'">還沒去</option>
                         <option value="visited">已去過</option>
                     </select>
                 </div>

@@ -640,7 +640,7 @@
     "img": "plan-steps-1-desktop",
     "mark": [
      2.03,
-     25.49,
+     19.47,
      41.73,
      11.91
     ]
@@ -858,7 +858,7 @@
     "img": "trip-check-2-phone",
     "mark": [
      4.1,
-     32.94,
+     28.06,
      91.79,
      7.06
     ]
@@ -1606,24 +1606,24 @@
     "img": "line-share-1-phone",
     "mark": [
      60.8,
-     64.45,
+     47.2,
      23.61,
      5
     ]
    },
    {
     "text": "選要傳行程，還是結算結果",
-    "img": "line-share-2-phone",
+    "img": "line-share-1-phone",
     "mark": [
      10.51,
-     47.45,
+     67.2,
      39.49,
      4.5
     ]
    },
    {
     "text": "按按鈕傳到 LINE，或複製文字",
-    "img": "line-share-3-phone",
+    "img": "line-share-2-phone",
     "mark": [
      9.49,
      50.45,
@@ -1637,8 +1637,8 @@
     "text": "在「帶出去」選哪一天",
     "img": "line-share-1-desktop",
     "mark": [
-     72.47,
-     15.83,
+     28.74,
+     47.42,
      7.8,
      5.26
     ]
@@ -1647,18 +1647,18 @@
     "text": "選要傳行程，還是結算結果",
     "img": "line-share-1-desktop",
     "mark": [
-     55.85,
-     36.89,
+     12.12,
+     68.47,
      19.41,
      4.74
     ]
    },
    {
     "text": "按按鈕傳到 LINE，或複製文字",
-    "img": "line-share-1-desktop",
+    "img": "line-share-2-desktop",
     "mark": [
-     55.51,
-     74.52,
+     11.78,
+     46.89,
      39.49,
      6.32
     ]

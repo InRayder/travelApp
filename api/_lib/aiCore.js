@@ -212,7 +212,7 @@ export function explainGeminiError(message) {
     if (/BILLING|billing/i.test(m) && /\b403\b|PERMISSION_DENIED|FAILED_PRECONDITION/.test(m)) return misconfigured(`帳單有問題：${google}`)
     if (/PERMISSION_DENIED|\b403\b/.test(m)) return misconfigured(`Google 拒絕存取（403）：${google}`)
     if (/429|RESOURCE_EXHAUSTED/.test(m)) return [429, 'upstream_quota', 'AI 服務目前太忙，請稍後再試', `配額用完（429）：${google}`]
-    if (/\b404\b|NOT_FOUND/.test(m)) return [502, 'model_not_found', 'AI 模型暫時無法使用，請到「設定 → AI 助手」換一個模型再試', `找不到模型（404），可能已下架或改名，請更新 AI_ALLOWED_MODELS：${google}`]
+    if (/\b404\b|NOT_FOUND/.test(m)) return [502, 'model_not_found', 'AI 模型暫時無法使用，請到「設定 → AI 設定」換一個模型再試', `找不到模型（404），可能已下架或改名，請更新 AI_ALLOWED_MODELS：${google}`]
     if (/\b400\b|INVALID_ARGUMENT/.test(m)) return [400, 'bad_request', 'AI 無法處理這個請求，請換個說法再試', google]
     return [502, 'upstream', 'AI 服務暫時無法使用，請稍後再試', google]
 }

@@ -15,19 +15,20 @@
             <font-awesome-icon icon="fa-solid fa-plus" />
           </button>
         </div>
-        <button v-if="wantCount" type="button" class="mt-3 w-full h-11 rounded-xl bg-[#2E2C29] text-white text-sm font-bold flex items-center justify-center gap-2" data-test="open-pool-plan" @click="emit('plan-pool')">
-          <font-awesome-icon icon="fa-solid fa-wand-magic-sparkles" class="text-[#F3D06B]" />{{ poolVisible ? '依票數排進行程' : '把想去的排進行程' }}（想去 {{ wantCount }}）
+        <button v-if="todo.length" type="button" class="mt-3 w-full h-11 rounded-xl bg-[#2E2C29] text-white text-sm font-bold flex items-center justify-center gap-2" data-test="open-pool-plan" @click="emit('plan-pool', todo.map(g => g.key))">
+          <font-awesome-icon icon="fa-solid fa-wand-magic-sparkles" class="text-[#F3D06B]" />{{ poolVisible ? '依票數排進行程' : '把想去的排進行程' }}（還沒排 {{ todo.length }}）
         </button>
         <label class="flex items-center gap-2 h-11 mt-3.5 px-3.5 rounded-xl border border-[#E5DFCE] bg-white text-[#6E695F]">
           <font-awesome-icon icon="fa-solid fa-magnifying-glass" class="text-sm" />
           <input v-model="query" aria-label="搜尋攻略" placeholder="搜尋景點、地點、標籤" class="flex-1 min-w-0 bg-transparent outline-none text-base text-[#33312D]" />
         </label>
-        <div class="flex gap-1.5 mt-3 overflow-x-auto hide-scrollbar" role="group" aria-label="狀態篩選">
+        <div class="flex gap-1.5 mt-3 overflow-x-auto hide-scrollbar" role="group" aria-label="排好了沒">
           <button
             v-for="f in filters" :key="f.key" type="button"
             class="shrink-0 h-9 px-3 rounded-full text-sm"
             :class="filter === f.key ? 'bg-[#2E2C29] text-white' : 'bg-white border border-[#E5DFCE]'"
             :aria-pressed="filter === f.key"
+            :data-test="`guides-${f.key}`"
             @click="filter = f.key"
           >{{ f.label }} {{ f.count }}</button>
         </div>
@@ -48,7 +49,7 @@
             <span class="text-base font-bold truncate">{{ g.key }}</span>
             <span class="text-[13px] text-[#6E695F] truncate">{{ g.guide.location?.name || '未設定地點' }}<template v-if="g.guide.tags?.length">・{{ g.guide.tags.slice(0, 2).join('、') }}</template></span>
             <span class="flex items-center gap-2 text-xs">
-              <span class="font-bold px-2 py-0.5 rounded-full" :class="STATUS[g.guide.status]?.chip">{{ STATUS[g.guide.status]?.label }}</span>
+              <span class="font-bold px-2 py-0.5 rounded-full whitespace-nowrap tabular-nums" :class="stateOf(g).chip">{{ stateOf(g).label }}</span>
               <template v-for="t in (poolVisible ? [tallyOf(poolIdOf(g.key, g.guide))] : [])" :key="'t'">
                 <span v-if="t.must" class="text-[#7A5B00]"><font-awesome-icon icon="fa-solid fa-star" class="text-[#E6B422]" /> {{ t.must }}</span>
                 <span v-if="t.love" class="text-[#C0394B]"><font-awesome-icon :icon="t.mine === 'love' ? 'fa-solid fa-heart' : 'fa-regular fa-heart'" /> {{ t.love }}</span>
@@ -82,15 +83,11 @@
 
         <div class="max-w-[760px] mx-auto px-8 py-7 flex flex-col gap-5">
           <div class="flex flex-wrap gap-2.5 items-center">
-            <div class="flex bg-[#EFEADC] rounded-xl p-1" role="group" aria-label="狀態">
-              <button
-                v-for="k in STATUS_ORDER" :key="k" type="button"
-                class="h-9 px-3.5 rounded-[9px] text-sm"
-                :class="current.guide.status === k ? 'bg-white font-bold shadow-sm' : ''"
-                :aria-pressed="current.guide.status === k"
-                @click="emit('set-status', current.key, k)"
-              >{{ STATUS[k].label }}</button>
-            </div>
+            <button v-if="current.stops.length" type="button" class="h-11 px-3.5 rounded-xl bg-[#E6EEF7] text-[#2F5277] text-sm font-bold tabular-nums flex items-center gap-2" data-test="guide-stop" @click="openStop(current.stops[0])">
+              <font-awesome-icon icon="fa-solid fa-calendar-check" />{{ stopText(current.stops[0]) }}<span v-if="current.stops.length > 1" class="font-normal">等 {{ current.stops.length }} 次</span>
+            </button>
+            <span v-else class="h-11 px-3.5 rounded-xl bg-[#FFF4D6] text-[#7A5B00] text-sm font-bold flex items-center">行程裡還沒排</span>
+            <button v-if="store.canEditTrip" type="button" class="h-11 px-3.5 rounded-xl text-sm font-bold" :class="current.guide.status === 'visited' ? 'bg-[#DDEBD8] text-[#2F6B33]' : 'bg-[#EFEADC]'" :aria-pressed="current.guide.status === 'visited'" data-test="guide-visited" @click="toggleVisited(current)"><font-awesome-icon icon="fa-solid fa-check" class="mr-1.5" />{{ current.guide.status === 'visited' ? '去過了' : '標成去過了' }}</button>
             <div class="ml-auto flex gap-2 items-center">
             <a v-if="current.guide.location?.name" :href="mapUrl(current.guide)" target="_blank" rel="noopener" class="h-11 w-11 rounded-xl border border-[#E5DFCE] bg-white flex items-center justify-center" aria-label="導航" title="導航">
               <font-awesome-icon icon="fa-solid fa-diamond-turn-right" />
@@ -161,6 +158,14 @@ import GuideVotes from '../pool/GuideVotes.vue'
 import GuideComments from '../pool/GuideComments.vue'
 import { poolIdOf, poolVisible, rankPool, tallyOf } from '../../services/ideaPool'
 import { hasPassport } from '../../services/experience'
+import { displayPrefs } from '../../services/displayPrefs'
+import { useGuidePlan, type GuideItem } from '../../composables/useGuidePlan'
+import { useTripStore } from '../../stores/trip'
+import { dateText } from '../../utils/dayLabel'
+import type { GuideStop } from '../../utils/guidePlan'
+import { formatTime } from '../../utils/time'
+
+const store = useTripStore()
 
 const props = defineProps<{ guides: Record<string, Guide> }>()
 const emit = defineEmits<{
@@ -170,48 +175,40 @@ const emit = defineEmits<{
   (e: 'add-to-itinerary', key: string, guide: Guide): void
   (e: 'set-status', key: string, status: Guide['status']): void
   (e: 'save-notes', key: string, notes: string): void
-  (e: 'plan-pool'): void
+  (e: 'plan-pool', keys: string[]): void
   (e: 'open-past'): void
 }>()
 
-type Status = Guide['status']
-const STATUS_ORDER: Status[] = ['want_to_go', 'planned', 'visited']
-const STATUS: Record<Status, { label: string; chip: string }> = {
-  want_to_go: { label: '想去', chip: 'bg-[#FFF4D6] text-[#7A5B00]' },
-  planned: { label: '已排程', chip: 'bg-[#E6EEF7] text-[#2F5277]' },
-  visited: { label: '已去過', chip: 'bg-[#EAF1E1] text-[#3E5A28]' },
-}
+// 排好了沒直接看行程，跟手機的「還沒排」「排好的」同一套算法，不用自己改狀態
+const { items, todo, placed, itemOf, openStop } = useGuidePlan()
+type Filter = 'all' | 'todo' | 'done'
 
 const query = ref('')
-const filter = ref<'all' | Status>('all')
+const filter = ref<Filter>('all')
 const selectedKey = ref<string | null>(null)
 
-const entries = computed(() => Object.entries(props.guides || {}).map(([key, guide]) => ({ key, guide })))
-const total = computed(() => entries.value.length)
-
+const total = computed(() => items.value.length)
 const filters = computed(() => [
   { key: 'all' as const, label: '全部', count: total.value },
-  ...STATUS_ORDER.map((k) => ({ key: k, label: STATUS[k].label, count: entries.value.filter((e) => e.guide.status === k).length })),
+  { key: 'todo' as const, label: '還沒排', count: todo.value.length },
+  { key: 'done' as const, label: '排好的', count: placed.value.length },
 ])
 
-const wantCount = computed(() => entries.value.filter(e => e.guide.status === 'want_to_go').length)
+const stopText = (s: GuideStop) => `${dateText(store.days[s.day].dateStr)} ${formatTime(s.event.time, displayPrefs.timeFormat)}`
+/** 排在哪天、去過了，還是還沒排 */
+const stateOf = (g: GuideItem) => g.guide.status === 'visited' ? { label: '去過了', chip: 'bg-[#EAF1E1] text-[#3E5A28]' }
+  : g.stops.length ? { label: stopText(g.stops[0]), chip: 'bg-[#E6EEF7] text-[#2F5277]' }
+  : { label: '還沒排', chip: 'bg-[#FFF4D6] text-[#7A5B00]' }
 
-// 想去池：依票數排（一定要＞想去＞原順序）
+// 「全部」和「還沒排」依票數排（一定要＞想去＞原順序），「排好的」照行程的順序
 const list = computed(() => {
   const q = query.value.trim().toLowerCase()
-  return rankPool(entries.value).filter(({ key, guide }) => {
-    if (filter.value !== 'all' && guide.status !== filter.value) return false
-    if (!q) return true
-    return [key, guide.location?.name, ...(guide.tags || [])].some((s) => s?.toLowerCase().includes(q))
-  })
+  const from = filter.value === 'todo' ? todo.value : filter.value === 'done' ? placed.value : rankPool(items.value)
+  return !q ? from : from.filter(({ key, guide }) => [key, guide.location?.name, ...(guide.tags || [])].some((s) => s?.toLowerCase().includes(q)))
 })
 
-const current = computed(() => {
-  const key = selectedKey.value
-  if (key && props.guides?.[key]) return { key, guide: props.guides[key] }
-  const first = list.value[0]
-  return first ? { key: first.key, guide: first.guide } : null
-})
+const current = computed(() => (selectedKey.value && itemOf(selectedKey.value)) || list.value[0] || null)
+const toggleVisited = (g: GuideItem) => emit('set-status', g.key, g.guide.status !== 'visited' ? 'visited' : g.stops.length ? 'planned' : 'want_to_go')
 
 // 重新命名或刪除後，選取改回列表第一篇
 watch(() => Object.keys(props.guides || {}).join('|'), () => {

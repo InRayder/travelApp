@@ -43,10 +43,10 @@ export class AiProxyError extends Error {
 }
 
 async function idToken(): Promise<string> {
-    if (!isCloudConfigured) throw new AiProxyError(401, 'unauthenticated', '請在「設定 → AI 助手」輸入自己的 Gemini API Key')
+    if (!isCloudConfigured) throw new AiProxyError(401, 'unauthenticated', '請在「設定 → AI 設定」輸入自己的 Gemini API Key')
     const { auth } = await getFirebase()
     const user = auth.currentUser
-    if (!user) throw new AiProxyError(401, 'unauthenticated', '請先登入並輸入邀請碼，或在「設定 → AI 助手」輸入自己的 Gemini API Key')
+    if (!user) throw new AiProxyError(401, 'unauthenticated', '請先登入並輸入邀請碼，或在「設定 → AI 設定」輸入自己的 Gemini API Key')
     return user.getIdToken()
 }
 

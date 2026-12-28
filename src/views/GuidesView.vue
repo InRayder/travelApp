@@ -11,7 +11,7 @@
       @add-to-itinerary="openAddToItinerary"
       @set-status="setStatus"
       @save-notes="saveNotes"
-      @plan-pool="poolPlanOpen = true"
+      @plan-pool="keys => { planKeys = keys; poolPlanOpen = true }"
       @open-past="pastOpen = true"
     />
     <PhoneGuides
@@ -41,7 +41,7 @@
       @save="handleImportSave"
     />
 
-    <PoolPlanModal v-if="aiAvailable" :isOpen="poolPlanOpen" :only="isPhone ? planKeys : undefined" @close="poolPlanOpen = false" />
+    <PoolPlanModal v-if="aiAvailable" :isOpen="poolPlanOpen" :only="planKeys" @close="poolPlanOpen = false" />
 
     <PastWishesModal :isOpen="pastOpen" @close="pastOpen = false" @added="onPastAdded" />
 
@@ -81,7 +81,7 @@ const store = useTripStore()
 const { attractionGuides } = storeToRefs(store)
 const aiAvailable = useAiAvailable()
 const poolPlanOpen = ref(false)
-/** 手機：只排清單上「還沒排」的，已經在行程裡的不再排一次 */
+/** 只排清單上「還沒排」的，已經在行程裡的不再排一次 */
 const planKeys = ref<string[]>([])
 const pastOpen = ref(false)
 const onPastAdded = (keys: string[]) => {

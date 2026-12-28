@@ -390,7 +390,7 @@ watch(() => props.isOpen, (newVal) => {
 const generateGuide = async () => {
   const aiSettings = store.settings.aiSettings
   if (!aiSettings || !aiAvailable.value) {
-    alert('請先登入並輸入邀請碼，或在「設定 → AI 助手」輸入自己的 Gemini API Key')
+    alert('請先登入並輸入邀請碼，或在「設定 → AI 設定」輸入自己的 Gemini API Key')
     return
   }
   if (!form.value.title) {
@@ -428,7 +428,7 @@ const handleGuideSave = (title: string, data: any, oldTitle?: string) => {
 const suggestTransport = async (transportIndex: number) => {
   const aiSettings = store.settings.aiSettings
   if (!aiSettings || !aiAvailable.value) {
-    alert('請先登入並輸入邀請碼，或在「設定 → AI 助手」輸入自己的 Gemini API Key')
+    alert('請先登入並輸入邀請碼，或在「設定 → AI 設定」輸入自己的 Gemini API Key')
     return
   }
   if (!form.value.location) {

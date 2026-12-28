@@ -7,7 +7,7 @@ import type { Event } from '../../stores/types'
 import { liveNowNext, type ActualStops } from '../../utils/actual'
 import PhoneToday from '../phone/PhoneToday.vue'
 
-vi.mock('vue-router', () => ({ useRouter: () => ({ push: vi.fn() }), RouterLink: { props: ['to'], template: '<a><slot /></a>' } }))
+vi.mock('vue-router', () => ({ useRoute: () => ({ query: {} }), useRouter: () => ({ push: vi.fn() }), RouterLink: { props: ['to'], template: '<a><slot /></a>' } }))
 enableAutoUnmount(afterEach)
 beforeEach(() => { localStorage.clear(); setActivePinia(createPinia()); phone.sheet = ''; phone.toast = null })
 

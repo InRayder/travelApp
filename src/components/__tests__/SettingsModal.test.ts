@@ -129,7 +129,7 @@ describe('SettingsModal', () => {
         }
         const rows = (place: string) => wrapper.findAll(`[data-test="menu-${place}"] > li`).map(l => l.attributes('data-id'))
         await act('journal', 'menu-to-bar')
-        expect(rows('bar')).toEqual(['today', 'itinerary', 'journal', 'guides', 'accounting', 'checklist'])
+        expect(rows('bar')).toEqual(['today', 'itinerary', 'journal', 'accounting', 'guides', 'checklist'])
         await act('guides', 'menu-to-off')
         expect(rows('off')).toEqual(['guides'])
         await wrapper.find('[data-test="menu-row-settings"] button').trigger('click')
@@ -148,7 +148,7 @@ describe('SettingsModal', () => {
         await wrapper.find('[data-test="menu-reset"]').trigger('click')
         wrapper.findComponent(ConfirmModal).vm.$emit('confirm')
         await flushPromises()
-        expect(rows('bar')).toEqual(['today', 'itinerary', 'guides', 'accounting', 'checklist'])
+        expect(rows('bar')).toEqual(['today', 'itinerary', 'accounting', 'guides', 'checklist'])
         expect(rows('off')).toEqual([])
         expect(menuPrefs.value.links).toHaveLength(1)
     })
