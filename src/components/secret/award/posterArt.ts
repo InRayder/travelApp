@@ -203,10 +203,13 @@ const TICKETS: { t: string; stub: string; ink: string; c: string; L: [string, st
       <path d="M0 314h846v116H0z" fill="#2C5A5F"/><path d="M0 372h846v36H0z" fill="#14343A"/><path d="M336 390h520" stroke="#7FA9A5" stroke-width="5" stroke-dasharray="38 20"/>
       ${[[438, 0], [644, 1]].map(([x, k]) => `<g transform="translate(${x} 188)"><path d="M56 26V2h58v24" fill="none" stroke="#14343A" stroke-width="12" stroke-linejoin="round"/><rect y="24" width="170" height="160" rx="18" fill="#D8503A"/><path d="M0 134h170v32q0 18-18 18H18q-18 0-18-18z" fill="#B23B2B"/><path d="M40 24v160M130 24v160" stroke="#FFF3D6" stroke-width="11"/><rect x="66" y="80" width="38" height="24" rx="5" fill="#F2B632"/><circle cx="24" cy="188" r="9" fill="#14343A"/><circle cx="146" cy="188" r="9" fill="#14343A"/>${k ? '' : '<g transform="translate(148 40) rotate(16)"><path d="M0 0v14" stroke="#14343A" stroke-width="4"/><rect x="-20" y="14" width="40" height="54" rx="5" fill="#FFF9EA"/></g>'}</g>`).join('')}<g transform="translate(812 214) rotate(14)"><path d="M0 0v14" stroke="#14343A" stroke-width="4"/><rect x="-20" y="14" width="40" height="54" rx="5" fill="#FFF9EA"/></g>` },
 ]
-export function ticket(f: TicketFact): string {
+/** hide＝防爆雷：破案的答案用膠帶貼住，圖裡也不放答案的字 */
+export function ticket(f: TicketFact, hide = false): string {
   const g = TICKETS[f.k] || TICKETS[0], c = CASES[f.k] || CASES[0], id = `tk${++uid}`, light = g.c !== '#FFF3D6', n = g.t.length, cx = (TEAR + TW) / 2 - 4
   const two = n > 5 ? [g.t.slice(0, n - 3), g.t.slice(-3)] : n === 5 ? [g.t.slice(0, 3), g.t.slice(3)] : [g.t.slice(0, 1), g.t.slice(1)]
   const row = (y: number, l: string, v: string) => T(cx, y, l, 19, g.ink, { sp: 2 }) + T(cx, y + 42, v, 36, g.ink, { b: 900, w: 226 })
+  const tape = (y: number, tilt: number) => `<g transform="translate(${cx} ${y}) rotate(${tilt})"><path d="M-112-20l7 6-7 7 7 7-7 7 7 7-7 6H112l-7-6 7-7-7-7 7-7-7-7 7-6z" fill="#1B1A18"/>${T(0, 10, '答案保密', 27, '#FFF3D6', { b: 900, sp: 6 })}</g>`
+  const answer = (y: number, l: string, v: string, tilt: number) => hide ? T(cx, y, l, 19, g.ink, { sp: 2 }) + tape(y + 31, tilt) : row(y, l, v)
   return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${TW} ${TH}" width="${TW}" height="${TH}" role="img" aria-label="偵探任務的票根，${g.t}，${f.ok ? '破案' : '懸案'}"><defs><clipPath id="${id}"><path clip-rule="evenodd" d="${ticketPath}${f.ok ? starPath(1076, 63, 25) : ''}"/></clipPath></defs>
   <g clip-path="url(#${id})"><svg width="${TEAR}" height="${TH}" viewBox="0 0 846 430">${g.art()}</svg><rect x="${TEAR}" width="${TW - TEAR}" height="${TH}" fill="${g.stub}"/>
   ${T(44, 62, 'EASY TRIP 偵探任務', 20, g.c, { a: 'start', b: 900, sp: 3 })}
@@ -215,7 +218,7 @@ export function ticket(f: TicketFact): string {
   <path d="M${TEAR} 30V${TH - 30}" stroke="${g.stub === '#F2B632' ? '#2B1D33' : '#FFF3D6'}" stroke-width="5" stroke-linecap="round" stroke-dasharray="0 14"/>
   <rect x="${TEAR + 26}" y="26" width="${TW - TEAR - 58}" height="${TH - 52}" rx="14" fill="none" stroke="${g.ink}" stroke-width="2.5" stroke-opacity=".55"/>
   ${T(TEAR + 50, 78, f.ok ? '破案' : '懸案', 44, g.ink, { a: 'start', f: 'dela' })}<path d="M${TEAR + 46} 104h${TW - TEAR - 98}" stroke="${g.ink}" stroke-width="2.5" stroke-opacity=".55"/>
-  ${f.ok ? row(146, g.L[0], c.sus[f.a[0]]?.[0] || '') + row(236, g.L[1], c.loc[f.a[1]]?.[0] || '') : T(cx, 200, '真相還沒找到', 30, g.ink, { b: 900, w: 226 }) + T(cx, 246, '下次再來查一次', 21, g.ink, { w: 226 })}
+  ${f.ok ? answer(146, g.L[0], c.sus[f.a[0]]?.[0] || '', -2) + answer(236, g.L[1], c.loc[f.a[1]]?.[0] || '', 1.5) : T(cx, 200, '真相還沒找到', 30, g.ink, { b: 900, w: 226 }) + T(cx, 246, '下次再來查一次', 21, g.ink, { w: 226 })}
   <path d="M${TEAR + 46} 312h${TW - TEAR - 98}" stroke="${g.ink}" stroke-width="2.5" stroke-opacity=".55"/>${T(cx, 348, f.c, 28, g.ink, { b: 900, w: 226 })}${T(cx, 380, dots(f.d), 20, g.ink, { w: 226 })}
   </g></svg>`
 }

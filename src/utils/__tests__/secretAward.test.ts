@@ -75,6 +75,10 @@ describe('票根', () => {
     expect(k).toMatchObject({ k: 2, ok: true, a: [t.c, t.h], cops: [NAMES[cop]] })
     expect(k.wits).toHaveLength(2)
     expect(ticket(k)).toContain(CASES[2].sus[t.c][0])
+    // 防爆雷版：圖裡連藏起來的字都沒有答案，別張也看不出來
+    const safe = ticket(k, true)
+    expect(safe).toContain('答案保密')
+    for (const x of [...CASES[2].sus, ...CASES[2].loc]) expect(safe).not.toContain(x[0])
     const no = ticketOf(play(false).day, '高雄')!
     expect(no.ok).toBe(false)
     expect(ticket(no)).toContain('真相還沒找到')

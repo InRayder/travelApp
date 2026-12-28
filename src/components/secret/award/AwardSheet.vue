@@ -3,7 +3,10 @@
   <Teleport to="body">
     <div ref="box" class="fixed inset-0 bg-[#1D0A11]/95 text-white overflow-y-auto outline-none" :style="{ zIndex }" role="dialog" aria-modal="true" :aria-label="title" tabindex="-1" data-test="award-sheet" @keydown.esc="emit('close')" @click.self="emit('close')">
       <div class="min-h-full mx-auto flex flex-col justify-center gap-3 px-4 pt-[max(16px,env(safe-area-inset-top))] pb-[max(20px,env(safe-area-inset-bottom))]" :class="film ? 'max-w-[min(560px,64dvh)]' : 'max-w-[900px]'">
-        <AwardArt :film="film" :ticket="ticket" />
+        <AwardArt :film="film" :ticket="ticket" :hide="hide" />
+        <div v-if="ticket?.ok" class="grid grid-cols-2 gap-1 p-1 w-full max-w-[440px] mx-auto rounded-2xl bg-white/15" role="group" aria-label="票根的版本">
+          <button v-for="[v, t] in VERSIONS" :key="t" type="button" class="min-h-[44px] rounded-xl font-bold" :class="hide === v ? 'bg-[#FFF9EA] text-[#2E2C29]' : ''" :aria-pressed="hide === v" :data-test="v ? 'award-hide' : 'award-show'" @click="hide = v">{{ t }}</button>
+        </div>
         <p v-if="film?.ok === 2" class="text-center text-sm text-balance">滿分版畫的是真相那一幕，還沒玩過的朋友先別給他們看。</p>
         <div class="grid grid-cols-2 gap-2 w-full max-w-[440px] mx-auto">
           <button type="button" class="min-h-[50px] rounded-2xl border-[1.5px] border-white font-bold" data-test="award-close" @click="emit('close')">關閉</button>
@@ -15,7 +18,7 @@
 </template>
 
 <script setup lang="ts">
-import { computed, onMounted, ref, shallowRef } from 'vue'
+import { computed, onMounted, ref, shallowRef, watch } from 'vue'
 import { useDynamicZIndex } from '../../../composables/useZIndex'
 import { useNotificationStore } from '../../../stores/notification'
 import type { FilmFact, TicketFact } from '../../../utils/secretAward'
@@ -28,12 +31,17 @@ const props = defineProps<{ film?: FilmFact; ticket?: TicketFact }>()
 const emit = defineEmits<{ close: [] }>()
 const { zIndex } = useDynamicZIndex(ref(true)), notify = useNotificationStore()
 const box = ref<HTMLElement | null>(null), file = shallowRef<File | null>(null), failed = ref(false), iphone = deviceKind() === 'iphone'
+const VERSIONS = [[false, '寫上答案'], [true, '防爆雷']] as const, hide = ref(false)
 const title = computed(() => props.film ? `${scriptOf({ sc: props.film.s }).t}的海報` : '偵探任務的票根')
-onMounted(async () => {
-  box.value?.focus({ preventScroll: true })
-  // 先做好，按下去才能馬上打開分享選單
-  try { file.value = await (await import('./saveAward')).awardFile(props) } catch (e) { console.warn('[award]', e); failed.value = true }
-})
+onMounted(() => box.value?.focus({ preventScroll: true }))
+// 先做好，按下去才能馬上打開分享選單；換版本就重做，慢回來的舊版不算
+watch(hide, async v => {
+  file.value = null; failed.value = false
+  try {
+    const f = await (await import('./saveAward')).awardFile({ ...props, hide: v })
+    if (hide.value === v) file.value = f
+  } catch (e) { console.warn('[award]', e); if (hide.value === v) failed.value = true }
+}, { immediate: true })
 async function save() {
   if (!file.value) return
   // Android 的分享選單沒有「存到相簿」，直接下載
