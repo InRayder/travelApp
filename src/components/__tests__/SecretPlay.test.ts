@@ -1,14 +1,23 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { enableAutoUnmount, flushPromises, mount } from '@vue/test-utils'
 import { createPinia, setActivePinia } from 'pinia'
-import { castVote, clueLines, finishDay, openLetters, revealDay, secret, secretOn, setSecretOn, startNight, startSecretDay, boxOn, readNotes, saveNotes, placeBet, postLine, notesDay } from '../../services/secret'
+import { setBoom, setKit, castVote, clueLines, finishDay, openLetters, revealDay, secret, secretOn, setSecretOn, startNight, startSecretDay, boxOn, readNotes, saveNotes, placeBet, postLine, notesDay } from '../../services/secret'
 import { useTripStore } from '../../stores/trip'
 import { cleanMenu, menuEntries } from '../../utils/menuPrefs'
 import { quickChoices } from '../../utils/quickPrefs'
-import { guessWho, taskOf } from '../../utils/secret'
+import { PIN_FACTS } from '../../data/secretPin'
+import { boomOf, cleared, readKey } from '../../utils/secretBomb'
+import { guessWho, taskOf, type SecretDay } from '../../utils/secret'
 import { checks, foundBy, keyIds, lineAt, scriptOf } from '../../utils/secretScript'
 import { readTruth } from '../../utils/secretCase'
 import type { Event } from '../../stores/types'
+import PinSheet from '../secret/PinSheet.vue'
+import PinNight from '../secret/PinNight.vue'
+import PinReveal from '../secret/PinReveal.vue'
+import BombSheet from '../secret/BombSheet.vue'
+import BombNight from '../secret/BombNight.vue'
+import BombBox from '../secret/BombBox.vue'
+import BombReveal from '../secret/BombReveal.vue'
 import SecretStrip from '../secret/SecretStrip.vue'
 import SecretPlot from '../secret/SecretPlot.vue'
 import CaseSheet from '../secret/CaseSheet.vue'
@@ -213,5 +222,100 @@ describe('祕密行動：偵探任務和劇本殺', () => {
     await finishDay(NEXT)
     for (const n of Object.values(day(NEXT).end!.stars)) expect(n).toBeGreaterThanOrEqual(6)
     expect([a, b].map(u => day(NEXT).end!.lines[u].some(l => l.t === '中午就押中'))).toEqual([true, false])
+  })
+})
+
+describe('祕密行動：接頭和拆彈小隊', () => {
+  const day = () => secret.days[DATE], g = { global: { stubs: { ...stubs, teleport: true } } }
+  const hit = (w: ReturnType<typeof mount>, id: string) => w.get(`[data-test="${id}"]`).trigger('click').then(flushPromises)
+
+  it('接頭：信只說送到了，內容在自己的身分裡；PIN 輸入一次就鎖住，先公布成功沒有再公布間諜', async () => {
+    await setSecretOn(true, 'one')
+    await startSecretDay(DATE, 'pin', ['x', 'y', 'z'])
+    const H = boxOn(DATE).hands, spy = day().players.find(u => H[u].spy)!, [p, q] = day().players.filter(u => u !== spy)
+    const facts = H[p].pin!.f.map(i => PIN_FACTS[i].t), sheet = (uid: string) => mount(PinSheet, { props: { day: day(), uid }, ...g }).text()
+    expect(sheet(p)).toContain(H[p].slot)
+    expect(sheet(p)).not.toContain(facts[0])
+    await openLetters(DATE, ['0', 'g', '1'])
+    expect([...clueLines(day(), '0'), ...clueLines(day(), '1')].join()).not.toContain(facts[0])
+    for (const f of facts) expect(sheet(p)).toContain(f)
+    expect(sheet(spy)).toContain('你是間諜')
+    await startNight(DATE)
+    const w = mount(PinNight, { props: { day: day() }, ...g })
+    for (const [u, to] of day().players.map(u => [u, u === p ? q : p])) {
+      expect(w.text()).toContain(`把手機交給${day().names[u]}`)
+      await hit(w, 'pin-me')
+      await hit(w, `face-${to}`)
+      for (const k of H[to].slot) await hit(w, `key-${k}`)
+      await hit(w, 'pin-lock')
+      await w.setProps({ day: { ...day() } })
+    }
+    await hit(w, 'secret-reveal')
+    const r = mount(PinReveal, { props: { day: day() }, ...g })
+    expect(r.text()).toContain('接頭成功')
+    expect(r.text()).not.toContain(`間諜是${day().names[spy]}`)
+    await hit(r, 'pin-tell')
+    expect(r.text()).toContain(`間諜是${day().names[spy]}`)
+    await hit(r, 'secret-finish')
+    // 隊員互相接頭 3；間諜騙到第一個隊員的 PIN 3
+    expect(day().end!.stars).toEqual({ [p]: 3, [q]: 3, [spy]: 3 })
+    expect(mount(SecretRecap, g).text()).toContain(`接頭成功了，間諜是${day().names[spy]}`)
+  })
+
+  it('拆彈：說明書到了才看得到，三關照答案做就拆掉，沒說有間諜', async () => {
+    await setSecretOn(true, 'one')
+    await startSecretDay(DATE, 'bomb', ['x', 'y', 'z'])
+    const H = boxOn(DATE).hands, u0 = day().players[0], pages = () => mount(BombSheet, { props: { day: day(), uid: u0 }, ...g }).text()
+    expect(pages()).toContain(H[u0].pg![0])
+    expect(pages()).not.toContain(H[u0].pg![1])
+    expect(JSON.stringify(goalOf(day()))).not.toContain('間諜')
+    await setKit(DATE, 0); await setKit(DATE, 1); await setKit(DATE, 2)
+    expect(day().kit).toEqual([1, 2])
+    await startNight(DATE)
+    const k = readKey(boxOn(DATE).env.v)!, w = mount(BombNight, { props: { day: day() }, ...g })
+    const start = () => hit(w, 'bomb-start')
+    expect(w.text()).toContain('三關共用 140 秒')
+    await start()
+    await hit(w, `wire-${k.o[3]}`)
+    expect(day().boom).toMatchObject({ s: 0, m: 1 })
+    for (const i of k.o) await hit(w, `wire-${i}`)
+    expect(day().boom).toMatchObject({ s: 1, m: 1, r: 0 })
+    await start()
+    expect(w.find('[data-test="bomb-lens"]').exists()).toBe(true)
+    for (let i = 0; i < k.n; i++) await hit(w, 'dial-up')
+    await hit(w, 'dial-ok')
+    expect(day().boom!.s).toBe(2)
+    await start()
+    await setBoom(DATE, cleared(boomOf(day()), Date.now()))
+    await flushPromises()
+    expect(day().boom!.w).toBe('y')
+    // 有了結果就不能改
+    await setBoom(DATE, { ...day().boom!, w: 'n' })
+    expect(day().boom!.w).toBe('y')
+    for (const u of day().players) await castVote(DATE, u, { who: '' })
+    await revealDay(DATE)
+    const r = mount(BombReveal, { props: { day: day() }, ...g })
+    expect(r.text()).not.toContain('間諜')
+    await hit(r, 'bomb-twist')
+    await hit(r, 'secret-finish')
+    const spy = day().players.find(u => H[u].spy)
+    for (const u of day().players) expect(day().end!.stars[u]).toBe(u === spy ? 1 : spy ? 3 : 5)
+    expect(mount(SecretRecap, g).text()).toContain('炸彈拆掉了')
+  })
+
+  it('大按鈕：連按對的次數；按錯算失誤，時間到就爆', async () => {
+    vi.useFakeTimers()
+    const d = { ...({} as SecretDay), kit: [], boom: undefined }, k = { o: [0, 1, 2, 3], n: 3, c: 1, m: 1, d: [2, 3, 4] }
+    const w = mount(BombBox, { props: { day: d, b: { s: 2, m: 0, l: 60, r: 1 }, k, secs: 55, msg: '' }, ...g }), b = w.get('[data-test="bomb-push"]')
+    const tap = async (n: number) => { for (let i = 0; i < n; i++) { await b.trigger('pointerdown'); await b.trigger('pointerup') } vi.advanceTimersByTime(1500) }
+    await tap(2)
+    expect(w.emitted('slip')![0]).toEqual(['按了 2 下，不對。'])
+    await tap(3)
+    expect(w.emitted('clear')).toHaveLength(1)
+    // 按住的那一種：放開時看秒數最後一個數字
+    await w.setProps({ k: { ...k, m: 0, d: [2, 5, 4] } })
+    await b.trigger('pointerdown'); vi.advanceTimersByTime(800); await b.trigger('pointerup')
+    expect(w.emitted('clear')).toHaveLength(2)
+    vi.useRealTimers()
   })
 })

@@ -15,7 +15,7 @@
         <template v-if="day.end">
           <section v-if="hasTasks(day)" class="night rounded-[18px] px-4 py-3.5" data-test="plot-truth"><small class="text-[#F2C94C]">今晚的真相</small>
             <p v-for="(t, u) in day.end.tasks" :key="u" class="mt-1.5"><b>{{ day.names[u] }}{{ day.mode === 'spy' ? '是臥底' : '' }}</b>：{{ t }}<span class="block text-sm opacity-80">{{ day.end.done[u] ? '有做到' : '沒做到' }}，{{ day.end.hit[u] ? day.mode === 'spy' ? '被抓到' : '被猜中' : day.mode === 'spy' ? '沒被抓到' : '沒被猜中' }}</span></p></section>
-          <details v-else class="fold" data-test="plot-truth"><summary>{{ goesOn(day) ? '那天晚上確認的事' : '真相和每一題的說明' }}</summary><StoryReveal class="pt-2" :day="day" again /></details>
+          <details v-else class="fold" data-test="plot-truth"><summary>{{ goesOn(day) ? '那天晚上確認的事' : hasBoard(day) ? '真相和每一題的說明' : '那天晚上的真相' }}</summary><component :is="day.mode === 'pin' ? PinReveal : day.mode === 'bomb' ? BombReveal : StoryReveal" class="pt-2" :day="day" again /></details>
           <button v-if="!goesOn(day)" type="button" class="night rounded-[18px] min-h-[64px] px-4 flex items-center gap-3 text-left" data-test="plot-end" @click="film = 'end'"><font-awesome-icon icon="fa-solid fa-play" class="text-[#F2C94C]" /><span><small class="block opacity-80">結局</small><b>{{ storyFor(day).end(won(day), day.players.length).title }}</b></span></button>
           <AwardCard :key="day.date" :day="day" />
           <DayStars :day="day" />
@@ -30,13 +30,15 @@
 import { computed, ref, watch } from 'vue'
 import { EVENTS, FEELS, GAMES } from '../../data/secretTasks'
 import { clueLines, loadDay, notesDay, pastDays, readNotes } from '../../services/secret'
-import { dayTitle, fillN, hasTasks, letterNo } from '../../utils/secret'
+import { dayTitle, fillN, hasBoard, hasTasks, letterNo } from '../../utils/secret'
 import { goesOn } from '../../utils/secretScript'
 import AwardCard from './award/AwardCard.vue'
+import BombReveal from './BombReveal.vue'
 import BoardPosts from './BoardPosts.vue'
 import DayStars from './DayStars.vue'
 import DocList from './DocList.vue'
 import EndFilm from './EndFilm.vue'
+import PinReveal from './PinReveal.vue'
 import SecretFilm from './SecretFilm.vue'
 import StoryReveal from './StoryReveal.vue'
 import { storyFor } from './films'

@@ -17,13 +17,15 @@ import { useTripStore } from '../stores/trip'
 import { useTripListStore } from '../stores/tripList'
 import { dayIsoDate, localIsoDate, tripPhase } from '../utils/today'
 import {
-  answers, boxOf, deal, dueLetters, envOf, guessWho, hasTasks, isOverdue, readDay, settle, taskOf, taskOpen, totals,
+  answers, boxOf, deal, dueLetters, envOf, guessWho, hasPower, hasTasks, isOverdue, readDay, settle, taskOf, taskOpen, totals,
   type CustomTask, type GameResult, type SecretCard, type SecretDay, type SecretEnv, type SecretHand, type SecretMode, type SecretVote, type Stop,
 } from '../utils/secret'
 import { CASES } from '../data/secretCases'
 import { readSay, readTruth } from '../utils/secretCase'
+import { boomOf, type Boom } from '../utils/secretBomb'
 import { askOf, crimeOf, extras, isSecret, mayAsk, maySay, mayPress, myClues, pressable, tabled, waitsFor } from '../utils/secretCrime'
 import { betOpen, checks, foundAt, foundBy, foundLeft, goesOn, keyIds, lineAt, lineId, mayPost, postLeft, prizes, scriptOf } from '../utils/secretScript'
+import { spiesOf } from '../utils/secretPin'
 import { syncState } from './cloudSync'
 import { getFirebase } from './firebase'
 import { voterName } from './ideaPool'
@@ -169,11 +171,12 @@ export async function startSecretDay(date: string, mode: SecretMode, players: st
   if (!guard()) return
   const names = Object.fromEntries((players.includes(EXTRA.uid) ? [...secretPeople.value, EXTRA] : secretPeople.value).map(p => [p.uid, p.uid === ME && secret.kind === 'demo' ? '你' : p.name]))
   const past = pastDays(date), by = onePhone.value ? players[0] : secret.uid
-  const d = deal({ date, mode, by, players, names, stops: stopsOn(date), past, ...more })
+  const d = deal({ date, mode, by, players, names, stops: stopsOn(date), past, ...(secret.kind === 'demo' ? { safe: ME } : {}), ...more })
   if (offline.value) {
     secret.days[date] = d.day
     secret.boxes[date] = { hands: d.hands, cards: {}, votes: {}, env: d.env }
-    if (secret.kind === 'demo' && hasTasks(d.day)) for (const u of players) if (u !== ME) secret.boxes[date].cards[u] = { v: 1, id: d.hands[u].cards[0], on: false }
+    Object.assign(demoTalk, { told: {}, asks: [], code: '' })
+    if (secret.kind === 'demo' && hasPower(d.day)) for (const u of players) if (u !== ME) secret.boxes[date].cards[u] = { v: 1, id: d.hands[u].cards[0], on: false }
     save()
     return
   }
@@ -190,6 +193,20 @@ export async function startSecretDay(date: string, mode: SecretMode, players: st
     if (secret.days[date]) return
     throw e
   }
+}
+
+// ---- 接頭、拆彈小隊 ----
+/** 範例行程的旅伴不能當面聊，用對話代替：told 給了真的 y 或假的 x 的 PIN，asks 問過誰第幾個共同祕密 */
+export const demoTalk = reactive({ told: {} as Record<string, 'y' | 'x'>, asks: [] as [string, number][], /** 對過暗號的人 */ code: '' })
+/** 工具箱：三樣帶兩樣，晚上以前都能換 */
+export async function setKit(date: string, i: number) {
+  const was = secret.days[date]?.kit || [], kit = was.includes(i) ? was.filter(x => x !== i) : [...was, i].slice(-2)
+  await patchDay(date, { kit })
+}
+/** 拆到哪裡。已經有結果就不能再動 */
+export async function setBoom(date: string, b: Boom) {
+  const d = secret.days[date]
+  if (d && d.phase === 'play' && !d.boom?.w && b.s >= boomOf(d).s) await patchDay(date, { boom: b })
 }
 
 // ---- 白天 ----
@@ -348,9 +365,29 @@ export async function finishDay(date: string) {
 /** 明天有補給箱的人 */
 export const nextBox = (d: SecretDay) => boxOf([d], d.players)
 
+/** 範例行程裡給間諜的假 PIN */
+export const FAKE_PIN = '0000'
 /** 範例行程的旅伴：任務隨便猜、都說有做到；案子和劇本三題大概對兩題 */
 function botVotes(date: string) {
   const d = secret.days[date], b = secret.boxes[date], any = <T>(l: T[]) => l[Math.floor(Math.random() * l.length)]
+  if (d.mode === 'pin') {
+    // 你給過真 PIN 的人會用它；隊員沒拿到你的，就相信另一個
+    const spies = spiesOf(b)
+    for (const u of d.players) if (u !== ME && !b.votes[u]) {
+      const told = demoTalk.told[u], who = told ? ME : any(d.players.filter(x => x !== u && x !== ME))
+      b.votes[u] = { v: 1, who: told || !spies.includes(u) ? who : '', ...(told === 'y' ? { task: b.hands[ME].slot } : told === 'x' ? { task: FAKE_PIN } : spies.includes(u) ? {} : { task: b.hands[who].slot }) }
+      applyPatch(d as unknown as Record<string, unknown>, { voted: add(u), [`meal.${u}`]: Math.random() < .5 ? 1 : 0 })
+    }
+    return
+  }
+  if (d.mode === 'bomb') {
+    const spy = spiesOf(b)[0] || ''
+    for (const u of d.players) if (u !== ME && !b.votes[u]) {
+      b.votes[u] = { v: 1, who: any(['', spy, ...d.players].filter(x => x !== u)) }
+      applyPatch(d as unknown as Record<string, unknown>, { voted: add(u) })
+    }
+    return
+  }
   if (!hasTasks(d)) {
     const s = scriptOf(d), t = readTruth(b.env.z), guess = (right: number, n: number) => Math.random() < .67 ? right : Math.floor(Math.random() * n)
     for (const u of d.players) if (u !== ME && !b.votes[u] && answers(d, u)) {
@@ -435,7 +472,7 @@ async function pull(date: string, again = 2): Promise<void> {
   const one = async (sub: string, id: string) => (await getDoc(doc(db, 'trips', trip, 'secret', date, sub, id))).data()
   try {
     if (d.phase === 'play') {
-      const envs = (d.mode === 'script' ? [] : d.mode === 'case' ? ['0', '1', '2', '3'] : ['0', '1', 'v']).filter(k => !b.env[k] && (d.shown.includes(k) || (k === '1' && d.box === uid && d.shown.includes('0'))))
+      const envs = (d.mode === 'script' || d.mode === 'pin' ? [] : d.mode === 'bomb' ? ['v'] : d.mode === 'case' ? ['0', '1', '2', '3'] : ['0', '1', 'v']).filter(k => !b.env[k] && (d.shown.includes(k) || (k === '1' && d.box === uid && d.shown.includes('0'))))
       const spied = b.cards[uid]?.who
       await Promise.all([
         ...envs.map(async k => { const v = await one('env', k); if (v) b.env[k] = v as SecretEnv }),
@@ -518,6 +555,9 @@ export function clueLines(d: SecretDay, id: string): string[] {
     const c = CASES[d.k ?? 0]
     return id === '0' ? [c.one[0]] : id === '3' ? [c.four[0]] : readSay(boxOn(d.date).env[id])
   }
+  // 內容只有自己看得到，信裡只說送到了
+  if (d.mode === 'pin') return id === '0' ? ['總部送來第一個共同祕密，收在「我的身分」裡。自己看就好。'] : ['第二個共同祕密到了，收在「我的身分」裡。', '小心，間諜也知道其中一個。']
+  if (d.mode === 'bomb') return id === '0' ? ['說明書第二頁送到了，收在「我的說明書」裡。自己看就好。'] : ['說明書第三頁送到了，收在「我的說明書」裡。', '最後一關很吵，要專心聽。']
   const e = boxOn(d.date).env[id] || {}
   const all = Object.keys(e).sort().map(k => e[k])
   if (d.mode === 'spy' || !all.length) return all

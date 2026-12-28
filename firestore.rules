@@ -545,7 +545,7 @@ service cloud.firestore {
             : onlyMyJoin(resource.data.in, d) && (d.diff(resource.data).affectedKeys().hasOnly(['in']) || (can(trip(), 'canEdit') && d.by == me())));
         }
         function dayKeys() {
-          return ['v', 'date', 'mode', 'by', 'players', 'names', 'letters', 'shown', 'fakes', 'goal', 'goalOk', 'games', 'ev', 'meal', 'voted', 'phase', 'judge', 'box', 'end', 'k', 'wit', 'sc', 'own', 'post', 'pub', 'from', 'fin'];
+          return ['v', 'date', 'mode', 'by', 'players', 'names', 'letters', 'shown', 'fakes', 'goal', 'goalOk', 'games', 'ev', 'meal', 'voted', 'phase', 'judge', 'box', 'end', 'k', 'wit', 'sc', 'own', 'post', 'pub', 'from', 'fin', 'kit', 'boom'];
         }
         function dayOk(d) {
           return d.keys().hasOnly(dayKeys())
@@ -553,12 +553,13 @@ service cloud.firestore {
             && d.games is list && d.games.size() <= 12 && d.voted is list && d.voted.size() <= 6
             && d.meal is map && d.meal.size() <= 6 && d.judge is map && d.judge.size() <= 6
             && d.get('post', []) is list && d.get('post', []).size() <= 60 && d.get('pub', {}) is map && d.get('pub', {}).size() <= 12 && d.get('fin', false) is bool
+            && d.get('kit', []) is list && d.get('kit', []).size() <= 2 && d.get('boom', {}) is map && d.get('boom', {}).size() <= 5
             && d.goalOk is bool && shortText(d.ev, 128) && d.phase in ['play', 'reveal', 'done'];
         }
         function dayCreate(d) {
           return dayOk(d) && date.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$') && d.date == date && d.v is int
-            && d.by == me() && d.mode in ['spy', 'all', 'case', 'script'] && d.phase == 'play' && !('end' in d)
-            && d.players is list && d.players.size() >= 2 && d.players.size() <= 6
+            && d.by == me() && d.mode in ['spy', 'all', 'pin', 'bomb', 'case', 'script'] && d.phase == 'play' && !('end' in d)
+            && d.players is list && d.players.size() >= 2 && d.players.size() <= 6 && !('kit' in d) && !('boom' in d)
             && me() in d.players && trip().memberIds.hasAll(d.players)
             && d.names is map && d.names.size() <= 6 && d.letters is list && d.letters.size() <= 6
             && d.shown.size() == 0 && d.voted.size() == 0 && d.goal is int && shortText(d.box, 128)
@@ -569,9 +570,11 @@ service cloud.firestore {
         // 玩的人才能改；發牌的內容不能改，揭曉了就不能退回去，結算完就不能再動
         function dayUpdate(before, after) {
           return me() in before.players && dayOk(after)
-            && after.diff(before).affectedKeys().hasOnly(['shown', 'fakes', 'goalOk', 'games', 'ev', 'meal', 'voted', 'phase', 'judge', 'end', 'post', 'pub', 'fin'])
+            && after.diff(before).affectedKeys().hasOnly(['shown', 'fakes', 'goalOk', 'games', 'ev', 'meal', 'voted', 'phase', 'judge', 'end', 'post', 'pub', 'fin', 'kit', 'boom'])
             // 貼出去的句子收不回來，只有劇本殺有
             && (before.mode == 'script' ? after.get('post', []).hasAll(before.get('post', [])) : !after.diff(before).affectedKeys().hasAny(['post', 'pub', 'fin']))
+            // 工具箱和拆到哪裡只有拆彈小隊有；拆完了，結果不能改
+            && (before.mode == 'bomb' ? !('w' in before.get('boom', {})) || after.boom == before.boom : !after.diff(before).affectedKeys().hasAny(['kit', 'boom']))
             && (before.phase == 'play' ? after.phase in ['play', 'reveal'] && !('end' in after)
               : before.phase == 'reveal' && after.phase in ['reveal', 'done'])
             && after.shown.hasAll(before.shown) && !('z' in after.shown)
@@ -585,8 +588,11 @@ service cloud.firestore {
         match /hand/{uid} {
           allow read: if isMemberOf(trip()) && (me() == uid || day().phase != 'play');
           allow create: if dealing() && uid in newDay().players
-            && request.resource.data.keys().hasOnly(['v', 'spy', 'slot', 'deck', 'swap', 'lv', 'meal', 'cards', 'say', 'mine'])
+            && request.resource.data.keys().hasOnly(['v', 'spy', 'slot', 'deck', 'swap', 'lv', 'meal', 'cards', 'say', 'mine', 'pin', 'pg', 'lie'])
             && request.resource.data.get('say', []) is list && request.resource.data.get('say', []).size() <= 3 && shortText(request.resource.data.get('mine', ''), 80)
+            // 接頭的暗號和票根、拆彈的說明書
+            && request.resource.data.get('pin', {}) is map && request.resource.data.get('pin', {}).size() <= 5
+            && request.resource.data.get('pg', []) is list && request.resource.data.get('pg', []).size() <= 3 && request.resource.data.get('lie', []) is list && request.resource.data.get('lie', []).size() <= 3
             && request.resource.data.spy is bool && shortText(request.resource.data.slot, 12)
             && request.resource.data.deck is list && request.resource.data.deck.size() <= 9
             && request.resource.data.cards is list && request.resource.data.cards.size() <= 3;

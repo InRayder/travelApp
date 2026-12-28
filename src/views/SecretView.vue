@@ -39,8 +39,8 @@
           <SecretStart v-else-if="!day" :date="at.date" />
           <component :is="day.from ? SecretSoFar : SecretFilm" v-else-if="day.phase === 'play' && !isSeen(day.date, 'film')" :day="day" @done="markSeen(day.date, 'film')" />
           <section v-else-if="!isPlayer(day) && day.phase !== 'done'" class="box"><p>今天的玩家是{{ day.players.map(u => day!.names[u]).join('、') }}。你明天可以一起玩，晚上結算後也看得到結果。</p></section>
-          <template v-else-if="day.phase === 'reveal'"><RevealStage v-if="hasTasks(day)" :day="day" /><StoryReveal v-else :day="day" /></template>
-          <template v-else-if="day.phase === 'play' && day.shown.includes('v')"><NightVote v-if="hasTasks(day)" :day="day" /><StoryVote v-else :day="day" /></template>
+          <template v-else-if="day.phase === 'reveal'"><component :is="REVEAL[day.mode] || StoryReveal" :day="day" /></template>
+          <template v-else-if="day.phase === 'play' && day.shown.includes('v')"><component :is="NIGHT[day.mode] || StoryVote" :day="day" /></template>
           <DayPanel v-else-if="day.phase === 'play'" :day="day" :now="now" :fresh="fresh" @games="games = true" @board="tab = 'board'" />
           <EndFilm v-else-if="!goesOn(day) && !isSeen(day.date, 'end')" :day="day" @done="markSeen(day.date, 'end')" />
           <template v-else><p v-if="goesOn(day)" class="rounded-2xl bg-[#FBF0CB] px-4 py-3" data-test="secret-tomorrow"><b>{{ dayTitle(day) }}還沒完。</b>明天打開這裡，按「接著玩」，沒人演的本子會在路上輪流撿到。</p><AwardCard :day="day" /><DayStars :day="day" /><button type="button" class="btn" @click="tab = 'plot'">看今天的劇情</button><button type="button" class="btn line" @click="games = true">再玩個小遊戲</button></template>
@@ -51,14 +51,18 @@
 </template>
 
 <script setup lang="ts">
-import { computed, nextTick, onBeforeUnmount, ref, watch } from 'vue'
+import { computed, nextTick, onBeforeUnmount, ref, watch, type Component } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import AwardCard from '../components/secret/award/AwardCard.vue'
+import BombNight from '../components/secret/BombNight.vue'
+import BombReveal from '../components/secret/BombReveal.vue'
 import CaseBoard from '../components/secret/CaseBoard.vue'
 import DayPanel from '../components/secret/DayPanel.vue'
 import DayStars from '../components/secret/DayStars.vue'
 import EndFilm from '../components/secret/EndFilm.vue'
 import NightVote from '../components/secret/NightVote.vue'
+import PinNight from '../components/secret/PinNight.vue'
+import PinReveal from '../components/secret/PinReveal.vue'
 import RevealStage from '../components/secret/RevealStage.vue'
 import SecretFilm from '../components/secret/SecretFilm.vue'
 import SecretGames from '../components/secret/SecretGames.vue'
@@ -74,19 +78,21 @@ import { playersOf } from '../components/secret/players'
 import '../components/secret/secret.css'
 import { EXTRA, askedToJoin, elsewhere, isPlayer, isSeen, markSeen, onePhone, secret, secretOn, secretPeople, secretToday, waitingJoin } from '../services/secret'
 import { useTripStore } from '../stores/trip'
-import { MAX_PLAYERS, dayTitle, hasTasks } from '../utils/secret'
+import { MAX_PLAYERS, dayTitle, hasBoard } from '../utils/secret'
 import { goesOn } from '../utils/secretScript'
 import { dayIsoDate, tripPhase } from '../utils/today'
 
+/** 晚上和揭曉的畫面；偵探任務和劇本殺用 StoryVote、StoryReveal */
+const NIGHT: Record<string, Component> = { spy: NightVote, all: NightVote, pin: PinNight, bomb: BombNight }, REVEAL: Record<string, Component> = { spy: RevealStage, all: RevealStage, pin: PinReveal, bomb: BombReveal }
 const store = useTripStore(), route = useRoute(), router = useRouter()
 const now = ref(new Date()), timer = window.setInterval(() => { now.value = new Date() }, 20_000)
 onBeforeUnmount(() => clearInterval(timer))
 const phase = computed(() => tripPhase(store.startDate, store.days.length, now.value))
 const at = computed(() => secretToday(now.value)), day = computed(() => at.value ? secret.days[at.value.date] : undefined)
 const tab = ref<'today' | 'board' | 'notes' | 'plot' | 'rank'>('today'), games = ref(false)
-const tabs = computed(() => [{ id: 'today' as const, n: '今天' }, ...(day.value && isPlayer(day.value) && !hasTasks(day.value) ? [{ id: 'board' as const, n: day.value.mode === 'script' ? '案件板' : '案件簿' }] : []), ...(day.value && isPlayer(day.value) ? [{ id: 'notes' as const, n: '筆記' }] : []), { id: 'plot' as const, n: '劇情' }, { id: 'rank' as const, n: '星星' }])
+const tabs = computed(() => [{ id: 'today' as const, n: '今天' }, ...(day.value && isPlayer(day.value) && hasBoard(day.value) ? [{ id: 'board' as const, n: day.value.mode === 'script' ? '案件板' : '案件簿' }] : []), ...(day.value && isPlayer(day.value) ? [{ id: 'notes' as const, n: '筆記' }] : []), { id: 'plot' as const, n: '劇情' }, { id: 'rank' as const, n: '星星' }])
 /** 案件板上有沒看過的：信、貼出來的句子、公開的線索 */
-const boardKey = computed(() => { const d = day.value; return d && d.phase === 'play' && !hasTasks(d) && isPlayer(d) ? `b${d.shown.filter(x => x !== 'v' && x !== 'g').length}.${d.post?.length || 0}.${Object.keys(d.pub || {}).length}` : '' })
+const boardKey = computed(() => { const d = day.value; return d && d.phase === 'play' && hasBoard(d) && isPlayer(d) ? `b${d.shown.filter(x => x !== 'v' && x !== 'g').length}.${d.post?.length || 0}.${Object.keys(d.pub || {}).length}` : '' })
 const fresh = computed(() => !!boardKey.value && boardKey.value !== 'b0.0.0' && !isSeen(day.value!.date, boardKey.value))
 watch([tab, boardKey], () => { if (tab.value === 'board' && fresh.value) markSeen(day.value!.date, boardKey.value) })
 watch(tabs, l => { if (!l.some(t => t.id === tab.value)) tab.value = 'today' })

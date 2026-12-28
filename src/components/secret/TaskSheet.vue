@@ -18,19 +18,17 @@
       </template>
       <p v-else class="text-sm opacity-80">第一封信打開了，任務不能再換。</p>
       <p v-if="extra.length" class="rounded-2xl bg-[#DDEBD9] text-[#2E2C29] px-4 py-3 text-left"><b class="block">補給箱：別人還沒有的線索</b><span v-for="l in extra" :key="l" class="block">{{ l }}</span></p>
-      <div v-if="ate" class="rounded-2xl bg-[#DDEBD9] text-[#2E2C29] px-4 py-3">
-        <b>餐桌諜對諜</b><p class="text-lg leading-snug">{{ MEALS[hand.meal] }}</p><p class="text-sm">這餐偷偷騙別人做這個動作，被騙的人承認才算。吃完了，你騙到幾個人？</p>
-        <div class="mt-2 grid grid-cols-3 gap-2"><button v-for="n in [0, 1, 2]" :key="n" type="button" class="min-h-11 rounded-xl border-2" :class="day.meal[uid] === n ? 'border-[#3F6B57] bg-white font-bold' : 'border-[#3F6B57]/30'" :aria-pressed="day.meal[uid] === n" :disabled="busy" @click="run(() => setMeal(day.date, uid, n))">{{ n ? `${n} 個` : '沒有' }}</button></div>
-      </div>
+      <MealBox v-if="ate" :day="day" :uid="uid" :meal="hand.meal" />
     </template>
   </SheetOver>
 </template>
 
 <script setup lang="ts">
 import { computed } from 'vue'
-import { HOW, LEVELS, MEALS, ROLES } from '../../data/secretTasks'
-import { boxOn, clueLines, onePhone, setLevel, setMeal, swapTask } from '../../services/secret'
+import { HOW, LEVELS, ROLES } from '../../data/secretTasks'
+import { boxOn, clueLines, onePhone, setLevel, swapTask } from '../../services/secret'
 import { CN, MAX_SWAPS, canSwap, taskOf, taskOpen, type SecretDay } from '../../utils/secret'
+import MealBox from './MealBox.vue'
 import SheetOver from './SheetOver.vue'
 import { doll } from './art'
 import { useAct } from './useAct'

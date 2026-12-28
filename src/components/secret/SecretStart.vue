@@ -26,6 +26,9 @@
       <p class="text-[15px] text-[#6A645A]">每人演一個角色，角色隨機發。故事是固定的，一趟只能玩一次。地點不搭也能玩。{{ mine ? '大家的手機都看得到這一本，不用另外傳。' : '' }}</p>
     </template>
 
+    <p v-if="mode === 'pin'" class="rounded-2xl bg-[#F3ECDA] px-4 py-2.5 leading-relaxed" data-test="secret-about">白天要私下聊天、對暗號，兩支手機並排對票根。{{ picked.length > 4 ? '五、六個人有兩個間諜。' : '三、四個人有一個間諜。' }}{{ onePhone ? '共用一支手機也能玩，票根會一起出現在畫面上。' : '' }}</p>
+    <p v-if="mode === 'bomb'" class="rounded-2xl bg-[#F3ECDA] px-4 py-2.5 leading-relaxed" data-test="secret-about">{{ picked.length === 2 ? '說明書撕成三份，沒動手的人拿兩份。' : picked.length === 3 ? '說明書撕成三份，每人一份。' : picked.length === 4 ? '說明書撕成四份，每人一份。' : picked.length === 5 ? '說明書撕成四份，還有一個人負責動手，只能聽大家說。' : '說明書撕成四份，還有一個人動手、一個人看時間。' }}三關輪流換人動手，晚上全部的人要坐在一起。{{ onePhone ? '共用一支手機時，每一關先輪流看過、記起來再開始。' : '' }}</p>
+
     <h3 class="mt-1 font-black">今天誰要玩？</h3>
     <div class="faces" role="group" aria-label="今天誰要玩">
       <button v-for="(p, i) in people" :key="p.uid" type="button" class="face" :aria-pressed="picked.includes(p.uid)" :disabled="must === p.uid" :class="must === p.uid ? '!opacity-100' : ''" @click="toggle(p.uid)"><i v-html="doll(i)"></i><span>{{ p.name }}</span></button>

@@ -1,14 +1,26 @@
 /** 偵探任務四個案子、劇本殺六個劇本的短片、簡報和結局。{城} 換成這趟的城市，{n} 換成人數 */
 import type { StoryId } from '../../utils/secret'
 import type { Brief, Film, Scene } from './films'
-import { LET } from './art'
+import { BOMB, BOOM, LET } from './art'
 import { CARDP, PUD } from './caseArt'
-import { BCLOCK, BELT, BOOKS, CAR, CASEBAG, CAT, CINE, CITY, CONF, COOK, CUPG, DARK, DARK2, DRIP, FOG, GHOST, GLOW, HALL, HAND, HUT, HUTIN, INN, LAMP, MUG, NEST, NIGHT, PEAK, PORT, POT, QM, RAIL, SALT, SEA, SNOWF, SODA, TKT, TRAIN, TURT, ap, crew, eggG, flipX, put } from './parts'
+import { BCLOCK, BELT, BOOKS, CAR, CASEBAG, CAT, CINE, CITY, CONF, COOK, CUPG, DARK, DARK2, DRIP, FOG, GHOST, GLOW, HALL, HAND, HUT, HUTIN, INN, LAMP, MUG, NEST, NIGHT, PAGE, TICKET_EDGE, halfTicket, PEAK, PORT, POT, QM, RAIL, SALT, SEA, SNOWF, SODA, TKT, TRAIN, TURT, ap, crew, eggG, flipX, put } from './parts'
 
 /** 鐘錶店：木牆和小鐘 */
 export const SHOPF = `<rect width="330" height="280" fill="#5B4632"/><rect y="214" width="330" height="66" fill="#3A2B1E"/>${[[24, 40, 3, 20], [292, 44, 7, 50], [300, 122, 11, 5]].map(([x, y, h, m]) => BCLOCK(x, y, .3, h, m, false)).join('')}`
 type Id = Exclude<StoryId, 'spy' | 'all'>
+const bombG = (x: number, y: number, h: number, cls = '') => put(BOMB, x, y, h, h, cls)
+const half = (left: boolean, x: number, y: number, k: number, e = TICKET_EDGE) => `<g transform="translate(${x} ${y}) scale(${k})"><g class="${left ? 'tear' : 'tear2'}">${halfTicket(left, e)}</g></g>`
 export const STORY_FILMS: Record<Id, Film> = {
+  pin: { title: '半張票根', scenes: n => [
+    [() => `${NIGHT()}${GLOW(165, 130)}${half(true, 118, 76, 1)}`, '總部的訊號斷了，你手上只剩半張票根。'],
+    [() => `${CITY()}${ap(1, 20, 116, 130, 'slideR')}${flipX(165, ap(0, 20, 116, 130, 'slideR'))}${half(true, 98, 50, .7)}${half(false, 168, 50, .7)}`, '拿著另一半的人，就是你的隊友。'],
+    [() => `${NIGHT()}${DARK}${ap(2 % n, 40, 84, 170, 'rise', true)}<g transform="rotate(8 260 158)">${half(false, 212, 104, 1, TICKET_EDGE.map((v, i) => i === 4 ? -12 : v))}</g>`, '可是有人也做了一張，幾乎一模一樣。'],
+  ] },
+  bomb: { title: '彩帶炸彈', scenes: n => [
+    [() => `${PORT}${CASEBAG(60, 170, 1.1)}${bombG(170, 150, 110, 'shake')}`, '有人在行李旁邊放了一顆彩帶炸彈，一爆就毀了今晚的晚餐。'],
+    [() => `${CITY()}${DARK}${n > 3 ? [0, 1, 2, 3].map(i => PAGE(8 + i * 81, i % 2 ? 80 : 92, '一二三四'[i], [-6, 3, -3, 6][i], ['tear', 'rise', 'rise', 'tear2'][i])).join('') : PAGE(36, 90, '一', -8, 'tear') + PAGE(130, 80, '二', 2, 'rise') + PAGE(228, 86, '三', 9, 'tear2')}`, `說明書被撕成${n > 3 ? '四' : '三'}份，${n === 2 ? '其中一個人會拿到兩份' : '每個人手上的都不一樣'}。`],
+    [() => `${NIGHT()}${bombG(95, 60, 140, 'shake')}${ap(0, 0, 158, 118)}${flipX(165, ap(n > 2 ? 2 : 1, 0, 158, 118, 'd1'))}`, '今晚只有兩分鐘，要一起把它拆掉。'],
+  ] },
   case0: { title: '蛋不見了', scenes: () => [
     [() => `${NIGHT()}<g transform="translate(105 196)">${NEST}</g>${eggG(120, 138, 90, 'bob')}`, '昨天晚上，阿琵的蛋還好好的在窩裡。'],
     [() => `${NIGHT()}${DARK}<g transform="translate(105 196)">${NEST}</g><g class="grab">${eggG(120, 138, 90, '')}<g transform="translate(262 176) scale(-1.1 1.1)">${HAND}</g></g>`, '半夜，一隻手伸了過來。'],
@@ -61,6 +73,8 @@ export const STORY_FILMS: Record<Id, Film> = {
   ] },
 }
 export const STORY_BRIEF: Record<Id, Brief> = {
+  pin: { who: '你們是失聯的情報員', tx: ['總部的訊號斷了。斷訊前最後一句是：「帶著另一半票根的人，是自己人。」', '可是對方也攔截到這句話，派了人混進來。他也有一張票根，還會叫得出你的名字。'], go: '找到真的隊友，拿到他的 PIN，把訊號接回來。', bt: ['出發了。你把半張票根收進最裡面的口袋。', '人多的地方，最適合說一句別人聽不懂的話。', '下午了。有人一直想看你的票根。', '天快黑了。訊號還有一點點，撐不到明天。', '最後一站。接頭的時間到了。'] },
+  bomb: { who: '你們是臨時拆彈小隊', tx: ['行李旁邊多了一個箱子，裡面是一顆彩帶炸彈。真正的拆彈專家塞在路上，只傳來一份撕破的說明書。', '時間設在今天晚上。爆了不會受傷，但彩帶會噴滿整桌晚餐，三天都清不完。'], go: '保管好自己那幾頁，白天把工具帶齊。', bt: ['出發了。箱子放在腳邊，滴答聲很小，但是一直都在。', '專家說還在塞車，叫你們先把工具挑好。', '下午了。滴答聲好像變快了一點。', '天快黑了。專家說他到不了，要靠你們自己。', '最後一站。把箱子放到桌子中間。'] },
   case0: { who: '你們是阿琵請來的偵探', tx: ['昨天半夜，窩裡的蛋不見了。阿琵一整晚沒睡，把門口的腳印圍了起來，不准別人踩。', '蛋要一直保持溫暖。拖太久，裡面的寶寶會著涼。'], go: '天黑以前找到小偷，也找到蛋。', bt: ['出發了。阿琵把窩抱在胸前，說要跟你們一起去。', '第二站。第一個證人到了，他說那天晚上睡得不好。', '下午了。第二個證人的說法不太一樣。', '天快黑了。阿琵又問了一次：蛋還暖不暖？', '最後一站。真相就在你們的案件簿裡。'] },
   s2: { who: '你們是收到戲票的兩個人', tx: ['票上只寫了座位，沒有寫是誰寄的。你們在戲院門口第一次見面，不知道對方是誰。', '月光戲院今晚就要關門，明天一早開始拆。牆上貼著最後一場的片名：《月亮郵差》最後一集。'], go: '找出票是誰寄的，還有當年的電影為什麼沒有演完。', bt: ['出發了。兩張票的背面，好像都少了一半。', '第二站。你們發現，小時候都看過同一部電影。', '下午了。那個颱風夜，兩個人記得的不一樣。', '天快黑了。售票口的燈亮了，裡面沒有人。', '最後一站。再過一會兒就要開演了。'] },
   s3: { who: '你們是被霧困住的三個登山客', tx: ['昨晚霧太大，你們躲進山屋，門從裡面卡得好好的。睡前，四個杯子都洗乾淨了。', '早上醒來，四個杯子都用過，其中一個旁邊還有一攤水。可是屋子裡，從頭到尾只有三個人。'], go: '找出第四個杯子是誰用的，那個人又去了哪裡。', bt: ['出發了。霧還沒散，三個人都說自己睡得很好。', '第二站。有人說是鬼，有人說是忘了洗。', '下午了。原來三個人半夜都醒過一次。', '天快黑了。遠遠的地方，好像有鐘聲。', '最後一站。那個人可能還在等。'] },
@@ -74,6 +88,8 @@ export const STORY_BRIEF: Record<Id, Brief> = {
 }
 /** 每個故事兩種結局：成功、失敗。畫面裡的阿琵不會超過今天的人數 */
 export const STORY_ENDS: Record<Id, (n: number) => [[string, ...Scene], [string, ...Scene]]> = {
+  pin: n => [['接頭成功', () => `${CITY()}${DARK2}${GLOW(165, 90, 90)}${half(true, 74, 36, .95)}${half(false, 166, 36, .95)}${ap(0, 40, 156, 116)}${flipX(165, ap(1, 40, 156, 116, 'd1'))}${CONF(16)}`, '兩半票根接了起來。耳機沙沙兩聲，總部說：「聽到你們了。」'], ['接頭失敗', () => `${NIGHT()}<g class="leave">${ap(2 % n, 90, 116, 140, '', true)}</g>${ap(0, 6, 156, 112)}${half(false, 250, 180, .6)}`, '耳機裡只剩雜音。那個人走進人群，回頭笑了一下。']],
+  bomb: n => [['拆掉了', () => `${CITY()}${bombG(110, 20, 100)}${crew(n, 140, 118)}${CONF(34)}`, '滴答聲停了。專家終於趕到，手上還拿著{n}人份的宵夜。'], ['爆炸了', () => `${NIGHT()}${put(BOOM, 75, 10, 180, 180, 'pop')}${crew(n, 150, 116)}${CONF(44)}`, '砰！彩帶噴滿整桌。過了三秒，大家一起笑了出來。']],
   case0: n => [['蛋找回來了', () => `${CITY()}<g transform="translate(180 206)">${NEST}</g>${GLOW(240, 190, 60)}${eggG(196, 150, 88, 'shake')}${ap(1 % n, 40, 106, 150)}${CONF(18)}`, '蛋回到窩裡，還是暖的。阿琵把耳朵貼上去，裡面敲了兩下。'], ['蛋還沒找到', () => `${NIGHT()}<g transform="translate(180 206)">${NEST}</g>${ap(1 % n, 40, 106, 150)}${QM(226, 190)}`, '窩還是空的。阿琵把圍巾鋪在裡面，說要等到天亮。']],
   case1: n => [['布丁有著落了', () => `${INN}${[34, 125, 216].map((x, i) => put(PUD, x, 176, 80, 80, `rise d${i}`)).join('')}${GLOW(165, 90, 60)}${ap(1 % n, 112, 50, 118)}${CONF(20)}`, '那個人紅著臉，買了三個新的布丁回來。小客人的生日蠟燭點亮了。'], ['布丁沒了', () => `${INN}${DARK2}${ap(1 % n, 40, 100, 150)}<g transform="translate(206 200)"><path d="M0 0h50l-7 46H7z" fill="#fff" stroke="#2E2C29" stroke-width="3"/><path d="M6 36h38" stroke="#7A3F1D" stroke-width="6"/></g>${QM(222, 170)}`, '空杯子還是沒找到。小客人說沒關係，但是一直看著冰箱。']],
   s2: n => [['電影演完了', () => `${CINE(true)}${ap(1 % n, 34, 150, 116)}${flipX(165, ap(0 % n, 34, 150, 116, 'd1'))}${SODA(146, 176)}${CONF(14)}`, '你們坐回 F7 和 F8，中間放一瓶汽水、兩根吸管。燈暗下來，月亮亮了。'], ['沒有開演', () => `${CINE(false)}${DARK2}${ap(1 % n, 34, 150, 116)}${flipX(165, ap(0 % n, 34, 150, 116, 'd1'))}`, '等到最後，畫面還是黑的。隔天早上，工頭撕下牆上的海報，看到一個小洞，不知道裡面是什麼。']],

@@ -46,8 +46,8 @@ import { useAct } from './useAct'
 const props = defineProps<{ day: SecretDay; uid: string }>()
 const emit = defineEmits<{ close: [] }>()
 const { busy, run } = useAct()
-/** 只有這兩種玩法有超能力 */
-const mode = props.day.mode === 'spy' ? 'spy' : 'all'
+/** 只有這三種玩法有超能力 */
+const mode = props.day.mode === 'spy' || props.day.mode === 'pin' ? props.day.mode : 'all'
 const of = (id: CardId) => CARDS.find(c => c.id === id)!
 const name = (u: string) => props.day.names[u] || '旅伴'
 const players = computed(() => playersOf(props.day))
