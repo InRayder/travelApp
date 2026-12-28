@@ -3,12 +3,11 @@
     class="app-root h-[100dvh] flex relative overflow-hidden text-jp-dark font-sans bg-pattern-seigaiha"
     :class="[layoutMode === 'tablet-landscape' ? 'flex-row' : 'flex-col', `layout-${layoutMode}`]"
   >
-    <!-- 手機維持原本的頂部標題與底部導覽；iPad／桌面改用 TabletNav -->
-    <!-- 跨所有旅行的頁面（旅行護照、使用說明）不顯示目前行程的名稱，免得以為只看這一趟 -->
+    <!-- 手機每一頁都是一樣矮的頁首，加底部導覽；iPad／桌面改用 TabletNav -->
     <!-- 手札、五步規劃整個畫面都自己用，不放導覽；左上角可以返回 -->
-    <div v-if="isPhone && !isCrossTrip && !isFullPage" class="no-print">
-      <AppHeader v-if="!ownHeader" />
-      <div v-else class="h-[env(safe-area-inset-top)] bg-[#FDFCF6]"></div>
+    <div v-if="isPhone && !isFullPage" class="no-print shrink-0">
+      <AppHeader v-if="phoneHead && !ownHeader" v-bind="phoneHead" />
+      <div v-else-if="ownHeader" class="h-[env(safe-area-inset-top)] bg-[#FDFCF6]"></div>
       <component
         :is="readOnly.unlock ? 'button' : 'div'"
         v-if="readOnly"
@@ -22,7 +21,7 @@
       </component>
     </div>
     <div v-if="!isPhone && !isFullPage" class="no-print shrink-0 flex"><TabletNav :mode="layoutMode" /></div>
-    <div class="view-port flex-1 min-w-0 overflow-hidden relative" @scroll.capture="onViewScroll"> <!-- 內距由視圖處理 (Padding handled by views) -->
+    <div class="view-port flex-1 min-w-0 overflow-hidden relative"> <!-- 內距由視圖處理 (Padding handled by views) -->
       <RouterView />
       <!-- 頁面還在下載：馬上給提示，不然看起來像沒按到 -->
       <div v-if="routeLoading" class="no-print absolute inset-0 z-40 flex items-center justify-center bg-[#FDFCF6]/80" role="status" data-test="route-loading">
@@ -114,6 +113,7 @@ import { isFoolsPreview, markFoolsSeen, shouldPlayFools } from './utils/fools'
 import { useTripStore } from './stores/trip.ts'
 import { useTripListStore } from './stores/tripList.ts'
 import AppHeader from './components/AppHeader.vue'
+import { MENU_ITEMS } from './data/menuItems'
 import BottomNav from './components/BottomNav.vue'
 import PhoneHost from './components/phone/PhoneHost.vue'
 import { openFind, ownHeader } from './composables/usePhone'
@@ -244,6 +244,12 @@ const isMyPage = computed(() => /^\/pages(\/|$)/.test(route.path))
 const isConsent = computed(() => route.path === '/connect' && 'client_id' in route.query)
 /** 整個畫面都給它用的頁面：不放頁首、導覽和 AI 按鈕 */
 const isFullPage = computed(() => route.path === '/journal' || route.path === '/plan' || isConsent.value)
+/** 手機頁首寫什麼：頁名跟選單用同一個。自己的頁面（/pages/…）有自己的頁首，不放 */
+const phoneHead = computed(() => {
+  const title = route.path === '/connect' ? 'AI 提的修改' : MENU_ITEMS.find(i => i.to === route.path)?.label
+  if (!title) return null
+  return { title, trip: !isCrossTrip.value, note: ['/passport', '/wardrobe'].includes(route.path) ? '所有旅行' : undefined }
+})
 const aiAvailable = useAiAvailable()
 /** 這趟不能改的原因：封存了，或自己沒有編輯權限。跨所有旅行的頁面不用提 */
 const readOnly = computed(() => {
@@ -253,31 +259,6 @@ const readOnly = computed(() => {
     ? { icon: 'fa-solid fa-wallet', text: '共用行程：只能記帳', unlock: false }
     : { icon: 'fa-solid fa-eye', text: '共用行程：只能檢視', unlock: false }
 })
-
-/**
- * 手機頁首：任何頁面往下捲就縮小，捲回頂端再展開（原本只有行程、攻略、記帳各自處理）。
- * 捲動事件不會冒泡，所以在外層用 capture 統一接；用兩個門檻避免頁首高度改變時來回跳動。
- */
-let headerLockUntil = 0
-const onViewScroll = (e: Event) => {
-  if (!isPhone.value) return
-  const el = e.target as HTMLElement
-  if (!el || typeof el.scrollTop !== 'number') return
-  // 頁首縮放動畫（約 300ms）期間容器高度一直在變，這段時間的捲動事件不理會
-  if (Date.now() < headerLockUntil) return
-  const room = el.scrollHeight - el.clientHeight
-  if (!store.headerCollapsed) {
-    // 內容要夠長：縮小後多出約 60px 高度，可捲距離會變短；不夠長就不縮，避免縮了又被彈回頂端而一直抽動
-    if (el.scrollTop > 60 && room > 160) {
-      store.setHeaderCollapsed(true)
-      headerLockUntil = Date.now() + 400
-    }
-  } else if (el.scrollTop <= 8) {
-    store.setHeaderCollapsed(false)
-    headerLockUntil = Date.now() + 400
-  }
-}
-watch(() => route.path, () => { store.setHeaderCollapsed(false) })
 
 const handleInstallPrompt = (e: Event) => {
   // Prevent the mini-infobar from appearing on mobile
@@ -404,7 +385,7 @@ watch(() => authStore.isSignedIn, signedIn => { if (signedIn) void remindLineIte
 async function remindLineItems() {
   if (!wasLinked()) return
   await loadLine().catch(() => {})
-  if (unseenItems.value && route.path !== '/share') notify.add(`LINE 傳來 ${unseenItems.value} 份還沒看，到「更多 → 貼上分享」打開`, 'info', 8000)
+  if (unseenItems.value && route.path !== '/share') notify.add(`LINE 傳來 ${unseenItems.value} 份還沒看，到「更多 → 放進來」打開`, 'info', 8000)
 }
 
 // 連了 Claude 的：打開或切回 App 時看看有沒有提新的修改，同一份只提醒一次

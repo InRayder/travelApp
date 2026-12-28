@@ -1,8 +1,8 @@
 <template>
   <div class="print-scroll h-full flex flex-col bg-[#FDFCF6] text-[#2E2C29]" data-test="booklet-view">
-    <header class="no-print shrink-0 px-4 md:px-8 pt-4 md:pt-[max(22px,env(safe-area-inset-top))] pb-3 flex flex-wrap items-center gap-x-4 gap-y-2">
-      <button type="button" class="w-11 h-11 -ml-2 rounded-full grid place-items-center text-[#6E695F]" aria-label="返回" @click="goBack"><font-awesome-icon icon="fa-solid fa-chevron-left" /></button>
-      <div class="flex-1 min-w-0 -ml-3">
+    <header class="no-print shrink-0 px-4 md:px-8 pt-1 md:pt-[max(22px,env(safe-area-inset-top))] pb-3 flex flex-wrap items-center gap-x-4 gap-y-2">
+      <button type="button" class="hidden md:grid w-11 h-11 -ml-2 rounded-full place-items-center text-[#6E695F]" aria-label="返回" @click="goBack"><font-awesome-icon icon="fa-solid fa-chevron-left" /></button>
+      <div class="hidden md:block flex-1 min-w-0 -ml-3">
         <h1 class="text-2xl font-black leading-tight">口袋書</h1>
         <p class="text-sm text-[#6E695F]">出發前印一本，手機沒電也能玩</p>
       </div>

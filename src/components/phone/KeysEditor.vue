@@ -45,7 +45,7 @@ import { BAR_SIZE } from '../../data/menuItems'
 import { menuPrefs, saveMenu } from '../../services/menu'
 import { quickPrefs, saveQuick, slotsNow } from '../../services/quick'
 import { useTripStore } from '../../stores/trip'
-import { menuLayout, putBar } from '../../utils/menuPrefs'
+import { groupMenu, menuLayout, putBar } from '../../utils/menuPrefs'
 import { putSlot, quickChoices } from '../../utils/quickPrefs'
 import NavAvatar from '../tablet/NavAvatar.vue'
 import { homeBack } from '../../services/homeBack'
@@ -70,8 +70,8 @@ const used = computed(() => at.value.on === 'fan' ? slots.value : bar.value.map(
 
 const groups = computed<{ title: string; list: Choice[] }[]>(() => {
   if (at.value.on === 'fan') return actions.value.map(g => ({ title: g.title, list: g.list.map(a => ({ ...a, color: a.item?.color })) }))
-  const p = pages.value, all = [...p.bar, ...p.trip, ...p.added, ...p.mine]
-  return ([['這趟旅行', 'trip'], ['我加的', 'added'], ['我的', 'mine']] as const).map(([title, g]) => ({ title, list: all.filter(i => i.group === g) })).filter(g => g.list.length)
+  const p = pages.value
+  return groupMenu([...p.bar, ...p.more.flatMap(g => g.items)]).map(g => ({ title: g.title, list: g.items }))
 })
 
 function put(id: string) {

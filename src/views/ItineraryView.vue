@@ -170,7 +170,7 @@
 </template>
 
 <script setup lang="ts">
-import { ref, computed, onMounted, onUnmounted, nextTick, watch } from 'vue'
+import { ref, computed, onMounted, nextTick, watch } from 'vue'
 import { useTripStore } from '../stores/trip.ts'
 import { addMinutes, diffMinutes, parseTime, stringifyTime } from '../utils/time.ts'
 import { useNotificationStore } from '../stores/notification'
@@ -472,10 +472,6 @@ watch(() => route.query.stop, openFromQuery)
 watch(() => route.query.day, d => {
   const n = Number(d)
   if (d !== undefined && d !== null && store.days[n]) currentDayIndex.value = n
-})
-
-onUnmounted(() => {
-  store.setHeaderCollapsed(false)
 })
 
 // 行程被刪除後，避免選取索引超出範圍

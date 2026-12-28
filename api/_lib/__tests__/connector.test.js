@@ -382,6 +382,17 @@ describe('Claude 能用的工具', () => {
         }
     })
 
+    it('航班只能改機場的地點和圖釘，混了別的也不行', async () => {
+        const { access_token } = await connect('amy'), pin = { lat: 32.837, lng: 130.855 }
+        const flight = (more, type = 'update') => propose(access_token, [{ type, stop_id: 'f1', ...more }])
+        expect((await flight({ location: '熊本機場', ...pin })).status).toBe('waiting_for_user')
+        expect((await flight({ pin })).status).toBe('waiting_for_user')
+        for (const more of [{ time: '08:00' }, { ...pin, time: '08:00' }, { ...pin, move_to_day: 2 }, { transports: [] }, { title: 'x' }, { notes: 'x' }]) {
+            expect((await flight(more)).error, JSON.stringify(more)).toContain('航班')
+        }
+        expect((await flight({}, 'remove')).error).toContain('航班')
+    })
+
     it('放太久、退出行程、中斷 Claude 都會清掉；太多份時先擋住', async () => {
         const { access_token } = await connect('amy')
         const add = (i) => propose(access_token, [{ type: 'add', day: 1, title: `站${i}`, time: '08:00' }])

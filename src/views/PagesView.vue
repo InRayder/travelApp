@@ -1,8 +1,8 @@
 <template>
   <!-- 我的頁面：請 Claude 做的小網頁。清單在這裡，?make=1 是做新的、?make=<id> 是改那一頁 -->
   <div class="h-full overflow-y-auto bg-[#FDFCF6] text-[#33312D]" data-test="pages-view">
-    <div class="mx-auto max-w-[720px] px-4 pt-[max(16px,env(safe-area-inset-top))] pb-[calc(120px+env(safe-area-inset-bottom))]">
-      <header class="mb-4 flex items-center gap-2">
+    <div class="mx-auto max-w-[720px] px-4 pt-1 md:pt-[max(16px,env(safe-area-inset-top))] pb-[calc(120px+env(safe-area-inset-bottom))]">
+      <header class="mb-4 flex items-center gap-2" :class="making ? '' : 'max-md:hidden'">
         <RouterLink v-if="making" to="/pages" class="-ml-2 flex h-11 w-11 shrink-0 items-center justify-center rounded-full" aria-label="回我的頁面" data-test="pages-back"><font-awesome-icon icon="fa-solid fa-chevron-left" /></RouterLink>
         <h1 class="min-w-0 flex-1 text-2xl font-black">{{ !making ? '我的頁面' : editing ? `改「${editing.name}」` : '做一頁新的' }}</h1>
         <span v-if="!making && myPages.length" class="shrink-0 text-sm tabular-nums text-[#6E695F]">{{ myPages.length }} / {{ PAGE_LIMITS.pages }}</span>
@@ -36,6 +36,7 @@
 <script setup lang="ts">
 import { computed, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
+import { useOwnHeader } from '../composables/usePhone'
 import ConfirmModal from '../components/ConfirmModal.vue'
 import PageCard from '../components/pages/PageCard.vue'
 import SharedPages from '../components/pages/SharedPages.vue'
@@ -52,6 +53,8 @@ import { PAGE_LIMITS } from '../../shared/pageSpec'
 const route = useRoute(), router = useRouter(), notify = useNotificationStore()
 const dialog = useConfirmModal()
 const making = computed(() => !!route.query.make)
+// 做頁面時要留返回鍵，用自己的標題
+useOwnHeader(making)
 const editing = computed(() => pageOf(String(route.query.make || '')))
 const full = computed(() => myPages.value.length >= PAGE_LIMITS.pages)
 void syncPages()

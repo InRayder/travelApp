@@ -21,7 +21,7 @@
 </template>
 
 <script setup lang="ts">
-import { ref, onMounted, onUnmounted } from 'vue'
+import { ref, onMounted } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useTripStore } from '../stores/trip.ts'
 import ExpenseModal from '../components/ExpenseModal.vue'
@@ -96,8 +96,4 @@ const deleteExpense = () => {
   })
 }
 
-
-onUnmounted(() => {
-  store.setHeaderCollapsed(false)
-})
 </script>

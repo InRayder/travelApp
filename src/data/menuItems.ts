@@ -10,8 +10,7 @@ export interface MenuItem {
   /** 名稱容易搞混的，在「更多」裡多一行小字 */
   hint?: string
   icon: string
-  /** trip：只看目前這趟；mine：跨所有旅行；added：自己加的連結和頁面 */
-  group: 'trip' | 'mine' | 'added'
+  group: MenuGroup
   /** 打開頁面；沒有的話是 action */
   to?: string
   action?: MenuAction
@@ -39,25 +38,36 @@ export interface MenuLink {
   trip?: string
 }
 
+/** 「更多」照什麼時候用來分。順序就是畫面上的順序 */
+export type MenuGroup = 'out' | 'io' | 'keep' | 'added' | 'manage'
+export const MENU_GROUPS: { id: MenuGroup; title: string; note?: string }[] = [
+  { id: 'out', title: '出門用' },
+  { id: 'io', title: '放進來、帶出去' },
+  { id: 'keep', title: '留作紀念', note: '護照和衣櫃是所有旅行一起看' },
+  { id: 'added', title: '我加的', note: '連結會開新分頁' },
+  { id: 'manage', title: '管理' },
+]
+
 export const MENU_ITEMS: MenuItem[] = [
-  { id: 'today', to: '/today', label: '今天', icon: 'fa-solid fa-sun', group: 'trip' },
-  { id: 'itinerary', to: '/', label: '行程', icon: 'fa-solid fa-suitcase-rolling', group: 'trip' },
-  { id: 'guides', to: '/guides', label: '攻略', icon: 'fa-solid fa-book-open', group: 'trip' },
-  { id: 'accounting', to: '/accounting', label: '記帳', icon: 'fa-solid fa-calculator', group: 'trip' },
-  { id: 'checklist', to: '/checklist', label: '清單', icon: 'fa-solid fa-list-check', group: 'trip' },
-  { id: 'conversation', to: '/conversation', label: '會話', icon: 'fa-solid fa-comments', group: 'trip' },
-  { id: 'booklet', to: '/booklet', label: '口袋書', hint: '出發前印', icon: 'fa-solid fa-book-bookmark', group: 'trip' },
-  { id: 'journal', to: '/journal', label: '旅行手札', hint: '路上自己貼', icon: 'fa-solid fa-book-open-reader', group: 'trip' },
-  { id: 'recap', to: '/recap', label: '旅程回顧', hint: '回來後看', icon: 'fa-solid fa-images', group: 'trip' },
-  { id: 'secret', to: '/secret', label: '祕密行動', icon: 'fa-solid fa-user-secret', group: 'trip', secret: true },
-  { id: 'ai-snap', action: 'snap', label: 'AI 拍拍', icon: 'fa-solid fa-camera', group: 'trip', ai: true },
-  { id: 'takeout', to: '/takeout', label: '帶出去', icon: 'fa-solid fa-paper-plane', group: 'trip' },
-  { id: 'share', to: '/share', label: '貼上分享', icon: 'fa-solid fa-share-from-square', group: 'trip' },
-  { id: 'passport', to: '/passport', label: '旅行護照', icon: 'fa-solid fa-passport', group: 'mine' },
-  { id: 'trips', action: 'trips', label: '我的行程', icon: 'fa-solid fa-suitcase', group: 'mine' },
-  { id: 'pages', to: '/pages', label: '我的頁面', icon: 'fa-solid fa-puzzle-piece', group: 'mine' },
-  { id: 'help', to: '/help', label: '使用說明', icon: 'fa-solid fa-circle-question', group: 'mine' },
-  { id: 'settings', action: 'settings', label: '設定', icon: 'fa-solid fa-gear', group: 'mine' },
+  { id: 'today', to: '/today', label: '今天', icon: 'fa-solid fa-sun', group: 'out' },
+  { id: 'itinerary', to: '/', label: '行程', icon: 'fa-solid fa-suitcase-rolling', group: 'out' },
+  { id: 'guides', to: '/guides', label: '攻略', icon: 'fa-solid fa-book-open', group: 'out' },
+  { id: 'accounting', to: '/accounting', label: '記帳', icon: 'fa-solid fa-calculator', group: 'out' },
+  { id: 'checklist', to: '/checklist', label: '清單', icon: 'fa-solid fa-list-check', group: 'out' },
+  { id: 'conversation', to: '/conversation', label: '會話', icon: 'fa-solid fa-comments', group: 'out' },
+  { id: 'ai-snap', action: 'snap', label: 'AI 拍拍', icon: 'fa-solid fa-camera', group: 'out', ai: true },
+  { id: 'secret', to: '/secret', label: '祕密行動', icon: 'fa-solid fa-user-secret', group: 'out', secret: true },
+  { id: 'booklet', to: '/booklet', label: '口袋書', hint: '出發前印', icon: 'fa-solid fa-book-bookmark', group: 'out' },
+  { id: 'share', to: '/share', label: '放進來', icon: 'fa-solid fa-share-from-square', group: 'io' },
+  { id: 'takeout', to: '/takeout', label: '帶出去', icon: 'fa-solid fa-paper-plane', group: 'io' },
+  { id: 'journal', to: '/journal', label: '旅行手札', hint: '路上自己貼', icon: 'fa-solid fa-book-open-reader', group: 'keep' },
+  { id: 'recap', to: '/recap', label: '旅程回顧', hint: '回來後看', icon: 'fa-solid fa-images', group: 'keep' },
+  { id: 'passport', to: '/passport', label: '旅行護照', icon: 'fa-solid fa-passport', group: 'keep' },
+  { id: 'wardrobe', to: '/wardrobe', label: '阿琵的衣櫃', icon: 'fa-solid fa-shirt', group: 'keep' },
+  { id: 'trips', action: 'trips', label: '我的行程', icon: 'fa-solid fa-suitcase', group: 'manage' },
+  { id: 'pages', to: '/pages', label: '我的頁面', icon: 'fa-solid fa-puzzle-piece', group: 'manage' },
+  { id: 'help', to: '/help', label: '使用說明', icon: 'fa-solid fa-circle-question', group: 'manage' },
+  { id: 'settings', action: 'settings', label: '設定', icon: 'fa-solid fa-gear', group: 'manage' },
 ]
 
 /**

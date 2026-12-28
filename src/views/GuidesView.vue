@@ -55,7 +55,7 @@
 </template>
 
 <script setup lang="ts">
-import { ref, onUnmounted } from 'vue'
+import { ref } from 'vue'
 import { useTripStore } from '../stores/trip.ts'
 import { storeToRefs } from 'pinia'
 import { useRoute, useRouter } from 'vue-router'
@@ -204,6 +204,12 @@ const handleAddToItineraryConfirm = ({ dayIndex, time }: { dayIndex: number, tim
   useNotificationStore().add(`已加入第 ${dayIndex + 1} 天的行程`, 'success')
 }
 
+// 「放進來」選「攻略」過來的：直接打開匯入
+if (route.query.import) {
+  openImportModal()
+  void router.replace({ query: {} })
+}
+
 // Check for share target params
 if (route.query.title || route.query.text || route.query.url) {
   console.log('GuidesView received share params:', route.query)
@@ -218,8 +224,4 @@ if (route.query.title || route.query.text || route.query.url) {
   // Clear query params to prevent reopening on refresh
   router.replace({ query: {} })
 }
-
-onUnmounted(() => {
-  store.setHeaderCollapsed(false)
-})
 </script>

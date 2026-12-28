@@ -1,9 +1,9 @@
 <template>
   <div class="h-full overflow-y-auto bg-[#FDFCF6] text-[#33312D]" data-test="share-view">
-    <div class="max-w-[640px] mx-auto px-5 pt-6 md:pt-[max(28px,env(safe-area-inset-top))] pb-36">
+    <div class="max-w-[640px] mx-auto px-5 pt-1 md:pt-[max(28px,env(safe-area-inset-top))] pb-36">
       <header>
-        <div class="text-sm text-[#6E695F]">網站、IG、YouTube、截圖都可以</div>
-        <h1 class="mt-0.5 text-2xl md:text-[28px] font-black">分享進來</h1>
+        <div class="text-sm text-[#6E695F]">網站、IG、YouTube、截圖、訂單都可以</div>
+        <h1 class="hidden md:block mt-0.5 text-[28px] font-black">放進來</h1>
       </header>
 
       <!-- 剛加好一筆：畫面已清空，可以接著分享下一筆 -->
@@ -33,9 +33,6 @@
             <input type="file" accept="image/*" class="hidden" data-test="share-paste-file" @change="onPickImageGo" />
           </label>
         </div>
-        <button type="button" class="mt-2 w-full h-12 rounded-2xl bg-white border border-[#E4DCC6] text-sm font-bold flex items-center justify-center gap-2" data-test="share-order" @click="openOrderImport()">
-          <font-awesome-icon icon="fa-solid fa-file-import" />匯入訂單（PDF、行事曆檔、確認信）
-        </button>
         <p v-if="clipboardNote" class="mt-2 text-xs text-[#A05A2C]" data-test="share-clipboard-note">{{ clipboardNote }}</p>
         <textarea
           v-model="pasteText"
@@ -56,7 +53,17 @@
         </div>
       </section>
 
-      <template v-else>
+      <!-- 知道要放什麼的，直接選 -->
+      <section v-if="!content" class="mt-4 rounded-2xl bg-white border border-[#EEE8D8] px-4 pt-3 pb-1" data-test="share-imports">
+        <h2 class="pb-2 text-[15px] font-black">或是選一種</h2>
+        <button v-for="i in imports" :key="i.id" type="button" class="w-full min-h-16 py-2 border-t border-[#EEE8D8] flex items-center gap-3 text-left" :data-test="`share-${i.id}`" @click="i.open">
+          <span class="w-10 h-10 shrink-0 rounded-xl bg-[#F3ECDA] grid place-items-center"><font-awesome-icon :icon="i.icon" /></span>
+          <span class="flex-1 min-w-0"><b class="block text-base">{{ i.label }}</b><span class="block text-[13px] text-[#6E695F]">{{ i.sub }}</span></span>
+          <font-awesome-icon icon="fa-solid fa-chevron-right" class="shrink-0 text-xs text-[#B5A77F]" />
+        </button>
+      </section>
+
+      <template v-if="content">
         <!-- 分享的內容 -->
         <section class="mt-4 rounded-2xl bg-white border border-[#EEE8D8] p-3 flex gap-3" data-test="share-content">
           <img v-if="content.image" :src="content.image" alt="分享的圖片" class="w-20 h-20 rounded-xl object-cover shrink-0" />
@@ -195,6 +202,7 @@ import LineInbox from '../components/LineInbox.vue'
 import { useTripStore } from '../stores/trip'
 import { useNotificationStore } from '../stores/notification'
 import { useAiAvailable } from '../composables/useAiAvailable'
+import { openListImport } from '../composables/useListImport'
 import { openOrderImport } from '../composables/useOrderImport'
 import { openAiSnap } from '../composables/useAiSnap'
 import { shrinkImageDataUrl } from '../utils/imageResize'
@@ -211,6 +219,13 @@ const router = useRouter()
 const store = useTripStore()
 const notify = useNotificationStore()
 const aiAvailable = useAiAvailable()
+
+/** 三種匯入放一起；原本各頁的按鈕也都還在 */
+const imports = computed(() => [
+  { id: 'order', label: '訂單', sub: 'PDF、行事曆檔、確認信', icon: 'fa-solid fa-file-import', open: () => { if (store.guardEdit()) openOrderImport() } },
+  ...(aiAvailable.value ? [{ id: 'guide', label: '攻略', sub: '貼文、影片、網頁', icon: 'fa-solid fa-book-open', open: () => { if (store.guardEdit()) void router.push({ path: '/guides', query: { import: '1' } }) } }] : []),
+  { id: 'list', label: 'Google 地圖清單', sub: '放進這趟的備案', icon: 'fa-solid fa-map-location-dot', open: () => { if (store.guardEdit()) openListImport() } },
+])
 
 const content = ref<SharedContent | null>(null)
 const guess = ref<ShareGuess | null>(null)

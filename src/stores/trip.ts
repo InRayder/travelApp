@@ -109,7 +109,6 @@ export const useTripStore = defineStore('trip', {
         transportConflictIds: [] as string[],
         eventConflictIds: [] as string[],
         categories: createDefaultCategories(),
-        headerCollapsed: false,
         installPromptEvent: null as any // Store the beforeinstallprompt event
     }),
     getters: {
@@ -839,9 +838,6 @@ export const useTripStore = defineStore('trip', {
                     this.saveData()
                 }
             }
-        },
-        setHeaderCollapsed(collapsed: boolean) {
-            this.headerCollapsed = collapsed
         },
         /** 設定目的地；預設清單的國家會順便把幣別加進來並設成預設幣別 */
         setDestination(dest: Destination) {

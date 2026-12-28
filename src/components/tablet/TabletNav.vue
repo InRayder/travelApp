@@ -27,10 +27,10 @@
       </button>
     </nav>
     <div v-if="isMoreOpen" class="fixed inset-0 z-40" @click="isMoreOpen = false"></div>
-    <div v-if="isMoreOpen" class="fixed right-5 bottom-[calc(max(16px,env(safe-area-inset-bottom))+84px)] z-50 w-64 max-h-[70dvh] overflow-y-auto rounded-3xl bg-white shadow-2xl p-2">
-      <template v-for="g in groups" :key="g.title">
-        <div v-if="g.line" class="mx-3 my-1 border-t border-[#EDE6D3]"></div>
-        <div class="px-4 pt-2 pb-1 text-xs font-bold text-[#6E695F] truncate">{{ g.title }}・{{ g.note }}</div>
+    <div v-if="isMoreOpen" class="fixed right-5 bottom-[calc(max(16px,env(safe-area-inset-bottom))+84px)] z-50 w-72 max-h-[70dvh] overflow-y-auto rounded-3xl bg-white shadow-2xl p-2">
+      <template v-for="(g, i) in menu.more" :key="g.id">
+        <div v-if="i" class="mx-3 my-1 border-t border-[#EDE6D3]"></div>
+        <div class="px-4 pt-2 pb-1 text-xs font-bold text-[#6E695F] truncate">{{ g.title }}<template v-if="g.id === 'out' || g.note">・{{ g.id === 'out' ? store.title || '我的行程' : g.note }}</template></div>
         <button v-for="item in g.items" :key="item.id" type="button" class="more-item" :data-test="`more-${item.id}`" @click="pick(item)">
           <font-awesome-icon :icon="item.icon" class="w-5" /><span class="truncate">{{ item.label }}</span><span v-if="item.hint" class="text-xs font-normal text-[#6E695F] whitespace-nowrap">{{ item.hint }}</span><span v-if="item.isNew" class="px-1.5 rounded-full bg-[#C2363B] text-white text-[10px] font-bold">新</span>
         </button>
@@ -71,19 +71,15 @@ const isMoreOpen = ref(false)
 const isFindOpen = ref(false)
 
 const menu = computed(() => menuLayout(menuPrefs.value, { ai: aiAvailable.value, tripId: store.id, size: props.mode === 'tablet-landscape' ? undefined : BAR_SIZE.tablet }))
-const EDIT: MenuItem = { id: 'edit-menu', label: '編輯選單', icon: 'fa-solid fa-pen', group: 'mine' }
-const FIND: MenuItem = { id: 'find', label: '找東西', icon: 'fa-solid fa-magnifying-glass', group: 'mine' }
+const EDIT: MenuItem = { id: 'edit-menu', label: '編輯選單', icon: 'fa-solid fa-pen', group: 'manage' }
+const FIND: MenuItem = { id: 'find', label: '找東西', icon: 'fa-solid fa-magnifying-glass', group: 'manage' }
 const SETTINGS = MENU_ITEMS.find(i => i.id === 'settings')!
 /** 左側選單：選單列、我加的、更多。「我的行程」是最上面的頭像，「找東西」和「設定」固定在最下面 */
 const rail = computed(() => {
-  const { bar, added, trip, mine } = menu.value
-  return [[...bar, ...added, ...trip, ...mine.filter(i => i.id !== 'trips')].filter(i => i.id !== 'settings'), [FIND, EDIT, SETTINGS]]
+  const { bar, more } = menu.value, added = more.find(g => g.id === 'added')?.items || []
+  const rest = more.filter(g => g.id !== 'added').flatMap(g => g.items).filter(i => i.id !== 'trips')
+  return [[...bar, ...added, ...rest].filter(i => i.id !== 'settings'), [FIND, EDIT, SETTINGS]]
 })
-const groups = computed(() => [
-  { title: '這趟旅行', note: store.title || '我的行程', items: menu.value.trip },
-  { title: '我加的', note: '連結會開新分頁', items: menu.value.added },
-  { title: '我的', note: '跨所有旅行', items: menu.value.mine },
-].filter(g => g.items.length).map((g, i) => ({ ...g, line: i > 0 })))
 const isSecondaryActive = computed(() => inMore(menu.value, route.path))
 
 const editMenu = () => {
@@ -109,7 +105,7 @@ const openStop = (day: number, e: Event) => {
 </script>
 
 <style scoped>
-.rail-group { width: 100%; display: flex; flex-direction: column; align-items: center; gap: 2px; }
+.rail-group { width: 100%; display: flex; flex-direction: column; align-items: center; }
 /* 真的放不下時，上下緣會亮一點，看得出還可以捲；捲到底就不見 */
 .rail-group:first-of-type {
   background:
