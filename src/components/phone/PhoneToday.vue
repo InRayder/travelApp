@@ -16,43 +16,45 @@
     </div>
     <div v-else class="h-2.5"></div>
 
-    <div ref="deck" class="deck flex gap-2.5 overflow-x-auto no-scrollbar snap-x snap-mandatory overscroll-x-contain px-[18px]" :class="{ 'is-tight': height < 400 }" :style="{ height: height + 'px' }" data-test="today-deck" @scroll.passive="onScroll">
+    <div ref="deck" class="deck flex gap-2.5 overflow-x-auto no-scrollbar snap-x snap-mandatory overscroll-x-contain px-[18px]" :class="{ 'is-tight': height < 400 }" :style="{ height: height + 'px', '--card-h': height + 'px' }" data-test="today-deck" @scroll.passive="onScroll">
       <article v-for="(e, i) in events" :key="e.id || i" class="card ap-scene" :class="{ 'ap-rest': i !== sel || !awake, 'td-on': jumping && i === sel }" :style="{ background: art(e).bg, color: art(e).ink }" :aria-label="e.title" :data-stop="e.id" :data-test="e === next ? 'today-next' : 'today-card'">
-        <svg v-if="Math.abs(i - sel) <= 1" aria-hidden="true" viewBox="0 0 600 490" preserveAspectRatio="xMidYMax slice" class="scene" v-html="dress(art(e).art)"></svg>
-        <button type="button" class="absolute left-[30%] top-[40%] w-[46%] h-[26%] rounded-3xl" aria-label="讓阿琵跳一下" data-test="today-jump" @click="jump"></button>
-        <div class="relative px-4 pt-3.5 pointer-events-none">
+        <div class="relative z-[1] px-4 pt-3.5 pointer-events-none">
           <span class="text-[15px] font-bold tabular-nums">{{ e === next ? '下一站・' : e === nowNext.current ? '現在・' : '' }}{{ time(e.time) }}{{ e.endTime ? `–${time(e.endTime)}` : '' }}</span>
           <h2 class="title font-black line-clamp-2 break-words">{{ e.title }}</h2>
           <p v-if="note(e)" class="text-[15px] truncate" data-test="today-hero-note">{{ note(e) }}</p>
           <span v-if="chip(e)" class="chip" :class="e === next && near && canCheckIn ? 'outline-3 outline-[#2E2C29]' : ''" :data-test="e === next ? 'today-leave' : 'today-chip'">{{ chip(e) }}</span>
         </div>
-        <div class="relative mt-auto px-3 pb-3 flex flex-col gap-2">
-          <div class="flex gap-1.5 flex-wrap">
-            <PassButton v-if="passOf(e)" :pass="passOf(e)!" />
-            <component :is="l.url ? 'a' : 'button'" v-for="l in linksOf(e).slice(0, (height < 400 ? 3 : 4) - (passOf(e) ? 1 : 0))" :key="l.id" v-bind="l.url ? { href: l.url, target: '_blank', rel: 'noopener' } : { type: 'button' }" class="pill" :data-test="`stop-${l.id}`" @click="l.act?.()"><font-awesome-icon :icon="l.icon" class="text-xs" />{{ l.label }}</component>
-            <button v-if="canCheckIn && nowNext.here && e === nowNext.current && !recOf(e)?.l" type="button" class="pill" data-test="today-left" @click="left(e)">離開了</button>
+        <div class="relative mt-auto px-3 pb-3">
+          <CardScene v-if="Math.abs(i - sel) <= 1" :art="dress(art(e).art)" />
+          <button type="button" class="jump" aria-label="讓阿琵跳一下" data-test="today-jump" @click="jump"></button>
+          <div class="relative flex flex-col gap-2 pointer-events-none *:pointer-events-auto">
+            <div class="flex gap-1.5 flex-wrap">
+              <PassButton v-if="passOf(e)" :pass="passOf(e)!" />
+              <component :is="l.url ? 'a' : 'button'" v-for="l in linksOf(e).slice(0, (height < 400 ? 3 : 4) - (passOf(e) ? 1 : 0))" :key="l.id" v-bind="l.url ? { href: l.url, target: '_blank', rel: 'noopener' } : { type: 'button' }" class="pill" :data-test="`stop-${l.id}`" @click="l.act?.()"><font-awesome-icon :icon="l.icon" class="text-xs" />{{ l.label }}</component>
+              <button v-if="canCheckIn && nowNext.here && e === nowNext.current && !recOf(e)?.l" type="button" class="pill" data-test="today-left" @click="left(e)">離開了</button>
+            </div>
+            <div class="grid grid-cols-3 gap-1.5">
+              <button type="button" class="act" data-test="today-how" @click="openSheet('how', { day: dayIndex, event: e })"><font-awesome-icon icon="fa-solid fa-route" />怎麼去</button>
+              <button type="button" class="act" :class="ticketsOf(e.id).length ? 'is-dark' : ''" :aria-label="ticketLabel(e)" data-test="today-ticket" @click="openTickets(e)"><font-awesome-icon icon="fa-solid fa-qrcode" />{{ ticketsOf(e.id).length ? '票券' : '放票券' }}</button>
+              <button type="button" class="act" data-test="today-expense" @click="pay(e)"><font-awesome-icon icon="fa-solid fa-calculator" />記帳</button>
+            </div>
+            <template v-if="canCheckIn && e.id">
+              <button v-if="recOf(e)" type="button" class="big bg-[#2F6B33] text-white text-[16px]" data-test="today-arrived" @click="arrivedId = e.id!"><font-awesome-icon icon="fa-solid fa-check" class="mr-2" />{{ doneText(e) }}</button>
+              <button v-else type="button" class="big bg-[#E6B422] text-[#2E2C29] text-[21px]" :aria-label="`到${e.title}了`" data-test="today-arrive" @click="arrive(e)">到了</button>
+            </template>
           </div>
-          <div class="grid grid-cols-3 gap-1.5">
-            <button type="button" class="act" data-test="today-how" @click="openSheet('how', { day: dayIndex, event: e })"><font-awesome-icon icon="fa-solid fa-route" />怎麼去</button>
-            <button type="button" class="act" :class="ticketsOf(e.id).length ? 'is-dark' : ''" :aria-label="ticketLabel(e)" data-test="today-ticket" @click="openTickets(e)"><font-awesome-icon icon="fa-solid fa-qrcode" />{{ ticketsOf(e.id).length ? '票券' : '放票券' }}</button>
-            <button type="button" class="act" data-test="today-expense" @click="pay(e)"><font-awesome-icon icon="fa-solid fa-calculator" />記帳</button>
-          </div>
-          <template v-if="canCheckIn && e.id">
-            <button v-if="recOf(e)" type="button" class="big bg-[#2F6B33] text-white text-[16px]" data-test="today-arrived" @click="arrivedId = e.id!"><font-awesome-icon icon="fa-solid fa-check" class="mr-2" />{{ doneText(e) }}</button>
-            <button v-else type="button" class="big bg-[#E6B422] text-[#2E2C29] text-[21px]" :aria-label="`到${e.title}了`" data-test="today-arrive" @click="arrive(e)">到了</button>
-          </template>
         </div>
       </article>
 
       <article class="card ap-scene" :class="{ 'ap-rest': sel !== events.length || !awake }" :style="{ background: end.bg, color: end.ink }" data-test="today-end">
-        <svg v-if="sel >= events.length - 1" aria-hidden="true" viewBox="0 0 600 490" preserveAspectRatio="xMidYMax slice" class="scene" v-html="dress(end.art)"></svg>
-        <div class="relative px-4 pt-3.5">
+        <div class="relative z-[1] px-4 pt-3.5">
           <span class="text-[15px] font-bold">{{ !events.length ? '今天沒有排行程' : todo ? `還有 ${todo} 站沒走` : '今天走完了' }}</span>
           <h2 class="title font-black">{{ lastDay ? '回家囉' : !events.length || !todo ? '好好休息' : '走完就休息' }}</h2>
           <p class="text-[15px] line-clamp-2">{{ lastDay ? '這趟的回顧可以看了' : tomorrowFirst ? `明天 ${time(tomorrowFirst.time)} ${tomorrowFirst.title}` : '明天還沒排行程' }}</p>
         </div>
         <div class="relative mt-auto px-3 pb-3">
-          <RouterLink :to="lastDay ? '/recap' : { path: '/', query: { day: String(events.length ? dayIndex + 1 : dayIndex) } }" class="big bg-[#E6B422] text-[#2E2C29] text-[17px] flex items-center justify-center" data-test="today-plan">{{ lastDay ? '看回顧' : events.length ? '看明天的行程' : '看行程' }}</RouterLink>
+          <CardScene v-if="sel >= events.length - 1" :art="dress(end.art)" />
+          <RouterLink :to="lastDay ? '/recap' : { path: '/', query: { day: String(events.length ? dayIndex + 1 : dayIndex) } }" class="relative big bg-[#E6B422] text-[#2E2C29] text-[17px] flex items-center justify-center" data-test="today-plan">{{ lastDay ? '看回顧' : events.length ? '看明天的行程' : '看行程' }}</RouterLink>
         </div>
       </article>
     </div>
@@ -93,6 +95,7 @@ import StaySheet from '../today/StaySheet.vue'
 import TodaySheet from '../today/TodaySheet.vue'
 import WeatherSheet from '../today/WeatherSheet.vue'
 import { useTabletItinerary } from '../tablet/useTabletItinerary'
+import CardScene from './CardScene.vue'
 import PassButton from './PassButton.vue'
 import { useStopLinks } from './useStopLinks'
 import '../mascot/mascot.css'
@@ -232,8 +235,8 @@ onBeforeUnmount(() => { watcher?.disconnect(); timers.forEach(clearTimeout) })
 </script>
 
 <style scoped>
-.card { position: relative; flex: 0 0 calc(100% - 12px); scroll-snap-align: center; border-radius: 26px; overflow: hidden; display: flex; flex-direction: column; }
-.scene { position: absolute; inset-inline: 0; bottom: 0; width: 100%; height: calc(100% - 60px); pointer-events: none; }
+.card { container-type: inline-size; position: relative; flex: 0 0 calc(100% - 12px); scroll-snap-align: center; border-radius: 26px; overflow: hidden; display: flex; flex-direction: column; }
+.jump { position: absolute; left: 40%; bottom: calc(100% - 4cqw); width: 42%; height: 34cqw; border-radius: 24px; }
 .title { font-size: 29px; line-height: 1.2; }
 .is-tight .title { font-size: 23px; }
 .chip { display: inline-block; margin-top: 6px; padding: 5px 13px; border-radius: 13px; background: #FFFDF6; color: #2E2C29; font-size: 17px; font-weight: 900; font-variant-numeric: tabular-nums; }
