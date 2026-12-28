@@ -153,8 +153,15 @@ service cloud.firestore {
 
     // 圖鑑：每人每趟一份「去了哪些地方」，只有本人能讀寫
     // 上限跟 src/utils/collection.ts 的 FACTS_LIMITS 一致
+    function secOk(s) {
+      return s is map && s.keys().hasOnly(['films', 'tickets', 'days'])
+        && s.get('films', []) is list && s.get('films', []).size() <= 60
+        && s.get('tickets', []) is list && s.get('tickets', []).size() <= 60
+        && s.get('days', []) is list && s.get('days', []).size() <= 60;
+    }
     function collectionOk(d) {
-      return d.keys().hasOnly(['v', 'title', 'start', 'end', 'places', 'moves', 'hits', 'with', 'updatedAt'])
+      return d.keys().hasOnly(['v', 'title', 'start', 'end', 'places', 'moves', 'hits', 'with', 'sec', 'updatedAt'])
+        && secOk(d.get('sec', {}))
         && d.get('with', 'none') in ['solo', 'couple', 'family', 'friends', 'none']
         && d.v is int
         && d.title is string && d.title.size() <= 60

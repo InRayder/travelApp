@@ -17,6 +17,7 @@
             <p v-for="(t, u) in day.end.tasks" :key="u" class="mt-1.5"><b>{{ day.names[u] }}{{ day.mode === 'spy' ? '是臥底' : '' }}</b>：{{ t }}<span class="block text-sm opacity-80">{{ day.end.done[u] ? '有做到' : '沒做到' }}，{{ day.end.hit[u] ? day.mode === 'spy' ? '被抓到' : '被猜中' : day.mode === 'spy' ? '沒被抓到' : '沒被猜中' }}</span></p></section>
           <details v-else class="fold" data-test="plot-truth"><summary>{{ goesOn(day) ? '那天晚上確認的事' : '真相和每一題的說明' }}</summary><StoryReveal class="pt-2" :day="day" again /></details>
           <button v-if="!goesOn(day)" type="button" class="night rounded-[18px] min-h-[64px] px-4 flex items-center gap-3 text-left" data-test="plot-end" @click="film = 'end'"><font-awesome-icon icon="fa-solid fa-play" class="text-[#F2C94C]" /><span><small class="block opacity-80">結局</small><b>{{ ending(storyOf(day), won(day), day.players.length).title }}</b></span></button>
+          <AwardCard :key="day.date" :day="day" />
           <DayStars :day="day" />
         </template>
         <p v-else class="text-[15px] text-[#6A645A]">今晚揭曉後，真相和結局才會放進來。</p>
@@ -31,6 +32,7 @@ import { EVENTS, FEELS, GAMES } from '../../data/secretTasks'
 import { clueLines, loadDay, notesDay, pastDays, readNotes } from '../../services/secret'
 import { dayTitle, fillN, hasTasks, letterNo, storyOf } from '../../utils/secret'
 import { goesOn } from '../../utils/secretScript'
+import AwardCard from './award/AwardCard.vue'
 import BoardPosts from './BoardPosts.vue'
 import DayStars from './DayStars.vue'
 import DocList from './DocList.vue'

@@ -50,6 +50,8 @@ export interface SecretEnd {
   fakes: Record<string, string>
   /** 今天用掉的任務，之後先不再出現 */
   used: number[]
+  /** 偵探任務的真相：誰、哪裡，第幾個 */
+  ans?: number[]
 }
 export type SecretPhase = 'play' | 'reveal' | 'done'
 export interface SecretDay {
@@ -321,10 +323,11 @@ export function settle(d: SecretDay, s: Secrets): SecretEnd {
     const t = s.hands[u] && taskOf(s.hands[u])
     if (t) { tasks[u] = t.t; done[u] = !!s.votes[u]?.done && agreed(d, u) }
   }
-  let who = spy ? [spy] : []
+  let who = spy ? [spy] : [], ans: number[] | undefined
   if (d.mode === 'case') {
     const c = settleCase(d, s, add)
     who = c.who
+    ans = c.ans
     Object.assign(done, c.done)
     Object.assign(hit, c.hit)
   } else if (d.mode === 'script') Object.assign(done, (crimeOf(d) ? settleCrime : settleScript)(d, s, add))
@@ -368,7 +371,7 @@ export function settle(d: SecretDay, s: Secrets): SecretEnd {
     if (d.goalOk) add(u, 1, '全隊目標')
   }
   return {
-    who, tasks, done, hit, lines,
+    who, tasks, done, hit, lines, ...(ans ? { ans } : {}),
     stars: Object.fromEntries(d.players.map(u => [u, lines[u].reduce((a, x) => a + x.n, 0)])),
     fakes: Object.fromEntries(d.players.filter(u => s.cards[u]?.fake).map(u => [u, s.cards[u].fake!])),
     used: d.players.map(u => s.hands[u] && taskOf(s.hands[u])?.i).filter((i): i is number => typeof i === 'number' && i >= 0),
@@ -435,6 +438,7 @@ export function readDay(raw: unknown, date: string): SecretDay | null {
       who: strs(e.who, 6), tasks: mapOf(e.tasks, x => str(x, 80)), done: mapOf(e.done, x => x === true), hit: mapOf(e.hit, x => x === true), stars: mapOf(e.stars, int),
       lines: mapOf(e.lines, x => (Array.isArray(x) ? x : []).slice(0, 20).map(obj).map(l => ({ n: int(l.n), t: str(l.t, 60) }))),
       fakes: mapOf(e.fakes, x => str(x, 60)), used: (Array.isArray(e.used) ? e.used : []).slice(0, 12).map(int),
+      ...(Array.isArray(e.ans) ? { ans: e.ans.slice(0, 2).map(int) } : {}),
     } } : {}),
   }
 }

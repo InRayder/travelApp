@@ -43,7 +43,7 @@
           <template v-else-if="day.phase === 'play' && day.shown.includes('v')"><NightVote v-if="hasTasks(day)" :day="day" /><StoryVote v-else :day="day" /></template>
           <DayPanel v-else-if="day.phase === 'play'" :day="day" :now="now" :fresh="fresh" @games="games = true" @board="tab = 'board'" />
           <EndFilm v-else-if="!goesOn(day) && !isSeen(day.date, 'end')" :day="day" @done="markSeen(day.date, 'end')" />
-          <template v-else><p v-if="goesOn(day)" class="rounded-2xl bg-[#FBF0CB] px-4 py-3" data-test="secret-tomorrow"><b>{{ dayTitle(day) }}還沒完。</b>明天打開這裡，按「接著玩」，沒人演的本子會在路上輪流撿到。</p><DayStars :day="day" /><button type="button" class="btn" @click="tab = 'plot'">看今天的劇情</button><button type="button" class="btn line" @click="games = true">再玩個小遊戲</button></template>
+          <template v-else><p v-if="goesOn(day)" class="rounded-2xl bg-[#FBF0CB] px-4 py-3" data-test="secret-tomorrow"><b>{{ dayTitle(day) }}還沒完。</b>明天打開這裡，按「接著玩」，沒人演的本子會在路上輪流撿到。</p><AwardCard :day="day" /><DayStars :day="day" /><button type="button" class="btn" @click="tab = 'plot'">看今天的劇情</button><button type="button" class="btn line" @click="games = true">再玩個小遊戲</button></template>
         </template>
       </template>
     </div>
@@ -53,6 +53,7 @@
 <script setup lang="ts">
 import { computed, nextTick, onBeforeUnmount, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
+import AwardCard from '../components/secret/award/AwardCard.vue'
 import CaseBoard from '../components/secret/CaseBoard.vue'
 import DayPanel from '../components/secret/DayPanel.vue'
 import DayStars from '../components/secret/DayStars.vue'

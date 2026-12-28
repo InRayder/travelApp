@@ -300,8 +300,10 @@ export async function placeBet(date: string, uid: string, n: number) {
 export const setPub = (date: string, i: number, yes: boolean) => patchDay(date, { [`pub.p${i}`]: yes ? 'y' : 'n' })
 /** 兩天的劇本不等明天，當晚就說出真相 */
 export const sayTonight = (date: string) => patchDay(date, { fin: true })
+/** 這趟的城市；沒填就用故事裡的月見 */
+export const cityName = (city?: string) => city?.split(/[、,／/]/)[0].trim().slice(0, 12) || '月見'
 /** 劇本裡的城市，換成這趟的 */
-export const inCity = (t: string) => t.replace(/\{城\}/g, useTripStore().settings.destination?.city?.split(/[、,／/]/)[0].trim().slice(0, 12) || '月見')
+export const inCity = (t: string) => t.replace(/\{城\}/g, cityName(useTripStore().settings.destination?.city))
 /** 範例行程的旅伴：先貼一句閒話，再貼手上看得到的關鍵句 */
 function botPosts(date: string) {
   const d = secret.days[date]

@@ -66,7 +66,10 @@ export const keepers = (d: SecretDay, x: Item) => detectives(d).filter(u => hold
 export const CASE_QS = 5
 export const broke = (k: number, t: CaseTruth, a: number[]) => a[2] === t.liar && t.ord[a[3]] === 'd' && (a[4] === 1 || (a[4] === 2 && !!CASES[k].fl[t.fl].s))
 const more = (n: number, of: number) => n * 2 > of
-export interface CaseResult { who: string[]; hit: Record<string, boolean>; done: Record<string, boolean> }
+/** ans 真相：誰、哪裡，第幾個。票根要寫 */
+export interface CaseResult { who: string[]; hit: Record<string, boolean>; done: Record<string, boolean>; ans?: number[] }
+/** 破案：過半的偵探前兩題都答對 */
+export const solved = (d: SecretDay) => { const l = detectives(d); return more(l.filter(u => d.end?.done[u]).length, l.length) }
 export function settleCase(d: SecretDay, s: Secrets, add: (u: string, n: number, t: string) => void): CaseResult {
   const k = d.k ?? 0, t = readTruth(s.env?.z), dets = detectives(d), got = CASES[k].got
   if (!t) return { who: [], hit: {}, done: {} }
@@ -94,5 +97,5 @@ export function settleCase(d: SecretDay, s: Secrets, add: (u: string, n: number,
     if (caught) add(honest, 1, '大家相信你')
     done[honest] = solved
   }
-  return { who: [liar], hit: { [liar]: caught }, done }
+  return { who: [liar], hit: { [liar]: caught }, done, ans: [t.c, t.h] }
 }

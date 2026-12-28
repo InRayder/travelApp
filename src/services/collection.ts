@@ -14,6 +14,7 @@ import { syncState } from './cloudSync'
 import { diary, type DiaryEntry } from './diary'
 import { journalDone, journalId } from './journal'
 import { diariesOfTrip, passportEntries } from './passport'
+import { cityName, onePhone, secret, secretOn } from './secret'
 import { stampBox } from './stampBox'
 import { useAuthStore } from '../stores/auth'
 import { useNotificationStore } from '../stores/notification'
@@ -22,6 +23,7 @@ import { useTripStore } from '../stores/trip'
 import { normalizeSavedTrip } from '../stores/tripCore/migrations'
 import { createDefaultCurrencies } from '../stores/tripCore/defaults'
 import { buildCollection, buildTripFacts, factsFromPassport, factsKey, FACTS_VERSION, needsRegions, stickerLabel, type AirportTable, type Companion, type Picks, type RegionData, type TripFacts } from '../utils/collection'
+import { SECRET_ACHIEVEMENTS, type AchievementId } from '../data/achievements'
 import { localIsoDate } from '../utils/today'
 
 const KEY = 'easy_trip_collection_v1:'
@@ -67,7 +69,7 @@ function loadRegions() {
     }).catch(e => { regionsLoading = null; console.warn('[collection] 縣市資料載不到，晚點再補縣市貼紙', e) })
     return regionsLoading
 }
-export const collection = computed(() => buildCollection(allFacts.value, { stamps: stampBox.list.map(s => s.createdAt), picks: picks.data.value.picks, regions: regionData.value }))
+export const collection = computed(() => buildCollection(allFacts.value, { stamps: stampBox.list.map(s => s.createdAt), picks: picks.data.value.picks, regions: regionData.value, secret: secretOn.value }))
 
 // ---- 雲端 ----
 let unsub: (() => void) | null = null
@@ -169,6 +171,11 @@ export function saveFacts(id: string, facts: TripFacts, cloud: boolean) {
     // 手札只存在一台裝置：別台裝置算不到，已經拿到的先留著
     if (before?.hits?.book && !facts.hits.book) facts.hits.book = before.hits.book
     if (before?.with && !facts.with) facts.with = before.with
+    // 祕密行動只有打開那趟行程時讀得到（共用一支手機的，只有那支有）：沒算到就留著以前的
+    if (before?.sec && !facts.sec) {
+        facts.sec = before.sec
+        for (const [k, d] of Object.entries(before.hits)) if (SECRET_ACHIEVEMENTS.has(k)) facts.hits[k as AchievementId] = d
+    }
     if (before && factsKey(before) === factsKey(facts)) return
     if (cloud) {
         if (!box.uid) return
@@ -190,12 +197,12 @@ const bump = ref(0)
 export const recheckCollection = () => { bump.value++ }
 
 type TripLike = Pick<ReturnType<typeof normalizeSavedTrip>, 'title' | 'startDate' | 'days' | 'expenses' | 'travelers' | 'settings'> & { currencies?: ReturnType<typeof normalizeSavedTrip>['currencies'] }
-async function factsOf(trip: TripLike, o: { /** 手札代號 */ journal: string; stops: Parameters<typeof buildTripFacts>[0]['actual']; diaries: DiaryEntry[]; myUid: string; now?: Date }) {
+async function factsOf(trip: TripLike, o: { /** 手札代號 */ journal: string; stops: Parameters<typeof buildTripFacts>[0]['actual']; diaries: DiaryEntry[]; myUid: string; secret?: Parameters<typeof buildTripFacts>[0]['secret']; now?: Date }) {
     const [table, done] = await Promise.all([loadAirports(), journalDone(o.journal).catch(() => false)])
     return buildTripFacts({
         title: trip.title, startDate: trip.startDate, days: trip.days, actual: o.stops, diaries: o.diaries, myUid: o.myUid,
         people: Math.max(1, trip.travelers.length), budget: trip.settings.budget, expenses: trip.expenses,
-        base: trip.settings.currency || 'JPY', currencies: trip.currencies || createDefaultCurrencies(), airports: table, bookDone: done, now: o.now,
+        base: trip.settings.currency || 'JPY', currencies: trip.currencies || createDefaultCurrencies(), airports: table, bookDone: done, secret: o.secret, now: o.now,
     })
 }
 
@@ -224,15 +231,17 @@ export function startCollection() {
         if (meta.cloud && (!box.uid || syncState.tripId !== id || syncState.status !== 'synced')) return null
         return { id, cloud: !!meta.cloud }
     })
+    /** 這趟玩完的每一天 */
+    const played = () => secret.tripId === ready.value?.id ? Object.values(secret.days).filter(d => d.end) : []
     let timer: ReturnType<typeof setTimeout> | undefined
-    watch(() => ready.value && JSON.stringify([ready.value, today.value, bump.value, store.title, store.startDate, store.days, store.expenses, store.travelers.length, store.settings.budget, actual.stops, Object.values(diary.entries).map(e => [e.date, e.uid, !!e.text, e.photos?.length])]), key => {
+    watch(() => ready.value && JSON.stringify([ready.value, played().map(d => d.date), store.settings.destination?.city, today.value, bump.value, store.title, store.startDate, store.days, store.expenses, store.travelers.length, store.settings.budget, actual.stops, Object.values(diary.entries).map(e => [e.date, e.uid, !!e.text, e.photos?.length])]), key => {
         clearTimeout(timer)
         if (!key) return
         timer = setTimeout(async () => {
             const r = ready.value
             if (!r) return
             try {
-                const facts = await factsOf(store, { journal: journalId(r.id, r.cloud ? box.uid : ''), stops: actual.stops, diaries: Object.values(diary.entries), myUid: diary.myId })
+                const facts = await factsOf(store, { journal: journalId(r.id, r.cloud ? box.uid : ''), stops: actual.stops, diaries: Object.values(diary.entries), myUid: diary.myId, secret: { days: played(), me: onePhone.value ? null : secret.uid, city: cityName(store.settings.destination?.city) } })
                 if (facts && ready.value?.id === r.id) saveFacts(r.id, facts, r.cloud)
             } catch (e) { console.warn('[collection] 沒有算好', e) }
         }, 1500)

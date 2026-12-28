@@ -64,6 +64,14 @@ describe('圖鑑的存取', () => {
         saveFacts('t1', facts({ title: '改名' }), false)
         expect(allFacts.value.t1).toMatchObject({ title: '改名', hits: { book: '2026-01-08' } })
     })
+    it('祕密行動的資料還沒載入時重算，海報和成就不會不見', () => {
+        startCollection()
+        const sec = { films: [{ s: 's3' as const, d: '2026-01-05', c: '高雄', p: ['小安'], top: [], ok: 1 as const, at: [] }], tickets: [], days: [] }
+        saveFacts('t1', facts({ hits: { first: '2026-01-04', mission: '2026-01-05' }, sec }), false)
+        saveFacts('t1', facts({ title: '改名' }), false)
+        expect(allFacts.value.t1).toMatchObject({ title: '改名', sec, hits: { mission: '2026-01-05' } })
+        expect(collection.value.films).toHaveLength(1)
+    })
     it('選了和誰去：拿到成就，重算行程不會不見', () => {
         startCollection()
         saveFacts('t1', facts(), false)
