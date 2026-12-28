@@ -29,7 +29,7 @@
         <div class="relative mt-auto px-3 pb-3 flex flex-col gap-2">
           <div class="flex gap-1.5 flex-wrap">
             <PassButton v-if="passOf(e)" :pass="passOf(e)!" />
-            <component :is="l.url ? 'a' : 'button'" v-for="l in linksOf(e).slice(0, passOf(e) ? 2 : 3)" :key="l.id" v-bind="l.url ? { href: l.url, target: '_blank', rel: 'noopener' } : { type: 'button' }" class="pill" :data-test="`stop-${l.id}`" @click="l.act?.()"><font-awesome-icon :icon="l.icon" class="text-xs" />{{ l.label }}</component>
+            <component :is="l.url ? 'a' : 'button'" v-for="l in linksOf(e).slice(0, (height < 400 ? 3 : 4) - (passOf(e) ? 1 : 0))" :key="l.id" v-bind="l.url ? { href: l.url, target: '_blank', rel: 'noopener' } : { type: 'button' }" class="pill" :data-test="`stop-${l.id}`" @click="l.act?.()"><font-awesome-icon :icon="l.icon" class="text-xs" />{{ l.label }}</component>
             <button v-if="canCheckIn && nowNext.here && e === nowNext.current && !recOf(e)?.l" type="button" class="pill" data-test="today-left" @click="left(e)">離開了</button>
           </div>
           <div class="grid grid-cols-3 gap-1.5">
