@@ -15,8 +15,8 @@
 
       <template v-else-if="s">
         <section v-if="!night" class="night rounded-[18px] px-4 py-3.5" data-test="script-truth"><p v-for="x in s.truth" :key="x" class="my-1.5 leading-relaxed">{{ inCity(x) }}</p></section>
-        <section v-for="(q, i) in list" :key="i" class="box"><h3 class="font-black">{{ q.t }}</h3><p class="text-lg">{{ q.o[q.right!] }}</p><template v-if="night"><p class="text-[15px] leading-relaxed">{{ inCity(ck[i][4]) }}</p></template><template v-else><p class="leading-relaxed">{{ inCity(s.steps[i][0]) }}</p><p class="mt-1 text-[15px] text-[#6A645A]">{{ inCity(s.steps[i][1]) }}</p></template><Who :l="right(a => a[i] === q.right)" /></section>
-        <p v-if="night" class="rounded-2xl bg-[#F3ECDA] px-4 py-2.5">這{{ CN(list.length) }}件事會放進明天的公用文件，答錯也不會落後。還有{{ CN(lacking(day)) }}個角色的本子，明天會在路上一站一站送來。</p>
+        <section v-for="(q, i) in list" :key="i" class="box"><h3 class="font-black">{{ q.t }}</h3><p class="text-lg">{{ q.o[q.right!] }}</p><template v-if="night"><p class="text-[15px] leading-relaxed">{{ inCity(ck[i][4]) }}</p></template><template v-else><p class="leading-relaxed">{{ inCity(s.steps[i][0]) }}</p><p class="mt-1 text-[15px] text-[#6A645A]">{{ inCity(s.steps[i][1]) }}</p></template><Who :l="right(a => a[i] === q.right)" /><p v-if="!night && day.from && !i" class="mt-1 text-[15px]" data-test="bet-hit"><b>中午就押中：</b>{{ names(early) || '沒有人押中' }}</p></section>
+        <p v-if="night" class="rounded-2xl bg-[#F3ECDA] px-4 py-2.5">這{{ CN(list.length) }}件事會放進明天的公用文件，答錯也不會落後。還有{{ CN(lacking(day)) }}個角色的本子，明天會在路上一站一站撿到。</p>
         <template v-else>
           <section v-if="mine.length" class="box"><h3 class="font-black">你的本子裡，重要的是這 {{ mine.length }} 句</h3><p v-for="x in mine" :key="x.id" class="mt-1.5 leading-relaxed"><b class="mr-1 text-[13px]" :class="day.post?.includes(x.id) ? 'text-[#3F6B57]' : 'text-[#A5312A]'">{{ day.post?.includes(x.id) ? '貼了' : '沒貼' }}</b>{{ x.t }}</p></section>
           <section class="box"><h3 class="font-black">每個人不想說的事</h3><p v-for="(r, i) in s.roles" :key="r.n" class="mt-2 flex items-center gap-2 leading-snug"><i class="block shrink-0 [&_svg]:h-12 [&_svg]:w-10" v-html="roleArt(s.id, i)"></i><span>{{ day.players[i] ? `${day.names[day.players[i]]}，` : '' }}{{ r.n }}：{{ inCity(r.sec) }}。</span></p></section>
@@ -48,6 +48,8 @@ const night = computed(() => goesOn(props.day)), list = computed(() => asks(prop
 const liar = computed(() => witName(props.day, t.value?.liar ?? 0)), honest = computed(() => witName(props.day, 1 - (t.value?.liar ?? 0)))
 /** 騙大家的角色只是假裝作答，不列進來 */
 const right = (f: (a: number[]) => boolean) => props.day.players.filter((u, r) => answers(props.day, u) && (night.value || !s.value || r !== s.value.bad) && f(box.value.votes[u]?.a || []))
+/** 第二天中午就押中的人 */
+const early = computed(() => props.day.players.filter((u, r) => r !== s.value?.bad && box.value.votes[u]?.bet === s.value?.q[0][2]))
 const names = (l: string[]) => l.map(u => props.day.names[u]).join('、')
 const Who: FunctionalComponent<{ l: string[] }> = p => h('p', { class: 'mt-1.5 text-[15px]' }, [h('b', '答對：'), names(p.l) || '這題沒有人答對'])
 Who.props = ['l']

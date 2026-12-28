@@ -92,7 +92,7 @@ export interface Task { t: string; k: TaskKind; w: string; c: string; star: numb
 export interface SecretHand { v: number; spy: boolean; slot: string; deck: Task[]; swap: number; lv: number; meal: number; cards: CardId[]; /** 證人照著念的三句話 */ say?: string[]; /** 偵探自己看到的 */ mine?: string }
 export interface SecretCard { v: number; id: CardId; /** 按了「現在用」 */ on: boolean; /** 透視眼看誰 */ who?: string; /** 用的時候玩過幾場 */ at?: number; fake?: string; /** 時光倒流換到第幾場的哪顆蛋 */ egg?: { g: number; k: number } }
 /** who 猜誰是臥底；task 猜哪個任務（臥底）；jobs 猜每個人的任務；done 自己有沒有做到 */
-export interface SecretVote { v: number; who?: string; task?: string; jobs?: Record<string, string>; done?: boolean; /** 偵探任務、劇本殺的答案，第幾題選第幾個 */ a?: number[] }
+export interface SecretVote { v: number; who?: string; task?: string; jobs?: Record<string, string>; done?: boolean; /** 偵探任務、劇本殺的答案，第幾題選第幾個 */ a?: number[]; /** 劇本殺第二天中午押的答案 */ bet?: number }
 export type SecretEnv = Record<string, string>
 
 export interface Stop { id: string; title: string; food?: boolean }

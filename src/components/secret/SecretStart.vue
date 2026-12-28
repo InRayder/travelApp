@@ -2,7 +2,7 @@
   <!-- 早上：選玩法、選誰玩 -->
   <div class="flex flex-col gap-3" data-test="secret-start">
     <PhoneNeed kind="table" note="一個人選，大家都看得到" />
-    <section v-if="cont" class="night rounded-[18px] p-4 grid gap-2" data-test="secret-continue"><h2 class="text-lg font-black">「{{ scriptOf(cont).t }}」還沒完</h2><p class="leading-relaxed">今天會送來沒人演的本子，晚上說出真相。角色和筆記都接著用。</p><button type="button" class="btn" :disabled="busy" data-test="secret-continue-go" @click="run(() => startSecretDay(date, 'script', cont!.players, { cont }))">接著玩第二天</button></section>
+    <section v-if="cont" class="night rounded-[18px] p-4 grid gap-2" data-test="secret-continue"><h2 class="text-lg font-black">「{{ scriptOf(cont).t }}」還沒完</h2><p class="leading-relaxed">沒人演的本子，今天會在路上輪流撿到，晚上說出真相。角色和筆記都接著用。</p><button type="button" class="btn" :disabled="busy" data-test="secret-continue-go" @click="run(() => startSecretDay(date, 'script', cont!.players, { cont }))">接著玩第二天</button></section>
     <h2 class="text-xl font-black">{{ cont ? '或是換一種玩' : '今天玩哪一種？' }}</h2>
     <div class="opt">
       <button v-for="m in MODES" :key="m.id" type="button" :aria-pressed="mode === m.id" :disabled="people.length < m.min" :class="people.length < m.min ? 'opacity-50' : ''" :data-test="`secret-mode-${m.id}`" @click="mode = m.id">

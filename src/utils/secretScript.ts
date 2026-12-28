@@ -21,8 +21,12 @@ export const goesOn = (d: SecretDay) => d.mode === 'script' && lacking(d) > 0 &&
 export const opened = (d: SecretDay) => [1, 2, 3, 4].filter(n => d.shown.includes(String(n)))
 /** 自己的本子看得到哪幾章。第一章一開始就有，第二天整本都在 */
 export const chapters = (d: SecretDay) => d.from ? [0, 1, 2, 3] : [0, ...opened(d).filter(n => n < 4)]
-/** 沒人演的角色，本子看得到哪幾章：第二天一章一章送，不等明天就一次給 */
-export const leftChapters = (d: SecretDay) => d.fin ? [0, 1, 2, 3] : d.from ? opened(d).map(n => n - 1) : []
+/** 沒人演的角色，大家看得到哪幾章：不等明天就一次給；第二天先給撿到的人看，晚上開會前才全部攤開 */
+export const leftChapters = (d: SecretDay) => d.fin ? [0, 1, 2, 3] : d.from && (d.shown.includes('v') || d.phase !== 'play') ? opened(d).map(n => n - 1) : []
+/** 第二天撿到的本子：r 角色、c 第幾章。每封信輪流換人撿 */
+export interface Found { r: number; c: number; uid: string }
+export const foundAt = (d: SecretDay, n: number): Found[] => !d.from ? [] : Array.from({ length: lacking(d) }, (_, k) => ({ r: d.players.length + k, c: n - 1, uid: d.players[(n - 1 + k) % d.players.length] }))
+export const foundBy = (d: SecretDay, uid: string) => opened(d).flatMap(n => foundAt(d, n)).filter(f => f.uid === uid)
 export const docsOf = (d: SecretDay) => scriptOf(d).docs.filter(x => x.at === 0 || !!d.from || d.shown.includes(String(x.at)))
 /** 線索都到齊了，才拿出晚上的題目 */
 export const allIn = (d: SecretDay) => !goesOn(d) && d.shown.includes('4')
@@ -38,6 +42,16 @@ export function quota(d: SecretDay): number {
   return d.from ? per * 4 + 3 : opened(d).length * per + (d.shown.includes('4') ? 1 : 0)
 }
 export const postLeft = (d: SecretDay, role: number) => quota(d) - postsOf(d, role).length
+/** 撿到的每一章可以貼兩句，不算在自己的額度裡 */
+export const foundLeft = (d: SecretDay, r: number, c: number) => 2 - (d.post || []).filter(id => +id[0] === r && +id[1] === c).length
+/** 這個人還能不能貼這一句 */
+export function mayPost(d: SecretDay, uid: string, id: string): boolean {
+  const r = roleAt(d, uid)
+  if (r < 0 || d.post?.includes(id) || !lineAt(scriptOf(d), id)) return false
+  return +id[0] === r ? postLeft(d, r) > 0 : foundBy(d, uid).some(f => f.r === +id[0] && f.c === +id[1]) && foundLeft(d, +id[0], +id[1]) > 0
+}
+/** 第二天中午先押第一題的答案：第二封信打開後，到第四封信打開前 */
+export const betOpen = (d: SecretDay) => d.mode === 'script' && !!d.from && d.phase === 'play' && d.shown.includes('2') && !d.shown.includes('4') && !d.shown.includes('v')
 /** 今晚的檢查點：到場的角色答得出來的最後三題 */
 export const checks = (d: SecretDay) => (scriptOf(d).ck || []).filter(c => c[0] < d.players.length).slice(-3)
 
@@ -68,6 +82,7 @@ export function settleScript(d: SecretDay, s: Pick<Secrets, 'votes'>, add: (u: s
     add(u, sc.q.reduce((a, q, i) => a + (ok[i] ? q[3] : 0), 0), `答對 ${n} 題`)
     if (keyIds(sc, r).every(id => mine.includes(id))) add(u, 1, '貼對線索')
     if (!postsOf(d, r).some(id => lineAt(sc, id)?.shy)) add(u, 1, '守住祕密')
+    if (d.from && s.votes[u]?.bet === sc.q[0][2]) add(u, 1, '中午就押中')
     if (n === sc.q.length && prizes(d).some(p => p.uid === u && p.t && p.pub !== 'y')) add(u, 1, '獨家線索')
     done[u] = n === sc.q.length
   })

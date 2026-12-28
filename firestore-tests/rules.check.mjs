@@ -494,6 +494,17 @@ await t('meet: owner deletes with trip', assertSucceeds(deleteDoc(doc(owner, `${
     await t('script: cannot take a line back', assertFails(updateDoc(at(cat, S2), { post: [] })))
     await t('script: shows a prize', assertSucceeds(updateDoc(at(cat, S2), { 'pub.p0': 'y' })))
     await t('script: cannot switch scripts', assertFails(updateDoc(at(cat, S2), { sc: 's5' })))
+    await t('script: no bet on the first day', assertFails(setDoc(at(owner, `${S2}/vote/u1`), { v: 1, bet: 1 })))
+    const S3 = '2026-10-06'
+    await t('script: second day deals', assertSucceeds(story(owner, S3, { mode: 'script', sc: 's4', post: ['201'], from: S2 }, [])))
+    await t('script: bets', assertSucceeds(setDoc(at(owner, `${S3}/vote/u1`), { v: 1, bet: 1 })))
+    await t('script: bet hidden', assertFails(getDoc(at(bob, `${S3}/vote/u1`))))
+    await t('script: cannot change a bet', assertFails(setDoc(at(owner, `${S3}/vote/u1`), { v: 1, bet: 2 })))
+    await t('script: bad bet', assertFails(setDoc(at(cat, `${S3}/vote/u4`), { v: 1, bet: 9 })))
+    await t('script: posts a found line', assertSucceeds(updateDoc(at(bob, S3), { post: arrayUnion('301'), shown: arrayUnion('1', '2', '3', '4') })))
+    await t('script: no bet after the last letter', assertFails(setDoc(at(cat, `${S3}/vote/u4`), { v: 1, bet: 1 })))
+    await t('script: answers keep the bet', assertSucceeds(setDoc(at(owner, `${S3}/vote/u1`), { v: 1, bet: 1, a: [1, 3, 1] })))
+    await t('script: answers without a bet', assertSucceeds(setDoc(at(cat, `${S3}/vote/u4`), { v: 1, a: [1, 3, 1] })))
     await t('script: tells the truth tonight', assertSucceeds(updateDoc(at(cat, S2), { fin: true })))
     await t('script: outsider cannot post', assertFails(updateDoc(at(eve, S2), { post: arrayUnion('202') })))
   }

@@ -602,8 +602,14 @@ service cloud.firestore {
         }
         match /vote/{uid} {
           allow read: if isMemberOf(trip()) && (me() == uid || day().phase != 'play');
+          // 劇本殺第二天中午押的答案：最後一封信打開前押一次，押了不能改
+          function betOk(d, was) {
+            return d.get('bet', -1) == was.get('bet', -1)
+              || (!('bet' in was) && d.bet is int && d.bet >= 0 && d.bet <= 5 && day().mode == 'script' && 'from' in day() && !('4' in day().shown));
+          }
           allow create, update: if me() == uid && playing()
-            && request.resource.data.keys().hasOnly(['v', 'who', 'task', 'jobs', 'done', 'a'])
+            && request.resource.data.keys().hasOnly(['v', 'who', 'task', 'jobs', 'done', 'a', 'bet'])
+            && betOk(request.resource.data, resource == null ? {} : resource.data)
             && request.resource.data.get('a', []) is list && request.resource.data.get('a', []).size() <= 5
             && shortText(request.resource.data.get('who', ''), 128) && shortText(request.resource.data.get('task', ''), 12)
             && request.resource.data.get('jobs', {}) is map && request.resource.data.get('jobs', {}).size() <= 6

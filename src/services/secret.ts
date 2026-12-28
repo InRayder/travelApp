@@ -22,7 +22,7 @@ import {
 } from '../utils/secret'
 import { CASES } from '../data/secretCases'
 import { readSay, readTruth } from '../utils/secretCase'
-import { checks, goesOn, keyIds, lineAt, lineId, postLeft, prizes, scriptOf } from '../utils/secretScript'
+import { betOpen, checks, foundAt, foundBy, foundLeft, goesOn, keyIds, lineAt, lineId, mayPost, postLeft, prizes, scriptOf } from '../utils/secretScript'
 import { syncState } from './cloudSync'
 import { getFirebase } from './firebase'
 import { voterName } from './ideaPool'
@@ -255,11 +255,15 @@ export const setMeal = (date: string, uid: string, n: number) => patchDay(date, 
 export const setGoalOk = (date: string, ok: boolean) => patchDay(date, { goalOk: ok })
 
 // ---- 劇本殺 ----
-/** 把自己本子裡的一句貼到案件板。貼了收不回來 */
+/** 把自己本子（或撿到的本子）裡的一句貼到案件板。貼了收不回來 */
 export async function postLine(date: string, uid: string, id: string) {
-  const d = secret.days[date], r = d ? d.players.indexOf(uid) : -1
-  if (!d || +id[0] !== r || postLeft(d, r) < 1 || d.post?.includes(id)) return
-  await patchDay(date, { post: add(id) })
+  const d = secret.days[date]
+  if (d && mayPost(d, uid, id)) await patchDay(date, { post: add(id) })
+}
+/** 第二天中午押答案。放在自己的投票裡，揭曉前別人看不到；押了不能改 */
+export async function placeBet(date: string, uid: string, n: number) {
+  const d = secret.days[date]
+  if (d && betOpen(d) && boxOn(date).votes[uid]?.bet === undefined) await put(date, 'votes', uid, { ...boxOn(date).votes[uid], v: 1, bet: n })
 }
 /** 小遊戲贏的線索要不要公開 */
 export const setPub = (date: string, i: number, yes: boolean) => patchDay(date, { [`pub.p${i}`]: yes ? 'y' : 'n' })
@@ -279,6 +283,11 @@ function botPosts(date: string) {
     const keys = keyIds(s, r), idle = see.filter(id => !keys.includes(id))
     const want = [idle[2], ...see.filter(id => keys.includes(id)), ...idle.slice(3)].filter(id => id && !d.post?.includes(id))
     d.post = [...(d.post || []), ...want.slice(0, Math.max(0, postLeft(d, r)))]
+    // 撿到的本子：先貼一句關鍵的，再貼一句別的
+    for (const f of foundBy(d, u)) {
+      const all = s.roles[f.r].ch[f.c].map((_, i) => lineId(f.r, f.c, i)), key = all.filter(id => keyIds(s, f.r).includes(id))
+      d.post = [...d.post, ...[...key.slice(0, 1), ...all.filter(id => !key.includes(id)), ...key.slice(1)].filter(id => !d.post!.includes(id)).slice(0, Math.max(0, foundLeft(d, f.r, f.c)))]
+    }
   })
 }
 
@@ -286,7 +295,8 @@ function botPosts(date: string) {
 /** 開始結算：還沒打開的信全部打開，猜任務的選項也拿得到了 */
 export const startNight = (date: string) => patchDay(date, { shown: add(...secret.days[date].letters.map(l => l.id), 'v') })
 export async function castVote(date: string, uid: string, v: Omit<SecretVote, 'v'>) {
-  await put(date, 'votes', uid, { v: 1, ...plain(v) })
+  const bet = boxOn(date).votes[uid]?.bet
+  await put(date, 'votes', uid, { v: 1, ...(bet === undefined ? {} : { bet }), ...plain(v) })
   await patchDay(date, { voted: add(uid) })
   if (secret.kind === 'demo') botVotes(date)
 }
@@ -312,7 +322,7 @@ function botVotes(date: string) {
     for (const u of d.players) if (u !== ME && !b.votes[u] && answers(d, u)) {
       const a = d.mode === 'case' ? t ? [guess(t.c, 4), guess(t.h, 4), guess(t.liar, 2), guess(t.ord.indexOf('d'), 3), guess(1, 4)] : []
         : goesOn(d) ? checks(d).map(c => guess(c[3], c[2].length)) : s.q.map(q => guess(q[2], q[1].length))
-      b.votes[u] = { v: 1, a }
+      b.votes[u] = { v: 1, a, ...(d.from ? { bet: guess(s.q[0][2], s.q[0][1].length) } : {}) }
       applyPatch(d as unknown as Record<string, unknown>, { voted: add(u) })
     }
     return
@@ -468,7 +478,7 @@ export function startSecret(on: { letter: (n: number) => void; reveal: () => voi
 /** 信裡的線索，一行一條。順序照格子的亂數代號排，看不出是誰的 */
 export function clueLines(d: SecretDay, id: string): string[] {
   // 章節和文件的名字，內容在本子和案件板
-  if (d.mode === 'script') return d.from ? ['沒人演的角色，本子多一章'] : [...(+id < 4 ? [`你的本子多了第${'一二三四'[+id]}章`] : []), ...scriptOf(d).docs.filter(x => x.at === +id).map(x => inCity(x.n))]
+  if (d.mode === 'script') return d.from ? foundAt(d, +id).map(f => `${d.names[f.uid]}撿到${scriptOf(d).roles[f.r].n}的本子，第${'一二三四'[f.c]}章`) : [...(+id < 4 ? [`你的本子多了第${'一二三四'[+id]}章`] : []), ...scriptOf(d).docs.filter(x => x.at === +id).map(x => inCity(x.n))]
   if (d.mode === 'case') {
     const c = CASES[d.k ?? 0]
     return id === '0' ? [c.one[0]] : id === '3' ? [c.four[0]] : readSay(boxOn(d.date).env[id])

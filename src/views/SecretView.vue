@@ -37,13 +37,13 @@
           </section>
           <p v-else-if="!day && store.isArchived" class="box">這趟已經封存，不能再開新的一天。</p>
           <SecretStart v-else-if="!day" :date="at.date" />
-          <SecretFilm v-else-if="day.phase === 'play' && !day.from && !isSeen(day.date, 'film')" :day="day" @done="markSeen(day.date, 'film')" />
+          <component :is="day.from ? SecretSoFar : SecretFilm" v-else-if="day.phase === 'play' && !isSeen(day.date, 'film')" :day="day" @done="markSeen(day.date, 'film')" />
           <section v-else-if="!isPlayer(day) && day.phase !== 'done'" class="box"><p>今天的玩家是{{ day.players.map(u => day!.names[u]).join('、') }}。你明天可以一起玩，晚上結算後也看得到結果。</p></section>
           <template v-else-if="day.phase === 'reveal'"><RevealStage v-if="hasTasks(day)" :day="day" /><StoryReveal v-else :day="day" /></template>
           <template v-else-if="day.phase === 'play' && day.shown.includes('v')"><NightVote v-if="hasTasks(day)" :day="day" /><StoryVote v-else :day="day" /></template>
           <DayPanel v-else-if="day.phase === 'play'" :day="day" :now="now" :fresh="fresh" @games="games = true" @board="tab = 'board'" />
           <EndFilm v-else-if="!goesOn(day) && !isSeen(day.date, 'end')" :day="day" @done="markSeen(day.date, 'end')" />
-          <template v-else><p v-if="goesOn(day)" class="rounded-2xl bg-[#FBF0CB] px-4 py-3" data-test="secret-tomorrow"><b>{{ dayTitle(day) }}還沒完。</b>明天打開這裡，按「接著玩」，剩下的本子會一站一站送來。</p><DayStars :day="day" /><button type="button" class="btn" @click="tab = 'plot'">看今天的劇情</button><button type="button" class="btn line" @click="games = true">再玩個小遊戲</button></template>
+          <template v-else><p v-if="goesOn(day)" class="rounded-2xl bg-[#FBF0CB] px-4 py-3" data-test="secret-tomorrow"><b>{{ dayTitle(day) }}還沒完。</b>明天打開這裡，按「接著玩」，沒人演的本子會在路上輪流撿到。</p><DayStars :day="day" /><button type="button" class="btn" @click="tab = 'plot'">看今天的劇情</button><button type="button" class="btn line" @click="games = true">再玩個小遊戲</button></template>
         </template>
       </template>
     </div>
@@ -65,6 +65,7 @@ import SecretJoin from '../components/secret/SecretJoin.vue'
 import SecretNotes from '../components/secret/SecretNotes.vue'
 import SecretPlot from '../components/secret/SecretPlot.vue'
 import SecretRank from '../components/secret/SecretRank.vue'
+import SecretSoFar from '../components/secret/SecretSoFar.vue'
 import SecretStart from '../components/secret/SecretStart.vue'
 import StoryReveal from '../components/secret/StoryReveal.vue'
 import StoryVote from '../components/secret/StoryVote.vue'

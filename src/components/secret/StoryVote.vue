@@ -4,7 +4,7 @@
     <PhoneNeed v-if="uid" :kind="onePhone ? 'pass' : 'own'" note="開會一起看，作答時別讓旁邊的人看到" />
     <h2 class="text-xl font-black">{{ night ? '今晚的檢查點' : '說出真相' }}</h2>
     <template v-if="uid">
-      <p class="leading-relaxed">{{ night ? `先開會十分鐘，再各自回答${CN(list.length)}題。都是今天的線索就答得出來的事，答對一題 1 顆星。真相明天再猜。` : day.mode === 'case' ? '先開會三分鐘，再各自作答。' : `${day.from ? '第二天了，沒人演的角色也把本子留給你們。' : ''}先開會十分鐘，一起把案件板和文件對過一次。${scriptOf(day).bad === undefined ? '不一定有人做壞事。' : ''}` }}</p>
+      <p class="leading-relaxed">{{ night ? `先開會十分鐘，再各自回答${CN(list.length)}題。都是今天的線索就答得出來的事，答對一題 1 顆星。真相明天再猜。` : day.mode === 'case' ? '先開會三分鐘，再各自作答。' : `${day.from ? '路上撿到的本子，已經全部攤在「公用文件」裡。' : ''}先開會十分鐘，一起把案件板和文件對過一次。${scriptOf(day).bad === undefined ? '不一定有人做壞事。' : ''}` }}</p>
       <p v-if="day.mode === 'case'" class="rounded-2xl bg-[#F3ECDA] px-4 py-2"><b class="text-[#A5312A]">開會規則：</b>{{ caseOf(day).rule }}</p>
       <div class="grid gap-1.5">
         <details v-if="!onePhone || !day.voted.length" class="fold"><summary>{{ day.mode === 'script' ? '本子、文件、案件板' : '證詞、證物' }}</summary><CaseBoard class="pt-2" :day="day" /></details>

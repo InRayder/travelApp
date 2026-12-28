@@ -30,5 +30,5 @@ export const saidBy = (d: SecretDay, role: number) => postsOf(d, role).map(id =>
 export function facts(d: SecretDay): string[] {
   if (d.mode === 'case') return [...[0, 1].flatMap(w => sayOf(d, w).map(t => `${witName(d, w)}：${t}`)), ...(!onePhone.value && holds(d, secret.uid).includes('sheet') ? caseOf(d).sheet : [])]
   if (d.mode !== 'script') return []
-  return [...new Set([...d.players.flatMap((_, r) => saidBy(d, r)), ...prizes(d).filter(p => p.pub === 'y' && p.t).map(p => inCity(p.t))])]
+  return [...new Set([...scriptOf(d).roles.flatMap((_, r) => saidBy(d, r)), ...prizes(d).filter(p => p.pub === 'y' && p.t).map(p => inCity(p.t))])]
 }

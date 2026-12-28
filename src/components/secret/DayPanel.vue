@@ -18,6 +18,7 @@
     </template>
     <template v-else>
       <MineEntry :day="day" />
+      <SecretBet :day="day" />
       <button type="button" class="w-full min-h-[60px] rounded-[18px] bg-[#FBF0CB] px-4 flex items-center gap-3 text-left" data-test="secret-to-board" @click="emit('board')"><span class="flex-1"><b class="block">{{ day.mode === 'script' ? '案件板' : '案件簿' }}</b><small>{{ day.mode === 'script' ? '公用文件和大家貼出來的句子' : '證人的話，和你保管的證物' }}</small></span><em v-if="fresh" class="nw">新</em><font-awesome-icon icon="fa-solid fa-chevron-right" class="text-xs" /></button>
     </template>
 
@@ -65,6 +66,7 @@ import LongPress from './LongPress.vue'
 import MineEntry from './MineEntry.vue'
 import PhoneNeed from './PhoneNeed.vue'
 import PowerSheet from './PowerSheet.vue'
+import SecretBet from './SecretBet.vue'
 import TaskSheet from './TaskSheet.vue'
 import { SEALED } from './art'
 import { BRIEF } from './films'

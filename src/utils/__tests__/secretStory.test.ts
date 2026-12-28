@@ -3,7 +3,7 @@ import { CASES } from '../../data/secretCases'
 import { SCRIPTS } from '../../data/secretScripts'
 import { answers, canSettle, deal, dueLetters, readDay, settle, toContinue, voters, type SecretDay, type SecretVote, type Stop } from '../secret'
 import { API, broke, detectives, holds, keepers, readClue, readSay, readTruth, testimony } from '../secretCase'
-import { asMine, chapters, checks, docsOf, goesOn, keyIds, leftChapters, lineAt, parseLine, postLeft, prizes, quota, teamWon } from '../secretScript'
+import { asMine, chapters, checks, docsOf, foundAt, foundBy, goesOn, keyIds, leftChapters, lineAt, mayPost, parseLine, postLeft, prizes, quota, teamWon } from '../secretScript'
 import { levelOf, needs } from '../scriptLevel'
 
 const rnd = (seed: number) => () => { seed = (seed * 1103515245 + 12345) % 2147483648; return seed / 2147483648 }
@@ -125,7 +125,15 @@ describe('劇本殺', () => {
       expect(toContinue([first, two])).toBeUndefined()
       expect(chapters(two)).toEqual([0, 1, 2, 3])
       expect(leftChapters(two)).toEqual([])
-      expect(leftChapters({ ...two, shown: ['1', '2'] })).toEqual([0, 1])
+      // 白天只有撿到的人看得到，開會時才攤開
+      expect(leftChapters({ ...two, shown: ['1', '2'] })).toEqual([])
+      expect(leftChapters({ ...two, shown: ['1', '2', '3', '4', 'v'] })).toEqual([0, 1, 2, 3])
+      // 每一章都有一個人撿到，每個人撿到的數量最多差一章
+      const full = { ...two, shown: ['1', '2', '3', '4'] }, got = d.players.map(u => foundBy(full, u).length)
+      expect(got.reduce((a, b) => a + b, 0)).toBe(4 * (s.roles.length - n))
+      expect(Math.max(...got) - Math.min(...got)).toBeLessThanOrEqual(1)
+      const f = foundAt(full, 1)[0], other = d.players.find(u => u !== f.uid)!
+      expect([mayPost(full, f.uid, `${f.r}${f.c}0`), mayPost(full, other, `${f.r}${f.c}0`), mayPost({ ...full, shown: [] }, f.uid, `${f.r}${f.c}0`), mayPost({ ...full, post: [`${f.r}${f.c}0`, `${f.r}${f.c}1`] }, f.uid, `${f.r}${f.c}2`)]).toEqual([true, false, false, false])
       expect(postLeft(two, 0)).toBe(per * 4 + 2)
     }
   })

@@ -14,7 +14,7 @@
 import { computed, ref } from 'vue'
 import { onePhone, secret } from '../../services/secret'
 import type { SecretDay } from '../../utils/secret'
-import { postLeft, prizes, quota, roleAt } from '../../utils/secretScript'
+import { foundBy, postLeft, prizes, quota, roleAt } from '../../utils/secretScript'
 import BookSheet from './BookSheet.vue'
 import CaseSheet from './CaseSheet.vue'
 import FacePick from './FacePick.vue'
@@ -28,6 +28,8 @@ const note = computed(() => {
   const d = props.day
   if (d.mode !== 'script') return ''
   if (prizes(d).some(p => p.uid === who.value && !p.pub)) return '贏了一條線索，還沒看'
+  const got = foundBy(d, who.value).length
+  if (got) return `撿到 ${got} 章別人的本子`
   return quota(d) ? `還可以貼 ${Math.max(0, postLeft(d, roleAt(d, who.value)))} 句到案件板` : '第一章到了'
 })
 </script>

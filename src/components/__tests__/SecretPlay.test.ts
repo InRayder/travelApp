@@ -1,12 +1,12 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { enableAutoUnmount, flushPromises, mount } from '@vue/test-utils'
 import { createPinia, setActivePinia } from 'pinia'
-import { castVote, clueLines, finishDay, openLetters, revealDay, secret, secretOn, setSecretOn, startNight, startSecretDay, boxOn, readNotes, saveNotes, postLine, notesDay } from '../../services/secret'
+import { castVote, clueLines, finishDay, openLetters, revealDay, secret, secretOn, setSecretOn, startNight, startSecretDay, boxOn, readNotes, saveNotes, placeBet, postLine, notesDay } from '../../services/secret'
 import { useTripStore } from '../../stores/trip'
 import { cleanMenu, menuEntries } from '../../utils/menuPrefs'
 import { quickChoices } from '../../utils/quickPrefs'
 import { guessWho } from '../../utils/secret'
-import { checks, keyIds, lineAt, scriptOf } from '../../utils/secretScript'
+import { checks, foundBy, keyIds, lineAt, scriptOf } from '../../utils/secretScript'
 import { readTruth } from '../../utils/secretCase'
 import type { Event } from '../../stores/types'
 import SecretStrip from '../secret/SecretStrip.vue'
@@ -14,6 +14,8 @@ import SecretPlot from '../secret/SecretPlot.vue'
 import CaseSheet from '../secret/CaseSheet.vue'
 import BookSheet from '../secret/BookSheet.vue'
 import CaseBoard from '../secret/CaseBoard.vue'
+import SecretBet from '../secret/SecretBet.vue'
+import SecretSoFar from '../secret/SecretSoFar.vue'
 import SecretRecap from '../secret/SecretRecap.vue'
 
 vi.mock('vue-router', () => ({ useRoute: () => ({ path: '/today', query: {} }), useRouter: () => ({ push: vi.fn(), replace: vi.fn() }), RouterLink: { props: ['to'], template: '<a><slot /></a>' } }))
@@ -127,13 +129,39 @@ describe('祕密行動：偵探任務和劇本殺', () => {
     await startSecretDay(NEXT, 'script', ['x', 'y'], { cont: day() })
     expect([day(NEXT).from, day(NEXT).players, day(NEXT).post]).toEqual([DATE, day().players, [id]])
     expect(readNotes(notesDay(day(NEXT))).free).toBe('先看時間')
+    // 早上的前情提要：昨晚確認的事、還沒解開的問題
+    const sofar = mount(SecretSoFar, { props: { day: day(NEXT) }, global: { stubs } }).text()
+    for (const t of [...checks(day()).map(x => x[4]), ...c.q.map(q => q[0]), ...c.roles.slice(2).map(r => r.n)]) expect(sofar).toContain(t)
+    // 中午：第二封信打開後才能押，押了不能改
+    const [a, b] = day(NEXT).players, bet = () => mount(SecretBet, { props: { day: day(NEXT) }, global: { stubs } }).find('[data-test="bet-open"]').exists()
+    await openLetters(NEXT, ['1'])
+    await placeBet(NEXT, a, c.q[0][2])
+    expect([bet(), boxOn(NEXT).votes[a]]).toEqual([false, undefined])
+    await openLetters(NEXT, ['2'])
+    expect(bet()).toBe(true)
+    await placeBet(NEXT, a, c.q[0][2])
+    await placeBet(NEXT, a, 9)
+    expect(boxOn(NEXT).votes[a].bet).toBe(c.q[0][2])
     await openLetters(NEXT, day(NEXT).letters.map(l => l.id))
-    expect(board(NEXT)).toContain('留下的本子')
-    expect(mount(BookSheet, { props: { day: day(NEXT), uid: day(NEXT).players[0] }, global: { stubs: { ...stubs, teleport: true } } }).text()).toContain('第四章')
+    await placeBet(NEXT, b, c.q[0][2])
+    expect(boxOn(NEXT).votes[b]).toBeUndefined()
+    // 撿到的本子：開會前只有撿到的人看得到，也只有他能貼
+    const f = foundBy(day(NEXT), a)[0], line = `${f.r}${f.c}0`
+    const mine = mount(BookSheet, { props: { day: day(NEXT), uid: a }, global: { stubs: { ...stubs, teleport: true } } })
+    await mine.get(`[data-test="book-of-${f.r}"]`).trigger('click')
+    expect(mine.get('[data-test="book-role"]').text()).toBe(`你撿到${c.roles[f.r].n}的本子`)
+    await postLine(NEXT, b, line)
+    expect(day(NEXT).post).not.toContain(line)
+    await postLine(NEXT, a, line)
+    expect(day(NEXT).post).toContain(line)
+    expect(board(NEXT)).toContain(`${c.roles[f.r].n}的本子，撿到的人貼的`)
+    expect(board(NEXT)).not.toContain('留下的本子')
     await startNight(NEXT)
+    expect(board(NEXT)).toContain('留下的本子')
     for (const u of day(NEXT).players) await castVote(NEXT, u, { a: c.q.map(q => q[2] as number), done: true })
     await revealDay(NEXT)
     await finishDay(NEXT)
     for (const n of Object.values(day(NEXT).end!.stars)) expect(n).toBeGreaterThanOrEqual(6)
+    expect([a, b].map(u => day(NEXT).end!.lines[u].some(l => l.t === '中午就押中'))).toEqual([true, false])
   })
 })
