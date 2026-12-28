@@ -97,4 +97,15 @@ describe('帶出去', () => {
         await flushPromises()
         expect(w.find(t('line-settle')).exists()).toBe(false)
     })
+
+    it('結算後照鎖定的清單，已經轉的不再列', async () => {
+        const store = useTripStore()
+        store.travelers = ['a', 'b', 'c']
+        store.expenses = [{ id: 'e', title: 'x', amount: 900, currency: 'JPY', category: 'food', date: '1/4', payer: 'a', split: [], splitMethod: 'average', involved: ['a', 'b', 'c'] }]
+        store.settlement = { lockedAt: '2027-01-10T00:00:00Z', currency: 'JPY', transfers: [{ from: 'b', to: 'a', amount: 300 }, { from: 'c', to: 'a', amount: 300 }], paid: { 0: { at: 'x' } } } as any
+        const w = show()
+        await w.find(t('line-settle')).trigger('click')
+        expect(w.find(t('line-text')).text()).toContain('c → a：JPY 300')
+        expect(w.find(t('line-text')).text()).not.toContain('b → a')
+    })
 })

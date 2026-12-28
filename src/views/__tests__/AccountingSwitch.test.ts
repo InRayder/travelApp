@@ -6,7 +6,7 @@ import { useTripStore } from '../../stores/trip'
 
 vi.mock('vue-router', () => ({ useRoute: () => ({ query: {}, path: '/accounting' }), useRouter: () => ({ replace: vi.fn() }) }))
 vi.mock('../../composables/useTravelerLinks', () => ({
-    useTravelerLinks: () => ({ members: computed(() => []), myTraveler: computed(() => ''), byTraveler: computed(() => ({})) })
+    useTravelerLinks: () => ({ disputed: computed(() => new Set()), members: computed(() => []), myTraveler: computed(() => ''), byTraveler: computed(() => ({})) })
 }))
 import AccountingView from '../AccountingView.vue'
 

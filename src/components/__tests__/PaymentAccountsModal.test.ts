@@ -6,6 +6,7 @@ import { useTripStore } from '../../stores/trip'
 
 vi.mock('../../composables/useTravelerLinks', () => ({
     useTravelerLinks: () => ({
+        disputed: computed(() => new Set()),
         members: computed(() => []),
         myTraveler: computed(() => '小明'),
         byTraveler: computed(() => ({

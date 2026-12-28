@@ -18,8 +18,8 @@ import { saveHooks } from './tripCore/saveHooks'
 import { useNotificationStore } from './notification'
 import { budgetStatus, crossedBudget } from '../utils/budget'
 import { withRates } from '../utils/rates'
-import { migrateTravelers, newTravelerId, resolveTravelerId, travelerList, type TravelerRef } from '../utils/travelers'
-import { findPreset, resolveDestination, type ResolvedDestination } from '../data/destinations'
+import { migrateTravelers, newTravelerId, resolveTravelerId, travelerList, usesTraveler, type TravelerRef } from '../utils/travelers'
+import { DESTINATION_PRESETS, findPreset, resolveDestination, type ResolvedDestination } from '../data/destinations'
 import { guessDestination } from '../utils/guessDestination'
 import { cleanLastTrain } from '../utils/lastTrain'
 import type { TripSnapshot } from './tripCore/cloudDocs'
@@ -739,6 +739,12 @@ export const useTripStore = defineStore('trip', {
         removeTraveler(id: string) {
             if (!this.guardEdit()) return
             if (this.travelers.length <= 1) return
+            // 刪掉後帳還在，結算會變成要轉給一個沒有名字的人
+            const used = this.expenses.filter(e => usesTraveler(e, id)).length
+            if (used || this.settlement?.transfers.some(t => t.from === id || t.to === id)) {
+                useNotificationStore().add(`${this.nameOf(id)}還有 ${used} 筆記帳，先到記帳頁把付款人和分攤改掉，才能刪除`, 'warning', 6000)
+                return
+            }
             this.travelers = this.travelers.filter(t => t !== id)
             const { [id]: _removed, ...rest } = this.travelerNames
             this.travelerNames = rest
@@ -856,6 +862,10 @@ export const useTripStore = defineStore('trip', {
         },
         updateCurrencyRate(code: string, rate: number) {
             if (!this.guardEdit()) return
+            if (this.settlement) {
+                useNotificationStore().add('已經結算，匯率不能再改；要改請先「取消結算」', 'warning', 3500)
+                return
+            }
             if (this.currencies[code]) {
                 const { at: _at, ...rest } = this.currencies[code]
                 this.currencies[code] = { ...rest, rate, manual: true }
@@ -1041,9 +1051,12 @@ export const useTripStore = defineStore('trip', {
         // ============================================
         // Expense CRUD Actions (封裝支出操作)
         // ============================================
-        addExpenseRecord(expense: Expense) {
-            if (!this.guardExpense()) return
+        /** 回傳有沒有記進去（沒權限、已結算時是 false） */
+        addExpenseRecord(expense: Expense): boolean {
+            if (!this.guardExpense()) return false
             const newExpense = { ...expense }
+            // 同一筆送兩次（例如連點儲存）只記一次
+            if (newExpense.id && this.expenses.some(e => e.id === newExpense.id)) return true
             if (!newExpense.id) newExpense.id = crypto.randomUUID()
             const base = this.currencies[this.settings.currency] ? this.settings.currency : 'JPY'
             const before = budgetStatus(this.settings.budget, this.expenses, base, this.currencies)
@@ -1056,6 +1069,7 @@ export const useTripStore = defineStore('trip', {
                 const sym = this.currencies[base]?.symbol || ''
                 useNotificationStore().add(`${name}超支了 ${sym}${Math.round(crossed.over).toLocaleString()}`, 'warning', 7000)
             }
+            return true
         },
         /**
          * 用 id 找記帳來改：共用行程裡別人新增或刪除記帳時陣列順序會變，
@@ -1068,6 +1082,8 @@ export const useTripStore = defineStore('trip', {
             if (at >= 0 && at < this.expenses.length) {
                 this.expenses[at] = { ...data, id: this.expenses[at].id || data.id }
                 this.saveData()
+            } else {
+                useNotificationStore().add('這筆剛被旅伴刪掉了，你的修改沒有存。需要的話再記一筆', 'warning', 6000)
             }
         },
         removeExpenseById(id: string | undefined, index: number) {
@@ -1133,6 +1149,14 @@ export const useTripStore = defineStore('trip', {
                     this.travelerNames = parsed.travelerNames && typeof parsed.travelerNames === 'object' ? { ...parsed.travelerNames } : {}
                 }
                 this.migrateTravelerIds(false)
+                // 檔案裡的外幣記帳要連匯率一起帶進來，少了匯率會被當成日圓算
+                for (const [code, c] of Object.entries((parsed.currencies || {}) as Record<string, Currency>)) {
+                    if (!this.currencies[code] && Number(c?.rate) > 0) this.currencies[code] = { ...c, rate: Number(c.rate) }
+                }
+                for (const code of new Set(this.expenses.map(e => e.currency))) {
+                    const preset = DESTINATION_PRESETS.find(p => p.currency === code)
+                    if (!this.currencies[code] && preset) this.currencies[code] = { ...preset.currencyInfo }
+                }
 
                 this.saveData()
                 return { success: true }

@@ -10,6 +10,8 @@ type Listener = { path: string; kind: 'doc' | 'col'; cb: (s: any) => void; seen:
 const db = new Map<string, any>()
 let listeners: Listener[] = []
 let autoId = 0
+/** 批次寫入永遠等不到回覆（離線） */
+let commitHangs = false
 /** 讓下一次批次寫入失敗 */
 let commitFails: (() => Error) | null = null
 const clone = (v: any) => JSON.parse(JSON.stringify(v))
@@ -38,7 +40,7 @@ function fire(l: Listener) {
     l.seen = now
     if (changes.length || !(l as any).fired) {
         ;(l as any).fired = true
-        l.cb({ docChanges: () => changes })
+        l.cb({ docChanges: () => changes, size: now.size, metadata: { hasPendingWrites: false, fromCache: false } })
     }
 }
 const matches = (data: any, w: any) => w.op === 'array-contains' ? (data[w.field] || []).includes(w.value) : data[w.field] === w.value
@@ -81,7 +83,7 @@ vi.mock('firebase/firestore', () => ({
             set: (ref: any, data: any) => ops.push([ref.path, clone(data)]),
             update: (ref: any, data: any) => ops.push([ref.path, applyUpdate(db.get(ref.path), data)]),
             delete: (ref: any) => ops.push([ref.path, null]),
-            commit: async () => { const err = commitFails?.(); if (err) throw err; ops.forEach(([p, d]) => d === null ? db.delete(p) : db.set(p, d)); notifyAll() }
+            commit: async () => { if (commitHangs) await new Promise(() => {}); const err = commitFails?.(); if (err) throw err; ops.forEach(([p, d]) => d === null ? db.delete(p) : db.set(p, d)); notifyAll() }
         }
     },
     query: (col: any, ...ws: any[]) => ({ ...col, where: ws[0], wheres: ws }),
@@ -145,6 +147,7 @@ beforeEach(() => {
     stopTripSync()
     db.clear()
     commitFails = null
+    commitHangs = false
     listeners = []
     localStorage.clear()
     freshPinia()
@@ -491,18 +494,27 @@ describe('共用行程：邀請與權限', () => {
 })
 
 describe('結算鎖定', () => {
-    it('結算鎖定跟著雲端主文件；鎖定時本機記帳的修改會還原，不會一直上傳失敗', async () => {
-        const { store, id } = await setupUploaded()
+    /** 等旅伴名字轉成 ID 的那次上傳做完，不然會混進「還沒上傳的修改」裡 */
+    const settled = async () => {
+        const r = await setupUploaded()
+        await flush(1200)
+        lunch.payer = r.store.travelers[0]
+        lunch.involved = [r.store.travelers[0]]
+        return r
+    }
+    it('結算鎖定跟著雲端主文件；鎖定時本機記帳的修改留在這台，不會一直上傳失敗', async () => {
+        const { store, id } = await settled()
         const lock = { lockedAt: '2026-09-15T00:00:00Z', currency: 'JPY', transfers: [{ from: '我', to: '小美', amount: 100 }], paid: {} }
         remoteWrite(`trips/${id}`, { ...db.get(`trips/${id}`), settlement: lock })
         await flush(100)
         expect(store.settlement).toEqual(lock)
-        // 別人剛結算，這台在收到之前改了記帳（直接改 state 模擬還沒送出的修改）
-        store.expenses.push({ id: 'late', title: '晚到', amount: 1, currency: 'JPY', category: 'food', date: '', payer: '我', split: ['我'] } as any)
+        // 別人剛結算，這台在收到之前記了一筆（直接改 state 模擬還沒送出的修改）：不上傳，也不能丟掉
+        store.expenses.push({ id: 'late', title: '晚到', amount: 1, currency: 'JPY', category: 'food', date: '', payer: store.travelers[0], split: [] } as any)
         store.saveData()
         await flush(1000)
         expect(db.get(`trips/${id}/expenses/late`)).toBeUndefined()
-        expect(store.expenses.some(e => e.id === 'late')).toBe(false)
+        expect(store.expenses.some(e => e.id === 'late')).toBe(true)
+        expect(syncState.heldExpenses).toBe(1)
         // 主文件的內容同步不會蓋掉 settlement
         store.title = '改標題'
         store.saveData()
@@ -511,6 +523,133 @@ describe('結算鎖定', () => {
         remoteWrite(`trips/${id}`, (({ settlement, ...rest }) => rest)(db.get(`trips/${id}`)))
         await flush(100)
         expect(store.settlement).toBeNull()
+        // 取消結算後自動補送
+        await flush(1000)
+        expect(db.get(`trips/${id}/expenses/late`)?.amount).toBe(1)
+        expect(syncState.heldExpenses).toBe(0)
+    }, 15000)
+
+    const denied = () => Object.assign(new Error('denied'), { code: 'permission-denied' })
+    const lunch = { id: 'late', title: '地鐵上記的', amount: 1200, currency: 'JPY', category: 'food', date: '', payer: '我', split: [], splitMethod: 'average', involved: ['我'] } as any
+    const lockDoc = { lockedAt: '2026-09-15T00:00:00Z', currency: 'JPY', transfers: [], paid: {} }
+
+    it('離線記的帳，連上時才發現旅伴已經結算：留著，取消結算後補送', async () => {
+        const { store, id } = await settled()
+        commitFails = () => {
+            commitFails = null
+            remoteWrite(`trips/${id}`, { ...db.get(`trips/${id}`), settlement: lockDoc })
+            return denied()
+        }
+        store.addExpenseRecord(lunch)
+        await flush(2200)
+        expect(db.has(`trips/${id}/expenses/late`)).toBe(false)
+        expect(store.expenses.some(e => e.id === 'late')).toBe(true)
+        expect(syncState.heldExpenses).toBe(1)
+        expect(syncState.status).not.toBe('error')
+        await unlockSettlement()
+        await flush(1200)
+        expect(db.get(`trips/${id}/expenses/late`)?.amount).toBe(1200)
+    }, 15000)
+
+    it('拒絕的回覆比「已經結算」先到：不會把記帳當成被刪掉，也不會一直重送', async () => {
+        const { store, id } = await settled()
+        let tries = 0
+        commitFails = () => { tries++; return denied() }
+        store.addExpenseRecord(lunch)
+        await flush(1000)
+        // 雲端別的地方有動靜，這台重新合併
+        remoteWrite(`trips/${id}/expenses/other`, { ...lunch, id: 'other', _o: 1 })
+        await flush(2000)
+        expect(store.expenses.map(e => e.id)).toEqual(expect.arrayContaining(['late', 'other']))
+        expect(tries).toBe(1)
+        expect(syncState.status).toBe('error')
+        // 主文件（結算狀態）到了：改成留著等解鎖
+        commitFails = null
+        remoteWrite(`trips/${id}`, { ...db.get(`trips/${id}`), settlement: lockDoc })
+        await flush(1200)
+        expect(syncState.heldExpenses).toBe(1)
+        expect(db.has(`trips/${id}/expenses/late`)).toBe(false)
+        // 取消結算後主文件變回跟被拒絕時一模一樣，還是要補送
+        remoteWrite(`trips/${id}`, (({ settlement, ...rest }) => rest)(db.get(`trips/${id}`)))
+        await flush(1200)
+        expect(db.get(`trips/${id}/expenses/late`)?.amount).toBe(1200)
+    }, 15000)
+
+    it('離線記完就關掉 App，沒送到雲端：重新打開不會不見，會補送', async () => {
+        const { list, store, id } = await settled()
+        commitHangs = true
+        store.addExpenseRecord(lunch)
+        await flush(1000)
+        // 關掉 App：記憶體沒了，只剩 localStorage；雲端從來沒收到
+        stopTripSync()
+        commitHangs = false
+        expect(db.has(`trips/${id}/expenses/late`)).toBe(false)
+        freshPinia()
+        const again = useTripStore(), l2 = useTripListStore()
+        l2.loadIndex()
+        again.loadData(list.activeTripId)
+        await syncActiveTrip()
+        await flush(1200)
+        expect(again.expenses.some(e => e.id === 'late')).toBe(true)
+        expect(db.get(`trips/${id}/expenses/late`)?.amount).toBe(1200)
+    }, 15000)
+
+    it('兩人同時記帳：自己那筆送出、還沒回來時收到旅伴的，不會把自己的弄丟', async () => {
+        const { store, id } = await settled()
+        commitHangs = true
+        store.addExpenseRecord(lunch)
+        await flush(1000)
+        // 自己的還在路上，旅伴的先到
+        remoteWrite(`trips/${id}/expenses/theirs`, { ...lunch, id: 'theirs', _o: 9 })
+        await flush(1000)
+        expect(store.expenses.map(e => e.id)).toEqual(expect.arrayContaining(['late', 'theirs']))
+        expect(db.has(`trips/${id}/expenses/theirs`)).toBe(true)
+        commitHangs = false
+    }, 15000)
+
+    it('旅伴真的刪掉的記帳：這台照樣跟著刪，不會救回來', async () => {
+        const { store, id } = await settled()
+        store.addExpenseRecord(lunch)
+        await flush(1000)
+        expect(db.has(`trips/${id}/expenses/late`)).toBe(true)
+        remoteWrite(`trips/${id}/expenses/late`, null)
+        await flush(1200)
+        expect(store.expenses.some(e => e.id === 'late')).toBe(false)
+        expect(db.has(`trips/${id}/expenses/late`)).toBe(false)
+    }, 15000)
+
+    it('旅伴趁這台關掉 App 時刪掉的記帳：打開後也不會救回來（沒有排序值的舊版資料也一樣）', async () => {
+        for (const old of [false, true]) {
+            const { list, store, id } = await settled()
+            store.addExpenseRecord(lunch)
+            await flush(1000)
+            stopTripSync()
+            db.delete(`trips/${id}/expenses/late`)
+            if (old) localStorage.removeItem('easy_trip_orders_v1:' + id)
+            freshPinia()
+            const again = useTripStore(), l2 = useTripListStore()
+            l2.loadIndex()
+            again.loadData(list.activeTripId)
+            expect(again.expenses.some(e => e.id === 'late')).toBe(true)
+            await syncActiveTrip()
+            await flush(1200)
+            expect(again.expenses.some(e => e.id === 'late')).toBe(false)
+            expect(db.has(`trips/${id}/expenses/late`)).toBe(false)
+            stopTripSync(); db.clear(); listeners = []; localStorage.clear(); freshPinia()
+        }
+    }, 20000)
+
+    it('沒有網路不能結算；剛記的那筆會先送出去再鎖', async () => {
+        const { store, id } = await settled()
+        const online = vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false)
+        await expect(lockSettlement([], 'JPY')).rejects.toThrow('網路')
+        online.mockRestore()
+        expect(store.settlement).toBeNull()
+        store.addExpenseRecord(lunch)
+        await lockSettlement([{ from: '我', to: '小美', amount: 12.345 }], 'USD')
+        await flush(1000)
+        expect(db.get(`trips/${id}/expenses/late`)?.amount).toBe(1200)
+        expect(db.get(`trips/${id}`).settlement.transfers).toEqual([{ from: '我', to: '小美', amount: 12.35 }])
     }, 15000)
 })
 

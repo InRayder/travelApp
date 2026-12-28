@@ -45,7 +45,9 @@ export const syncState = reactive({
     firstLoad: false,
     /** 作用中雲端行程的成員（給「設定 → 成員」顯示） */
     members: [] as MemberInfo[],
-    ownerId: '' as string
+    ownerId: '' as string,
+    /** 結算鎖定後才要送出、所以留在這台裝置的記帳筆數 */
+    heldExpenses: 0
 })
 
 export interface MemberInfo {
@@ -95,6 +97,8 @@ export interface CloudUser {
 }
 
 const SYNCED_KEY_PREFIX = 'easy_trip_sync_v1:'
+const ORDERS_KEY_PREFIX = 'easy_trip_orders_v1:'
+const INFLIGHT_KEY_PREFIX = 'easy_trip_inflight_v1:'
 export const BACKUP_KEY_PREFIX = 'easy_trip_backup_v1:'
 const PUSH_DELAY_MS = 800
 const BATCH_LIMIT = 450
@@ -109,7 +113,18 @@ let session: {
     ready: boolean
     pushTimer: ReturnType<typeof setTimeout> | null
     applyTimer: ReturnType<typeof setTimeout> | null
+    inflight: Inflight
+    /** 每份文件的排序值。別人刪掉的雲端已經查不到，要靠這份才算得出一樣的指紋，不然會當成本機改過、又傳回去 */
+    orders: Record<string, number>
+    /** 雲端拒絕寫入時的主文件；主文件沒變之前不自動重送，免得一直失敗 */
+    deniedMain: string | null
 } | null = null
+
+/**
+ * 已經交給 Firestore、雲端還沒確認的文件：sent 是送出的指紋，prev 是送出前雲端可能的指紋。
+ * 雲端還停在 prev 就代表沒寫進去（被拒絕、App 被關掉時快取不見），要當成本機的修改，不能當成被別人刪掉。
+ */
+type Inflight = Record<string, { sent: string; prev: string[] }>
 
 const loadSynced = (tripId: string): Record<string, string> | null => {
     try {
@@ -122,11 +137,31 @@ const loadSynced = (tripId: string): Record<string, string> | null => {
 const saveSynced = (tripId: string, synced: Record<string, string>) =>
     localStorage.setItem(SYNCED_KEY_PREFIX + tripId, JSON.stringify(synced))
 
+const loadInflight = (tripId: string): Inflight => {
+    try { return JSON.parse(localStorage.getItem(INFLIGHT_KEY_PREFIX + tripId) || '{}') || {} } catch { return {} }
+}
+const saveInflight = (s: { tripId: string; inflight: Inflight }) => {
+    if (Object.keys(s.inflight).length) localStorage.setItem(INFLIGHT_KEY_PREFIX + s.tripId, JSON.stringify(s.inflight))
+    else localStorage.removeItem(INFLIGHT_KEY_PREFIX + s.tripId)
+}
+const loadOrders = (tripId: string): Record<string, number> => {
+    try { return JSON.parse(localStorage.getItem(ORDERS_KEY_PREFIX + tripId) || '{}') || {} } catch { return {} }
+}
+const saveOrders = (s: { tripId: string; orders: Record<string, number> }, docs: CloudDocs) => {
+    s.orders = ordersOf(docs)
+    localStorage.setItem(ORDERS_KEY_PREFIX + s.tripId, JSON.stringify(s.orders))
+}
+const dropSyncRecord = (tripId: string) => {
+    localStorage.removeItem(ORDERS_KEY_PREFIX + tripId)
+    localStorage.removeItem(SYNCED_KEY_PREFIX + tripId)
+    localStorage.removeItem(INFLIGHT_KEY_PREFIX + tripId)
+}
+
 const fullPath = (tripId: string, rel: string) => (rel === TRIP_DOC ? `trips/${tripId}` : `trips/${tripId}/${rel}`)
 
 function localDocs(): CloudDocs {
     const store = useTripStore()
-    return splitTrip(store.toSnapshot(), ordersOf(session?.remote || {}))
+    return splitTrip(store.toSnapshot(), { ...session?.orders, ...ordersOf(session?.remote || {}) })
 }
 
 const isOnline = () => typeof navigator === 'undefined' || navigator.onLine !== false
@@ -170,6 +205,7 @@ export function stopTripSync() {
     syncState.tripId = null
     syncState.members = []
     syncState.ownerId = ''
+    syncState.heldExpenses = 0
 }
 
 async function startTripSync(tripId: string) {
@@ -179,7 +215,8 @@ async function startTripSync(tripId: string) {
 
     session = {
         tripId, unsubs: [], remote: {}, synced: loadSynced(tripId) || {},
-        pending: new Set(['trip', ...SUBCOLLECTIONS]), ready: false, pushTimer: null, applyTimer: null
+        pending: new Set(['trip', ...SUBCOLLECTIONS]), ready: false, pushTimer: null, applyTimer: null,
+        inflight: loadInflight(tripId), orders: loadOrders(tripId), deniedMain: null
     }
     const s = session
     const hadSynced = loadSynced(tripId) !== null
@@ -212,6 +249,8 @@ async function startTripSync(tripId: string) {
 
     s.unsubs.push(onSnapshot(doc(db, 'trips', tripId), { includeMetadataChanges: true }, snap => {
         if (session !== s) return
+        // 離線而且這台沒有快取：不知道雲端長怎樣，等連上再說，不能當成行程不見了
+        if (!snap.exists() && snap.metadata.fromCache) return
         if (snap.exists()) s.remote[TRIP_DOC] = snap.data() as DocumentData
         else delete s.remote[TRIP_DOC]
         syncState.members = membersOf(s.remote[TRIP_DOC])
@@ -223,18 +262,26 @@ async function startTripSync(tripId: string) {
             syncState.error = '這個行程已經不在雲端上'
         }
         updateStatusFromMetadata(snap.metadata.hasPendingWrites, snap.metadata.fromCache)
+        if (!snap.metadata.hasPendingWrites && !snap.metadata.fromCache) confirmInflight(s, rel => rel === TRIP_DOC)
         markLoaded('trip')
         scheduleApply()
     }, onError))
 
     for (const name of SUBCOLLECTIONS) {
-        s.unsubs.push(onSnapshot(collection(db, 'trips', tripId, name), snap => {
+        s.unsubs.push(onSnapshot(collection(db, 'trips', tripId, name), { includeMetadataChanges: true }, snap => {
             if (session !== s) return
-            snap.docChanges().forEach(ch => {
+            const mine = (rel: string) => rel.startsWith(`${name}/`)
+            // 同一個道理：快取是空的，但上次同步時雲端有東西，就先不要當成全被刪掉
+            if (snap.metadata.fromCache && !snap.size && s.pending.has(name) && Object.keys(s.synced).some(mine)) return
+            const changes = snap.docChanges()
+            const first = s.pending.has(name)
+            changes.forEach(ch => {
                 const rel = `${name}/${ch.doc.id}`
                 if (ch.type === 'removed') delete s.remote[rel]
                 else s.remote[rel] = ch.doc.data()
             })
+            if (!snap.metadata.hasPendingWrites && !snap.metadata.fromCache) confirmInflight(s, mine)
+            if (!first && !changes.length) return
             markLoaded(name)
             scheduleApply()
         }, onError))
@@ -257,9 +304,34 @@ function updateActivePerms(tripId: string, data: DocumentData | undefined) {
 const archivedAtOf = (data: DocumentData | undefined): string | undefined =>
     typeof data?.archivedAt === 'string' && data.archivedAt ? data.archivedAt : undefined
 
+/** 雲端都回覆了，不用再記；沒寫進去的（還停在送出前的樣子）指紋改回雲端的，本機那份就會被認成還沒上傳 */
+function confirmInflight(s: NonNullable<typeof session>, match: (rel: string) => boolean) {
+    const done = Object.keys(s.inflight).filter(match)
+    if (!done.length) return
+    for (const rel of done) {
+        if (notLanded(s, rel)) setSynced(s, rel, s.remote[rel] && hashDoc(s.remote[rel]))
+        delete s.inflight[rel]
+    }
+    saveInflight(s)
+    saveSynced(s.tripId, s.synced)
+    if (syncState.status === 'syncing' || syncState.status === 'offline') updateStatusFromMetadata(false, false)
+}
+
+function notLanded(s: NonNullable<typeof session>, rel: string): boolean {
+    const f = s.inflight[rel], now = hashDoc(s.remote[rel])
+    return !!f && now !== f.sent && f.prev.includes(now)
+}
+
+function setSynced(s: NonNullable<typeof session>, rel: string, hash: string | undefined) {
+    if (hash) s.synced[rel] = hash
+    else delete s.synced[rel]
+}
+
+const mainKey = (s: NonNullable<typeof session>) => JSON.stringify(s.remote[TRIP_DOC] ?? null)
+
 function updateStatusFromMetadata(hasPendingWrites: boolean, fromCache: boolean) {
     if (syncState.status === 'error') return
-    if (hasPendingWrites || (session?.pushTimer)) {
+    if (hasPendingWrites || session?.pushTimer || Object.keys(session?.inflight || {}).length) {
         syncState.status = isOnline() ? 'syncing' : 'offline'
     } else if (fromCache && !isOnline()) {
         syncState.status = 'offline'
@@ -284,12 +356,26 @@ function applyRemote(remoteWins = false) {
     if (!s || !s.ready) return
     s.applyTimer = null
     const store = useTripStore()
-    if (store.id !== s.tripId) return
+    if (store.id !== s.tripId || !s.remote[TRIP_DOC]) return
+
+    // 主文件變了（例如結算、取消結算）：可以再試
+    if (s.deniedMain !== null && s.deniedMain !== mainKey(s)) s.deniedMain = null
 
     const local = localDocs()
-    const { docs, dirty } = remoteWins ? { docs: s.remote, dirty: false } : reconcile(s.remote, local, s.synced)
+    const known = { ...s.synced }
+    for (const rel of Object.keys(s.inflight)) {
+        if (!notLanded(s, rel)) continue
+        if (s.remote[rel]) known[rel] = hashDoc(s.remote[rel])
+        else delete known[rel]
+    }
+    // 舊版沒存排序值：雲端已經沒有、上次同步時還有的，就是別人刪掉的
+    for (const rel of Object.keys(local)) {
+        if (known[rel] && !s.remote[rel] && s.orders[rel] === undefined && !rel.startsWith('days/')) known[rel] = hashDoc(local[rel])
+    }
+    const { docs, dirty } = remoteWins ? { docs: s.remote, dirty: false } : reconcile(s.remote, local, known)
     s.synced = hashAll(s.remote)
     saveSynced(s.tripId, s.synced)
+    saveOrders(s, docs)
 
     const merged = mergeTrip(docs)
     if (merged && hashAllEqual(docs, local) === false) {
@@ -310,7 +396,7 @@ function applyRemote(remoteWins = false) {
         void retireExposedInvites(s.tripId, s.remote[TRIP_DOC])
         if (migrated) return
     }
-    if (dirty) schedulePush()
+    if (dirty && s.deniedMain === null) schedulePush()
 }
 
 /**
@@ -419,18 +505,22 @@ async function pushNow() {
     const perms = permsOf(s.remote[TRIP_DOC], currentUser.uid)
     // 結算鎖定期間記帳不能改（別人剛按結算、這台還有沒送出的記帳時會走到這裡）
     const locked = !!store.settlement
-    const allowed = (rel: string) => rel.startsWith('expenses/') ? perms.canExpense && !locked : perms.canEdit
-    const forbidden = [...set, ...del].filter(rel => !allowed(rel))
+    const isExpense = (rel: string) => rel.startsWith('expenses/')
+    const allowed = (rel: string) => isExpense(rel) ? perms.canExpense && !locked : perms.canEdit
+    // 沒算進結算的記帳不能丟掉：留在這台，取消結算後（主文件一變）自動補送
+    const held = [...set, ...del].filter(rel => locked && perms.canExpense && isExpense(rel))
+    syncState.heldExpenses = held.length
+    if (held.length) notifyHeldByLock(s.tripId, held.length)
+    else lockNotices.delete(s.tripId)
+    const forbidden = [...set, ...del].filter(rel => !allowed(rel) && !held.includes(rel))
     if (forbidden.length) {
         revertToRemote(s, local, forbidden)
-        if (locked && forbidden.every(rel => rel.startsWith('expenses/')) && perms.canExpense) {
-            useNotificationStore().add('已經結算，記帳的修改已還原', 'warning')
-        } else notifyNoPermission(perms)
+        notifyNoPermission(perms)
         local = localDocs()
         ;({ set, del } = diffDocs(s.synced, local))
-        set = set.filter(allowed)
-        del = del.filter(allowed)
     }
+    set = set.filter(allowed)
+    del = del.filter(allowed)
     if (!set.length && !del.length) {
         updateStatusFromMetadata(false, false)
         return
@@ -457,24 +547,34 @@ async function pushNow() {
         ops.push({ path: fullPath(s.tripId, rel) })
         delete s.synced[rel]
     }
+    for (const rel of [...set, ...del]) {
+        const old = s.inflight[rel], base = before[rel] ?? ''
+        s.inflight[rel] = { sent: hashDoc(local[rel]), prev: [...new Set([...(old?.prev || []), ...(old ? [old.sent] : []), base])] }
+    }
+    saveInflight(s)
     saveSynced(s.tripId, s.synced)
+    saveOrders(s, local)
 
     try {
         await commitOps(db, ops)
+        if (session === s) s.deniedMain = null
         if (session === s) updateStatusFromMetadata(false, false)
         if ([...set, ...del].some(rel => rel === TRIP_DOC || rel.startsWith('days/'))) uploadListeners.forEach(fn => fn(s.tripId))
     } catch (e: any) {
         console.error('上傳失敗', e)
-        // 離線時改的，連上網路才發現已經封存：指紋退回去，讓這些修改留在本機，不要被雲端版本蓋掉
-        if (session === s && e?.code === 'permission-denied' && archivedAtOf(s.remote[TRIP_DOC])) {
-            for (const rel of [...set, ...del]) {
-                if (rel in before) s.synced[rel] = before[rel]
-                else delete s.synced[rel]
-            }
-            saveSynced(s.tripId, s.synced)
-            notifyHeldByArchive(s.tripId)
-            updateStatusFromMetadata(false, false)
-        } else if (session === s) {
+        if (session !== s) return
+        // 沒寫進去：指紋退回去，讓這些修改留在本機，不要被雲端版本蓋掉
+        for (const rel of [...set, ...del]) {
+            setSynced(s, rel, before[rel])
+            delete s.inflight[rel]
+        }
+        saveInflight(s)
+        saveSynced(s.tripId, s.synced)
+        s.deniedMain = mainKey(s)
+        // 離線時改的，連上網路才發現已經封存或結算
+        if (e?.code === 'permission-denied' && (archivedAtOf(s.remote[TRIP_DOC]) || (s.remote[TRIP_DOC]?.settlement && [...set, ...del].some(isExpense)))) {
+            schedulePush()
+        } else {
             syncState.status = 'error'
             syncState.error = e?.code === 'permission-denied' ? '你沒有修改這部分的權限' : (e?.message || String(e))
         }
@@ -508,6 +608,14 @@ export async function flushPending(tripId: string) {
     clearTimeout(session.pushTimer)
     await pushNow()
     if (syncState.status === 'error') throw new Error(syncState.error || '還有修改沒上傳')
+}
+
+/** 同一趟、同樣筆數只提醒一次 */
+const lockNotices = new Map<string, number>()
+function notifyHeldByLock(tripId: string, n: number) {
+    if (lockNotices.get(tripId) === n) return
+    lockNotices.set(tripId, n)
+    useNotificationStore().add(`已經結算了，這台裝置有 ${n} 筆記帳的修改沒算進去，先幫你留著；取消結算後會自動上傳`, 'warning', 8000)
 }
 
 let lastPermNotice = 0
@@ -778,7 +886,7 @@ export async function deleteCloudTrip(tripId: string) {
     }
     ops.push({ path: `trips/${tripId}` })
     await commitOps(db, ops)
-    localStorage.removeItem(SYNCED_KEY_PREFIX + tripId)
+    dropSyncRecord(tripId)
     // 這個行程的邀請連結一起刪掉（刪不掉也不影響行程刪除）
     if (currentUser) {
         try {
@@ -886,7 +994,7 @@ export async function deleteAllOwnedCloudTrips(): Promise<number> {
 export function clearSyncRecords() {
     for (let i = localStorage.length - 1; i >= 0; i--) {
         const k = localStorage.key(i)
-        if (k?.startsWith(SYNCED_KEY_PREFIX)) localStorage.removeItem(k)
+        if ([SYNCED_KEY_PREFIX, INFLIGHT_KEY_PREFIX, ORDERS_KEY_PREFIX].some(p => k?.startsWith(p))) localStorage.removeItem(k!)
     }
 }
 

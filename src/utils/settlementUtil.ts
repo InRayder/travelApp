@@ -19,6 +19,40 @@ export function expensesInCurrency(expenses: Expense[], target: string, currenci
     })
 }
 
+/** 沒有小數的幣別；其他算到小數兩位 */
+const NO_DECIMALS = ['JPY', 'TWD', 'KRW', 'VND']
+export const moneyDecimals = (currency: string) => (NO_DECIMALS.includes(currency) ? 0 : 2)
+export function roundMoney(n: number, currency: string): number {
+    const unit = 10 ** moneyDecimals(currency)
+    return Math.round((Number(n) || 0) * unit) / unit
+}
+/** 金額文字（不含符號）：1,200、12.50 */
+export function moneyText(n: number, currency: string): string {
+    const v = roundMoney(n, currency) || 0
+    const d = Number.isInteger(v) ? 0 : 2
+    return v.toLocaleString('en-US', { minimumFractionDigits: d, maximumFractionDigits: d })
+}
+
+const num = (v: unknown) => { const n = Number(v); return Number.isFinite(n) ? n : 0 }
+
+/**
+ * 一筆支出每個人要負擔多少，加起來一定等於總金額。
+ * 舊資料或匯入的檔案沒寫分給誰、或分攤加起來不夠時，差額算付款人自己的；
+ * 不然付款人會多出一筆沒有人欠他的錢，別人的還款就會轉錯人。
+ */
+function sharesOf(e: Expense): Record<string, number> {
+    const amount = num(e.amount)
+    const custom = Object.entries(e.customShares || {}).map(([p, v]) => [p, num(v)] as const).filter(([, v]) => v !== 0)
+    if (e.splitMethod !== 'average' && custom.length) {
+        const out: Record<string, number> = Object.fromEntries(custom)
+        out[e.payer] = (out[e.payer] || 0) + amount - custom.reduce((s, [, v]) => s + v, 0)
+        return out
+    }
+    const named = e.involved?.length ? e.involved : e.splitMethod !== 'custom' && e.split?.length ? e.split : [e.payer]
+    const people = [...new Set(named)]
+    return Object.fromEntries(people.map(p => [p, amount / people.length]))
+}
+
 export interface SettlementTransfer {
     from: string
     to: string
@@ -34,40 +68,27 @@ export interface SettlementResult {
  * 依照支出紀錄與旅伴名單計算每人餘額，並算出最少轉帳次數的結算建議。
  * 由 AccountingView.vue 與 BookletView.vue 共用。
  */
-export function calculateSettlement(expenses: Expense[], travelers: string[]): SettlementResult {
+export function calculateSettlement(expenses: Expense[], travelers: string[], currency = 'JPY'): SettlementResult {
     const balances: Record<string, number> = {}
     travelers.forEach(p => balances[p] = 0)
 
     expenses.forEach(e => {
-        // Payer paid (+)
-        if (!(e.payer in balances)) balances[e.payer] = 0
-        balances[e.payer] += e.amount
-
-        // Split logic
-        if (e.splitMethod === 'average') {
-            const involved = e.involved || []
-            if (involved.length > 0) {
-                const perPerson = e.amount / involved.length
-                involved.forEach(p => {
-                    if (!(p in balances)) balances[p] = 0
-                    balances[p] -= perPerson
-                })
-            }
-        } else {
-            for (const [person, amount] of Object.entries(e.customShares || {})) {
-                if (!(person in balances)) balances[person] = 0
-                balances[person] -= amount
-            }
-        }
+        if (!e.payer) return
+        balances[e.payer] = (balances[e.payer] || 0) + num(e.amount)
+        for (const [person, share] of Object.entries(sharesOf(e))) balances[person] = (balances[person] || 0) - share
     })
 
-    // Calculate transfers
-    const debtors: { person: string, amount: number }[] = []
-    const creditors: { person: string, amount: number }[] = []
-    for (const [person, amount] of Object.entries(balances)) {
-        if (amount < -1) debtors.push({ person, amount })
-        else if (amount > 1) creditors.push({ person, amount })
-    }
+    // 轉帳用最小單位的整數算：先各自捨去，差的幾塊補給尾數最大的人，加起來剛好是 0，才不會多轉或少轉
+    const unit = 10 ** moneyDecimals(currency)
+    const whole = Object.entries(balances).map(([person, b]) => {
+        const v = Number((b * unit).toFixed(6))
+        return { person, amount: Math.floor(v), rest: v - Math.floor(v) }
+    })
+    const short = -whole.reduce((s, w) => s + w.amount, 0)
+    ;[...whole].sort((a, b) => b.rest - a.rest).slice(0, Math.max(0, short)).forEach(w => { w.amount++ })
+
+    const debtors = whole.filter(w => w.amount < 0)
+    const creditors = whole.filter(w => w.amount > 0)
 
     debtors.sort((a, b) => a.amount - b.amount)
     creditors.sort((a, b) => b.amount - a.amount)
@@ -77,15 +98,15 @@ export function calculateSettlement(expenses: Expense[], travelers: string[]): S
     while (i < debtors.length && j < creditors.length) {
         const debtor = debtors[i]
         const creditor = creditors[j]
-        const amount = Math.min(Math.abs(debtor.amount), creditor.amount)
+        const amount = Math.min(-debtor.amount, creditor.amount)
 
-        transfers.push({ from: debtor.person, to: creditor.person, amount: Math.round(amount) })
+        // 差 1 塊（或 1 分）以內是除不盡的尾數，不用特地轉
+        if (amount > 1) transfers.push({ from: debtor.person, to: creditor.person, amount: amount / unit })
 
         debtor.amount += amount
         creditor.amount -= amount
-
-        if (Math.abs(debtor.amount) < 1) i++
-        if (creditor.amount < 1) j++
+        if (!debtor.amount) i++
+        if (!creditor.amount) j++
     }
 
     return { balances, transfers }

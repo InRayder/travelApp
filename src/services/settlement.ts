@@ -9,7 +9,8 @@
 import { useTripStore } from '../stores/trip'
 import { useTripListStore } from '../stores/tripList'
 import type { SettlementLock, SettlementTransferLock } from '../stores/types'
-import { getCloudUser } from './cloudSync'
+import { roundMoney } from '../utils/settlementUtil'
+import { flushPending, getCloudUser, syncState } from './cloudSync'
 import { getFirebase } from './firebase'
 import { notifyCompanions } from './pushReminders'
 
@@ -26,6 +27,15 @@ async function writeCloud(tripId: string, update: Record<string, unknown>) {
     await updateDoc(doc(db, 'trips', tripId), update)
 }
 
+/** 還不能結算的原因（訊息直接給使用者看） */
+export class NotReady extends Error {}
+
+/** 結算會鎖住大家的記帳：要連上網路、內容是最新的才能按，不然會漏算旅伴剛記的 */
+function assertReady(tripId: string) {
+    if (typeof navigator !== 'undefined' && navigator.onLine === false) throw new NotReady('要連上網路才能結算或取消結算')
+    if (syncState.tripId !== tripId || syncState.status === 'loading') throw new NotReady('還在更新旅伴的記帳，等一下再按一次')
+}
+
 function canSettle(): boolean {
     const store = useTripStore()
     return store.canEditExpenses
@@ -37,13 +47,16 @@ export async function lockSettlement(transfers: SettlementTransferLock[], curren
     const lock: SettlementLock = {
         lockedAt: new Date().toISOString(),
         currency,
-        transfers: transfers.map(t => ({ from: t.from, to: t.to, amount: Math.round(t.amount) })),
+        transfers: transfers.map(t => ({ from: t.from, to: t.to, amount: roundMoney(t.amount, currency) })),
         paid: {}
     }
     const user = getCloudUser()
     if (user) lock.lockedBy = user.uid
     const tripId = cloudTripId()
     if (!tripId) { store.setLocalSettlement(lock); return true }
+    assertReady(tripId)
+    // 自己剛記的先送出去，不然鎖住後就上傳不了
+    await flushPending(tripId)
     const prev = store.settlement
     store.settlement = lock
     try {
@@ -61,6 +74,7 @@ export async function unlockSettlement(): Promise<boolean> {
     const store = useTripStore()
     const tripId = cloudTripId()
     if (!tripId) { store.setLocalSettlement(null); return true }
+    assertReady(tripId)
     const prev = store.settlement
     store.settlement = null
     try {
