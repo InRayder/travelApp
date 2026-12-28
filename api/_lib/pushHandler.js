@@ -70,6 +70,13 @@ async function notifyUser(db, uid, payload, keys) {
     return sent
 }
 
+/** 給別的功能送旅伴通知用；還沒設定推播就回 null */
+export function pushSender(db) {
+    let keys
+    try { keys = vapid() } catch { return null }
+    return (uid, payload) => notifyUser(db, uid, payload, keys)
+}
+
 async function handleTick(db, keys) {
     const now = Date.now()
     const due = await db.collection('pushReminders').where('at', '<=', now + EARLY_MS).limit(200).get()

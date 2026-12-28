@@ -1,20 +1,7 @@
 /** 大字卡的句子和食物。日文、韓文是固定寫好的，沒網路也能用 */
 
-/** 給司機看的一句話，照語言代碼主要部分 */
-export const TAXI_LINE: Record<string, string> = {
-  ja: 'すみません、ここまでお願いします。',
-  ko: '여기로 가 주세요.',
-  en: 'Please take me to this address.',
-  zh: '請載我到這裡。',
-  th: 'กรุณาไปส่งที่นี่',
-  vi: 'Làm ơn cho tôi đến địa chỉ này.',
-  ms: 'Tolong hantar saya ke alamat ini.',
-  fr: 'Conduisez-moi à cette adresse, s’il vous plaît.',
-  de: 'Bitte bringen Sie mich zu dieser Adresse.',
-  it: 'Mi porti a questo indirizzo, per favore.',
-  es: 'Lléveme a esta dirección, por favor.',
-}
-export const taxiLine = (lang: string) => TAXI_LINE[lang] || TAXI_LINE.en
+/** 給司機看的一句話：LINE 阿琵也用，放在 shared/taxi.js */
+export { TAXI_LINE, taxiLine } from '../../shared/taxi.js'
 
 export type DietLang = 'ja' | 'ko' | 'en' | 'zh'
 export type DietLevel = 'avoid' | 'allergy'

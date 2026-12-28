@@ -24,6 +24,10 @@ const ASKS = [
     // 「明天集合」「今天抽晚餐」問的是集合和抽籤，所以放前面
     ['meet', /集合/],
     ['lot', /抽.{0,3}(籤|早餐|午餐|晚餐|宵夜|吃|咖啡|甜點|下午茶|景點|去哪|哪玩|哪裡玩)/],
+    ['weather', /天氣|氣溫|下雨|警報/],
+    ['taxi', /計程車|給司機/],
+    ['back', /回(飯店|旅館|民宿|酒店|住宿)|末班/],
+    ['near', /附近/],
     ['next', /下一站|下個行程|接下來/],
     ['stay', /住哪|住宿|飯店|旅館/],
     ['tomorrow', /明天|明日/],
@@ -73,15 +77,15 @@ export function pickTrip(trips, now, homeZone) {
     return (by('during', -1) || by('before', 1) || by('after', -1))?.trip || null
 }
 
-const eventsOf = (day) => [...(day?.events || [])].filter(Boolean).sort((a, b) => String(a.time || '99').localeCompare(String(b.time || '99')))
+export const eventsOf = (day) => [...(day?.events || [])].filter(Boolean).sort((a, b) => String(a.time || '99').localeCompare(String(b.time || '99')))
 
-const nextStop = (trip, tz, now) => trip.days
+export const nextStop = (trip, tz, now) => trip.days
     .flatMap((d, i) => eventsOf(d).map(e => ({ e, i, start: spanOf(e, addDays(trip.startDate, i), tz)?.start })))
     .filter(x => x.start > now)
     .sort((a, b) => a.start - b.start)[0]
 
 /** 某一晚住哪：看住宿填的日期，沒填日期就看那天有沒有住宿的站 */
-function stayOn(trip, index) {
+export function stayOn(trip, index) {
     const night = addDays(trip.startDate, index)
     const stays = trip.days.flatMap((d, i) => eventsOf(d).filter(e => e.category === 'stay').map(e => ({ e, i })))
     return stays.find(({ e }) => ISO.test(e.stayInfo?.startDate || '') && ISO.test(e.stayInfo.endDate || '') && e.stayInfo.startDate <= night && night < e.stayInfo.endDate)
@@ -97,8 +101,11 @@ export const text = (s, more = {}) => ({ type: 'text', text: String(s || '').tri
 // primary 的 color 是底色，字固定是白的
 export const button = (label, uri, style = 'link') => ({ type: 'button', style, height: 'sm', ...(style === 'primary' ? { color: INK } : {}), action: { type: 'uri', label, uri } })
 
+/** 按了等於替他傳一句話。群組裡也認得出是誰按的，要知道是誰的按鈕都用這種 */
+export const sayButton = (label, words, style = 'link') => ({ ...button(label, '', style), action: { type: 'message', label, text: words } })
+
 /** 手機底部的快速按鈕，每次回覆都帶著 */
-export const QUICK = { items: ['今天', '下一站', '住哪', '明天', '換行程'].map(t => ({ type: 'action', action: { type: 'message', label: t, text: t } })) }
+export const QUICK = { items: ['今天', '下一站', '住哪', '明天', '天氣', '回飯店', '附近', '換行程'].map(t => ({ type: 'action', action: { type: 'message', label: t, text: t } })) }
 
 export const say = (t, quick = false) => ({ type: 'text', text: t, ...(quick ? { quickReply: QUICK } : {}) })
 
@@ -128,9 +135,11 @@ const row = (e) => ({
 
 const MAX_ROWS = 12
 
+export const dayTitle = (trip, index) => `Day ${index + 1}　${shortDate(addDays(trip.startDate, index))}`
+
 function dayCard(trip, index, kicker, origin) {
     const all = eventsOf(trip.days[index]).map(e => outEvent(e))
-    const title = `Day ${index + 1}　${shortDate(addDays(trip.startDate, index))}`
+    const title = dayTitle(trip, index)
     const body = all.slice(0, MAX_ROWS).map(row)
     if (!all.length) body.push(text('這天沒有排行程，自由活動'))
     if (all.length > MAX_ROWS) body.push(text(`還有 ${all.length - MAX_ROWS} 站，打開 App 看`, { size: 'xs', color: SOFT }))

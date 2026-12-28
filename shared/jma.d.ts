@@ -24,3 +24,7 @@ export declare function officeOf(area: JmaAreaTable, code: string): string
 export declare function alertsIn(reports: unknown, code: string): JmaAlert[] | null
 export declare function isStale(mapTime: { latestControlDatetime?: string } | null | undefined, now: number): boolean
 export declare function jmaPage(office?: string): string
+export interface JmaArea { code: string; name: string; office: string }
+type JmaGet = <T = any>(path: string) => Promise<T>
+export declare function findAreas(p: { lat: number; lng: number }, getOnce: JmaGet): Promise<JmaArea[]>
+export declare function areaAlerts(areas: JmaArea[], getJson: JmaGet, now: number): Promise<{ areas: (JmaArea & { alerts: JmaAlert[] })[]; failed: boolean }>

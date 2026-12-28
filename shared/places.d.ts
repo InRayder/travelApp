@@ -4,5 +4,6 @@ export interface GuessTrip { title?: string; days?: { events?: GuessStop[] }[]; 
 
 export const COUNTRY_NAMES: Record<string, string>
 export const CITIES: CityRow[]
+export function distanceKm(a: { lat: number; lng: number }, b: { lat: number; lng: number }): number
 export function nearestCity(p: { lat: number; lng: number }): { name: string; country: string } | null
 export function guessCountry(trip: GuessTrip): string
