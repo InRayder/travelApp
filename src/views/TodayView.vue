@@ -24,6 +24,7 @@
       </header>
 
       <MeetCard :now="now" :day="dayIndex" />
+      <SecretStrip v-if="secretOn" :now="now" />
       <ParkedCards :now="now" />
 
       <!-- 還沒出發／已經回國：倒數或回顧，並可預覽旅途中的樣子 -->
@@ -368,6 +369,8 @@ import TodayBento from '../components/today/TodayBento.vue'
 import AlertCard from '../components/alerts/AlertCard.vue'
 import ParkedCards from '../components/parked/ParkedCards.vue'
 import MeetCard from '../components/meet/MeetCard.vue'
+import SecretStrip from '../components/secret/SecretStrip.vue'
+import { secret, secretArrived, secretOn } from '../services/secret'
 import { activeMeet, canMeet, openMeet } from '../services/meet'
 import { openLots } from '../composables/useLots'
 import { parkSheet } from '../services/parked'
@@ -468,7 +471,11 @@ const record = (id: string, stop: Omit<ActualStop, 'at'> | null) => {
 }
 const recOf = (e: Event) => { const r = e.id ? stops.value[e.id] : undefined; return recorded(r) ? r : null }
 const lateOf = (e: Event) => { const r = recOf(e), plan = r?.p || e.time; return r?.a && plan ? minutesLate(plan, r.a) : null }
-const arrive = (e: Event, a: string) => record(e.id!, { s: 'visited', by: 'checkin', d: isoDate.value, p: recOf(e)?.p || e.time, t: e.title, c: e.category, a })
+const arrive = (e: Event, a: string) => {
+  record(e.id!, { s: 'visited', by: 'checkin', d: isoDate.value, p: recOf(e)?.p || e.time, t: e.title, c: e.category, a })
+  // 祕密行動：到了就拆信封
+  if (!demo.value || secret.kind === 'demo') void secretArrived(e.id!, dayIndex.value, now.value).catch(err => useNotificationStore().add(`祕密行動的信沒有打開：${(err as Error).message}`, 'error', 6000))
+}
 const leave = (e: Event) => { const r = recOf(e); if (r) { const { at: _at, ...rest } = r; record(e.id!, { ...rest, l: hm(now.value) }) } }
 const actualOpen = ref(false)
 watch(dayIndex, () => { actualOpen.value = false })

@@ -17,6 +17,8 @@ export interface MenuItem {
   action?: MenuAction
   /** 開通 AI 才出現 */
   ai?: boolean
+  /** 這趟打開祕密行動才出現 */
+  secret?: boolean
   /** 自訂連結 */
   link?: MenuLink
   /** 自己加的連結和頁面的底色 */
@@ -47,6 +49,7 @@ export const MENU_ITEMS: MenuItem[] = [
   { id: 'booklet', to: '/booklet', label: '口袋書', hint: '出發前印', icon: 'fa-solid fa-book-bookmark', group: 'trip' },
   { id: 'journal', to: '/journal', label: '旅行手札', hint: '路上自己貼', icon: 'fa-solid fa-book-open-reader', group: 'trip' },
   { id: 'recap', to: '/recap', label: '旅程回顧', hint: '回來後看', icon: 'fa-solid fa-images', group: 'trip' },
+  { id: 'secret', to: '/secret', label: '祕密行動', icon: 'fa-solid fa-user-secret', group: 'trip', secret: true },
   { id: 'ai-snap', action: 'snap', label: 'AI 拍拍', icon: 'fa-solid fa-camera', group: 'trip', ai: true },
   { id: 'takeout', to: '/takeout', label: '帶出去', icon: 'fa-solid fa-paper-plane', group: 'trip' },
   { id: 'share', to: '/share', label: '貼上分享', icon: 'fa-solid fa-share-from-square', group: 'trip' },

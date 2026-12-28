@@ -1,5 +1,6 @@
 <template>
-  <div class="no-print flex-1 min-h-0 overflow-y-auto" data-test="pocket-book">
+  <div class="no-print flex-1 min-h-0 overflow-y-auto" data-test="pocket-book" ref="scroller">
+    <MadeDrafts :pages="book.made" :out="nameOf(pages[place])" :inBook="pages" @take="take" @drop="drop" />
     <div class="max-w-[1240px] mx-auto px-4 md:px-8 pb-36 grid gap-6 lg:grid-cols-[320px_minmax(0,1fr)] items-start">
       <!-- 書 -->
       <section class="lg:col-start-2 lg:row-span-3 rounded-[20px] bg-[#2F5D50] text-white p-3 pt-4 md:p-6">
@@ -41,6 +42,11 @@
           <button v-if="books > 1" type="button" class="tool" data-test="book-less" @click="setPages(pages.slice(0, -INNER))">少六頁</button>
           <button v-if="book.custom" type="button" class="tool" data-test="book-reset" @click="save({ pages: undefined })">恢復預設</button>
         </div>
+        <div v-if="opened" class="mt-3 flex flex-wrap items-center gap-2" data-test="book-made-tools">
+          <span class="text-sm text-[#6E695F]">「{{ opened.cur!.page.name }}」是 Claude 做的</span>
+          <button type="button" class="tool" data-test="book-made-edit" @click="edit">請 Claude 改</button>
+          <button type="button" class="tool" data-test="book-made-remove" @click="remove">刪掉這頁</button>
+        </div>
         <div class="mt-4 grid grid-cols-3 sm:grid-cols-[repeat(auto-fill,minmax(112px,1fr))] gap-x-2 gap-y-4">
           <button v-for="p in library" :key="p.id" type="button" class="min-w-0 grid justify-items-center content-start gap-1.5 text-sm leading-tight" :aria-pressed="inner !== null && pages[inner] === p.id" :data-test="`book-put-${p.id}`" @click="put(p.id)">
             <span class="block rounded-md overflow-hidden" :class="inner !== null && pages[inner] === p.id ? 'ring-[3px] ring-[#E6B422]' : 'ring-1 ring-[#E6DDC8]'"><FitBox :w="PAGE_W" :h="PAGE_H" :scale="0.34"><PocketPage :page="p.id" :who="who" /></FitBox></span>
@@ -48,6 +54,8 @@
           </button>
         </div>
       </section>
+
+      <MadeAsk :page="editing" @added="show" @close="editing = undefined" />
 
       <!-- 背面 -->
       <section class="lg:col-span-2 min-w-0">
@@ -64,9 +72,10 @@
       <section class="lg:col-span-2">
         <h2 class="mb-2 text-lg font-black">印好怎麼折</h2>
         <FoldSteps />
-        <p class="mt-3 text-sm text-[#6E695F]">紙張選 A4 橫向，勾選「背景圖形」顏色才會出來。{{ books > 1 ? '每張紙各折一本，封面有寫第幾本。' : '' }}排好的頁只記在這台裝置。</p>
+        <p class="mt-3 text-sm text-[#6E695F]">紙張選 A4 橫向，勾選「背景圖形」顏色才會出來。{{ books > 1 ? '每張紙各折一本，封面有寫第幾本。' : '' }}排好的頁只記在這台裝置，Claude 做的頁會跟著你的帳號。</p>
       </section>
     </div>
+    <ConfirmModal :isOpen="dialog.isOpen.value" :title="dialog.title.value" :message="dialog.message.value" type="danger" @confirm="dialog.confirm" @close="dialog.close" />
   </div>
 
   <!-- 真的拿去印的，平常看不到。放在這裡，用瀏覽器選單的列印也印得到 -->
@@ -83,7 +92,12 @@
 <script setup lang="ts">
 import { computed, nextTick, onBeforeUnmount, onMounted, provide, ref, watch } from 'vue'
 import { bookPrefs, saveBook, type BookBack, type BookPrefs } from '../../services/booklet'
-import { booksOf, dayPageName, EXTRA_PAGES, fillUp, INNER, MAX_BOOKS, missingDays, PAGE_H, PAGE_W, putPage, swapPages, type InnerPage } from '../../utils/booklet'
+import { booksOf, dayPageName, EXTRA_PAGES, fillUp, INNER, isMade, MAX_BOOKS, missingDays, PAGE_H, PAGE_W, placeFor, putPage, swapPages, type InnerPage } from '../../utils/booklet'
+import { dropBookDraft, removeBookPage, useBookDraft, type BookPage } from '../../services/bookPages'
+import { syncPages } from '../../services/myPages'
+import { useNotificationStore } from '../../stores/notification'
+import { useConfirmModal } from '../../composables/useConfirmModal'
+import ConfirmModal from '../ConfirmModal.vue'
 import { dollArt } from './bookArt'
 import BoardPlay from './BoardPlay.vue'
 import BookBoard from './BookBoard.vue'
@@ -91,6 +105,8 @@ import BookSheet from './BookSheet.vue'
 import ColorPoster from './ColorPoster.vue'
 import FitBox from './FitBox.vue'
 import FoldSteps from './FoldSteps.vue'
+import MadeAsk from './MadeAsk.vue'
+import MadeDrafts from './MadeDrafts.vue'
 import PocketPage from './PocketPage.vue'
 import { BOOK, useBook } from './useBook'
 
@@ -109,6 +125,7 @@ const faces = computed(() => book.value.people.map(p => dollArt(p.outfit)))
 const missing = computed(() => missingDays(pages.value, book.value.dayPages.length))
 const library = computed<{ id: InnerPage; name: string }[]>(() => [
   ...book.value.dayPages.map((p, i) => ({ id: `day:${i}` as InnerPage, name: dayPageName(p) })),
+  ...book.value.made.flatMap(p => (p.cur ? [{ id: p.id as InnerPage, name: p.cur.page.name }] : [])),
   ...EXTRA_PAGES.filter(p => (p.id !== 'diet' || (book.value.has.diet && book.value.people[who.value]?.mine)) && (p.id !== 'list' || book.value.has.list)),
 ])
 
@@ -119,10 +136,9 @@ const pageAt = (n: number) => (n % 8 === 0 ? 'cover' : n % 8 === 7 ? 'back' : pa
 const numberOf = (n: number) => (n % 8 === 0 || n % 8 === 7 ? 0 : (n % 8) + 1)
 const inner = computed(() => (numberOf(at.value) ? slot(at.value) : null))
 const volumeName = (b: number) => (books.value > 1 ? `（第 ${b + 1} 本）` : '')
-const nameAt = (n: number) => {
-  const p = pageAt(n)
-  return p === 'cover' ? '封面' : p === 'back' ? '封底' : p.startsWith('day:') ? dayPageName(book.value.dayPages[Number(p.slice(4))]) : EXTRA_PAGES.find(x => x.id === p)!.name
-}
+const nameOf = (p: 'cover' | 'back' | InnerPage) => p === 'cover' ? '封面' : p === 'back' ? '封底' : p.startsWith('day:') ? dayPageName(book.value.dayPages[Number(p.slice(4))])
+  : isMade(p) ? book.value.made.find(x => x.id === p)?.cur?.page.name || 'Claude 做的' : EXTRA_PAGES.find(x => x.id === p)!.name
+const nameAt = (n: number) => nameOf(pageAt(n))
 const where = computed(() => `${volumeName(Math.floor(at.value / 8))}${numberOf(at.value) ? `第 ${open.value.map(numberOf).join('、')} 頁` : nameAt(at.value)}`)
 
 const stage = ref<HTMLElement>(), wide = ref<HTMLElement>(), stageW = ref(330), wideW = ref(330)
@@ -138,11 +154,37 @@ const put = (id: InnerPage) => { if (inner.value !== null) setPages(putPage(page
 const move = (by: number) => {
   const a = inner.value!
   setPages(swapPages(pages.value, a, a + by))
-  const b = a + by
-  at.value = Math.floor(b / INNER) * 8 + (b % INNER) + 1
+  goTo(a + by)
 }
+const goTo = (i: number) => { at.value = Math.floor(i / INNER) * 8 + (i % INNER) + 1 }
+
+// ---- 請 Claude 做的頁 ----
+const scroller = ref<HTMLElement>(), notify = useNotificationStore(), dialog = useConfirmModal()
+const place = computed(() => placeFor(pages.value, inner.value))
+/** 正翻到的那頁是 Claude 做的 */
+const opened = computed(() => (inner.value === null ? undefined : book.value.made.find(p => p.id === pages.value[inner.value!] && p.cur)))
+const editing = ref<BookPage>()
+const toTop = () => scroller.value?.scrollTo?.({ top: 0, behavior: 'smooth' })
+const show = () => { editing.value = undefined; void nextTick(toTop) }
+const fail = (e: unknown) => notify.add((e as Error).message, 'error', 4000)
+async function take(p: BookPage) {
+  const to = place.value, name = p.draft!.page.name
+  try {
+    await useBookDraft(p.id, p.draft!.at)
+    if (!pages.value.includes(p.id)) setPages(putPage(pages.value, to, p.id))
+    goTo(pages.value.indexOf(p.id))
+    notify.add(`「${name}」放進書裡了`, 'success', 3000)
+  } catch (e) { fail(e) }
+}
+const drop = (p: BookPage) => dialog.open('不要這頁', p.cur ? '新的這一版會刪掉，書裡繼續用舊的。' : `「${p.draft!.page.name}」會刪掉，要的話得請 Claude 再做一次。`, () => { dropBookDraft(p.id).catch(fail) })
+const remove = () => { const p = opened.value!; dialog.open('刪掉這頁', `「${p.cur!.page.name}」會從書裡拿掉，不能復原。`, () => { editing.value = undefined; removeBookPage(p.id).catch(fail) }) }
+function edit() {
+  editing.value = opened.value
+  void nextTick(() => scroller.value?.querySelector('[data-test="book-ask"]')?.scrollIntoView?.({ behavior: 'smooth' }))
+}
+void syncPages()
 watch(last, n => { if (at.value > n) at.value = n })
-watch(() => book.value.tripId, () => { at.value = 0; who.value = Math.max(0, book.value.people.findIndex(p => p.mine)) })
+watch(() => book.value.tripId, () => { at.value = 0; editing.value = undefined; who.value = Math.max(0, book.value.people.findIndex(p => p.mine)) })
 watch(() => book.value.people.length, n => { if (who.value >= n) who.value = 0 })
 
 // ---- 印 ----

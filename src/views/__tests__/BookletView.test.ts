@@ -5,7 +5,15 @@ import { bookPrefs, reloadBooks } from '../../services/booklet'
 import { useTripStore } from '../../stores/trip'
 import BookletView from '../BookletView.vue'
 
-vi.mock('vue-router', () => ({ useRouter: () => ({ push: vi.fn(), back: vi.fn() }) }))
+vi.mock('vue-router', () => ({ useRouter: () => ({ push: vi.fn(), back: vi.fn() }), useRoute: () => ({ query: {} }) }))
+vi.mock('../../utils/idb', () => {
+    const rows = new Map<string, unknown>()
+    const store = () => ({ getAll: () => [...rows.values()], put: (r: { id: string }) => rows.set(r.id, structuredClone(r)), delete: (id: string) => rows.delete(id) })
+    return {
+        openIdb: () => ({ read: async (_: string, f: (s: unknown) => unknown) => structuredClone(f(store())), write: async (_: string, f: (s: () => unknown) => void) => f(store) }),
+        isQuotaError: () => false, keepStorage: () => {},
+    }
+})
 
 let w: VueWrapper
 const t = (n: string) => `[data-test="${n}"]`
@@ -81,5 +89,24 @@ describe('口袋書', () => {
         expect(paper()).toBe(false)
         expect(w.text()).toContain('紙膠帶')
         expect(w.find(t('book-sheets')).exists()).toBe(false)
+    })
+    it('貼上 Claude 做的一頁：先看，按了才放進書裡，印得出來；行程和應急頁不會被換掉', async () => {
+        await go('book-ask-open')
+        await w.get(t('book-code')).setValue('亂貼')
+        await go('book-preview')
+        await flushPromises()
+        expect(w.get(t('book-problem')).text()).toContain('讀不懂')
+        await w.get(t('book-code')).setValue('```json\n{"name":"找貓","title":"門司港找貓","blocks":[{"type":"check","items":["橘貓"]}]}\n```')
+        await go('book-preview')
+        await flushPromises()
+        expect(w.get(t('book-drafts')).text()).toContain('橘貓')
+        expect(w.get(t('book-sheets')).text()).not.toContain('橘貓')
+        await w.get('[data-test^="book-take-"]').trigger('click')
+        await flushPromises()
+        expect(w.find(t('book-drafts')).exists()).toBe(false)
+        expect(w.get(t('book-stage')).text()).toContain('門司港找貓')
+        expect(w.get(t('book-sheets')).text()).toContain('橘貓')
+        expect(w.find(t('book-missing')).exists()).toBe(false)
+        expect(bookPrefs(useTripStore().id).pages).toContain('help')
     })
 })

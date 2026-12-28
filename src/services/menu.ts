@@ -8,6 +8,7 @@ import { useAuthStore } from '../stores/auth'
 import { useTripStore } from '../stores/trip'
 import { activePages } from './myPages'
 import { examplePages } from './examplePages'
+import { secretOn } from './secret'
 import { cleanMenu, fillLink, placesOf, type LinkVars, type MenuPrefs } from '../utils/menuPrefs'
 import type { MenuItem } from '../data/menuItems'
 import { localIsoDate, tripPhase } from '../utils/today'
@@ -22,7 +23,7 @@ const last = ref(read(LAST_KEY))
 
 const pages = computed<MenuItem[]>(() => [...examplePages.value, ...activePages.value].map(p => ({ id: p.id, to: `/pages/${p.id}`, label: p.name, icon: `fa-solid fa-${p.icon}`, group: 'added', color: p.color })))
 
-export const menuPrefs = computed<MenuPrefs>(() => ({ ...stored.value, pages: pages.value }))
+export const menuPrefs = computed<MenuPrefs>(() => ({ ...stored.value, pages: pages.value, secret: secretOn.value }))
 const stored = computed<MenuPrefs>(() => {
   if (!useAuthStore().ready) return last.value
   const mine = doc.data.value, uid = collectionState.uid

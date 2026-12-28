@@ -95,6 +95,8 @@
       </div>
 
       <SettingsCurrency />
+
+      <SettingsSecret />
     </div>
   </div>
 </template>
@@ -109,6 +111,7 @@ import { renameMyTraveler } from '../../services/members'
 import { isLegacyTravelers } from '../../utils/travelers'
 import { useNotificationStore } from '../../stores/notification'
 import SettingsCurrency from './SettingsCurrency.vue'
+import SettingsSecret from './SettingsSecret.vue'
 import { DESTINATION_PRESETS } from '../../data/destinations'
 
 const store = useTripStore()

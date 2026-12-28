@@ -1,0 +1,48 @@
+<template>
+  <!-- 劇情：每天的短片、信、小遊戲和真相，隨時能重看 -->
+  <div class="flex flex-col gap-3" data-test="secret-plot">
+    <SecretFilm v-if="film === 'open' && day" :mode="day.mode" :n="day.players.length" again @done="film = ''" />
+    <EndFilm v-else-if="film === 'end' && day" :mode="day.mode" :won="won(day)" :n="day.players.length" :who="hero(day)" again @done="film = ''" />
+    <template v-else>
+      <p v-if="!days.length">還沒有劇情。玩過第一天之後，短片、信和真相都會收在這裡。</p>
+      <div v-else class="flex gap-1.5 overflow-x-auto no-scrollbar" role="group" aria-label="哪一天"><button v-for="d in days" :key="d.date" type="button" class="shrink-0 min-h-[52px] px-4 rounded-2xl border-2 leading-tight" :class="d === day ? 'border-[#E6B422] bg-[#FBF0CB]' : 'border-[#E6DDC8] bg-white'" :aria-pressed="d === day" @click="at = d.date"><b>{{ short(d.date) }}</b><small class="block">{{ modeName(d.mode) }}</small></button></div>
+      <template v-if="day">
+        <button type="button" class="night rounded-[18px] min-h-[64px] px-4 flex items-center gap-3 text-left" data-test="plot-open" @click="film = 'open'"><font-awesome-icon icon="fa-solid fa-play" class="text-[#F2C94C]" /><span><small class="block opacity-80">開場短片</small><b>{{ FILMS[day.mode].title }}</b></span></button>
+        <section v-for="l in letters" :key="l.id" class="box"><small class="text-[#A5312A]">第 {{ letterNo(day, l.id) }} 封信</small><p v-for="t in l.t" :key="t">{{ t }}</p></section>
+        <section v-if="day.games.length" class="box"><small class="text-[#A5312A]">小遊戲</small><p v-for="(g, i) in day.games" :key="i">{{ GAMES.find(x => x.id === g.id)?.n }}：{{ g.win.length === day.players.length ? g.id === 'mime' ? '全隊過關' : '大家都贏' : g.win.length ? `${g.win.map(u => day!.names[u] || '旅伴').join('、')}贏` : '沒有人贏' }}</p></section>
+        <section v-if="notes.length" class="box" data-test="plot-notes"><small class="text-[#A5312A]">我的筆記，只有這支手機看得到</small><p v-for="(t, i) in notes" :key="i" class="whitespace-pre-line [overflow-wrap:anywhere]">{{ t }}</p></section>
+        <template v-if="day.end">
+          <section class="night rounded-[18px] px-4 py-3.5" data-test="plot-truth"><small class="text-[#F2C94C]">今晚的真相</small>
+            <p v-for="(t, u) in day.end.tasks" :key="u" class="mt-1.5"><b>{{ day.names[u] }}{{ day.mode === 'spy' ? '是臥底' : '' }}</b>：{{ t }}<span class="block text-sm opacity-80">{{ day.end.done[u] ? '有做到' : '沒做到' }}，{{ day.end.hit[u] ? day.mode === 'spy' ? '被抓到' : '被猜中' : day.mode === 'spy' ? '沒被抓到' : '沒被猜中' }}</span></p></section>
+          <button type="button" class="night rounded-[18px] min-h-[64px] px-4 flex items-center gap-3 text-left" data-test="plot-end" @click="film = 'end'"><font-awesome-icon icon="fa-solid fa-play" class="text-[#F2C94C]" /><span><small class="block opacity-80">結局</small><b>{{ ending(day.mode, won(day), day.players.length).title }}</b></span></button>
+          <DayStars :day="day" />
+        </template>
+        <p v-else class="text-[15px] text-[#6A645A]">今晚揭曉後，真相和結局才會放進來。</p>
+      </template>
+    </template>
+  </div>
+</template>
+
+<script setup lang="ts">
+import { computed, ref, watch } from 'vue'
+import { EVENTS, FEELS, GAMES } from '../../data/secretTasks'
+import { clueLines, loadDay, pastDays, readNotes } from '../../services/secret'
+import { fillN, letterNo, modeName } from '../../utils/secret'
+import DayStars from './DayStars.vue'
+import EndFilm from './EndFilm.vue'
+import SecretFilm from './SecretFilm.vue'
+import { FILMS, ending } from './films'
+import { hero, won } from './outcome'
+
+const days = computed(() => pastDays()), at = ref(''), film = ref<'' | 'open' | 'end'>('')
+const day = computed(() => days.value.find(d => d.date === at.value) || days.value[days.value.length - 1])
+watch(() => day.value?.date, d => { if (d) void loadDay(d) }, { immediate: true })
+const short = (d: string) => `${+d.slice(5, 7)}/${+d.slice(8)}`
+const notes = computed(() => {
+  const d = day.value
+  if (!d) return []
+  const n = readNotes(d.date)
+  return [...d.players.flatMap(u => { const x = n.x[u], t = [x?.feel === undefined ? '' : FEELS[x.feel], x?.t?.trim()].filter(Boolean).join('，'); return t ? [`${d.names[u] || '旅伴'}：${t}`] : [] }), ...(n.free.trim() ? [n.free.trim()] : [])]
+})
+const letters = computed(() => { const d = day.value; return !d ? [] : d.letters.filter(l => l.k !== 'game' && d.shown.includes(l.id)).map(l => ({ id: l.id, t: l.k === 'event' ? [`突發事件：${EVENTS[l.ev!].n}`, fillN(EVENTS[l.ev!].t, d.players.length)] : clueLines(d, l.id) })).filter(l => l.t.length) })
+</script>

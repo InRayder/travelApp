@@ -61,6 +61,7 @@
       <TicketBox />
       <ParkSheet />
       <MeetSheet />
+      <LetterOver v-if="letterBox.queue.length" />
       <LotSheet v-if="lotSheet.open || lotUsed" />
       <ShowCards />
       <OrderImportModal />
@@ -129,6 +130,7 @@ import { listImportOpen } from './composables/useListImport'
 import TicketBox from './components/ticket/TicketBox.vue'
 import ParkSheet from './components/parked/ParkSheet.vue'
 import MeetSheet from './components/meet/MeetSheet.vue'
+import { letterBox, startSecret } from './services/secret'
 import ShowCards from './components/showcard/ShowCards.vue'
 import { useRouteLoading } from './composables/useRouteLoading'
 import { startWait } from './composables/useWait'
@@ -136,6 +138,8 @@ import WaitOverlay from './components/WaitOverlay.vue'
 import { openAiSnap } from './composables/useAiSnap'
 import InstallPrompt from './components/InstallPrompt.vue'
 // 開場影片只在第一次打開（或重看）時才下載
+/** 祕密行動的信：有信才下載 */
+const LetterOver = defineAsyncComponent(() => import('./components/secret/LetterOver.vue'))
 /** 按了才載入；用過就留著，關閉動畫才做得完 */
 const TripListImport = defineAsyncComponent(() => import('./components/plan/TripListImport.vue'))
 const listImportUsed = ref(false)
@@ -218,6 +222,7 @@ import { startWardrobe } from './services/wardrobe'
 import { startCollection } from './services/collection'
 import { startMenu } from './services/menu'
 import { startExamplePages } from './services/examplePages'
+import { newBookDrafts } from './services/bookPages'
 import { newDrafts, startPages, syncPages } from './services/myPages'
 
 import { SpeedInsights } from "@vercel/speed-insights/vue"
@@ -320,6 +325,10 @@ onMounted(() => {
   void installPayProfileSync()
   startIdeaPool()
   startMeet(m => notify.add(`${meetName(m.by)}約 ${whenText(m.at, new Date())} 在「${m.place}」集合`, 'info', 8000))
+  startSecret({
+    letter: n => notify.add(`祕密行動：第 ${n} 封信打開了，到「今天」頁看`, 'info', 8000),
+    reveal: () => notify.add('祕密行動：今晚揭曉了，打開來看是誰', 'info', 8000),
+  })
   startPageShares(list => {
     // 清單就在眼前的話不用再說
     if (route.path !== '/pages') notify.add(`${sharerName(list[0])} ${takenFrom(list[0]) ? '更新了' : '分享了'}「${list[0].name}」${list.length > 1 ? `等 ${list.length} 頁` : ''}，到「更多 → 我的頁面」看`, 'info', 8000)
@@ -410,6 +419,8 @@ async function remindProposals() {
   if (fresh.length) notify.add(`${[...new Set(fresh.map(p => APP_NAMES[p.app]))].join('、')} 提了 ${fresh.length} 份行程修改，到「設定 → 已連接的服務」看`, 'info', 8000)
   const drafts = newDrafts()
   if (drafts.length && !route.path.endsWith('/draft')) notify.add(`Claude 做好了「${drafts[0].name}」${drafts.length > 1 ? `等 ${drafts.length} 頁` : ''}，到「更多 → 我的頁面」預覽`, 'info', 8000)
+  const book = newBookDrafts()
+  if (book.length && route.path !== '/booklet') notify.add(`Claude 做好了口袋書的「${book[0].draft!.page.name}」${book.length > 1 ? `等 ${book.length} 頁` : ''}，到「更多 → 口袋書」看`, 'info', 8000)
 }
 watch(() => authStore.isSignedIn, () => { void remindProposals() }, { immediate: true })
 onMounted(() => document.addEventListener('visibilitychange', remindProposals))
