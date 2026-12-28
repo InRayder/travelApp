@@ -96,3 +96,53 @@ describe('套用', () => {
         expect(r.backups.map(e => e.id)).toEqual(['a'])
     })
 })
+
+describe('訂單、末班車、類型、優惠', () => {
+    const booked = (more = {}) => { const t = trip(); t.days[0].events[0].booking = { status: 'todo', deadline: '2027-01-01', note: '靠窗' }; t.days[0].events[0].discounts = [{ name: '九折', url: 'https://a.test/' }, { name: '學生票', url: '' }]; return Object.assign(t, more) }
+
+    it('預訂：和原本的合在一起，確認碼看得到前後', () => {
+        const c = update({ booking: { status: 'booked', code: 'NEW77', freeCancelUntil: '2027-01-02' } }), t = booked()
+        expect(viewChange(t.days, c)).toMatchObject({ state: 'ok', lines: [{ label: '預訂', from: '待訂，1/1 前要訂', to: '已訂，確認碼 NEW77，1/2 前可免費取消' }] })
+        const r = applyChanges(t, [c])
+        expect(r.days[0].events[0].booking).toEqual({ status: 'booked', code: 'NEW77', freeCancelUntil: '2027-01-02', note: '靠窗' })
+        expect(viewChange(r.days, c).state).toBe('same')
+    })
+
+    it('優惠：原本的留著，同名的換掉；附來源，奇怪的網址不給點', () => {
+        const c = update({ discounts: [{ name: '九折', url: 'https://b.test/x', until: '2027-03-31' }, { name: '早鳥', url: 'javascript:alert(1)' }] }), t = booked()
+        expect(viewChange(t.days, c).lines).toEqual([{ label: '優惠', from: '九折', to: '九折，到 3/31', web: 'https://b.test/x' }, { label: '優惠', from: '', to: '早鳥' }])
+        expect(applyChanges(t, [c]).days[0].events[0].discounts!.map(d => d.name)).toEqual(['學生票', '九折', '早鳥'])
+    })
+
+    it('類型：和照名稱判斷的一樣就不用存', () => {
+        const set = (kind: any) => applyChanges(trip(), [update({ kind })]).days[0].events[0].kind
+        expect(viewChange(trip().days, update({ kind: 'port' })).lines).toEqual([{ label: '類型', from: '博物館', to: '港口' }])
+        expect([set('port'), set('station'), set('none')]).toEqual([undefined, 'station', 'none'])
+    })
+
+    it('住宿：日期和時間補上；連日期一起換到別天，不會再移一次', () => {
+        const h = { id: 'h', title: '飯店', time: '18:00', location: '', category: 'stay' as const }
+        const c: ProposalChange = { type: 'update', day: 1, id: 'h', before: h, to: 0, set: { stayInfo: { startDate: '2027-01-04', endDate: '2027-01-07' } } }
+        expect(viewChange(trip().days, c).lines[1]).toEqual({ label: '住宿', from: '1/5 15:00 入住，1/6 11:00 退房', to: '1/4 15:00 入住，1/7 11:00 退房' })
+        expect(applyChanges(trip(), [c]).days[0].events[2].stayInfo).toEqual({ startDate: '2027-01-04', endDate: '2027-01-07', checkIn: '15:00', checkOut: '11:00' })
+    })
+
+    it('航班：照訂單放進去，不拿兩地時間算長度', () => {
+        const c: ProposalChange = { type: 'add', day: 1, set: { category: 'flight', title: '搭機返程（TPE）', location: 'FUK 機場', time: '19:20', endTime: '20:50', booking: { status: 'booked', code: 'PNR001' }, transports: [{ type: 'flight', flightNo: 'BR105', dep: '19:20', arr: '20:50' }] } }
+        expect(viewChange(trip().days, c).lines.find(l => l.label === '預訂')).toEqual({ label: '預訂', from: '', to: '已訂，確認碼 PNR001' })
+        const e = applyChanges(trip(), [c]).days[1].events[1]
+        expect(e).toMatchObject({ category: 'flight', booking: { code: 'PNR001' }, transports: [{ flightNo: 'BR105' }] })
+        expect(e).not.toHaveProperty('duration')
+    })
+
+    it('末班車：設定在那一天，不會動到站', () => {
+        const c: ProposalChange = { type: 'lastTrain', day: 0, set: { time: '23:41', line: '本線', source: 'https://a.test/t' } }, t = trip()
+        expect(viewChange(t.days, c)).toEqual({ type: 'add', title: '回住宿的末班車', day: 0, state: 'ok', lines: [{ label: '末班車', from: '', to: '23:41 本線', web: 'https://a.test/t' }] })
+        const r = applyChanges(t, [c])
+        expect(r.days[0].lastTrain).toEqual({ time: '23:41', line: '本線', source: 'https://a.test/t' })
+        expect(r.days[0].events).toEqual(t.days[0].events)
+        expect(t.days[0]).not.toHaveProperty('lastTrain')
+        expect(viewChange(r.days, c).state).toBe('same')
+        expect(viewChange(t.days, { ...c, day: 9 }).state).toBe('noDay')
+    })
+})

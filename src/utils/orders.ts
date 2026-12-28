@@ -3,6 +3,7 @@
  * 讀檔案在 services/orderFile.ts，AI 整理在 services/orders.ts。
  */
 import { guessPlace } from './placeCategory'
+import { flightKey, flightLeg, flightStop } from '../../shared/flightStop.js'
 import { airportZone } from '../../shared/takeout.js'
 import { destinationTimeZone, validTimeZone, zonedToUtc } from '../../shared/reminders.js'
 import type { Booking, Day, Event } from '../stores/types'
@@ -166,7 +167,6 @@ export function orderProblem(o: OrderDraft, trip: TripDays): string {
     return ''
 }
 
-const flightKey = (s?: string) => (s || '').toUpperCase().replace(/[^A-Z0-9]/g, '').replace(/^([A-Z0-9]{2})0+(?=\d)/, '$1')
 const nameKey = (s: string) => s.toLowerCase().normalize('NFKC').replace(/[（(【[].*?[)）\]】]/g, '').replace(/[^\p{L}\p{N}]/gu, '')
 export function sameName(a: string, b: string): boolean {
     const [x, y] = [nameKey(a), nameKey(b)].sort((p, q) => p.length - q.length)
@@ -208,21 +208,9 @@ function bookingOf(o: OrderDraft, old?: Booking): Booking {
 
 const minutesOf = (t: string) => Number(t.slice(0, 2)) * 60 + Number(t.slice(3))
 
-export function flightLeg(o: OrderDraft) {
-    return { type: 'flight' as const, ...(o.flightNo ? { flightNo: o.flightNo } : {}), ...(o.from ? { depAirport: o.from } : {}), ...(o.to ? { arrAirport: o.to } : {}), dep: o.time, ...(o.endTime ? { arr: o.endTime } : {}) }
-}
-
 function newEvent(o: OrderDraft, dayIndex: number, dayCount: number): Event {
     const base = { id: crypto.randomUUID(), cost: 0, booking: bookingOf(o) }
-    if (o.kind === 'flight') {
-        const out = dayIndex === 0, back = !out && dayIndex === dayCount - 1
-        const airport = (code: string) => code ? `${code} 機場` : '機場'
-        return {
-            ...base, category: 'flight', location: airport(out ? o.to : o.from), time: o.time,
-            title: out ? `抵達 ${o.to || '目的地'}` : back ? `搭機返程（${o.to || '回程'}）` : `搭機 ${[o.from, o.to].filter(Boolean).join(' → ') || o.flightNo}`,
-            ...(o.endTime > o.time ? { endTime: o.endTime } : {}), transports: [flightLeg(o)],
-        }
-    }
+    if (o.kind === 'flight') return { ...base, ...flightStop(o, dayIndex, dayCount) }
     const place = { title: o.title.trim(), location: o.place.trim() || o.title.trim() }
     if (o.kind === 'stay') {
         return { ...base, ...place, category: 'stay', time: o.time || '15:00', stayInfo: { startDate: o.date, endDate: o.endDate, checkIn: o.time || '15:00', checkOut: o.endTime || '11:00' } }

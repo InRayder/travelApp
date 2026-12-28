@@ -2,7 +2,8 @@
 import { mergeParsed, type Booked, type BookedFlight } from '../services/bookings'
 import type { Day, Event } from '../stores/types'
 import { airportZone } from '../../shared/takeout.js'
-import { applyOrders, dayIndexOf, fillEvent, findMatch, flightLeg, orderProblem, sameName, type OrderDraft } from './orders'
+import { flightLeg } from '../../shared/flightStop.js'
+import { applyOrders, dayIndexOf, fillEvent, findMatch, orderProblem, sameName, type OrderDraft } from './orders'
 import { MAX_PLAN_DAYS } from './stepPlan'
 import { parseTime } from './time'
 
