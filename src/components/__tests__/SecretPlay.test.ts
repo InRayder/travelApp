@@ -46,7 +46,7 @@ describe('祕密行動：沒打開就完全看不到', () => {
 describe('祕密行動：一支手機玩一天', () => {
   it('發牌、拆信、投票、揭曉、算星星，紀錄存在這支手機', async () => {
     await setSecretOn(true, 'one')
-    await startSecretDay(DATE, 'all', ['x', 'y', 'z'], null)
+    await startSecretDay(DATE, 'all', ['x', 'y', 'z'])
     const day = () => secret.days[DATE]
     expect(day().players).toEqual(['x', 'y', 'z'])
     await openLetters(DATE, ['0', 'g', '1'])
@@ -57,7 +57,7 @@ describe('祕密行動：一支手機玩一天', () => {
     for (const n of ['小安', '小美', '阿凱']) expect(clues).not.toContain(n)
     // 筆記每天一份，劇情頁看得到
     saveNotes(DATE, { x: { y: { feel: 2, t: '一直笑' } }, free: '先問阿凱' })
-    expect(readNotes('2099-01-01')).toEqual({ x: {}, free: '' })
+    expect(readNotes('2099-01-01')).toEqual({ x: {}, free: '', nx: {}, seq: [], hl: [] })
     expect(mount(SecretPlot, { global: { stubs } }).get('[data-test="plot-notes"]').text()).toMatch(/怪怪的，一直笑.*先問阿凱/s)
     await startNight(DATE)
     for (const u of day().players) await castVote(DATE, u, { jobs: Object.fromEntries(guessWho(day(), u).map(t => [t, boxOn(DATE).hands[t].slot])), done: true })

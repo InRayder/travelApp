@@ -1,0 +1,80 @@
+/** 劇本殺：本子一章一章開、貼句子的額度、檢查點、算星星。純函式，劇本在 src/data/secretScripts.ts */
+import { SCRIPTS, type Script, type ScriptId } from '../data/secretScripts'
+import type { Secrets, SecretDay } from './secret'
+
+export const scriptOf = (d: Pick<SecretDay, 'sc'>): Script => SCRIPTS.find(s => s.id === d.sc) || SCRIPTS[0]
+export const isScript = (v: unknown): v is ScriptId => SCRIPTS.some(s => s.id === v)
+/** 一句話拆成：文字、是不是關鍵、是不是不想說的事 */
+export function parseLine(l: string): { t: string; key: boolean; shy: boolean } {
+  const m = /^(\*?)(!?)([\s\S]*)$/.exec(l)!
+  return { t: m[3], key: !!m[1], shy: !!m[2] }
+}
+/** 貼到案件板時改成「我」，引號裡的話不動 */
+export const asMine = (t: string) => t.replace(/「[^」]*」|你們|你/g, m => m === '你' ? '我' : m === '你們' ? '我們' : m)
+
+/** 照 players 的順序，第幾個人就演第幾個角色 */
+export const roleAt = (d: SecretDay, uid: string) => d.players.indexOf(uid)
+export const lacking = (d: SecretDay) => Math.max(0, scriptOf(d).roles.length - d.players.length)
+/** 今晚只答檢查點，明天再繼續 */
+export const goesOn = (d: SecretDay) => d.mode === 'script' && lacking(d) > 0 && !d.from && !d.fin
+/** 第幾封信打開了：1 到 4 */
+export const opened = (d: SecretDay) => [1, 2, 3, 4].filter(n => d.shown.includes(String(n)))
+/** 自己的本子看得到哪幾章。第一章一開始就有，第二天整本都在 */
+export const chapters = (d: SecretDay) => d.from ? [0, 1, 2, 3] : [0, ...opened(d).filter(n => n < 4)]
+/** 沒人演的角色，本子看得到哪幾章：第二天一章一章送，不等明天就一次給 */
+export const leftChapters = (d: SecretDay) => d.fin ? [0, 1, 2, 3] : d.from ? opened(d).map(n => n - 1) : []
+export const docsOf = (d: SecretDay) => scriptOf(d).docs.filter(x => x.at === 0 || !!d.from || d.shown.includes(String(x.at)))
+/** 線索都到齊了，才拿出晚上的題目 */
+export const allIn = (d: SecretDay) => !goesOn(d) && d.shown.includes('4')
+
+/** 句子的代號：角色、章、第幾句 */
+export const lineId = (role: number, ch: number, i: number) => `${role}${ch}${i}`
+export const lineAt = (s: Script, id: string) => { const l = s.roles[+id[0]]?.ch[+id[1]]?.[+id[2]]; return l === undefined ? undefined : parseLine(l) }
+export const keyIds = (s: Script, role: number) => (s.roles[role]?.ch || []).flatMap((c, k) => c.flatMap((l, i) => parseLine(l).key ? [lineId(role, k, i)] : []))
+export const postsOf = (d: SecretDay, role: number) => (d.post || []).filter(id => +id[0] === role)
+/** 每封信一句（兩人劇本兩句），最後一封多一句；第二天從滿額開始，再多兩句 */
+export function quota(d: SecretDay): number {
+  const per = scriptOf(d).roles.length === 2 ? 2 : 1
+  return d.from ? per * 4 + 3 : opened(d).length * per + (d.shown.includes('4') ? 1 : 0)
+}
+export const postLeft = (d: SecretDay, role: number) => quota(d) - postsOf(d, role).length
+/** 今晚的檢查點：到場的角色答得出來的最後三題 */
+export const checks = (d: SecretDay) => (scriptOf(d).ck || []).filter(c => c[0] < d.players.length).slice(-3)
+
+/** 小遊戲贏的線索：算星星的每一場一條，好幾個人贏就輪著拿。空字串是空信封 */
+export interface Prize { i: number; uid: string; t: string; pub?: 'y' | 'n' }
+export const prizes = (d: SecretDay): Prize[] => d.games.filter(g => g.c).flatMap((g, i) => g.win.length ? [{ i, uid: g.win[i % g.win.length], t: scriptOf(d).win[(i + (d.from ? 2 : 0)) % 4] || '', pub: d.pub?.[`p${i}`] }] : [])
+
+export function settleScript(d: SecretDay, s: Pick<Secrets, 'votes'>, add: (u: string, n: number, t: string) => void): Record<string, boolean> {
+  const sc = scriptOf(d), done: Record<string, boolean> = {}
+  if (goesOn(d)) {
+    const ck = checks(d)
+    for (const u of d.players) {
+      const n = ck.filter((c, i) => s.votes[u]?.a?.[i] === c[3]).length
+      add(u, n, '檢查點')
+      done[u] = n === ck.length
+    }
+    return done
+  }
+  const right = (u: string) => sc.q.map((q, i) => s.votes[u]?.a?.[i] === q[2]), bad = sc.bad !== undefined ? d.players[sc.bad] : undefined
+  d.players.forEach((u, r) => {
+    if (u === bad) {
+      const others = d.players.filter(x => x !== u), hit = others.filter(x => right(x)[0]).length * 2 > others.length
+      add(u, hit ? 2 : 4, hit ? '把位子交出去了' : '沒被猜中')
+      done[u] = !hit
+      return
+    }
+    const ok = right(u), n = ok.filter(Boolean).length, mine = d.post || []
+    add(u, sc.q.reduce((a, q, i) => a + (ok[i] ? q[3] : 0), 0), `答對 ${n} 題`)
+    if (keyIds(sc, r).every(id => mine.includes(id))) add(u, 1, '貼對線索')
+    if (!postsOf(d, r).some(id => lineAt(sc, id)?.shy)) add(u, 1, '守住祕密')
+    if (n === sc.q.length && prizes(d).some(p => p.uid === u && p.t && p.pub !== 'y')) add(u, 1, '獨家線索')
+    done[u] = n === sc.q.length
+  })
+  return done
+}
+/** 全隊有沒有找到真相：作答的人過半數三題全對 */
+export function teamWon(d: SecretDay): boolean {
+  const sc = scriptOf(d), l = d.players.filter((_, r) => r !== sc.bad)
+  return l.filter(u => d.end?.done[u]).length * 2 >= l.length && l.some(u => d.end?.done[u])
+}

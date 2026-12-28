@@ -463,6 +463,40 @@ await t('meet: owner deletes with trip', assertSucceeds(deleteDoc(doc(owner, `${
   await updateDoc(doc(owner, T8), { archivedAt: deleteField(), archivedBy: deleteField() })
   await t('secret: owner deletes hands unseen', assertSucceeds(deleteDoc(at(owner, `${D}/hand/u2`))))
   await t('secret: owner deletes with trip', assertSucceeds(deleteDoc(at(owner, D))))
+  // 偵探任務、劇本殺
+  {
+    const C = '2027-01-06', S2 = '2027-01-07', bare = (x = {}) => ({ v: 1, spy: false, slot: '', deck: [], swap: 0, lv: 0, meal: 0, cards: [], ...x })
+    const story = (db, date, more, envs) => {
+      const b = writeBatch(db)
+      b.set(at(db, date), day('u1', { date, box: '', ...more }))
+      for (const u of P) b.set(at(db, `${date}/hand/${u}`), bare(u === 'u2' ? { spy: true, say: ['a', 'b', 'c'] } : { mine: 'x' }))
+      for (const l of envs) b.set(at(db, `${date}/env/${l}`), { t: l })
+      return b.commit()
+    }
+    const E = ['0', '1', '2', '3', 'z']
+    await t('case: needs two witnesses', assertFails(story(owner, C, { mode: 'case', k: 0, wit: ['u2'] }, E)))
+    await t('case: cannot carry posts', assertFails(story(owner, C, { mode: 'case', k: 0, wit: ['u2', 'u4'], post: [] }, E)))
+    await t('case: deals', assertSucceeds(story(owner, C, { mode: 'case', k: 0, wit: ['u2', 'u4'] }, E)))
+    await t('case: truth unreadable', assertFails(getDoc(at(owner, `${C}/env/z`))))
+    await t('case: cannot open the truth', assertFails(updateDoc(at(bob, C), { shown: arrayUnion('z') })))
+    await t('case: cannot rewrite the evidence', assertFails(updateDoc(at(bob, `${C}/env/1`), { t: 'fake' })))
+    await t('case: cannot see who lies', assertFails(getDoc(at(owner, `${C}/hand/u2`))))
+    await t('case: opens evidence', assertSucceeds(updateDoc(at(bob, C), { shown: arrayUnion('0', '1') })))
+    await t('case: evidence readable', assertSucceeds(getDoc(at(owner, `${C}/env/1`))))
+    await t('case: next one is not', assertFails(getDoc(at(owner, `${C}/env/2`))))
+    await t('case: cannot post lines', assertFails(updateDoc(at(bob, C), { post: ['001'] })))
+    await t('case: answers', assertSucceeds(setDoc(at(owner, `${C}/vote/u1`), { v: 1, a: [0, 1, 0, 2, 1] })))
+    await t('case: too many answers', assertFails(setDoc(at(owner, `${C}/vote/u1`), { v: 1, a: [0, 1, 0, 2, 1, 1] })))
+    await t('case: reveals', assertSucceeds(updateDoc(at(owner, C), { phase: 'reveal' })))
+    await t('case: truth readable after reveal', assertSucceeds(getDoc(at(cat, `${C}/env/z`))))
+    await t('script: deals', assertSucceeds(story(owner, S2, { mode: 'script', sc: 's4', post: [] }, [])))
+    await t('script: posts a line', assertSucceeds(updateDoc(at(cat, S2), { post: arrayUnion('201') })))
+    await t('script: cannot take a line back', assertFails(updateDoc(at(cat, S2), { post: [] })))
+    await t('script: shows a prize', assertSucceeds(updateDoc(at(cat, S2), { 'pub.p0': 'y' })))
+    await t('script: cannot switch scripts', assertFails(updateDoc(at(cat, S2), { sc: 's5' })))
+    await t('script: tells the truth tonight', assertSucceeds(updateDoc(at(cat, S2), { fin: true })))
+    await t('script: outsider cannot post', assertFails(updateDoc(at(eve, S2), { post: arrayUnion('202') })))
+  }
   // 六個人一次發牌，規則的查詢次數不能超過上限
   const six = ['u1', 'u2', 'u4', 'u5', 'u6', 'u7'], T = 'trips/t6'
   await env.withSecurityRulesDisabled(c => setDoc(doc(c.firestore(), T), { ...tripDoc, memberIds: six, members: { u1: { role: 'owner', name: 'A' } } }))
