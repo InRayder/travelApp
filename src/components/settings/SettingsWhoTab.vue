@@ -15,7 +15,7 @@
     </section>
     <section class="rounded-2xl bg-[#F3E7CA] p-4 text-sm leading-relaxed text-jp-dark" data-test="who-conflict">
       <h4 class="font-black mb-1">兩個人同時改</h4>
-      改不同天、各記各的帳，都會留下。同一天、同一個清單分類、同一篇攻略、同一筆帳，留後送出的。標題、日期、預算、匯率和備案算同一份。沒網路時改的，連上後才送出，最容易蓋掉旅伴的修改。
+      改不同天、各記各的帳，都會留下。同一筆帳會合在一起，兩邊都改金額就讓你選。同一天、同一個清單分類、同一篇攻略，留後送出的。標題、日期、預算、匯率和備案算同一份。沒網路時改的，連上後才送出，最容易蓋掉旅伴的修改。
     </section>
   </div>
 </template>
