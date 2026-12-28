@@ -112,6 +112,8 @@ function shiftEnd(e, set) {
     return { ...set, endTime: minutesToHm((hmToMinutes(set.time) + (end - from + 1440) % 1440) % 1440) }
 }
 
+const FLIGHT_OK = ['type', 'stop_id', 'location', 'lat', 'lng', 'pin']
+
 async function proposeChanges({ trip_id, reason, changes }, { db, grant, origin, now }) {
     const { main, trip } = await memberTrip(db, trip_id, grant.uid)
     if (main.archivedAt) throw new ToolError('這趟已經封存，只能看。要改的話，請行程的擁有者先到 App 解除封存。')
@@ -128,7 +130,10 @@ async function proposeChanges({ trip_id, reason, changes }, { db, grant, origin,
         if (!found) throw new ToolError(`找不到 stop_id「${c.stop_id}」。先用 get_trip 看最新的行程。`)
         if (seen.has(c.stop_id)) throw new ToolError(`「${found.e.title}」出現兩次，請合成一項。`)
         seen.add(c.stop_id)
-        if (found.e.category === 'flight') throw new ToolError(`「${found.e.title}」是航班，請使用者自己在 App 改。`)
+        // 航班的時間、班次改錯會趕不上飛機，只開放機場在哪
+        if (found.e.category === 'flight' && (c.type === 'remove' || Object.keys(c).some(k => !FLIGHT_OK.includes(k)))) {
+            throw new ToolError(`「${found.e.title}」是航班，只能改 location 和 lat、lng。其他的請使用者自己在 App 改。`)
+        }
         // 備註要使用者同意才給出去，但 App 裡比對、顯示都要用到，所以這裡照存
         const at = { day: found.day, id: found.e.id || '', before: outEvent(found.e, { notes: true }) }
         if (c.type === 'remove') return { type: 'remove', ...at }
@@ -256,7 +261,7 @@ export const TOOLS = [
         name: 'propose_changes', scope: SCOPES.propose, run: proposeChanges,
         config: {
             title: '提出修改',
-            description: '提出行程的修改：加一站、改一站（時間、地點、地圖圖釘、交通、換到別天）、拿掉一站。不會直接改行程，使用者在 App 看過、按「套用」才會改。先用 get_trip 拿最新的 stop_id。同一趟要改的，一次提完。',
+            description: '提出行程的修改：加一站、改一站（時間、地點、地圖圖釘、交通、換到別天）、拿掉一站。航班只能改地點和圖釘。不會直接改行程，使用者在 App 看過、按「套用」才會改。先用 get_trip 拿最新的 stop_id。同一趟要改的，一次提完。',
             inputSchema: z.object({
                 trip_id: z.string().regex(/^[A-Za-z0-9_-]{1,80}$/),
                 reason: z.string().trim().min(1).max(300).describe('一兩句話告訴使用者為什麼這樣改，用台灣繁體中文'),
