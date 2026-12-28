@@ -71,6 +71,8 @@ const fields = {
     time: time.optional(),
     end_time: time.optional().describe('只改 time 時可以不給，會照原本停留的長度一起移'),
     location: z.string().trim().max(160).optional().describe('地址，或在地圖上找得到的地點名稱'),
+    pin: z.object({ lat: z.number().min(-90).max(90), lng: z.number().min(-180).max(180) }).optional()
+        .describe('地圖圖釘的座標（WGS84）。有給，App 的地圖才會出現這一站，所以座標放這裡，不要寫進 notes。只填在地圖上查到的，不要憑印象。改 location 時一起給，不然原本的圖釘會拿掉'),
     category: z.enum(['fun', 'food', 'shop', 'stay']).optional().describe('fun 景點、food 吃、shop 逛街、stay 住宿'),
     notes: z.string().trim().max(500).optional(),
     transports: z.array(z.object({
@@ -90,10 +92,12 @@ const change = z.discriminatedUnion('type', [
     z.object({ type: z.literal('remove'), stop_id: z.string().max(100) }),
 ])
 
+const round6 = (n) => Math.round(n * 1e6) / 1e6
+
 /** 要存的欄位名稱跟行程的一致；沒給的不放（Firestore 不收 undefined） */
-function setOf({ title, time, end_time, location, category, notes, transports }) {
+function setOf({ title, time, end_time, location, pin, category, notes, transports }) {
     const clean = (o) => Object.fromEntries(Object.entries(o).filter(([, v]) => v !== undefined))
-    return clean({ title, time, endTime: end_time, location, category, notes, transports: transports?.map(clean) })
+    return clean({ title, time, endTime: end_time, location, lat: pin && round6(pin.lat), lng: pin && round6(pin.lng), category, notes, transports: transports?.map(clean) })
 }
 
 /** 只改開始時間：結束時間照原本停留的長度一起移，不會變成比開始還早 */
@@ -133,9 +137,13 @@ async function proposeChanges({ trip_id, reason, changes }, { db, grant, origin,
     })
     const id = await saveProposal(db, { uid: grant.uid, grantId: grant.id, app: grant.kind, tripId: trip_id, title: trip.title, reason, changes: list }, now)
     if (!id) throw new ToolError('已經有很多修改等使用者看了。請他先打開 Easy Trip 處理。')
+    // 換了地點，舊圖釘是別的地方，套用時會拿掉（src/utils/tripProposal.ts）
+    const unpinned = list.filter(c => c.type === 'update' && c.before.lat !== undefined && c.set.lat === undefined && c.set.location !== undefined && c.set.location !== (c.before.location || '')).map(c => c.before.title)
     return {
         status: 'waiting_for_user', review_url: `${origin}/connect?p=${id}`,
-        message: '行程還沒有改。請把 review_url 給使用者，他打開看過、按「套用」才會改。',
+        ...(unpinned.length ? { pins_removed: unpinned } : {}),
+        message: (unpinned.length ? 'pins_removed 列的站換了地點但沒有給 pin，套用後地圖上的圖釘會不見。查得到座標的話，請補上 pin 再整份提一次，給使用者新的連結就好。' : '')
+            + '行程還沒有改。請把 review_url 給使用者，他打開看過、按「套用」才會改。',
     }
 }
 
@@ -234,7 +242,7 @@ export const TOOLS = [
     {
         name: 'get_trip', scope: SCOPES.read, run: getTrip,
         config: {
-            title: '看行程', description: '看一趟行程每一天的站：時間、名稱、地點、怎麼到。給 day 就只看那一天。旅途中 today_is_day 是今天第幾天。每一站的 transports 是「怎麼到這一站」。',
+            title: '看行程', description: '看一趟行程每一天的站：時間、名稱、地點、怎麼到。給 day 就只看那一天。有 lat、lng 的站才會出現在 App 的地圖上，沒有的可以用 propose_changes 的 pin 補。旅途中 today_is_day 是今天第幾天。每一站的 transports 是「怎麼到這一站」。',
             inputSchema: z.object({ trip_id: z.string().regex(/^[A-Za-z0-9_-]{1,80}$/), day: dayNo.optional().describe('第幾天，從 1 開始') }),
             annotations: { readOnlyHint: true, openWorldHint: false },
         },
@@ -243,7 +251,7 @@ export const TOOLS = [
         name: 'propose_changes', scope: SCOPES.propose, run: proposeChanges,
         config: {
             title: '提出修改',
-            description: '提出行程的修改：加一站、改一站（時間、地點、交通、換到別天）、拿掉一站。不會直接改行程，使用者在 App 看過、按「套用」才會改。先用 get_trip 拿最新的 stop_id。同一趟要改的，一次提完。',
+            description: '提出行程的修改：加一站、改一站（時間、地點、地圖圖釘、交通、換到別天）、拿掉一站。不會直接改行程，使用者在 App 看過、按「套用」才會改。先用 get_trip 拿最新的 stop_id。同一趟要改的，一次提完。',
             inputSchema: z.object({
                 trip_id: z.string().regex(/^[A-Za-z0-9_-]{1,80}$/),
                 reason: z.string().trim().min(1).max(300).describe('一兩句話告訴使用者為什麼這樣改，用台灣繁體中文'),
