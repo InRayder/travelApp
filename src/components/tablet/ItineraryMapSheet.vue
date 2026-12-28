@@ -74,6 +74,7 @@
             <button v-if="selected.id" type="button" class="dark-btn" :class="ticketsOf(selected.id).length ? 'is-on' : ''" :aria-label="ticketLabel(selected)" :title="ticketLabel(selected)" data-test="event-tickets" @click="openTickets(selected)"><font-awesome-icon icon="fa-solid fa-qrcode" /></button>
             <button type="button" class="dark-btn" aria-label="記帳" @click="emit('open-expense', selected)"><font-awesome-icon icon="fa-solid fa-calculator" /></button>
             <button v-if="selected.category === 'food'" type="button" class="dark-btn" aria-label="拍菜單翻譯" title="拍菜單翻譯" @click="openAiSnap('menu')"><font-awesome-icon icon="fa-solid fa-language" /></button>
+            <button v-if="selected.category === 'food'" type="button" class="dark-btn" aria-label="飲食卡" title="飲食卡" data-test="event-food-card" @click="showCards.mode = 'diet'"><font-awesome-icon icon="fa-solid fa-utensils" /></button>
             <button v-if="guideKey(selected)" type="button" class="dark-btn" aria-label="攻略" @click="emit('open-guide', selected)"><font-awesome-icon icon="fa-solid fa-book-open" /></button>
             <button v-if="selected.discounts?.length" type="button" class="dark-btn" aria-label="優惠" @click="emit('open-discount', selected)"><font-awesome-icon icon="fa-solid fa-tags" /></button>
             <button type="button" class="dark-btn" aria-label="在後面插入" @click="emit('insert', selectedIndex)"><font-awesome-icon icon="fa-solid fa-plus" /></button>
@@ -140,6 +141,7 @@ import ScrollRow from '../ScrollRow.vue'
 import { ref, computed } from 'vue'
 import type { Day, Event } from '../../stores/trip.ts'
 import TripMap from './TripMap.vue'
+import { showCards } from '../../composables/useShowCards'
 import { openAiSnap } from '../../composables/useAiSnap'
 import { openTickets, ticketLabel } from '../../composables/useTickets'
 import { ticketsOf } from '../../services/tickets'
