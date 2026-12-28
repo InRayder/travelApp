@@ -27,11 +27,8 @@ export const crossable = (d: SecretDay) => d.mode === 'case' || (d.mode === 'scr
 /** 一個角色貼出來的句子，改成「我」 */
 export const saidBy = (d: SecretDay, role: number) => postsOf(d, role).map(id => inCity(asMine(lineAt(scriptOf(d), id)!.t)))
 /** 筆記的先後順序可以挑哪些句子 */
-export function facts(d: SecretDay, hl: string[]): string[] {
+export function facts(d: SecretDay): string[] {
   if (d.mode === 'case') return [...[0, 1].flatMap(w => sayOf(d, w).map(t => `${witName(d, w)}：${t}`)), ...(!onePhone.value && holds(d, secret.uid).includes('sheet') ? caseOf(d).sheet : [])]
   if (d.mode !== 'script') return []
-  const s = scriptOf(d)
-  // 大家共用一支手機時，畫的重點是別人的祕密，不放進來
-  const mine = onePhone.value ? [] : hl.flatMap(id => { const l = lineAt(s, id); return l ? [inCity(asMine(l.t))] : [] })
-  return [...new Set([...mine, ...d.players.flatMap((_, r) => saidBy(d, r)), ...prizes(d).filter(p => p.pub === 'y' && p.t).map(p => inCity(p.t))])]
+  return [...new Set([...d.players.flatMap((_, r) => saidBy(d, r)), ...prizes(d).filter(p => p.pub === 'y' && p.t).map(p => inCity(p.t))])]
 }

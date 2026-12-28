@@ -62,7 +62,7 @@ describe('祕密行動：一支手機玩一天', () => {
     for (const n of ['小安', '小美', '阿凱']) expect(clues).not.toContain(n)
     // 筆記每天一份，劇情頁看得到
     saveNotes(DATE, { ...readNotes(DATE), x: { y: { feel: 2, t: '一直笑' } }, free: '先問阿凱' })
-    expect(readNotes('2099-01-01')).toEqual({ x: {}, free: '', nx: {}, seq: [], hl: [] })
+    expect(readNotes('2099-01-01')).toEqual({ x: {}, free: '', nx: {}, seq: [] })
     expect(mount(SecretPlot, { global: { stubs } }).get('[data-test="plot-notes"]').text()).toMatch(/怪怪的，一直笑.*先問阿凱/s)
     await startNight(DATE)
     for (const u of day().players) await castVote(DATE, u, { jobs: Object.fromEntries(guessWho(day(), u).map(t => [t, boxOn(DATE).hands[t].slot])), done: true })
@@ -107,6 +107,14 @@ describe('祕密行動：偵探任務和劇本殺', () => {
     await openLetters(DATE, day().letters.map(l => l.id))
     const id = keyIds(c, 0).find(k => !lineAt(c, k)!.shy)!
     await postLine(DATE, day().players[0], id)
+    // 本子裡一次只能選一句，點別句就換過去；共用一支手機時不能放進筆記，別人看得到
+    const book = mount(BookSheet, { props: { day: day(), uid: day().players[0] }, global: { stubs: { ...stubs, teleport: true } } }), rows = book.findAll('[data-test="book-line"]')
+    const on = () => rows.map((x, i) => x.attributes('aria-pressed') === 'true' ? i : -1).filter(i => i >= 0)
+    await rows[0].trigger('click')
+    await rows[1].trigger('click')
+    expect([on(), book.findAll('[data-test="book-post"]').length, book.find('[data-test="book-note"]').exists()]).toEqual([[1], 1, false])
+    await rows[1].trigger('click')
+    expect(on()).toEqual([])
     const board = (d: string) => mount(CaseBoard, { props: { day: day(d), uid: day(d).players[0] }, global: { stubs } }).text()
     expect(board(DATE)).not.toContain('留下的本子')
     saveNotes(DATE, { ...readNotes(DATE), free: '先看時間' })

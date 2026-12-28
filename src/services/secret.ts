@@ -345,14 +345,14 @@ export function markSeen(date: string, id: string) {
   if (secret.kind !== 'demo') writeJson(SEEN + secret.tripId, secret.seen)
 }
 /** x 每個人怪不怪；nx 選項刪掉 1、圈起來 2（第幾題-第幾個）；seq 先後順序；hl 本子裡畫的重點 */
-export interface SecretNotes { x: Record<string, { feel?: number; t?: string }>; free: string; nx: Record<string, number>; seq: string[]; hl: string[] }
+export interface SecretNotes { x: Record<string, { feel?: number; t?: string }>; free: string; nx: Record<string, number>; seq: string[] }
 /** 兩天的劇本共用一份筆記 */
 export const notesDay = (d: SecretDay) => d.from || d.date
 const notesKey = (date: string) => `${NOTES}${secret.tripId}:${secret.uid}:${date}`
 /** 範例行程的筆記只留到關掉 App，切換頁籤時還在 */
 const demoNotes = new Map<string, SecretNotes>()
 /** 每天一份，因為每天都重新發任務 */
-export const readNotes = (date: string): SecretNotes => ({ x: {}, free: '', nx: {}, seq: [], hl: [], ...(secret.kind === 'demo' ? structuredClone(demoNotes.get(date)) : readJson<Partial<SecretNotes>>(notesKey(date), {})) })
+export const readNotes = (date: string): SecretNotes => ({ x: {}, free: '', nx: {}, seq: [], ...(secret.kind === 'demo' ? structuredClone(demoNotes.get(date)) : readJson<Partial<SecretNotes>>(notesKey(date), {})) })
 export const saveNotes = (date: string, n: SecretNotes) => { if (secret.kind === 'demo') demoNotes.set(date, n); else writeJson(notesKey(date), n) }
 
 /** 刪除行程時，這支手機上的也刪掉 */

@@ -16,8 +16,8 @@
       <h3 class="font-black">排出先後順序</h3><p class="text-[15px] text-[#6A645A]">把發生的事一件一件放進來，再上下移動。</p>
       <ol v-if="n.seq.length" class="mt-2 grid gap-1.5"><li v-for="(t, i) in n.seq" :key="t" class="rounded-xl bg-[#F3ECDA] px-3 py-2 leading-snug"><b class="text-[#A5312A]">{{ i + 1 }}.</b> {{ t }}<span class="mt-1 flex justify-end gap-1.5"><button type="button" class="w-11 h-11 rounded-xl bg-white disabled:opacity-35" :disabled="!i" aria-label="往上移" @click="move(i, -1)">↑</button><button type="button" class="w-11 h-11 rounded-xl bg-white disabled:opacity-35" :disabled="i === n.seq.length - 1" aria-label="往下移" @click="move(i, 1)">↓</button><button type="button" class="w-11 h-11 rounded-xl bg-white" aria-label="拿掉" @click="n.seq.splice(i, 1)">✕</button></span></li></ol>
       <form class="mt-2 flex gap-1.5" @submit.prevent="put(own.trim()); own = ''"><input v-model="own" maxlength="60" class="flex-1 min-w-0 h-12 rounded-xl border border-[#B9AF99] bg-white px-3" placeholder="自己寫一件事" aria-label="自己寫一件事" /><button type="submit" class="btn ink !w-auto">加入</button></form>
-      <details v-if="src.length" class="mt-2"><summary class="min-h-11 flex items-center font-bold cursor-pointer underline">從{{ day.mode === 'script' ? '重點和案件板' : '案件簿' }}挑</summary><div class="grid gap-1.5"><button v-for="t in src" :key="t" type="button" class="min-h-11 rounded-xl border-2 border-[#E6DDC8] px-3 py-2 text-left leading-snug" data-test="notes-pick" @click="put(t)">{{ t }}</button></div></details>
-      <p v-else class="mt-2 text-[15px] text-[#6A645A]">{{ day.mode === 'script' ? '在本子裡畫的重點、案件板上的句子，會出現在這裡讓你挑。' : '證人說過的話，會出現在這裡讓你挑。' }}</p>
+      <details v-if="src.length" class="mt-2"><summary class="min-h-11 flex items-center font-bold cursor-pointer underline">從{{ day.mode === 'script' ? '案件板' : '案件簿' }}挑</summary><div class="grid gap-1.5"><button v-for="t in src" :key="t" type="button" class="min-h-11 rounded-xl border-2 border-[#E6DDC8] px-3 py-2 text-left leading-snug" data-test="notes-pick" @click="put(t)">{{ t }}</button></div></details>
+      <p v-else class="mt-2 text-[15px] text-[#6A645A]">{{ day.mode === 'script' ? '案件板上的句子會出現在這裡讓你挑。自己本子裡的，在「我的本子」選一句按「放進筆記」。' : '證人說過的話，會出現在這裡讓你挑。' }}</p>
     </section>
 
     <h3 v-if="!tasks" class="font-black">每個人怪不怪</h3>
@@ -50,7 +50,7 @@ for (const p of others.value) n.x[p.uid] ??= {}
 const of = (u: string) => n.x[u] ??= {}
 const role = (p: Player) => props.day.mode === 'script' ? scriptOf(props.day).roles[p.look] : undefined
 const face = (p: Player) => props.day.mode === 'script' ? roleArt(scriptOf(props.day).id, p.look) : doll(p.look)
-const qs = computed(() => crossable(props.day)), src = computed(() => facts(props.day, n.hl).filter(t => !n.seq.includes(t)))
+const qs = computed(() => crossable(props.day)), src = computed(() => facts(props.day).filter(t => !n.seq.includes(t)))
 const put = (t: string) => { if (t && n.seq.length < 20 && !n.seq.includes(t)) n.seq.push(t) }
 const move = (i: number, by: number) => { const l = n.seq; [l[i], l[i + by]] = [l[i + by], l[i]] }
 </script>
