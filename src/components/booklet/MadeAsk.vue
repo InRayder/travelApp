@@ -1,5 +1,5 @@
 <template>
-  <!-- 請 Claude 加一頁：連接過的直接在聊天說；沒連接的複製說明、貼回來 -->
+  <!-- 請 Claude 加一頁：連好 Claude 的複製一句話就好；沒連的複製說明、貼回來 -->
   <section class="lg:col-span-2" data-test="book-ask">
     <h2 class="text-lg font-black">{{ page ? `改「${page.cur!.page.name}」` : '請 Claude 做一頁' }}</h2>
     <p class="text-sm text-[#6E695F]">{{ page ? '說想改哪裡。改好先給你看，按了才會換掉。' : '迷宮、猜謎、尋寶、四格漫畫、點餐小抄都可以。做好先給你看，你按了才會放進書裡。' }}</p>
@@ -9,12 +9,20 @@
         <textarea v-model="wish" rows="3" class="w-full rounded-xl border border-[#E6DDC8] bg-white p-3 text-base outline-none focus:border-[#E6B422]" :placeholder="page ? '例如：題目簡單一點，字大一點' : '例如：第二天在門司港的尋寶，給小孩玩'" aria-label="想要什麼頁" data-test="book-wish"></textarea>
         <div v-if="!page" class="mt-2 flex flex-wrap gap-2"><button v-for="i in IDEAS" :key="i.name" type="button" class="tool" @click="wish = i.wish">{{ i.name }}</button></div>
       </div>
-      <div>
-        <h3 class="font-bold">連接過 Claude</h3>
-        <p class="text-sm text-[#6E695F]">不用複製。在聊天裡說「幫我在 Easy Trip 的口袋書{{ page ? `改「${page.cur!.page.name}」那頁` : '加一頁' }}…」，草稿會自己出現在這裡。<button type="button" class="min-h-9 font-bold text-[#8A6A00]" data-test="book-connect" @click="trip.setSettingsOpen(true, 'services')">去連接</button></p>
+      <div v-if="link === 'ready'" data-test="book-linked">
+        <h3 class="font-bold"><font-awesome-icon icon="fa-solid fa-circle-check" class="mr-1.5 text-[#4B7A3A]" />已經連接 Claude</h3>
+        <p class="text-sm text-[#6E695F]">複製下面這句，貼到 Claude 聊天送出。做好的草稿會自己出現在這裡。</p>
+        <p class="mt-2 rounded-xl bg-[#FBF8EF] p-3 text-[15px]" data-test="book-say">{{ say }}</p>
+        <div class="mt-2 flex gap-2">
+          <button type="button" class="h-12 flex-1 rounded-xl bg-[#E6B422] font-bold disabled:opacity-50" :disabled="!wish.trim()" data-test="book-copy-say" @click="copyText(say)"><font-awesome-icon icon="fa-solid fa-copy" class="mr-1.5" />複製這句</button>
+          <a href="https://claude.ai/new" target="_blank" rel="noopener" class="flex h-12 items-center rounded-xl border border-[#E6DDC8] bg-white px-4 font-bold">打開 Claude</a>
+        </div>
+        <textarea v-if="manual && !byHand" :value="manual" readonly rows="4" class="mt-2 w-full rounded-xl border border-[#E6DDC8] bg-white p-3 text-xs" aria-label="要貼給 Claude 的說明" @focus="($event.target as HTMLTextAreaElement).select()"></textarea>
       </div>
-      <div>
-        <h3 class="font-bold">沒有連接</h3>
+      <p v-else class="text-sm text-[#6E695F]" data-test="book-unlinked">{{ link === 'old' ? '你的 Claude 是以前連的，還不能做頁面。先中斷，再重新連接一次就可以。' : '連接 Claude 之後，在聊天說一句就好，不用貼來貼去。' }}<button type="button" class="min-h-9 font-bold text-[#8A6A00]" data-test="book-connect" @click="trip.setSettingsOpen(true, 'services')">{{ link === 'old' ? '去重新連接' : '去連接' }}</button></p>
+      <button v-if="link === 'ready' && !byHand" type="button" class="min-h-11 justify-self-start text-sm font-bold text-[#8A6A00]" data-test="book-by-hand" @click="byHand = true">改用複製說明、貼回來</button>
+      <div v-else>
+        <h3 class="font-bold">自己複製貼上</h3>
         <p class="text-sm text-[#6E695F]">複製說明貼到 Claude 或別的聊天 App。會附上這趟每天的站名和時間，不含花費、確認碼和備註。</p>
         <div class="mt-2 flex gap-2">
           <button type="button" class="h-12 flex-1 rounded-xl bg-[#E6B422] font-bold disabled:opacity-50" :disabled="!wish.trim()" data-test="book-copy" @click="copy"><font-awesome-icon icon="fa-solid fa-copy" class="mr-1.5" />複製說明</button>
@@ -31,12 +39,13 @@
 </template>
 
 <script setup lang="ts">
-import { ref, watch } from 'vue'
+import { computed, ref, watch } from 'vue'
 import { bookPagePrompt } from '../../../shared/bookPage'
 import { addBookDraft, type BookPage } from '../../services/bookPages'
 import { useNotificationStore } from '../../stores/notification'
 import { useTripStore } from '../../stores/trip'
 import { tripBrief } from '../../utils/booklet'
+import { useClaudeLink } from '../connector/useClaudeLink'
 
 /** page：要改哪一頁；沒給就是做新的 */
 const props = defineProps<{ page?: BookPage }>()
@@ -50,6 +59,9 @@ const IDEAS = [
   { name: '點餐小抄', wish: '照這趟會去的店，做一頁點餐時用得到的當地話，附唸法。' },
 ]
 const open = ref(!!props.page), wish = ref(''), code = ref(''), error = ref(''), manual = ref(''), busy = ref(false)
+const link = useClaudeLink(), byHand = ref(false)
+/** 連好的人貼到聊天的那一句；行程由 Claude 自己讀 */
+const say = computed(() => `幫我在 Easy Trip「${trip.title}」的口袋書${props.page?.cur ? `改「${props.page.cur.page.name}」那頁` : '加一頁'}：${wish.value.trim() || '（先在上面寫想要什麼）'}`)
 watch(() => props.page?.id, id => { open.value = !!id; wish.value = code.value = error.value = manual.value = '' })
 watch(code, () => { error.value = '' })
 const close = () => { open.value = false; emit('close') }
