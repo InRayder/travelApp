@@ -83,5 +83,12 @@ export function resolveDestination(dest?: Destination | null): ResolvedDestinati
     }
 }
 
+/** 國家的中文名稱 → 目的地；不在清單上的當自訂 */
+export function destinationOf(country: string, city = ''): Destination {
+    const name = country.trim().replace('臺', '台').replace(/^南韓$/, '韓國'), p = DESTINATION_PRESETS.find(x => x.country === name)
+    return p ? { id: p.id, country: p.country, city, language: p.language, languageName: p.languageName }
+        : { id: 'custom', country: country.trim(), city, language: 'en-US', languageName: '英語' }
+}
+
 /** 會話句子沒標語言的（舊資料）都是日語 */
 export const LEGACY_PHRASE_LANG = 'ja'

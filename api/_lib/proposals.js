@@ -3,6 +3,7 @@
  *
  * Firestore（只有 Admin SDK 能讀寫）：
  *   tripProposals/{內容的 sha256}  { uid, grantId, app, tripId, title, reason, changes, at }
+ * 開新行程的 tripId 是空的，多一個 newTrip { title, startDate, days, country, city, people }，changes 是對空白行程的修改。
  * changes 的每一項：{ type: add | update | remove, day, id, before, set }。
  * before 是提案當時那一站的樣子，App 用來看之後有沒有被改過；套用在 src/utils/tripProposal.ts。
  */
@@ -24,10 +25,10 @@ export async function dropProposals(db, uid, grantId) {
     await Promise.all((await mine(db, uid)).filter(d => grantId === null || d.data().grantId === grantId).map(d => d.ref.delete()))
 }
 
-/** 存一份；內容一樣的只會有一份，重送也不會重複。滿了回 null */
-export async function saveProposal(db, p, now) {
-    const id = createHash('sha256').update(JSON.stringify([p.uid, p.tripId, p.changes])).digest('hex').slice(0, 32)
-    const docs = await mine(db, p.uid), old = docs.filter(d => !fresh(d, now))
+/** 存一份；內容一樣的只會有一份，重送也不會重複。滿了回 null。replaces 是要換掉的開新行程草稿，只換得掉自己的 */
+export async function saveProposal(db, p, now, replaces = '') {
+    const id = createHash('sha256').update(JSON.stringify([p.uid, p.tripId, p.changes, ...(p.newTrip ? [p.newTrip] : [])])).digest('hex').slice(0, 32)
+    const docs = await mine(db, p.uid), old = docs.filter(d => !fresh(d, now) || (d.id === replaces && d.id !== id && d.data().newTrip))
     await Promise.all(old.map(d => d.ref.delete()))
     if (docs.length - old.length >= MAX_PROPOSALS && !docs.some(d => d.id === id)) return null
     await db.doc(`tripProposals/${id}`).set({ ...p, at: now })
@@ -38,10 +39,10 @@ export async function saveProposal(db, p, now) {
 export async function listProposals(db, uid, now) {
     const out = []
     for (const d of await mine(db, uid)) {
-        const { app, tripId, title, reason, changes, at } = d.data()
-        const trip = (await db.doc(`trips/${tripId}`).get()).data()
-        if (!fresh(d, now) || !trip?.memberIds?.includes(uid)) await d.ref.delete()
-        else out.push({ id: d.id, app, tripId, title: String(trip.title || title), reason, changes, at })
+        const { app, tripId, title, reason, changes, at, newTrip } = d.data()
+        const trip = newTrip ? null : (await db.doc(`trips/${tripId}`).get()).data()
+        if (!fresh(d, now) || (!newTrip && !trip?.memberIds?.includes(uid))) await d.ref.delete()
+        else out.push({ id: d.id, app, tripId, title: String(trip?.title || title), reason, changes, at, ...(newTrip ? { newTrip } : {}) })
     }
     return out.sort((a, b) => b.at - a.at)
 }

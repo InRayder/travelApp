@@ -201,6 +201,55 @@ describe('看 AI 提的修改', () => {
     })
 })
 
+describe('Claude 排的新行程', () => {
+    beforeEach(() => {
+        proposals = [{
+            id: 'n1', app: 'claude', tripId: '', title: '由布院', reason: '慢慢泡湯', at: 1,
+            newTrip: { title: '由布院', startDate: '2027-03-01', days: 2, country: '日本', city: '由布院', people: 2 },
+            changes: [
+                { type: 'guide', op: 'add', name: '金鱗湖', set: { desc: '湖' } },
+                { type: 'add', day: 0, id: '', set: { title: '金鱗湖', time: '15:00', lat: 33.2, lng: 131.3 } },
+                { type: 'add', day: 0, id: '', set: { title: '午餐', time: '12:00', category: 'food' } },
+                { type: 'list', op: 'add', list: '衣物', set: { text: '發熱衣' } },
+            ],
+        }]
+    })
+
+    it('看過、取消不要的，按建立才有；原本那趟不動', async () => {
+        const store = useTripStore(), list = useTripListStore(), w = await open({ p: 'n1' })
+        expect(w.find(t('new-trip-when')).text()).toContain('2027 年 3/1')
+        expect(w.find(t('new-trip-day-0')).text().indexOf('午餐')).toBeLessThan(w.find(t('new-trip-day-0')).text().indexOf('金鱗湖'))
+        expect(w.find(t('new-trip-day-1')).text()).toContain('這天空著')
+        expect(list.trips).toHaveLength(2)
+        expect(w.findAll('[data-test^="new-pick-"]').every(x => (x.element as HTMLInputElement).checked)).toBe(true)
+        await w.find(t('new-pick-2')).setValue(false)
+        await w.find(t('new-trip-title')).setValue('泡湯')
+        await w.find(t('new-trip-sync')).setValue(false)
+        await w.find(t('new-trip-create')).trigger('click')
+        await flushPromises()
+        expect(list.trips).toHaveLength(3)
+        expect([store.title, store.startDate, store.days.length, store.travelers.length, store.destination.id]).toEqual(['泡湯', '2027-03-01', 2, 2, 'jp'])
+        expect(store.days[0].events.map(e => [e.title, e.linkedGuide])).toEqual([['金鱗湖', '金鱗湖']])
+        const names = store.checklists.flatMap(c => c.items.map(i => i.text))
+        expect(names).toContain('發熱衣')
+        expect(names.length).toBeGreaterThan(5)
+        expect(calls.filter(c => c.action === 'take')).toHaveLength(1)
+    })
+
+    it('別台裝置建過了就不會再建；不要就收起來', async () => {
+        fail = 'take'
+        const w = await open()
+        await w.find(t('new-trip-create')).trigger('click')
+        await flushPromises()
+        expect(useTripListStore().trips).toHaveLength(2)
+        fail = ''
+        await w.find(t('new-trip-drop')).trigger('click')
+        await flushPromises()
+        expect(useTripListStore().trips).toHaveLength(2)
+        expect(w.find(t('conn-empty')).exists()).toBe(true)
+    })
+})
+
 describe('設定裡的 Claude', () => {
     const show = async () => {
         const dialog = { open: (_t: string, _m: string, yes: () => void) => yes(), openAlert: vi.fn() }

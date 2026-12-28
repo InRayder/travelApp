@@ -41,7 +41,7 @@
             </label>
             <label v-if="request.scopes.includes(SCOPES.propose)" class="row cursor-pointer">
               <input v-model="propose" type="checkbox" class="mt-0.5 w-5 h-5 shrink-0 accent-[#E6B422]" data-test="consent-propose">
-              <span><strong>提出修改</strong><small>{{ app }} 不能直接改。你在這裡看過、按「套用」才會改</small></span>
+              <span><strong>提出修改和新行程</strong><small>{{ app }} 不能直接改。你在這裡看過、按「套用」或「建立行程」才會有</small></span>
             </label>
             <label v-if="request.scopes.includes(SCOPES.pages)" class="row cursor-pointer">
               <input v-model="pages" type="checkbox" class="mt-0.5 w-5 h-5 shrink-0 accent-[#E6B422]" data-test="consent-pages">

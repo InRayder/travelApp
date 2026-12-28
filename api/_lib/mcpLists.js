@@ -60,8 +60,8 @@ async function getChecklists({ trip_id }, { db, grant }) {
 }
 
 const COMPARED = ['desc', 'tags', 'highlights', 'tips', 'link', 'place', 'category', 'visited']
-const guideName = z.string().trim().min(1).max(80).refine(n => n !== '__proto__')
-const guideFields = {
+export const guideName = z.string().trim().min(1).max(80).refine(n => n !== '__proto__')
+export const guideFields = {
     desc: z.string().trim().min(1).max(1000).optional().describe('介紹，兩三句就好'),
     tags: z.array(z.string().trim().min(1).max(20)).max(6).optional(),
     highlights: z.array(z.string().trim().min(1).max(120)).max(8).optional().describe('必看、必吃的重點，一項一件事。可以寫成「標題：說明」'),
@@ -79,6 +79,11 @@ const guideChange = z.discriminatedUnion('type', [
 
 /** 給還沒更新的舊版 App 看的：它會當成「不在行程裡」而略過，不會壞掉 */
 const forOldApp = (title) => ({ id: '', day: -1, before: { title, time: '' } })
+export const newGuide = ({ name, lat, lng, ...more }) => {
+    if ((lat === undefined) !== (lng === undefined)) throw new ToolError('lat 和 lng 要一起給。')
+    return { type: 'guide', op: 'add', ...forOldApp(name), name, set: clean({ ...more, lat: round6(lat), lng: round6(lng) }) }
+}
+export const newItem = ({ list, text, link }) => ({ type: 'list', op: 'add', ...forOldApp(text), list, set: clean({ text, link }) })
 const waiting = (review_url) => ({ status: 'waiting_for_user', review_url, message: '還沒有改。請把 review_url 給使用者，他打開看過、按「套用」才會改。' })
 
 function once(seen, key, name) {
@@ -92,13 +97,12 @@ async function proposeGuides({ trip_id, reason, changes }, ctx) {
     // 沒同意看攻略的，不能從錯誤訊息知道有哪些
     const guides = grant.scopes.includes(SCOPES.guides) ? await guidesOf(db, trip_id) : null
     const seen = new Set()
-    const list = changes.map(({ type, name, lat, lng, ...more }) => {
+    const list = changes.map(({ type, ...c }) => {
+        const { name } = c, made = newGuide(c), { set } = made
         once(seen, name, name)
-        if ((lat === undefined) !== (lng === undefined)) throw new ToolError('lat 和 lng 要一起給。')
-        const set = clean({ ...more, lat: round6(lat), lng: round6(lng) })
         if (type === 'add') {
             if (guides?.has(name)) throw new ToolError(`已經有「${name}」了，用 update 補內容。`)
-            return { type: 'guide', op: 'add', ...forOldApp(name), name, set }
+            return made
         }
         if (!guides) throw new ToolError('使用者沒有開放攻略給你看，只能加新的。要改的話，請他重新連接並勾選「看攻略」。')
         const g = guides.get(name)
@@ -113,11 +117,12 @@ async function proposeGuides({ trip_id, reason, changes }, ctx) {
 
 const listName = z.string().trim().min(1).max(30)
 const itemText = z.string().trim().min(1).max(120)
+export const newItemFields = {
+    list: listName.describe('放進哪個清單，沒有的會新增。App 常用的：行前準備、證件與錢、電子用品、衣物、盥洗與藥品、共用物品（誰帶）、購物清單'),
+    text: itemText, link: source.optional().describe('商品頁。要真的打開看過的'),
+}
 const listChange = z.discriminatedUnion('type', [
-    z.strictObject({
-        type: z.literal('add'), list: listName.describe('放進哪個清單，沒有的會新增。App 常用的：行前準備、證件與錢、電子用品、衣物、盥洗與藥品、共用物品（誰帶）、購物清單'),
-        text: itemText, link: source.optional().describe('商品頁。要真的打開看過的'),
-    }),
+    z.strictObject({ type: z.literal('add'), ...newItemFields }),
     z.strictObject({ type: z.literal('update'), item_id: z.string().max(200), text: itemText.optional(), done: z.boolean().optional().describe('打勾或取消'), move_to: listName.optional().describe('換到哪個清單，沒有的會新增') }),
     z.strictObject({ type: z.literal('remove'), item_id: z.string().max(200) }),
 ])
@@ -131,7 +136,7 @@ async function proposeChecklists({ trip_id, reason, changes }, ctx) {
     const list = changes.map(c => {
         if (c.type === 'add') {
             once(seen, `${c.list}\n${c.text}`, c.text)
-            return { type: 'list', op: 'add', ...forOldApp(c.text), list: c.list, set: clean({ text: c.text, link: c.link }) }
+            return newItem(c)
         }
         if (!open) throw new ToolError('使用者沒有開放清單給你看，只能加新的。要改的話，請他重新連接並勾選「看清單」。')
         const found = items.get(c.item_id)

@@ -1,7 +1,7 @@
 /** AI 聊天 App（Claude）的連接器：讓它們連到這個帳號（/api/oauth），以及它提出、還沒處理的行程修改（/api/mcp） */
 import { reactive } from 'vue'
 import { MCP_PATH, type ClientKind } from '../../shared/connector'
-import type { ProposalChange } from '../utils/tripProposal'
+import type { NewTrip, ProposalChange } from '../utils/tripProposal'
 import { getFirebase, isCloudConfigured } from './firebase'
 
 /** 這台裝置知道有連：打開 App 時就去問有沒有新修改 */
@@ -24,6 +24,8 @@ export interface TripProposal {
     title: string
     reason: string
     changes: ProposalChange[]
+    /** 有的話是開新行程，tripId 是空的 */
+    newTrip?: NewTrip
     at: number
 }
 

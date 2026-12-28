@@ -19,6 +19,8 @@ type ProposalSet = Partial<Pick<Event, 'title' | 'time' | 'endTime' | 'location'
     booking?: Booking
     stayInfo?: Partial<NonNullable<Event['stayInfo']>>
     discounts?: EventDiscount[]
+    /** 加在原本的備註後面 */
+    addNote?: string
 }
 
 export type { ChangeView }
@@ -29,6 +31,10 @@ type StopChange =
     | { type: 'update'; day: number; id: string; before: OutEvent; to?: number; set: ProposalSet }
     | { type: 'remove'; day: number; id: string; before: OutEvent }
     | { type: 'lastTrain'; day: number; set: LastTrain }
+/** 開新行程：changes 是對一趟空白行程的修改。days 是幾天 */
+export interface NewTrip { title: string; startDate: string; days: number; country: string; city?: string; people?: number }
+export const emptyTrip = (t: NewTrip) => ({ startDate: t.startDate, days: Array.from({ length: t.days }, (): Day => ({ dateStr: '', events: [] })), backups: [], attractionGuides: {}, checklists: [] })
+
 export type ProposalChange = StopChange | GuideChange | ListChange
 
 /** 會被改到的部分；store 直接就能用 */
@@ -129,7 +135,7 @@ export function viewChange({ days, attractionGuides, checklists }: Pick<TripPart
 const blank = (): Event => ({ id: crypto.randomUUID(), title: '', location: '', category: 'fun', time: '', cost: 0, transports: [] })
 
 /** 站的內容換掉後，跟著舊內容走的欄位要一起處理 */
-function merge(e: Event, { booking, stayInfo, discounts, ...set }: ProposalSet): Event {
+function merge(e: Event, { booking, stayInfo, discounts, addNote, ...set }: ProposalSet): Event {
     const next: Event = { ...e }
     // 換了地點：舊座標和地圖連結是別的地方；自己選過的類型也一樣
     if (set.location !== undefined && set.location !== e.location) {
@@ -138,6 +144,7 @@ function merge(e: Event, { booking, stayInfo, discounts, ...set }: ProposalSet):
     Object.assign(next, set)
     // 和照名稱判斷的一樣就不用記
     if (set.kind && set.kind === guessKind(next)) delete next.kind
+    if (addNote && !next.notes?.includes(addNote)) next.notes = [next.notes?.trim(), addNote].filter(Boolean).join('\n')
     if (booking) next.booking = cleanBooking({ ...e.booking, ...booking })
     if (stayInfo) next.stayInfo = { startDate: '', endDate: '', checkIn: '15:00', checkOut: '11:00', ...e.stayInfo, ...stayInfo }
     if (discounts) {

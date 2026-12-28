@@ -22,11 +22,13 @@
       <p v-else-if="!loaded" class="empty text-[#6E695F]">讀取中…</p>
       <div v-else-if="!list.length" class="empty" data-test="conn-empty">
         <p class="font-bold">{{ done ? '都處理完了' : '現在沒有要看的修改' }}</p>
-        <p class="mt-1 text-sm text-[#5F5A50]">在連好的聊天 App 說「幫我把第二天排鬆一點」，它提的修改會出現在這裡，放 14 天。</p>
+        <p class="mt-1 text-sm text-[#5F5A50]">在連好的聊天 App 說「幫我把第二天排鬆一點」，它提的修改會出現在這裡，放 14 天。說「幫我排一趟新的」也可以。</p>
         <button type="button" class="mt-2 min-h-11 text-sm font-bold text-[#7A5D00] underline underline-offset-2" @click="store.setSettingsOpen(true, 'services')">連接 Claude</button>
       </div>
 
-      <section v-for="p in error || !auth.user ? [] : list" :key="p.id" class="mt-4 rounded-[20px] bg-white border border-[#EEE8D8] p-4 md:p-5" :data-test="`proposal-${p.id}`">
+      <template v-for="p in error || !auth.user ? [] : list" :key="p.id">
+      <NewTripProposal v-if="p.newTrip" :proposal="p" :trip="p.newTrip" class="mt-4" @failed="load" />
+      <section v-else class="mt-4 rounded-[20px] bg-white border border-[#EEE8D8] p-4 md:p-5" :data-test="`proposal-${p.id}`">
         <h2 class="text-lg font-black break-words">{{ p.title }}</h2>
         <p class="mt-1 leading-relaxed break-words text-[#4A463F]">{{ p.reason }}</p>
         <p class="mt-1 text-xs text-[#6E695F]">{{ APP_NAMES[p.app] }}，{{ dateText(p.at) }}，共 {{ p.changes.length }} 項</p>
@@ -64,6 +66,7 @@
           <p class="mt-2 text-xs text-[#6E695F]">沒勾的不會改。套用後，這份修改就會收起來。</p>
         </template>
       </section>
+      </template>
     </div>
   </div>
 </template>
@@ -71,6 +74,7 @@
 <script setup lang="ts">
 import { computed, reactive, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
+import NewTripProposal from './NewTripProposal.vue'
 import { APP_NAMES } from '../../../shared/connector'
 import { connectorState, loadProposals, takeProposal, type TripProposal } from '../../services/connectorLink'
 import { syncState } from '../../services/cloudSync'
