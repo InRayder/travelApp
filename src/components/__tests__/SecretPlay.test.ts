@@ -51,7 +51,8 @@ describe('祕密行動：一支手機玩一天', () => {
     await openLetters(DATE, ['0', 'g', '1'])
     // 線索只說種類和關鍵字，不說是誰的
     const clues = [...clueLines(day(), '0'), ...clueLines(day(), '1')].join('')
-    expect(clues).toContain('其中 2 個沒有人拿到')
+    expect(clues).toContain('桌上有 5 個任務：3 個是你們的，2 個是假的，沒有人拿到。')
+    expect(clues).toContain('其中 2 個是假任務的')
     for (const n of ['小安', '小美', '阿凱']) expect(clues).not.toContain(n)
     await startNight(DATE)
     for (const u of day().players) await castVote(DATE, u, { jobs: Object.fromEntries(guessWho(day(), u).map(t => [t, boxOn(DATE).hands[t].slot])), done: true })

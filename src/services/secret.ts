@@ -414,10 +414,10 @@ export function clueLines(d: SecretDay, id: string): string[] {
   const e = boxOn(d.date).env[id] || {}
   const all = Object.keys(e).sort().map(k => e[k])
   if (d.mode === 'spy' || !all.length) return all
-  // 人人有任務：不說是誰的，混了幾個沒人拿到的也要講
-  const more = all.length > d.players.length ? [`其中 ${all.length - d.players.length} 個沒有人拿到。`] : []
-  if (id === '0') return [`今天的任務：${[...new Set(all)].map(x => `和${x}有關的 ${all.filter(y => y === x).length} 個`).join('，')}。`, ...more]
-  return [`任務的關鍵字：${all.join('、')}。`, ...more]
+  // 人人有任務：不說是誰的。總數比人多，要講清楚多的是混進來的假任務
+  const n = d.players.length, fake = all.length - n
+  if (id === '0') return [...(fake > 0 ? [`桌上有 ${all.length} 個任務：${n} 個是你們的，${fake} 個是假的，沒有人拿到。`] : []), `${[...new Set(all)].map(x => `和${x}有關的 ${all.filter(y => y === x).length} 個`).join('，')}。`]
+  return [`任務的關鍵字：${all.join('、')}。`, ...(fake > 0 ? [`其中 ${fake} 個是假任務的。`] : [])]
 }
 /** 看以前那一天的時候才讀 */
 export const loadDay = (date: string) => { const d = secret.days[date]; return !d || Object.keys(boxOn(date).hands).length >= d.players.length ? Promise.resolve() : pull(date) }

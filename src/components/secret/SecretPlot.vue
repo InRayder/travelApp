@@ -9,7 +9,7 @@
       <template v-if="day">
         <button type="button" class="night rounded-[18px] min-h-[64px] px-4 flex items-center gap-3 text-left" data-test="plot-open" @click="film = 'open'"><font-awesome-icon icon="fa-solid fa-play" class="text-[#F2C94C]" /><span><small class="block opacity-80">開場短片</small><b>{{ FILMS[day.mode].title }}</b></span></button>
         <section v-for="l in letters" :key="l.id" class="box"><small class="text-[#A5312A]">第 {{ letterNo(day, l.id) }} 封信</small><p v-for="t in l.t" :key="t">{{ t }}</p></section>
-        <section v-if="day.games.length" class="box"><small class="text-[#A5312A]">小遊戲</small><p v-for="(g, i) in day.games" :key="i">{{ GAMES.find(x => x.id === g.id)?.n }}：{{ g.win.length === day.players.length ? '全隊過關' : g.win.length ? `${g.win.map(u => day!.names[u] || '旅伴').join('、')}贏` : '沒有人贏' }}</p></section>
+        <section v-if="day.games.length" class="box"><small class="text-[#A5312A]">小遊戲</small><p v-for="(g, i) in day.games" :key="i">{{ GAMES.find(x => x.id === g.id)?.n }}：{{ g.win.length === day.players.length ? g.id === 'mime' ? '全隊過關' : '大家都贏' : g.win.length ? `${g.win.map(u => day!.names[u] || '旅伴').join('、')}贏` : '沒有人贏' }}</p></section>
         <template v-if="day.end">
           <section class="night rounded-[18px] px-4 py-3.5" data-test="plot-truth"><small class="text-[#F2C94C]">今晚的真相</small>
             <p v-for="(t, u) in day.end.tasks" :key="u" class="mt-1.5"><b>{{ day.names[u] }}{{ day.mode === 'spy' ? '是臥底' : '' }}</b>：{{ t }}<span class="block text-sm opacity-80">{{ day.end.done[u] ? '有做到' : '沒做到' }}，{{ day.end.hit[u] ? day.mode === 'spy' ? '被抓到' : '被猜中' : day.mode === 'spy' ? '沒被抓到' : '沒被猜中' }}</span></p></section>
