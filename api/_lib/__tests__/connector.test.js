@@ -1,5 +1,6 @@
 import { createHash } from 'node:crypto'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { PLACE_KINDS } from '../../../src/data/placeKinds'
 import { CRIME_BOOK, TRUTH_BOOK } from '../../../src/utils/__tests__/fixtures/scriptBooks'
 
 // 記憶體裡的簡易 Firestore：只實作連接器用到的部分
@@ -32,6 +33,7 @@ vi.mock('../dailyLimit.js', () => ({ overLimit: async () => limited }))
 
 const { default: oauth, ACCESS_MS, CODE_MS, GRANT_MS, REUSE_GRACE_MS } = await import('../oauthHandler.js')
 const { default: mcp } = await import('../mcpHandler.js')
+const { KINDS } = await import('../mcpTools.js')
 const { KEEP_DAYS, MAX_PROPOSALS } = await import('../proposals.js')
 
 const ORIGIN = 'https://app.test', CLIENT = 'https://claude.ai/oauth/mcp-oauth-client-metadata', BACK = 'https://claude.ai/api/mcp/auth_callback'
@@ -387,10 +389,72 @@ describe('Claude 能用的工具', () => {
         const flight = (more, type = 'update') => propose(access_token, [{ type, stop_id: 'f1', ...more }])
         expect((await flight({ location: '熊本機場', ...pin })).status).toBe('waiting_for_user')
         expect((await flight({ pin })).status).toBe('waiting_for_user')
-        for (const more of [{ time: '08:00' }, { ...pin, time: '08:00' }, { ...pin, move_to_day: 2 }, { transports: [] }, { title: 'x' }, { notes: 'x' }]) {
+        for (const more of [{ time: '08:00' }, { ...pin, time: '08:00' }, { ...pin, move_to_day: 2 }, { transports: [] }, { title: 'x' }, { notes: 'x' }, { kind: 'port' }]) {
             expect((await flight(more)).error, JSON.stringify(more)).toContain('航班')
         }
         expect((await flight({}, 'remove')).error).toContain('航班')
+    })
+
+    it('訂單、優惠、類型：確認碼只進不出，不會拿給 Claude 看', async () => {
+        const { access_token } = await connect('amy')
+        const ok = await propose(access_token, [
+            { type: 'update', stop_id: 'e1', kind: 'port', booking: { status: 'booked', code: 'NEW77', free_cancel_until: '2027-01-02' }, discounts: [{ name: '一日券九折', source: 'https://example.com/a', until: '2027-03-31' }] },
+            { type: 'add', day: 2, title: '小倉飯店', time: '15:00', category: 'stay', stay: { check_in: '2027-01-05', check_out: '2027-01-07' } },
+            { type: 'update', stop_id: 'f1', booking: { status: 'booked', code: 'PNR001' } },
+        ])
+        expect(ok.status).toBe('waiting_for_user')
+        const [p] = (await app(mcp, '/api/mcp?action=proposals', 'amy')).body.proposals
+        expect(p.changes.map(c => c.set)).toEqual([
+            { kind: 'port', booking: { status: 'booked', code: 'NEW77', freeCancelUntil: '2027-01-02' }, discounts: [{ name: '一日券九折', url: 'https://example.com/a', until: '2027-03-31', checkedAt: '2027-01-04' }] },
+            { title: '小倉飯店', time: '15:00', category: 'stay', stayInfo: { startDate: '2027-01-05', endDate: '2027-01-07' } },
+            { booking: { status: 'booked', code: 'PNR001' } },
+        ])
+        expect(JSON.stringify(p.changes[0].before)).not.toContain('CODE9')
+        expect(JSON.stringify([ok, await call(access_token, 'get_trip', { trip_id: 't1' })])).not.toMatch(/CODE9|NEW77/)
+        expect(KINDS).toEqual(Object.fromEntries(PLACE_KINDS.map(k => [k.id, k.name])))
+    })
+
+    it('訂單填錯會退回去：日期反了、放錯天、不是住宿、網址不是 https', async () => {
+        const { access_token } = await connect('amy')
+        const stay = (check_in, check_out, more) => ({ type: 'add', day: 2, title: '飯店', time: '15:00', category: 'stay', stay: { check_in, check_out }, ...more })
+        const say = async (c) => (await propose(access_token, [c])).error
+        expect(await say(stay('2027-01-05', '2027-01-05'))).toContain('退房日')
+        expect(await say(stay('2027-01-04', '2027-01-06'))).toContain('入住那天')
+        expect(await say(stay('2027-01-05', '2027-01-06', { category: 'fun' }))).toContain('stay')
+        expect(await say({ type: 'update', stop_id: 'e1', stay: { check_in: '2027-01-04', check_out: '2027-01-05' } })).toContain('stay')
+        for (const c of [
+            { type: 'update', stop_id: 'e1', discounts: [{ name: 'x', source: 'javascript:alert(1)' }] },
+            { type: 'last_train', day: 1, time: '23:41', source: 'http://example.com/' },
+            { type: 'last_train', day: 1, time: '23:41' },
+        ]) expect((await result(await rpc(access_token, 'tools/call', { name: 'propose_changes', arguments: { trip_id: 't1', reason: '壞的', changes: [c] } })).catch(() => ({ isError: true }))).isError).toBe(true)
+        expect((await app(mcp, '/api/mcp?action=proposals', 'amy')).body.proposals).toEqual([])
+    })
+
+    it('加航班：長得跟匯入訂單一樣；同一班不會加兩次', async () => {
+        const { access_token } = await connect('amy')
+        const br = { type: 'add_flight', day: 2, flight_no: 'br 0105', from: 'FUK', to: 'TPE', dep: '19:20', arr: '20:50', booking: { status: 'booked', code: 'PNR001' } }
+        expect((await propose(access_token, [br])).status).toBe('waiting_for_user')
+        const [p] = (await app(mcp, '/api/mcp?action=proposals', 'amy')).body.proposals
+        expect(p.changes).toEqual([{ type: 'add', day: 1, id: '', set: {
+            category: 'flight', title: '搭機返程（TPE）', location: 'FUK 機場', time: '19:20', endTime: '20:50', booking: { status: 'booked', code: 'PNR001' },
+            transports: [{ type: 'flight', flightNo: 'BR105', depAirport: 'FUK', arrAirport: 'TPE', dep: '19:20', arr: '20:50' }],
+        } }])
+        expect((await propose(access_token, [br, br])).error).toContain('兩次')
+        store.set('trips/t1/days/d001', { _i: 1, events: [{ id: 'f2', title: '回程', time: '19:20', category: 'flight', transports: [{ type: 'flight', flightNo: 'BR105' }] }] })
+        expect((await propose(access_token, [br])).error).toContain('f2')
+    })
+
+    it('末班車：跟著那一天；看得到設過的時間，看不到備註', async () => {
+        const { access_token } = await connect('amy'), train = { type: 'last_train', day: 1, time: '23:41', line: '鹿兒島本線', from: '門司港', source: 'https://www.jrkyushu.co.jp/x' }
+        expect((await propose(access_token, [train])).status).toBe('waiting_for_user')
+        const [p] = (await app(mcp, '/api/mcp?action=proposals', 'amy')).body.proposals
+        expect(p.changes[0]).toMatchObject({ type: 'lastTrain', day: 0, set: { time: '23:41', line: '鹿兒島本線', from: '門司港', source: train.source } })
+        expect((await propose(access_token, [train, train])).error).toContain('兩次')
+        expect((await propose(access_token, [{ ...train, day: 5 }])).error).toContain('沒有第 5 天')
+        store.set('trips/t1/days/d000', { ...store.get('trips/t1/days/d000'), lastTrain: { time: '23:00', line: '本線', note: '秘密' } })
+        const trip = await call(access_token, 'get_trip', { trip_id: 't1' })
+        expect(trip.days[0].last_train).toEqual({ time: '23:00', line: '本線' })
+        expect(JSON.stringify(trip)).not.toContain('秘密')
     })
 
     it('放太久、退出行程、中斷 Claude 都會清掉；太多份時先擋住', async () => {

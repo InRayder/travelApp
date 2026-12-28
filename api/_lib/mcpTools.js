@@ -4,6 +4,7 @@
  */
 import { z } from 'zod'
 import { SCOPES } from '../../shared/connector.js'
+import { flightKey, flightStop } from '../../shared/flightStop.js'
 import { outEvent } from '../../shared/takeout.js'
 import { addDays, hmToMinutes, minutesToHm } from '../../shared/reminders.js'
 import { tripClock, validStart } from './lineCore.js'
@@ -56,16 +57,30 @@ async function getTrip({ trip_id, day }, { db, grant, now }) {
     if (day && !trip.days[day - 1]) throw new ToolError(`這趟只有 ${trip.days.length} 天。`)
     const start = validStart(trip.startDate) ? trip.startDate : null
     const clock = start && tripClock(trip, now, grant.homeZone), out = (e) => outEvent(e, { notes: grant.notes })
+    const train = ({ lastTrain: t }) => t?.time ? { last_train: { time: t.time, line: t.line, from: t.from } } : {}
     return {
         id: trip_id, title: trip.title, start_date: start, total_days: trip.days.length,
         time_zone: clock?.tz, today_is_day: clock?.phase === 'during' ? clock.index + 1 : null, can_propose: canEdit(main, grant.uid),
-        days: trip.days.map((d, i) => ({ day: i + 1, date: start ? addDays(start, i) : undefined, stops: byTime(d.events).map(({ e, i: n }) => ({ ...out(e), id: stopId(e, i + 1, n) })) }))
+        days: trip.days.map((d, i) => ({ day: i + 1, date: start ? addDays(start, i) : undefined, ...train(d), stops: byTime(d.events).map(({ e, i: n }) => ({ ...out(e), ...(e.kind ? { kind: e.kind } : {}), id: stopId(e, i + 1, n) })) }))
             .filter(d => !day || d.day === day),
         ...(day ? {} : { backup_ideas: (Array.isArray(main.backups) ? main.backups : []).filter(Boolean).map(b => { const { id: _id, ...rest } = out(b); return rest }) }),
     }
 }
 
 const time = z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/).describe('當地時間，24 小時制 HH:MM')
+const date = z.string().regex(/^\d{4}-(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])$/).describe('YYYY-MM-DD')
+const source = z.string().max(500).regex(/^https:\/\/[^\s/]+\.[^\s]+$/)
+/** 跟 src/data/placeKinds.ts 一樣，connector.test.js 會對 */
+export const KINDS = {
+    shrine: '神社', temple: '寺廟', church: '教堂', castle: '城堡', heritage: '世界遺產', oldtown: '老街', museum: '博物館', art: '美術館', aquarium: '水族館', zoo: '動物園',
+    park: '遊樂園', market: '市場', view: '展望台', garden: '庭園', nature: '國家公園', onsen: '溫泉', beach: '海灘', port: '港口', light: '燈塔', station: '車站',
+}
+const booking = z.strictObject({
+    status: z.enum(['booked', 'todo']).describe('booked 已經訂好、todo 還沒訂'),
+    code: z.string().trim().min(1).max(60).optional().describe('確認碼、訂位代號'),
+    free_cancel_until: date.optional().describe('這天（含）以前可以免費取消'),
+    deadline: date.optional().describe('還沒訂的，要在這天前訂好'),
+}).describe('預訂狀態。只填使用者給的訂單上有寫的，不要猜，也不要放護照、信用卡號碼。App 裡原本的你看不到，沒給的欄位會留著')
 const fields = {
     title: z.string().trim().min(1).max(80).optional(),
     time: time.optional(),
@@ -87,22 +102,53 @@ const fields = {
         arr: time.optional(),
         duration: z.number().int().min(1).max(1440).optional().describe('分鐘'),
     })).max(6).optional().describe('怎麼「到」這一站。給了就整個換掉原本的，空陣列是清掉'),
+    kind: z.enum([...Object.keys(KINDS), 'none']).optional()
+        .describe(`這站本身是哪種地點，圖鑑和貼紙會用到。App 會照名稱自動判斷，判斷錯或看不出來才需要給：${Object.entries(KINDS).map(([id, name]) => `${id} ${name}`).join('、')}、none 都不是。get_trip 已經有 kind 的是選過的，使用者沒說就不要改`),
+    booking: booking.optional(),
+    stay: z.strictObject({ check_in: date, check_out: date, check_in_time: time.optional(), check_out_time: time.optional() }).optional()
+        .describe('住宿的入住日、退房日，category 是 stay 才能給。住好幾晚只加一站，放在入住那天'),
+    discounts: z.array(z.strictObject({
+        name: z.string().trim().min(1).max(80),
+        source: source.describe('寫著這個優惠的網頁，最好是官網。要真的打開看過的，不要編造'),
+        terms: z.string().trim().max(200).optional().describe('怎麼用、限制'),
+        code: z.string().trim().max(40).optional().describe('優惠代碼'),
+        until: date.optional().describe('到哪一天'),
+    })).min(1).max(5).optional().describe('加上這一站能用的優惠，原本的會留著，同名的會換掉。去的那天已經過期的不要給'),
 }
 const dayNo = z.number().int().min(1).max(60)
+const airport = z.string().regex(/^[A-Z]{3}$/).describe('機場代號，例如 TPE')
 // strict：看不懂的欄位要退回去說，默默丟掉的話 AI 會以為有改到
 const change = z.discriminatedUnion('type', [
     z.strictObject({ type: z.literal('add'), day: dayNo, ...fields, title: z.string().trim().min(1).max(80), time }),
     z.strictObject({ type: z.literal('update'), stop_id: z.string().max(100), move_to_day: dayNo.optional().describe('要換到別天才給'), ...fields }),
     z.strictObject({ type: z.literal('remove'), stop_id: z.string().max(100) }),
+    z.strictObject({
+        type: z.literal('add_flight'), day: dayNo.describe('起飛那天是第幾天'),
+        flight_no: z.string().trim().regex(/^[A-Za-z0-9]{2} ?\d{1,4}$/).describe('例如 BR106'),
+        from: airport, to: airport, dep: time.describe('起飛，當地時間 HH:MM'), arr: time.optional().describe('抵達，當地時間 HH:MM'), booking: booking.optional(),
+    }),
+    z.strictObject({
+        type: z.literal('last_train'), day: dayNo, time: time.describe('這天回住宿最後一班的發車時間，過午夜寫 00:12'),
+        line: z.string().trim().max(40).optional(), from: z.string().trim().max(40).optional().describe('上車的站'), note: z.string().trim().max(120).optional(),
+        source: source.describe('查到這個時間的時刻表網頁。要真的打開看過的，不要編造；查不到就不要提'),
+    }),
 ])
 
 const round6 = (n) => n === undefined ? n : Math.round(n * 1e6) / 1e6
 
-/** 要存的欄位名稱跟行程的一致；沒給的不放（Firestore 不收 undefined） */
-function setOf({ title, time, end_time, location, lat, lng, pin = { lat, lng }, category, notes, transports }) {
+/** 沒給的不放（Firestore 不收 undefined） */
+const clean = (o) => Object.fromEntries(Object.entries(o).filter(([, v]) => v !== undefined))
+const bookingOf = (b) => b && clean({ status: b.status, code: b.code, freeCancelUntil: b.free_cancel_until, deadline: b.deadline })
+
+/** 要存的欄位名稱跟行程的一致。booking、stayInfo、discounts 在 App 套用時和原本的合在一起 */
+function setOf({ title, time, end_time, location, lat, lng, pin = { lat, lng }, category, notes, transports, kind, booking, stay, discounts }, today) {
     if ((pin.lat === undefined) !== (pin.lng === undefined)) throw new ToolError('lat 和 lng 要一起給。')
-    const clean = (o) => Object.fromEntries(Object.entries(o).filter(([, v]) => v !== undefined))
-    return clean({ title, time, endTime: end_time, location, lat: round6(pin.lat), lng: round6(pin.lng), category, notes, transports: transports?.map(clean) })
+    if (stay && stay.check_out <= stay.check_in) throw new ToolError('退房日要在入住日之後。')
+    return clean({ title, time, endTime: end_time, location, lat: round6(pin.lat), lng: round6(pin.lng), category, notes, transports: transports?.map(clean), kind,
+        booking: bookingOf(booking),
+        stayInfo: stay && clean({ startDate: stay.check_in, endDate: stay.check_out, checkIn: stay.check_in_time, checkOut: stay.check_out_time }),
+        discounts: discounts?.map(d => clean({ name: d.name, url: d.source, terms: d.terms, code: d.code, until: d.until, checkedAt: today })),
+    })
 }
 
 /** 只改開始時間：結束時間照原本停留的長度一起移，不會變成比開始還早 */
@@ -112,7 +158,7 @@ function shiftEnd(e, set) {
     return { ...set, endTime: minutesToHm((hmToMinutes(set.time) + (end - from + 1440) % 1440) % 1440) }
 }
 
-const FLIGHT_OK = ['type', 'stop_id', 'location', 'lat', 'lng', 'pin']
+const FLIGHT_OK = ['type', 'stop_id', 'location', 'lat', 'lng', 'pin', 'booking']
 
 async function proposeChanges({ trip_id, reason, changes }, { db, grant, origin, now }) {
     const { main, trip } = await memberTrip(db, trip_id, grant.uid)
@@ -120,11 +166,32 @@ async function proposeChanges({ trip_id, reason, changes }, { db, grant, origin,
     if (!canEdit(main, grant.uid)) throw new ToolError('使用者在這趟只能檢視，不能改行程。')
     const stops = new Map(trip.days.flatMap((d, i) => d.events.map((e, n) => e && [stopId(e, i + 1, n), { e, day: i }]).filter(Boolean)))
     const checkDay = (n) => { if (!trip.days[n - 1]) throw new ToolError(`這趟只有 ${trip.days.length} 天，沒有第 ${n} 天。`) }
-    const seen = new Set()
+    const seen = new Set(), today = new Date(now).toISOString().slice(0, 10)
+    const needStay = (c, category) => { if (c.stay && category !== 'stay') throw new ToolError('只有 category 是 stay 的站才能給 stay。') }
     const list = changes.map(c => {
         if (c.type === 'add') {
             checkDay(c.day)
-            return { type: 'add', day: c.day - 1, id: '', set: setOf(c) }
+            needStay(c, c.category)
+            const on = validStart(trip.startDate) && addDays(trip.startDate, c.day - 1)
+            if (c.stay && on && c.stay.check_in !== on) throw new ToolError(`第 ${c.day} 天是 ${on}，住宿要放在入住那天。`)
+            return { type: 'add', day: c.day - 1, id: '', set: setOf(c, today) }
+        }
+        if (c.type === 'add_flight') {
+            checkDay(c.day)
+            const key = flightKey(c.flight_no)
+            const had = [...stops].find(([, s]) => s.day === c.day - 1 && (s.e.transports || []).some(t => t?.type === 'flight' && flightKey(t.flightNo) === key))
+            if (had) throw new ToolError(`第 ${c.day} 天已經有 ${key} 了（stop_id「${had[0]}」）。要補確認碼，用 update 給 booking。`)
+            if (seen.has(`${c.day} ${key}`)) throw new ToolError(`${key} 出現兩次，請合成一項。`)
+            seen.add(`${c.day} ${key}`)
+            const set = flightStop({ flightNo: key, from: c.from, to: c.to, time: c.dep, endTime: c.arr || '' }, c.day - 1, trip.days.length)
+            return { type: 'add', day: c.day - 1, id: '', set: clean({ ...set, booking: bookingOf(c.booking) }) }
+        }
+        if (c.type === 'last_train') {
+            checkDay(c.day)
+            if (seen.has(`train ${c.day}`)) throw new ToolError(`第 ${c.day} 天的末班車出現兩次，請留一個。`)
+            seen.add(`train ${c.day}`)
+            // id、before 是給還沒更新的舊版 App 看的：它會當成「不在行程裡」而略過，不會壞掉
+            return { type: 'lastTrain', day: c.day - 1, id: '', before: { title: '末班車', time: '' }, set: clean({ time: c.time, line: c.line, from: c.from, note: c.note, source: c.source }) }
         }
         const found = stops.get(c.stop_id)
         if (!found) throw new ToolError(`找不到 stop_id「${c.stop_id}」。先用 get_trip 看最新的行程。`)
@@ -132,12 +199,13 @@ async function proposeChanges({ trip_id, reason, changes }, { db, grant, origin,
         seen.add(c.stop_id)
         // 航班的時間、班次改錯會趕不上飛機，只開放機場在哪
         if (found.e.category === 'flight' && (c.type === 'remove' || Object.keys(c).some(k => !FLIGHT_OK.includes(k)))) {
-            throw new ToolError(`「${found.e.title}」是航班，只能改 location 和 lat、lng。其他的請使用者自己在 App 改。`)
+            throw new ToolError(`「${found.e.title}」是航班，只能改 location、lat、lng 和 booking。其他的請使用者自己在 App 改。`)
         }
         // 備註要使用者同意才給出去，但 App 裡比對、顯示都要用到，所以這裡照存
         const at = { day: found.day, id: found.e.id || '', before: outEvent(found.e, { notes: true }) }
         if (c.type === 'remove') return { type: 'remove', ...at }
-        const set = shiftEnd(found.e, setOf(c))
+        needStay(c, c.category || found.e.category)
+        const set = shiftEnd(found.e, setOf(c, today))
         if (c.move_to_day) checkDay(c.move_to_day)
         const to = c.move_to_day && c.move_to_day - 1 !== found.day ? { to: c.move_to_day - 1 } : {}
         if (!Object.keys(set).length && !('to' in to)) throw new ToolError(`「${found.e.title}」沒有寫要改什麼。`)
@@ -252,7 +320,7 @@ export const TOOLS = [
     {
         name: 'get_trip', scope: SCOPES.read, run: getTrip,
         config: {
-            title: '看行程', description: '看一趟行程每一天的站：時間、名稱、地點、怎麼到。給 day 就只看那一天。有 lat、lng 的站才會出現在 App 的地圖上，沒有的可以用 propose_changes 補 lat、lng。旅途中 today_is_day 是今天第幾天。每一站的 transports 是「怎麼到這一站」。',
+            title: '看行程', description: '看一趟行程每一天的站：時間、名稱、地點、怎麼到。給 day 就只看那一天。有 lat、lng 的站才會出現在 App 的地圖上，沒有的可以用 propose_changes 補 lat、lng。last_train 是那天回住宿的末班車。看不到有沒有訂好、確認碼和優惠。旅途中 today_is_day 是今天第幾天。每一站的 transports 是「怎麼到這一站」。',
             inputSchema: z.object({ trip_id: z.string().regex(/^[A-Za-z0-9_-]{1,80}$/), day: dayNo.optional().describe('第幾天，從 1 開始') }),
             annotations: { readOnlyHint: true, openWorldHint: false },
         },
@@ -261,7 +329,7 @@ export const TOOLS = [
         name: 'propose_changes', scope: SCOPES.propose, run: proposeChanges,
         config: {
             title: '提出修改',
-            description: '提出行程的修改：加一站、改一站（時間、地點、地圖圖釘、交通、換到別天）、拿掉一站。航班只能改地點和圖釘。不會直接改行程，使用者在 App 看過、按「套用」才會改。先用 get_trip 拿最新的 stop_id。同一趟要改的，一次提完。',
+            description: '提出行程的修改：加一站、改一站（時間、地點、地圖圖釘、交通、換到別天）、拿掉一站。也能放訂單（add_flight 加航班，住宿用 stay，確認碼用 booking）、設定某天的末班車（last_train）、加優惠、改地點類型。訂單已經有那一站就用 update 補，不要再加一站。已經有的航班只能改地點、圖釘和 booking。不會直接改行程，使用者在 App 看過、按「套用」才會改。先用 get_trip 拿最新的 stop_id。同一趟要改的，一次提完。',
             inputSchema: z.object({
                 trip_id: z.string().regex(/^[A-Za-z0-9_-]{1,80}$/),
                 reason: z.string().trim().min(1).max(300).describe('一兩句話告訴使用者為什麼這樣改，用台灣繁體中文'),
