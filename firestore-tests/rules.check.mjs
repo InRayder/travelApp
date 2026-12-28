@@ -268,6 +268,9 @@ await t('collection: bad keys rejected', assertFails(setDoc(doc(owner, 'users/u1
 await t('collection: missing keys rejected', assertFails(setDoc(doc(owner, 'users/u1/collection/t3'), { v: 1 })))
 await t('collection: too many places rejected', assertFails(setDoc(doc(owner, 'users/u1/collection/t3'), facts({ places: Array.from({ length: 601 }, () => 1) }))))
 await t('collection: owner picks companion type', assertSucceeds(setDoc(doc(owner, 'users/u1/collection/t1'), facts({ with: 'family' }))))
+await t('collection: owner keeps posters and tickets', assertSucceeds(setDoc(doc(owner, 'users/u1/collection/t1'), facts({ sec: { films: [{ a: 1 }], tickets: [], days: [] } }))))
+await t('collection: bad poster keys rejected', assertFails(setDoc(doc(owner, 'users/u1/collection/t1'), facts({ sec: { evil: 1 } }))))
+await t('collection: too many posters rejected', assertFails(setDoc(doc(owner, 'users/u1/collection/t1'), facts({ sec: { films: Array.from({ length: 61 }, () => 1) } }))))
 await t('collection: bad companion rejected', assertFails(setDoc(doc(owner, 'users/u1/collection/t1'), facts({ with: 'x' }))))
 const picks = (o = {}) => ({ v: 1, picks: { 'kind:shrine': '太宰府天滿宮' }, updatedAt: '', ...o })
 await t('collection: owner saves shown stickers', assertSucceeds(setDoc(doc(owner, 'users/u1/collection/_me'), picks())))
@@ -506,6 +509,14 @@ await t('meet: owner deletes with trip', assertSucceeds(deleteDoc(doc(owner, `${
     await t('script: answers keep the bet', assertSucceeds(setDoc(at(owner, `${S3}/vote/u1`), { v: 1, bet: 1, a: [1, 3, 1] })))
     await t('script: answers without a bet', assertSucceeds(setDoc(at(cat, `${S3}/vote/u4`), { v: 1, a: [1, 3, 1] })))
     await t('script: tells the truth tonight', assertSucceeds(updateDoc(at(cat, S2), { fin: true })))
+    // 請 Claude 寫的劇本：整本跟著那一天走，發了不能換
+    const S4 = '2026-10-07', W = { mode: 'script', sc: 'w', post: [] }
+    await t('own script: too long', assertFails(story(owner, S4, { ...W, own: 'x'.repeat(40001) }, [])))
+    await t('own script: not a string', assertFails(story(owner, S4, { ...W, own: { a: 1 } }, [])))
+    await t('own script: only in script days', assertFails(story(owner, S4, { mode: 'case', k: 0, wit: ['u2', 'u4'], own: 'x' }, E)))
+    await t('own script: deals', assertSucceeds(story(owner, S4, { ...W, own: 'x'.repeat(40000) }, [])))
+    await t('own script: friends read it', assertSucceeds(getDoc(at(cat, S4))))
+    await t('own script: cannot be swapped', assertFails(updateDoc(at(owner, S4), { own: 'y' })))
     await t('script: outsider cannot post', assertFails(updateDoc(at(eve, S2), { post: arrayUnion('202') })))
   }
   // 六個人一次發牌，規則的查詢次數不能超過上限
