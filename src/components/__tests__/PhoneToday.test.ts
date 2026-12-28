@@ -36,6 +36,18 @@ describe('手機今天頁', () => {
         expect(w.emitted('undo')).toHaveLength(1)
     })
 
+    it('插圖放在按鈕那一塊裡面（按鈕多一排，圖跟著往上），下面的地面接的是同一張圖', () => {
+        const { w } = show()
+        const scenes = w.findAll('[data-test="card-scene"]')
+        expect(scenes.length).toBeGreaterThan(1)
+        const ids = scenes.map(s => s.get('g[id]').attributes('id'))
+        expect(new Set(ids).size).toBe(ids.length)
+        scenes.forEach((s, i) => {
+            expect(s.element.parentElement!.querySelector('a.big, button')).toBeTruthy()
+            expect(s.element.parentElement!.querySelector('use')!.getAttribute('href')).toBe(`#${ids[i]}`)
+        })
+    })
+
     it('記過的站寫幾點到、差多少，點開可以改時間', async () => {
         const { el } = show({ now: new Date(2027, 0, 4, 12, 20), stops: { 神社: { s: 'visited', a: '12:10', p: '12:00', by: 'checkin', at: '' } as ActualStops[string] } })
         expect(el('today-arrived').text()).toContain('12:10 到・晚 10 分')
