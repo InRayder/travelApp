@@ -163,7 +163,7 @@ async function keep(db, uid, id, item, origin, now) {
     const docs = await mine(db, 'lineInbox', uid)
     const old = docs.filter(d => d.data().at < now - KEEP_DAYS * 86400_000)
     await drop(old)
-    if (docs.length - old.length >= MAX_ITEMS && !docs.some(d => d.id === id)) return say(`已經有 ${MAX_ITEMS} 份等你看了。先打開 App 的「貼上分享」處理一下，再傳給我。`)
+    if (docs.length - old.length >= MAX_ITEMS && !docs.some(d => d.id === id)) return say(`已經有 ${MAX_ITEMS} 份等你看了。先打開 App 的「放進來」處理一下，再傳給我。`)
     await db.doc(`lineInbox/${id}`).set({ uid, name: '', url: '', text: '', seen: false, at: now, ...item })
     const what = item.kind === 'link' ? '連結' : item.kind === 'image' && !item.name ? '圖片' : `「${item.name}」`
     return {

@@ -32,15 +32,15 @@
     <div 
       v-if="isMoreMenuOpen" 
       role="dialog" aria-modal="true" aria-label="更多"
-      class="fixed bottom-0 left-0 right-0 z-[70] max-h-[88dvh] flex flex-col bg-[#FDFCF6] text-[#2E2C29] rounded-t-3xl shadow-2xl pb-safe overflow-hidden"
+      class="fixed bottom-0 left-0 right-0 z-[70] max-h-[92dvh] flex flex-col bg-[#FDFCF6] text-[#2E2C29] rounded-t-3xl shadow-2xl pb-safe overflow-hidden"
       :style="{ ...layer(3), ...(pull ? { transform: `translateY(${pull}px)`, transition: 'none' } : {}) }"
     >
       <!-- 往下拉就收起來 -->
       <div class="shrink-0 h-7 flex justify-center items-center touch-none" data-test="more-grab" @pointerdown="grab" @pointermove="drag" @pointerup="drop" @pointercancel="pull = 0; from = null"><span class="w-10 h-1.5 bg-[#D9CFB8] rounded-full"></span></div>
-      <!-- 上面是「這趟旅行」的功能，下面是跨旅程的「我的」，避免搞混看的是哪一趟 -->
+      <!-- 照什麼時候用來分組（data/menuItems.ts），第一組旁邊寫現在是哪一趟 -->
       <div class="flex-1 min-h-0 overflow-y-auto px-3">
-        <section v-for="g in groups" :key="g.id" class="pb-2">
-          <h3 class="px-2 pt-1.5 flex items-baseline gap-2 min-w-0"><span class="shrink-0 text-[15px] font-black">{{ g.title }}</span><span class="text-[13px] text-[#6A645A] truncate" :data-test="g.id === 'trip' ? 'more-trip-title' : undefined">{{ g.note }}</span></h3>
+        <section v-for="g in menu.more" :key="g.id" class="pb-1">
+          <h3 class="px-2 pt-1 flex items-baseline gap-2 min-w-0"><span class="shrink-0 text-[15px] font-black">{{ g.title }}</span><span class="text-[13px] text-[#6A645A] truncate" :data-test="g.id === 'out' ? 'more-trip-title' : undefined">{{ g.id === 'out' ? store.title || '我的行程' : g.note }}</span></h3>
           <div class="grid grid-cols-4 gap-1">
             <button v-for="item in g.items" :key="item.id" type="button" class="more-item" :aria-current="item.to === route.path ? 'page' : undefined" :data-test="`more-${item.id}`" @click="pick(item)">
               <span class="more-icon relative" :style="{ background: item.to === route.path ? '#E6B422' : item.color || '#F3ECDA' }"><span v-if="item.isNew" class="absolute -top-1.5 -right-2 px-1.5 rounded-full bg-[#C2363B] text-white text-[11px] font-bold">新</span><font-awesome-icon :icon="item.icon" class="text-lg" /></span>
@@ -86,11 +86,6 @@ const isTripSwitcherOpen = ref(false)
 const menu = computed(() => menuLayout(menuPrefs.value, { ai: aiAvailable.value, tripId: store.id, size: BAR_SIZE.phone }))
 /** 阿琵左右兩邊 */
 const sides = computed(() => [menu.value.bar.slice(0, 2), menu.value.bar.slice(2)])
-const groups = computed(() => [
-  { id: 'trip', title: '這趟旅行', note: store.title || '我的行程', items: menu.value.trip },
-  { id: 'added', title: '我加的', note: '連結會開新分頁', items: menu.value.added },
-  { id: 'mine', title: '我的', note: '跨所有旅行', items: menu.value.mine },
-].filter(g => g.items.length).map((g, i) => ({ ...g, line: i > 0 })))
 const settingsOnBar = computed(() => menu.value.bar.some(i => i.action === 'settings'))
 const isMoreActive = computed(() => store.isSettingsOpen ? !settingsOnBar.value : inMore(menu.value, route.path))
 const isOn = (item: MenuItem) => store.isSettingsOpen ? item.action === 'settings' : item.to === route.path
@@ -140,7 +135,7 @@ const layer = (offset: number) => settingsLayer.value ? { zIndex: settingsLayer.
 </script>
 
 <style scoped>
-.more-item { min-width: 0; min-height: 76px; display: flex; flex-direction: column; align-items: center; justify-content: flex-start; padding-top: 4px; gap: 6px; border-radius: 16px; font-size: 13px; font-weight: 700; }
+.more-item { min-width: 0; min-height: 70px; display: flex; flex-direction: column; align-items: center; justify-content: flex-start; padding-top: 4px; gap: 6px; border-radius: 16px; font-size: 13px; font-weight: 700; }
 .more-item:active { background: #F6F1E4; }
 .more-icon { width: 44px; height: 44px; border-radius: 14px; display: grid; place-items: center; }
 .more-tool { flex: 1; min-width: 0; height: 50px; border-radius: 16px; background: #F3ECDA; font-size: 14px; font-weight: 700; display: flex; align-items: center; justify-content: center; gap: 7px; white-space: nowrap; }

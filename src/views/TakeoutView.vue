@@ -1,12 +1,12 @@
 <template>
   <div class="h-full overflow-y-auto bg-[#FDFCF6] text-[#33312D]" data-test="takeout-view">
-    <div class="max-w-[1080px] mx-auto px-5 pt-6 md:px-8 md:pt-[max(28px,env(safe-area-inset-top))] pb-36">
-      <header>
-        <div class="hidden md:block text-sm text-[#6E695F] truncate">{{ store.title || '我的行程' }}</div>
-        <h1 class="mt-0.5 text-2xl md:text-[28px] font-black">把行程帶出去</h1>
+    <div class="max-w-[1080px] mx-auto px-5 pt-1 md:px-8 md:pt-[max(28px,env(safe-area-inset-top))] pb-36">
+      <header class="hidden md:block mb-4">
+        <div class="text-sm text-[#6E695F] truncate">{{ store.title || '我的行程' }}</div>
+        <h1 class="mt-0.5 text-[28px] font-black">把行程帶出去</h1>
       </header>
 
-      <div class="mt-4 grid gap-4 items-start lg:grid-cols-2">
+      <div class="grid gap-4 items-start lg:grid-cols-2">
         <!-- 行事曆 -->
         <section class="card" data-test="takeout-calendar">
           <h2 class="card-title"><span class="card-icon bg-[#DCE9F4] text-[#23577F]"><font-awesome-icon icon="fa-solid fa-calendar-days" /></span>加到行事曆</h2>

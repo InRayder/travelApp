@@ -2,7 +2,7 @@
   <!-- 「今天」：旅途中打開就知道下一步（下一站、幾點出門、怎麼去、今晚住哪、今天花多少） -->
   <div class="h-full overflow-y-auto bg-[#FDFCF6] text-[#33312D]" ref="page" data-test="today-view">
     <!-- 手機旅途中：上面是一站一張的大卡片，其他往下捲；每一塊的順序跟著時間換（ord） -->
-    <div class="mx-auto px-3.5 lg:px-6 pb-[calc(120px+env(safe-area-inset-bottom))] flex flex-col" :class="[activeDay ? 'max-w-[1160px]' : 'max-w-[720px]', phoneDay ? 'gap-2.5' : 'pt-4 lg:pt-6 gap-4']">
+    <div class="mx-auto px-3.5 lg:px-6 pb-[calc(120px+env(safe-area-inset-bottom))] flex flex-col" :class="[activeDay ? 'max-w-[1160px]' : 'max-w-[720px]', phoneDay ? 'gap-2.5' : isPhone ? 'pt-1 gap-4' : 'pt-4 lg:pt-6 gap-4']">
 
       <!-- 標題 -->
       <header v-if="phoneDay" class="sticky top-0 z-20 -mx-3.5 -mb-2.5 pl-4 pr-1.5 h-[54px] bg-[#FDFCF6] flex items-center">
@@ -13,7 +13,8 @@
         <RouterLink :to="{ path: '/', query: { day: String(dayIndex) } }" class="w-11 h-11 shrink-0 text-lg grid place-items-center" aria-label="看整天行程" data-test="today-list"><font-awesome-icon icon="fa-solid fa-list" /></RouterLink>
         <DayPicker :isOpen="daysOpen" :days="store.days" :current="dayIndex" :preview="phase.phase !== 'during'" @close="daysOpen = false" @pick="pickDay" @trips="daysOpen = false; tripsOpen = true" />
       </header>
-      <header v-else class="flex items-center gap-2">
+      <!-- 手機還沒出發、已經回來：共用的頁首（App.vue）已經寫了「今天」和行程名稱 -->
+      <header v-else-if="!isPhone" class="flex items-center gap-2">
         <div class="flex-1 min-w-0">
           <div class="text-[13px] text-[#6E695F] truncate" data-test="today-day">{{ activeDay ? `第 ${dayIndex + 1} 天，${activeDay.dateStr}` : store.title || '我的旅程' }}<template v-if="placeName">・{{ placeName }}</template></div>
           <h1 class="text-[23px] lg:text-[28px] leading-snug font-black" data-test="today-title">{{ heading }}</h1>

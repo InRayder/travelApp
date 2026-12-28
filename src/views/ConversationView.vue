@@ -16,9 +16,7 @@
       </button>
     </aside>
     <!-- Header -->
-    <div v-if="isPhone" class="bg-white px-6 pt-6 pb-4 shadow-sm z-10">
-      <h1 class="text-2xl font-bold text-gray-800 mb-4">實用{{ dest.languageName }}會話</h1>
-      
+    <div v-if="isPhone" class="bg-[#FDFCF6] px-6 pt-1 pb-2 shadow-sm z-10">
       <!-- Category Tabs -->
       <div class="flex gap-3 overflow-x-auto pb-2 no-scrollbar -mx-6 px-6">
         <button 

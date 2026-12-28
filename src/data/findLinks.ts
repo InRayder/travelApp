@@ -50,6 +50,7 @@ export const FIND_LINKS: Record<string, FindLink> = {
   'trip-check': { icon: 'fa-solid fa-stethoscope', to: '/?check=1' },
   'pass-calc': { icon: 'fa-solid fa-ticket', label: '省錢：周遊券划不划算', to: '/?savings=1' },
   deals: { icon: 'fa-solid fa-ticket', label: '省錢：找優惠', to: '/?savings=1' },
+  'share-in': { icon: 'fa-solid fa-share-from-square', label: '放進來', to: '/share' },
   'my-cards': { icon: 'fa-solid fa-credit-card', label: '省錢：刷哪張卡', to: '/?savings=1' },
   booking: { icon: 'fa-solid fa-calendar-check', label: '預訂總表', to: '/?bookings=all' },
   'order-import': { icon: 'fa-solid fa-file-import', label: '匯入訂單', act: 'orders' },

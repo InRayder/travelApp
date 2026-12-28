@@ -1,4 +1,4 @@
-import { DEFAULT_BAR, LINK_COLORS, LINK_ICONS, MENU_ITEMS, type MenuItem, type MenuLink } from '../data/menuItems'
+import { DEFAULT_BAR, LINK_COLORS, LINK_ICONS, MENU_GROUPS, MENU_ITEMS, type MenuGroup, type MenuItem, type MenuLink } from '../data/menuItems'
 
 /** 自訂選單怎麼排。只存 id 的順序和自訂連結；存取在 src/services/menu.ts */
 export type Place = 'bar' | 'more' | 'off'
@@ -73,20 +73,24 @@ export function menuEntries(p: MenuPrefs): Record<Place, MenuItem[]> {
   return { bar: pick(places.bar), more: pick(places.more), off: pick(places.off) }
 }
 
-export interface MenuLayout { bar: MenuItem[]; trip: MenuItem[]; added: MenuItem[]; mine: MenuItem[] }
+export interface MenuSection { id: MenuGroup; title: string; note?: string; items: MenuItem[] }
+export interface MenuLayout { bar: MenuItem[]; more: MenuSection[] }
 
-/** 這個畫面的選單列放哪些、「更多」的三組各有哪些。size：選單列放得下幾個，放不下的排在「更多」前面 */
+/** 照什麼時候用分組，空的那組不列 */
+export const groupMenu = (items: MenuItem[]): MenuSection[] =>
+  MENU_GROUPS.map(g => ({ ...g, items: items.filter(i => i.group === g.id) })).filter(g => g.items.length)
+
+/** 這個畫面的選單列放哪些、「更多」的每一組各有哪些。size：選單列放得下幾個，放不下的排在「更多」前面 */
 export function menuLayout(p: MenuPrefs, o: { ai: boolean; tripId: string; size?: number }): MenuLayout {
   const e = menuEntries(p), show = (i: MenuItem) => (o.ai || !i.ai) && (!i.link?.trip || i.link.trip === o.tripId)
   const bar = e.bar.filter(show), size = o.size ?? bar.length
   const rest = [...bar.slice(size), ...e.more.filter(show)]
-  const group = (g: MenuItem['group']) => rest.filter(i => i.group === g)
-  return { bar: bar.slice(0, size), trip: group('trip'), added: group('added'), mine: group('mine') }
+  return { bar: bar.slice(0, size), more: groupMenu(rest) }
 }
 
 /** 現在這一頁不在選單列上：從「更多」、收起來的功能或裡面再點進去的 */
 export const inMore = (layout: MenuLayout, path: string) =>
-  path === '/wardrobe' || ((MENU_ITEMS.some(i => i.to === path) || path.startsWith('/pages/')) && !layout.bar.some(i => i.to === path))
+  (MENU_ITEMS.some(i => i.to === path) || path.startsWith('/pages/')) && !layout.bar.some(i => i.to === path)
 
 /** 搬到另一個位置；at 沒給就放最後面 */
 export function moveTo(p: MenuPrefs, id: string, place: Place, at?: number): MenuPrefs {

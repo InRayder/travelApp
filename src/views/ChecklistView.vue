@@ -68,21 +68,9 @@
     </div>
   </div>
   <div v-else class="h-full flex flex-col bg-gray-50">
-    <!-- Header -->
-    <div class="bg-white px-6 pt-6 pb-4 shadow-sm z-10">
-      <div class="flex items-start gap-3">
-        <div class="flex-1">
-          <h1 class="text-2xl font-bold text-jp-dark mb-1">準備清單</h1>
-          <p class="text-xs text-gray-400">做好萬全準備，享受無憂旅程</p>
-        </div>
-        <button type="button" class="h-9 px-3 rounded-full bg-[#E6B422] text-[#2E2C29] text-xs font-bold flex items-center gap-1.5" data-tour="checklist" data-test="open-checklist-template" @click="templateOpen = true">
-          <font-awesome-icon icon="fa-solid fa-list-check" />智慧清單
-        </button>
-      </div>
-    </div>
-
     <!-- Tabs -->
-    <div class="flex border-b border-gray-200 bg-white px-6 overflow-x-auto no-scrollbar items-center">
+    <div class="shrink-0 flex items-center gap-2 pr-4 border-b border-gray-200 bg-[#FDFCF6]">
+    <div class="flex-1 min-w-0 flex pl-2 overflow-x-auto no-scrollbar items-center">
       <button 
         v-for="category in store.checklists" 
         :key="category.id"
@@ -112,6 +100,10 @@
         class="ml-2 w-8 h-8 flex items-center justify-center rounded-full bg-gray-50 text-gray-400 hover:bg-jp-mustard hover:text-white transition-all flex-shrink-0 mb-1"
       >
         <font-awesome-icon icon="fa-solid fa-plus" class="text-xs" />
+      </button>
+    </div>
+      <button type="button" class="shrink-0 h-9 px-3 rounded-full bg-[#E6B422] text-[#2E2C29] text-[13px] font-bold flex items-center gap-1.5" data-tour="checklist" data-test="open-checklist-template" @click="templateOpen = true">
+        <font-awesome-icon icon="fa-solid fa-list-check" />智慧清單
       </button>
     </div>
 
