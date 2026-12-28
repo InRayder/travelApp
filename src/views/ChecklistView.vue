@@ -25,6 +25,7 @@
         </button>
       </header>
 
+      <p v-if="store.travelers.length > 1" class="-mt-1 text-sm text-[#55504A]" data-test="shared-hint"><font-awesome-icon icon="fa-solid fa-user-group" class="mr-1.5 text-[#3E5124]" />這份清單和旅伴共用，你打的勾他們也看得到</p>
       <div class="grid gap-4 items-start grid-cols-[repeat(auto-fill,minmax(270px,1fr))]">
         <section v-for="category in store.checklists" :key="category.id" class="rounded-[20px] bg-white border border-[#EEE8D8] px-4 pt-4 pb-3">
           <div class="flex items-center gap-2 mb-2">
@@ -110,6 +111,7 @@
     <!-- Content -->
     <div class="flex-1 overflow-y-auto p-6 pb-24">
       <div v-if="activeCategory" class="space-y-4">
+        <p v-if="store.travelers.length > 1" class="-mt-2 text-[13px] text-[#55504A]" data-test="shared-hint"><font-awesome-icon icon="fa-solid fa-user-group" class="mr-1.5 text-[#3E5124]" />這份清單和旅伴共用，你打的勾他們也看得到</p>
         <!-- Progress -->
         <div class="bg-white rounded-xl p-4 shadow-sm border border-gray-100 mb-6">
           <div class="flex justify-between items-end mb-2">

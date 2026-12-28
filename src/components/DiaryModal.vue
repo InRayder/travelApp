@@ -9,6 +9,7 @@
           <div class="flex-1 min-w-0">
             <h3 class="text-lg font-black leading-tight">一分鐘日記</h3>
             <p class="text-xs text-[#8A8478]">Day {{ dayIndex + 1 }} · {{ day?.dateStr }}</p>
+            <p class="mt-1 inline-flex items-center gap-1.5 rounded-full bg-[#E3ECD6] px-2 py-0.5 text-xs font-bold text-[#3E5124]" data-test="diary-who"><font-awesome-icon icon="fa-solid fa-user-group" />旅伴也看得到，只有你能改</p>
           </div>
           <button type="button" class="w-9 h-9 rounded-full text-gray-400 hover:text-gray-600" aria-label="關閉" @click="close"><font-awesome-icon icon="fa-solid fa-times" /></button>
         </header>

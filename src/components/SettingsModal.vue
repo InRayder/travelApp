@@ -101,6 +101,7 @@
               <SettingsPassesTab v-else-if="activeTab === 'passes'" />
               <SettingsWalletTab v-else-if="activeTab === 'wallet'" :focusPay="focusPay" @login="open('account')" />
               <SettingsMembersTab v-else-if="activeTab === 'members'" />
+              <SettingsWhoTab v-else-if="activeTab === 'who'" />
               <SettingsAccountTab v-else-if="activeTab === 'account'" @openPay="openPay" />
               <SettingsPrefsTab v-else-if="activeTab === 'prefs'" />
               <SettingsAiTab v-else-if="activeTab === 'ai'" />
@@ -148,6 +149,7 @@ import { lineState } from '../services/lineLink'
 import { pushState } from '../services/pushReminders'
 import SettingsAccountTab from './settings/SettingsAccountTab.vue'
 import SettingsMembersTab from './settings/SettingsMembersTab.vue'
+import SettingsWhoTab from './settings/SettingsWhoTab.vue'
 import SettingsPassesTab from './settings/SettingsPassesTab.vue'
 import SettingsWalletTab from './settings/SettingsWalletTab.vue'
 import { myCards } from '../services/myCards'
@@ -215,7 +217,9 @@ const groups = computed<{ name: string; note: string; items: Item[] }[]>(() => {
         { id: 'passes', name: '周遊券', icon: 'fa-solid fa-ticket', bg: '#F3E7CA', fg: '#8A6A00',
           summary: store.passes.length ? `${store.passes.length} 張` : '還沒有票券' },
         { id: 'members', name: '成員與邀請', icon: 'fa-solid fa-user-group', bg: '#E3ECD6', fg: '#3E5124',
-          summary: !trip?.cloud ? '只在這台裝置' : members > 1 ? `${members} 人共用` : '只有你，邀請旅伴一起編輯' }
+          summary: !trip?.cloud ? '只在這台裝置' : members > 1 ? `${members} 人共用` : '只有你，邀請旅伴一起編輯' },
+        { id: 'who', name: '誰看得到', icon: 'fa-solid fa-lock', bg: '#DFE8F2', fg: '#2F5785',
+          summary: '哪些旅伴看得到、哪些只有你' }
       ]
     },
     {
