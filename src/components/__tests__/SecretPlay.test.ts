@@ -1,14 +1,19 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { enableAutoUnmount, flushPromises, mount } from '@vue/test-utils'
 import { createPinia, setActivePinia } from 'pinia'
-import { castVote, clueLines, finishDay, openLetters, revealDay, secret, secretOn, setSecretOn, startNight, startSecretDay, boxOn, readNotes, saveNotes } from '../../services/secret'
+import { castVote, clueLines, finishDay, openLetters, revealDay, secret, secretOn, setSecretOn, startNight, startSecretDay, boxOn, readNotes, saveNotes, postLine, notesDay } from '../../services/secret'
 import { useTripStore } from '../../stores/trip'
 import { cleanMenu, menuEntries } from '../../utils/menuPrefs'
 import { quickChoices } from '../../utils/quickPrefs'
 import { guessWho } from '../../utils/secret'
+import { checks, keyIds, lineAt, scriptOf } from '../../utils/secretScript'
+import { readTruth } from '../../utils/secretCase'
 import type { Event } from '../../stores/types'
 import SecretStrip from '../secret/SecretStrip.vue'
 import SecretPlot from '../secret/SecretPlot.vue'
+import CaseSheet from '../secret/CaseSheet.vue'
+import BookSheet from '../secret/BookSheet.vue'
+import CaseBoard from '../secret/CaseBoard.vue'
 import SecretRecap from '../secret/SecretRecap.vue'
 
 vi.mock('vue-router', () => ({ useRoute: () => ({ path: '/today', query: {} }), useRouter: () => ({ push: vi.fn(), replace: vi.fn() }), RouterLink: { props: ['to'], template: '<a><slot /></a>' } }))
@@ -70,5 +75,57 @@ describe('祕密行動：一支手機玩一天', () => {
     expect(localStorage.length).toBeGreaterThan(0)
     const recap = mount(SecretRecap, { global: { stubs } })
     expect(recap.text()).toContain('3 個人完成任務，0 個人沒被猜中')
+  })
+})
+
+describe('祕密行動：偵探任務和劇本殺', () => {
+  const day = (d = DATE) => secret.days[d]
+
+  it('偵探任務：沒打開的信，證物和證詞都看不到；證人晚上不用作答', async () => {
+    await setSecretOn(true, 'one')
+    await startSecretDay(DATE, 'case', ['x', 'y', 'z'], { k: 0 })
+    const cop = day().players.find(u => !day().wit!.includes(u))!
+    const sheet = () => mount(CaseSheet, { props: { day: day(), uid: cop }, global: { stubs: { ...stubs, teleport: true } } }).text()
+    expect(sheet()).toContain('封信打開後才看得到')
+    await openLetters(DATE, day().letters.map(l => l.id))
+    expect(sheet()).not.toContain('封信打開後才看得到')
+    await startNight(DATE)
+    const T = readTruth(boxOn(DATE).env.z)!
+    await castVote(DATE, cop, { a: [T.c, T.h, T.liar, T.ord.indexOf('d'), 1], done: true })
+    await revealDay(DATE)
+    await finishDay(DATE)
+    expect(day().phase).toBe('done')
+    expect(day().end!.stars[cop]).toBeGreaterThanOrEqual(5)
+  })
+
+  it('劇本殺人比角色少：第一天答檢查點，第二天補齊本子再說真相，筆記和貼的句子跟著走', async () => {
+    const NEXT = '2027-01-05'
+    await setSecretOn(true, 'one')
+    await startSecretDay(DATE, 'script', ['x', 'y'], { sc: 's4' })
+    const c = scriptOf(day())!
+    expect(c.roles.length).toBeGreaterThan(2)
+    await openLetters(DATE, day().letters.map(l => l.id))
+    const id = keyIds(c, 0).find(k => !lineAt(c, k)!.shy)!
+    await postLine(DATE, day().players[0], id)
+    const board = (d: string) => mount(CaseBoard, { props: { day: day(d), uid: day(d).players[0] }, global: { stubs } }).text()
+    expect(board(DATE)).not.toContain('留下的本子')
+    saveNotes(DATE, { ...readNotes(DATE), free: '先看時間' })
+    await startNight(DATE)
+    for (const u of day().players) await castVote(DATE, u, { a: checks(day())!.map(x => x[3] as number), done: true })
+    await revealDay(DATE)
+    await finishDay(DATE)
+    expect(Object.values(day().end!.stars)).toEqual([3, 3])
+
+    await startSecretDay(NEXT, 'script', ['x', 'y'], { cont: day() })
+    expect([day(NEXT).from, day(NEXT).players, day(NEXT).post]).toEqual([DATE, day().players, [id]])
+    expect(readNotes(notesDay(day(NEXT))).free).toBe('先看時間')
+    await openLetters(NEXT, day(NEXT).letters.map(l => l.id))
+    expect(board(NEXT)).toContain('留下的本子')
+    expect(mount(BookSheet, { props: { day: day(NEXT), uid: day(NEXT).players[0] }, global: { stubs: { ...stubs, teleport: true } } }).text()).toContain('第四章')
+    await startNight(NEXT)
+    for (const u of day(NEXT).players) await castVote(NEXT, u, { a: c.q.map(q => q[2] as number), done: true })
+    await revealDay(NEXT)
+    await finishDay(NEXT)
+    for (const n of Object.values(day(NEXT).end!.stars)) expect(n).toBeGreaterThanOrEqual(6)
   })
 })
