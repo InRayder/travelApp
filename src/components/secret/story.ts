@@ -10,6 +10,10 @@ export const caseOf = (d: SecretDay) => CASES[d.k ?? 0]
 export const witName = (d: SecretDay, w: number) => d.wit?.[w] === API ? '阿琵' : d.names[d.wit?.[w] || ''] || '旅伴'
 export const itemName = (d: SecretDay, x: Item) => ({ pic: caseOf(d).one[0], photo: caseOf(d).four[0], sheet: '現場資料', mine: '偵探自己看到的' })[x]
 
+/** 信封裡的字：一支手機或範例行程時資料都在手上，還沒打開的不能拿出來 */
+export const envOn = (d: SecretDay, id: string) => d.shown.includes(id) || d.phase !== 'play' ? boxOn(d.date).env[id] : undefined
+export const sayOf = (d: SecretDay, w: number) => readSay(envOn(d, String(w + 1)))
+
 /** 晚上要答的題目，right 是正解（案子的正解要揭曉才知道） */
 export interface Ask { t: string; o: string[]; star: number; right?: number }
 export function asks(d: SecretDay): Ask[] {
@@ -24,7 +28,7 @@ export const crossable = (d: SecretDay) => d.mode === 'case' || (d.mode === 'scr
 export const saidBy = (d: SecretDay, role: number) => postsOf(d, role).map(id => inCity(asMine(lineAt(scriptOf(d), id)!.t)))
 /** 筆記的先後順序可以挑哪些句子 */
 export function facts(d: SecretDay, hl: string[]): string[] {
-  if (d.mode === 'case') return [...[0, 1].flatMap(w => readSay(boxOn(d.date).env[String(w + 1)]).map(t => `${witName(d, w)}：${t}`)), ...(!onePhone.value && holds(d, secret.uid).includes('sheet') ? caseOf(d).sheet : [])]
+  if (d.mode === 'case') return [...[0, 1].flatMap(w => sayOf(d, w).map(t => `${witName(d, w)}：${t}`)), ...(!onePhone.value && holds(d, secret.uid).includes('sheet') ? caseOf(d).sheet : [])]
   if (d.mode !== 'script') return []
   const s = scriptOf(d)
   // 大家共用一支手機時，畫的重點是別人的祕密，不放進來

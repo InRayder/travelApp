@@ -84,7 +84,7 @@ const at = computed(() => secretToday(now.value)), day = computed(() => at.value
 const tab = ref<'today' | 'board' | 'notes' | 'plot' | 'rank'>('today'), games = ref(false)
 const tabs = computed(() => [{ id: 'today' as const, n: '今天' }, ...(day.value && isPlayer(day.value) && !hasTasks(day.value) ? [{ id: 'board' as const, n: day.value.mode === 'script' ? '案件板' : '案件簿' }] : []), ...(day.value && isPlayer(day.value) ? [{ id: 'notes' as const, n: '筆記' }] : []), { id: 'plot' as const, n: '劇情' }, { id: 'rank' as const, n: '星星' }])
 /** 案件板上有沒看過的：信、貼出來的句子、公開的線索 */
-const boardKey = computed(() => { const d = day.value; return d && !hasTasks(d) && isPlayer(d) ? `b${d.shown.length}.${d.post?.length || 0}.${Object.keys(d.pub || {}).length}` : '' })
+const boardKey = computed(() => { const d = day.value; return d && d.phase === 'play' && !hasTasks(d) && isPlayer(d) ? `b${d.shown.filter(x => x !== 'v' && x !== 'g').length}.${d.post?.length || 0}.${Object.keys(d.pub || {}).length}` : '' })
 const fresh = computed(() => !!boardKey.value && boardKey.value !== 'b0.0.0' && !isSeen(day.value!.date, boardKey.value))
 watch([tab, boardKey], () => { if (tab.value === 'board' && fresh.value) markSeen(day.value!.date, boardKey.value) })
 watch(tabs, l => { if (!l.some(t => t.id === tab.value)) tab.value = 'today' })

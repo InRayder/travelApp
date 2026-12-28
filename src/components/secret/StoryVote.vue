@@ -40,15 +40,15 @@
 
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
-import { boxOn, castVote, onePhone, revealDay, sayTonight, secret } from '../../services/secret'
+import { castVote, onePhone, revealDay, sayTonight, secret } from '../../services/secret'
 import { CN, voters, type SecretDay } from '../../utils/secret'
-import { CASE_QS, readSay, type Item } from '../../utils/secretCase'
+import { CASE_QS, type Item } from '../../utils/secretCase'
 import { goesOn, roleAt, scriptOf } from '../../utils/secretScript'
 import CaseBoard from './CaseBoard.vue'
 import PhoneNeed from './PhoneNeed.vue'
 import SecretNotes from './SecretNotes.vue'
 import { doll } from './art'
-import { asks, caseOf, itemName, witName } from './story'
+import { asks, caseOf, itemName, sayOf, witName } from './story'
 import { useAct } from './useAct'
 import { useNotes } from './useNotes'
 
@@ -65,7 +65,7 @@ const ready = ref(!onePhone.value), a = ref<(number | undefined)[]>([])
 watch(uid, () => { ready.value = !onePhone.value; a.value = [] })
 // 旅伴選了今晚就說出真相，題目換了，重新選
 watch(night, () => { a.value = [] })
-const say = (w: number) => readSay(boxOn(props.day.date).env[String(w + 1)])
+const say = (w: number) => sayOf(props.day, w)
 const pick = (k: number, i: number) => { if (k === 2 && a.value[2] !== i) a.value[3] = undefined; a.value[k] = i }
 const need = computed(() => props.day.mode === 'case' ? CASE_QS : list.value.length)
 const full = computed(() => Array.from({ length: need.value }, (_, k) => a.value[k]).every(x => x !== undefined))
