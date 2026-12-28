@@ -95,14 +95,15 @@ describe('授權頁', () => {
         expect(w.find(t('consent-allow')).exists()).toBe(false)
     })
 
-    it('備註預設不給；取消「提出修改」「做頁面」會照著送', async () => {
+    it('備註、清單預設不給；取消「提出修改」「做頁面」會照著送', async () => {
         const w = await open(query())
         expect((w.find(t('consent-notes')).element as HTMLInputElement).checked).toBe(false)
+        expect((w.find(t('consent-lists')).element as HTMLInputElement).checked).toBe(false)
         await w.find(t('consent-propose')).setValue(false)
         await w.find(t('consent-pages')).setValue(false)
         await w.find(t('consent-allow')).trigger('click')
         await flushPromises()
-        expect(calls[0]).toMatchObject({ action: 'authorize', body: { without: ['trips:propose', 'pages:draft'], notes: false, request: query() } })
+        expect(calls[0]).toMatchObject({ action: 'authorize', body: { without: ['trips:propose', 'pages:draft'], also: ['guides:read'], notes: false, request: query() } })
         expect(assign).toHaveBeenCalledWith(`${BACK}?code=abc`)
         expect(wasLinked()).toBe(true)
     })
@@ -134,6 +135,22 @@ describe('看 AI 提的修改', () => {
         expect(connectorState.waiting).toBe(0)
         await w.find(t('conn-undo')).trigger('click')
         expect(store.days[0].events[0].time).toBe('10:00')
+    })
+
+    it('攻略和清單：套用、復原一次到位，不會說要重查交通', async () => {
+        const store = useTripStore()
+        store.attractionGuides = {}
+        store.checklists = []
+        proposals[0].changes = [{ type: 'guide', op: 'add', name: '一蘭', set: { category: 'food' } }, { type: 'list', op: 'add', list: '衣物', set: { text: '發熱衣' } }]
+        const w = await open()
+        expect(w.text()).toContain('清單：衣物（新的）')
+        await w.find(t('proposal-apply')).trigger('click')
+        await flushPromises()
+        expect([Object.keys(store.attractionGuides), store.checklists[0].items[0].text]).toEqual([['一蘭'], '發熱衣'])
+        expect(w.find(t('conn-done')).text()).not.toContain('交通')
+        expect(w.find(t('conn-see')).text()).toBe('看攻略')
+        await w.find(t('conn-undo')).trigger('click')
+        expect([store.attractionGuides, store.checklists]).toEqual([{}, []])
     })
 
     it('套用後又改過行程，就不給復原', async () => {

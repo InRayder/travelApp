@@ -1,29 +1,18 @@
 /** 手機攻略頁：排好了沒看行程、離哪一天最近、一句重點、搜尋。都只看手上的資料，不用 AI、不連網路 */
+import { stopsByGuide, type GuideStop } from '../../shared/guideStops'
 import { iconCategory } from '../../shared/lots'
 import { distanceKm } from '../services/tripCheck'
 import type { Day, Event, Guide } from '../stores/types'
 import { dateText } from './dayLabel'
 import { kmText } from './routeOrder'
 
-export interface GuideStop { day: number; event: Event }
+export { stopsByGuide, type GuideStop }
 export interface Point { lat: number; lng: number }
 export interface NearDay { day: number; km: number | null; event: Event | null }
 
 /** 直線距離在這以內算順路 */
 export const ON_WAY_KM = 5
 const MOVING = new Set<string>(['flight', 'transport'])
-
-/** 每一篇攻略排在行程的哪幾站：先看站連到哪篇攻略，沒連的看站名；「搭車到由布院」不算排了由布院 */
-export function stopsByGuide(days: Day[], keys: string[]): Map<string, GuideStop[]> {
-    const have = new Set(keys), names = keys.filter(k => k.length > 1).sort((a, b) => b.length - a.length)
-    const out = new Map<string, GuideStop[]>()
-    days.forEach((d, day) => (d.events || []).forEach(event => {
-        const key = event.linkedGuide && have.has(event.linkedGuide) ? event.linkedGuide
-            : MOVING.has(event.category) ? undefined : names.find(k => event.title?.includes(k))
-        if (key) out.set(key, [...(out.get(key) || []), { day, event }])
-    }))
-    return out
-}
 
 const at = (x: { lat?: number; lng?: number }): Point | null => x.lat != null && x.lng != null ? { lat: x.lat, lng: x.lng } : null
 

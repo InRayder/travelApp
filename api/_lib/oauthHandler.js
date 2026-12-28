@@ -21,7 +21,7 @@ import { RequestError } from './aiCore.js'
 import { authenticate } from './authenticate.js'
 import { overLimit } from './dailyLimit.js'
 import { countProposals, dropProposals } from './proposals.js'
-import { ALL_SCOPES, APP_NAMES, MCP_PATH, callbackUrl, readAuthRequest } from '../../shared/connector.js'
+import { ALL_SCOPES, APP_NAMES, ASK_SCOPES, MCP_PATH, callbackUrl, readAuthRequest } from '../../shared/connector.js'
 import { HOME_ZONE, validTimeZone } from '../../shared/reminders.js'
 
 export const CODE_MS = 5 * 60_000
@@ -152,10 +152,11 @@ async function authorize(db, uid, body, origin, now) {
     // 沒走完的授權碼順手清掉
     const old = await db.collection('oauthCodes').where('uid', '==', uid).get()
     await Promise.all(old.docs.map(d => d.ref.delete()))
+    const has = (list, s) => Array.isArray(list) && list.includes(s)
     const code = secret(), { clientId, kind, redirectUri, challenge, resource } = req
     await db.doc(`oauthCodes/${hash(code)}`).set({
         uid, clientId, kind, redirectUri, challenge, resource,
-        scopes: req.scopes.filter(s => !(Array.isArray(body.without) && body.without.includes(s)) || s === ALL_SCOPES[0]),
+        scopes: req.scopes.filter(s => s === ALL_SCOPES[0] || (ASK_SCOPES.includes(s) ? has(body.also, s) : !has(body.without, s))),
         notes: body.notes === true, homeZone: validTimeZone(body.homeZone) ? body.homeZone : HOME_ZONE, expiresAt: now + CODE_MS,
     })
     return { redirect: callbackUrl(req, origin, { code }) }
