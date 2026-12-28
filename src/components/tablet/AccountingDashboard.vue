@@ -18,6 +18,8 @@
         </button>
       </header>
 
+      <ExpenseClashCard />
+
       <!-- 手機：總支出卡＋「更多」展開其餘統計 -->
       <div v-if="compact" class="rounded-[18px] bg-[#2E2C29] text-white px-[18px] py-4">
         <div class="flex items-end gap-3">
@@ -320,6 +322,7 @@ import { convertAmount } from '../../utils/eventForm'
 import { categoryStyle } from './categoryStyle'
 import BudgetCard from '../budget/BudgetCard.vue'
 import { hasBudget } from '../../utils/budget'
+import ExpenseClashCard from './ExpenseClashCard.vue'
 import RefundCard from '../refund/RefundCard.vue'
 import RefundSheet from '../refund/RefundSheet.vue'
 import { isRefund } from '../../utils/taxRefund'

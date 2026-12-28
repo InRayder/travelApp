@@ -18,6 +18,8 @@ import { saveHooks } from './tripCore/saveHooks'
 import { useNotificationStore } from './notification'
 import { budgetStatus, crossedBudget } from '../utils/budget'
 import { withRates } from '../utils/rates'
+import { mergeExpense } from '../utils/expenseMerge'
+import { addClash } from '../services/expenseClash'
 import { migrateTravelers, newTravelerId, resolveTravelerId, travelerList, usesTraveler, type TravelerRef } from '../utils/travelers'
 import { DESTINATION_PRESETS, findPreset, resolveDestination, type ResolvedDestination } from '../data/destinations'
 import { guessDestination } from '../utils/guessDestination'
@@ -1074,13 +1076,17 @@ export const useTripStore = defineStore('trip', {
         /**
          * 用 id 找記帳來改：共用行程裡別人新增或刪除記帳時陣列順序會變，
          * 用打開視窗當下的索引可能改到另一筆。找不到 id 時才退回索引。
+         * base 是打開視窗時的樣子：開著的時候旅伴改了同一筆，只存自己動過的那幾格。
          */
-        updateExpense(id: string | undefined, index: number, data: Expense) {
+        updateExpense(id: string | undefined, index: number, data: Expense, base?: Expense | null) {
             if (!this.guardExpense()) return
             const i = id ? this.expenses.findIndex(e => e.id === id) : -1
             const at = i >= 0 ? i : (id ? -1 : index)
             if (at >= 0 && at < this.expenses.length) {
-                this.expenses[at] = { ...data, id: this.expenses[at].id || data.id }
+                const now = this.expenses[at]
+                const { doc, clash } = base ? mergeExpense(base, data, now) : { doc: data, clash: null }
+                this.expenses[at] = { ...doc, id: now.id || data.id }
+                if (clash) addClash(this.id, now.id, now.title, clash)
                 this.saveData()
             } else {
                 useNotificationStore().add('這筆剛被旅伴刪掉了，你的修改沒有存。需要的話再記一筆', 'warning', 6000)

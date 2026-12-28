@@ -59,6 +59,7 @@ function applyUpdate(base: any, data: any) {
     }
     return out
 }
+const mountCard = () => mount(ExpenseClashCard)
 const notifyAll = () => listeners.forEach(fire)
 const remoteWrite = (path: string, data: any) => { if (data === null) db.delete(path); else db.set(path, clone(data)); notifyAll() }
 
@@ -85,6 +86,19 @@ vi.mock('firebase/firestore', () => ({
             delete: (ref: any) => ops.push([ref.path, null]),
             commit: async () => { if (commitHangs) await new Promise(() => {}); const err = commitFails?.(); if (err) throw err; ops.forEach(([p, d]) => d === null ? db.delete(p) : db.set(p, d)); notifyAll() }
         }
+    },
+    runTransaction: async (_db: any, fn: any) => {
+        const err = commitFails?.()
+        if (err) throw err
+        const ops: Array<[string, any]> = []
+        const out = await fn({
+            get: async (ref: any) => { const d = db.get(ref.path); return { exists: () => d !== undefined, data: () => clone(d) } },
+            set: (ref: any, data: any) => ops.push([ref.path, clone(data)]),
+            delete: (ref: any) => ops.push([ref.path, null])
+        })
+        ops.forEach(([p, d]) => d === null ? db.delete(p) : db.set(p, d))
+        notifyAll()
+        return out
     },
     query: (col: any, ...ws: any[]) => ({ ...col, where: ws[0], wheres: ws }),
     where: (field: string, op: string, value: any) => ({ field, op, value }),
@@ -121,6 +135,9 @@ vi.mock('../firebase', () => ({
 import { useTripStore } from '../../stores/trip'
 import { useTripListStore, LEGACY_TRIP_ID } from '../../stores/tripList'
 import { setCloudUser, uploadLocalTrip, syncActiveTrip, stopTripSync, refreshCloudTrips, watchCloudTrips, syncState, deleteTrip, localOnlyTrips, unsyncTrip, deleteAllOwnedCloudTrips } from '../cloudSync'
+import { mount } from '@vue/test-utils'
+import { expenseClashes } from '../expenseClash'
+import ExpenseClashCard from '../../components/tablet/ExpenseClashCard.vue'
 import { useNotificationStore } from '../../stores/notification'
 import { useAuthStore } from '../../stores/auth'
 import { setTripArchived } from '../archive'
@@ -164,6 +181,8 @@ async function setupUploaded() {
     await flush()
     return { list, store, id }
 }
+
+beforeEach(() => { expenseClashes.tripId = ''; expenseClashes.list = [] })
 
 describe('cloudSync', () => {
     it('上傳本機行程：建立主文件與子文件，清單換成雲端 id 並留下備份', async () => {
@@ -653,6 +672,122 @@ describe('結算鎖定', () => {
     }, 15000)
 })
 
+describe('兩個人改同一筆帳', () => {
+    const online = (v: boolean) => Object.defineProperty(navigator, 'onLine', { value: v, configurable: true })
+    /** 雲端和這台都有同一筆：拉麵 8000 */
+    const shared = async () => {
+        const { store, id } = await setupUploaded()
+        await flush(1200)
+        const [a] = store.travelers
+        store.addExpenseRecord({ id: 'x', title: '拉麵', amount: 8000, currency: 'JPY', category: 'food', date: '', payer: a, split: [], splitMethod: 'average', involved: [a] } as any)
+        await flush(1200)
+        const path = `trips/${id}/expenses/x`
+        expect(db.get(path).amount).toBe(8000)
+        return {
+            store, path, mine: () => store.expenses.find(e => e.id === 'x')!,
+            edit: (o: any) => store.updateExpense('x', -1, { ...store.expenses.find(e => e.id === 'x')!, ...o }),
+            theirs: (o: any) => remoteWrite(path, { ...db.get(path), ...o }),
+            /** 雲端已經變了，但通知還沒到這台 */
+            quietly: (o: any) => db.set(path, { ...db.get(path), ...o })
+        }
+    }
+
+    it('我改名稱、旅伴改金額：兩個都留下', async () => {
+        const { path, mine, edit, theirs } = await shared()
+        edit({ title: '一蘭' })
+        theirs({ amount: 1 })
+        await flush(1500)
+        expect(db.get(path)).toMatchObject({ title: '一蘭', amount: 1 })
+        expect(mine()).toMatchObject({ title: '一蘭', amount: 1 })
+        expect(expenseClashes.list).toEqual([])
+    }, 15000)
+
+    it('都改金額：先存的不被蓋掉，我的留著讓我選；選「改用我的」才換', async () => {
+        const { path, mine, edit, quietly } = await shared()
+        quietly({ amount: 9000 })
+        edit({ amount: 7000 })
+        await flush(1500)
+        expect(db.get(path).amount).toBe(9000)
+        expect(mine().amount).toBe(9000)
+        expect(expenseClashes.list).toMatchObject([{ id: 'x', mine: { amount: 7000 } }])
+        const w = mountCard()
+        expect(w.text()).toContain('9,000')
+        expect(w.text()).toContain('7,000')
+        await w.find('[data-test="clash-mine-x"]').trigger('click')
+        await flush(1500)
+        expect(db.get(path).amount).toBe(7000)
+        expect(mine().amount).toBe(7000)
+        expect(w.find('[data-test="expense-clash"]').exists()).toBe(false)
+    }, 15000)
+
+    it('沒網路時改的，連上才發現旅伴改過：一樣不蓋掉', async () => {
+        const { path, mine, edit, quietly } = await shared()
+        online(false)
+        try {
+            edit({ amount: 7000, title: '一蘭' })
+            await flush(1200)
+            expect(db.get(path).amount).toBe(8000)
+            quietly({ amount: 9000 })
+        } finally { online(true) }
+        window.dispatchEvent(new Event('online'))
+        await flush(1500)
+        expect(db.get(path)).toMatchObject({ amount: 9000, title: '一蘭' })
+        expect(mine()).toMatchObject({ amount: 9000, title: '一蘭' })
+        expect(expenseClashes.list[0].mine.amount).toBe(7000)
+    }, 15000)
+
+    it('我刪掉、旅伴剛改過：先不刪；我改過、旅伴刪掉：留著我的', async () => {
+        const { store, path, mine, edit, quietly } = await shared()
+        quietly({ amount: 9000 })
+        store.removeExpenseById('x', -1)
+        await flush(1500)
+        expect(db.get(path).amount).toBe(9000)
+        expect(mine().amount).toBe(9000)
+        db.delete(path)
+        edit({ amount: 500 })
+        await flush(1500)
+        expect(db.get(path).amount).toBe(500)
+        expect(mine().amount).toBe(500)
+    }, 15000)
+
+    it('沒人動過就照常改、照常刪；一時連不上會留著再試', async () => {
+        const { store, path, edit } = await shared()
+        commitFails = () => { commitFails = null; return Object.assign(new Error('x'), { code: 'unavailable' }) }
+        edit({ amount: 100 })
+        await flush(1200)
+        expect(db.get(path).amount).toBe(8000)
+        expect(syncState.status).toBe('syncing')
+        window.dispatchEvent(new Event('online'))
+        await flush(1200)
+        expect(db.get(path).amount).toBe(100)
+        expect(syncState.status).toBe('synced')
+        store.removeExpenseById('x', -1)
+        await flush(1200)
+        expect(db.has(path)).toBe(false)
+    }, 15000)
+
+    it('表單開著時旅伴改了：只存我動過的欄位', async () => {
+        const { store, mine, theirs } = await shared()
+        const opened = JSON.parse(JSON.stringify(mine()))
+        theirs({ amount: 9000 })
+        await flush(200)
+        store.updateExpense('x', -1, { ...opened, title: '一蘭', customShares: { [store.travelers[0]]: 0 } }, opened)
+        expect(mine()).toMatchObject({ amount: 9000, title: '一蘭' })
+        store.updateExpense('x', -1, { ...opened, amount: 7000 }, opened)
+        expect(mine().amount).toBe(9000)
+        expect(expenseClashes.list[0].mine.amount).toBe(7000)
+    }, 15000)
+
+    it('結算前合進旅伴的修改：請使用者看過新金額再按', async () => {
+        const { store, id, edit, quietly } = { ...(await shared()), id: useTripStore().id }
+        quietly({ amount: 9000 })
+        edit({ title: '一蘭' })
+        await expect(lockSettlement([], 'JPY')).rejects.toThrow('金額已經更新')
+        expect(store.settlement).toBeFalsy()
+        expect(db.get(`trips/${id}`).settlement).toBeFalsy()
+    }, 15000)
+})
+
 describe('封存', () => {
     const mainOf = (id: string) => db.get(`trips/${id}`)
 
@@ -695,7 +830,8 @@ describe('封存', () => {
         const { store, id } = await setupUploaded()
         commitFails = () => {
             // 連上網路時才知道已經封存，雲端拒絕這批寫入
-            commitFails = null
+            // 封存後每次都會被拒絕
+            commitFails = () => Object.assign(new Error('denied'), { code: 'permission-denied' })
             remoteWrite(`trips/${id}`, { ...mainOf(id), archivedAt: '2026-09-20T00:00:00Z' })
             return Object.assign(new Error('denied'), { code: 'permission-denied' })
         }

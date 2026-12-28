@@ -56,7 +56,14 @@ export async function lockSettlement(transfers: SettlementTransferLock[], curren
     if (!tripId) { store.setLocalSettlement(lock); return true }
     assertReady(tripId)
     // 自己剛記的先送出去，不然鎖住後就上傳不了
-    await flushPending(tripId)
+    const seen = JSON.stringify(store.expenses)
+    try {
+        await flushPending(tripId)
+    } catch (e: any) {
+        throw new NotReady(e?.message || '還有記帳沒上傳，等一下再按一次')
+    }
+    // 送出時跟旅伴的修改合過：剛才看到的轉帳金額已經不對了
+    if (JSON.stringify(store.expenses) !== seen) throw new NotReady('旅伴剛改了記帳，金額已經更新，看過再按一次')
     const prev = store.settlement
     store.settlement = lock
     try {
