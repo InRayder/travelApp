@@ -79,8 +79,8 @@ export async function loadConnector(): Promise<void> {
     else localStorage.removeItem(KEY)
 }
 
-/** 按了「允許」。request 是授權頁網址上的參數；回傳要帶使用者回去的網址 */
-export async function authorizeApp(request: Record<string, unknown>, opts: { without: string[]; notes: boolean }): Promise<string> {
+/** 按了「允許」。also 是要明白同意才給的（ASK_SCOPES）。request 是授權頁網址上的參數；回傳要帶使用者回去的網址 */
+export async function authorizeApp(request: Record<string, unknown>, opts: { without: string[]; also: string[]; notes: boolean }): Promise<string> {
     const { redirect } = await post<{ redirect: string }>('/api/oauth?action=authorize', { request, ...opts, homeZone: Intl.DateTimeFormat().resolvedOptions().timeZone })
     localStorage.setItem(KEY, '1')
     return redirect

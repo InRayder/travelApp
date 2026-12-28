@@ -263,7 +263,7 @@ describe('Claude 能用的工具', () => {
         for (let i = 1; i < 20; i++) expect((await save(page(`第 ${i} 頁`))).page_id).toBeTruthy()
         expect((await save(page('多的'))).error).toContain('20 頁')
         const off = await connect('amy', { without: ['pages:draft'] })
-        expect((await result(await rpc(off.access_token, 'tools/list'))).tools.map(t => t.name)).toEqual(['list_trips', 'get_trip', 'propose_changes'])
+        expect((await result(await rpc(off.access_token, 'tools/list'))).tools.map(t => t.name)).toEqual(['list_trips', 'get_trip', 'propose_changes', 'propose_guides', 'propose_checklists'])
         expect((await rpc(off.access_token, 'tools/call', { name: 'save_page_draft', arguments: {} })).status).toBe(403)
     })
 
@@ -455,6 +455,89 @@ describe('Claude 能用的工具', () => {
         const trip = await call(access_token, 'get_trip', { trip_id: 't1' })
         expect(trip.days[0].last_train).toEqual({ time: '23:00', line: '本線' })
         expect(JSON.stringify(trip)).not.toContain('秘密')
+    })
+
+    // ---- 攻略和清單 ----
+    const ALSO = { also: ['guides:read', 'checklists:read'] }
+    const lists = () => {
+        const guide = (name, more = {}) => ({ id: `g-${name}`, _key: name, _o: 0, desc: '', tags: [], highlights: [], tips: '', icon: 'fa-solid fa-utensils', location: { name: '' }, status: 'want_to_go', ...more })
+        store.set('trips/t1/guides/g1', guide('一蘭', { desc: '拉麵', tips: '早上去', user_notes: '筆記Y', original_url: 'javascript:alert(1)', location: { name: '博多', coordinates: [33.5, 130.4] } }))
+        store.set('trips/t1/guides/g2', guide('太宰府', { _o: 1, icon: 'fa-solid fa-torii-gate' }))
+        store.set('trips/t1/votes/amy', { picks: { 'g-一蘭': 'must' } })
+        store.set('trips/t1/votes/bob', { picks: { 'g-一蘭': 'love' } })
+        store.set('trips/t1/comments/c1', { guideId: 'g-一蘭', uid: 'bob', name: '阿寶', text: '留言Z' })
+        store.set('trips/t1/checklists/pre-trip', { id: 'pre-trip', _o: 0, name: '行前準備', items: [{ id: '1', text: '護照', checked: true, owner: 'bob' }] })
+        store.set('trips/t1/checklists/checkout', { id: 'checkout', _o: 1, name: '退房前', items: [{ id: '1', text: '充電器', checked: false }] })
+    }
+    const offer = (access, kind, changes) => call(access, `propose_${kind}`, { trip_id: 't1', reason: '補上', changes })
+    const saved = () => [...store].filter(([k]) => k.startsWith('tripProposals/')).map(([, v]) => v.changes)
+
+    it('攻略、清單要明白同意才給：舊的授權頁沒寫到，就不會給出去', async () => {
+        lists()
+        const { access_token, scope } = await connect('amy')
+        expect(scope).not.toMatch(/guides|checklists/)
+        for (const name of ['get_guides', 'get_checklists']) expect((await rpc(access_token, 'tools/call', { name, arguments: { trip_id: 't1' } })).status).toBe(403)
+        // 看不到也能加新的，但不能改，錯誤訊息也不會說有沒有
+        expect((await offer(access_token, 'guides', [{ type: 'add', name: '一蘭' }])).status).toBe('waiting_for_user')
+        expect((await offer(access_token, 'guides', [{ type: 'update', name: '一蘭', desc: 'x' }])).error).toContain('沒有開放')
+        expect((await offer(access_token, 'checklists', [{ type: 'remove', item_id: 'checkout/1' }])).error).toContain('沒有開放')
+        const some = await connect('amy', { also: ['guides:read'] })
+        expect((await call(some.access_token, 'get_guides', { trip_id: 't1' })).guides).toHaveLength(2)
+        expect((await rpc(some.access_token, 'tools/call', { name: 'get_checklists', arguments: { trip_id: 't1' } })).status).toBe(403)
+    })
+
+    it('看攻略：排在第幾天、票數合計；看不到誰投的、留言，筆記要同意備註才有', async () => {
+        lists()
+        const { access_token } = await connect('amy', ALSO), args = { trip_id: 't1' }
+        const all = await call(access_token, 'get_guides', args)
+        expect(all.guides).toEqual([
+            { name: '一蘭', place: '博多', lat: 33.5, lng: 130.4, category: 'food', visited: false, on_days: [], votes: { must: 1, want: 1 }, about: '拉麵', missing: ['highlights'] },
+            { name: '太宰府', category: 'fun', visited: false, on_days: [2], about: '', missing: ['desc', 'highlights', 'tips'] },
+        ])
+        const one = await call(access_token, 'get_guides', { ...args, names: ['一蘭'] })
+        expect(one.guides).toEqual([expect.objectContaining({ desc: '拉麵', tips: '早上去' })])
+        for (const secret of ['筆記Y', '留言Z', 'bob', 'javascript']) expect(JSON.stringify([all, one])).not.toContain(secret)
+        expect((await call(access_token, 'get_guides', { ...args, names: ['沒有'] })).error).toContain('沒有這幾篇')
+        expect((await call(access_token, 'get_guides', { trip_id: 't2' })).error).toContain('找不到')
+        const open = await connect('amy', { ...ALSO, notes: true })
+        expect((await call(open.access_token, 'get_guides', { ...args, names: ['一蘭'] })).guides[0].notes).toBe('筆記Y')
+    })
+
+    it('提攻略：不會直接改；記下原本的內容；重複、名稱不對、網址不對會退回', async () => {
+        lists()
+        const { access_token } = await connect('amy', ALSO), say = async (...c) => (await offer(access_token, 'guides', c)).error
+        const before = copy(store.get('trips/t1/guides/g1'))
+        const r = await offer(access_token, 'guides', [{ type: 'update', name: '一蘭', tips: '24 小時', highlights: ['加麵'], lat: 33.51, lng: 130.41 }, { type: 'add', name: '門司港車站', category: 'fun', link: 'https://a.test/x' }])
+        expect(r.review_url).toMatch(/connect\?p=[a-f0-9]{32}$/)
+        expect(store.get('trips/t1/guides/g1')).toEqual(before)
+        expect(saved()[0]).toEqual([
+            { type: 'guide', op: 'update', id: '', day: -1, before: { title: '一蘭', time: '' }, name: '一蘭', was: { tips: '早上去' }, set: { tips: '24 小時', highlights: ['加麵'], lat: 33.51, lng: 130.41 } },
+            { type: 'guide', op: 'add', id: '', day: -1, before: { title: '門司港車站', time: '' }, name: '門司港車站', set: { category: 'fun', link: 'https://a.test/x' } },
+        ])
+        expect(await say({ type: 'add', name: '一蘭' })).toContain('用 update')
+        expect(await say({ type: 'update', name: '沒有', desc: 'x' })).toContain('get_guides')
+        expect(await say({ type: 'update', name: '一蘭' })).toContain('沒有寫要改什麼')
+        expect(await say({ type: 'add', name: 'a', lat: 1 })).toContain('一起給')
+        expect(await say({ type: 'add', name: 'a' }, { type: 'add', name: 'a' })).toContain('兩次')
+        for (const bad of [{ name: 'a', link: 'javascript:alert(1)' }, { name: '__proto__' }, { name: 'a', user_notes: 'x' }]) expect(await say({ type: 'add', ...bad })).toBeTruthy()
+        expect((await offer((await connect('bob', ALSO)).access_token, 'guides', [{ type: 'add', name: 'a' }])).error).toContain('只能檢視')
+    })
+
+    it('清單：看得到打勾，看不到誰帶；不同清單的同一個編號不會弄混', async () => {
+        lists()
+        const { access_token } = await connect('amy', ALSO), got = await call(access_token, 'get_checklists', { trip_id: 't1' })
+        expect(got.lists).toEqual([
+            { list: '行前準備', items: [{ item_id: 'pre-trip/1', text: '護照', done: true }] },
+            { list: '退房前', items: [{ item_id: 'checkout/1', text: '充電器', done: false }] },
+        ])
+        await offer(access_token, 'checklists', [{ type: 'add', list: '衣物', text: '發熱衣' }, { type: 'update', item_id: 'checkout/1', done: true, move_to: '行前準備' }])
+        expect(saved()[0]).toMatchObject([
+            { type: 'list', op: 'add', list: '衣物', set: { text: '發熱衣' } },
+            { type: 'list', op: 'update', list: '退房前', listId: 'checkout', itemId: '1', was: { text: '充電器', checked: false }, set: { checked: true, list: '行前準備' } },
+        ])
+        expect((await offer(access_token, 'checklists', [{ type: 'remove', item_id: 'pre-trip/9' }])).error).toContain('get_checklists')
+        store.set('trips/t1', { ...store.get('trips/t1'), archivedAt: 'x' })
+        expect((await offer(access_token, 'checklists', [{ type: 'add', list: '衣物', text: '帽子' }])).error).toContain('已經封存')
     })
 
     it('放太久、退出行程、中斷 Claude 都會清掉；太多份時先擋住', async () => {

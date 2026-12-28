@@ -10,8 +10,10 @@ export const MCP_PATH = '/api/mcp'
  * 聊天 App 能要的權限。之後要多一種就加在這裡，
  * 再到 api/_lib/mcpTools.js 加上標了這個權限的工具；已經連好的人用到時，會再請他同意一次。
  */
-export const SCOPES = { read: 'trips:read', propose: 'trips:propose', pages: 'pages:draft' }
+export const SCOPES = { read: 'trips:read', propose: 'trips:propose', pages: 'pages:draft', guides: 'guides:read', lists: 'checklists:read' }
 export const ALL_SCOPES = Object.values(SCOPES)
+/** 授權頁要明白說「給」才給。手機上還留著舊的授權頁時，那一頁沒寫到這些，就不會不小心給出去 */
+export const ASK_SCOPES = [SCOPES.guides, SCOPES.lists]
 
 /**
  * 能連的聊天 App。授權碼只會送到這裡列的網址，所以不用去抓 client_id 指到的文件：

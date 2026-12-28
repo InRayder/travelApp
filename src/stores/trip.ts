@@ -23,6 +23,7 @@ import { findPreset, resolveDestination, type ResolvedDestination } from '../dat
 import { guessDestination } from '../utils/guessDestination'
 import { cleanLastTrain } from '../utils/lastTrain'
 import type { TripSnapshot } from './tripCore/cloudDocs'
+import type { TripParts } from '../utils/tripProposal'
 import type {
     Guide,
     TransportPass,
@@ -1023,6 +1024,14 @@ export const useTripStore = defineStore('trip', {
             this.days.forEach((d, i) => { sortEventsByTime(d.events); this.validateConflicts(i) })
             this.saveData()
             return before
+        },
+        /** 套用 Claude 提的修改：站、備案、攻略、清單一次換掉，只存一次。回傳原本的內容，給「復原」用 */
+        replaceParts(next: TripParts): TripParts | null {
+            const before = { attractionGuides: clone(this.attractionGuides), checklists: clone(this.checklists) }
+            if (!this.guardEdit()) return null
+            this.attractionGuides = clone(next.attractionGuides)
+            this.checklists = clone(next.checklists)
+            return { ...before, ...this.replaceStops(next.days, next.backups)! }
         },
         moveEventToBackup(dayIndex: number, eventId: string) {
             if (!this.guardEdit()) return
