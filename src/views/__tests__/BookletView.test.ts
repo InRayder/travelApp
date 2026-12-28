@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { flushPromises, mount, type VueWrapper } from '@vue/test-utils'
 import { createPinia, setActivePinia } from 'pinia'
 import { bookPrefs, reloadBooks } from '../../services/booklet'
+import { connectorState, forgetConnector } from '../../services/connectorLink'
 import { useTripStore } from '../../stores/trip'
 import BookletView from '../BookletView.vue'
 
@@ -108,5 +109,25 @@ describe('口袋書', () => {
         expect(w.get(t('book-sheets')).text()).toContain('橘貓')
         expect(w.find(t('book-missing')).exists()).toBe(false)
         expect(bookPrefs(useTripStore().id).pages).toContain('help')
+    })
+    it('請 Claude 做一頁：連好的不再叫人去連接，舊的連接請他重連，沒連的才有「去連接」', async () => {
+        const grant = (scopes: string[]) => ({ id: 'g', kind: 'claude' as const, scopes, notes: false, createdAt: 1, usedAt: 1 })
+        await go('book-ask-open')
+        expect(w.get(t('book-connect')).text()).toBe('去連接')
+        expect(w.find(t('book-copy')).exists()).toBe(true)
+
+        Object.assign(connectorState, { loaded: true, grants: [grant(['trips:read'])] })
+        await flushPromises()
+        expect(w.get(t('book-connect')).text()).toBe('去重新連接')
+
+        connectorState.grants = [grant(['trips:read', 'pages:draft'])]
+        await flushPromises()
+        expect(w.find(t('book-connect')).exists()).toBe(false)
+        expect(w.find(t('book-copy')).exists()).toBe(false)
+        await w.get(t('book-wish')).setValue('門司港尋寶')
+        expect(w.get(t('book-say')).text()).toContain('口袋書加一頁：門司港尋寶')
+        await go('book-by-hand')
+        expect(w.find(t('book-copy')).exists()).toBe(true)
+        forgetConnector()
     })
 })

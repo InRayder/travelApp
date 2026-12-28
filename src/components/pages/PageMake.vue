@@ -11,7 +11,7 @@
     <section>
       <h2 class="step"><i>2</i>複製說明，貼給 Claude</h2>
       <p class="mb-2 text-sm text-[#6E695F]">{{ page ? '說明後面會附上這一頁現在的程式碼。在原本那個對話裡直接說也可以，就不用複製。' : '說明後面會附上頁面規格和一份範例行程，不含你的真實資料。' }}</p>
-      <p class="mb-2 text-sm text-[#6E695F]">Claude 已經連接 Easy Trip 的話，直接在聊天裡說想要什麼就好，草稿會自己出現在「我的頁面」。<button type="button" class="min-h-9 font-bold text-[#8A6A00]" data-test="page-connect" @click="trip.setSettingsOpen(true, 'services')">去連接</button></p>
+      <p class="mb-2 text-sm text-[#6E695F]" data-test="page-link"><template v-if="link === 'ready'"><b class="text-[#2E2C29]">你已經連接 Claude</b>，直接在聊天裡說想要什麼就好，草稿會自己出現在「我的頁面」，不用做下面的步驟。</template><template v-else>{{ link === 'old' ? '你的 Claude 是以前連的，還不能做頁面。先中斷，再重新連接一次就可以。' : '連接 Claude 之後，在聊天裡說想要什麼就好，不用貼來貼去。' }}<button type="button" class="min-h-9 font-bold text-[#8A6A00]" data-test="page-connect" @click="trip.setSettingsOpen(true, 'services')">{{ link === 'old' ? '去重新連接' : '去連接' }}</button></template></p>
       <div v-if="!page" class="mb-3 grid grid-cols-2 gap-1 rounded-xl bg-[#F3ECDA] p-1" role="group" aria-label="風格">
         <button v-for="s in STYLES" :key="s.name" type="button" class="h-11 rounded-lg text-sm font-bold" :class="free === s.free ? 'bg-white shadow-sm' : 'text-[#6E695F]'" :aria-pressed="free === s.free" :data-test="s.free ? 'page-style-free' : 'page-style-app'" @click="free = s.free">{{ s.name }}</button>
       </div>
@@ -42,6 +42,7 @@ import { useRouter } from 'vue-router'
 import { addDraft, pageCode, type MyPage } from '../../services/myPages'
 import { useTripStore } from '../../stores/trip'
 import { useNotificationStore } from '../../stores/notification'
+import { useClaudeLink } from '../connector/useClaudeLink'
 import { editPagePrompt, newPagePrompt, PAGE_LIMITS } from '../../../shared/pageSpec'
 
 /** page：要修改的那一頁；沒給就是做新的 */
@@ -49,6 +50,7 @@ const props = defineProps<{ page?: MyPage }>()
 const router = useRouter()
 const trip = useTripStore()
 const notify = useNotificationStore()
+const link = useClaudeLink()
 
 const IDEAS = [
   { name: '踩點集章', wish: '踩點集章卡：把這趟每一站變成一格，去過就蓋章，章的圖案依地點類型不同，集滿有小獎勵。' },
