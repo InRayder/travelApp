@@ -6,14 +6,29 @@
  * - env 信封裡的字：那一封打開後才看得到
  */
 import { CARDS, EVENTS, FAKES, GOALS, LEVELS, MEALS, ROLES, SPECIAL_TASKS, TASKS, type CardId, type GameId, type RawTask, type TaskKind } from '../data/secretTasks'
+import { CASES } from '../data/secretCases'
+import type { ScriptId } from '../data/secretScripts'
 import { hm } from './actual'
+import { dealCase, settleCase } from './secretCase'
+import { crimeOf, okStep, settleCrime } from './secretCrime'
+import { fitsScript, goesOn, isScript, lineAt, madeScript, scriptOf, settleScript } from './secretScript'
 
-export type SecretMode = 'spy' | 'all'
+export type SecretMode = 'spy' | 'all' | 'case' | 'script'
+/** 短片、簡報、結局用哪一組 */
+export type StoryId = 'spy' | 'all' | 'case0' | 'case1' | 'case2' | 'case3' | ScriptId
 export const MODES: { id: SecretMode; name: string; min: number; desc: string }[] = [
   { id: 'spy', name: '一個臥底', min: 3, desc: '一個人偷偷做任務，其他人找出是誰。' },
   { id: 'all', name: '人人有任務', min: 2, desc: '每個人都有祕密任務，晚上互猜。' },
+  { id: 'case', name: '偵探任務', min: 2, desc: '兩個證人，一個說謊。對照證物，找出真相。' },
+  { id: 'script', name: '劇本殺', min: 2, desc: '每人演一個角色，本子一章一章送來，一起找出真相。' },
 ]
 export const modeName = (m: SecretMode) => MODES.find(x => x.id === m)!.name
+/** 這一天玩的是什麼：案子和劇本用它的名字 */
+export const dayTitle = (d: SecretDay) => d.mode === 'case' ? CASES[d.k ?? 0].n : d.mode === 'script' ? `${scriptOf(d).t}${d.from ? '（第二天）' : ''}` : modeName(d.mode)
+/** w 是請 Claude 寫的劇本，短片和結局跟著劇本走 */
+export const storyOf = (d: SecretDay): StoryId | 'w' => d.mode === 'case' ? `case${d.k ?? 0}` as StoryId : d.mode === 'script' ? scriptOf(d).id : d.mode
+/** 有任務、超能力、餐桌諜對諜的玩法 */
+export const hasTasks = (d: SecretDay) => d.mode === 'spy' || d.mode === 'all'
 export const MAX_PLAYERS = 6
 /** 任務一天可以換幾次 */
 export const MAX_SWAPS = 2
@@ -36,6 +51,8 @@ export interface SecretEnd {
   fakes: Record<string, string>
   /** 今天用掉的任務，之後先不再出現 */
   used: number[]
+  /** 偵探任務的真相：誰、哪裡，第幾個 */
+  ans?: number[]
 }
 export type SecretPhase = 'play' | 'reveal' | 'done'
 export interface SecretDay {
@@ -62,15 +79,26 @@ export interface SecretDay {
   judge: Record<string, Record<string, boolean>>
   /** 補給箱：昨天星星最少的人，可以提早看下一條線索 */
   box: string
+  /** 偵探任務：第幾個案子、兩個證人（api 是阿琵演的） */
+  k?: number
+  wit?: string[]
+  /** 劇本殺：哪個劇本、貼到案件板的句子、贏來的線索公不公開（p0、p1）、第二天時第一天是哪天、當晚就要說出真相 */
+  sc?: ScriptId | 'w'
+  /** 請 Claude 寫的劇本，整本的 JSON（shared/scriptBook.js）。sc 是 w 的時候才有 */
+  own?: string
+  post?: string[]
+  pub?: Record<string, 'y' | 'n'>
+  from?: string
+  fin?: boolean
   end?: SecretEnd
 }
 
 export interface Task { t: string; k: TaskKind; w: string; c: string; star: number; id?: RawTask['id']; role?: number; i: number; by?: string }
 /** deck：臥底是每次三種膽量，換一次就看下三個；人人有任務是一次一個 */
-export interface SecretHand { v: number; spy: boolean; slot: string; deck: Task[]; swap: number; lv: number; meal: number; cards: CardId[] }
+export interface SecretHand { v: number; spy: boolean; slot: string; deck: Task[]; swap: number; lv: number; meal: number; cards: CardId[]; /** 證人照著念的三句話 */ say?: string[]; /** 偵探自己看到的 */ mine?: string }
 export interface SecretCard { v: number; id: CardId; /** 按了「現在用」 */ on: boolean; /** 透視眼看誰 */ who?: string; /** 用的時候玩過幾場 */ at?: number; fake?: string; /** 時光倒流換到第幾場的哪顆蛋 */ egg?: { g: number; k: number } }
 /** who 猜誰是臥底；task 猜哪個任務（臥底）；jobs 猜每個人的任務；done 自己有沒有做到 */
-export interface SecretVote { v: number; who?: string; task?: string; jobs?: Record<string, string>; done?: boolean }
+export interface SecretVote { v: number; who?: string; task?: string; jobs?: Record<string, string>; done?: boolean; /** 偵探任務、劇本殺的答案，第幾題選第幾個 */ a?: number[]; /** 劇本殺第二天中午押的答案 */ bet?: number }
 export type SecretEnv = Record<string, string>
 
 export interface Stop { id: string; title: string; food?: boolean }
@@ -109,6 +137,14 @@ function toTask(t: RawTask, f: Fill): Task {
   }
 }
 
+/** 偵探任務四份證物、劇本殺四章：平均放在今天的站，站不夠就看時間。小遊戲跟第二封一起到 */
+export function planFour(stops: Stop[], ids: string[], first: boolean): Letter[] {
+  const n = stops.length, from = first ? 0 : 1, times = first ? ['10:00', '13:00', '15:30', '18:00'] : ['12:00', '14:30', '17:00', '19:00']
+  const at = ids.map((_, i) => n - from >= ids.length ? from + Math.floor(i * (n - 1 - from) / (ids.length - 1)) : from + i)
+  // 有站的在前面，後面不夠的用時間；時間的那幾封到點就開，也會把前面的一起帶出來
+  const put = (i: number): Pick<Letter, 'stop' | 't'> => stops[at[i]] ? { stop: stops[at[i]].id } : { t: times[i] }
+  return ids.flatMap((id, i) => [{ id, k: 'clue' as const, ...put(i) }, ...(i === 1 ? [{ id: 'g', k: 'game' as const, ...put(i) }] : [])])
+}
 /** 信封放哪幾站：四站以上早、中、下午、傍晚各一；太少就改用時間 */
 export function planLetters(stops: Stop[], ev: number | null): Letter[] {
   const n = stops.length
@@ -125,10 +161,35 @@ export interface CustomTask { t: string; k: TaskKind; w: string }
 export interface DealInput {
   date: string; mode: SecretMode; by: string; players: string[]; names: Record<string, string>
   stops: Stop[]; past: SecretDay[]; custom?: CustomTask | null
+  /** 偵探任務的案子、劇本殺的劇本；cont 是接著玩第二天的第一天 */
+  k?: number; sc?: ScriptId; own?: string; cont?: SecretDay
 }
 export interface Deal { day: SecretDay; hands: Record<string, SecretHand>; env: Record<string, SecretEnv> }
 
+/** 偵探任務、劇本殺：沒有任務和超能力 */
+function dealStory(p: DealInput, r: Rand): Deal {
+  const bare = (): SecretHand => ({ v: 1, spy: false, slot: '', deck: [], swap: 0, lv: 0, meal: 0, cards: [] })
+  const hands: Record<string, SecretHand> = Object.fromEntries(p.players.map(u => [u, bare()]))
+  const goals = GOALS.map((_, i) => i), fresh = goals.filter(i => !p.past.some(d => d.goal === i))
+  const day: SecretDay = {
+    v: 1, date: p.date, mode: p.mode, by: p.by, players: [...p.players], names: Object.fromEntries(p.players.map(u => [u, (p.names[u] || '旅伴').slice(0, 40)])),
+    letters: planFour(p.stops, p.mode === 'case' ? ['0', '1', '2', '3'] : ['1', '2', '3', '4'], p.mode === 'case' || !!p.cont),
+    shown: [], fakes: [], goal: pickOf(fresh.length ? fresh : goals, r), goalOk: false, games: [], ev: '', meal: {}, voted: [], phase: 'play', judge: {}, box: '',
+  }
+  if (p.mode === 'script') {
+    // 照 players 的順序發角色，所以先洗牌；第二天角色不變
+    const own = p.cont ? p.cont.own : p.own
+    day.players = p.cont ? [...p.cont.players] : shuffle(p.players, r)
+    return { hands, env: {}, day: { ...day, sc: own ? 'w' : p.cont?.sc || p.sc || 's3', ...(own ? { own } : {}), post: [...(p.cont?.post || [])], ...(p.cont ? { from: p.cont.date } : {}) } }
+  }
+  const k = p.k ?? 0, c = dealCase(k, p.players, r)
+  c.wit.forEach((u, w) => { if (hands[u]) Object.assign(hands[u], { spy: w === c.truth.liar, say: Object.values(c.env[String(w + 1)]) }) })
+  for (const u of p.players) if (!c.wit.includes(u)) hands[u].mine = c.mine
+  return { hands, env: c.env, day: { ...day, k, wit: c.wit } }
+}
+
 export function deal(p: DealInput, r: Rand = Math.random): Deal {
+  if (p.mode === 'case' || p.mode === 'script') return dealStory(p, r)
   const n = p.players.length, used = new Set(p.past.flatMap(d => d.end?.used || []))
   if (TASKS.filter((_, i) => !used.has(i)).length < 16) used.clear()
   const ids = new Set<string>()
@@ -200,11 +261,15 @@ const atTime = (t: string, now: Date) => hm(now) >= t
 export function dueLetters(d: SecretDay, order: string[], o: { arrived?: string; now?: Date }): Letter[] {
   if (d.phase !== 'play') return []
   const at = o.arrived ? order.indexOf(o.arrived) : -1
-  return d.letters.filter(l => {
+  const due = d.letters.filter(l => {
     if (d.shown.includes(l.id)) return false
     if (o.now && atTime(l.t || '20:00', o.now)) return true
     return !!l.stop && !!o.arrived && order.indexOf(l.stop) <= at
   })
+  // 劇本的章節、案子的證物要照順序：後面的到了，前面的也一起開
+  if (hasTasks(d) || !due.length) return due
+  const last = d.letters.indexOf(due[due.length - 1])
+  return d.letters.filter((l, i) => i <= last && !d.shown.includes(l.id))
 }
 /** 第幾封 */
 export const letterNo = (d: SecretDay, id: string) => d.letters.findIndex(l => l.id === id) + 1
@@ -243,7 +308,7 @@ export function agreed(d: SecretDay, uid: string): boolean {
   const v = Object.entries(d.judge[uid] || {}).filter(([k]) => k !== uid).map(x => x[1])
   return v.filter(Boolean).length * 2 >= v.length
 }
-export interface Secrets { hands: Record<string, SecretHand>; votes: Record<string, SecretVote>; cards: Record<string, SecretCard> }
+export interface Secrets { hands: Record<string, SecretHand>; votes: Record<string, SecretVote>; cards: Record<string, SecretCard>; env?: Record<string, SecretEnv> }
 
 /** 誰猜中這個人的任務。自己出的題不能算自己猜中 */
 export function guessedBy(d: SecretDay, uid: string, s: Secrets): string[] {
@@ -262,7 +327,15 @@ export function settle(d: SecretDay, s: Secrets): SecretEnd {
     const t = s.hands[u] && taskOf(s.hands[u])
     if (t) { tasks[u] = t.t; done[u] = !!s.votes[u]?.done && agreed(d, u) }
   }
-  if (spy) {
+  let who = spy ? [spy] : [], ans: number[] | undefined
+  if (d.mode === 'case') {
+    const c = settleCase(d, s, add)
+    who = c.who
+    ans = c.ans
+    Object.assign(done, c.done)
+    Object.assign(hit, c.hit)
+  } else if (d.mode === 'script') Object.assign(done, (crimeOf(d) ? settleCrime : settleScript)(d, s, add))
+  else if (spy) {
     const right = d.players.filter(u => u !== spy && s.votes[u]?.who === spy)
     hit[spy] = right.length > 1
     if (done[spy]) {
@@ -302,7 +375,7 @@ export function settle(d: SecretDay, s: Secrets): SecretEnd {
     if (d.goalOk) add(u, 1, '全隊目標')
   }
   return {
-    who: spy ? [spy] : [], tasks, done, hit, lines,
+    who, tasks, done, hit, lines, ...(ans ? { ans } : {}),
     stars: Object.fromEntries(d.players.map(u => [u, lines[u].reduce((a, x) => a + x.n, 0)])),
     fakes: Object.fromEntries(d.players.filter(u => s.cards[u]?.fake).map(u => [u, s.cards[u].fake!])),
     used: d.players.map(u => s.hands[u] && taskOf(s.hands[u])?.i).filter((i): i is number => typeof i === 'number' && i >= 0),
@@ -330,8 +403,8 @@ export function awards(days: SecretDay[]): { t: string; name: string; uid: strin
   const name = (u: string) => ended.map(d => d.names[u]).filter(Boolean).pop() || '旅伴'
   const sum = (d: SecretDay, u: string, t: (x: string) => boolean) => (d.end!.lines[u] || []).filter(l => t(l.t)).reduce((a, l) => a + l.n, 0)
   return [
-    { t: '最強偵探', uid: count((d, u) => sum(d, u, x => x.startsWith('猜中'))) },
-    { t: '最會演', uid: count((d, u) => sum(d, u, x => ['完成任務', '沒被抓到', '沒被猜中', '演得夠像'].includes(x))) },
+    { t: '最強偵探', uid: count((d, u) => sum(d, u, x => x.startsWith('猜中') || x.startsWith('找到') || x.startsWith('認出') || x.startsWith('守住寶物') || x.startsWith('答對') || ['論破', '抓到說謊的人'].includes(x))) },
+    { t: '最會演', uid: count((d, u) => sum(d, u, x => ['完成任務', '沒被抓到', '沒被猜中', '演得夠像', '說謊沒被發現', '沒被論破', '把位子交出去了', '保護了兇手', '時間沒被看穿'].includes(x))) },
     { t: '遊戲王', uid: count((d, u) => countedGames(d).filter(g => g.win.includes(u)).length) },
   ].filter(a => a.uid).map(a => ({ ...a, name: name(a.uid) }))
 }
@@ -345,10 +418,16 @@ const mapOf = <T>(v: unknown, f: (x: unknown) => T): Record<string, T> => Object
 
 export function readDay(raw: unknown, date: string): SecretDay | null {
   const d = obj(raw), players = strs(d.players, MAX_PLAYERS)
-  if ((d.mode !== 'spy' && d.mode !== 'all') || players.length < 2 || !/^\d{4}-\d{2}-\d{2}$/.test(date)) return null
+  if (!MODES.some(m => m.id === d.mode) || players.length < 2 || !/^\d{4}-\d{2}-\d{2}$/.test(date)) return null
+  const mode = d.mode as SecretMode, wit = strs(d.wit, 2)
+  // 案子、劇本不認得，或人比角色多，這一天就不能玩
+  if (mode === 'case' && (!CASES[int(d.k)] || wit.length !== 2 || !players.some(u => !wit.includes(u)))) return null
+  const own = mode === 'script' && d.sc === 'w' && typeof d.own === 'string' ? d.own : undefined
+  const book = mode !== 'script' ? undefined : own ? madeScript(own) : isScript(d.sc) ? scriptOf({ sc: d.sc }) : null
+  if (book === null || (book && !fitsScript(book, players.length))) return null
   const e = d.end ? obj(d.end) : null
   return {
-    v: 1, date, mode: d.mode, by: str(d.by, 128), players, names: mapOf(d.names, x => str(x, 40)),
+    v: 1, date, mode, by: str(d.by, 128), players, names: mapOf(d.names, x => str(x, 40)),
     letters: (Array.isArray(d.letters) ? d.letters : []).slice(0, 6).map(obj).filter(l => ['clue', 'game', 'event'].includes(l.k as string)).map(l => ({
       id: str(l.id, 4), k: l.k as Letter['k'], ...(l.stop ? { stop: str(l.stop, 80) } : {}), ...(l.t ? { t: str(l.t, 5) } : {}), ...(l.k === 'event' ? { ev: EVENTS[int(l.ev)] ? int(l.ev) : 0 } : {}),
     })),
@@ -356,10 +435,25 @@ export function readDay(raw: unknown, date: string): SecretDay | null {
     games: (Array.isArray(d.games) ? d.games : []).slice(0, 12).map(obj).map(g => ({ id: str(g.id, 10) as GameId, win: strs(g.win, 6), pot: (Array.isArray(g.pot) ? g.pot : []).slice(0, 6).map(int), got: mapOf(g.got, int), c: g.c === true })),
     ev: str(d.ev, 128), meal: mapOf(d.meal, int), voted: strs(d.voted, 6), phase: d.phase === 'reveal' || d.phase === 'done' ? d.phase : 'play',
     judge: mapOf(d.judge, x => mapOf(x, y => y === true)), box: str(d.box, 128),
+    ...(mode === 'case' ? { k: int(d.k), wit } : {}),
+    ...(book ? {
+      sc: book.id, ...(own ? { own } : {}), post: strs(d.post, 60, 3).filter(id => book.crime ? okStep(book, id) : lineAt(book, id)), pub: mapOf(d.pub, x => x === 'y' ? 'y' as const : 'n' as const),
+      ...(/^\d{4}-\d{2}-\d{2}$/.test(str(d.from, 10)) ? { from: str(d.from, 10) } : {}), ...(d.fin === true ? { fin: true } : {}),
+    } : {}),
     ...(e ? { end: {
       who: strs(e.who, 6), tasks: mapOf(e.tasks, x => str(x, 80)), done: mapOf(e.done, x => x === true), hit: mapOf(e.hit, x => x === true), stars: mapOf(e.stars, int),
       lines: mapOf(e.lines, x => (Array.isArray(x) ? x : []).slice(0, 20).map(obj).map(l => ({ n: int(l.n), t: str(l.t, 60) }))),
       fakes: mapOf(e.fakes, x => str(x, 60)), used: (Array.isArray(e.used) ? e.used : []).slice(0, 12).map(int),
+      ...(Array.isArray(e.ans) ? { ans: e.ans.slice(0, 2).map(int) } : {}),
     } } : {}),
   }
 }
+
+/** 還沒玩完、今天可以接著玩的劇本：最近一天是兩天劇本的第一天，而且還沒有第二天 */
+export function toContinue(past: SecretDay[]): SecretDay | undefined {
+  const d = [...past].sort((a, b) => a.date.localeCompare(b.date)).filter(x => x.phase === 'done' && goesOn(x)).pop()
+  return d && !past.some(x => x.from === d.date) ? d : undefined
+}
+/** 這個人晚上要不要作答：證人不用。劇本裡想騙大家的人也要假裝作答，不然看「還在等誰」就知道是誰 */
+export const answers = (d: SecretDay, uid: string) => d.mode !== 'case' || !d.wit?.includes(uid)
+export const voters = (d: SecretDay) => d.players.filter(u => answers(d, u))

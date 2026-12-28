@@ -38,7 +38,7 @@
     </section>
 
     <div class="flex gap-2 overflow-x-auto no-scrollbar -mx-1 px-1" role="tablist" aria-label="圖鑑分類">
-      <button v-for="s in SECTIONS" :key="s.id" type="button" role="tab" :aria-selected="section === s.id" class="shrink-0 h-11 px-4 rounded-full text-sm font-bold" :class="section === s.id ? 'pp-dark' : 'pp-card'" :data-tour="`co-${s.id}`" :data-test="`collection-${s.id}`" @click="section = s.id">{{ s.label }}</button>
+      <button v-for="s in sections" :key="s.id" type="button" role="tab" :aria-selected="section === s.id" class="shrink-0 h-11 px-4 rounded-full text-sm font-bold" :class="section === s.id ? 'pp-dark' : 'pp-card'" :data-tour="`co-${s.id}`" :data-test="`collection-${s.id}`" @click="section = s.id">{{ s.label }}</button>
     </div>
 
     <div v-if="types" class="book" :class="{ four: section === 'food' }">
@@ -86,6 +86,8 @@
       </section>
     </template>
 
+    <AwardWall v-else-if="section === 'film'" :films="data.films" :tickets="data.tickets" />
+
     <CountryMap v-else :key="sample ? 'sample' : 'mine'" :points="data.points" :start="lastCountry" :info="tripInfo" @open="emit('open', $event)" />
 
     <p v-if="!sample && collectionState.localOnly" class="text-xs pp-muted">目前只存在這台裝置，還沒同步到你的帳號。</p>
@@ -108,12 +110,13 @@ import { useTripStore } from '../../stores/trip'
 import { useTripListStore } from '../../stores/tripList'
 import type { StickerInfo } from '../../utils/badge'
 import { almost, buildCollection, type AchCard, type CityCard, type Companion, type Picks, type Sticker, type TripFacts } from '../../utils/collection'
+import AwardWall from './AwardWall.vue'
 import CountryMap from './CountryMap.vue'
 import StickerArt from './StickerArt.vue'
 import StickerSheet, { type StickerCard } from './StickerSheet.vue'
 import TripCompanions from './TripCompanions.vue'
 
-const SECTIONS = [{ id: 'kind', label: '地點' }, { id: 'food', label: '美食' }, { id: 'ach', label: '成就' }, { id: 'city', label: '城市' }, { id: 'map', label: '地圖' }] as const
+const SECTIONS = [{ id: 'kind', label: '地點' }, { id: 'food', label: '美食' }, { id: 'ach', label: '成就' }, { id: 'film', label: '海報' }, { id: 'city', label: '城市' }, { id: 'map', label: '地圖' }] as const
 const TEASE: StickerInfo[] = [{ id: 'ach:ferry', name: '', date: '' }, { id: 'food:ramen', name: '一蘭拉麵', date: '' }, { id: 'city:jp:福岡', name: '福岡', date: '' }]
 const section = ref<typeof SECTIONS[number]['id']>('kind')
 
@@ -123,6 +126,9 @@ const GEAR_TOTAL = WEARS.length + BACKS.length
 const sampleFacts = shallowRef<Record<string, TripFacts> | null>(null), samplePicks = ref<Picks>({})
 const sample = computed(() => sampleFacts.value && buildCollection(sampleFacts.value, { today: EXAMPLE_TODAY, picks: samplePicks.value, regions: regionData.value }))
 const data = computed(() => sample.value || collection.value)
+/** 沒玩過祕密行動就沒有「海報」 */
+const sections = computed(() => SECTIONS.filter(s => s.id !== 'film' || data.value.secret))
+watch(sections, l => { if (!l.some(s => s.id === section.value)) section.value = 'kind' })
 const store = useTripStore(), loading = ref(false)
 async function showSample() {
   loading.value = true
@@ -157,7 +163,7 @@ const lastCountry = computed(() => data.value.stickers.find(s => s.type === 'cit
 const close = computed(() => almost(data.value).slice(0, 2))
 const newestFirst = (l: CityCard[]) => [...l].sort((a, b) => b.sticker.date.localeCompare(a.sticker.date))
 const cities = computed(() => newestFirst(data.value.cities)), regions = computed(() => newestFirst(data.value.regions))
-const achGroups = computed(() => ACHIEVEMENT_GROUPS.map(g => {
+const achGroups = computed(() => ACHIEVEMENT_GROUPS.filter(g => !('secret' in g) || data.value.secret).map(g => {
   const items = g.items.map(i => data.value.achievements.find(a => a.id === i.id)!)
   return { name: g.name, items, got: got(items) }
 }))

@@ -3,22 +3,27 @@
  *   trips/{tripId}/secret/_main               開關、幾支手機、誰參加
  *   trips/{tripId}/secret/{日期}              那一天大家都看得到的
  *   trips/{tripId}/secret/{日期}/hand|card|vote/{uid}   今晚揭曉前只有本人讀得到，主揪也不行（見 firestore.rules）
- *   trips/{tripId}/secret/{日期}/env/{0|1|v}  信封裡的字，那一封打開後才讀得到
+ *   trips/{tripId}/secret/{日期}/env/{0|1|2|3|v|z}  信封裡的字，那一封打開後才讀得到；z 是偵探任務的真相，揭曉後才讀得到
  * 一支手機輪流玩（沒登入的旅伴也能玩）：全部只存在這支手機。範例行程：旅伴由程式代打，不存。
  * 「到了」的紀錄還是只有本人看得到，這裡只寫「第幾封信打開了」。
  */
 import { computed, reactive, watch } from 'vue'
 import type { DocumentReference, Firestore } from 'firebase/firestore'
 import { EXAMPLE_POOL_NAMES } from '../data/examplePool'
+import type { ScriptId } from '../data/secretScripts'
 import { FAKES, type CardId } from '../data/secretTasks'
 import { useAuthStore } from '../stores/auth'
 import { useTripStore } from '../stores/trip'
 import { useTripListStore } from '../stores/tripList'
 import { dayIsoDate, localIsoDate, tripPhase } from '../utils/today'
 import {
-  boxOf, deal, dueLetters, envOf, guessWho, isOverdue, readDay, settle, taskOf, taskOpen, totals,
+  answers, boxOf, deal, dueLetters, envOf, guessWho, hasTasks, isOverdue, readDay, settle, taskOf, taskOpen, totals,
   type CustomTask, type GameResult, type SecretCard, type SecretDay, type SecretEnv, type SecretHand, type SecretMode, type SecretVote, type Stop,
 } from '../utils/secret'
+import { CASES } from '../data/secretCases'
+import { readSay, readTruth } from '../utils/secretCase'
+import { askOf, crimeOf, extras, isSecret, mayAsk, maySay, mayPress, myClues, pressable, tabled, waitsFor } from '../utils/secretCrime'
+import { betOpen, checks, foundAt, foundBy, foundLeft, goesOn, keyIds, lineAt, lineId, mayPost, postLeft, prizes, scriptOf } from '../utils/secretScript'
 import { syncState } from './cloudSync'
 import { getFirebase } from './firebase'
 import { voterName } from './ideaPool'
@@ -64,6 +69,8 @@ export const secretPeople = computed<{ uid: string; name: string }[]>(() => {
   if (onePhone.value) return useTripStore().travelerList.map(t => ({ uid: t.id, name: t.name }))
   return syncState.members.filter(m => secret.main?.in[m.uid] === 'y').map(m => ({ uid: m.uid, name: voterName(m.uid) }))
 })
+/** 範例行程只有三個人，剛好要四個人的劇本由 App 多演一個 */
+export const EXTRA = { uid: 'ex_yu', name: '小雨' }
 /** 還沒回答的旅伴 */
 export const waitingJoin = computed(() => secret.kind === 'cloud' && !onePhone.value ? syncState.members.filter(m => !secret.main?.in[m.uid]).map(m => voterName(m.uid)) : [])
 
@@ -156,15 +163,17 @@ export async function joinSecret(yes: boolean) {
 }
 
 // ---- 發牌 ----
-export async function startSecretDay(date: string, mode: SecretMode, players: string[], custom: CustomTask | null = null) {
+/** custom 自己出的任務；k 案子、sc 劇本、own 請 Claude 寫的劇本、cont 接著玩第二天 */
+export interface StartMore { custom?: CustomTask | null; k?: number; sc?: ScriptId; own?: string; cont?: SecretDay }
+export async function startSecretDay(date: string, mode: SecretMode, players: string[], more: StartMore = {}) {
   if (!guard()) return
-  const names = Object.fromEntries(secretPeople.value.map(p => [p.uid, p.uid === ME && secret.kind === 'demo' ? '你' : p.name]))
+  const names = Object.fromEntries((players.includes(EXTRA.uid) ? [...secretPeople.value, EXTRA] : secretPeople.value).map(p => [p.uid, p.uid === ME && secret.kind === 'demo' ? '你' : p.name]))
   const past = pastDays(date), by = onePhone.value ? players[0] : secret.uid
-  const d = deal({ date, mode, by, players, names, stops: stopsOn(date), past, custom })
+  const d = deal({ date, mode, by, players, names, stops: stopsOn(date), past, ...more })
   if (offline.value) {
     secret.days[date] = d.day
     secret.boxes[date] = { hands: d.hands, cards: {}, votes: {}, env: d.env }
-    if (secret.kind === 'demo') for (const u of players) if (u !== ME) secret.boxes[date].cards[u] = { v: 1, id: d.hands[u].cards[0], on: false }
+    if (secret.kind === 'demo' && hasTasks(d.day)) for (const u of players) if (u !== ME) secret.boxes[date].cards[u] = { v: 1, id: d.hands[u].cards[0], on: false }
     save()
     return
   }
@@ -187,6 +196,7 @@ export async function startSecretDay(date: string, mode: SecretMode, players: st
 export async function openLetters(date: string, ids: string[]) {
   if (!ids.length) return
   await patchDay(date, { shown: add(...ids) })
+  if (secret.kind === 'demo') botPosts(date)
   Object.assign(letterBox, { date, queue: [...ids] })
 }
 /** 在今天頁按「到了」：這一站（和前面沒去的站）的信一起打開 */
@@ -231,7 +241,13 @@ export async function useCard(date: string, uid: string, more: Partial<SecretCar
   if (next.fake && FAKES.includes(next.fake)) await patchDay(date, { fakes: add(next.fake) })
   if (next.who) await pull(date)
 }
-export const addGame = (date: string, g: GameResult) => patchDay(date, { games: [...plain(secret.days[date].games), g] })
+export async function addGame(date: string, g: GameResult) {
+  await patchDay(date, { games: [...plain(secret.days[date].games), g] })
+  // 範例行程：旅伴贏的線索，一條公開、一條留著
+  const d = secret.days[date]
+  if (secret.kind === 'demo') botCrime(date)
+  if (secret.kind === 'demo' && d.mode === 'script') for (const p of prizes(d)) if (p.uid !== ME && !p.pub) await setPub(date, p.i, p.i % 2 === 0)
+}
 export function knockEgg(date: string, at: number, uid: string, k: number) {
   const games = plain(secret.days[date].games)
   if (!games[at] || Object.values(games[at].got).includes(k)) return Promise.resolve()
@@ -242,11 +258,79 @@ export const setEvent = (date: string, v: string) => patchDay(date, { ev: v })
 export const setMeal = (date: string, uid: string, n: number) => patchDay(date, { [`meal.${uid}`]: n })
 export const setGoalOk = (date: string, ok: boolean) => patchDay(date, { goalOk: ok })
 
+// ---- 劇本殺 ----
+/** 把自己本子（或撿到的本子）裡的一句貼到案件板。貼了收不回來 */
+export async function postLine(date: string, uid: string, id: string) {
+  const d = secret.days[date]
+  if (d && mayPost(d, uid, id)) await patchDay(date, { post: add(id) })
+}
+/** 兇手劇本：拿撿到的東西去問一個人。只能問一次 */
+export async function askAbout(date: string, uid: string, e: number, to: number) {
+  const d = secret.days[date]
+  if (d && mayAsk(d, uid, e, to)) await patchDay(date, { post: add(`a${e}${to}`) })
+  if (secret.kind === 'demo') botCrime(date)
+}
+/** 被問到的人，兩句真話選一句說 */
+export async function sayOne(date: string, uid: string, e: number, k: number) {
+  const d = secret.days[date]
+  if (d && maySay(d, uid, e)) await patchDay(date, { post: add(`s${e}${k}`) })
+  if (secret.kind === 'demo') botCrime(date)
+}
+/** 用第 i 場小遊戲贏的追問，逼出另一句 */
+export async function pressMore(date: string, uid: string, e: number, i: number) {
+  const d = secret.days[date]
+  if (d && mayPress(d, uid, e, i)) await patchDay(date, { post: add(`x${e}${i}`) })
+}
+/** 範例行程的旅伴：十次有六次問對人，被問到就選不會露餡的那句，有追問就用掉 */
+function botCrime(date: string) {
+  const d = secret.days[date], ev = crimeOf(d)?.ev
+  if (!ev || tabled(d)) return
+  const any = <T>(l: T[]) => l[Math.floor(Math.random() * l.length)], put = (id: string) => { d.post = [...(d.post || []), id] }
+  const bots = d.players.filter(u => u !== ME)
+  for (const u of bots) for (const e of myClues(d, u)) if (!askOf(d, e)) put(`a${e}${Math.random() < .6 ? ev[e].on : any(d.players.map((_, r) => r).filter(r => r !== ev[e].by && r !== ev[e].on))}`)
+  for (const u of bots) for (const a of waitsFor(d, u)) put(`s${a.e}${any([0, 1].filter(k => !isSecret(ev[a.e], k)))}`)
+  for (const u of bots) for (const i of extras(d, u)) { const a = any(pressable(d, u)); if (a) put(`x${a.e}${i}`) }
+}
+/** 第二天中午押答案。放在自己的投票裡，揭曉前別人看不到；押了不能改 */
+export async function placeBet(date: string, uid: string, n: number) {
+  const d = secret.days[date]
+  if (d && betOpen(d) && boxOn(date).votes[uid]?.bet === undefined) await put(date, 'votes', uid, { ...boxOn(date).votes[uid], v: 1, bet: n })
+}
+/** 小遊戲贏的線索要不要公開 */
+export const setPub = (date: string, i: number, yes: boolean) => patchDay(date, { [`pub.p${i}`]: yes ? 'y' : 'n' })
+/** 兩天的劇本不等明天，當晚就說出真相 */
+export const sayTonight = (date: string) => patchDay(date, { fin: true })
+/** 這趟的城市；沒填就用故事裡的月見 */
+export const cityName = (city?: string) => city?.split(/[、,／/]/)[0].trim().slice(0, 12) || '月見'
+/** 劇本裡的城市，換成這趟的 */
+export const inCity = (t: string) => t.replace(/\{城\}/g, cityName(useTripStore().settings.destination?.city))
+/** 範例行程的旅伴：先貼一句閒話，再貼手上看得到的關鍵句 */
+function botPosts(date: string) {
+  const d = secret.days[date]
+  if (d?.mode !== 'script') return
+  const s = scriptOf(d)
+  if (s.crime) { botCrime(date); return }
+  d.players.forEach((u, r) => {
+    if (u === ME) return
+    const open = d.from ? 4 : 1 + ['1', '2', '3'].filter(n => d.shown.includes(n)).length
+    const see = s.roles[r].ch.slice(0, open).flatMap((c, k) => c.map((_, i) => lineId(r, k, i))).filter(id => !lineAt(s, id)!.shy)
+    const keys = keyIds(s, r), idle = see.filter(id => !keys.includes(id))
+    const want = [idle[2], ...see.filter(id => keys.includes(id)), ...idle.slice(3)].filter(id => id && !d.post?.includes(id))
+    d.post = [...(d.post || []), ...want.slice(0, Math.max(0, postLeft(d, r)))]
+    // 撿到的本子：先貼一句關鍵的，再貼一句別的
+    for (const f of foundBy(d, u)) {
+      const all = s.roles[f.r].ch[f.c].map((_, i) => lineId(f.r, f.c, i)), key = all.filter(id => keyIds(s, f.r).includes(id))
+      d.post = [...d.post, ...[...key.slice(0, 1), ...all.filter(id => !key.includes(id)), ...key.slice(1)].filter(id => !d.post!.includes(id)).slice(0, Math.max(0, foundLeft(d, f.r, f.c)))]
+    }
+  })
+}
+
 // ---- 晚上 ----
 /** 開始結算：還沒打開的信全部打開，猜任務的選項也拿得到了 */
 export const startNight = (date: string) => patchDay(date, { shown: add(...secret.days[date].letters.map(l => l.id), 'v') })
 export async function castVote(date: string, uid: string, v: Omit<SecretVote, 'v'>) {
-  await put(date, 'votes', uid, { v: 1, ...plain(v) })
+  const bet = boxOn(date).votes[uid]?.bet
+  await put(date, 'votes', uid, { v: 1, ...(bet === undefined ? {} : { bet }), ...plain(v) })
   await patchDay(date, { voted: add(uid) })
   if (secret.kind === 'demo') botVotes(date)
 }
@@ -264,9 +348,19 @@ export async function finishDay(date: string) {
 /** 明天有補給箱的人 */
 export const nextBox = (d: SecretDay) => boxOf([d], d.players)
 
-/** 範例行程的旅伴：隨便猜、都說有做到 */
+/** 範例行程的旅伴：任務隨便猜、都說有做到；案子和劇本三題大概對兩題 */
 function botVotes(date: string) {
   const d = secret.days[date], b = secret.boxes[date], any = <T>(l: T[]) => l[Math.floor(Math.random() * l.length)]
+  if (!hasTasks(d)) {
+    const s = scriptOf(d), t = readTruth(b.env.z), guess = (right: number, n: number) => Math.random() < .67 ? right : Math.floor(Math.random() * n)
+    for (const u of d.players) if (u !== ME && !b.votes[u] && answers(d, u)) {
+      const a = d.mode === 'case' ? t ? [guess(t.c, 4), guess(t.h, 4), guess(t.liar, 2), guess(t.ord.indexOf('d'), 3), guess(1, 4)] : []
+        : goesOn(d) ? checks(d).map(c => guess(c[3], c[2].length)) : s.q.map(q => guess(q[2], q[1].length))
+      b.votes[u] = { v: 1, a, ...(d.from ? { bet: guess(s.q[0][2], s.q[0][1].length) } : {}) }
+      applyPatch(d as unknown as Record<string, unknown>, { voted: add(u) })
+    }
+    return
+  }
   for (const u of d.players) if (u !== ME && !b.votes[u]) {
     const slots = Object.keys(b.env.v).filter(s => s !== b.hands[u].slot)
     b.votes[u] = d.mode === 'spy' ? { v: 1, who: any(d.players.filter(x => x !== u)), task: any(slots), done: true } : { v: 1, jobs: Object.fromEntries(guessWho(d, u).map(x => [x, any(slots)])), done: true }
@@ -294,12 +388,15 @@ export function markSeen(date: string, id: string) {
   secret.seen = [...secret.seen, `${date}:${id}`]
   if (secret.kind !== 'demo') writeJson(SEEN + secret.tripId, secret.seen)
 }
-export interface SecretNotes { x: Record<string, { feel?: number; t?: string }>; free: string }
+/** x 每個人怪不怪；nx 選項刪掉 1、圈起來 2（第幾題-第幾個）；seq 先後順序；hl 本子裡畫的重點 */
+export interface SecretNotes { x: Record<string, { feel?: number; t?: string }>; free: string; nx: Record<string, number>; seq: string[] }
+/** 兩天的劇本共用一份筆記 */
+export const notesDay = (d: SecretDay) => d.from || d.date
 const notesKey = (date: string) => `${NOTES}${secret.tripId}:${secret.uid}:${date}`
 /** 範例行程的筆記只留到關掉 App，切換頁籤時還在 */
 const demoNotes = new Map<string, SecretNotes>()
 /** 每天一份，因為每天都重新發任務 */
-export const readNotes = (date: string): SecretNotes => ({ x: {}, free: '', ...(secret.kind === 'demo' ? structuredClone(demoNotes.get(date)) : readJson<Partial<SecretNotes>>(notesKey(date), {})) })
+export const readNotes = (date: string): SecretNotes => ({ x: {}, free: '', nx: {}, seq: [], ...(secret.kind === 'demo' ? structuredClone(demoNotes.get(date)) : readJson<Partial<SecretNotes>>(notesKey(date), {})) })
 export const saveNotes = (date: string, n: SecretNotes) => { if (secret.kind === 'demo') demoNotes.set(date, n); else writeJson(notesKey(date), n) }
 
 /** 刪除行程時，這支手機上的也刪掉 */
@@ -312,7 +409,7 @@ export function deleteSecretHere(tripId: string) {
 /** 雲端上每一天底下的祕密。擁有者讀不到內容，用名單推出文件 id 來刪 */
 export const secretPaths = (tripId: string, id: string, d: Record<string, unknown>) => id === '_main' ? [] : [
   ...(Array.isArray(d.players) ? d.players : []).flatMap(u => ['hand', 'card', 'vote'].map(s => `trips/${tripId}/secret/${id}/${s}/${u}`)),
-  ...['0', '1', 'v'].map(l => `trips/${tripId}/secret/${id}/env/${l}`),
+  ...['0', '1', '2', '3', 'v', 'z'].map(l => `trips/${tripId}/secret/${id}/env/${l}`),
 ]
 
 // ---- 讀 ----
@@ -338,7 +435,7 @@ async function pull(date: string, again = 2): Promise<void> {
   const one = async (sub: string, id: string) => (await getDoc(doc(db, 'trips', trip, 'secret', date, sub, id))).data()
   try {
     if (d.phase === 'play') {
-      const envs = ['0', '1', 'v'].filter(k => !b.env[k] && (d.shown.includes(k) || (k === '1' && d.box === uid && d.shown.includes('0'))))
+      const envs = (d.mode === 'script' ? [] : d.mode === 'case' ? ['0', '1', '2', '3'] : ['0', '1', 'v']).filter(k => !b.env[k] && (d.shown.includes(k) || (k === '1' && d.box === uid && d.shown.includes('0'))))
       const spied = b.cards[uid]?.who
       await Promise.all([
         ...envs.map(async k => { const v = await one('env', k); if (v) b.env[k] = v as SecretEnv }),
@@ -359,8 +456,8 @@ async function pull(date: string, again = 2): Promise<void> {
 }
 
 let stop: (() => void) | undefined
-/** App.vue 呼叫一次。onLetter：旅伴按了「到了」，信打開了；onReveal：今晚揭曉了 */
-export function startSecret(on: { letter: (n: number) => void; reveal: () => void }) {
+/** App.vue 呼叫一次。letter：旅伴按了「到了」，信打開了；ask：有人拿東西來問我；reveal：今晚揭曉了 */
+export function startSecret(on: { letter: (n: number) => void; ask: () => void; reveal: () => void }) {
   const list = useTripListStore(), auth = useAuthStore()
   watch(() => [list.activeTripId, !!list.activeTrip?.cloud, auth.user?.uid || ''] as const, async ([tripId, isCloud, uid]) => {
     stop?.()
@@ -394,6 +491,7 @@ export function startSecret(on: { letter: (n: number) => void; reveal: () => voi
         if (!first && today && before && isPlayer(today) && secretOn.value) {
           const fresh = today.letters.filter(l => today.shown.includes(l.id) && !before.shown.includes(l.id) && !(letterBox.date === today.date && letterBox.queue.includes(l.id)))
           if (fresh.length && !today.shown.includes('v')) on.letter(today.letters.indexOf(fresh[fresh.length - 1]) + 1)
+          if (waitsFor(today, uid).some(a => !before.post?.includes(`a${a.e}${a.to}`))) on.ask()
           if (before.phase === 'play' && today.phase === 'reveal') on.reveal()
         }
         first = false
@@ -414,6 +512,12 @@ export function startSecret(on: { letter: (n: number) => void; reveal: () => voi
 }
 /** 信裡的線索，一行一條。順序照格子的亂數代號排，看不出是誰的 */
 export function clueLines(d: SecretDay, id: string): string[] {
+  // 章節和文件的名字，內容在本子和案件板
+  if (d.mode === 'script') return d.from ? foundAt(d, +id).map(f => `${d.names[f.uid]}撿到${scriptOf(d).roles[f.r].n}的本子，第${'一二三四'[f.c]}章`) : [...(+id < 4 ? [`你的本子多了第${'一二三四'[+id]}章`] : []), ...scriptOf(d).docs.filter(x => x.at === +id).map(x => inCity(x.n)), ...(crimeOf(d)?.ev.some(x => x.at === +id) ? ['有兩個人撿到了東西，看看是不是你'] : [])]
+  if (d.mode === 'case') {
+    const c = CASES[d.k ?? 0]
+    return id === '0' ? [c.one[0]] : id === '3' ? [c.four[0]] : readSay(boxOn(d.date).env[id])
+  }
   const e = boxOn(d.date).env[id] || {}
   const all = Object.keys(e).sort().map(k => e[k])
   if (d.mode === 'spy' || !all.length) return all

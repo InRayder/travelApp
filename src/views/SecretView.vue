@@ -14,17 +14,18 @@
       <SecretJoin v-else-if="askedToJoin" />
 
       <template v-else>
-        <div v-if="!games" class="grid gap-1 p-1 rounded-2xl bg-[#F3ECDA]" :class="tabs.length > 3 ? 'grid-cols-4' : 'grid-cols-3'" role="tablist">
-          <button v-for="t in tabs" :key="t.id" type="button" role="tab" :aria-selected="tab === t.id" class="min-h-11 rounded-xl" :class="tab === t.id ? 'bg-white shadow font-bold' : ''" :data-test="`secret-tab-${t.id}`" @click="tab = t.id">{{ t.n }}</button>
+        <div v-if="!games" class="grid gap-1 p-1 rounded-2xl bg-[#F3ECDA]" :style="{ gridTemplateColumns: `repeat(${tabs.length}, 1fr)` }" role="tablist">
+          <button v-for="t in tabs" :key="t.id" type="button" role="tab" :aria-selected="tab === t.id" class="min-h-11 rounded-xl whitespace-nowrap" :class="tab === t.id ? 'bg-white shadow font-bold' : ''" :data-test="`secret-tab-${t.id}`" @click="tab = t.id">{{ t.n }}<em v-if="t.id === 'board' && fresh && tab !== 'board'" class="nw !px-1 ml-0.5">新</em></button>
         </div>
 
         <SecretGames v-if="games" :players="gamers" :day="day?.phase === 'play' ? day : undefined" @close="games = false" />
         <SecretNotes v-else-if="tab === 'notes' && day" :key="day.date" :day="day" />
+        <CaseBoard v-else-if="tab === 'board' && day" :key="`b${day.date}`" :day="day" />
         <SecretPlot v-else-if="tab === 'plot'" />
         <SecretRank v-else-if="tab === 'rank'" :over="phase.phase === 'after' || lastDone" />
 
         <template v-else>
-          <p v-if="secret.kind === 'demo'" class="rounded-2xl bg-[#E3ECD6] px-4 py-2.5 text-[15px]" data-test="secret-demo">這是試玩：小美和阿凱由 App 代打，離開後不會留下紀錄。<button v-if="day?.phase === 'done' && at && at.index < store.days.length - 1" type="button" class="underline font-bold min-h-8" @click="secret.demoDate = dayIsoDate(store.startDate, at.index + 1)">玩下一天</button></p>
+          <p v-if="secret.kind === 'demo'" class="rounded-2xl bg-[#E3ECD6] px-4 py-2.5 text-[15px]" data-test="secret-demo">這是試玩：{{ day?.players.includes(EXTRA.uid) ? '小美、阿凱和小雨' : '小美和阿凱' }}由 App 代打，離開後不會留下紀錄。<button v-if="day?.phase === 'done' && at && at.index < store.days.length - 1" type="button" class="underline font-bold min-h-8" @click="secret.demoDate = dayIsoDate(store.startDate, at.index + 1)">玩下一天</button></p>
           <section v-if="!at" class="box flex flex-col gap-3" data-test="secret-wait">
             <p>{{ phase.phase === 'before' ? `再 ${phase.daysUntil} 天出發。出發那天早上打開這裡，就能開始第一天。` : phase.phase === 'after' ? '這趟玩完了。劇情和星星都還在，隨時能回來看。' : '先到設定填出發日期，旅途中就能開始。' }}</p>
             <p v-if="phase.phase !== 'after'">參加的人：{{ secretPeople.map(p => p.name).join('、') }}</p>
@@ -36,13 +37,13 @@
           </section>
           <p v-else-if="!day && store.isArchived" class="box">這趟已經封存，不能再開新的一天。</p>
           <SecretStart v-else-if="!day" :date="at.date" />
-          <SecretFilm v-else-if="day.phase === 'play' && !isSeen(day.date, 'film')" :mode="day.mode" :n="day.players.length" @done="markSeen(day.date, 'film')" />
+          <component :is="day.from ? SecretSoFar : SecretFilm" v-else-if="day.phase === 'play' && !isSeen(day.date, 'film')" :day="day" @done="markSeen(day.date, 'film')" />
           <section v-else-if="!isPlayer(day) && day.phase !== 'done'" class="box"><p>今天的玩家是{{ day.players.map(u => day!.names[u]).join('、') }}。你明天可以一起玩，晚上結算後也看得到結果。</p></section>
-          <RevealStage v-else-if="day.phase === 'reveal'" :day="day" />
-          <NightVote v-else-if="day.phase === 'play' && day.shown.includes('v')" :day="day" />
-          <DayPanel v-else-if="day.phase === 'play'" :day="day" :now="now" @games="games = true" />
-          <EndFilm v-else-if="!isSeen(day.date, 'end')" :mode="day.mode" :won="won(day)" :n="day.players.length" :who="hero(day)" @done="markSeen(day.date, 'end')" />
-          <template v-else><DayStars :day="day" /><button type="button" class="btn" @click="tab = 'plot'">看今天的劇情</button><button type="button" class="btn line" @click="games = true">再玩個小遊戲</button></template>
+          <template v-else-if="day.phase === 'reveal'"><RevealStage v-if="hasTasks(day)" :day="day" /><StoryReveal v-else :day="day" /></template>
+          <template v-else-if="day.phase === 'play' && day.shown.includes('v')"><NightVote v-if="hasTasks(day)" :day="day" /><StoryVote v-else :day="day" /></template>
+          <DayPanel v-else-if="day.phase === 'play'" :day="day" :now="now" :fresh="fresh" @games="games = true" @board="tab = 'board'" />
+          <EndFilm v-else-if="!goesOn(day) && !isSeen(day.date, 'end')" :day="day" @done="markSeen(day.date, 'end')" />
+          <template v-else><p v-if="goesOn(day)" class="rounded-2xl bg-[#FBF0CB] px-4 py-3" data-test="secret-tomorrow"><b>{{ dayTitle(day) }}還沒完。</b>明天打開這裡，按「接著玩」，沒人演的本子會在路上輪流撿到。</p><AwardCard :day="day" /><DayStars :day="day" /><button type="button" class="btn" @click="tab = 'plot'">看今天的劇情</button><button type="button" class="btn line" @click="games = true">再玩個小遊戲</button></template>
         </template>
       </template>
     </div>
@@ -52,6 +53,8 @@
 <script setup lang="ts">
 import { computed, nextTick, onBeforeUnmount, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
+import AwardCard from '../components/secret/award/AwardCard.vue'
+import CaseBoard from '../components/secret/CaseBoard.vue'
 import DayPanel from '../components/secret/DayPanel.vue'
 import DayStars from '../components/secret/DayStars.vue'
 import EndFilm from '../components/secret/EndFilm.vue'
@@ -63,13 +66,16 @@ import SecretJoin from '../components/secret/SecretJoin.vue'
 import SecretNotes from '../components/secret/SecretNotes.vue'
 import SecretPlot from '../components/secret/SecretPlot.vue'
 import SecretRank from '../components/secret/SecretRank.vue'
+import SecretSoFar from '../components/secret/SecretSoFar.vue'
 import SecretStart from '../components/secret/SecretStart.vue'
-import { hero, won } from '../components/secret/outcome'
+import StoryReveal from '../components/secret/StoryReveal.vue'
+import StoryVote from '../components/secret/StoryVote.vue'
 import { playersOf } from '../components/secret/players'
 import '../components/secret/secret.css'
-import { askedToJoin, elsewhere, isPlayer, isSeen, markSeen, onePhone, secret, secretOn, secretPeople, secretToday, waitingJoin } from '../services/secret'
+import { EXTRA, askedToJoin, elsewhere, isPlayer, isSeen, markSeen, onePhone, secret, secretOn, secretPeople, secretToday, waitingJoin } from '../services/secret'
 import { useTripStore } from '../stores/trip'
-import { MAX_PLAYERS } from '../utils/secret'
+import { MAX_PLAYERS, dayTitle, hasTasks } from '../utils/secret'
+import { goesOn } from '../utils/secretScript'
 import { dayIsoDate, tripPhase } from '../utils/today'
 
 const store = useTripStore(), route = useRoute(), router = useRouter()
@@ -77,8 +83,12 @@ const now = ref(new Date()), timer = window.setInterval(() => { now.value = new 
 onBeforeUnmount(() => clearInterval(timer))
 const phase = computed(() => tripPhase(store.startDate, store.days.length, now.value))
 const at = computed(() => secretToday(now.value)), day = computed(() => at.value ? secret.days[at.value.date] : undefined)
-const tab = ref<'today' | 'notes' | 'plot' | 'rank'>('today'), games = ref(false)
-const tabs = computed(() => [{ id: 'today' as const, n: '今天' }, ...(day.value && isPlayer(day.value) ? [{ id: 'notes' as const, n: '筆記' }] : []), { id: 'plot' as const, n: '劇情' }, { id: 'rank' as const, n: '星星' }])
+const tab = ref<'today' | 'board' | 'notes' | 'plot' | 'rank'>('today'), games = ref(false)
+const tabs = computed(() => [{ id: 'today' as const, n: '今天' }, ...(day.value && isPlayer(day.value) && !hasTasks(day.value) ? [{ id: 'board' as const, n: day.value.mode === 'script' ? '案件板' : '案件簿' }] : []), ...(day.value && isPlayer(day.value) ? [{ id: 'notes' as const, n: '筆記' }] : []), { id: 'plot' as const, n: '劇情' }, { id: 'rank' as const, n: '星星' }])
+/** 案件板上有沒看過的：信、貼出來的句子、公開的線索 */
+const boardKey = computed(() => { const d = day.value; return d && d.phase === 'play' && !hasTasks(d) && isPlayer(d) ? `b${d.shown.filter(x => x !== 'v' && x !== 'g').length}.${d.post?.length || 0}.${Object.keys(d.pub || {}).length}` : '' })
+const fresh = computed(() => !!boardKey.value && boardKey.value !== 'b0.0.0' && !isSeen(day.value!.date, boardKey.value))
+watch([tab, boardKey], () => { if (tab.value === 'board' && fresh.value) markSeen(day.value!.date, boardKey.value) })
 watch(tabs, l => { if (!l.some(t => t.id === tab.value)) tab.value = 'today' })
 /** 今天已經開局就是今天的玩家，不然就是參加的人 */
 const gamers = computed(() => day.value ? playersOf(day.value) : secretPeople.value.slice(0, MAX_PLAYERS).map((p, look) => ({ ...p, look })))

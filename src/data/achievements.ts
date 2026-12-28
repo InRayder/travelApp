@@ -1,4 +1,4 @@
-/** 成就貼紙：36 張。圖在 badgeArt.ts，代號一樣；怎麼算在 utils/collection.ts */
+/** 成就貼紙：49 張，其中 13 張是祕密行動的，沒玩過就不會出現。圖在 badgeArt.ts，代號一樣；怎麼算在 utils/collection.ts */
 const COMPANION = '旅程結束後，在圖鑑的「成就」選這趟和誰去'
 
 export const ACHIEVEMENT_GROUPS = [
@@ -50,9 +50,28 @@ export const ACHIEVEMENT_GROUPS = [
         { id: 'drive', name: '公路旅行', cond: '行程裡有開車', note: '交通選「開車」，或站名有「自駕」「租車」' },
         { id: 'long', name: '長途旅行', cond: '一趟玩了 10 天以上' },
     ] },
+    { name: '祕密行動', secret: true, items: [
+        { id: 'mission', name: '第一次出任務', cond: '玩完第一天的祕密行動' },
+        { id: 'gamer', name: '小遊戲王', cond: '贏過 10 場小遊戲', goal: 10, unit: '場' },
+        { id: 'daystar', name: '當日之星', cond: '一天拿到最多星星，累計 5 次', goal: 5, unit: '次' },
+        { id: 'streak', name: '天天有祕密', cond: '同一趟玩 5 天' },
+        { id: 'actor', name: '金獎演技', cond: '當臥底，整天沒被抓到' },
+        { id: 'eye', name: '火眼金睛', cond: '猜中臥底 5 次', goal: 5, unit: '次' },
+        { id: 'agent', name: '使命必達', cond: '完成 20 個祕密任務', goal: 20, unit: '個' },
+        { id: 'unseen', name: '沒人發現', cond: '一整天的任務都沒被猜中', note: '玩「人人有任務」時' },
+    ] },
+    { name: '偵探任務和劇本殺', secret: true, items: [
+        { id: 'refute', name: '論破', cond: '第一次說中偵探任務的真相' },
+        { id: 'sleuth', name: '名偵探', cond: '四個偵探故事都解開', goal: 4, unit: '個' },
+        { id: 'noon', name: '中午就知道', cond: '劇本殺第二天，中午就押中' },
+        { id: 'sealed', name: '守口如瓶', cond: '不想說的事，玩完都沒被問出來', note: '玩劇本殺時' },
+        { id: 'cinema', name: '片單全收', cond: '六張電影海報都收齊', goal: 6, unit: '張' },
+    ] },
 ] as const
 
 export type AchievementId = (typeof ACHIEVEMENT_GROUPS)[number]['items'][number]['id']
 export interface Achievement { id: AchievementId; name: string; cond: string; note?: string; goal?: number; unit?: string }
 export const ACHIEVEMENTS: Achievement[] = ACHIEVEMENT_GROUPS.flatMap(g => [...g.items] as Achievement[])
+/** 祕密行動的成就：沒玩過的人，畫面上不出現 */
+export const SECRET_ACHIEVEMENTS = new Set<string>(ACHIEVEMENT_GROUPS.flatMap(g => 'secret' in g ? g.items.map(i => i.id) : []))
 export const achievementOf = (id: string) => ACHIEVEMENTS.find(a => a.id === id)

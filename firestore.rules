@@ -153,8 +153,15 @@ service cloud.firestore {
 
     // 圖鑑：每人每趟一份「去了哪些地方」，只有本人能讀寫
     // 上限跟 src/utils/collection.ts 的 FACTS_LIMITS 一致
+    function secOk(s) {
+      return s is map && s.keys().hasOnly(['films', 'tickets', 'days'])
+        && s.get('films', []) is list && s.get('films', []).size() <= 60
+        && s.get('tickets', []) is list && s.get('tickets', []).size() <= 60
+        && s.get('days', []) is list && s.get('days', []).size() <= 60;
+    }
     function collectionOk(d) {
-      return d.keys().hasOnly(['v', 'title', 'start', 'end', 'places', 'moves', 'hits', 'with', 'updatedAt'])
+      return d.keys().hasOnly(['v', 'title', 'start', 'end', 'places', 'moves', 'hits', 'with', 'sec', 'updatedAt'])
+        && secOk(d.get('sec', {}))
         && d.get('with', 'none') in ['solo', 'couple', 'family', 'friends', 'none']
         && d.v is int
         && d.title is string && d.title.size() <= 60
@@ -514,7 +521,7 @@ service cloud.firestore {
       // 祕密行動（見 src/services/secret.ts）。這裡是大家都看得到的：
       // _main 是開關和誰參加（in[uid] 只有本人能改）；其他文件 id 是日期，一天一份。
       // 祕密放在每天底下：hand 任務、card 超能力、vote 投票，今晚揭曉（phase 不是 play）前只有本人讀得到，主揪也不行；
-      // env 是信封裡的字，那一封打開（在 shown 裡）後大家才讀得到
+      // env 是信封裡的字，那一封打開（在 shown 裡）後大家才讀得到；z 是偵探任務的真相，揭曉後才讀得到
       match /secret/{date} {
         function trip() { return tripData(tripId); }
         function day() { return get(/databases/$(database)/documents/trips/$(tripId)/secret/$(date)).data; }
@@ -538,30 +545,36 @@ service cloud.firestore {
             : onlyMyJoin(resource.data.in, d) && (d.diff(resource.data).affectedKeys().hasOnly(['in']) || (can(trip(), 'canEdit') && d.by == me())));
         }
         function dayKeys() {
-          return ['v', 'date', 'mode', 'by', 'players', 'names', 'letters', 'shown', 'fakes', 'goal', 'goalOk', 'games', 'ev', 'meal', 'voted', 'phase', 'judge', 'box', 'end'];
+          return ['v', 'date', 'mode', 'by', 'players', 'names', 'letters', 'shown', 'fakes', 'goal', 'goalOk', 'games', 'ev', 'meal', 'voted', 'phase', 'judge', 'box', 'end', 'k', 'wit', 'sc', 'own', 'post', 'pub', 'from', 'fin'];
         }
         function dayOk(d) {
           return d.keys().hasOnly(dayKeys())
             && d.shown is list && d.shown.size() <= 8 && d.fakes is list && d.fakes.size() <= 6
             && d.games is list && d.games.size() <= 12 && d.voted is list && d.voted.size() <= 6
             && d.meal is map && d.meal.size() <= 6 && d.judge is map && d.judge.size() <= 6
+            && d.get('post', []) is list && d.get('post', []).size() <= 60 && d.get('pub', {}) is map && d.get('pub', {}).size() <= 12 && d.get('fin', false) is bool
             && d.goalOk is bool && shortText(d.ev, 128) && d.phase in ['play', 'reveal', 'done'];
         }
         function dayCreate(d) {
           return dayOk(d) && date.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$') && d.date == date && d.v is int
-            && d.by == me() && d.mode in ['spy', 'all'] && d.phase == 'play' && !('end' in d)
+            && d.by == me() && d.mode in ['spy', 'all', 'case', 'script'] && d.phase == 'play' && !('end' in d)
             && d.players is list && d.players.size() >= 2 && d.players.size() <= 6
             && me() in d.players && trip().memberIds.hasAll(d.players)
             && d.names is map && d.names.size() <= 6 && d.letters is list && d.letters.size() <= 6
-            && d.shown.size() == 0 && d.voted.size() == 0 && d.goal is int && shortText(d.box, 128);
+            && d.shown.size() == 0 && d.voted.size() == 0 && d.goal is int && shortText(d.box, 128)
+            // 偵探任務：第幾個案子、誰是證人；劇本殺：哪個劇本（own 是請 Claude 寫的整本）、接著哪一天
+            && (d.mode == 'case' ? d.k is int && d.wit is list && d.wit.size() == 2 : !('k' in d) && !('wit' in d))
+            && (d.mode == 'script' ? shortText(d.sc, 4) && shortText(d.get('from', ''), 10) && shortText(d.get('own', ''), 40000) : d.keys().hasAny(['sc', 'own', 'post', 'pub', 'from', 'fin']) == false);
         }
         // 玩的人才能改；發牌的內容不能改，揭曉了就不能退回去，結算完就不能再動
         function dayUpdate(before, after) {
           return me() in before.players && dayOk(after)
-            && after.diff(before).affectedKeys().hasOnly(['shown', 'fakes', 'goalOk', 'games', 'ev', 'meal', 'voted', 'phase', 'judge', 'end'])
+            && after.diff(before).affectedKeys().hasOnly(['shown', 'fakes', 'goalOk', 'games', 'ev', 'meal', 'voted', 'phase', 'judge', 'end', 'post', 'pub', 'fin'])
+            // 貼出去的句子收不回來，只有劇本殺有
+            && (before.mode == 'script' ? after.get('post', []).hasAll(before.get('post', [])) : !after.diff(before).affectedKeys().hasAny(['post', 'pub', 'fin']))
             && (before.phase == 'play' ? after.phase in ['play', 'reveal'] && !('end' in after)
               : before.phase == 'reveal' && after.phase in ['reveal', 'done'])
-            && after.shown.hasAll(before.shown)
+            && after.shown.hasAll(before.shown) && !('z' in after.shown)
             && (('end' in after) == (after.phase == 'done'));
         }
         allow read: if isMemberOf(trip());
@@ -572,7 +585,8 @@ service cloud.firestore {
         match /hand/{uid} {
           allow read: if isMemberOf(trip()) && (me() == uid || day().phase != 'play');
           allow create: if dealing() && uid in newDay().players
-            && request.resource.data.keys().hasOnly(['v', 'spy', 'slot', 'deck', 'swap', 'lv', 'meal', 'cards'])
+            && request.resource.data.keys().hasOnly(['v', 'spy', 'slot', 'deck', 'swap', 'lv', 'meal', 'cards', 'say', 'mine'])
+            && request.resource.data.get('say', []) is list && request.resource.data.get('say', []).size() <= 3 && shortText(request.resource.data.get('mine', ''), 80)
             && request.resource.data.spy is bool && shortText(request.resource.data.slot, 12)
             && request.resource.data.deck is list && request.resource.data.deck.size() <= 9
             && request.resource.data.cards is list && request.resource.data.cards.size() <= 3;
@@ -586,17 +600,24 @@ service cloud.firestore {
         match /env/{letter} {
           // 補給箱：昨天星星最少的人，第一條線索打開後就看得到第二條
           allow read: if isMemberOf(trip()) && (letter in day().shown || day().phase != 'play' || (letter == '1' && day().box == me() && '0' in day().shown));
-          allow create: if dealing() && letter in ['0', '1', 'v'] && request.resource.data.size() <= 12;
+          allow create: if dealing() && letter in ['0', '1', '2', '3', 'v', 'z'] && request.resource.data.size() <= 12;
           // 換了任務，把自己那一格的字換掉。讀不到別人的，也看不出是誰改的
-          allow update: if playing() && !('0' in day().shown)
+          allow update: if playing() && day().mode in ['spy', 'all'] && !('0' in day().shown)
             && request.resource.data.diff(resource.data).affectedKeys().size() <= 1
             && request.resource.data.keys().toSet() == resource.data.keys().toSet();
           allow delete: if signedIn() && trip().ownerId == me();
         }
         match /vote/{uid} {
           allow read: if isMemberOf(trip()) && (me() == uid || day().phase != 'play');
+          // 劇本殺第二天中午押的答案：最後一封信打開前押一次，押了不能改
+          function betOk(d, was) {
+            return d.get('bet', -1) == was.get('bet', -1)
+              || (!('bet' in was) && d.bet is int && d.bet >= 0 && d.bet <= 5 && day().mode == 'script' && 'from' in day() && !('4' in day().shown));
+          }
           allow create, update: if me() == uid && playing()
-            && request.resource.data.keys().hasOnly(['v', 'who', 'task', 'jobs', 'done'])
+            && request.resource.data.keys().hasOnly(['v', 'who', 'task', 'jobs', 'done', 'a', 'bet'])
+            && betOk(request.resource.data, resource == null ? {} : resource.data)
+            && request.resource.data.get('a', []) is list && request.resource.data.get('a', []).size() <= 5
             && shortText(request.resource.data.get('who', ''), 128) && shortText(request.resource.data.get('task', ''), 12)
             && request.resource.data.get('jobs', {}) is map && request.resource.data.get('jobs', {}).size() <= 6
             && request.resource.data.get('done', false) is bool;
