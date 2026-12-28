@@ -43,7 +43,7 @@ export function checkBeforeArchive(tripId: string): ArchiveCheck {
     if (trip.settlement) {
         out.unpaid = (trip.settlement.transfers || []).filter((_: unknown, i: number) => !trip.settlement.paid?.[String(i)])
     } else {
-        out.unsettled = calculateSettlement(expensesInCurrency(trip.expenses || [], currency, currencies), trip.travelers || []).transfers.length
+        out.unsettled = calculateSettlement(expensesInCurrency(trip.expenses || [], currency, currencies), trip.travelers || [], currency).transfers.length
     }
     return out
 }

@@ -18,6 +18,8 @@
         </button>
       </header>
 
+      <ExpenseClashCard />
+
       <!-- 手機：總支出卡＋「更多」展開其餘統計 -->
       <div v-if="compact" class="rounded-[18px] bg-[#2E2C29] text-white px-[18px] py-4">
         <div class="flex items-end gap-3">
@@ -172,6 +174,7 @@
               </button>
             </div>
 
+            <p v-if="lock && syncState.heldExpenses" class="mb-3 rounded-[14px] bg-[#F3D06B] text-[#2E2C29] px-3.5 py-2.5 text-[13px] font-bold" data-test="settle-held">這台裝置有 {{ syncState.heldExpenses }} 筆記帳的修改沒算進這次結算。取消結算就會自動上傳，再結算一次。</p>
             <!-- 已結算：記帳鎖住，逐筆轉帳、標記已轉帳 -->
             <template v-if="lock">
               <div class="mb-3 rounded-[14px] bg-white/5 px-3.5 py-2.5 text-[13px] text-[#D7D2C6] flex items-center gap-2" data-test="settle-locked">
@@ -236,7 +239,8 @@
                         <font-awesome-icon icon="fa-solid fa-check" class="mr-1" />已轉帳
                       </button>
                     </div>
-                    <p v-if="!accFor(t)" class="mt-2 text-xs text-[#D7D2C6]">{{ nm(t.to) }} 還沒填收款帳號，點右上角「收款帳號」就能加。</p>
+                    <p v-if="disputed.has(t.to)" class="mt-2 text-xs text-[#F3D06B]" :data-test="`transfer-disputed-${i}`">有兩個帳號都選了「我是{{ nm(t.to) }}」，先不顯示收款帳號。請先當面問本人，再到「設定 → 成員與邀請」改正。</p>
+                    <p v-else-if="!accFor(t)" class="mt-2 text-xs text-[#D7D2C6]">{{ nm(t.to) }} 還沒填收款帳號，點右上角「收款帳號」就能加。</p>
                   </template>
                 </div>
               </div>
@@ -305,18 +309,20 @@ import { computed, reactive, ref } from 'vue'
 import { storeToRefs } from 'pinia'
 import { useTripStore } from '../../stores/trip'
 import type { Expense, PaymentAccount } from '../../stores/types'
-import { calculateSettlement, expensesInCurrency, isSettlement, spendingOnly, transferText, type SettlementTransfer } from '../../utils/settlementUtil'
+import { calculateSettlement, expensesInCurrency, isSettlement, moneyText, spendingOnly, transferText, type SettlementTransfer } from '../../utils/settlementUtil'
 import { useNotificationStore } from '../../stores/notification'
 import PaymentAccountsModal from './PaymentAccountsModal.vue'
 import { useTravelerLinks } from '../../composables/useTravelerLinks'
 import { toAccountList, pickAccount, accountLabel } from '../../utils/payment'
 import TransferQrModal from './TransferQrModal.vue'
-import { lockSettlement, setTransferPaid, unlockSettlement } from '../../services/settlement'
+import { lockSettlement, NotReady, setTransferPaid, unlockSettlement } from '../../services/settlement'
+import { syncState } from '../../services/cloudSync'
 import { canBuildTwqr } from '../../utils/twqr'
 import { convertAmount } from '../../utils/eventForm'
 import { categoryStyle } from './categoryStyle'
 import BudgetCard from '../budget/BudgetCard.vue'
 import { hasBudget } from '../../utils/budget'
+import ExpenseClashCard from './ExpenseClashCard.vue'
 import RefundCard from '../refund/RefundCard.vue'
 import RefundSheet from '../refund/RefundSheet.vue'
 import { isRefund } from '../../utils/taxRefund'
@@ -335,9 +341,9 @@ const { expenses, travelers } = storeToRefs(store)
 
 // 所有統計換算成預設幣別（原本固定當成日圓，台幣記帳會直接相加）
 const base = computed(() => (store.currencies[store.settings.currency] ? store.settings.currency : 'JPY'))
-const yen = (n: number) => (store.currencies[base.value]?.symbol || '¥') + Math.round(n || 0).toLocaleString()
+const yen = (n: number) => (store.currencies[base.value]?.symbol || '¥') + moneyText(n, base.value)
 /** 單筆記帳用自己的幣別顯示 */
-const money = (e: Expense) => (store.currencies[e.currency || 'JPY']?.symbol || '') + Math.round(e.amount || 0).toLocaleString()
+const money = (e: Expense) => (store.currencies[e.currency || 'JPY']?.symbol || `${e.currency} `) + moneyText(e.amount, e.currency || 'JPY')
 /** 換算成預設幣別（含還款紀錄，結算用） */
 const allInBase = computed(() => expensesInCurrency(expenses.value, base.value, store.currencies))
 /** 只算真正的花費（統計用，不含「A 轉帳給 B」） */
@@ -345,7 +351,7 @@ const inBase = computed(() => spendingOnly(allInBase.value))
 const shortDate = (d: string) => (d || '').replace(/^\d{4}[-/]/, '').replace('-', '/')
 const twdRate = computed(() => (store.currencies['TWD'] && base.value !== 'TWD' ? convertAmount(1, base.value, 'TWD', store.currencies) : 0))
 /** 旅伴 ID → 顯示名稱 */
-const { byTraveler, myTraveler } = useTravelerLinks()
+const { byTraveler, disputed, myTraveler } = useTravelerLinks()
 const nm = (id: string) => store.nameOf(id)
 const me = computed(() => myTraveler.value || travelers.value[0] || '我')
 
@@ -395,13 +401,15 @@ const splitText = (e: Expense) => {
   return people.map(nm).join('、')
 }
 
-const settlement = computed(() => calculateSettlement(allInBase.value, travelers.value))
+const settlement = computed(() => calculateSettlement(allInBase.value, travelers.value, base.value))
 
 // --- 收款帳號、快速轉帳、標記已轉帳 ---
 const notify = useNotificationStore()
 const accountsOpen = ref(false)
 /** 綁定帳號的旅伴用本人在「設定 → 信用卡與收款帳號」填的；沒綁定或本人沒填才用這趟行程代填的 */
 const accountsOf = (name: string): PaymentAccount[] => {
+  // 兩個帳號都說自己是這位旅伴：不知道哪個帳號才對，都不顯示
+  if (disputed.value.has(name)) return []
   const own = byTraveler.value[name]?.payments || []
   return own.length ? own : toAccountList(store.settings.paymentAccounts?.[name])
 }
@@ -462,7 +470,7 @@ const refundOpen = ref(false)
 const showRefund = computed(() => store.destination.id === 'jp' || store.expenses.some(isRefund))
 const lockTransfers = computed<SettlementTransfer[]>(() => (lock.value?.transfers || []).map(t => ({ from: t.from, to: t.to, amount: t.amount })))
 const lockCurrency = computed(() => lock.value?.currency || base.value)
-const lockMoney = (n: number) => (store.currencies[lockCurrency.value]?.symbol || '') + Math.round(n || 0).toLocaleString()
+const lockMoney = (n: number) => (store.currencies[lockCurrency.value]?.symbol || '') + moneyText(n, lockCurrency.value)
 const lockTwdRate = computed(() => (store.currencies['TWD'] && lockCurrency.value !== 'TWD' ? convertAmount(1, lockCurrency.value, 'TWD', store.currencies) : 0))
 const lockToTwd = (n: number) => (lockCurrency.value === 'TWD' ? Math.round(n) : lockTwdRate.value ? Math.round(n * lockTwdRate.value) : 0)
 const isPaid = (i: number) => !!lock.value?.paid?.[String(i)]
@@ -484,7 +492,7 @@ async function doLock() {
     if (await lockSettlement(settlement.value.transfers, base.value)) notify.add('已結算，記帳已鎖住', 'success', 2500)
   } catch (e) {
     console.warn('結算失敗', e)
-    notify.add('結算失敗，請稍後再試', 'error', 3000)
+    notify.add(e instanceof NotReady ? e.message : '結算失敗，請稍後再試', 'error', 3000)
   }
 }
 async function doUnlock() {
@@ -493,7 +501,7 @@ async function doUnlock() {
     if (await unlockSettlement()) notify.add('已取消結算，可以再改記帳', 'success', 2500)
   } catch (e) {
     console.warn('取消結算失敗', e)
-    notify.add('取消結算失敗，請稍後再試', 'error', 3000)
+    notify.add(e instanceof NotReady ? e.message : '取消結算失敗，請稍後再試', 'error', 3000)
   }
 }
 async function togglePaid(i: number, paid: boolean) {

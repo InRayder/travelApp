@@ -211,9 +211,9 @@ const analyze = async () => {
 }
 
 const saveExpense = (data: Expense) => {
-  store.addExpenseRecord(data)
+  const ok = store.addExpenseRecord(data)
   expenseOpen.value = false
-  notify.add('已記帳', 'success')
+  if (ok) notify.add('已記帳', 'success')
 }
 
 const say = (text: string) => speak(text, store.destination.language, voiceFor(store.destination.language, store.settings.voiceURI))

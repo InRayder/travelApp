@@ -16,6 +16,13 @@ export function useTravelerLinks() {
     const members = computed<MemberInfo[]>(() =>
         tripList.activeTrip?.cloud && syncState.tripId === tripList.activeTrip.id ? syncState.members : [])
 
+    /** 被兩個以上帳號認領的旅伴：分不出誰才是本人，收款帳號不能用 */
+    const disputed = computed(() => {
+        const seen = new Set<string>(), twice = new Set<string>()
+        for (const m of members.value) if (m.traveler) (seen.has(m.traveler) ? twice : seen).add(m.traveler)
+        return twice
+    })
+
     /** 旅伴 ID → 連結的成員 */
     const byTraveler = computed(() => {
         const map: Record<string, MemberInfo> = {}
@@ -36,5 +43,5 @@ export function useTravelerLinks() {
         return ''
     })
 
-    return { members, byTraveler, myTraveler }
+    return { members, byTraveler, disputed, myTraveler }
 }

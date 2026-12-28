@@ -49,6 +49,7 @@
                     <template v-if="v.type === 'update'">{{ ' ' }}<del class="text-[#6E695F]">{{ l.from || '沒有' }}</del> 改成</template>
                     {{ ' ' }}<strong>{{ l.to || '清掉' }}</strong>
                     {{ ' ' }}<a v-if="l.map" :href="l.map" target="_blank" rel="noopener" class="inline-block py-2 -my-2 font-bold text-[#23577F] underline underline-offset-2">看地圖</a>
+                    <a v-if="l.web" :href="l.web" target="_blank" rel="noopener noreferrer" class="inline-block py-2 -my-2 font-bold text-[#23577F] underline underline-offset-2">看來源（{{ siteOf(l.web) }}）</a>
                   </span>
                   <span v-if="NOTE[v.state]" class="mt-1 block text-sm font-bold text-[#A35A00]" :data-test="`state-${i}`">{{ NOTE[v.state] }}</span>
                 </span>
@@ -116,6 +117,7 @@ const dateText = (t: number) => new Date(t).toLocaleString('zh-TW', { month: 'nu
 const dayText = (day: number) => `第 ${day + 1} 天${store.days[day]?.dateStr ? ` ${store.days[day].dateStr}` : ''}`
 
 const viewsOf = (p: TripProposal) => p.changes.map(c => viewChange(store.days, c))
+const siteOf = (url: string) => new URL(url).hostname.replace(/^www\./, '')
 const usable = (v: ChangeView) => v.state === 'ok' || v.state === 'changed'
 const isPicked = (p: TripProposal, i: number, v: ChangeView) => usable(v) && (picks[`${p.id}:${i}`] ?? v.state === 'ok')
 const picked = (p: TripProposal) => { const views = viewsOf(p); return p.changes.filter((_, i) => isPicked(p, i, views[i])) }
@@ -146,7 +148,7 @@ watch(() => connectorState.proposals.find(p => p.id === wanted.value && hasTrip(
   if (id !== store.id) openTrip(id)
 }, { immediate: true })
 
-const content = () => JSON.stringify([store.id, store.days.map(d => d.events), store.backups])
+const content = () => JSON.stringify([store.id, store.days.map(d => [d.events, d.lastTrain]), store.backups])
 /** 套用後行程又改過，復原會蓋掉新改的，就不給了 */
 const canUndo = computed(() => done.value?.after === content())
 

@@ -16,7 +16,9 @@
           </div>
         </div>
 
-        <fieldset :disabled="locked" class="min-w-0 disabled:opacity-60 space-y-5 overflow-y-auto flex-1 pb-6 px-1 hide-scrollbar">
+        <!-- 捲動要放在外層：fieldset 自己捲不動，下面的欄位會被按鈕蓋住 -->
+        <div class="flex-1 min-h-0 overflow-y-auto overscroll-contain hide-scrollbar" data-test="expense-scroll">
+        <fieldset :disabled="locked" class="min-w-0 disabled:opacity-60 space-y-5 pb-6 px-1">
           <!-- Amount -->
           <div class="relative">
             <label class="text-xs font-bold text-gray-500 block mb-1">金額</label>
@@ -91,8 +93,10 @@
             </div>
           </div>
         </fieldset>
+        </div>
 
         <p v-if="locked" class="shrink-0 mb-3 rounded-xl bg-[#FFF6DB] text-[#7A5B00] text-sm px-3 py-2 flex items-center gap-2" data-test="expense-locked"><font-awesome-icon icon="fa-solid fa-lock" />已經結算，記帳鎖住了，只能查看。要修改請先到結算區「取消結算」。</p>
+        <p v-if="tried && problem" class="shrink-0 mb-3 rounded-xl bg-[#FDECEC] text-[#C2363B] text-sm font-bold px-3 py-2" role="alert" data-test="expense-problem">{{ problem }}</p>
         <div class="pt-4 border-t border-gray-100 flex gap-3 shrink-0">
           <button @click="emit('close')" class="flex-1 py-3 rounded-xl bg-gray-100 text-gray-600 font-bold">{{ locked ? '關閉' : '取消' }}</button>
           <button v-if="!locked" @click="save" class="flex-[2] py-3 rounded-xl bg-jp-accent-green text-white font-bold shadow-lg shadow-green-500/30">儲存支出</button>
@@ -106,7 +110,7 @@
         <header class="shrink-0 flex items-center gap-2 px-8 pt-[max(24px,env(safe-area-inset-top))] pb-4">
           <span class="w-11 h-11 rounded-2xl bg-jp-accent-green text-white flex items-center justify-center shrink-0"><font-awesome-icon icon="fa-solid fa-yen-sign" /></span>
           <h3 class="flex-1 min-w-0 text-[24px] font-black truncate">{{ locked ? '查看支出' : initialData?.id ? '編輯支出' : '新增支出' }}</h3>
-          <button v-if="initialData && !locked" type="button" class="h-10 px-3.5 rounded-xl border border-[#E5DFCE] bg-white text-sm text-[#55504A] flex items-center gap-1.5 hover:border-red-300 hover:text-red-600" @click="emit('delete')">
+          <button v-if="initialData?.id && !locked" type="button" class="h-10 px-3.5 rounded-xl border border-[#E5DFCE] bg-white text-sm text-[#55504A] flex items-center gap-1.5 hover:border-red-300 hover:text-red-600" @click="emit('delete')">
             <font-awesome-icon icon="fa-solid fa-trash" />刪除
           </button>
           <button type="button" class="w-10 h-10 rounded-xl text-[#6E695F] hover:bg-[#F6F3EA] flex items-center justify-center" aria-label="關閉" @click="emit('close')">
@@ -114,7 +118,8 @@
           </button>
         </header>
 
-        <fieldset :disabled="locked" class="min-w-0 disabled:opacity-60 flex-1 min-h-0 overflow-y-auto px-8 pb-6 flex flex-col gap-5">
+        <div class="flex-1 min-h-0 overflow-y-auto overscroll-contain" data-test="expense-scroll">
+        <fieldset :disabled="locked" class="min-w-0 disabled:opacity-60 px-8 pb-6 flex flex-col gap-5">
           <!-- 金額：大字置中，幣別用切換鈕 -->
           <section class="rounded-[20px] bg-white border border-[#EEE8D8] px-6 py-5">
             <div class="flex items-center gap-2">
@@ -210,8 +215,10 @@
             </section>
           </div>
         </fieldset>
+        </div>
 
         <p v-if="locked" class="shrink-0 mx-8 mb-3 rounded-xl bg-[#FFF6DB] text-[#7A5B00] text-sm px-3 py-2 flex items-center gap-2" data-test="expense-locked"><font-awesome-icon icon="fa-solid fa-lock" />已經結算，記帳鎖住了，只能查看。要修改請先到結算區「取消結算」。</p>
+        <p v-if="tried && problem" class="shrink-0 mx-8 mb-3 rounded-xl bg-[#FDECEC] text-[#C2363B] text-sm font-bold px-3 py-2" role="alert" data-test="expense-problem">{{ problem }}</p>
         <footer class="shrink-0 flex justify-end gap-3 px-8 pt-4 pb-[max(20px,env(safe-area-inset-bottom))] border-t border-[#ECE6D6]">
           <button type="button" class="h-12 px-8 rounded-xl bg-[#F1EDE2] text-[#55504A] font-bold" @click="emit('close')">{{ locked ? '關閉' : '取消' }}</button>
           <button v-if="!locked" type="button" class="h-12 px-10 rounded-xl bg-jp-accent-green text-white font-bold shadow-lg shadow-green-500/30" @click="save">儲存支出</button>
@@ -232,6 +239,7 @@ import { tripPhase } from '../utils/today'
 import ExpenseCardPick from './cards/ExpenseCardPick.vue'
 import ExpenseRefundPick from './refund/ExpenseRefundPick.vue'
 import { myCards } from '../services/myCards'
+import { moneyDecimals } from '../utils/settlementUtil'
 
 const props = defineProps<{
   isOpen: boolean
@@ -292,6 +300,8 @@ watch(() => props.isOpen, (newVal) => { if (newVal) loadForm() })
 function loadForm() {
   {
     fixedTravelers.value.clear()
+    tried.value = false
+    saved = false
     if (props.initialData) {
       // 原封不動帶入已存的分攤，不重新計算
       form.value = JSON.parse(JSON.stringify(props.initialData))
@@ -302,7 +312,7 @@ function loadForm() {
       if (!form.value.id && !form.value.date) form.value.date = defaultExpenseDate()
     } else {
       form.value = {
-        id: Date.now().toString(),
+        id: crypto.randomUUID(),
         title: '', 
         amount: 0, 
         currency: store.settings.currency, 
@@ -324,20 +334,26 @@ function loadForm() {
 
 
 
+/** 按過儲存才顯示哪裡沒填 */
+const tried = ref(false)
+/** 已經送出過：面板收起來的動畫還在跑時又點一次，不要記成兩筆 */
+let saved = false
+
+/** 把金額平均分給這些人，除不盡的從第一位開始各多一塊（有小數的幣別是一分），加起來剛好 */
+const splitEvenly = (total: number, people: string[]) => {
+  const unit = moneyDecimals(form.value.currency) || !Number.isInteger(form.value.amount) ? 100 : 1
+  const all = Math.round((Number(total) || 0) * unit)
+  const each = Math.floor(all / people.length)
+  const extra = all - each * people.length
+  people.forEach((t, i) => { form.value.customShares![t] = (each + (i < extra ? 1 : 0)) / unit })
+}
+
 const fixedTravelers = ref<Set<string>>(new Set())
 
 const initCustomShares = () => {
-  const total = form.value.amount
-  const count = store.travelers.length
-  if (count === 0) return
-  
-  const avg = Math.floor(total / count)
-  const remainder = total % count
-  
+  if (!store.travelers.length) return
   if (!form.value.customShares) form.value.customShares = {}
-  store.travelers.forEach((t, i) => {
-    form.value.customShares![t] = avg + (i < remainder ? 1 : 0)
-  })
+  splitEvenly(form.value.amount, store.travelers)
   fixedTravelers.value.clear()
 }
 
@@ -348,23 +364,14 @@ const recalculateShares = () => {
     
     fixed.forEach(p => {
         if (form.value.customShares) {
-            fixedSum += (form.value.customShares[p] || 0)
+            fixedSum += (Number(form.value.customShares[p]) || 0)
         }
     })
     
     const remainingAmount = total - fixedSum
     const others = store.travelers.filter(t => !fixedTravelers.value.has(t))
     
-    if (others.length > 0) {
-        const avg = Math.floor(remainingAmount / others.length)
-        const remainder = remainingAmount % others.length
-        
-        others.forEach((t, i) => {
-            if (form.value.customShares) {
-                form.value.customShares[t] = avg + (i < remainder ? 1 : 0)
-            }
-        })
-    }
+    if (others.length > 0) splitEvenly(remainingAmount, others)
 }
 
 const onShareChange = (person: string) => {
@@ -421,9 +428,21 @@ const toggleInvolved = (person: string) => {
 /** 已結算：記帳鎖住，只能看 */
 const locked = computed(() => !!store.settlement)
 
+/** 還不能儲存的原因；都填好了是空字串 */
+const problem = computed(() => {
+  const f = form.value, amount = Number(f.amount)
+  if (!amount || !Number.isFinite(amount)) return '還沒填金額'
+  if (!f.title?.trim()) return '還沒填項目名稱'
+  if (!f.payer) return '還沒選誰付錢'
+  if (f.splitMethod === 'average' && !f.involved?.length) return '至少要選一個人分攤'
+  if (shareDiff.value !== 0) return '分攤加起來和總金額不一樣，調整後再儲存'
+  if (f.splitMethod === 'custom' && Object.values(f.customShares || {}).some(v => Number(v) * amount < 0)) return '有人的分攤變成負的，檢查一下每個人的金額'
+  return ''
+})
+
 const save = () => {
-  if (!form.value.title || form.value.amount === undefined) return
-  if (shareDiff.value !== 0) return
+  tried.value = true
+  if (saved || problem.value) return
   // 深拷貝：存進 store 的資料不能和這個表單共用同一個物件，否則之後表單變動會改到已存的記帳
   const data = JSON.parse(JSON.stringify(form.value)) as Expense
   if (data.splitMethod === 'custom') {
@@ -436,6 +455,7 @@ const save = () => {
   if (!data.card || !data.cardBonus) delete data.cardBonus
   // 改成不是日圓就不算退稅
   if (!data.refund?.by || data.currency !== 'JPY') delete data.refund
+  saved = true
   emit('save', data)
 }
 </script>

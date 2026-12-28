@@ -80,7 +80,7 @@ const openEditExpense = (exp: Expense, idx: number) => {
 const saveExpense = (data: Expense) => {
   if (editingIndex.value !== -1) {
     // 編輯現有 - 使用封裝的 action
-    store.updateExpense(editingExpense.value?.id, editingIndex.value, data)
+    store.updateExpense(editingExpense.value?.id, editingIndex.value, data, editingExpense.value)
   } else {
     // 新增 - 使用封裝的 action
     store.addExpenseRecord(data)

@@ -5,7 +5,7 @@ import { computed } from 'vue'
 import { useTripStore } from '../../stores/trip'
 
 vi.mock('../../composables/useTravelerLinks', () => ({
-    useTravelerLinks: () => ({ members: computed(() => []), myTraveler: computed(() => ''), byTraveler: computed(() => ({})) })
+    useTravelerLinks: () => ({ disputed: computed(() => new Set()), members: computed(() => []), myTraveler: computed(() => ''), byTraveler: computed(() => ({})) })
 }))
 import AccountingDashboard from '../tablet/AccountingDashboard.vue'
 

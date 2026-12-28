@@ -655,7 +655,7 @@ const budgetByCategory = computed(() => {
     .map(([id, amount]) => ({ id, label: categoryLabel(id), amount, percent: Math.round((amount / total) * 100) }))
     .sort((a, b) => b.amount - a.amount)
 })
-const settlement = computed(() => calculateSettlement(allExpensesInBase.value, store.travelers))
+const settlement = computed(() => calculateSettlement(allExpensesInBase.value, store.travelers, store.settings.currency))
 
 // --- Footer / Print ------------------------------------------------------
 const generatedAt = computed(() => new Date().toLocaleDateString('zh-TW'))

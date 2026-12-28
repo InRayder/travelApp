@@ -13,7 +13,7 @@
         <div class="text-xs font-bold text-gray-600">匯率設定 (1 {{ rateBase }} = ? TWD)</div>
         <div class="flex items-center gap-2">
           <input 
-            :disabled="!store.canEditTrip"
+            :disabled="!store.canEditTrip || !!store.settlement"
             aria-label="匯率"
             type="number" 
             :value="twdPerBase" 
