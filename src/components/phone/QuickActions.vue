@@ -1,17 +1,17 @@
 <template>
   <!-- 阿琵：點一下或按住打開扇形，按住滑到要的再放開也行 -->
-  <Transition name="veil"><div v-if="phone.fan" class="fixed inset-0 bg-[#2E2C29]/[.86]" :style="{ zIndex: base }" @click="phone.fan = false"></div></Transition>
-  <div ref="fan" class="fan fixed left-1/2 w-0 h-0" :class="phone.fan ? 'is-on' : ''" :style="{ zIndex: base + 2 }" :inert="!phone.fan" data-test="quick-fan">
+  <Transition name="veil"><div v-if="phone.fan" class="fixed inset-0 bg-[#2E2C29]/[.86]" :style="{ zIndex: z.veil }" @click="phone.fan = false"></div></Transition>
+  <div ref="fan" class="fan fixed left-1/2 w-0 h-0" :class="phone.fan ? 'is-on' : ''" :style="{ zIndex: z.fan }" :inert="!phone.fan" data-test="quick-fan">
     <template v-for="(a, i) in actions" :key="i">
       <button v-if="a" type="button" class="fan-item" :class="hot === i ? 'is-hot' : ''" :style="spot(POS[i])" :data-test="`quick-${a.id}`" @click="emit('run', a)">
         <span><font-awesome-icon :icon="a.icon" /></span><b class="max-w-[84px] truncate">{{ a.label }}</b>
       </button>
     </template>
-    <button type="button" class="fan-item fan-edit" :style="spot([0, -282])" data-test="quick-custom" @click="openSheet('custom')"><font-awesome-icon icon="fa-solid fa-pen" class="text-xs" />自訂</button>
+    <button type="button" class="fan-item fan-edit" :style="spot([0, -282])" data-test="quick-custom" @click="custom"><font-awesome-icon icon="fa-solid fa-pen" class="text-xs" />自訂</button>
   </div>
   <button
     type="button" class="apei fixed left-1/2 w-[74px] h-[74px] -ml-[37px] rounded-full bg-[#E6B422] border-[5px] border-[#2E2C29] overflow-hidden"
-    :style="{ zIndex: base + 3 }" aria-label="阿琵的快速動作" :aria-expanded="phone.fan" data-tour="quick" data-test="quick-button"
+    :style="{ zIndex: z.apei }" aria-label="阿琵的快速動作" :aria-expanded="phone.fan" data-tour="quick" data-test="quick-button"
     @pointerdown="down" @pointermove="move" @pointerup="up" @pointercancel="cancel" @click="onClick" @contextmenu.prevent
   >
     <NavAvatar v-if="homeBack === 'weather'" class="absolute inset-0 pointer-events-none" />
@@ -23,12 +23,14 @@
 </template>
 
 <script setup lang="ts">
-import { onBeforeUnmount, ref } from 'vue'
+import { computed, onBeforeUnmount, ref } from 'vue'
 import NavAvatar from '../tablet/NavAvatar.vue'
 import { homeBack } from '../../services/homeBack'
 import { AP_SITTING } from '../mascot/apei'
 import type { QuickAction } from '../../utils/quickPrefs'
 import { useHomeApei } from '../../composables/useHomeApei'
+import { settingsLayer } from '../../composables/useZIndex'
+import { useTripStore } from '../../stores/trip'
 import { buzz, openSheet, phone } from '../../composables/usePhone'
 
 /** 五格，空著的是 null */
@@ -36,8 +38,18 @@ const props = defineProps<{ actions: (QuickAction | null)[] }>()
 const emit = defineEmits<{ run: [a: QuickAction] }>()
 
 const { doll, backdrop } = useHomeApei()
-/** 導覽列是 50 */
-const base = 49
+const store = useTripStore()
+/**
+ * 平常導覽列是 50。設定開著時疊在設定上面：收著的阿琵跟導覽列同一層（設定 +1），
+ * 才不會蓋住「更多」（+2、+3）和跳出來的視窗；打開扇形時導覽列升到 +2（BottomNav）。
+ */
+const z = computed(() => {
+  const s = settingsLayer.value
+  if (!s) return { veil: 49, fan: 51, apei: 52 }
+  return phone.fan ? { veil: s + 1, fan: s + 3, apei: s + 4 } : { veil: s + 1, fan: s + 1, apei: s + 1 }
+})
+/** 自訂完會回到扇形，設定先關掉 */
+const custom = () => { if (store.isSettingsOpen) store.setSettingsOpen(false); openSheet('custom') }
 const POS: [number, number][] = [[-140, -80], [-84, -160], [0, -196], [84, -160], [140, -80]]
 const spot = ([x, y]: [number, number]) => ({ '--x': `${x}px`, '--y': `${y}px` })
 /** 手指離圖示多近算選到 */
@@ -90,7 +102,7 @@ function cancel() {
   hot.value = -1
   phone.fan = false
 }
-/** 設定打開時會整個收起來（PhoneHost），扇形不能留著，不然導覽列點不動 */
+/** 換到沒有底部選單的頁面時，扇形不能留著，不然回來導覽列點不動 */
 onBeforeUnmount(cancel)
 /** 鍵盤和螢幕報讀按的，沒有經過 pointer */
 const onClick = (e: MouseEvent) => { if (!e.detail) phone.fan = !phone.fan }
