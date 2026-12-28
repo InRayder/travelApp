@@ -9,6 +9,7 @@
       <div class="mt-2 flex flex-wrap gap-x-4 gap-y-2"><span v-for="r in left" :key="r.n" class="flex items-center gap-1.5"><i class="block [&_svg]:h-12 [&_svg]:w-10" v-html="r.art"></i>{{ r.n }}</span></div>
       <p class="mt-2 leading-relaxed">每封信換人撿，只有撿到的人看得到，要貼哪幾句自己決定。晚上開會前才全部攤開。</p>
     </section>
+    <HowToWin :day="day" />
     <button type="button" class="btn" data-test="sofar-go" @click="emit('done')">開始第二天</button>
   </div>
 </template>
@@ -18,6 +19,7 @@ import { computed } from 'vue'
 import { inCity, onePhone, secret } from '../../services/secret'
 import type { SecretDay } from '../../utils/secret'
 import { checks, scriptOf } from '../../utils/secretScript'
+import HowToWin from './HowToWin.vue'
 import PhoneNeed from './PhoneNeed.vue'
 import { roleArt } from './scriptArt'
 

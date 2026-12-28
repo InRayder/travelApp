@@ -15,6 +15,7 @@
         <p class="leading-relaxed">兩個證人裡有一個說謊。{{ items.length < 4 ? '下面的東西只有你看得到，要說給大家聽，才拼得出真相。' : '證物都由你保管。' }}</p>
         <CaseItems :day="day" :uid="uid" />
       </template>
+      <HowToWin :day="day" />
     </template>
   </SheetOver>
 </template>
@@ -25,6 +26,7 @@ import { boxOn, onePhone } from '../../services/secret'
 import type { SecretDay } from '../../utils/secret'
 import { holds } from '../../utils/secretCase'
 import CaseItems from './CaseItems.vue'
+import HowToWin from './HowToWin.vue'
 import SheetOver from './SheetOver.vue'
 import { doll } from './art'
 import { caseOf } from './story'

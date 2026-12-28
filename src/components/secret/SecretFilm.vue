@@ -10,6 +10,7 @@
       <p v-for="t in brief.tx" :key="t" class="leading-relaxed">{{ fill(t) }}</p>
       <div v-if="cast.length" class="grid grid-cols-3 gap-2" data-test="film-cast"><div v-for="r in cast" :key="r.n" class="rounded-2xl bg-[#F3ECDA] px-1 py-2 text-center text-[15px] leading-tight"><i class="block [&_svg]:h-[78px] [&_svg]:w-full" v-html="r.art"></i>{{ r.n }}<b class="block truncate">{{ r.who || '明天才到' }}</b></div></div>
       <p class="rounded-2xl bg-[#FBF0CB] px-4 py-2.5"><small class="block text-[13px] text-[#A5312A]">今天的目標</small>{{ fill(brief.go) }}</p>
+      <HowToWin v-if="!hasTasks(day)" :day="day" />
       <button type="button" class="btn" data-test="secret-film-go" @click="emit('done')">{{ again ? '看完了' : '接下任務' }}</button>
       <button type="button" class="btn line" @click="replay">再看一次短片</button>
     </template>
@@ -23,8 +24,9 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 import { inCity } from '../../services/secret'
-import { fillN, storyOf, type SecretDay } from '../../utils/secret'
+import { fillN, hasTasks, storyOf, type SecretDay } from '../../utils/secret'
 import { scriptOf } from '../../utils/secretScript'
+import HowToWin from './HowToWin.vue'
 import PhoneNeed from './PhoneNeed.vue'
 import SoundButton from './SoundButton.vue'
 import { BRIEF, FILMS, SCENE_SEC } from './films'

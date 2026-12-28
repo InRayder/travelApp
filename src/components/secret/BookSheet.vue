@@ -24,6 +24,7 @@
       </template>
     </div>
     <p class="leading-relaxed text-[15px]">點一句話選起來，一次選一句，哪些重要要自己判斷。{{ bk !== role ? `這一章只有你看得到，${got > 0 ? `還可以貼 ${got} 句，要貼哪句由你決定。` : '兩句都貼完了。'}晚上開會前會全部攤開。` : left > 0 ? `現在還可以貼 ${left} 句。貼出去收不回來，但大家都知道這是真的。` : quota(day) ? '目前可以貼的都貼完了，其他的可以用說的。' : '第一封信打開後，才能貼到案件板。' }}</p>
+    <HowToWin :day="day" :uid="uid" />
     <p v-if="bk === role" class="text-[15px] opacity-80">不想說的事，別人問了可以不承認。沒貼出去，晚上多 1 <span class="star">★</span>。</p>
   </SheetOver>
 </template>
@@ -33,6 +34,7 @@ import { computed, ref } from 'vue'
 import { inCity, onePhone, postLine, setPub } from '../../services/secret'
 import type { SecretDay } from '../../utils/secret'
 import { asMine, chapters, foundBy, foundLeft, lineId, mayPost, parseLine, postLeft, prizes, quota, roleAt, scriptOf } from '../../utils/secretScript'
+import HowToWin from './HowToWin.vue'
 import SheetOver from './SheetOver.vue'
 import { chapterPic, roleArt } from './scriptArt'
 import { useAct } from './useAct'

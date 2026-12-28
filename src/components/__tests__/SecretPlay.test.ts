@@ -14,6 +14,7 @@ import SecretPlot from '../secret/SecretPlot.vue'
 import CaseSheet from '../secret/CaseSheet.vue'
 import BookSheet from '../secret/BookSheet.vue'
 import CaseBoard from '../secret/CaseBoard.vue'
+import { goalOf } from '../secret/story'
 import SecretBet from '../secret/SecretBet.vue'
 import SecretSoFar from '../secret/SecretSoFar.vue'
 import SecretRecap from '../secret/SecretRecap.vue'
@@ -100,6 +101,17 @@ describe('祕密行動：偵探任務和劇本殺', () => {
     expect(day().end!.stars[cop]).toBeGreaterThanOrEqual(5)
   })
 
+  it('想騙大家的角色：讀到那一章之後，自己的本子才寫不一樣的贏法，別人看到的都一樣', async () => {
+    await setSecretOn(true, 'one')
+    const all = ['x', 'y', 'z', 'p', 'q']
+    await startSecretDay(DATE, 'script', all, { sc: 's5' })
+    const bad = day().players[scriptOf(day()).bad!], other = day().players[0]
+    expect(goalOf(day(), bad)).toEqual(goalOf(day()))
+    await openLetters(DATE, ['1', '2'])
+    expect(goalOf(day(), bad).stars).toEqual([['沒被猜中', 4], ['被猜中了', 2]])
+    expect(goalOf(day(), other)).toEqual(goalOf(day()))
+  })
+
   it('劇本殺人比角色少：第一天答檢查點，第二天補齊本子再說真相，筆記和貼的句子跟著走', async () => {
     const NEXT = '2027-01-05'
     await setSecretOn(true, 'one')
@@ -129,6 +141,8 @@ describe('祕密行動：偵探任務和劇本殺', () => {
     await startSecretDay(NEXT, 'script', ['x', 'y'], { cont: day() })
     expect([day(NEXT).from, day(NEXT).players, day(NEXT).post]).toEqual([DATE, day().players, [id]])
     expect(readNotes(notesDay(day(NEXT))).free).toBe('先看時間')
+    // 怎麼贏：第一天只答檢查點，第二天才是真相和押答案
+    expect([goalOf(day()).stars, goalOf(day(NEXT)).stars.map(x => x[1])]).toEqual([[['檢查點，每答對一題', 1]], [2, 1, 1, 1, 1]])
     // 早上的前情提要：昨晚確認的事、還沒解開的問題
     const sofar = mount(SecretSoFar, { props: { day: day(NEXT) }, global: { stubs } }).text()
     for (const t of [...checks(day()).map(x => x[4]), ...c.q.map(q => q[0]), ...c.roles.slice(2).map(r => r.n)]) expect(sofar).toContain(t)
