@@ -31,6 +31,14 @@
               <font-awesome-icon icon="fa-solid fa-check" class="mt-1 w-5 text-[#5E7A3E]" />
               <span><strong>看行程</strong><small>你的雲端行程，也包含旅伴分享給你的：站名、時間、地點、交通、備案</small></span>
             </div>
+            <label v-if="request.scopes.includes(SCOPES.guides)" class="row cursor-pointer">
+              <input v-model="guides" type="checkbox" class="mt-0.5 w-5 h-5 shrink-0 accent-[#E6B422]" data-test="consent-guides">
+              <span><strong>看攻略</strong><small>收集的景點和店家，還有幾個人想去。不會說是誰投的，留言也不給</small></span>
+            </label>
+            <label v-if="request.scopes.includes(SCOPES.lists)" class="row cursor-pointer">
+              <input v-model="lists" type="checkbox" class="mt-0.5 w-5 h-5 shrink-0 accent-[#E6B422]" data-test="consent-lists">
+              <span><strong>看清單</strong><small>要帶的、要買的東西。有寫藥品或私人物品，就不要開</small></span>
+            </label>
             <label v-if="request.scopes.includes(SCOPES.propose)" class="row cursor-pointer">
               <input v-model="propose" type="checkbox" class="mt-0.5 w-5 h-5 shrink-0 accent-[#E6B422]" data-test="consent-propose">
               <span><strong>提出修改</strong><small>{{ app }} 不能直接改。你在這裡看過、按「套用」才會改</small></span>
@@ -41,7 +49,7 @@
             </label>
             <label class="row cursor-pointer">
               <input v-model="notes" type="checkbox" class="mt-0.5 w-5 h-5 shrink-0 accent-[#E6B422]" data-test="consent-notes">
-              <span><strong>也看每一站的備註</strong><small>備註有寫訂位代號或電話，就不要開</small></span>
+              <span><strong>也看備註</strong><small>每一站的備註和攻略的「我的筆記」。有寫訂位代號或電話，就不要開</small></span>
             </label>
           </div>
           <p class="mt-3 text-sm leading-relaxed text-[#5F5A50]">確認碼、花費、收款帳號、信用卡、日記和票券照片都不會給。{{ app }} 看到的內容會留在你和它的對話裡。要停掉，到「設定 → 已連接的服務」按「中斷」。</p>
@@ -72,6 +80,8 @@ const backTo = computed(() => request.value.error !== undefined ? '' : request.v
 
 const propose = ref(true)
 const pages = ref(true)
+const guides = ref(true)
+const lists = ref(false)
 const notes = ref(false)
 const busy = ref(false)
 const error = ref('')
@@ -83,7 +93,7 @@ async function allow() {
   busy.value = true
   error.value = ''
   try {
-    leave(await authorizeApp(route.query, { without: [...(propose.value ? [] : [SCOPES.propose]), ...(pages.value ? [] : [SCOPES.pages])], notes: notes.value }))
+    leave(await authorizeApp(route.query, { without: [...(propose.value ? [] : [SCOPES.propose]), ...(pages.value ? [] : [SCOPES.pages])], also: [...(guides.value ? [SCOPES.guides] : []), ...(lists.value ? [SCOPES.lists] : [])], notes: notes.value }))
   } catch (e) {
     error.value = e instanceof Error ? e.message : '連不上，請再試一次'
     busy.value = false

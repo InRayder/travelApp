@@ -4,7 +4,7 @@
       <span class="w-9 h-9 rounded-lg bg-[#F6E3D6] text-[#8A4B1E] flex items-center justify-center shrink-0"><font-awesome-icon icon="fa-solid fa-comments" /></span>
       <div class="flex-1 min-w-0 text-xs text-gray-600 leading-relaxed">
         <div class="text-sm font-bold text-jp-dark">Claude</div>
-        <p>聊天時可以查你的行程、提出修改，也能幫你做「我的頁面」、口袋書的頁和劇本殺。都要你按了才會用。</p>
+        <p>聊天時可以查你的行程和攻略、提出修改，也能幫你做「我的頁面」、口袋書的頁和劇本殺。都要你按了才會用。</p>
       </div>
     </div>
 
@@ -15,7 +15,7 @@
         <div class="flex-1 min-w-0 text-xs text-gray-600 leading-relaxed">
           <div class="text-sm font-bold text-jp-dark">{{ APP_NAMES[g.kind] }}</div>
           <div>{{ dateText(g.createdAt) }} 連接，上次使用 {{ dateText(g.usedAt, true) }}</div>
-          <div>看得到：站名、時間、地點、交通{{ g.notes ? '、備註' : '' }}</div>
+          <div>看得到：站名、時間、地點、交通{{ g.scopes.includes(SCOPES.guides) ? '、攻略' : '' }}{{ g.scopes.includes(SCOPES.lists) ? '、清單' : '' }}{{ g.notes ? '、備註' : '' }}</div>
           <div>{{ g.scopes.includes(SCOPES.propose) ? '可以提出修改' : '不能提出修改' }}，{{ g.scopes.includes(SCOPES.pages) ? '可以做頁面草稿' : '不能做頁面' }}</div>
         </div>
         <button type="button" class="h-9 px-3 rounded-lg bg-gray-100 text-sm font-bold text-gray-700 shrink-0 disabled:opacity-50" :disabled="busy" :aria-label="`中斷 ${APP_NAMES[g.kind]}`" data-test="conn-revoke" @click="ask(g)">中斷</button>
@@ -30,7 +30,7 @@
         <span class="flex-1 min-w-0"><span class="block text-xs text-gray-500">連接器網址</span><code class="block break-all text-xs select-all" data-test="conn-url">{{ url }}</code></span>
         <button type="button" class="shrink-0 h-9 px-3 rounded-lg bg-white border border-[#DCD4BF] font-bold" data-test="conn-copy" @click="copy">複製</button>
       </div>
-      <p v-if="connectorState.grants.length" class="mt-2 text-xs text-gray-500 leading-relaxed">要改它能看什麼、能不能做頁面：先在這裡中斷，再從那個 App 重新連接一次。</p>
+      <p v-if="connectorState.grants.length" class="mt-2 text-xs text-gray-500 leading-relaxed">要讓它看攻略或清單、改它能做什麼：先在這裡中斷，再從那個 App 重新連接一次。</p>
     </template>
     <p v-else-if="!error" class="mt-2 text-xs text-gray-500">讀取中…</p>
     <p v-if="error" class="mt-2 text-sm font-bold text-[#A33D2B]" role="alert" data-test="conn-error">{{ error }}<button v-if="!connectorState.loaded" type="button" class="ml-2 underline underline-offset-2" @click="load">再試一次</button></p>

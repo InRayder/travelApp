@@ -1,11 +1,13 @@
-/** 聊天 App 提出的行程修改：對到現在的行程、列出前後差別、套用 */
+/** 聊天 App 提出的修改：對到現在的行程、列出前後差別、套用。攻略和清單的在 listProposal.ts */
 import { legText, type OutEvent, type OutTransport } from '../../shared/takeout'
 import { kindName } from '../data/placeKinds'
-import type { Booking, Day, Event, EventDiscount, LastTrain } from '../stores/types'
+import type { Booking, ChecklistCategory, Day, Event, EventDiscount, Guide, LastTrain } from '../stores/types'
 import { cleanBooking, shortDate } from './booking'
 import { cleanDiscount, webUrl } from './discounts'
 import { cleanLastTrain, lastTrainText } from './lastTrain'
+import { applyGuide, applyList, viewGuide, viewList, type GuideChange, type ListChange } from './listProposal'
 import { guessKind, kindOf } from './placeKind'
+import { CATEGORY, mapLink, type ChangeView } from './proposalView'
 import { dayIsoDate } from './today'
 import { diffMinutes } from './time'
 import { distanceKm } from '../services/tripCheck'
@@ -19,26 +21,25 @@ type ProposalSet = Partial<Pick<Event, 'title' | 'time' | 'endTime' | 'location'
     discounts?: EventDiscount[]
 }
 
+export type { ChangeView }
+
 /** 伺服器存的格式（api/_lib/proposals.js）。day、to 從 0 開始；before 是提案當時那一站的樣子 */
-export type ProposalChange =
+type StopChange =
     | { type: 'add'; day: number; set: ProposalSet }
     | { type: 'update'; day: number; id: string; before: OutEvent; to?: number; set: ProposalSet }
     | { type: 'remove'; day: number; id: string; before: OutEvent }
     | { type: 'lastTrain'; day: number; set: LastTrain }
+export type ProposalChange = StopChange | GuideChange | ListChange
 
-export interface ChangeView {
-    type: 'add' | 'update' | 'remove'
-    title: string
-    /** 現在在第幾天；add 是要加到第幾天 */
-    day: number
-    /** map：新圖釘在地圖上的網址；web：查到優惠、末班車的網頁 */
-    lines: { label: string; from: string; to: string; map?: string; web?: string }[]
-    /** changed 之後有人改過、missing 站不見了、noDay 沒有那一天了、same 已經是這樣了 */
-    state: 'ok' | 'changed' | 'missing' | 'noDay' | 'same'
+/** 會被改到的部分；store 直接就能用 */
+export interface TripParts {
+    days: Day[]
+    backups: Event[]
+    attractionGuides: Record<string, Guide>
+    checklists: ChecklistCategory[]
 }
 
 const PIN = '圖釘'
-const CATEGORY: Record<string, string> = { fun: '景點', food: '美食', shop: '購物', stay: '住宿', transport: '交通', flight: '航班' }
 const timeText = (e: ProposalSet | OutEvent) => e.endTime ? `${e.time || ''}–${e.endTime}` : e.time || ''
 const legsText = (e: ProposalSet | OutEvent) => (e.transports || []).map(legText).join('，再')
 /** 小數 5 位約 1 公尺，再細的差別不算有改 */
@@ -60,7 +61,7 @@ function lineOf(f: typeof FIELDS[number], was: OutEvent | null, next: ProposalSe
     if (f.label !== PIN || !line.to) return line
     const km = line.from ? distanceKm(was!, next) : null
     const moved = km === null ? '' : `（移約 ${km < 1 ? `${Math.max(1, Math.round(km * 1000))} 公尺` : `${km.toFixed(1)} 公里`}）`
-    return { ...line, to: line.to + moved, map: `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(line.to)}` }
+    return { ...line, to: line.to + moved, map: mapLink(line.to) }
 }
 
 const bookingText = (b?: Booking) => b ? [
@@ -100,7 +101,9 @@ function locate(days: Day[], c: Extract<ProposalChange, { type: 'update' | 'remo
     return null
 }
 
-export function viewChange(days: Day[], c: ProposalChange): ChangeView {
+export function viewChange({ days, attractionGuides, checklists }: Pick<TripParts, 'days'> & Partial<TripParts>, c: ProposalChange): ChangeView {
+    if (c.type === 'guide') return viewGuide(attractionGuides || {}, c)
+    if (c.type === 'list') return viewList(checklists || [], c)
     if (c.type === 'lastTrain') return viewLastTrain(days, c)
     if (c.type === 'add') {
         const lines = FIELDS.filter(f => f.label !== '名稱' && f.text(c.set)).map(f => lineOf(f, null, c.set)).concat(extraLines(c.set, null, merge(blank(), c.set)))
@@ -161,20 +164,32 @@ function moveStay(e: Event, startDate: string, by: number): Event {
 }
 
 /**
- * 套用選到的修改，回傳新的行程（不動原本的）。
+ * 套用選到的修改，回傳新的內容（不動原本的）。
  * 對不到站或那一天的就跳過；拿掉的站放到備案，不會真的刪掉。
  */
-export function applyChanges(trip: { days: Day[]; backups: Event[]; startDate: string }, changes: ProposalChange[]): { days: Day[]; backups: Event[] } {
+export function applyChanges(trip: TripParts & { startDate: string }, changes: ProposalChange[]): TripParts {
     const days = trip.days.map(d => ({ ...d, events: [...d.events] })), backups = [...trip.backups]
+    const attractionGuides = { ...trip.attractionGuides }, checklists = trip.checklists.map(l => ({ ...l, items: l.items.map(i => ({ ...i })) }))
     for (const c of changes) {
-        const { state } = viewChange(days, c)
+        const { state } = viewChange({ days, attractionGuides, checklists }, c)
         if (state === 'missing' || state === 'noDay' || state === 'same') continue
+        if (c.type === 'guide') {
+            applyGuide(attractionGuides, c)
+            continue
+        }
+        if (c.type === 'list') {
+            applyList(checklists, c)
+            continue
+        }
         if (c.type === 'lastTrain') {
             days[c.day].lastTrain = cleanLastTrain(c.set)
             continue
         }
         if (c.type === 'add') {
-            days[c.day].events.push(merge(blank(), c.set))
+            const event = merge(blank(), c.set), title = event.title
+            // 跟攻略同名就連起來，從那一站點得到攻略
+            if (event.category !== 'flight' && Object.prototype.hasOwnProperty.call(attractionGuides, title)) event.linkedGuide = title
+            days[c.day].events.push(event)
             continue
         }
         const { day, event } = locate(days, c)!
@@ -193,5 +208,5 @@ export function applyChanges(trip: { days: Day[]; backups: Event[]; startDate: s
         const moved = c.set.transports ? next : { ...next, transports: [] }
         days[c.to].events.push(c.set.stayInfo ? moved : moveStay(moved, trip.startDate, c.to - day))
     }
-    return { days, backups }
+    return { days, backups, attractionGuides, checklists }
 }
