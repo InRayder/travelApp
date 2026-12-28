@@ -519,6 +519,44 @@ await t('meet: owner deletes with trip', assertSucceeds(deleteDoc(doc(owner, `${
     await t('own script: cannot be swapped', assertFails(updateDoc(at(owner, S4), { own: 'y' })))
     await t('script: outsider cannot post', assertFails(updateDoc(at(eve, S2), { post: arrayUnion('202') })))
   }
+  // 接頭、拆彈小隊
+  {
+    const N1 = '2026-10-08', B1 = '2026-10-09', pin = { f: [0, 1], c: [0, 1, 4], k: true, e: [1, 2, 3, 4, 5, 6, 7, 8, 9], l: [24, 50, 76] }
+    const team = (db, date, more, h, envs = []) => {
+      const b = writeBatch(db)
+      b.set(at(db, date), day('u1', { date, box: '', ...more }))
+      for (const u of P) b.set(at(db, `${date}/hand/${u}`), { v: 1, spy: u === 'u2', slot: '1234', deck: [], swap: 0, lv: 0, meal: 0, cards: [], ...h })
+      for (const l of envs) b.set(at(db, `${date}/env/${l}`), { o: '0123' })
+      return b.commit()
+    }
+    const PG = { pg: ['a', 'b', 'c'], lie: ['x', 'y', 'z'] }, boom = (x = {}) => ({ boom: { s: 0, m: 0, l: 120, r: 5, ...x } })
+    await t('pin: hand too big', assertFails(team(owner, N1, { mode: 'pin' }, { pin: { ...pin, x: 1 } })))
+    await t('pin: deals', assertSucceeds(team(owner, N1, { mode: 'pin' }, { pin })))
+    await t('pin: reads own ticket', assertSucceeds(getDoc(at(cat, `${N1}/hand/u4`))))
+    await t('pin: cannot see who is the spy', assertFails(getDoc(at(cat, `${N1}/hand/u2`))))
+    await t('pin: enters a PIN', assertSucceeds(setDoc(at(cat, `${N1}/vote/u4`), { v: 1, who: 'u1', task: '1234' })))
+    await t('pin: entered PIN hidden', assertFails(getDoc(at(owner, `${N1}/vote/u4`))))
+    await t('pin: no toolbox here', assertFails(updateDoc(at(cat, N1), { kit: [0] })))
+    await t('pin: no bomb here', assertFails(updateDoc(at(cat, N1), boom())))
+    await t('bomb: cannot start already defused', assertFails(team(owner, B1, { mode: 'bomb', ...boom({ w: 'y' }) }, PG, ['v'])))
+    await t('bomb: too many pages', assertFails(team(owner, B1, { mode: 'bomb' }, { pg: ['a', 'b', 'c', 'd'] }, ['v'])))
+    await t('bomb: deals', assertSucceeds(team(owner, B1, { mode: 'bomb' }, PG, ['v'])))
+    await t('bomb: cannot read others pages', assertFails(getDoc(at(owner, `${B1}/hand/u2`))))
+    await t('bomb: answer sealed by day', assertFails(getDoc(at(owner, `${B1}/env/v`))))
+    await t('bomb: packs two tools', assertSucceeds(updateDoc(at(cat, B1), { kit: [0, 2] })))
+    await t('bomb: not three', assertFails(updateDoc(at(cat, B1), { kit: [0, 1, 2] })))
+    await t('bomb: outsider cannot touch', assertFails(updateDoc(at(eve, B1), boom())))
+    await t('bomb: night starts', assertSucceeds(updateDoc(at(bob, B1), { shown: arrayUnion('0', 'v') })))
+    await t('bomb: answer readable at night', assertSucceeds(getDoc(at(cat, `${B1}/env/v`))))
+    await t('bomb: pages still private', assertFails(getDoc(at(owner, `${B1}/hand/u2`))))
+    await t('bomb: lights it', assertSucceeds(updateDoc(at(bob, B1), boom())))
+    await t('bomb: defused', assertSucceeds(updateDoc(at(cat, B1), boom({ s: 3, w: 'y' }))))
+    await t('bomb: result stays', assertFails(updateDoc(at(bob, B1), boom({ w: 'n' }))))
+    await t('bomb: votes', assertSucceeds(setDoc(at(cat, `${B1}/vote/u4`), { v: 1, who: '' })))
+    await t('bomb: voted after the result', assertSucceeds(updateDoc(at(cat, B1), { voted: arrayUnion('u4') })))
+    await t('bomb: reveals', assertSucceeds(updateDoc(at(owner, B1), { phase: 'reveal' })))
+    await t('bomb: pages open after reveal', assertSucceeds(getDocs(collection(cat, `${S}/${B1}/hand`))))
+  }
   // 六個人一次發牌，規則的查詢次數不能超過上限
   const six = ['u1', 'u2', 'u4', 'u5', 'u6', 'u7'], T = 'trips/t6'
   await env.withSecurityRulesDisabled(c => setDoc(doc(c.firestore(), T), { ...tripDoc, memberIds: six, members: { u1: { role: 'owner', name: 'A' } } }))
@@ -527,6 +565,10 @@ await t('meet: owner deletes with trip', assertSucceeds(deleteDoc(doc(owner, `${
   for (const u of six) b6.set(doc(owner, `${T}/secret/${D}/hand/${u}`), { ...hand(u === 'u2'), deck: Array(9).fill({ t: 'x' }) })
   for (const l of ['0', '1', 'v']) b6.set(doc(owner, `${T}/secret/${D}/env/${l}`), Object.fromEntries('abcdefgh'.split('').map(k => [k, 'x'])))
   await t('secret: six players deal', assertSucceeds(b6.commit()))
+  const p6 = writeBatch(owner)
+  p6.set(doc(owner, `${T}/secret/2026-10-08`), day('u1', { date: '2026-10-08', mode: 'pin', players: six }))
+  for (const u of six) p6.set(doc(owner, `${T}/secret/2026-10-08/hand/${u}`), { ...hand(u === 'u2'), pin: { f: [0, 1], c: [0, 1, 4], k: true, e: Array(9).fill(1), l: [1, 2, 3] }, pg: ['a', 'b', 'c'], lie: ['a', 'b', 'c'] })
+  await t('secret: six players deal a team day', assertSucceeds(p6.commit()))
 }
 // 封存：擁有者封存後大家只能看，少數屬於自己的還能改
 const T9 = 'trips/t9'

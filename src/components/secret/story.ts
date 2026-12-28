@@ -41,6 +41,14 @@ export function facts(d: SecretDay): string[] {
 /** 怎麼贏、星星怎麼算。給 uid 就是只給這個人看的，想騙大家的角色讀到那一章後會不一樣 */
 export interface Goal { win: string; stars: [string, number][] }
 export function goalOf(d: SecretDay, uid = ''): Goal {
+  const spy = !!uid && !!boxOn(d.date).hands[uid]?.spy
+  if (d.mode === 'pin') return {
+    win: spy ? '假裝是隊員，騙到一個隊員真的 PIN。' : '找出誰是隊員，拿到他真的 PIN，晚上輸入。每個人只能輸入一次。',
+    stars: [...(spy ? [] : [['輸入的是隊友真的 PIN', 2], ['他輸入的也是你的，兩個人都再加', 1], ['間諜拿到你給的假 PIN', 1]] as Goal['stars']), ...(uid && !spy ? [] : [[uid ? '騙到一個隊員真的 PIN' : '間諜：騙到一個隊員真的 PIN', 3]] as Goal['stars'])],
+  }
+  // 有沒有間諜，只有他自己的那一頁會寫
+  if (d.mode === 'bomb') return spy ? { win: '讓炸彈爆掉，別被發現。', stars: [['炸彈爆了', 4], ['炸彈被拆掉', 1]] }
+    : { win: '晚上一起拆完三關，時間不能用完，也不能失誤太多次。', stars: [['炸彈拆掉了，每個人', 3], ['沒拆掉，每個人', 1], ...(d.players.length > 2 ? [['拆完會問一題，答對', 2]] as Goal['stars'] : [])] }
   if (d.mode === 'case') {
     const c = caseOf(d)
     return { win: '過半的偵探兩題都答對，大家就找到真相。說謊的證人要想辦法不被抓到。', stars: [[`偵探：${c.ask[0]}`, 2], [`偵探：${c.ask[1]}`, 2], ['偵探：抓到誰在說謊', 1], ['偵探：論破，指出哪句是編的、跟什麼對不起來', 1], ['說謊的證人：沒被過半的偵探抓到', 3], ['說謊的證人：沒有人論破', 1], ['說實話的證人：過半的偵探答對前兩題，每題', 2], ['說實話的證人：過半的偵探抓到誰在說謊', 1]] }

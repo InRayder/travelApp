@@ -140,15 +140,15 @@ export const GOALS = ['今天每個人都吃到甜的', '今天拍一張全隊�
 
 export type CardId = 'double' | 'redo' | 'copy' | 'xray' | 'smoke' | 'shield'
 /** 超能力。act：要自己按才生效，其他選了就會自動算 */
-export const CARDS: { id: CardId; n: string; d: { spy: string; all: string }; act?: boolean }[] = [
+export const CARDS: { id: CardId; n: string; d: { spy: string; all: string; pin: string }; act?: boolean }[] = [
   { id: 'double', n: '雙倍力', act: true, d: both('下一場有算星星的小遊戲，你的星星變兩倍。一天只有前兩場有算。') },
   { id: 'redo', n: '時光倒流', d: both('敲蛋敲到不滿意，可以偷偷換一顆。今天沒機會用到，就多 1 顆星。') },
   { id: 'copy', n: '複製貓', d: both('今晚你的小遊戲星星，變得跟最多的人一樣多。你已經最多的話，多 1 顆。') },
   { id: 'xray', n: '透視眼', act: true, d: both('偷看一個人今天選了什麼超能力。') },
   { id: 'smoke', n: '煙霧彈', act: true, d: both('偷偷放一條假線索，大家都會看到，晚上才公布是你放的。') },
-  { id: 'shield', n: '護身罩', d: { spy: '你是臥底：被抓到也照樣拿「沒被抓到」的 2 顆星。你不是臥底：猜錯也拿 1 顆。', all: '今晚任務被猜中，也當作沒被猜中。' } },
+  { id: 'shield', n: '護身罩', d: { spy: '你是臥底：被抓到也照樣拿「沒被抓到」的 2 顆星。你不是臥底：猜錯也拿 1 顆。', all: '今晚任務被猜中，也當作沒被猜中。', pin: '你是隊員：間諜騙到你的 PIN 也不算。你是間諜：沒騙到也拿 1 顆星。' } },
 ]
-function both(t: string) { return { spy: t, all: t } }
+function both(t: string) { return { spy: t, all: t, pin: t } }
 export const FAKES = ['有一個任務，和魔術有關。', '今天的任務要用到雨傘。', '小心一直請客的人。', '有人今天不能說「謝謝」。', '有一個任務，要在車上才能做。', '小心走路特別慢的人。', '有人在收集發票。', '有一個任務，和右手有關。']
 
 // ---- 小遊戲 ----

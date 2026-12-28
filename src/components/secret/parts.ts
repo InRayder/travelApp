@@ -59,3 +59,14 @@ export const CAT = (x: number, y: number) => `<g transform="translate(${x} ${y})
 export const DARK2 = '<rect width="330" height="280" fill="#141A35" fill-opacity=".38"/>'
 export const TRAIN = (x: number, y: number) => `<g transform="translate(${x} ${y})"><path d="M0 0h190q44 0 60 50v22H0z" fill="#fff" stroke="#2E2C29" stroke-width="3"/><path d="M0 48h250v12H0z" fill="#3F7FB0"/><path d="M14 14h32v22H14zM60 14h32v22H60zM106 14h32v22h-32zM152 14h32q14 2 22 22h-54z" fill="#A9C6DC" stroke="#2E2C29" stroke-width="2"/></g>`
 export const CASEBAG = (x: number, y: number, s = 1, c = '#3F7FB0') => `<g transform="translate(${x} ${y}) scale(${s})"><path d="M34 14V2h32v12" fill="none" stroke="#2E2C29" stroke-width="6"/><rect y="12" width="100" height="74" rx="10" fill="${c}" stroke="#2E2C29" stroke-width="3"/><path d="M24 13v72M76 13v72" stroke="#fff" stroke-opacity=".5" stroke-width="6"/><circle cx="18" cy="90" r="6" fill="#2E2C29"/><circle cx="82" cy="90" r="6" fill="#2E2C29"/></g>`
+
+/** 半張票根：left 左半張，e 撕開的地方、l 三條線的高度。左右兩張的 e 和 l 一樣才接得起來 */
+export const TICKET_EDGE = [6, -8, 9, -5, 4, -10, 7, -3, 8]
+export function halfTicket(left: boolean, e: number[], l?: number[]): string {
+  const W = 96, H = 108, c = left ? W : 0, o = left ? 0 : W, x = (y: number) => { const p = y / H * 8, i = Math.min(7, Math.floor(p)); return c + e[i] * (1 - (p - i)) + e[i + 1] * (p - i) }
+  const lines = l ? l.map((y, i) => `<path d="M${o} ${y}H${x(y).toFixed(1)}" stroke="${['#3F7FB0', '#A5312A', '#4C8A5B'][i]}" stroke-width="5"/>`).join('')
+    : `<path d="M${left ? 14 : 22} 22h52M${left ? 14 : 22} 38h40M${left ? 14 : 22} 54h52" stroke="#7A5226" stroke-opacity=".5" stroke-width="4" stroke-linecap="round"/>`
+  return `<path d="M${o} 0L${e.map((v, i) => `${c + v} ${i * H / 8}`).join('L')}L${o} ${H}z" fill="${left ? '#F7DFA0' : '#F3D58C'}" stroke="#7A5226" stroke-width="2" stroke-linejoin="round"/>${lines}<circle cx="${left ? 26 : 68}" cy="${l ? 95 : 86}" r="${l ? 8 : 11}" fill="none" stroke="#A5312A" stroke-width="3"/>`
+}
+/** 撕下來的一頁說明書 */
+export const PAGE = (x: number, y: number, t: string, r: number, cls: string) => `<g class="${cls}"><g transform="translate(${x} ${y}) rotate(${r})"><path d="M0 0h70l-5 14 6 14-6 16 5 14-4 18 4 12H0z" fill="#FFF9E8" stroke="#7A5226" stroke-width="2"/><path d="M10 34h44M10 48h34M10 62h44" stroke="#B9AF99" stroke-width="4" stroke-linecap="round"/><text x="10" y="24" font-size="17" fill="#A5312A">${t}</text></g></g>`

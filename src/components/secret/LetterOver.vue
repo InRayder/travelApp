@@ -21,6 +21,7 @@
       <template v-else-if="wit >= 0"><p>請{{ witName(day, wit) }}{{ day.names[day.wit?.[wit] || ''] ? '照著念給大家聽' : '說，大家一起看' }}：</p><p v-for="l in lines" :key="l">「{{ l }}」</p></template>
       <p v-else>{{ keep }}</p>
     </div>
+    <p v-if="letter.k === 'game' && day.mode === 'pin'" class="late leading-relaxed">從現在開始，可以找一個人對暗號、對票根。到「祕密行動」的「今天」看怎麼做。</p>
     <p v-if="event" class="late leading-relaxed">{{ fillN(event.t, day.players.length) }}</p>
     <div class="late grid gap-2">
       <button v-if="letter.k === 'game'" type="button" class="btn" data-test="secret-letter-play" @click="play">現在玩</button>
