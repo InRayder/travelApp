@@ -80,7 +80,7 @@ for (const mode of [undefined, 'auto']) {
   const tag = mode ? '新版協定' : '舊版協定'
   t(`${tag}：連得上`, done === null, String(done))
   const { tools } = await client.listTools()
-  t(`${tag}：七個工具，讀的都標唯讀`, tools.length === 7 && tools.filter(x => x.annotations.readOnlyHint).map(x => x.name).join() === 'list_trips,get_trip,get_page_spec,list_pages,get_page', JSON.stringify(tools.map(x => x.name)))
+  t(`${tag}：九個工具，讀的都標唯讀`, tools.length === 9 && tools.filter(x => x.annotations.readOnlyHint).map(x => x.name).join() === 'list_trips,get_trip,get_page_spec,list_pages,get_page,get_booklet', JSON.stringify(tools.map(x => x.name)))
   const list = text(await client.callTool({ name: 'list_trips', arguments: {} }))
   t(`${tag}：列出行程`, list.trips?.[0]?.end_date === '2027-01-04' && list.trips[0].can_propose, JSON.stringify(list))
   const trip = text(await client.callTool({ name: 'get_trip', arguments: { trip_id: tripId } }))
@@ -94,6 +94,10 @@ for (const mode of [undefined, 'auto']) {
   const row = (await db.doc(`users/${uid}/pages/${d.page_id}`).get()).data()
   t(`${tag}：雲端那份 App 讀得懂，沒有啟用`, row?.v === 1 && typeof row.up?.toMillis === 'function' && !JSON.parse(row.body).on && JSON.parse(row.body).draft.source === 'claude', JSON.stringify(row))
   t(`${tag}：拿得回同一份程式`, text(await client.callTool({ name: 'get_page', arguments: { page_id: d.page_id } })).html === html)
+  const bk = text(await client.callTool({ name: 'save_booklet_page', arguments: { trip_id: tripId, page: { name: '尋寶', blocks: [{ type: 'check', items: [tag] }] } } }))
+  const bkRow = (await db.doc(`users/${uid}/pages/${bk.page_id}`).get()).data()
+  t(`${tag}：存口袋書草稿`, bk.review_url === `${origin}/booklet?draft=${bk.page_id}&trip=${tripId}` && typeof bkRow?.up?.toMillis === 'function' && JSON.parse(bkRow.body).draft.page.blocks[0].items[0] === tag, JSON.stringify(bk))
+  t(`${tag}：看得到口袋書的頁`, text(await client.callTool({ name: 'get_booklet', arguments: { trip_id: tripId } })).pages?.some(x => x.page_id === bk.page_id && x.has_draft))
   await client.close()
 }
 const { body: { proposals } } = await app('/api/mcp?action=proposals')
