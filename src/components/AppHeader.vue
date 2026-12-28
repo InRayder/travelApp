@@ -1,32 +1,14 @@
 <template>
-  <header 
-    class="px-5 flex justify-between items-end glass z-40 shrink-0 border-b border-gray-100/50 sticky top-0 transition-all duration-300"
-    :class="store.headerCollapsed ? 'py-2 h-14' : 'pt-12 pb-4 h-auto'"
-  >
-    <div>
-      <h2 
-        class="text-[10px] tracking-[0.2em] text-jp-gray uppercase mb-1 font-medium transition-all duration-300 origin-left"
-        :class="store.headerCollapsed ? 'opacity-0 h-0 mb-0 scale-0' : 'opacity-100 h-auto scale-100'"
-      >
-        Trip Itinerary
-      </h2>
-      <h1 class="transition-all duration-300" :class="store.headerCollapsed ? 'text-lg' : 'text-2xl text-jp-dark'">
-        <button
-          type="button"
-          class="font-bold flex items-center gap-2 w-full text-inherit"
-          @click="isTripSwitcherOpen = true"
-          aria-label="切換行程"
-          data-tour="trip"
-        >
-          <span>{{ store.title || '我的旅程' }}</span>
-          <span class="text-xs font-normal text-gray-400 px-2 py-0.5 bg-gray-100 rounded-full bg-opacity-50">
-            {{ store.days.length }} Days
-          </span>
-          <font-awesome-icon icon="fa-solid fa-chevron-down" class="text-xs text-gray-300" />
-        </button>
-      </h1>
+  <!-- 手機每一頁共用的頁首：頁名和行程名稱放同一行。跨所有旅行的頁面不放行程名稱，免得以為只看這一趟 -->
+  <header class="pt-[env(safe-area-inset-top)] bg-[#FDFCF6] text-[#2E2C29]" data-test="app-header">
+    <div class="h-[54px] pl-4 pr-1.5 flex items-center">
+      <h1 class="shrink-0 text-[21px] font-black" data-test="app-header-title">{{ title }}</h1>
+      <button v-if="trip" type="button" class="min-w-0 h-11 px-2 text-sm text-[#6A645A] flex items-center gap-1.5" :aria-label="`切換行程，現在是${store.title || '我的旅程'}`" data-tour="trip" data-test="app-header-trip" @click="isTripSwitcherOpen = true">
+        <span class="truncate">{{ store.title || '我的旅程' }}</span><font-awesome-icon icon="fa-solid fa-chevron-down" class="shrink-0 text-xs" />
+      </button>
+      <span v-else-if="note" class="min-w-0 px-2 text-sm text-[#6A645A] truncate">{{ note }}</span>
+      <button type="button" class="ml-auto w-11 h-11 shrink-0 text-lg" aria-label="找東西" data-test="phone-find" @click="openFind()"><font-awesome-icon icon="fa-solid fa-magnifying-glass" /></button>
     </div>
-
   </header>
 
   <TripSwitcherModal :isOpen="isTripSwitcherOpen" @close="isTripSwitcherOpen = false" />
@@ -35,7 +17,10 @@
 <script setup lang="ts">
 import { ref } from 'vue'
 import { useTripStore } from '../stores/trip.ts'
+import { openFind } from '../composables/usePhone'
 import TripSwitcherModal from './TripSwitcherModal.vue'
+
+defineProps<{ title: string; trip?: boolean; note?: string }>()
 
 const store = useTripStore()
 const isTripSwitcherOpen = ref(false)

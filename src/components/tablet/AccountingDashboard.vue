@@ -3,12 +3,12 @@
   <div class="h-full overflow-y-auto bg-[#FDFCF6] text-[#33312D]">
     <div
       class="max-w-[1240px] mx-auto flex flex-col"
-      :class="compact ? 'px-4 pt-5 pb-[calc(120px+env(safe-area-inset-bottom))] gap-4' : 'px-8 pt-[max(28px,env(safe-area-inset-top))] pb-32 gap-5'"
+      :class="compact ? 'px-4 pt-1 pb-[calc(120px+env(safe-area-inset-bottom))] gap-4' : 'px-8 pt-[max(28px,env(safe-area-inset-top))] pb-32 gap-5'"
     >
-      <header class="flex flex-wrap items-end gap-3.5">
+      <header class="flex flex-wrap" :class="compact ? 'items-center gap-2' : 'items-end gap-3.5'">
         <div class="flex-1" :class="compact ? 'min-w-0' : 'min-w-[240px]'">
-          <div class="text-[#6E695F]" :class="compact ? 'text-xs' : 'text-sm'">{{ store.title || '我的旅程' }}・{{ travelers.length }} 人分帳</div>
-          <h1 class="mt-0.5 font-black" :class="compact ? 'text-2xl' : 'text-[30px]'">記帳分帳</h1>
+          <div class="text-sm text-[#6E695F]" :class="compact ? 'whitespace-nowrap' : ''"><template v-if="!compact">{{ store.title || '我的旅程' }}・</template>{{ travelers.length }} 人分帳</div>
+          <h1 v-if="!compact" class="mt-0.5 font-black text-[30px]">記帳分帳</h1>
         </div>
         <button v-if="aiAvailable && store.canEditExpenses" type="button" class="h-11 px-3.5 rounded-xl bg-white border border-[#E5DFCE] text-[15px] font-bold flex items-center gap-2" data-test="acc-snap-receipt" :class="locked ? 'opacity-50' : ''" @click="store.guardExpense() && openAiSnap('receipt')">
           <font-awesome-icon :icon="locked ? 'fa-solid fa-lock' : 'fa-solid fa-camera'" />拍收據

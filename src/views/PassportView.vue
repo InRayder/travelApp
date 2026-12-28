@@ -1,7 +1,7 @@
 <template>
   <!-- 旅行護照：每趟結束後自動整理一份，跨行程看足跡、徽章 -->
   <div class="passport h-full overflow-y-auto" data-test="passport-view">
-    <div class="max-w-[760px] mx-auto px-4 pt-[max(28px,env(safe-area-inset-top))] pb-[calc(120px+env(safe-area-inset-bottom))] flex flex-col gap-4">
+    <div class="max-w-[760px] mx-auto px-4 pt-1 md:pt-[max(28px,env(safe-area-inset-top))] pb-[calc(120px+env(safe-area-inset-bottom))] flex flex-col gap-4">
 
       <template v-if="route.query.year === 'example'">
         <p class="rounded-2xl pp-chip px-4 py-3 text-sm" data-test="year-example-note">這是範例，用三趟假的旅行做的。你的旅行結束後，會換成你自己的。</p>
@@ -11,10 +11,10 @@
       <YearRecapPage v-else-if="yearRecap" :recap="yearRecap" :years="years" @close="closeYear" @year="openYear($event, true)" />
       <template v-else>
 
-      <header class="flex items-end gap-3">
+      <header class="flex items-center md:items-end gap-3" :class="tab === 'trips' ? '' : 'max-md:hidden'">
         <div class="flex-1 min-w-0">
-          <div class="text-xs pp-muted">我的・跨所有旅行（只有你看得到）</div>
-          <h1 class="mt-0.5 text-2xl font-black">旅行護照</h1>
+          <div class="text-xs pp-muted"><span class="max-md:hidden">我的・跨所有旅行（</span>只有你看得到<span class="max-md:hidden">）</span></div>
+          <h1 class="max-md:hidden mt-0.5 text-2xl font-black">旅行護照</h1>
         </div>
         <button v-if="tab === 'trips'" type="button" class="shrink-0 h-9 px-3.5 rounded-full pp-dark text-sm font-bold disabled:opacity-50" :disabled="busy" data-test="passport-backfill" @click="backfill">
           <font-awesome-icon :icon="busy ? 'fa-solid fa-spinner' : 'fa-solid fa-rotate'" :spin="busy" class="mr-1" />整理過去的行程
@@ -121,6 +121,7 @@
 import { computed, defineAsyncComponent, ref, shallowRef, watch } from 'vue'
 import { withWait } from '../composables/useWait'
 import { useRoute, useRouter } from 'vue-router'
+import { useOwnHeader } from '../composables/usePhone'
 import PassportMap from '../components/passport/PassportMap.vue'
 import CollectionBook from '../components/collect/CollectionBook.vue'
 import StampBox from '../components/passport/StampBox.vue'
@@ -181,6 +182,8 @@ const yearOf = (y: number) => {
 }
 const example = exampleYear(new Date().getFullYear())
 const latest = computed(() => (years.value.length ? yearOf(years.value[0]) : null))
+// 年度回顧有自己的標題和關閉鈕
+useOwnHeader(computed(() => !!route.query.year))
 const yearRecap = computed(() => (route.query.year ? yearOf(Number(route.query.year)) : null))
 function openYear(year: number, replace = false) { router[replace ? 'replace' : 'push']({ path: '/passport', query: { year } }) }
 const closeYear = () => (window.history.state?.back === '/passport' ? router.back() : router.replace('/passport'))

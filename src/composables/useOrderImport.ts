@@ -8,7 +8,7 @@ export interface OrderPlanning {
     country: string
 }
 
-/** 匯入訂單視窗（全域一個，掛在 App.vue）：預訂總表、貼上分享、建立行程都能叫出來 */
+/** 匯入訂單視窗（全域一個，掛在 App.vue）：預訂總表、放進來、建立行程都能叫出來 */
 export const orderImport = reactive<{ open: boolean; file: File | null; planning: OrderPlanning | null }>({ open: false, file: null, planning: null })
 
 /** file：已經有的檔案（例如從其他 App 分享進來的），打開就直接讀 */

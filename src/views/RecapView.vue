@@ -1,19 +1,19 @@
 <template>
   <!-- 旅程回顧：回國後用行程、日記、記帳自動整理出來的回顧，不用另外做什麼 -->
   <div class="recap h-full overflow-y-auto" data-test="recap-view">
-    <div class="max-w-[760px] mx-auto px-4 pt-5 md:pt-[max(28px,env(safe-area-inset-top))] pb-[calc(120px+env(safe-area-inset-bottom))] flex flex-col gap-4">
+    <div class="max-w-[760px] mx-auto px-4 pt-1 md:pt-[max(28px,env(safe-area-inset-top))] pb-[calc(120px+env(safe-area-inset-bottom))] flex flex-col gap-4">
 
-      <header class="flex items-end gap-3">
+      <header class="flex items-center md:items-end gap-3">
         <div class="flex-1 min-w-0">
           <!-- 回顧只看目前這一趟：標明是哪趟，可以直接換到別趟或看全部（旅行護照） -->
           <div class="text-xs rc-muted flex items-center gap-2 min-w-0">
-            <span class="shrink-0">這趟的回顧</span>
-            <button v-if="otherTrips.length" type="button" class="shrink-0 font-bold rc-accent" data-test="recap-switch-open" @click="switchOpen = true">
+            <span class="max-md:hidden shrink-0">這趟的回顧</span>
+            <button v-if="otherTrips.length" type="button" class="shrink-0 max-md:h-10 max-md:text-sm font-bold rc-accent" data-test="recap-switch-open" @click="switchOpen = true">
               換一趟<font-awesome-icon icon="fa-solid fa-chevron-down" class="ml-0.5 text-[9px]" />
             </button>
-            <RouterLink to="/passport" class="shrink-0 font-bold rc-accent" data-test="recap-to-passport">全部旅行<font-awesome-icon icon="fa-solid fa-chevron-right" class="ml-0.5 text-[9px]" /></RouterLink>
+            <RouterLink to="/passport" class="shrink-0 max-md:h-10 max-md:text-sm inline-flex items-center font-bold rc-accent" data-test="recap-to-passport">全部旅行<font-awesome-icon icon="fa-solid fa-chevron-right" class="ml-0.5 text-[9px]" /></RouterLink>
           </div>
-          <h1 class="mt-0.5 text-2xl font-black truncate" data-test="recap-heading">{{ recap.title || '我的旅程' }}</h1>
+          <h1 class="max-md:hidden mt-0.5 text-2xl font-black truncate" data-test="recap-heading">{{ recap.title || '我的旅程' }}</h1>
         </div>
         <span v-if="isExample" class="shrink-0 px-2.5 h-7 rounded-full text-xs font-bold flex items-center rc-chip">範例</span>
         <span v-if="isPreview" class="shrink-0 px-2.5 h-7 rounded-full text-xs font-bold flex items-center rc-chip" data-test="recap-preview">預覽</span>

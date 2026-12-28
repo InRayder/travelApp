@@ -1,8 +1,8 @@
 <template>
   <!-- 聊天 App（Claude）提的行程修改：看過、勾好、按「套用」才會改 -->
   <div class="h-full overflow-y-auto bg-[#FDFCF6] text-[#2E2C29]" data-test="conn-proposals">
-    <div class="max-w-[720px] mx-auto px-5 pt-[max(24px,env(safe-area-inset-top))] md:px-8 pb-36">
-      <h1 class="text-2xl md:text-[28px] font-black">AI 提的修改</h1>
+    <div class="max-w-[720px] mx-auto px-5 pt-1 md:pt-[max(24px,env(safe-area-inset-top))] md:px-8 pb-36">
+      <h1 class="hidden md:block text-[28px] font-black">AI 提的修改</h1>
       <p class="mt-1 text-[#5F5A50]">看過、按「套用」，才會改進行程。</p>
 
       <div v-if="done" class="mt-4 flex flex-wrap items-center justify-end gap-x-2 rounded-2xl bg-[#E9F0DC] px-4 py-2" role="status" data-test="conn-done">

@@ -13,6 +13,8 @@ vi.mock('../../composables/useAiAvailable', () => ({ useAiAvailable: () => aiOn 
 const classifyShare = vi.fn()
 vi.mock('../../services/shareInbox', async (orig) => ({ ...(await orig() as any), classifyShare: (...a: any[]) => classifyShare(...a) }))
 import ShareView from '../ShareView.vue'
+import { orderImport } from '../../composables/useOrderImport'
+import { listImportOpen } from '../../composables/useListImport'
 
 enableAutoUnmount(afterEach)
 
@@ -27,7 +29,7 @@ beforeEach(() => {
     aiOn.value = false
 })
 
-describe('分享進來頁', () => {
+describe('放進來頁', () => {
     it('沒有內容時可以貼上；商品網址預選購物清單，加到「購物清單」並附連結', async () => {
         const store = useTripStore()
         const w = mount(ShareView, { global: { stubs } })
@@ -50,6 +52,21 @@ describe('分享進來頁', () => {
         await w.find('[data-test="share-last-saved-go"]').trigger('click')
         expect(push).toHaveBeenCalledWith({ path: '/checklist', query: { cat: cat.id } })
         expect(w.find('[data-test="share-last-saved"]').exists()).toBe(false)
+    })
+
+    it('三種匯入放一起；沒開通 AI 就沒有攻略，選了攻略會打開攻略頁的匯入', async () => {
+        const w = mount(ShareView, { global: { stubs } })
+        const rows = () => w.findAll('[data-test="share-imports"] button').map(b => b.find('b').text())
+        expect(rows()).toEqual(['訂單', 'Google 地圖清單'])
+        aiOn.value = true
+        await flushPromises()
+        expect(rows()).toEqual(['訂單', '攻略', 'Google 地圖清單'])
+        await w.find('[data-test="share-guide"]').trigger('click')
+        expect(push).toHaveBeenCalledWith({ path: '/guides', query: { import: '1' } })
+        await w.find('[data-test="share-order"]').trigger('click')
+        await w.find('[data-test="share-list"]').trigger('click')
+        expect([orderImport.open, listImportOpen.value]).toEqual([true, true])
+        orderImport.open = listImportOpen.value = false
     })
 
     it('GET 分享進來，AI 判斷是攻略；可以改選，加到攻略想去', async () => {

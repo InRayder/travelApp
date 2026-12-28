@@ -1,14 +1,14 @@
 <template>
   <!-- 阿琵的衣櫃：圖鑑收集到的裝扮和背景，換好可以存成幾套，手札也能貼 -->
   <div class="h-full overflow-y-auto bg-[#FDFCF6] text-[#33312D]" data-test="wardrobe-view">
-    <div class="max-w-[1080px] mx-auto px-4 pt-[max(16px,env(safe-area-inset-top))] pb-[calc(120px+env(safe-area-inset-bottom))]">
+    <div class="max-w-[1080px] mx-auto px-4 md:pt-[max(16px,env(safe-area-inset-top))] pb-[calc(120px+env(safe-area-inset-bottom))]">
       <header class="flex items-center gap-2">
-        <RouterLink :to="{ path: '/passport', query: { tab: 'collect' } }" class="-ml-2 w-11 h-11 shrink-0 rounded-full flex items-center justify-center" aria-label="回圖鑑" data-test="wardrobe-back"><font-awesome-icon icon="fa-solid fa-chevron-left" /></RouterLink>
-        <h1 class="flex-1 min-w-0 text-2xl font-black">阿琵的衣櫃</h1>
-        <span class="shrink-0 text-sm text-[#6E695F] tabular-nums" data-test="wardrobe-count">收集到 {{ owned.size }} / {{ TOTAL }}</span>
+        <RouterLink :to="{ path: '/passport', query: { tab: 'collect' } }" class="-ml-2 h-11 min-w-11 shrink-0 rounded-full flex items-center justify-center gap-1.5" aria-label="看圖鑑" data-test="wardrobe-back"><font-awesome-icon icon="fa-solid fa-chevron-left" /><span class="md:hidden text-sm font-bold">圖鑑</span></RouterLink>
+        <h1 class="hidden md:block flex-1 min-w-0 text-2xl font-black">阿琵的衣櫃</h1>
+        <span class="ml-auto shrink-0 text-sm text-[#6E695F] tabular-nums" data-test="wardrobe-count">收集到 {{ owned.size }} / {{ TOTAL }}</span>
       </header>
 
-      <div class="mt-3 grid gap-4 md:grid-cols-[minmax(0,1fr)_minmax(0,1.1fr)] md:gap-6 md:items-start">
+      <div class="md:mt-3 grid gap-4 md:grid-cols-[minmax(0,1fr)_minmax(0,1.1fr)] md:gap-6 md:items-start">
         <div class="sticky top-0 z-10 -mx-1.5 px-1.5 bg-[#FDFCF6] pt-1 pb-2 md:top-4">
           <DollStage ref="stage" data-tour="wardrobe" :on="shown.on" :bg="shown.bg" class="h-[clamp(180px,32vh,300px)] md:h-auto md:aspect-[362/280] rounded-[22px]" />
           <p v-if="trial?.cost" class="mt-2 min-h-11 rounded-2xl bg-[#FFF4D2] px-3.5 py-2 text-sm flex items-center gap-2" role="status" data-test="wardrobe-trial">

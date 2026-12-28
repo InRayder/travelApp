@@ -1,11 +1,13 @@
 import { describe, expect, it } from 'vitest'
 import { MENU_ITEMS, type MenuLink } from '../../data/menuItems'
-import { barSlot, cleanMenu, fillLink, inMore, linkProblem, menuEntries, menuLayout, moveTo, nameFromUrl, placesOf, putBar, reorder, type MenuPrefs } from '../menuPrefs'
+import { barSlot, cleanMenu, fillLink, inMore, linkProblem, menuEntries, menuLayout, moveTo, nameFromUrl, placesOf, putBar, reorder, type MenuLayout, type MenuPrefs } from '../menuPrefs'
 
 const none = cleanMenu(null)
 const link = (o: Partial<MenuLink> = {}): MenuLink => ({ id: 'l_1', name: '租車', url: 'https://car.example/', icon: 'car', color: '#DFE8F2', ...o })
 const all = MENU_ITEMS.map(i => i.id).sort()
 const ids = (l: { id: string }[]) => l.map(i => i.id)
+/** 「更多」裡的某一組 */
+const group = (l: MenuLayout, id: string) => ids(l.more.find(g => g.id === id)?.items || [])
 const opt = { ai: true, tripId: 't1' }
 const flat = (p: MenuPrefs) => Object.values(placesOf(p)).flat().sort()
 
@@ -14,12 +16,21 @@ describe('預設的選單', () => {
     for (const [size, bar] of [[4, ['today', 'itinerary', 'accounting', 'guides']], [5, ['today', 'itinerary', 'accounting', 'guides', 'checklist']]] as const) {
       const l = menuLayout({ ...none, secret: true }, { ...opt, size })
       expect(ids(l.bar)).toEqual(bar)
-      expect([...ids(l.bar), ...ids(l.trip), ...ids(l.mine)].sort()).toEqual(all)
-      expect(ids(l.trip)[0]).toBe(size === 4 ? 'checklist' : 'conversation')
+      expect([...ids(l.bar), ...l.more.flatMap(g => ids(g.items))].sort()).toEqual(all)
+      expect(group(l, 'out')[0]).toBe(size === 4 ? 'checklist' : 'conversation')
     }
   })
+  it('「更多」照什麼時候用來分，衣櫃也在裡面；空的那組不列', () => {
+    const l = menuLayout(none, { ...opt, size: 3 })
+    expect(l.more.map(g => [g.title, ids(g.items)])).toEqual([
+      ['出門用', ['guides', 'checklist', 'conversation', 'ai-snap', 'booklet']],
+      ['放進來、帶出去', ['share', 'takeout']],
+      ['留作紀念', ['journal', 'recap', 'passport', 'wardrobe']],
+      ['管理', ['trips', 'pages', 'help', 'settings']],
+    ])
+  })
   it('沒開通 AI 就沒有 AI 拍拍', () => {
-    expect(ids(menuLayout(none, { ai: false, tripId: '' }).trip)).not.toContain('ai-snap')
+    expect(group(menuLayout(none, { ai: false, tripId: '' }), 'out')).not.toContain('ai-snap')
   })
   it('不在選單列上的頁面，「更多」要亮起來；收起來的也是', () => {
     const l = menuLayout(moveTo(none, 'booklet', 'off'), { ...opt, size: 4 })
@@ -32,7 +43,7 @@ describe('排選單', () => {
     const three = (p: MenuPrefs) => ids(menuLayout(p, { ...opt, size: 3 }).bar)
     const a = putBar(none, three(none), 1, 'journal')
     expect(three(a)).toEqual(['today', 'journal', 'accounting'])
-    expect(ids(menuLayout(a, { ...opt, size: 3 }).trip)[0]).toBe('itinerary')
+    expect(group(menuLayout(a, { ...opt, size: 3 }), 'out')[0]).toBe('itinerary')
     expect(three(putBar(a, three(a), 0, 'accounting'))).toEqual(['accounting', 'journal', 'today'])
     const last = putBar(none, three(none), 2, 'help')
     expect(placesOf(last).bar.slice(0, 4)).toEqual(['today', 'itinerary', 'help', 'accounting'])
@@ -53,7 +64,7 @@ describe('排選單', () => {
     expect([barSlot([1, 2, 3, 4, 5], 4), barSlot([1, 2], 4)]).toEqual([3, 2])
     const p = moveTo(none, 'journal', 'bar', 3)
     expect(ids(menuLayout(p, { ...opt, size: 4 }).bar)).toEqual(['today', 'itinerary', 'accounting', 'journal'])
-    expect(ids(menuLayout(p, { ...opt, size: 4 }).trip).slice(0, 2)).toEqual(['guides', 'checklist'])
+    expect(group(menuLayout(p, { ...opt, size: 4 }), 'out').slice(0, 2)).toEqual(['guides', 'checklist'])
   })
   it('排好之後才推出的功能進「更多」並標「新」；沒排過的不標', () => {
     const p = moveTo(none, 'guides', 'off')
@@ -83,8 +94,8 @@ describe('自訂連結', () => {
   })
   it('只在這一趟的，換一趟就不顯示；放在「我加的」', () => {
     const p = { ...none, links: [link(), link({ id: 'l_2', trip: 't2' })] }
-    expect(ids(menuLayout(p, opt).added)).toEqual(['l_1'])
-    expect(ids(menuLayout(p, { ...opt, tripId: 't2' }).added)).toEqual(['l_1', 'l_2'])
+    expect(group(menuLayout(p, opt), 'added')).toEqual(['l_1'])
+    expect(group(menuLayout(p, { ...opt, tripId: 't2' }), 'added')).toEqual(['l_1', 'l_2'])
   })
   it('存的內容壞掉的丟掉', () => {
     const p = cleanMenu({ bar: ['today', 'today', 3], more: 'x', links: [link(), link(), link({ id: 'l_3', url: 'javascript:1' }), { id: 'bad' }, link({ id: 'l_4', icon: 'evil', name: '一二三四五六七八九十一二三四' })] })
@@ -94,7 +105,7 @@ describe('自訂連結', () => {
   it('我的頁面：啟用中的沒排過就在「更多」，排過的照順序，沒有的跳過', () => {
     const page = { id: 'p_abc123', to: '/pages/p_abc123', label: '集章', icon: 'fa-solid fa-stamp', group: 'added' as const, color: '#DFE8F2' }
     const p = { ...cleanMenu(null), pages: [page] }
-    expect(menuLayout(p, { ai: true, tripId: 't1' }).added).toEqual([page])
+    expect(menuLayout(p, { ai: true, tripId: 't1' }).more.find(g => g.id === 'added')?.items).toEqual([page])
     const onBar = moveTo(p, page.id, 'bar', 0)
     expect(menuEntries({ ...onBar, pages: [page] }).bar[0]).toEqual(page)
     expect(menuEntries(onBar).bar.some(i => i.id === page.id)).toBe(false)
