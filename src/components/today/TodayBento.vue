@@ -254,13 +254,14 @@ const saveExpense = (data: Expense) => {
   timers.push(setTimeout(() => { paid.value = false }, 1300))
 }
 const pay = () => {
-  if (!store.canEditExpenses) return void router.push('/accounting')
+  // 手機的站卡和阿琵都能直接記，這格就打開記帳頁
+  if (props.lower || !store.canEditExpenses) return void router.push('/accounting')
   if (store.guardExpense()) expenseOpen.value = true
 }
 const spendNote = computed(() => {
   if (props.planned && props.spend.total > props.planned) return `比預估多 ${props.money(props.spend.total - props.planned)}`
   if (props.planned) return `預估 ${props.money(props.planned)}`
-  return store.canEditExpenses ? '點一下記一筆' : '點一下看記帳'
+  return store.canEditExpenses && !props.lower ? '點一下記一筆' : '點一下看記帳'
 })
 
 // ---- AI 拍拍：要吃飯時拍菜單，其他時候拍收據 ----
@@ -296,9 +297,10 @@ type Tail = { id: string; tile: { scene: string; bg: string; ink: string; label:
 const tail = computed(() => {
   const list: Tail[] = [{
     id: 'spend', act: pay,
-    tile: { scene: TD_PURSE, bg: '#FBE3B0', ink: '#3D2E06', label: props.spend.count ? `今天花了 ${props.spend.count} 筆` : '今天花了', value: props.money(props.spend.total), sub: spendNote.value, on: paid.value, badge: store.canEditExpenses ? '+' : undefined },
+    tile: { scene: TD_PURSE, bg: '#FBE3B0', ink: '#3D2E06', label: props.spend.count ? `今天花了 ${props.spend.count} 筆` : '今天花了', value: props.money(props.spend.total), sub: spendNote.value, on: paid.value, badge: store.canEditExpenses && !props.lower ? '+' : undefined },
   }]
-  if (aiAvailable.value) list.push({
+  // 手機的 AI 拍拍在下面那排小工具
+  if (aiAvailable.value && !props.lower) list.push({
     id: 'snap', act: snap,
     tile: { scene: TD_CAMERA, bg: '#F0B8AC', ink: '#3A1F1B', label: 'AI 拍拍', value: snapMenu.value ? '拍菜單' : '拍收據', sub: snapMenu.value ? '看不懂就拍下來翻譯' : '拍下來幫你記帳', on: aiSnap.open },
   })

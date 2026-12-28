@@ -149,6 +149,7 @@
           <a v-if="selectedLink" :href="webUrl(selected.link)" target="_blank" rel="noopener" class="pill" data-test="event-place-link"><font-awesome-icon :icon="selectedLink.icon" />{{ selectedLink.label }}</a>
           <button type="button" class="pill" @click="emit('insert', selectedIndex)"><font-awesome-icon icon="fa-solid fa-plus" />在後面插入</button>
           <button v-if="selected.category === 'food'" type="button" class="pill" data-test="event-snap-menu" @click="openAiSnap('menu')"><font-awesome-icon icon="fa-solid fa-language" />拍菜單翻譯</button>
+          <button v-if="selected.category === 'food'" type="button" class="pill" data-test="event-food-card" @click="showCards.mode = 'diet'"><font-awesome-icon icon="fa-solid fa-utensils" />飲食卡</button>
           <button v-if="selected.discounts?.length" type="button" class="pill" @click="emit('open-discount', selected)"><font-awesome-icon icon="fa-solid fa-tags" />優惠 {{ selected.discounts.length }}</button>
           <a v-if="webUrl(selected.bookingLink)" :href="webUrl(selected.bookingLink)" target="_blank" rel="noopener" class="pill"><font-awesome-icon icon="fa-solid fa-calendar-check" />訂房</a>
           <a v-if="webUrl(selected.ticketLink)" :href="webUrl(selected.ticketLink)" target="_blank" rel="noopener" class="pill"><font-awesome-icon icon="fa-solid fa-ticket" />購票</a>
@@ -175,6 +176,7 @@ import TabletTransport from './TabletTransport.vue'
 import { categoryStyle } from './categoryStyle'
 import { useTabletItinerary, type CostSummary } from './useTabletItinerary'
 import { useSortableList } from './useSortableList'
+import { showCards } from '../../composables/useShowCards'
 import { openAiSnap } from '../../composables/useAiSnap'
 import { openTickets, ticketLabel } from '../../composables/useTickets'
 import { ticketsOf } from '../../services/tickets'

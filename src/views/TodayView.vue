@@ -6,12 +6,12 @@
 
       <!-- 標題 -->
       <header v-if="phoneDay" class="sticky top-0 z-20 -mx-3.5 -mb-2.5 pl-4 pr-1.5 h-[54px] bg-[#FDFCF6] flex items-center">
-        <button type="button" class="flex-1 min-w-0 h-11 flex items-center gap-2 text-left" aria-label="切換行程" @click="tripsOpen = true">
+        <button type="button" class="flex-1 min-w-0 h-11 flex items-center gap-2 text-left" aria-label="看哪一天" :aria-expanded="daysOpen" data-test="today-days" @click="daysOpen = !daysOpen">
           <h1 class="text-[19px] font-black truncate" data-test="today-day">第 {{ dayIndex + 1 }} 天，{{ dateText(activeDay!.dateStr) }}</h1><font-awesome-icon icon="fa-solid fa-chevron-down" class="shrink-0 text-xs text-[#6A645A]" />
         </button>
         <button type="button" class="w-11 h-11 shrink-0 text-lg" aria-label="找東西" data-test="phone-find" @click="openFind()"><font-awesome-icon icon="fa-solid fa-magnifying-glass" /></button>
         <RouterLink :to="{ path: '/', query: { day: String(dayIndex) } }" class="w-11 h-11 shrink-0 text-lg grid place-items-center" aria-label="看整天行程" data-test="today-list"><font-awesome-icon icon="fa-solid fa-list" /></RouterLink>
-        <button type="button" class="w-11 h-11 shrink-0 text-lg" aria-label="設定：打開 App 先看哪一頁" data-test="today-settings" @click="store.setSettingsOpen(true, 'prefs')"><font-awesome-icon icon="fa-solid fa-sliders" /></button>
+        <DayPicker :isOpen="daysOpen" :days="store.days" :current="dayIndex" :preview="phase.phase !== 'during'" @close="daysOpen = false" @pick="pickDay" @trips="daysOpen = false; tripsOpen = true" />
       </header>
       <header v-else class="flex items-center gap-2">
         <div class="flex-1 min-w-0">
@@ -178,25 +178,7 @@
             :stops="stops" :canCheckIn="canCheckIn" :demo="demo" :near="near" @arrive="arrive" @leave="leave" @undo="e => record(e.id!, null)" />
         </div>
 
-        <!-- 床頭鐘：睡前放在床頭 -->
-        <button type="button" class="min-h-[52px] w-full px-4 rounded-[18px] bg-[#36416A] text-[#FFF6E2] flex items-center gap-3 text-left text-[15px]" :style="ord('bedside')" data-test="today-bedside" @click="bedside = true">
-          <font-awesome-icon icon="fa-solid fa-moon" class="text-xl text-[#F6CF57]" /><span class="flex-1 min-w-0"><b>床頭鐘</b><span class="opacity-85">，睡前看明天幾點出門</span></span><font-awesome-icon icon="fa-solid fa-chevron-right" class="text-xs opacity-85" />
-        </button>
-
-        <!-- 約集合（有旅伴才有，約好了在最上面）、阿琵抽籤 -->
-        <div class="grid gap-2" :class="canMeet && !activeMeet(now) ? 'grid-cols-2' : ''" :style="ord('tiles')">
-          <button v-if="canMeet && !activeMeet(now)" type="button" class="min-h-[60px] px-3.5 py-2 rounded-[18px] bg-white border border-[#EDE6D3] flex items-center gap-3 text-left" data-test="today-meet" @click="openMeet(dayIndex)">
-            <font-awesome-icon icon="fa-solid fa-flag" class="text-xl text-[#C8372F]" /><span class="min-w-0"><b class="block text-[15px]">約集合</b><span class="block text-[13px] text-[#6E695F]">分頭逛街時用</span></span>
-          </button>
-          <button type="button" class="min-h-[60px] px-3.5 py-2 rounded-[18px] bg-white border border-[#EDE6D3] flex items-center gap-3 text-left" data-test="today-lot" @click="openLots(dayIndex)">
-            <font-awesome-icon icon="fa-solid fa-dice" class="text-xl text-[#8A5A2B]" /><span class="min-w-0"><b class="block text-[15px]">阿琵抽籤</b><span class="block text-[13px] text-[#6E695F]">不知道吃什麼</span></span>
-          </button>
-        </div>
-
-        <!-- 記過的卡片在最上面（ParkedCards） -->
-        <button type="button" class="min-h-[52px] px-4 rounded-[18px] bg-white border border-[#EDE6D3] flex items-center gap-3 text-left text-[15px]" :style="ord('tiles')" data-test="today-park" @click="parkSheet.open = true">
-          <font-awesome-icon icon="fa-solid fa-square-parking" class="text-xl text-[#2F5D73]" /><span class="flex-1 min-w-0"><b>東西放哪</b><span class="text-[#6E695F]">，停好車、放好行李按一下</span></span><font-awesome-icon icon="fa-solid fa-chevron-right" class="text-xs text-[#6E695F]" />
-        </button>
+        <TodayTools :style="ord('tools')" :dayIndex="dayIndex" :now="now" :night="night" :eating="eating" @bedside="bedside = true" />
 
         <RainCard v-if="phase.phase === 'during' && previewIndex === null" :style="ord('rain')" :now="now" />
 
@@ -365,15 +347,14 @@ import { hm, lateText, liveNowNext, minutesLate, ON_TIME, recorded, type ActualS
 import { useNearStop } from '../composables/useNearStop'
 import { useNotificationStore } from '../stores/notification'
 import { useTripListStore } from '../stores/tripList'
+import TodayTools from '../components/today/TodayTools.vue'
+import DayPicker from '../components/phone/DayPicker.vue'
 import TodayBento from '../components/today/TodayBento.vue'
 import AlertCard from '../components/alerts/AlertCard.vue'
 import ParkedCards from '../components/parked/ParkedCards.vue'
 import MeetCard from '../components/meet/MeetCard.vue'
 import SecretStrip from '../components/secret/SecretStrip.vue'
 import { secret, secretArrived, secretOn } from '../services/secret'
-import { activeMeet, canMeet, openMeet } from '../services/meet'
-import { openLots } from '../composables/useLots'
-import { parkSheet } from '../services/parked'
 import RainCard from '../components/rain/RainCard.vue'
 import { REPLAN_REASONS, remainingEvents, type ReplanReason } from '../services/replan'
 import {
@@ -444,6 +425,14 @@ useOwnHeader(phoneDay)
 const page = ref<HTMLElement | null>(null)
 watch([phoneDay, dayIndex], () => { if (phoneDay.value && page.value) page.value.scrollTop = 0 }, { flush: 'post' })
 const tripsOpen = ref(false)
+const daysOpen = ref(false)
+/** 今天頁只看今天（「到了」會記時間），別天到行程頁看；預覽時不會存，直接換 */
+const pickDay = (i: number) => {
+  daysOpen.value = false
+  if (i === dayIndex.value) return
+  if (phase.value.phase === 'during') void router.push({ path: '/', query: { day: String(i) } })
+  else previewIndex.value = i
+}
 const isoDate = computed(() => dayIndex.value >= 0 ? dayIsoDate(store.startDate, dayIndex.value) : '')
 
 const placeName = computed(() => store.destination.city || store.destination.country)
@@ -605,11 +594,12 @@ const undoReplan = () => {
 const weatherText = computed(() => weatherLine(weather.value))
 
 // 手機：下面每一塊的順序。白天先看記帳和重排，晚上先寫日記
-type Block = 'rain' | 'tiles' | 'replan' | 'timeline' | 'tomorrow' | 'fav' | 'diary' | 'peek' | 'bedside'
+type Block = 'rain' | 'tiles' | 'replan' | 'timeline' | 'tomorrow' | 'fav' | 'diary' | 'peek' | 'tools'
+const night = computed(() => now.value.getHours() >= 17 || (!nowNext.value.next && !nowNext.value.current))
+const eating = computed(() => [nowNext.value.next, nowNext.value.current].some(e => e?.category === 'food'))
 const order = computed<Block[]>(() => {
-  if (isLastDay.value) return ['rain', 'tiles', 'peek', 'replan', 'timeline', 'fav', 'diary', 'bedside']
-  const night = now.value.getHours() >= 17 || (!nowNext.value.next && !nowNext.value.current)
-  return night ? ['fav', 'diary', 'tomorrow', 'bedside', 'rain', 'tiles', 'timeline', 'replan'] : ['rain', 'tiles', 'replan', 'timeline', 'tomorrow', 'fav', 'diary', 'bedside']
+  if (isLastDay.value) return ['rain', 'tiles', 'tools', 'peek', 'replan', 'timeline', 'fav', 'diary']
+  return night.value ? ['fav', 'diary', 'tomorrow', 'tools', 'rain', 'tiles', 'timeline', 'replan'] : ['rain', 'tiles', 'tools', 'replan', 'timeline', 'tomorrow', 'fav', 'diary']
 })
 const ord = (b: Block) => phoneDay.value ? { order: order.value.indexOf(b) + 1 } : undefined
 </script>
