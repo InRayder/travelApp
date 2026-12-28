@@ -189,9 +189,13 @@ watch(() => tripList.activeTripId, () => { day.value = 0 })
 
 const what = ref<'day' | 'settle'>('day')
 const base = computed(() => store.currencies[store.settings.currency] ? store.settings.currency : 'JPY')
-const transfers = computed(() => calculateSettlement(expensesInCurrency(store.expenses, base.value, store.currencies), store.travelers).transfers)
+/** 結算過就照鎖定的清單，已經轉的不再列，免得旅伴重複轉 */
+const lock = computed(() => store.settlement)
+const settleCurrency = computed(() => lock.value?.currency || base.value)
+const transfers = computed(() => lock.value ? lock.value.transfers.filter((_, i) => !lock.value?.paid?.[String(i)])
+  : calculateSettlement(expensesInCurrency(store.expenses, base.value, store.currencies), store.travelers, base.value).transfers)
 const text = computed(() => what.value === 'settle' && transfers.value.length
-  ? settlementText(store.title, transfers.value, store.nameOf, store.currencies[base.value]?.symbol || `${base.value} `)
+  ? settlementText(store.title, transfers.value, store.nameOf, store.currencies[settleCurrency.value]?.symbol || `${settleCurrency.value} `)
   : dayText(store.title, store.startDate, store.days[day.value], day.value))
 
 const MODES: Record<RouteMode, string> = { plan: '照行程', driving: '全部開車', walking: '全部走路' }

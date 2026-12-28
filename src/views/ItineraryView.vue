@@ -810,9 +810,9 @@ const handleGuideSave = (title: string, data: any) => {
 
 const saveExpense = (data: Expense) => {
   // 使用封裝的 action
-  store.addExpenseRecord(data)
+  const ok = store.addExpenseRecord(data)
   expenseModalOpen.value = false
-  openAlert('支出已新增')
+  if (ok) openAlert('支出已新增')
 }
 
 </script>

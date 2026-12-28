@@ -108,8 +108,9 @@ const draft = computed(() => {
 })
 function saveExpense(data: Expense) {
   const e = { ...data, id: data.id || crypto.randomUUID() }
-  store.addExpenseRecord(e)
+  const ok = store.addExpenseRecord(e)
   close()
+  if (!ok) return
   phoneToast(`記好了：${e.title || '一筆'} ${store.currencies[e.currency]?.symbol || ''}${Number(e.amount).toLocaleString()}`, () => store.removeExpenseById(e.id, -1))
 }
 

@@ -51,6 +51,14 @@ export interface TravelerData {
     paymentAccounts?: Record<string, PaymentAccount | PaymentAccount[]>
 }
 
+/** 這筆記帳有沒有用到這位旅伴（付款、分攤、退稅護照）；分攤 0 元不算 */
+export function usesTraveler(e: Expense, id: string): boolean {
+    return e.payer === id || e.refund?.by === id
+        || (e.splitMethod === 'average' && !!e.involved?.includes(id))
+        || (e.splitMethod !== 'average' && !!Number(e.customShares?.[id]))
+        || (e.splitMethod !== 'custom' && !e.involved?.length && !!e.split?.includes(id))
+}
+
 /** 把記帳裡的旅伴值全部換成 ID（舊名字、別台舊版 App 寫進來的名字都會對應回去） */
 function mapExpenses(expenses: Expense[], to: (v: string) => string): { expenses: Expense[]; changed: boolean } {
     let changed = false

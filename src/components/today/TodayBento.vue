@@ -248,8 +248,9 @@ const trainNote = computed(() => {
 const expenseOpen = ref(false)
 const paid = ref(false)
 const saveExpense = (data: Expense) => {
-  store.addExpenseRecord(data)
+  const ok = store.addExpenseRecord(data)
   expenseOpen.value = false
+  if (!ok) return
   paid.value = true
   timers.push(setTimeout(() => { paid.value = false }, 1300))
 }

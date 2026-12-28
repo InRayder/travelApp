@@ -15,8 +15,9 @@
             <span class="font-bold flex-1">{{ store.nameOf(name) }}</span>
             <span v-if="linked(name)" class="text-xs text-[#6E695F]">{{ name === myTraveler ? '你自己' : '已綁定帳號' }}</span>
           </div>
+          <p v-if="disputed.has(name)" class="text-xs text-[#C2363B]">有兩個帳號都選了「我是{{ store.nameOf(name) }}」，先不顯示收款帳號。請到「設定 → 成員與邀請」改正。</p>
           <!-- 綁定帳號而且本人填過：只能看，要改請本人到設定 -->
-          <template v-if="ownList(name).length">
+          <template v-else-if="ownList(name).length">
             <div v-for="(acc, k) in ownList(name)" :key="k" class="text-sm tabular-nums" :data-test="`acc-own-${name}-${k}`">
               {{ [acc.bank, acc.account].filter(Boolean).join(' ') || '（只有付款連結）' }}<span v-if="acc.note" class="text-xs text-[#6E695F]">・{{ acc.note }}</span>
             </div>
@@ -68,7 +69,7 @@ const { zIndex } = useDynamicZIndex(toRef(props, 'isOpen'))
 
 const draft = reactive<Record<string, PaymentAccount[]>>({})
 const blank = (): PaymentAccount => ({ bank: '', account: '', payLink: '', note: '' })
-const { byTraveler, myTraveler } = useTravelerLinks()
+const { byTraveler, disputed, myTraveler } = useTravelerLinks()
 const linked = (name: string) => !!byTraveler.value[name]
 const ownList = (name: string) => byTraveler.value[name]?.payments || []
 function openMySettings() {

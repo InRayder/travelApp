@@ -42,12 +42,12 @@ describe('calculateSettlement', () => {
         expect(result.transfers).toEqual([{ from: 'B', to: 'A', amount: 500 }])
     })
 
-    it('平均分攤但 involved 為空時，只記付款人', () => {
+    it('沒寫分給誰的算付款人自己的，不會變成別人欠他的', () => {
         const result = calculateSettlement(
             [makeExpense({ payer: 'A', amount: 900, splitMethod: 'average', involved: [] })],
             ['A', 'B']
         )
-        expect(result.balances).toEqual({ A: 900, B: 0 })
+        expect(result.balances).toEqual({ A: 0, B: 0 })
     })
 
     it('自訂分攤依 customShares 扣除', () => {
@@ -62,9 +62,9 @@ describe('calculateSettlement', () => {
         ])
     })
 
-    it('沒有 splitMethod 時走自訂分攤，沒有 customShares 則只記付款人', () => {
+    it('沒有 splitMethod、也沒寫分給誰，算付款人自己的', () => {
         const result = calculateSettlement([makeExpense({ payer: 'A', amount: 100 })], ['A'])
-        expect(result.balances).toEqual({ A: 100 })
+        expect(result.balances).toEqual({ A: 0 })
     })
 
     it('不在旅伴名單中的付款人或分攤者也會納入計算', () => {
