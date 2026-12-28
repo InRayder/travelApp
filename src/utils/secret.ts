@@ -11,7 +11,7 @@ import type { ScriptId } from '../data/secretScripts'
 import { hm } from './actual'
 import { dealCase, settleCase } from './secretCase'
 import { crimeOf, okStep, settleCrime } from './secretCrime'
-import { fitsScript, goesOn, isScript, lineAt, scriptOf, settleScript } from './secretScript'
+import { fitsScript, goesOn, isScript, lineAt, madeScript, scriptOf, settleScript } from './secretScript'
 
 export type SecretMode = 'spy' | 'all' | 'case' | 'script'
 /** 短片、簡報、結局用哪一組 */
@@ -25,7 +25,8 @@ export const MODES: { id: SecretMode; name: string; min: number; desc: string }[
 export const modeName = (m: SecretMode) => MODES.find(x => x.id === m)!.name
 /** 這一天玩的是什麼：案子和劇本用它的名字 */
 export const dayTitle = (d: SecretDay) => d.mode === 'case' ? CASES[d.k ?? 0].n : d.mode === 'script' ? `${scriptOf(d).t}${d.from ? '（第二天）' : ''}` : modeName(d.mode)
-export const storyOf = (d: SecretDay): StoryId => d.mode === 'case' ? `case${d.k ?? 0}` as StoryId : d.mode === 'script' ? scriptOf(d).id : d.mode
+/** w 是請 Claude 寫的劇本，短片和結局跟著劇本走 */
+export const storyOf = (d: SecretDay): StoryId | 'w' => d.mode === 'case' ? `case${d.k ?? 0}` as StoryId : d.mode === 'script' ? scriptOf(d).id : d.mode
 /** 有任務、超能力、餐桌諜對諜的玩法 */
 export const hasTasks = (d: SecretDay) => d.mode === 'spy' || d.mode === 'all'
 export const MAX_PLAYERS = 6
@@ -82,7 +83,9 @@ export interface SecretDay {
   k?: number
   wit?: string[]
   /** 劇本殺：哪個劇本、貼到案件板的句子、贏來的線索公不公開（p0、p1）、第二天時第一天是哪天、當晚就要說出真相 */
-  sc?: ScriptId
+  sc?: ScriptId | 'w'
+  /** 請 Claude 寫的劇本，整本的 JSON（shared/scriptBook.js）。sc 是 w 的時候才有 */
+  own?: string
   post?: string[]
   pub?: Record<string, 'y' | 'n'>
   from?: string
@@ -159,7 +162,7 @@ export interface DealInput {
   date: string; mode: SecretMode; by: string; players: string[]; names: Record<string, string>
   stops: Stop[]; past: SecretDay[]; custom?: CustomTask | null
   /** 偵探任務的案子、劇本殺的劇本；cont 是接著玩第二天的第一天 */
-  k?: number; sc?: ScriptId; cont?: SecretDay
+  k?: number; sc?: ScriptId; own?: string; cont?: SecretDay
 }
 export interface Deal { day: SecretDay; hands: Record<string, SecretHand>; env: Record<string, SecretEnv> }
 
@@ -175,8 +178,9 @@ function dealStory(p: DealInput, r: Rand): Deal {
   }
   if (p.mode === 'script') {
     // 照 players 的順序發角色，所以先洗牌；第二天角色不變
+    const own = p.cont ? p.cont.own : p.own
     day.players = p.cont ? [...p.cont.players] : shuffle(p.players, r)
-    return { hands, env: {}, day: { ...day, sc: p.cont?.sc || p.sc || 's3', post: [...(p.cont?.post || [])], ...(p.cont ? { from: p.cont.date } : {}) } }
+    return { hands, env: {}, day: { ...day, sc: own ? 'w' : p.cont?.sc || p.sc || 's3', ...(own ? { own } : {}), post: [...(p.cont?.post || [])], ...(p.cont ? { from: p.cont.date } : {}) } }
   }
   const k = p.k ?? 0, c = dealCase(k, p.players, r)
   c.wit.forEach((u, w) => { if (hands[u]) Object.assign(hands[u], { spy: w === c.truth.liar, say: Object.values(c.env[String(w + 1)]) }) })
@@ -418,7 +422,9 @@ export function readDay(raw: unknown, date: string): SecretDay | null {
   const mode = d.mode as SecretMode, wit = strs(d.wit, 2)
   // 案子、劇本不認得，或人比角色多，這一天就不能玩
   if (mode === 'case' && (!CASES[int(d.k)] || wit.length !== 2 || !players.some(u => !wit.includes(u)))) return null
-  if (mode === 'script' && (!isScript(d.sc) || !fitsScript(scriptOf({ sc: d.sc }), players.length))) return null
+  const own = mode === 'script' && d.sc === 'w' && typeof d.own === 'string' ? d.own : undefined
+  const book = mode !== 'script' ? undefined : own ? madeScript(own) : isScript(d.sc) ? scriptOf({ sc: d.sc }) : null
+  if (book === null || (book && !fitsScript(book, players.length))) return null
   const e = d.end ? obj(d.end) : null
   return {
     v: 1, date, mode, by: str(d.by, 128), players, names: mapOf(d.names, x => str(x, 40)),
@@ -430,8 +436,8 @@ export function readDay(raw: unknown, date: string): SecretDay | null {
     ev: str(d.ev, 128), meal: mapOf(d.meal, int), voted: strs(d.voted, 6), phase: d.phase === 'reveal' || d.phase === 'done' ? d.phase : 'play',
     judge: mapOf(d.judge, x => mapOf(x, y => y === true)), box: str(d.box, 128),
     ...(mode === 'case' ? { k: int(d.k), wit } : {}),
-    ...(mode === 'script' ? {
-      sc: d.sc as ScriptId, post: strs(d.post, 60, 3).filter(id => scriptOf({ sc: d.sc as ScriptId }).crime ? okStep(scriptOf({ sc: d.sc as ScriptId }), id) : lineAt(scriptOf({ sc: d.sc as ScriptId }), id)), pub: mapOf(d.pub, x => x === 'y' ? 'y' as const : 'n' as const),
+    ...(book ? {
+      sc: book.id, ...(own ? { own } : {}), post: strs(d.post, 60, 3).filter(id => book.crime ? okStep(book, id) : lineAt(book, id)), pub: mapOf(d.pub, x => x === 'y' ? 'y' as const : 'n' as const),
       ...(/^\d{4}-\d{2}-\d{2}$/.test(str(d.from, 10)) ? { from: str(d.from, 10) } : {}), ...(d.fin === true ? { fin: true } : {}),
     } : {}),
     ...(e ? { end: {

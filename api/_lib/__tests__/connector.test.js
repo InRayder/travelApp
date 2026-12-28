@@ -1,5 +1,6 @@
 import { createHash } from 'node:crypto'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { CRIME_BOOK, TRUTH_BOOK } from '../../../src/utils/__tests__/fixtures/scriptBooks'
 
 // 記憶體裡的簡易 Firestore：只實作連接器用到的部分
 const store = new Map()
@@ -292,6 +293,30 @@ describe('Claude 能用的工具', () => {
         expect((await call(bob.access_token, 'save_booklet_page', { trip_id: 't1', page: page(), page_id: r.page_id })).error).toContain('沒有這一頁')
         for (let i = 1; i < 12; i++) await save({ page: page(`${i}`) })
         expect((await save({ page: page('多的') })).error).toContain('12 頁')
+    })
+
+    it('劇本殺：檢查過才存，退回來會寫哪裡要改；只回名稱和難度，不洩漏劇情', async () => {
+        const { access_token } = await connect('amy'), want = { kind: 'truth', players: 3, mood: '溫馨', level: '普通' }
+        const rules = await call(access_token, 'get_script_rules', { kind: 'crime' })
+        expect(rules.rules).toContain('給 4 個人玩')
+        expect(rules.rules).toContain('save_script')
+        expect((await call(access_token, 'get_script_rules', {})).rules).toContain('給 3 個人玩')
+        const save = (book, more) => call(access_token, 'save_script', { ...want, ...more, book })
+        const r = await save({ ...TRUTH_BOOK, extra: 'x' })
+        expect(r).toMatchObject({ status: 'saved', title: '第十三下鐘聲' })
+        expect(JSON.stringify(r)).not.toContain('送報')
+        const id = new URL(r.open_url).searchParams.get('book'), body = JSON.parse(store.get(`users/amy/pages/${id}`).body)
+        expect(body).toMatchObject({ source: 'claude', book: { title: '第十三下鐘聲' } })
+        expect(body.book.extra).toBeUndefined()
+        expect((await save(TRUTH_BOOK, { level: '困難' })).error).toContain('難度算出來')
+        expect((await save(TRUTH_BOOK, { players: 4 })).error).toContain('要 4 個角色')
+        expect((await save({ title: '空的' })).error).toContain('還不能玩')
+        expect((await save(CRIME_BOOK, { kind: 'crime' })).status).toBe('saved')
+        // 不會混進「我的頁面」和口袋書
+        expect((await call(access_token, 'list_pages')).pages).toEqual([])
+        expect((await call(access_token, 'get_booklet', { trip_id: 't1' })).pages).toEqual([])
+        for (let i = 2; i < 20; i++) await save(TRUTH_BOOK)
+        expect((await save(TRUTH_BOOK)).error).toContain('20 本')
     })
 
     it('提修改不會改到行程；重送只有一份；處理一次就沒了', async () => {

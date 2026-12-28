@@ -4,6 +4,7 @@
  * ch 四章：早上、第二站、第三站、第四站各一章。docs 的 at 是第幾封信送到，0 是一開始就有。
  * 改句子以後，推理表 WHY（src/utils/scriptLevel.ts）和難度 lv 要一起對過，測試會重算。
  */
+import type { LookName, MoodName, PicName, SceneName } from '../../shared/scriptBook'
 import type { PlaceKind } from './placeKinds'
 
 export type ScriptId = 's2' | 's3' | 's4' | 's5' | 's6' | 's7'
@@ -12,8 +13,21 @@ export interface ScriptRole { n: string; sec: string; ch: string[][]; /** 大家
 export interface Clue { at: number; by: number; on: number; n: string; h: string; say: [string, string] }
 /** pt 滿分 100；sum 最少要湊幾句，who 來自幾個人；key 重點佔幾成；chars 每人要讀幾個字；p 隨便貼也解得開的機會 */
 export interface ScriptLevel { pt: number; lv: number; sum: number; who: number; key: number; chars: number; p: number }
+/** 請 Claude 寫的劇本才有：短片、簡報和結局的字，還有從清單挑的場景和圖（見 shared/scriptBook.js） */
+export interface MadeParts {
+  scene: SceneName
+  mood: MoodName
+  film: string[]
+  brief: { who: string; tx: string[]; go: string }
+  beats: string[]
+  win: { title: string; text: string }
+  lose: { title: string; text: string }
+  looks: LookName[]
+  pics: (PicName | '')[][]
+}
 export interface Script {
-  id: ScriptId
+  /** w 是請 Claude 寫的，內容跟著那一天走 */
+  id: ScriptId | 'w'
   t: string
   /** 適合哪裡；fk 是地點類型 */
   fit: string
@@ -37,9 +51,10 @@ export interface Script {
   /** 每題怎麼推出來的 */
   steps: [string, string][]
   lv: ScriptLevel
+  made?: MadeParts
 }
 
-export const SCRIPTS: Script[] = [
+export const SCRIPTS: (Script & { id: ScriptId })[] = [
   { id: 's2', t: '最後一場電影', fit: '老街、市區', fk: ['oldtown', 'market'], d: '兩張二十年前的戲院票，兩個不認識的人。今晚戲院就要關了。',
     lv: { pt: 31, lv: 1, sum: 3, who: 2, key: 0.289, chars: 527, p: 0.6545 },
     when: ['這幾天，收到票以後', '小時候，每個星期六', '二十年前，颱風夜', '還是那個颱風夜，後來'],
@@ -280,6 +295,6 @@ export const SCRIPTS: Script[] = [
       { at: 4, by: 3, on: 2, n: '假鐘底下的標籤', h: '展示間那座一百年的老鐘，底下貼著「今年製造」。', say: ['!真的老鐘被我換走了。', '八點半我經過工作室，聽到白老闆說：「明天我會自己講。」裡面還有另一個人。'] },
       { at: 4, by: 0, on: 3, n: '沾了鐘油的手帕', h: '包著很細的碎玻璃，聞起來有消毒水的味道。', say: ['手帕是我的。', '我知道大鐘的玻璃是怎麼破的。'] }] },
     q: [['白老闆是什麼時候出事的？', ['八點以前', '八點到九點', '九點十分', '煙火結束以後'], 1, 2], ['打白老闆的是誰？', ['徒弟', '老闆的孩子', '古董商', '醫生'], 0, 2], ['把大鐘撥到九點十分的是誰？', ['徒弟', '老闆的孩子', '古董商', '醫生'], 3, 2]],
-    truth: ['徒弟畫的月亮鐘得了獎，名單上卻只有白老闆的名字。昨晚八點三十七分，徒弟到工作室要不回自己的名字，氣到拿鐘擺打了白老闆。', '醫生看到徒弟在洗手，水是紅的，就猜到了。八點四十八分，醫生溜進工作室，把大鐘撥到九點十分，再敲破玻璃，讓大家以為那是煙火時間發生的事。', '徒弟就是醫生二十五年前送進育幼院的孩子。這件事，徒弟到現在都不知道。'],
+    truth: ['徒弟畫的月亮鐘得了獎，名單上卻只有白老闆的名字。昨晚八點三十七分，徒弟到工作室要不回自己的名字，氣到拿鐘擺打了白老闆。', '醫生看到徒弟在洗手，水是紅的，就猜到了。八點四十八分，醫生溜進工作室，把大鐘撥到九點十分，再敲破玻璃。這樣大家就會以為，事情是看煙火的時候發生的。', '徒弟就是醫生二十五年前送進育幼院的孩子。這件事，徒弟到現在都不知道。'],
     steps: [['大鐘從九點十分接著走，到十點整卻只敲九下，表示它昨晚根本沒有敲過九點。八點那八下大家都有聽到，所以事情發生在八點到九點，九點十分是有人用手撥的。', '大鐘的說明書和修鐘師傅的試敲'], ['謝卡上寫，八點三十七分樓下「咚」的一聲。那時候老闆的孩子在講電話，古董商在停車場，醫生在廚房幫服務生包手，只剩徒弟沒有人看到。', '電話帳單、監視器照片、服務生的謝卡，都問對人才知道'], ['撥指針的人忘了補上敲鐘的下數，所以不懂鐘，不會是徒弟或古董商。老闆的孩子電話講到八點五十四分，只剩醫生。', '大鐘的說明書，再加上電話帳單']] },
 ]

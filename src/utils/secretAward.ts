@@ -41,9 +41,12 @@ const spread = (l: string[], n: number) => l.length <= n ? l : Array.from({ leng
 /** 玩完內建劇本就有一張，沒解開也有。兩天的劇本，星星和去過的地方兩天都算 */
 export function filmOf(d: SecretDay, o: Pick<AwardInput, 'days' | 'city' | 'stops'>): FilmFact | null {
   if (d.mode !== 'script' || !d.end || goesOn(d)) return null
+  const id = scriptOf(d).id
+  // 海報只有內建的劇本有
+  if (id === 'w') return null
   const first = d.from ? o.days.find(x => x.date === d.from) : undefined, n = d.players.map(u => (d.end!.stars[u] || 0) + (first?.end?.stars[u] || 0)), most = Math.max(...n)
   return {
-    s: scriptOf(d).id, d: d.date, c: o.city, p: d.players.map(u => d.names[u] || '旅伴'), top: n.flatMap((x, i) => x === most ? [i] : []),
+    s: id, d: d.date, c: o.city, p: d.players.map(u => d.names[u] || '旅伴'), top: n.flatMap((x, i) => x === most ? [i] : []),
     ok: perfect(d) ? 2 : teamWon(d) ? 1 : 0, at: spread([...new Set(o.stops([...(d.from ? [d.from] : []), d.date]))], 4),
   }
 }

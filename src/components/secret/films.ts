@@ -1,8 +1,11 @@
 /** 開場和結局的小短片：幾個人玩，畫面裡就有幾隻阿琵。字裡的 {n} 換成人數 */
-import type { StoryId } from '../../utils/secret'
+import type { MoodName, SceneName } from '../../../shared/scriptBook'
+import { storyOf, type SecretDay, type StoryId } from '../../utils/secret'
+import { scriptOf } from '../../utils/secretScript'
 import { LET } from './art'
-import { CITY, CONF, DRIP, NIGHT, ap, crew, dim } from './parts'
-import { STORY_BRIEF, STORY_ENDS, STORY_FILMS } from './storyFilms'
+import { CINE, CITY, CONF, COOK, DARK, DARK2, DRIP, GLOW, HALL, INN, NIGHT, PEAK, PORT, RAIL, SEA, ap, crew, dim } from './parts'
+import type { ThemeId } from './sound'
+import { SHOPF, STORY_BRIEF, STORY_ENDS, STORY_FILMS } from './storyFilms'
 
 export type Scene = [draw: () => string, text: string]
 export interface Film { title: string; scenes: (n: number) => Scene[] }
@@ -56,3 +59,25 @@ const taskEnding = (mode: 'spy' | 'all', won: boolean, n: number, spy: number): 
     : { title: '任務失敗', draw: () => `${CITY()}${dim(.38)}${ap(spy, 104, 106, 150)}${LET(30, 60, .8, 'leave')}${DRIP}`, text: '信自己折起來飛走了。下面多了一行小字：「明天再給你一次機會。」' }
 /** 晚上揭曉、算星星的背景 */
 export const nightSky = () => `<svg viewBox="66 0 198 280" preserveAspectRatio="xMidYMid slice" aria-hidden="true">${NIGHT()}</svg>`
+
+/** 請 Claude 寫的劇本：從清單挑的場景當背景，加上阿琵 */
+const SCENES: Record<SceneName, () => string> = {
+  城市白天: () => CITY(), 城市夜晚: () => NIGHT(), 溫泉旅館: () => INN, 展廳: () => HALL, 機場: () => PORT, 戲院: () => CINE(true), 山上: () => PEAK(), 海邊: () => SEA(true), 廚房: () => COOK, 雪地鐵路: () => RAIL, 老店: () => SHOPF,
+}
+const MUSIC: Record<MoodName, ThemeId> = { 溫馨: 's2', 搞笑: 's5', 懸疑: 's3' }
+/** 這一天的短片、簡報、配樂和結局 */
+export interface Story { film: Film; brief: Brief; music: ThemeId; end: (won: boolean, n: number, spy?: number) => Ending }
+export function storyFor(d: SecretDay): Story {
+  const id = storyOf(d)
+  if (id !== 'w') return { film: FILMS[id], brief: BRIEF[id], music: id, end: (won, n, spy) => ending(id, won, n, spy) }
+  const s = scriptOf(d), m = s.made!, bg = SCENES[m.scene]
+  return {
+    music: MUSIC[m.mood], brief: { ...m.brief, bt: m.beats },
+    film: { title: s.t, scenes: n => [
+      [() => `${bg()}${GLOW(165, 130, 90)}${LET(123, 90, 1, 'drop')}`, m.film[0]],
+      [() => `${bg()}${DARK}${crew(n, 116, 130, { dark: true })}`, m.film[1]],
+      [() => `${bg()}${crew(n, 126, 130, { q: true })}`, m.film[2]],
+    ] },
+    end: (won, n) => won ? { ...m.win, draw: () => `${bg()}${crew(n, 126, 130)}${CONF(24)}` } : { ...m.lose, draw: () => `${bg()}${DARK2}${crew(n, 126, 130, { q: true })}` },
+  }
+}

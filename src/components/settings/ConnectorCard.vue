@@ -4,7 +4,7 @@
       <span class="w-9 h-9 rounded-lg bg-[#F6E3D6] text-[#8A4B1E] flex items-center justify-center shrink-0"><font-awesome-icon icon="fa-solid fa-comments" /></span>
       <div class="flex-1 min-w-0 text-xs text-gray-600 leading-relaxed">
         <div class="text-sm font-bold text-jp-dark">Claude</div>
-        <p>聊天時可以查你的行程、提出修改，也能幫你做「我的頁面」和口袋書的頁。都要你看過才會生效。</p>
+        <p>聊天時可以查你的行程、提出修改，也能幫你做「我的頁面」、口袋書的頁和劇本殺。都要你按了才會用。</p>
       </div>
     </div>
 

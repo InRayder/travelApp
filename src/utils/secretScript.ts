@@ -1,8 +1,21 @@
 /** 劇本殺：本子一章一章開、貼句子的額度、檢查點、算星星。純函式，劇本在 src/data/secretScripts.ts */
 import { SCRIPTS, type Script, type ScriptId } from '../data/secretScripts'
+import { bookScript, canPlay, cleanBook, parseBook, SCRIPT_LIMITS } from '../../shared/scriptBook'
 import type { Secrets, SecretDay } from './secret'
 
-export const scriptOf = (d: Pick<SecretDay, 'sc'>): Script => SCRIPTS.find(s => s.id === d.sc) || SCRIPTS[0]
+/** 請 Claude 寫的劇本，整本跟著那一天走。每次讀都要檢查，因為是旅伴的手機放的；同一本只算一次 */
+const made = new Map<string, Script | null>()
+export function madeScript(own: string): Script | null {
+  let s = made.get(own)
+  if (s === undefined) {
+    const b = own.length <= SCRIPT_LIMITS.json ? parseBook(own) : null
+    s = canPlay(b) ? bookScript(cleanBook(b)) : null
+    if (made.size > 40) made.clear()
+    made.set(own, s)
+  }
+  return s
+}
+export const scriptOf = (d: Pick<SecretDay, 'sc' | 'own'>): Script => (d.own && madeScript(d.own)) || SCRIPTS.find(s => s.id === d.sc) || SCRIPTS[0]
 export const isScript = (v: unknown): v is ScriptId => SCRIPTS.some(s => s.id === v)
 /** 這個人數能不能玩：人少可以分兩天，兇手劇本要剛好 */
 export const fitsScript = (s: Script, n: number) => s.crime ? n === s.roles.length : n <= s.roles.length

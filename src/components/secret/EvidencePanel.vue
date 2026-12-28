@@ -3,7 +3,7 @@
   <template v-if="ev.length && !tabled(day)">
     <section v-for="a in waits" :key="`s${a.e}`" class="rounded-2xl bg-[#FBF0CB] text-[#2E2C29] p-3.5 text-left" data-test="ev-answer">
       <h3 class="text-lg font-black">{{ who(ev[a.e].by) }}拿著東西來問你</h3>
-      <div class="mt-1 flex items-center gap-3"><i class="block shrink-0 [&_svg]:h-16 [&_svg]:w-20" v-html="cluePic(s.id, a.e)"></i><p class="leading-snug"><b>{{ ev[a.e].n }}</b><span class="block text-[15px]">{{ ev[a.e].h }}</span></p></div>
+      <div class="mt-1 flex items-center gap-3"><i class="block shrink-0 [&_svg]:h-16 [&_svg]:w-20" v-html="cluePic(s, a.e)"></i><p class="leading-snug"><b>{{ ev[a.e].n }}</b><span class="block text-[15px]">{{ ev[a.e].h }}</span></p></div>
       <p class="mt-2 leading-relaxed">這件事跟你有關，躲不掉了。選一句說出來，另一句可以繼續藏著。</p>
       <div class="opt mt-2"><button v-for="k in [0, 1]" :key="k" type="button" :aria-pressed="say[a.e] === k" :data-test="`ev-say-${k}`" @click="say[a.e] = k">「{{ sayText(ev[a.e], k) }}」<small v-if="isSecret(ev[a.e], k) && !hides" class="block text-[13px] text-[#A5312A]">這是你想藏的事</small></button></div>
       <button type="button" class="btn mt-2" :disabled="say[a.e] === undefined || busy" data-test="ev-say" @click="run(() => sayOne(day.date, uid, a.e, say[a.e]!))">就說這一句</button>
@@ -12,9 +12,9 @@
 
     <section v-for="e in mine" :key="`a${e}`" class="rounded-2xl bg-[#FBF0CB] text-[#2E2C29] p-3.5 text-left" data-test="ev-found">
       <small class="text-[#A5312A] font-bold">你撿到的東西</small>
-      <div class="flex items-center gap-3"><i class="block shrink-0 [&_svg]:h-16 [&_svg]:w-20" v-html="cluePic(s.id, e)"></i><p class="leading-snug"><b class="text-lg">{{ ev[e].n }}</b><span class="block text-[15px]">{{ ev[e].h }}</span></p></div>
+      <div class="flex items-center gap-3"><i class="block shrink-0 [&_svg]:h-16 [&_svg]:w-20" v-html="cluePic(s, e)"></i><p class="leading-snug"><b class="text-lg">{{ ev[e].n }}</b><span class="block text-[15px]">{{ ev[e].h }}</span></p></div>
       <p class="mt-2 leading-relaxed">你覺得跟誰有關？只能問一次，問錯就用掉了。</p>
-      <div class="mt-2 grid grid-cols-3 gap-2" role="group" aria-label="問誰"><button v-for="r in others" :key="r" type="button" class="min-w-0 rounded-xl border-2 px-1 py-1.5 text-center leading-tight" :class="ask[e] === r ? 'border-[#E6B422] bg-white font-bold' : 'border-[#E6DDC8] bg-white/60'" :aria-pressed="ask[e] === r" :data-test="`ev-to-${r}`" @click="ask[e] = r"><i class="block [&_svg]:h-14 [&_svg]:w-full" v-html="roleArt(s.id, r)"></i>{{ s.roles[r].n }}<small class="block truncate">{{ day.names[day.players[r]] }}</small></button></div>
+      <div class="mt-2 grid grid-cols-3 gap-2" role="group" aria-label="問誰"><button v-for="r in others" :key="r" type="button" class="min-w-0 rounded-xl border-2 px-1 py-1.5 text-center leading-tight" :class="ask[e] === r ? 'border-[#E6B422] bg-white font-bold' : 'border-[#E6DDC8] bg-white/60'" :aria-pressed="ask[e] === r" :data-test="`ev-to-${r}`" @click="ask[e] = r"><i class="block [&_svg]:h-14 [&_svg]:w-full" v-html="castArt(s, r)"></i>{{ s.roles[r].n }}<small class="block truncate">{{ day.names[day.players[r]] }}</small></button></div>
       <button type="button" class="btn mt-2" :disabled="ask[e] === undefined || busy" data-test="ev-ask" @click="run(() => askAbout(day.date, uid, e, ask[e]!))">{{ ask[e] === undefined ? '先選一個人' : `拿出來問${s.roles[ask[e]!].n}` }}</button>
       <p class="mt-1.5 text-sm">不急的話先收著，晚點再問。晚上開會時，沒問的都會攤開。</p>
     </section>
@@ -35,7 +35,7 @@ import { askAbout, pressMore, sayOne } from '../../services/secret'
 import type { SecretDay } from '../../utils/secret'
 import { askedAll, crimeOf, extras, isSecret, myClues, pressable, sayText, tabled, unasked, waitsFor } from '../../utils/secretCrime'
 import { faking, roleAt, scriptOf } from '../../utils/secretScript'
-import { cluePic, roleArt } from './scriptArt'
+import { cluePic, castArt } from './scriptArt'
 import { useAct } from './useAct'
 
 const props = defineProps<{ day: SecretDay; uid: string }>()

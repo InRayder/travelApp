@@ -7,7 +7,7 @@
       <p v-if="!days.length">還沒有劇情。玩過第一天之後，短片、信和真相都會收在這裡。</p>
       <div v-else class="flex gap-1.5 overflow-x-auto no-scrollbar" role="group" aria-label="哪一天"><button v-for="d in days" :key="d.date" type="button" class="shrink-0 min-h-[52px] px-4 rounded-2xl border-2 leading-tight" :class="d === day ? 'border-[#E6B422] bg-[#FBF0CB]' : 'border-[#E6DDC8] bg-white'" :aria-pressed="d === day" @click="at = d.date"><b>{{ short(d.date) }}</b><small class="block">{{ dayTitle(d) }}</small></button></div>
       <template v-if="day">
-        <button type="button" class="night rounded-[18px] min-h-[64px] px-4 flex items-center gap-3 text-left" data-test="plot-open" @click="film = 'open'"><font-awesome-icon icon="fa-solid fa-play" class="text-[#F2C94C]" /><span><small class="block opacity-80">開場短片</small><b>{{ FILMS[storyOf(day)].title }}</b></span></button>
+        <button type="button" class="night rounded-[18px] min-h-[64px] px-4 flex items-center gap-3 text-left" data-test="plot-open" @click="film = 'open'"><font-awesome-icon icon="fa-solid fa-play" class="text-[#F2C94C]" /><span><small class="block opacity-80">開場短片</small><b>{{ storyFor(day).film.title }}</b></span></button>
         <section v-for="l in letters" :key="l.id" class="box"><small class="text-[#A5312A]">第 {{ letterNo(day, l.id) }} 封信</small><p v-for="t in l.t" :key="t">{{ t }}</p></section>
         <section v-if="day.games.length" class="box"><small class="text-[#A5312A]">小遊戲</small><p v-for="(g, i) in day.games" :key="i">{{ GAMES.find(x => x.id === g.id)?.n }}：{{ g.win.length === day.players.length ? g.id === 'mime' ? '全隊過關' : '大家都贏' : g.win.length ? `${g.win.map(u => day!.names[u] || '旅伴').join('、')}贏` : '沒有人贏' }}</p></section>
         <details v-if="day.mode === 'script'" class="fold"><summary>案件板和公用文件</summary><div class="pt-2 grid gap-3"><BoardPosts :day="day" /><DocList :day="day" /></div></details>
@@ -16,7 +16,7 @@
           <section v-if="hasTasks(day)" class="night rounded-[18px] px-4 py-3.5" data-test="plot-truth"><small class="text-[#F2C94C]">今晚的真相</small>
             <p v-for="(t, u) in day.end.tasks" :key="u" class="mt-1.5"><b>{{ day.names[u] }}{{ day.mode === 'spy' ? '是臥底' : '' }}</b>：{{ t }}<span class="block text-sm opacity-80">{{ day.end.done[u] ? '有做到' : '沒做到' }}，{{ day.end.hit[u] ? day.mode === 'spy' ? '被抓到' : '被猜中' : day.mode === 'spy' ? '沒被抓到' : '沒被猜中' }}</span></p></section>
           <details v-else class="fold" data-test="plot-truth"><summary>{{ goesOn(day) ? '那天晚上確認的事' : '真相和每一題的說明' }}</summary><StoryReveal class="pt-2" :day="day" again /></details>
-          <button v-if="!goesOn(day)" type="button" class="night rounded-[18px] min-h-[64px] px-4 flex items-center gap-3 text-left" data-test="plot-end" @click="film = 'end'"><font-awesome-icon icon="fa-solid fa-play" class="text-[#F2C94C]" /><span><small class="block opacity-80">結局</small><b>{{ ending(storyOf(day), won(day), day.players.length).title }}</b></span></button>
+          <button v-if="!goesOn(day)" type="button" class="night rounded-[18px] min-h-[64px] px-4 flex items-center gap-3 text-left" data-test="plot-end" @click="film = 'end'"><font-awesome-icon icon="fa-solid fa-play" class="text-[#F2C94C]" /><span><small class="block opacity-80">結局</small><b>{{ storyFor(day).end(won(day), day.players.length).title }}</b></span></button>
           <AwardCard :key="day.date" :day="day" />
           <DayStars :day="day" />
         </template>
@@ -30,7 +30,7 @@
 import { computed, ref, watch } from 'vue'
 import { EVENTS, FEELS, GAMES } from '../../data/secretTasks'
 import { clueLines, loadDay, notesDay, pastDays, readNotes } from '../../services/secret'
-import { dayTitle, fillN, hasTasks, letterNo, storyOf } from '../../utils/secret'
+import { dayTitle, fillN, hasTasks, letterNo } from '../../utils/secret'
 import { goesOn } from '../../utils/secretScript'
 import AwardCard from './award/AwardCard.vue'
 import BoardPosts from './BoardPosts.vue'
@@ -39,7 +39,7 @@ import DocList from './DocList.vue'
 import EndFilm from './EndFilm.vue'
 import SecretFilm from './SecretFilm.vue'
 import StoryReveal from './StoryReveal.vue'
-import { FILMS, ending } from './films'
+import { storyFor } from './films'
 import { won } from './outcome'
 
 const days = computed(() => pastDays()), at = ref(''), film = ref<'' | 'open' | 'end'>('')

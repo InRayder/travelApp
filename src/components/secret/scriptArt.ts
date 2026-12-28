@@ -2,11 +2,12 @@
  * 劇本殺的圖：角色的樣子、本子每一章的圖、公用文件的圖。
  * 圖只畫那一句文字已經說出來的事。本子裡只說「小小的東西」，圖就只畫小黑點，不會先畫出是什麼。
  */
-import type { ScriptId } from '../../data/secretScripts'
+import type { LookName, PicName } from '../../../shared/scriptBook'
+import type { Script, ScriptId } from '../../data/secretScripts'
 import type { Outfit } from '../../utils/wardrobe'
 import { dollSvg } from '../mascot/doll'
 import { LET, doll, own } from './art'
-import { BCLOCK, CAR, CAT, CINE, COOK, CUPG, DARK, DARK2, FOG, GLOW, HUTIN, LAMP, MUG, NIGHT, PEAK, POT, QM, SALT, SEA, SODA, TURT, put } from './parts'
+import { BCLOCK, BOOKS, CAR, CAT, CINE, COOK, CUPG, DARK, DARK2, FOG, GLOW, HUTIN, LAMP, MUG, NIGHT, PEAK, POT, QM, SALT, SEA, SODA, TURT, put } from './parts'
 
 /** 角色穿什麼，用衣櫃裡的衣服搭 */
 const LOOKS: Record<ScriptId, Outfit[]> = {
@@ -19,8 +20,12 @@ const LOOKS: Record<ScriptId, Outfit[]> = {
 }
 const cache = new Map<string, string>()
 const dressed = (k: string, o: Outfit) => { if (!cache.has(k)) cache.set(k, dollSvg(o)); return own(cache.get(k)!) }
-/** 劇本裡第 r 個角色的樣子 */
+/** 內建劇本第 r 個角色的樣子 */
 export const roleArt = (id: ScriptId, r: number) => dressed(`${id}${r}`, LOOKS[id][r] || {})
+/** 請 Claude 寫的劇本從這些造型挑，都是內建角色穿過的 */
+const MADE_LOOKS: Record<LookName, [ScriptId, number]> = { 眼鏡和格子衣: ['s2', 0], 貝雷帽和眼鏡: ['s2', 1], 登山客: ['s3', 0], 眼鏡和領巾: ['s3', 1], 耳機和帽T: ['s3', 2], 水手: ['s4', 0], 送貨員: ['s4', 1], 畫家: ['s4', 2], 麵包師: ['s4', 3], 祭典頭巾: ['s5', 0], 領結紳士: ['s5', 1], 記者: ['s5', 2], 廚師: ['s5', 3], 花襯衫: ['s5', 4], 音樂家: ['s6', 0], 吊帶褲廚師: ['s6', 1], 旅客: ['s6', 2], 列車長: ['s6', 3], 圍巾長輩: ['s6', 4], 背包客: ['s6', 5] }
+/** 這個劇本第 r 個角色的樣子 */
+export const castArt = (s: Script, r: number) => s.id === 'w' ? roleArt(...MADE_LOOKS[s.made!.looks[r]]) : roleArt(s.id, r)
 /** 鐵路工人，故意和列車長不一樣 */
 const worker = () => dressed('x', { hat: 'station', body: 'overalls' })
 const rp = (id: ScriptId, r: number, x: number, y: number, h = 120, cls = '') => put(roleArt(id, r), x, y, h * .87, h, cls)
@@ -157,7 +162,26 @@ const CPICS: Partial<Record<ScriptId, Draw[]>> = {
     () => `<path d="M16 34h128v54H16z" fill="#8A4B2A" stroke="${K}" stroke-width="3"/><path d="M16 74h128" stroke="#4A2A1A" stroke-width="5"/>${PAPER(38, 42, 84, 26, -2, TX(42, 19, '今年製造', 17, '#A5312A'))}`,
     () => `<path d="M26 30l40-14 42 8 32-6-6 40 8 34-44 8-38-8-36 6 6-36z" fill="#F3EFE6" stroke="${K}" stroke-width="3"/><path d="M52 60q16-14 34-4t10 20q-24 10-40 2t-4-18z" fill="#B98A3A" fill-opacity=".7"/><g fill="#A9D3EC" stroke="${K}" stroke-width="1.500"><path d="M92 38l14-6 2 14zM108 58l12-4-2 14zM74 40l8-8 4 12z"/></g>`],
 }
-export const cluePic = (id: ScriptId, e: number) => { const g = CPICS[id]?.[e]; return g ? `<svg viewBox="0 0 160 116" aria-hidden="true">${g()}</svg>` : '' }
+/** 請 Claude 寫的劇本可以挑的章節圖：都是沒有劇情的東西 */
+const MADE_PICS: Record<PicName, Draw> = {
+  一封信: () => `${FLR('#EADFCB', '#B99A72')}${TBL(196)}${LET(122, 138)}`,
+  木箱: () => `${FLR('#8FA5B0', '#7A4A22', 226)}${[[60, 188], [128, 188], [196, 188], [94, 150], [162, 150]].map(([x, y]) => CRATE(x, y, '', 62)).join('')}`,
+  夜裡的火車: () => `${NIGHT()}${DARK}${CAR(24, 128, '#8C3B34', 1.4)}${CAR(170, 128, '#8C3B34', 1.4)}<path d="M0 210h330" stroke="#A5AEB4" stroke-width="5"/>`,
+  雨中的人影: () => `<rect width="330" height="280" fill="#22304E"/>${RAIN}${SHADE(130, 104, 1.15, '#131B30')}`,
+  燈塔: () => SEA(true),
+  書架: () => `${FLR('#D9C7A3', '#8E6A3A', 226)}${[[40, 56], [180, 56], [40, 120], [180, 120], [40, 184], [180, 184]].map(([x, y]) => BOOKS(x, y)).join('')}`,
+  貓: () => `${FLR('#D9C7A3', '#8E6A3A')}<g transform="translate(96 120) scale(2)">${CAT(0, 0)}</g>`,
+  包裹: () => `${FLR('#E9E2CF', '#C9B98F')}${PARCEL(118, 150)}`,
+  鑰匙: () => `${FLR('#EADFCB', '#B99A72')}<g transform="translate(110 130) rotate(12) scale(1.500)"><circle r="17" fill="none" stroke="#A9713B" stroke-width="8"/><path d="M17 0h56M58 0v14M70 0v18" stroke="#A9713B" stroke-width="8"/></g>`,
+  鐘: () => `${SHOP}${BCLOCK(165, 112, 1, 10, 10)}`,
+  杯子: () => `${FLR('#EADFCB', '#B99A72')}${TBL(196)}${MUG(146, 152, '#D8472F')}`,
+  舊電話: () => `${FLR('#5F4A5E', '#38293A')}${TBL(196)}${PHONE(112, 122, 1.2)}`,
+  藥箱: () => `${FLR('#CFE0D4', '#C9A46A')}${TBL(200)}${MEDBOX(120, 126, 1.12)}`,
+  一鍋湯: () => `${COOK}${POT(95, 130)}`,
+}
+/** 撿到的東西沒有自己的圖，就畫一個證物袋，上面是第幾件 */
+const BAG = (e: number) => `<path d="M34 22h92v82q0 6-6 6H40q-6 0-6-6z" fill="#DCEFF5" stroke="${K}" stroke-width="3"/><path d="M34 22h92v14H34z" fill="#D8472F" stroke="${K}" stroke-width="3"/><path d="M44 48v50" stroke="#fff" stroke-width="5" stroke-linecap="round"/><g transform="rotate(-4 84 74)"><rect x="56" y="50" width="56" height="46" rx="3" fill="#FFF9E8" stroke="${K}" stroke-width="2.500"/>${TX(84, 84, String(e + 1), 30, '#A5312A')}</g>`
+export const cluePic = (s: Script, e: number) => { const g = s.id === 'w' ? () => BAG(e) : CPICS[s.id]?.[e]; return g ? `<svg viewBox="0 0 160 116" aria-hidden="true">${g()}</svg>` : '' }
 const frame = (g: Draw | undefined, t: string) => g ? `<svg class="pic" viewBox="0 20 330 230" role="img" aria-label="${t}">${g()}</svg>` : ''
-export const chapterPic = (id: ScriptId, role: number, ch: number) => frame(PICS[id][role]?.[ch], `第${'一二三四'[ch]}章的圖`)
-export const docPic = (id: ScriptId, name: string) => frame(DPICS[id][name], '文件的圖')
+export const chapterPic = (s: Script, role: number, ch: number) => { const n = s.made?.pics[role][ch]; return frame(s.id === 'w' ? n ? MADE_PICS[n] : undefined : PICS[s.id][role]?.[ch], `第${'一二三四'[ch]}章的圖`) }
+export const docPic = (s: Script, name: string) => s.id === 'w' ? '' : frame(DPICS[s.id][name], '文件的圖')

@@ -11,10 +11,10 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { inCity } from '../../services/secret'
-import { storyOf, type SecretDay } from '../../utils/secret'
+import type { SecretDay } from '../../utils/secret'
 import { scriptOf } from '../../utils/secretScript'
 import SoundButton from './SoundButton.vue'
-import { ending } from './films'
+import { storyFor } from './films'
 import { hero, won as wonOn } from './outcome'
 import { playMusic } from './sound'
 
@@ -22,7 +22,7 @@ const props = defineProps<{ day: SecretDay; again?: boolean }>()
 const emit = defineEmits<{ done: [] }>()
 const k = ref(0)
 const won = wonOn(props.day), n = props.day.mode === 'script' ? scriptOf(props.day).roles.length : props.day.players.length
-const end = ending(storyOf(props.day), won, n, hero(props.day)), text = inCity(end.text)
+const end = storyFor(props.day).end(won, n, hero(props.day)), text = inCity(end.text)
 const art = computed(() => (k.value, end.draw()))
 const play = () => { playMusic(''); playMusic(won ? 'win' : 'lose') }
 watch(k, play)

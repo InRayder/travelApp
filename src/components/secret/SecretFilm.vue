@@ -24,28 +24,28 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 import { inCity } from '../../services/secret'
-import { fillN, hasTasks, storyOf, type SecretDay } from '../../utils/secret'
+import { fillN, hasTasks, type SecretDay } from '../../utils/secret'
 import { scriptOf } from '../../utils/secretScript'
 import HowToWin from './HowToWin.vue'
 import PhoneNeed from './PhoneNeed.vue'
 import SoundButton from './SoundButton.vue'
-import { BRIEF, FILMS, SCENE_SEC } from './films'
-import { roleArt } from './scriptArt'
+import { SCENE_SEC, storyFor } from './films'
+import { castArt } from './scriptArt'
 import { playMusic } from './sound'
 
 const props = defineProps<{ day: SecretDay; again?: boolean }>()
 const emit = defineEmits<{ done: [] }>()
-const story = storyOf(props.day), film = FILMS[story], brief = BRIEF[story], s = props.day.mode === 'script' ? scriptOf(props.day) : undefined
+const { film, brief, music } = storyFor(props.day), s = props.day.mode === 'script' ? scriptOf(props.day) : undefined
 /** 劇本的人數是固定的，短片演角色；其他的演今天有幾個人 */
 const n = s ? s.roles.length : props.day.players.length, scenes = film.scenes(n)
 const fill = (t: string) => inCity(fillN(t, n))
-const cast = (s?.roles || []).map((r, i) => ({ n: r.n, see: r.see, who: props.day.names[props.day.players[i]] || '', art: roleArt(s!.id, i) }))
+const cast = (s?.roles || []).map((r, i) => ({ n: r.n, see: r.see, who: props.day.names[props.day.players[i]] || '', art: castArt(s!, i) }))
 const i = ref(0), end = ref(false)
 const text = computed(() => fill(scenes[i.value][1]))
 let timer = 0
 const next = () => { timer = window.setTimeout(() => { if (i.value < 2) { i.value++; next() } else end.value = true }, SCENE_SEC * 1000) }
 const finish = () => { clearTimeout(timer); i.value = 2; end.value = true }
 const replay = () => { clearTimeout(timer); i.value = 0; end.value = false; next() }
-onMounted(() => { playMusic(story); next() })
+onMounted(() => { playMusic(music); next() })
 onBeforeUnmount(() => { clearTimeout(timer); playMusic('') })
 </script>

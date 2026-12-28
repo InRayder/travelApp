@@ -6,7 +6,7 @@ import { CARDP, PUD } from './caseArt'
 import { BCLOCK, BELT, BOOKS, CAR, CASEBAG, CAT, CINE, CITY, CONF, COOK, CUPG, DARK, DARK2, DRIP, FOG, GHOST, GLOW, HALL, HAND, HUT, HUTIN, INN, LAMP, MUG, NEST, NIGHT, PEAK, PORT, POT, QM, RAIL, SALT, SEA, SNOWF, SODA, TKT, TRAIN, TURT, ap, crew, eggG, flipX, put } from './parts'
 
 /** 鐘錶店：木牆和小鐘 */
-const SHOPF = `<rect width="330" height="280" fill="#5B4632"/><rect y="214" width="330" height="66" fill="#3A2B1E"/>${[[24, 40, 3, 20], [292, 44, 7, 50], [300, 122, 11, 5]].map(([x, y, h, m]) => BCLOCK(x, y, .3, h, m, false)).join('')}`
+export const SHOPF = `<rect width="330" height="280" fill="#5B4632"/><rect y="214" width="330" height="66" fill="#3A2B1E"/>${[[24, 40, 3, 20], [292, 44, 7, 50], [300, 122, 11, 5]].map(([x, y, h, m]) => BCLOCK(x, y, .3, h, m, false)).join('')}`
 type Id = Exclude<StoryId, 'spy' | 'all'>
 export const STORY_FILMS: Record<Id, Film> = {
   case0: { title: '蛋不見了', scenes: () => [

@@ -39,7 +39,7 @@ import { FEELS } from '../../data/secretTasks'
 import PhoneNeed from './PhoneNeed.vue'
 import { doll } from './art'
 import { playersOf, type Player } from './players'
-import { roleArt } from './scriptArt'
+import { castArt } from './scriptArt'
 import { crossable, facts } from './story'
 import { useNotes } from './useNotes'
 
@@ -49,7 +49,7 @@ const others = computed(() => playersOf(props.day).filter(p => onePhone.value ||
 for (const p of others.value) n.x[p.uid] ??= {}
 const of = (u: string) => n.x[u] ??= {}
 const role = (p: Player) => props.day.mode === 'script' ? scriptOf(props.day).roles[p.look] : undefined
-const face = (p: Player) => props.day.mode === 'script' ? roleArt(scriptOf(props.day).id, p.look) : doll(p.look)
+const face = (p: Player) => props.day.mode === 'script' ? castArt(scriptOf(props.day), p.look) : doll(p.look)
 const qs = computed(() => crossable(props.day)), src = computed(() => facts(props.day).filter(t => !n.seq.includes(t)))
 const put = (t: string) => { if (t && n.seq.length < 20 && !n.seq.includes(t)) n.seq.push(t) }
 const move = (i: number, by: number) => { const l = n.seq; [l[i], l[i + by]] = [l[i + by], l[i]] }

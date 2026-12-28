@@ -60,7 +60,7 @@ import { EVENTS, GOALS } from '../../data/secretTasks'
 import { actual } from '../../services/actual'
 import { boxOn, clueLines, inCity, isSeen, letterBox, onePhone, openLetters, secret, setEvent, setGoalOk, startNight, stopsOn } from '../../services/secret'
 import { localIsoDate } from '../../utils/today'
-import { canSettle, dayTitle, dueLetters, fillN, hasTasks, letterNo, storyOf, type Letter, type SecretDay } from '../../utils/secret'
+import { canSettle, dayTitle, dueLetters, fillN, hasTasks, letterNo, type Letter, type SecretDay } from '../../utils/secret'
 import { scriptOf } from '../../utils/secretScript'
 import FacePick from './FacePick.vue'
 import LongPress from './LongPress.vue'
@@ -70,7 +70,7 @@ import PowerSheet from './PowerSheet.vue'
 import SecretBet from './SecretBet.vue'
 import TaskSheet from './TaskSheet.vue'
 import { SEALED } from './art'
-import { BRIEF } from './films'
+import { storyFor } from './films'
 import { playersOf } from './players'
 import { useAct } from './useAct'
 
@@ -96,7 +96,7 @@ const whenOf = (l: Letter) => { const s = stops.value.find(x => x.id === l.stop)
 const event = computed(() => { const l = props.day.letters.find(x => x.k === 'event'); return l && props.day.shown.includes(l.id) ? EVENTS[l.ev!] : undefined })
 /** 假線索混在裡面，排在哪裡看不出來 */
 const clues = computed(() => !tasks.value ? [] : [...new Set([...['0', '1'].filter(id => props.day.shown.includes(id)).flatMap(id => clueLines(props.day, id)), ...props.day.fakes])].sort((a, b) => props.day.mode === 'spy' ? a.localeCompare(b) : 0))
-const beat = computed(() => inCity(fillN(BRIEF[storyOf(props.day)].bt[Math.min(4, props.day.shown.filter(x => x !== 'v' && (tasks.value || x !== 'g')).length)], props.day.players.length)))
+const beat = computed(() => inCity(fillN(storyFor(props.day).brief.bt[Math.min(4, props.day.shown.filter(x => x !== 'v' && (tasks.value || x !== 'g')).length)], props.day.players.length)))
 const hasCard = computed(() => !!boxOn(props.day.date).cards[who.value])
 const ate = computed(() => demo.value || props.now.getHours() >= 11)
 const night = computed(() => demo.value || canSettle(props.day, stops.value.map(s => s.id), been, localIsoDate(props.now), props.now))

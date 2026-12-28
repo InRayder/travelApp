@@ -21,12 +21,12 @@ import type { SecretDay } from '../../utils/secret'
 import { checks, scriptOf } from '../../utils/secretScript'
 import HowToWin from './HowToWin.vue'
 import PhoneNeed from './PhoneNeed.vue'
-import { roleArt } from './scriptArt'
+import { castArt } from './scriptArt'
 
 const props = defineProps<{ day: SecretDay }>()
 const emit = defineEmits<{ done: [] }>()
 const s = computed(() => scriptOf(props.day)), was = computed(() => secret.days[props.day.from || ''])
 const known = computed(() => was.value ? checks(was.value).map(c => ({ q: inCity(c[1]), a: inCity(c[2][c[3]]), why: inCity(c[4]) })) : [])
 const open = computed(() => s.value.q.map(q => inCity(q[0])))
-const left = computed(() => s.value.roles.map((r, i) => ({ n: r.n, art: roleArt(s.value.id, i) })).slice(props.day.players.length))
+const left = computed(() => s.value.roles.map((r, i) => ({ n: r.n, art: castArt(s.value, i) })).slice(props.day.players.length))
 </script>

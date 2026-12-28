@@ -163,8 +163,8 @@ export async function joinSecret(yes: boolean) {
 }
 
 // ---- 發牌 ----
-/** custom 自己出的任務；k 案子、sc 劇本、cont 接著玩第二天 */
-export interface StartMore { custom?: CustomTask | null; k?: number; sc?: ScriptId; cont?: SecretDay }
+/** custom 自己出的任務；k 案子、sc 劇本、own 請 Claude 寫的劇本、cont 接著玩第二天 */
+export interface StartMore { custom?: CustomTask | null; k?: number; sc?: ScriptId; own?: string; cont?: SecretDay }
 export async function startSecretDay(date: string, mode: SecretMode, players: string[], more: StartMore = {}) {
   if (!guard()) return
   const names = Object.fromEntries((players.includes(EXTRA.uid) ? [...secretPeople.value, EXTRA] : secretPeople.value).map(p => [p.uid, p.uid === ME && secret.kind === 'demo' ? '你' : p.name]))

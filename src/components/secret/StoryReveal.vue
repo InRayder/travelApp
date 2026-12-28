@@ -18,9 +18,9 @@
         <section v-for="(q, i) in list" :key="i" class="box"><h3 class="font-black">{{ q.t }}</h3><p class="text-lg">{{ q.o[q.right!] }}</p><template v-if="night"><p class="text-[15px] leading-relaxed">{{ inCity(ck[i][4]) }}</p></template><template v-else><p class="leading-relaxed">{{ inCity(s.steps[i][0]) }}</p><p class="mt-1 text-[15px] text-[#6A645A]">{{ inCity(s.steps[i][1]) }}</p></template><Who :l="right(a => a[i] === q.right)" /><p v-if="!night && day.from && !i" class="mt-1 text-[15px]" data-test="bet-hit"><b>中午就押中：</b>{{ names(early) || '沒有人押中' }}</p></section>
         <p v-if="night" class="rounded-2xl bg-[#F3ECDA] px-4 py-2.5">這{{ CN(list.length) }}件事會放進明天的公用文件，答錯也不會落後。還有{{ CN(lacking(day)) }}個角色的本子，明天會在路上一站一站撿到。</p>
         <template v-else>
-          <section v-if="s.crime" class="box" data-test="reveal-crime"><h3 class="font-black">兇手和共犯</h3><p v-for="[t, r] in [['兇手', s.crime.killer], ['共犯', s.crime.helper]] as [string, number][]" :key="t" class="mt-2 flex items-center gap-2"><i class="block shrink-0 [&_svg]:h-14 [&_svg]:w-12" v-html="roleArt(s.id, r)"></i><span><b class="text-[#A5312A]">{{ t }}</b>是{{ day.names[day.players[r]] }}演的{{ s.roles[r].n }}</span></p></section>
+          <section v-if="s.crime" class="box" data-test="reveal-crime"><h3 class="font-black">兇手和共犯</h3><p v-for="[t, r] in [['兇手', s.crime.killer], ['共犯', s.crime.helper]] as [string, number][]" :key="t" class="mt-2 flex items-center gap-2"><i class="block shrink-0 [&_svg]:h-14 [&_svg]:w-12" v-html="castArt(s, r)"></i><span><b class="text-[#A5312A]">{{ t }}</b>是{{ day.names[day.players[r]] }}演的{{ s.roles[r].n }}</span></p></section>
           <section v-if="mine.length" class="box"><h3 class="font-black">你的本子裡，重要的是這 {{ mine.length }} 句</h3><p v-for="x in mine" :key="x.id" class="mt-1.5 leading-relaxed"><b class="mr-1 text-[13px]" :class="day.post?.includes(x.id) ? 'text-[#3F6B57]' : 'text-[#A5312A]'">{{ day.post?.includes(x.id) ? '貼了' : '沒貼' }}</b>{{ x.t }}</p></section>
-          <section class="box"><h3 class="font-black">每個人不想說的事</h3><p v-for="(r, i) in s.roles" :key="r.n" class="mt-2 flex items-center gap-2 leading-snug"><i class="block shrink-0 [&_svg]:h-12 [&_svg]:w-10" v-html="roleArt(s.id, i)"></i><span>{{ day.players[i] ? `${day.names[day.players[i]]}，` : '' }}{{ r.n }}：{{ inCity(r.sec) }}。</span></p></section>
+          <section class="box"><h3 class="font-black">每個人不想說的事</h3><p v-for="(r, i) in s.roles" :key="r.n" class="mt-2 flex items-center gap-2 leading-snug"><i class="block shrink-0 [&_svg]:h-12 [&_svg]:w-10" v-html="castArt(s, i)"></i><span>{{ day.players[i] ? `${day.names[day.players[i]]}，` : '' }}{{ r.n }}：{{ inCity(r.sec) }}。</span></p></section>
         </template>
       </template>
       <button v-if="!again" type="button" class="btn" :disabled="busy" data-test="secret-finish" @click="run(() => finishDay(day.date))">{{ night ? '算今天的星星' : '看結局' }}</button>
@@ -36,7 +36,7 @@ import { broke, readTruth } from '../../utils/secretCase'
 import { checks, faking, goesOn, keyIds, lacking, lineAt, roleAt, scriptOf } from '../../utils/secretScript'
 import PhoneNeed from './PhoneNeed.vue'
 import { caseArt } from './caseArt'
-import { roleArt } from './scriptArt'
+import { castArt } from './scriptArt'
 import { asks, caseOf, witName } from './story'
 import { useAct } from './useAct'
 

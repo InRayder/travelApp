@@ -17,10 +17,10 @@ import { inCity } from '../../services/secret'
 import type { SecretDay } from '../../utils/secret'
 import { prizes, scriptOf } from '../../utils/secretScript'
 import AskedList from './AskedList.vue'
-import { roleArt } from './scriptArt'
+import { castArt } from './scriptArt'
 import { saidBy } from './story'
 
 const props = defineProps<{ day: SecretDay }>()
-const said = computed(() => scriptOf(props.day).roles.map((x, r) => ({ uid: props.day.players[r], role: x.n, art: roleArt(scriptOf(props.day).id, r), l: saidBy(props.day, r) })).filter(x => x.l.length))
+const said = computed(() => scriptOf(props.day).roles.map((x, r) => ({ uid: props.day.players[r], role: x.n, art: castArt(scriptOf(props.day), r), l: saidBy(props.day, r) })).filter(x => x.l.length))
 const won = computed(() => prizes(props.day))
 </script>

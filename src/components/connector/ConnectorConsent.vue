@@ -37,7 +37,7 @@
             </label>
             <label v-if="request.scopes.includes(SCOPES.pages)" class="row cursor-pointer">
               <input v-model="pages" type="checkbox" class="mt-0.5 w-5 h-5 shrink-0 accent-[#E6B422]" data-test="consent-pages">
-              <span><strong>幫你做頁面</strong><small>放草稿到「我的頁面」和口袋書，也看得到你現有頁面的內容。你看過、按了才會用</small></span>
+              <span><strong>幫你做頁面</strong><small>放草稿到「我的頁面」和口袋書，也能幫你寫劇本殺。看得到你現有頁面的內容。你按了才會用</small></span>
             </label>
             <label class="row cursor-pointer">
               <input v-model="notes" type="checkbox" class="mt-0.5 w-5 h-5 shrink-0 accent-[#E6B422]" data-test="consent-notes">

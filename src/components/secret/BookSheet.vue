@@ -1,6 +1,6 @@
 <template>
   <SheetOver :title="`${onePhone ? day.names[uid] : '我'}的本子`" :sec="60" @close="emit('close')">
-    <div class="flex items-center justify-center gap-3"><i class="block [&_svg]:h-16 [&_svg]:w-14" v-html="roleArt(s.id, bk)"></i><b class="text-xl" data-test="book-role">{{ bk === role ? `你演${s.roles[role].n}` : `你撿到${s.roles[bk].n}的本子` }}</b></div>
+    <div class="flex items-center justify-center gap-3"><i class="block [&_svg]:h-16 [&_svg]:w-14" v-html="castArt(s, bk)"></i><b class="text-xl" data-test="book-role">{{ bk === role ? `你演${s.roles[role].n}` : `你撿到${s.roles[bk].n}的本子` }}</b></div>
     <div v-if="books.length > 1" class="flex flex-wrap justify-center gap-1.5" role="group" aria-label="哪一本"><button v-for="r in books" :key="r" type="button" class="min-h-11 rounded-xl px-3.5" :class="bk === r ? 'bg-white text-[#2E2C29] font-bold' : 'bg-white/10'" :aria-pressed="bk === r" :data-test="`book-of-${r}`" @click="turn(r)">{{ r === role ? '自己的' : s.roles[r].n }}</button></div>
 
     <EvidencePanel :day="day" :uid="uid" />
@@ -13,7 +13,7 @@
 
     <div class="grid grid-cols-4 gap-1 p-1 rounded-2xl bg-white/10" role="group" aria-label="章節"><button v-for="i in [0, 1, 2, 3]" :key="i" type="button" class="min-h-11 rounded-xl disabled:opacity-40" :class="ch === i ? 'bg-white text-[#2E2C29] font-bold' : ''" :aria-pressed="ch === i" :disabled="!can.includes(i)" :data-test="`book-ch-${i}`" @click="ch = i; pick = ''">第{{ '一二三四'[i] }}章</button></div>
     <p class="text-[#F2C94C] font-bold" data-test="book-when"><font-awesome-icon icon="fa-regular fa-clock" class="mr-1.5" aria-hidden="true" />{{ s.when[ch] }}</p>
-    <div class="art" v-html="chapterPic(s.id, bk, ch)"></div>
+    <div class="art" v-html="chapterPic(s, bk, ch)"></div>
     <div class="rounded-2xl bg-[#FFF9E8] text-[#2E2C29] p-2 text-left grid gap-0.5">
       <template v-for="l in lines" :key="l.id">
         <button type="button" class="rounded-xl px-2.5 py-2 min-h-11 text-left leading-relaxed" :class="pick === l.id ? 'bg-[#FBE08A]' : ''" :aria-pressed="pick === l.id" data-test="book-line" @click="pick = pick === l.id ? '' : l.id">{{ l.t }}</button>
@@ -40,7 +40,7 @@ import { asMine, chapters, faking, foundBy, foundLeft, lineId, mayPost, parseLin
 import EvidencePanel from './EvidencePanel.vue'
 import HowToWin from './HowToWin.vue'
 import SheetOver from './SheetOver.vue'
-import { chapterPic, roleArt } from './scriptArt'
+import { chapterPic, castArt } from './scriptArt'
 import { goalOf } from './story'
 import { useAct } from './useAct'
 import { useNotes } from './useNotes'

@@ -545,7 +545,7 @@ service cloud.firestore {
             : onlyMyJoin(resource.data.in, d) && (d.diff(resource.data).affectedKeys().hasOnly(['in']) || (can(trip(), 'canEdit') && d.by == me())));
         }
         function dayKeys() {
-          return ['v', 'date', 'mode', 'by', 'players', 'names', 'letters', 'shown', 'fakes', 'goal', 'goalOk', 'games', 'ev', 'meal', 'voted', 'phase', 'judge', 'box', 'end', 'k', 'wit', 'sc', 'post', 'pub', 'from', 'fin'];
+          return ['v', 'date', 'mode', 'by', 'players', 'names', 'letters', 'shown', 'fakes', 'goal', 'goalOk', 'games', 'ev', 'meal', 'voted', 'phase', 'judge', 'box', 'end', 'k', 'wit', 'sc', 'own', 'post', 'pub', 'from', 'fin'];
         }
         function dayOk(d) {
           return d.keys().hasOnly(dayKeys())
@@ -562,9 +562,9 @@ service cloud.firestore {
             && me() in d.players && trip().memberIds.hasAll(d.players)
             && d.names is map && d.names.size() <= 6 && d.letters is list && d.letters.size() <= 6
             && d.shown.size() == 0 && d.voted.size() == 0 && d.goal is int && shortText(d.box, 128)
-            // 偵探任務：第幾個案子、誰是證人；劇本殺：哪個劇本、接著哪一天
+            // 偵探任務：第幾個案子、誰是證人；劇本殺：哪個劇本（own 是請 Claude 寫的整本）、接著哪一天
             && (d.mode == 'case' ? d.k is int && d.wit is list && d.wit.size() == 2 : !('k' in d) && !('wit' in d))
-            && (d.mode == 'script' ? shortText(d.sc, 4) && shortText(d.get('from', ''), 10) : d.keys().hasAny(['sc', 'post', 'pub', 'from', 'fin']) == false);
+            && (d.mode == 'script' ? shortText(d.sc, 4) && shortText(d.get('from', ''), 10) && shortText(d.get('own', ''), 40000) : d.keys().hasAny(['sc', 'own', 'post', 'pub', 'from', 'fin']) == false);
         }
         // 玩的人才能改；發牌的內容不能改，揭曉了就不能退回去，結算完就不能再動
         function dayUpdate(before, after) {
