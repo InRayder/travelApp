@@ -172,7 +172,7 @@ export const SCENES:Scene[]=[
   const half=(c:string)=>seal.replace(/<g class="whole">.*?(?=<g class="half l">)/s,'').replace(c==='l'?/<g class="half r">.*(?=<\/svg>)/s:/<g class="half l">.*?(?=<g class="half r">)/s,'');
   const defs=(v:string)=>v.match(/<defs>.*?<\/defs>/s)?.[0]||'';
   const X=[4,102,200,298];
-  return ground(462,'#5A4469')+at(0,0,1,`<g class="lt">${own('<defs><linearGradient id="lt" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#F7DFA0" stop-opacity="0"/><stop offset="1" stop-color="#F7DFA0" stop-opacity=".5"/></linearGradient></defs><path d="M262 20L186 480h178L288 20z" fill="url(#lt)"/>')}<ellipse cx="275" cy="476" rx="90" ry="14" fill="#F7DFA0" fill-opacity=".45"/></g>`)
+  return ground(462,'#5A4469')+at(0,0,1,`<g class="lt">${own('<defs><linearGradient id="lt" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#F7DFA0" stop-opacity="0"/><stop offset="1" stop-color="#F7DFA0" stop-opacity=".5"/></linearGradient></defs><path d="M229 20L183 480h128L265 20z" fill="url(#lt)"/>')}<ellipse cx="247" cy="476" rx="64" ry="11" fill="#F7DFA0" fill-opacity=".45"/></g>`)
   +k('en',at(60,130,1,in_(own(envBack))))
   +`<g class="fl2">${at(60,130,1,k('f2',defs(own(envFlap))+inn))}</g>`
   +k('le',at(74,140,1,R(0,0,252,160,W,6)+T(126,34,'今天的祕密任務',16,RED,'middle')+T(126,68,'讓旅伴說出三次',21,INK,'middle')+T(126,96,'「好好吃」',23,INK,'middle')))
@@ -181,7 +181,7 @@ export const SCENES:Scene[]=[
   +at(200,242,1,k('se',seal)+k('hl',own(half('l')))+k('hr',own(half('r'))))
   +X.map((x,i)=>k('dl d'+i,put(doll(i),x,340,94,138))).join('')+k('spy',put(doll(2,true),X[2],340,94,138))
   +[14,112,308].map((x,i)=>k('qm q'+i,T(x,358,'?',32,'#F2C94C','middle'))).join('')
-  +k('tg',R(178,292,134,38,RED,19)+T(245,318,'原來是你！',20,W,'middle'));},
+  +k('tg',R(180,292,134,38,RED,19)+T(247,318,'原來是你！',20,W,'middle'));},
  moves:[drop('.en',.2,-90),drop('.se',.2,-90),['.le',.2,.4,{opacity:[0,1],transform:['none','none']},E.lin],...[0,1,2,3].map((i):Move=>['.d'+i,.4+i*.12,.45,{transform:['translateY(190px)','none']},E.back]),
   press('.se',.95),['.se',1.25,.05,{opacity:[1,0],transform:['none','none']},E.lin],show('.hl',1.25,.05),show('.hr',1.25,.05),['.hl',1.3,.55,{transform:['none','translate(-70px,150px) rotate(-80deg)'],opacity:[1,0]},E.in],['.hr',1.3,.55,{transform:['none','translate(70px,150px) rotate(80deg)'],opacity:[1,0]},E.in],
   ['.f1',1.45,.18,{transform:['none','translateY(-59px) scaleY(0)']},E.in],show('.fl2',1.62,.02),['.f2',1.63,.2,{transform:['translateY(-59px) scaleY(0)','translateY(-118px) scaleY(-1)']},E.out],
