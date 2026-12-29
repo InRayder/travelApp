@@ -15,7 +15,7 @@ export interface TripCopy {
     guides: Record<string, Guide>; checklists: ChecklistCategory[]; currency: string; currencies?: Record<string, Currency>; destination?: Destination
 }
 
-const EVENT_KEYS = ['title', 'location', 'lat', 'lng', 'mapUrl', 'local', 'category', 'time', 'endTime', 'duration', 'cost', 'currency', 'notes', 'link', 'bookingLink', 'ticketLink', 'kind', 'dish'] as const
+const EVENT_KEYS = ['title', 'location', 'lat', 'lng', 'mapUrl', 'mapName', 'local', 'category', 'time', 'endTime', 'duration', 'cost', 'currency', 'notes', 'link', 'bookingLink', 'ticketLink', 'kind', 'dish'] as const
 const LEG_KEYS = ['type', 'dep', 'arr', 'cost', 'direction', 'note', 'line', 'trainNumber', 'platform', 'flightNo', 'depAirport', 'arrAirport', 'company', 'schedules', 'passId', 'fare', 'fareAi', 'duration', 'distanceKm'] as const
 function pick<T extends object, K extends keyof T>(o: T, keys: readonly K[]) {
     const out = {} as Pick<T, K>

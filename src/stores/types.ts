@@ -106,6 +106,8 @@ export interface Event {
     lat?: number;
     lng?: number;
     mapUrl?: string;
+    /** Google 地圖上的名稱，導航用；沒填就用地點、站名找 */
+    mapName?: string;
     /** 當地寫法的店名和地址，給司機看的大字卡用。換了地點會自動拿掉 */
     local?: { name: string; addr: string };
     category: 'fun' | 'food' | 'shop' | 'stay' | 'transport' | 'flight';

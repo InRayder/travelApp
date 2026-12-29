@@ -166,8 +166,8 @@ async function digest() {
 }
 
 const mapUrl = computed(() => {
-  const p = item.value?.point, name = [props.guideKey, g.value.location?.name].filter(Boolean).join(' ')
-  return `https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(p ? `${p.lat},${p.lng}` : name)}`
+  // 用名稱，不用座標：座標開起來看不出是哪裡
+  return `https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(g.value.location?.name || props.guideKey)}`
 })
 const source = computed(() => g.value.media_type === 'instagram' ? { icon: ['fab', 'instagram'], label: '貼文' } : g.value.media_type === 'youtube' ? { icon: ['fab', 'youtube'], label: '影片' } : { icon: 'fa-solid fa-globe', label: '網頁' })
 const goStop = (s: GuideStop) => { close(); void openStop(s) }

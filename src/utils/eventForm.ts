@@ -117,9 +117,6 @@ export function parseLatLngFromMapsUrl(url: string): { lat: number, lng: number 
     return null
 }
 
-export const getGoogleMapSearchLink = (query: string) =>
-    `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(query)}`
-
 /** AI 回傳的交通段（欄位都可能缺漏） */
 export interface AiTransportSegment {
     type: Transport['type']

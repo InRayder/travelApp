@@ -6,6 +6,7 @@
  */
 import { createHmac, timingSafeEqual } from 'node:crypto'
 import { addDays, destinationTimeZone, HOME_ZONE, zonedParts } from '../../shared/reminders.js'
+import { stopMapUrl } from '../../shared/mapLink.js'
 import { legText, outEvent, spanOf } from '../../shared/takeout.js'
 
 /** 沒有容易看錯的 0、1、I、L、O */
@@ -121,6 +122,12 @@ export function card({ alt, kicker, title, body, footer }) {
     }
 }
 
+/** 行程裡的一站：順序跟 App 的「導航」一樣，要給整站（outEvent 沒有地圖連結）。LINE 的按鈕網址最長 1000 字 */
+export const stopMap = (e) => {
+    const url = stopMapUrl(e)
+    return url.length <= 1000 ? url : stopMapUrl({ title: String(e.mapName || e.location || e.title || '').slice(0, 80) })
+}
+/** 約集合這種「就在這個點」的：有位置用位置 */
 export const mapUrl = (e) => `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(Number.isFinite(e.lat) && Number.isFinite(e.lng) ? `${e.lat},${e.lng}` : String(e.location || e.title || '').slice(0, 80))}`
 /** 用外面的瀏覽器開：LINE 裡面的瀏覽器沒有登入，Google 也不讓人在那裡登入 */
 export const appUrl = (origin, path) => `${origin}${path}${path.includes('?') ? '&' : '?'}openExternalBrowser=1`
@@ -152,7 +159,7 @@ function stopCard(trip, { e: raw, i }, kicker, origin) {
     const body = [text(when, { weight: 'bold', color: GOLD })]
     if (e.location && e.location !== e.title) body.push(text(e.location, { color: SOFT }))
     body.push(...(e.transports || []).slice(0, 4).map(t => text(legText(t), { size: 'xs', color: SOFT })))
-    return card({ alt: `${kicker}：${e.title}`, kicker, title: e.title, body, footer: [button('開地圖', mapUrl(e), 'primary'), button('打開 Easy Trip', appUrl(origin, '/'))] })
+    return card({ alt: `${kicker}：${e.title}`, kicker, title: e.title, body, footer: [button('開地圖', stopMap(raw), 'primary'), button('打開 Easy Trip', appUrl(origin, '/'))] })
 }
 
 /** 「換行程」的選單；current 是空字串時代表阿琵自己挑 */
@@ -177,7 +184,7 @@ function stayCard(trip, { e: raw, i }, kicker, origin) {
     const when = ISO.test(startDate || '') && ISO.test(endDate || '') ? `${shortDate(startDate)}入住，${shortDate(endDate)}退房` : `Day ${i + 1}　${shortDate(addDays(trip.startDate, i))}`
     const body = [text(when, { weight: 'bold', color: GOLD })]
     if (e.location && e.location !== e.title) body.push(text(e.location, { color: SOFT }))
-    return card({ alt: `${kicker}：${e.title}`, kicker, title: e.title, body, footer: [button('開地圖', mapUrl(e), 'primary'), button('打開 Easy Trip', appUrl(origin, '/'))] })
+    return card({ alt: `${kicker}：${e.title}`, kicker, title: e.title, body, footer: [button('開地圖', stopMap(raw), 'primary'), button('打開 Easy Trip', appUrl(origin, '/'))] })
 }
 
 /** 回答一個問題，回傳一則 LINE 訊息 */

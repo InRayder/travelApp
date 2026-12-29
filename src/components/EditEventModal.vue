@@ -195,6 +195,7 @@
             :title="form.title"
             v-model:location="form.location"
             v-model:map-url="form.mapUrl"
+            v-model:map-name="form.mapName"
             v-model:lat="form.lat"
             v-model:lng="form.lng"
           />

@@ -5,7 +5,7 @@
  * 但只適合少量使用（每秒最多 1 次），正式版再換成有額度的服務。只送出兩個座標。
  * 沒有大眾運輸：電車、公車用 googleTransitUrl 開 Google 地圖查。
  */
-import { isRoughPoint } from '../utils/gmapsPoint'
+import { placeQuery } from '../utils/mapLink'
 import type { Event, Transport } from '../stores/types'
 import { distanceKm } from './tripCheck'
 
@@ -124,9 +124,6 @@ export const formatKm = (km: number) => (km < 1 ? `${Math.round(km * 1000)} 公�
 
 /** 開 Google 地圖查大眾運輸，起點終點都帶好 */
 export function googleTransitUrl(from: Partial<Event>, to: Partial<Event>): string {
-    const place = (e: Partial<Event>) => {
-        const p = pointOf(e)
-        return encodeURIComponent(p && !isRoughPoint(e) ? `${p.lat},${p.lng}` : e.location || e.title || '')
-    }
+    const place = (e: Partial<Event>) => encodeURIComponent(placeQuery(e))
     return `https://www.google.com/maps/dir/?api=1&origin=${place(from)}&destination=${place(to)}&travelmode=transit`
 }

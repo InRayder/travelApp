@@ -81,6 +81,7 @@ interface Event {
   lat?: number; // 地理座標：緯度 (選填)
   lng?: number; // 地理座標：經度 (選填)
   mapUrl?: string; // Google Maps 連結 (選填)
+  mapName?: string; // Google 地圖上的名稱，導航用 (選填，確定才填)
   category: 'fun' | 'food' | 'shop' | 'stay' | 'transport' | 'flight'; // 活動類別
   kind?: ${KIND_UNION}; // 地點類型：這站「本身」就是這種地點才填，都不是就不要這個欄位 (選填)
   time: string; // 開始時間 (格式：HH:MM)

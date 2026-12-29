@@ -4,7 +4,7 @@
  * - 找出「正在進行」與「下一站」，算出幾分鐘後要出門
  * - 今晚住哪、今天花了多少
  */
-import { isRoughPoint } from './gmapsPoint'
+import { mapSiteUrl, placeQuery } from './mapLink'
 import type { Currency, Day, Event, Expense, Transport } from '../stores/types'
 import { parseTime } from './time'
 import { expensesInCurrency } from './settlementUtil'
@@ -106,12 +106,13 @@ export function spendOn(expenses: Expense[], dateKey: string, base: string, curr
 
 const TRAVEL_MODE: Record<string, string> = { walk: 'walking', drive: 'driving', taxi: 'driving' }
 
-/** 一鍵導航：開 Google Maps 路線，交通方式依這站的第一段交通 */
+/** 一鍵導航：有存地圖連結就打開它；沒有就用名稱開 Google 地圖路線，交通方式依這站的第一段交通 */
 export function directionsUrl(e: Event): string {
-    const dest = e.lat && e.lng && !isRoughPoint(e) ? `${e.lat},${e.lng}` : (e.location || e.title)
+    const saved = mapSiteUrl(e.mapUrl)
+    if (saved) return saved
     const first: Transport | undefined = e.transports?.[0]
     const mode = (first && TRAVEL_MODE[first.type]) || 'transit'
-    return `https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(dest)}&travelmode=${mode}`
+    return `https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(placeQuery(e))}&travelmode=${mode}`
 }
 
 /** 「15 分鐘後出門」「1 小時 20 分後出門」「該出門了」 */
