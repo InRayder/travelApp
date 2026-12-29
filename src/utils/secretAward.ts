@@ -19,9 +19,12 @@ export interface TicketFact { k: number; d: string; c: string; cops: string[]; w
 export interface MadeLook { t: string; sub: string; mood: MoodName; ch: string[]; sc: LongScene[]; lk: number[]; key?: string }
 /** 一本長篇：b 哪一本、p 海報上的名字、ok 好結局、got 六張郵票（1 走完、2 全對） */
 export interface LongFact { b: LongId; t: string; d: string; c: string; p: string; ok: boolean; got: number[]; m?: MadeLook }
+/** 「昨天的旅人」走完一趟：on 他身上五樣、got 每一樣 0 沒猜過 1 猜錯 2 猜對、day 第幾天猜的、ok 每晚都猜對。跟長篇放在同一個清單，用 b 分 */
+export interface SoloFact { b: 'solo'; t: string; d: string; from: string; c: string; p: string; ok: boolean; got: number[]; day: number[]; on: string[]; stars: number }
 /** 一天的數字：贏了幾場小遊戲、是不是星星最多、猜中臥底、做完幾個任務 */
 export interface TallyFact { d: string; game: number; star: number; eye: number; job: number }
-export interface SecretFacts { films: FilmFact[]; tickets: TicketFact[]; days: TallyFact[]; /** 沒玩過長篇就沒有這格 */ longs?: LongFact[] }
+export interface SecretFacts { films: FilmFact[]; tickets: TicketFact[]; days: TallyFact[]; /** 沒玩過長篇或「昨天的旅人」就沒有這格 */ longs?: (LongFact | SoloFact)[] }
+export const isSolo = (l: LongFact | SoloFact): l is SoloFact => l.b === 'solo'
 /** 上限（firestore.rules 也有一樣的檢查） */
 export const SECRET_LIMIT = 60
 
@@ -34,6 +37,8 @@ export interface AwardInput {
   stops: (dates: string[]) => string[]
   /** 揭曉過的長篇 */
   longs?: LongFact[]
+  /** 「昨天的旅人」：走完才有 fact，成就可能先拿到 */
+  solo?: { fact?: SoloFact; hits: Partial<Record<AchievementId, string>> }
 }
 
 /** 每個人三題都答對；兇手劇本看有沒有人拿到滿分 7 顆（小遊戲和全隊目標不算） */
@@ -76,9 +81,9 @@ export const longFactOf = (b: LongPlay, g: LongGame, date: string, done = [0, 1,
 /** 這趟玩過的每一天。都還沒結算過就是 null */
 export function secretFacts(o: AwardInput): { sec: SecretFacts; hits: Partial<Record<AchievementId, string>> } | null {
   const days = o.days.filter(d => d.end && (!o.me || d.players.includes(o.me))).sort((a, b) => a.date.localeCompare(b.date)).slice(0, SECRET_LIMIT)
-  const longs = (o.longs || []).slice(0, SECRET_LIMIT)
-  if (!days.length && !longs.length) return null
-  const hits: Partial<Record<AchievementId, string>> = { ...(days[0] ? { mission: days[0].date } : {}), ...(days[4] ? { streak: days[4].date } : {}) }
+  const longs = [...(o.solo?.fact ? [o.solo.fact] : []), ...(o.longs || [])].slice(0, SECRET_LIMIT)
+  if (!days.length && !longs.length && !Object.keys(o.solo?.hits || {}).length) return null
+  const hits: Partial<Record<AchievementId, string>> = { ...o.solo?.hits, ...(days[0] ? { mission: days[0].date } : {}), ...(days[4] ? { streak: days[4].date } : {}) }
   const hit = (id: AchievementId, d: string, yes: boolean) => { if (yes) hits[id] ||= d }
   const tally = days.map((d): TallyFact => {
     const e = d.end!, mine = o.me ? [o.me] : d.players, most = Math.max(...Object.values(e.stars)), got = (u: string, t: string) => (e.lines[u] || []).some(l => l.t === t)
@@ -95,4 +100,4 @@ export function secretFacts(o: AwardInput): { sec: SecretFacts; hits: Partial<Re
   return { hits, sec: { films: days.flatMap(d => filmOf(d, o) || []), tickets: days.flatMap(d => ticketOf(d, o.city) || []), days: tally, ...(longs.length ? { longs } : {}) } }
 }
 /** 內容有沒有變。雲端讀回來的欄位順序不一定，照固定順序排 */
-export const secretKey = (s?: SecretFacts) => s ? [s.films.map(f => [f.s, f.d, f.c, f.p, f.top, f.ok, f.at]), s.tickets.map(t => [t.k, t.d, t.c, t.cops, t.wits, t.ok, t.a]), s.days.map(x => [x.d, x.game, x.star, x.eye, x.job]), ...(s.longs?.length ? [s.longs.map(l => [l.b, l.t, l.d, l.c, l.p, l.ok, l.got])] : [])] : 0
+export const secretKey = (s?: SecretFacts) => s ? [s.films.map(f => [f.s, f.d, f.c, f.p, f.top, f.ok, f.at]), s.tickets.map(t => [t.k, t.d, t.c, t.cops, t.wits, t.ok, t.a]), s.days.map(x => [x.d, x.game, x.star, x.eye, x.job]), ...(s.longs?.length ? [s.longs.map(l => [l.b, l.t, l.d, l.c, l.p, l.ok, l.got, ...(isSolo(l) ? [l.from, l.day, l.on, l.stars] : [])])] : [])] : 0
