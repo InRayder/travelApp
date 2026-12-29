@@ -2,7 +2,7 @@
   <!-- 拍照或從相簿選。範例行程可以用畫好的 -->
   <div class="flex flex-col gap-3">
     <div class="grid gap-2">
-      <label class="btn grid place-items-center cursor-pointer">拍照<input type="file" accept="image/*" capture="environment" class="sr-only" data-test="solo-camera" @change="take"></label>
+      <label v-if="!album" class="btn grid place-items-center cursor-pointer">拍照<input type="file" accept="image/*" capture="environment" class="sr-only" data-test="solo-camera" @change="take"></label>
       <label class="btn line grid place-items-center cursor-pointer">從相簿選<input type="file" accept="image/*" class="sr-only" data-test="solo-album" @change="take"></label>
       <button v-if="secret.kind === 'demo'" type="button" class="btn line" data-test="solo-sample" @click="emit('pic', samplePic(sample, c))">用範例照片</button>
     </div>
@@ -14,7 +14,7 @@
 import { secret } from '../../../services/secret'
 import { samplePic } from './photo'
 
-withDefaults(defineProps<{ sample?: 'color' | 'view'; c?: string }>(), { sample: 'view', c: undefined })
+withDefaults(defineProps<{ sample?: 'color' | 'view'; c?: string; /** 只留相簿，拍照另外做 */ album?: boolean }>(), { sample: 'view', c: undefined })
 const emit = defineEmits<{ pic: [src: Blob | string] }>()
 function take(e: Event) {
   const el = e.target as HTMLInputElement, f = el.files?.[0]

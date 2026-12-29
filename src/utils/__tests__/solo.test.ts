@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest'
-import { SOLO_PARTS, soloPart } from '../../data/soloClues'
+import { SOLO_FRAMES, SOLO_PARTS, soloPart } from '../../data/soloClues'
 import { colorPct } from '../../components/secret/solo/photo'
 import { postcard, soloPoster, soloSheet } from '../../components/secret/solo/soloArt'
-import { bingoLines, calc, mixTiles, solveTen } from '../soloPlay'
+import { FRAME_OK, cropOf, frameOff, mixTiles } from '../soloFrame'
 import { LETTERS, angleOff, ask, bearing, canMeet, drawTask, kmText, newDay, newLetter, newSolo, planOf, readSolo, soloFactOf, soloHits, soloStars, triples, type SoloGame } from '../solo'
 
 const rng = (seed: number) => () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647 }
@@ -71,36 +71,37 @@ describe('昨天的旅人：小挑戰', () => {
       expect(['point', 'tea', 'far', 'coin', 'say']).not.toContain(drawTask(game(day(5), { mood: 0 }), newDay(g, day(1)), { hour: 22, gap: false, sensor: false }, [], r))
     }
   })
-  it('玩五天，小挑戰不會重複', () => {
+  it('玩五天，十二種幾乎都會玩到', () => {
     const r = rng(11), g = game()
     for (let n = 1; n <= 5; n++) {
       const d = newDay(g, day(n), r)
       g.days.push(d)
       for (let k = 0; k < 3; k++) d.l.push({ ...newLetter(g, drawTask(g, d, at, [], r), r), star: 1 })
     }
-    expect(new Set(g.days.flatMap(d => d.l.map(l => l.k))).size).toBeGreaterThanOrEqual(14)
+    expect(new Set(g.days.flatMap(d => d.l.map(l => l.k))).size).toBeGreaterThanOrEqual(11)
   })
-  it('湊成十：湊得出來的照著算真的是 10，1 1 1 1 湊不出來', () => {
-    const f = (l: number[]) => l.map(n => ({ n, d: 1 }))
-    expect(solveTen(f([1, 1, 1, 1]))).toBeNull()
-    // 要經過分數才算得出來的
-    for (const l of [[3, 4, 7, 8], [1, 1, 9, 9], [1, 2, 3, 4]]) {
-      let hand = f(l)
-      for (const [a, o, b] of solveTen(hand)!) { hand = [...hand]; for (const x of [a, b]) hand.splice(hand.findIndex(y => y.n === x.n && y.d === x.d), 1); hand.push(calc(a, o, b)) }
-      expect(hand).toEqual([{ n: 10, d: 1 }])
-    }
-    expect(calc({ n: 1, d: 1 }, '÷', { n: 0, d: 1 }).d).toBe(0)
-  })
-  it('拼圖打散後沒有一塊在原位；賓果連線', () => {
+  it('拼圖打散後沒有一塊在原位', () => {
     for (let i = 1; i < 50; i++) { const t = mixTiles(9, rng(i * 17)); expect([...t].sort()).toEqual([0, 1, 2, 3, 4, 5, 6, 7, 8]); expect(t.some((p, k) => p === k)).toBe(false) }
-    expect([bingoLines([0, 1]).length, bingoLines([0, 1, 2]).length, bingoLines([0, 1, 2, 4, 8]).length]).toEqual([0, 1, 2])
+  })
+  it('構圖：放對地方算準，放錯不算', () => {
+    const good = { thirds: [1 / 3, 2 / 3], center: [.5, .5], mirror: [.5, .9], lead: [2 / 3, 1 / 3], diag: [.2, .8], frame: [.55, .55], space: [.85, .8], layer: [.5, .4] }, bad = { thirds: [.5, .5], center: [.2, .5], mirror: [.7, .5], lead: [.95, .95], diag: [.5, .1], frame: [.1, .1], space: [.5, .5], layer: [.5, .95] }
+    for (const { id } of SOLO_FRAMES) { expect(frameOff(id, good[id][0], good[id][1])).toBeLessThan(FRAME_OK); expect(frameOff(id, bad[id][0], bad[id][1])).toBeGreaterThan(FRAME_OK) }
+  })
+  it('裁照片：不會裁到外面，比例是對的', () => {
+    for (const [w, h] of [[4000, 3000], [3000, 4000], [720, 720]]) for (const ar of [3 / 4, 4 / 3]) for (const z of [1, 2.5]) for (const c of [-1, .3, 2]) {
+      const k = cropOf(w, h, ar, z, c, c)
+      expect(k.w / k.h).toBeCloseTo(ar)
+      expect(Math.min(k.x, k.y)).toBeGreaterThanOrEqual(-1e-6)
+      expect(k.x + k.w).toBeLessThanOrEqual(w + 1e-6)
+      expect(k.y + k.h).toBeLessThanOrEqual(h + 1e-6)
+    }
   })
   it('以前抽到、還沒做的端一杯茶換成別的；做過的留著', () => {
     const g = game(), d = newDay(g, day(1))
     g.days.push(d)
     d.l.push({ o: 0, k: 'tea', n: 0, star: 2, at: '神社' }, { o: 1, k: 'tea', n: 0 })
     const back = readSolo(JSON.parse(JSON.stringify(g)))!
-    expect(back.days[0].l.map(l => l.k)).toEqual(['tea', 'catch'])
+    expect(back.days[0].l.map(l => l.k)).toEqual(['tea', 'sketch'])
     expect(postcard(back, back.days[0], [])).toContain('沒灑光的茶')
   })
   it('方向和距離', () => {

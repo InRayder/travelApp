@@ -1,17 +1,10 @@
 <template>
-  <!-- 也要拍照的三種：他躲在哪裡、拼回去、照題目拍 -->
+  <!-- 也要拍照的兩種：他躲在哪裡、拼回去 -->
   <div class="flex flex-col gap-3" data-test="solo-shot">
     <h2 class="text-2xl font-black">{{ task.n }}</h2>
     <template v-if="!pic">
-      <div v-if="k === 'shoot'" class="box"><b class="block text-xl">{{ shoot.t }}</b>{{ shoot.tip }}</div>
-      <p v-else>{{ k === 'hide' ? '拍一張眼前的風景，東西越多越難找。拍好，他就會躲進去。' : '拍一張眼前的風景，顏色越多越好拼。別拍一大片天空。' }}</p>
+      <p>{{ k === 'hide' ? '拍一張眼前的風景，東西越多越難找。拍好，他就會躲進去。' : '拍一張眼前的風景，顏色越多越好拼。別拍一大片天空。' }}</p>
       <SoloSnap @pic="use" />
-    </template>
-
-    <template v-else-if="k === 'shoot'">
-      <div class="shot"><img :src="pic" :alt="shoot.t"></div>
-      <button type="button" class="btn" data-test="solo-done" @click="finish(2)">就是這張，拿 2 顆星</button>
-      <button type="button" class="btn line" @click="pic = ''">重拍</button>
     </template>
 
     <template v-else-if="k === 'hide'">
@@ -34,9 +27,9 @@
 
 <script setup lang="ts">
 import { ref } from 'vue'
-import { SOLO_SHOOTS, soloTask } from '../../../data/soloClues'
+import { soloTask } from '../../../data/soloClues'
 import type { SoloDone, SoloLetter } from '../../../utils/solo'
-import { mixTiles } from '../../../utils/soloPlay'
+import { mixTiles } from '../../../utils/soloFrame'
 import { beep } from '../sound'
 import { hideHim, toSquare } from './photo'
 import SoloSnap from './SoloSnap.vue'
@@ -45,7 +38,7 @@ const props = defineProps<{ l: SoloLetter }>()
 const emit = defineEmits<{ done: [star: number, r: SoloDone, pic: string] }>()
 /** 最多要換 8 次，多給兩次 */
 const GOOD = 10
-const k = props.l.k as 'hide' | 'puzzle' | 'shoot', task = soloTask(k), shoot = SOLO_SHOOTS[props.l.n] || SOLO_SHOOTS[0]
+const k = props.l.k as 'hide' | 'puzzle', task = soloTask(k)
 const pic = ref(''), error = ref(''), hit = ref(false), pos = ref<[number, number]>([0, 0]), misses = ref<[number, number][]>([]), tiles = ref<number[]>([]), sel = ref(-1), moves = ref(0)
 const at = (p: [number, number]) => ({ left: `${p[0] * 100}%`, top: `${p[1] * 100}%` })
 async function use(src: Blob | string) {

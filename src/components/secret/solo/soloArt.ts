@@ -2,7 +2,7 @@
  * 「昨天的旅人」的圖：寫信的人、三幕短片、每天的明信片、郵票小全張、海報。全部回傳 SVG 字串。
  * 名字、城市、地點、自己寫的話一律跳脫（tx）；照片是手機自己轉的 data URL。
  */
-import { SOLO_COLORS, SOLO_PARTS, SOLO_SHOOTS, SOLO_SOUNDS, SOLO_STREET, type SoloSlot } from '../../../data/soloClues'
+import { SOLO_COLORS, SOLO_FRAMES, SOLO_PARTS, SOLO_SOUNDS, type SoloFrameId, type SoloSlot } from '../../../data/soloClues'
 import { WEARS } from '../../../data/wardrobe'
 import type { SoloFact } from '../../../utils/secretAward'
 import { kmText, type SoloDay, type SoloDone, type SoloGame, type SoloLetter } from '../../../utils/solo'
@@ -51,13 +51,8 @@ export function doneLine(l: SoloLetter, city: string): string {
     case 'where': return `把${at}的樣子背了起來`
     case 'hide': return `在${at}找到了躲起來的他`
     case 'puzzle': return `把${at}拆成九塊，又拼了回來`
-    case 'shoot': return SOLO_SHOOTS[l.n] ? `照著題目「${SOLO_SHOOTS[l.n].t}」，在${at}拍了一張` : `在${at}拍了一張`
+    case 'shoot': return `在${at}練習了${SOLO_FRAMES[l.n]?.t || '構圖'}`
     case 'sketch': return `在${at}畫了三十秒`
-    case 'echo': return `跟著他走了 ${r.got || 5} 步，沒有踩錯`
-    case 'catch': return `幫阿琵接到 ${r.got || 0} 條魚`
-    case 'ten': return r.num?.length ? `用路上的 ${r.num.join('、')} 湊出了 10` : '用路上的數字湊出了 10'
-    case 'bingo': return `路上看到了${(r.x || []).slice(0, 3).map(i => SOLO_STREET[r.b?.[i] ?? -1]).filter(Boolean).join('、') || '好多東西'}`
-    case 'price': return r.off ? `猜${r.t || '一樣東西'}的價錢，只差 ${r.off}%` : `一次就猜中${r.t || '一樣東西'}的價錢`
     case 'eyes': return `閉上眼睛，聽了 ${Math.round((r.ms || 30_000) / 1000)} 秒的${city}`
     case 'point': return `指得出上一站在哪，只歪了 ${Math.round(r.off || 0)} 度`
     case 'far': return `走了 ${kmText(r.km || 0)}到${at}`
@@ -86,6 +81,42 @@ export function postcard(g: Pick<SoloGame, 'city' | 'start' | 'on'>, d: SoloDay,
   const day = Math.round((Date.parse(d.d) - Date.parse(g.start)) / 864e5) + 1, P = '#A5312A'
   return `<svg viewBox="0 0 900 ${H}" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="第 ${day} 天的明信片"><rect width="900" height="${H}" fill="#FFFDF6"/>${body}${lines.map((t, i) => tx(34, 508 + i * step, t, size, '#2E2C29', { a: 'start', f: KAI, w: 676 })).join('')}
 <g transform="translate(796 562) rotate(-9)"><g fill="none" stroke="${P}" stroke-width="4"><circle r="74"/><circle r="64" stroke-width="2"/></g>${tx(0, -22, g.city, 25, P, { b: 900, w: 92 })}${tx(0, 12, `${+d.d.slice(5, 7)}/${+d.d.slice(8)}`, 26, P, { b: 900 })}${tx(0, 42, `第 ${day} 天`, 20, P)}</g></svg>`
+}
+
+// ---- 構圖練習 ----
+/** 輔助線。畫兩層，亮的暗的照片上都看得到 */
+export function guide(id: SoloFrameId, w: number, h: number): string {
+  const L = (x1: number, y1: number, x2: number, y2: number) => `M${x1 * w} ${y1 * h}L${x2 * w} ${y2 * h}`, dots = [[1, 1], [2, 1], [1, 2], [2, 2]].map(([x, y]) => `<circle cx="${x * w / 3}" cy="${y * h / 3}" r="9"/>`).join(''), third = L(1 / 3, 0, 1 / 3, 1) + L(2 / 3, 0, 2 / 3, 1) + L(0, 1 / 3, 1, 1 / 3) + L(0, 2 / 3, 1, 2 / 3), box = (a: number, b: number, c: number, d: number) => `M${a * w} ${b * h}H${c * w}V${d * h}H${a * w}z`
+  const [line, more] = ({
+    thirds: [third, dots], center: [L(.5, 0, .5, .36) + L(.5, .64, .5, 1) + L(0, .5, .32, .5) + L(.68, .5, 1, .5), `<circle cx="${w / 2}" cy="${h / 2}" r="${Math.min(w, h) * .17}"/>`],
+    mirror: [L(.5, 0, .5, 1) + L(.25, 0, .25, 1) + L(.75, 0, .75, 1), ''], lead: [L(0, 1, 1 / 3, 1 / 3) + L(1, 1, 1 / 3, 1 / 3) + L(1, 1, 2 / 3, 1 / 3) + L(0, 1, 2 / 3, 1 / 3), dots],
+    diag: [L(0, 0, 1, 1) + L(1, 0, 0, 1), ''], frame: [box(.17, .15, .83, .85), ''], space: [box(.3, .3, .7, .7), ''], layer: [L(0, 2 / 3, 1, 2 / 3), ''],
+  } satisfies Record<SoloFrameId, [string, string]>)[id]
+  const word = (t: string, x: number, y: number) => tx(x * w, y * h, t, 15, '#fff', { b: 700 })
+  const say = id === 'space' ? word('主角不要在這裡面', .5, .52) : id === 'layer' ? word('主角', .5, .3) + word('前景', .5, .87) : id === 'frame' ? word('外圈是門窗、樹枝', .5, .1) : ''
+  return ['#000|4.5|.45', '#fff|1.8|1'].map(x => { const [c, n, o] = x.split('|'); return `<g fill="none" stroke="${c}" stroke-width="${n}" opacity="${o}"${id === 'space' || id === 'frame' ? ' stroke-dasharray="9 7"' : ''}><path d="${line}"/>${more}</g>` }).join('') + (say ? `<g style="paint-order:stroke" stroke="#0009" stroke-width="3">${say}</g>` : '')
+}
+/** 每一種構圖的示範，主角是阿琵 */
+export function frameDemo(id: SoloFrameId): string {
+  const api = (x: number, y: number, h: number) => put(doll(0), x - h * .42, y - h / 2, h * .84, h), sky = (a: string) => `<rect width="300" height="400" fill="${a}"/>`
+  const INK = '#2E2C29', sea = '<rect y="267" width="300" height="133" fill="#6FA8B8"/><path d="M20 300h60M150 320h80M60 350h90M210 372h60" stroke="#fff" stroke-opacity=".5" stroke-width="4" stroke-linecap="round"/>'
+  const house = (x: number, y: number, k: number) => `<g transform="translate(${x} ${y}) scale(${k})" stroke="${INK}" stroke-width="3" stroke-linejoin="round"><path d="M-46 0v-58h92V0z" fill="#F4E3C0"/><path d="M-62-56q30-8 62-44 32 36 62 44z" fill="#A5312A"/><path d="M-14 0v-34h28V0z" fill="#6B4A2E"/></g>`
+  const art: Record<SoloFrameId, string> = {
+    thirds: `${sky('#F3CFA6')}<circle cx="86" cy="96" r="34" fill="#FBEBC2"/>${sea}<path d="M140 268h160v-10q-80-14-160 10z" fill="#C9A66B"/>${api(200, 246, 96)}`,
+    center: `${sky('#BFD9E4')}<rect y="290" width="300" height="110" fill="#CBB894"/><g fill="#C8432F" stroke="${INK}" stroke-width="3"><path d="M66 130h22v180H66zM212 130h22v180h-22zM52 158h196v16H52z"/><path d="M34 108q116 26 232 0v26H34z"/></g>${api(150, 214, 104)}`,
+    mirror: `${sky('#CFE0D4')}${house(150, 206, 1.7)}<rect y="206" width="300" height="194" fill="#8DB8BE"/><g transform="matrix(1 0 0 -1 0 412)" opacity=".5">${house(150, 206, 1.7)}</g><path d="M30 262h90M190 300h80M70 350h110" stroke="#fff" stroke-opacity=".5" stroke-width="4" stroke-linecap="round"/>`,
+    lead: `${sky('#F0D9B5')}<path d="M0 150h300v250H0z" fill="#9BB87E"/><path d="M-30 400L190 140h20l70 260z" fill="#D8CDB8" stroke="${INK}" stroke-width="3"/><path d="M118 400l78-240" stroke="#fff" stroke-width="6" stroke-dasharray="26 18"/>${api(200, 112, 74)}`,
+    diag: `${sky('#D5CBE4')}<path d="M0 400V340h50v-50h50v-60h50v-64h50v-64h50V52h50v348z" fill="#B7A58B" stroke="${INK}" stroke-width="3" stroke-linejoin="round"/>${api(174, 130, 78)}`,
+    frame: `${sky('#4A3A30')}<rect x="48" y="56" width="204" height="288" fill="#CFE0E6"/><path d="M48 260l70-76 50 46 40-34 44 48v100H48z" fill="#7FA083"/>${api(150, 256, 100)}<g fill="none" stroke="#7A5B41" stroke-width="12"><path d="M48 56h204v288H48z"/></g>`,
+    space: `${sky('#A9CBD8')}<path d="M0 372q150-26 300 0v28H0z" fill="#EADBB6"/>${api(240, 346, 62)}`,
+    layer: `${sky('#CDE0E4')}<path d="M0 240h300v160H0z" fill="#BFCF9C"/>${house(206, 246, 1)}${api(118, 210, 92)}${[[44, 306, 1.15], [128, 330, .9], [212, 312, 1.05], [276, 336, .85]].map(([x, y, k]) => `<g transform="translate(${x} ${y}) scale(${k})" stroke="${INK}" stroke-width="3" stroke-linejoin="round"><path d="M0 0V120" stroke="#3E7A4C" stroke-width="7"/><path d="M0 92q-34-6-40-46 34 6 40 46zM0 78q30-4 36-40-32 4-36 40z" fill="#4C8A5B"/>${[0, 72, 144, 216, 288].map(r => `<ellipse cy="-15" rx="10" ry="14" transform="rotate(${r})" fill="#E0708A"/>`).join('')}<circle r="8" fill="#F2C94C"/></g>`).join('')}`,
+  }
+  return `<svg viewBox="0 0 300 400" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="示範">${art[id]}${guide(id, 300, 400)}</svg>`
+}
+/** 練習的照片做成一張相紙，可以存起來 */
+export function framedPhoto(l: SoloLetter, url: string, city: string, d: string): string {
+  const wide = !!l.r?.wide, w = wide ? 1200 : 900, h = wide ? 900 : 1200
+  return `<svg viewBox="0 0 ${w + 90} ${h + 200}" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="構圖練習的照片"><rect width="${w + 90}" height="${h + 200}" fill="#FFFDF6"/>${photo(url, 45, 45, w, h)}${tx(50, h + 125, l.at || city, 46, '#2E2C29', { a: 'start', f: KAI, w: w - 330 })}${tx(w + 40, h + 125, `${SOLO_FRAMES[l.n]?.t || '構圖'}　${+d.slice(5, 7)}/${+d.slice(8)}`, 34, '#A5312A', { a: 'end', f: KAI, w: 300 })}</svg>`
 }
 
 // ---- 郵票小全張 ----
