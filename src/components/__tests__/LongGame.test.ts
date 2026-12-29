@@ -105,6 +105,24 @@ describe('長篇劇本殺：每人一支手機', () => {
     expect(longHere('_long1').notes[0].free).toBe('先問餅店')
     expect(JSON.stringify(secret.longs)).not.toContain('先問餅店')
   })
+  it('旅伴不等我就揭曉了：漏答的都能跳過，一路看到結局', async () => {
+    await loadBook(secret.longs._long1)
+    const g = secret.longs._long1
+    Object.assign(g, { phase: 'done', end: { g: ['-0000', '0-000', '00-00', '000-0'], ok: 1, star: [1, 1, 1, 1], chk: 0, d: DATE } })
+    const w = mount(LongGame, { props: { doc: '_long1', g, now }, global: { stubs } }), seen: string[] = []
+    await flushPromises()
+    for (let i = 0; i < 200 && !T(w, 'long-over-all').exists(); i++) {
+      seen.push(...['long-item', 'long-check', 'long-shut', 'long-end'].filter(t => T(w, t).exists()))
+      const b = ['long-skip', 'long-next', 'long-open'].map(t => T(w, t)).find(x => x.exists() && x.attributes('disabled') === undefined)
+      if (!b) throw new Error(`卡在 ${w.text().slice(0, 60)}`)
+      await b.trigger('click')
+      await flushPromises()
+    }
+    expect(T(w, 'long-over-all').exists()).toBe(true)
+    expect([...new Set(seen)].sort()).toEqual(['long-check', 'long-end', 'long-item', 'long-shut'])
+    // 揭曉後什麼都沒有寫出去
+    expect([g.said, g.chk, g.voted]).toEqual([{}, {}, []])
+  })
   it('按「到了」提早打開今天的下一包', async () => {
     secret.kind = 'local'
     await secretArrived('神社4', 0, now)
