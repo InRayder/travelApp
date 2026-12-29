@@ -2,6 +2,7 @@
  * 編輯行程表單（EditEventModal）用的純邏輯。
  * 不依賴 Vue 或 store，方便單獨測試。
  */
+import { convertMoney } from '../../shared/shares.js'
 import type { Currency, Day, Event, Transport } from '../stores/types'
 import { addMinutes, diffMinutes, parseTime, stringifyTime } from './time'
 
@@ -231,7 +232,5 @@ export function parseMoneyInput(input: string): number {
  * 所以先除以來源匯率換成日圓，再乘上目標匯率。
  */
 export function convertAmount(amount: number, from: string, to: string, currencies: Record<string, Currency>): number {
-    const fromRate = currencies[from]?.rate || 1
-    const toRate = currencies[to]?.rate || 1
-    return (amount / fromRate) * toRate
+    return convertMoney(amount, from, to, currencies)
 }
