@@ -41,7 +41,7 @@
                 v-if="authStore.configured"
                 class="px-1.5 py-0.5 rounded-full font-bold"
                 :class="trip.cloud ? 'bg-[#5B84B1]/15 text-[#2F5785]' : 'bg-gray-100 text-gray-500'"
-              >{{ trip.cloud ? '雲端' : '只在這台裝置' }}</span>
+              >{{ trip.cloud ? '雲端' : trip.offline ? '離線版' : '只在這台裝置' }}</span>
               <span
                 v-if="trip.cloud && (trip.memberCount || 1) > 1"
                 class="px-1.5 py-0.5 rounded-full font-bold bg-[#8FA177]/20 text-[#4F6234]"

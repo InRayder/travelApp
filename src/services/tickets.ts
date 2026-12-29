@@ -89,6 +89,8 @@ async function drop(ids: string[]) {
     await db.write(['tickets', 'files'], s => ids.forEach(id => { s('tickets').delete(id); s('files').delete(id) }))
     tickets.list = tickets.list.filter(t => !ids.includes(t.id))
 }
+/** 這台裝置上，這趟有沒有放過票券 */
+export const hasTickets = async (trip: string) => (await rows()).some(t => t.trip === trip)
 export const removeTicket = (id: string) => drop([id])
 
 /** 原本的站刪掉或重排後，改掛到另一站 */

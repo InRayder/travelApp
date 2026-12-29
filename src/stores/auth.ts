@@ -8,6 +8,7 @@ import { useTripStore } from './trip'
 import { useNotificationStore } from './notification'
 import { refreshAiAccess } from '../services/aiProxy'
 import { leaveAllSharedTrips } from '../services/members'
+import { offerOriginal } from '../services/offlineTrip'
 import { deleteMyProfile } from '../services/payProfile'
 import { deleteMyPassport } from '../services/passport'
 import { deleteMyActual } from '../services/actual'
@@ -128,6 +129,8 @@ export const useAuthStore = defineStore('auth', {
             }
             // 從 Claude 的授權頁登入：一下子就要回去，下次打開 App 再問要不要上傳
             if (new URLSearchParams(location.search).has('client_id')) return
+            // 手上有邀請的離線版：先問要不要加入原本那趟
+            await offerOriginal()
             if (firstTimeHere && localOnlyTrips().length > 0) {
                 this.isMigrationOpen = true
             }
