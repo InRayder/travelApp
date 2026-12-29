@@ -100,12 +100,13 @@
           <font-awesome-icon icon="fa-solid fa-moon" class="text-xl text-[#F6CF57]" /><span class="flex-1 min-w-0"><b>床頭鐘</b><span class="opacity-85">，明天就出發，睡前看幾點出門</span></span><font-awesome-icon icon="fa-solid fa-chevron-right" class="text-xs opacity-85" />
         </button>
 
-      <!-- 出發倒數：這個時間點該做的事（勾了會寫進清單的「行前準備」） -->
-      <section v-if="!activeDay && (countdownTasks.length || bookingTodo)" class="rounded-[18px] bg-white border border-[#EDE6D3] px-4 py-3" data-test="today-countdown-tasks">
+      <!-- 清單「行前準備」裡時間到了的項目：和清單是同一份，勾哪邊都一樣 -->
+      <section v-if="!activeDay && phase.phase === 'before' && (preTripItems.length || bookingTodo)" class="rounded-[18px] bg-white border border-[#EDE6D3] px-4 py-3" data-test="today-countdown-tasks">
         <div class="flex items-center text-xs text-[#6E695F] mb-1">
-          <span class="flex-1">出發前該做的事</span>
-          <span class="tabular-nums">{{ packing.total - packing.left }} / {{ packing.total }}</span>
+          <span class="flex-1">行前準備：現在該做的</span>
+          <span v-if="packing.total" class="tabular-nums">{{ packing.total - packing.left }} / {{ packing.total }}</span>
         </div>
+        <p v-if="!packing.total" class="py-2 text-[15px] text-[#6E695F]">現在還沒有要做的</p>
         <ul>
           <!-- 預訂總表裡還沒訂的 -->
           <li v-if="bookingTodo" class="py-2 border-b border-[#F4F0E4] last:border-0">
@@ -115,27 +116,25 @@
               <font-awesome-icon icon="fa-solid fa-chevron-right" class="text-xs text-[#C9BF9F]" />
             </RouterLink>
           </li>
-          <li v-for="t in countdownTasks" :key="t.id" class="flex items-center gap-3 py-2 border-b border-[#F4F0E4] last:border-0">
-            <button type="button" role="checkbox" :aria-checked="isTaskDone(t.text)" :disabled="!store.canEditTrip"
-              class="w-6 h-6 rounded-md border-2 flex items-center justify-center shrink-0"
-              :class="isTaskDone(t.text) ? 'bg-[#2E2C29] border-[#2E2C29] text-white' : 'border-[#D8D2C2]'"
-              :data-test="`countdown-task-${t.id}`"
-              @click="store.setPreTripTask(t.text, !isTaskDone(t.text))">
-              <font-awesome-icon v-if="isTaskDone(t.text)" icon="fa-solid fa-check" class="text-xs" />
+          <li v-for="{ item, task } in dueItems" :key="item.id" class="flex items-center gap-3 py-2 border-b border-[#F4F0E4] last:border-0">
+            <button type="button" role="checkbox" :aria-checked="item.checked" :aria-label="item.text" :disabled="!store.canEditTrip"
+              class="relative w-6 h-6 rounded-md border-2 flex items-center justify-center shrink-0 before:absolute before:-inset-2.5"
+              :class="item.checked ? 'bg-[#2E2C29] border-[#2E2C29] text-white' : 'border-[#D8D2C2]'"
+              :data-test="`countdown-task-${task?.id || item.id}`"
+              @click="store.toggleChecklistItem(PRE_TRIP, item.id)">
+              <font-awesome-icon v-if="item.checked" icon="fa-solid fa-check" class="text-xs" />
             </button>
-            <span class="flex-1 min-w-0 text-[15px]" :class="isTaskDone(t.text) ? 'line-through text-[#A39E92]' : ''">{{ t.text }}</span>
-            <span v-if="t.from <= 1 && !isTaskDone(t.text)" class="text-[11px] font-bold text-red-500 shrink-0">今天</span>
-            <a v-if="t.link" :href="t.link.url" target="_blank" rel="noopener" class="text-xs font-bold text-[#C99A12] shrink-0">{{ t.link.label }}</a>
-            <RouterLink v-if="t.to" :to="{ path: t.to.path, query: t.to.query }" class="text-xs font-bold text-[#C99A12] shrink-0" :data-test="`countdown-go-${t.id}`">{{ t.to.label }}</RouterLink>
+            <span class="flex-1 min-w-0 text-[15px]" :class="item.checked ? 'line-through text-[#A39E92]' : ''">{{ item.text }}</span>
+            <span v-if="item.today! <= 1 && !item.checked" class="text-[11px] font-bold text-red-500 shrink-0">今天</span>
+            <a v-if="webUrl(item.link)" :href="webUrl(item.link)" target="_blank" rel="noopener" class="text-xs font-bold text-[#C99A12] shrink-0">打開</a>
+            <a v-else-if="task?.link" :href="task.link.url" target="_blank" rel="noopener" class="text-xs font-bold text-[#C99A12] shrink-0">{{ task.link.label }}</a>
+            <RouterLink v-if="task?.to" :to="{ path: task.to.path, query: task.to.query }" class="text-xs font-bold text-[#C99A12] shrink-0" :data-test="`countdown-go-${task.id}`">{{ task.to.label }}</RouterLink>
           </li>
         </ul>
+        <RouterLink to="/checklist" class="mt-1 -mb-1 min-h-11 flex items-center border-t border-[#F4F0E4] text-sm font-bold text-[#735703]" data-test="today-checklist">
+          <span class="flex-1">看全部行前準備（{{ preTripItems.length }} 件）</span><font-awesome-icon icon="fa-solid fa-chevron-right" class="text-xs" />
+        </RouterLink>
       </section>
-
-      <RouterLink v-if="!activeDay && phase.phase === 'before' && todoCount > 0" to="/checklist" class="rounded-[18px] bg-white border border-[#EDE6D3] px-4 py-3 flex items-center gap-3 text-[15px]" data-test="today-checklist">
-        <font-awesome-icon icon="fa-solid fa-list-check" class="text-[#C99A12]" />
-        <span class="flex-1 min-w-0">清單還有 {{ todoCount }} 件行前準備沒勾</span>
-        <font-awesome-icon icon="fa-solid fa-chevron-right" class="text-xs text-[#6E695F]" />
-      </RouterLink>
 
       <!-- 還沒出發／已經回國：預覽旅途中的樣子 -->
       <section v-if="!activeDay && store.days.length" class="rounded-[18px] bg-white border border-[#EDE6D3] px-4 py-3">
@@ -370,7 +369,10 @@ import PhoneToday from '../components/phone/PhoneToday.vue'
 import TripSwitcherModal from '../components/TripSwitcherModal.vue'
 import { dateText } from '../utils/dayLabel'
 import { expensesInCurrency } from '../utils/settlementUtil'
-import { COUNTDOWN_TASKS, TAX_REFUND_URL, tasksFor } from '../data/countdownTasks'
+import { TAX_REFUND_URL, taskOf } from '../data/countdownTasks'
+import { usePreTrip } from '../composables/usePreTrip'
+import { PRE_TRIP, todayItems } from '../utils/preTrip'
+import { webUrl } from '../utils/discounts'
 import RefundSheet from '../components/refund/RefundSheet.vue'
 import { useRefunds } from '../components/refund/useRefunds'
 import { listBookings, shortDate } from '../utils/booking'
@@ -542,31 +544,24 @@ const tripSpend = computed(() =>
 const highlights = computed(() => store.days
   .map((d, i) => d.highlight ? { day: i + 1, ...d.highlight } : null)
   .filter((h): h is { day: number; title: string; note?: string } => !!h))
-const countdownTasks = computed(() => phase.value.phase === 'before' ? tasksFor(phase.value.daysUntil, store.destination.id) : [])
-const preTripItems = computed(() => store.checklists.find(c => c.id === 'pre-trip')?.items || [])
-// 預訂：待訂幾筆；住宿和機票都標了「已訂」時，「訂好機票與住宿」自動算完成
+const { items: preTripItems, daysUntil } = usePreTrip(now)
+/** 行前準備裡時間到了的；內建的帶著連結 */
+const dueItems = computed(() => daysUntil.value === null ? [] : todayItems(preTripItems.value, daysUntil.value).map(item => ({ item, task: taskOf(item.text) })))
+// 預訂：待訂幾筆
 const bookingItems = computed(() => listBookings(store.days, store.startDate))
 const bookingTodo = computed(() => (phase.value.phase === 'before' ? bookingItems.value.filter(i => i.booking.status === 'todo').length : 0))
 const nextDeadline = computed(() => {
   const d = bookingItems.value.filter(i => i.booking.status === 'todo' && i.booking.deadline).map(i => i.booking.deadline!).sort()[0]
   return d ? shortDate(d) : ''
 })
-const staysAndFlightsBooked = computed(() => {
-  const list = store.days.flatMap(d => d.events || []).filter(e => e.category === 'stay' || e.category === 'flight')
-  return list.length > 0 && list.every(e => e.booking?.status === 'booked')
-})
-const BOOKING_TASK = COUNTDOWN_TASKS.find(t => t.id === 'booking')?.text
-const isTaskDone = (text: string) => (text === BOOKING_TASK && staysAndFlightsBooked.value) || preTripItems.value.some(i => i.text === text && i.checked)
-const countdownDone = computed(() => countdownTasks.value.filter(t => isTaskDone(t.text)).length)
-/** 收行李：下面「出發前該做的事」還剩幾件；有待訂的預訂也算一件 */
+/** 收行李：下面「現在該做的」還剩幾件；有待訂的預訂也算一件 */
 const packing = computed(() => {
-  const booking = bookingTodo.value ? 1 : 0, total = countdownTasks.value.length + booking
-  return { total, left: total - countdownDone.value }
+  const booking = bookingTodo.value ? 1 : 0, total = dueItems.value.length + booking
+  return { total, left: total - dueItems.value.filter(d => d.item.checked).length }
 })
 const packingLine = computed(() => packing.value.left ? `還差 ${packing.value.left} 件，箱子才關得起來`
   : !packing.value.total ? '還早，先好好期待'
   : phase.value.phase === 'before' && phase.value.daysUntil <= 1 ? '箱子關好了，等出發' : '目前該做的都好了')
-const todoCount = computed(() => (store.checklists.find(c => c.id === 'pre-trip')?.items || []).filter(i => !i.checked).length)
 
 const weather = useDayWeather(sortedEvents, stay, isoDate)
 

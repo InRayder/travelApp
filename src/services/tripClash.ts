@@ -5,7 +5,7 @@ import type { TripClash } from '../utils/tripMerge'
 /** 行程、清單、攻略兩個人都改過：合好之後跟使用者說一聲 */
 const LABELS: Record<string, string> = {
     title: '名稱', name: '名稱', text: '文字', time: '時間', location: '地點', cost: '費用', transports: '交通', category: '類別', booking: '預訂', status: '狀態',
-    link: '連結', startDate: '出發日', total: '總預算', currency: '幣別', rate: '匯率', price: '票價', lastTrain: '末班車', highlight: '亮點', owner: '誰帶', destination: '目的地', days: '可用天數'
+    link: '連結', startDate: '出發日', total: '總預算', currency: '幣別', rate: '匯率', price: '票價', lastTrain: '末班車', highlight: '亮點', owner: '誰帶', today: '今天頁標籤', destination: '目的地', days: '可用天數'
 }
 const short = (v: unknown) => (typeof v === 'string' && v.trim() && v.length <= 24 && !v.startsWith('http')) || typeof v === 'number' ? String(v) : ''
 

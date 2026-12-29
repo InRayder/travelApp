@@ -29,4 +29,22 @@ describe('手機的清單', () => {
         ask.vm.$emit('confirm')
         expect(store.checklists[0].items.map(i => i.text)).toEqual(['換日幣'])
     })
+    it('出發前，行前準備每一項可以選什麼時候放到今天頁，別的清單沒有', async () => {
+        const store = useTripStore(), start = new Date(Date.now() + 10 * 86400000)
+        store.startDate = `${start.getFullYear()}-${String(start.getMonth() + 1).padStart(2, '0')}-${String(start.getDate()).padStart(2, '0')}`
+        store.days = [{ dateStr: '', events: [] }]
+        store.checklists = [{ id: 'pre-trip', name: '行前準備', items: [{ id: 'a', text: '跟公司請假', checked: false }] }, { id: 'x', name: '行李', items: [{ id: 'b', text: '外套', checked: false }] }] as any
+        const w = mount(ChecklistView, { global: { stubs: { 'font-awesome-icon': true, 'transition-group': false, Teleport: true } } })
+        await w.vm.$nextTick()
+        expect(store.settings.preTripTasks).toContain('sim')
+        const chip = w.find('[data-test="today-chip"]')
+        expect(chip.text()).toBe('放到今天頁')
+        await chip.trigger('click')
+        await w.find('[data-test="today-at-14"]').trigger('click')
+        expect(store.checklists[0].items[0].today).toBe(14)
+        expect(w.find('[data-test="today-sheet"]').exists()).toBe(false)
+        expect(w.find('[data-test="today-chip"]').text()).toBe('今天頁顯示中')
+        await w.findAll('button').find(b => b.text() === '行李')!.trigger('click')
+        expect(w.findAll('.group:not(.list-leave-active)').filter(r => r.text().includes('外套'))[0].find('[data-test="today-chip"]').exists()).toBe(false)
+    })
 })

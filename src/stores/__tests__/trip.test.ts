@@ -564,3 +564,23 @@ describe('旅伴 ID', () => {
         expect(store.travelerList).toEqual([{ id: '小明', name: '小明' }, { id: '阿華', name: '阿華' }])
     })
 })
+
+describe('行前準備和今天頁同一份', () => {
+    const setup = () => {
+        const store = useTripStore()
+        store.checklists = [{ id: 'pre-trip', name: '行前準備', items: [{ id: '1', text: '檢查護照有效期', checked: false }] }]
+        return store
+    }
+    it('選什麼時候放到今天頁，選不放就拿掉', () => {
+        const store = setup(), item = () => store.checklists[0].items[0]
+        store.setChecklistToday('1', 14)
+        expect(item().today).toBe(14)
+        store.setChecklistToday('1', null)
+        expect('today' in item()).toBe(false)
+    })
+    it('智慧清單不會再加一條寫法不同的同一件事', () => {
+        const store = setup()
+        expect(store.addChecklistTemplate([{ id: 'pre-trip', name: '行前準備', items: ['檢查護照效期（多半要 6 個月以上）', '申請國際駕照'] }])).toBe(1)
+        expect(store.checklists[0].items.map(i => i.text)).toEqual(['檢查護照有效期', '申請國際駕照'])
+    })
+})
