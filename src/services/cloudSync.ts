@@ -1231,6 +1231,7 @@ export async function deleteTrip(tripId: string) {
     void deleteActual(tripId, meta.cloud ? currentUser?.uid : '').catch(e => console.warn('[actual] 實際紀錄沒有刪掉', e))
     void deleteRefunds(tripId, meta.cloud ? currentUser?.uid : '').catch(e => console.warn('[refunds] 退稅進度沒有刪掉', e))
     void import('./secret').then(m => m.deleteSecretHere(tripId))
+    void import('./solo').then(m => m.deleteSoloHere(tripId))
     void dropTripPages(tripId).catch(e => console.warn('[booklet] 口袋書的頁沒有刪掉', e))
     void deleteTickets(tripId, currentUser?.uid).catch(e => console.warn('[tickets] 票券沒有刪掉', e))
     if (store.id !== list.activeTripId) store.loadData(list.activeTripId)

@@ -1,4 +1,4 @@
-/** 成就貼紙：49 張，其中 13 張是祕密行動的，沒玩過就不會出現。圖在 badgeArt.ts，代號一樣；怎麼算在 utils/collection.ts */
+/** 成就貼紙：53 張，其中 17 張是祕密行動的，沒玩過就不會出現。圖在 badgeArt.ts，代號一樣；怎麼算在 utils/collection.ts */
 const COMPANION = '旅程結束後，在圖鑑的「成就」選這趟和誰去'
 
 export const ACHIEVEMENT_GROUPS = [
@@ -66,6 +66,12 @@ export const ACHIEVEMENT_GROUPS = [
         { id: 'noon', name: '中午就知道', cond: '劇本殺第二天，中午就押中' },
         { id: 'sealed', name: '守口如瓶', cond: '不想說的事，玩完都沒被問出來', note: '玩劇本殺時' },
         { id: 'cinema', name: '片單全收', cond: '六張電影海報都收齊', goal: 6, unit: '張' },
+    ] },
+    { name: '昨天的旅人', secret: true, items: [
+        { id: 'yesterday', name: '昨天的旅人', cond: '走完一趟，跟他見到面' },
+        { id: 'noskip', name: '一封不漏', cond: '走完一趟，每一站的小挑戰都沒跳過' },
+        { id: 'seethru', name: '看穿你了', cond: '走完一趟，每一晚都猜對' },
+        { id: 'mailed', name: '信收到了', cond: '拆開上一趟寫給自己的信' },
     ] },
 ] as const
 
