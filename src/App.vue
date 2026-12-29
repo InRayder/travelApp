@@ -225,6 +225,7 @@ import { startExamplePages } from './services/examplePages'
 import { newBookDrafts } from './services/bookPages'
 import { newScripts } from './services/scriptBooks'
 import { newDrafts, startPages, syncPages } from './services/myPages'
+import { startPhraseSync } from './services/phraseSync'
 
 import { SpeedInsights } from "@vercel/speed-insights/vue"
 
@@ -300,6 +301,7 @@ onMounted(() => {
   startCollection()
   startMenu()
   startPages()
+  startPhraseSync()
   startExamplePages(() => route.path)
   // 收集到新裝扮時說一聲
   startWardrobe()

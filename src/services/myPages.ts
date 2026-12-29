@@ -33,7 +33,7 @@ export interface MyPage {
 }
 
 const box = docBox('pages')
-/** 口袋書的頁也放這一箱（編號 b_ 開頭，見 bookPages.ts），不用另外開一種權限規則 */
+/** 口袋書的頁（編號 b_ 開頭，見 bookPages.ts）、劇本（s_）、自己加的會話句（c_，見 phraseSync.ts）也放這一箱，不用另外開一種權限規則 */
 export const pagesBox = box
 export const pagesState = box.state
 export const syncPages = box.sync

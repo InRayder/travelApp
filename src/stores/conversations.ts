@@ -1,6 +1,7 @@
 import { defineStore } from 'pinia'
 import { ref, computed } from 'vue'
 import { LEGACY_PHRASE_LANG } from '../data/destinations'
+import { samePhrase } from '../utils/phraseProposal'
 
 export interface ConversationPhrase {
     id: string
@@ -11,6 +12,8 @@ export interface ConversationPhrase {
     /** 語言代碼主要部分（ja、ko…）；舊資料沒有，視為日語 */
     lang?: string
     isFavorite?: boolean
+    /** 什麼時候加的，換裝置才排得出一樣的順序 */
+    at?: number
 }
 
 export interface ConversationCategory {
@@ -105,7 +108,7 @@ export const useConversationStore = defineStore('conversations', () => {
     const favoriteIds = ref<string[]>([])
     /** 目前顯示的語言（跟著行程目的地，由畫面設定） */
     const lang = ref(LEGACY_PHRASE_LANG)
-    /** 內建句子的其他語言翻譯：{ ko: { d1: '...' } }，用 AI 產生後存在裝置上 */
+    /** 內建句子的其他語言翻譯：{ ko: { d1: '...' } }，用 AI 產生後存起來 */
     const translatedDefaults = ref<Record<string, Record<string, string>>>({})
 
     const setLang = (value: string) => { lang.value = value || LEGACY_PHRASE_LANG }
@@ -205,6 +208,7 @@ export const useConversationStore = defineStore('conversations', () => {
         customPhrases.value.push({
             ...phrase,
             id: crypto.randomUUID(),
+            at: Date.now(),
             lang: phrase.lang || lang.value
         })
     }
@@ -231,6 +235,15 @@ export const useConversationStore = defineStore('conversations', () => {
         }
     }
 
+    /** Claude 提的句子：中文一樣的換翻譯，沒有的加上去 */
+    const putPhrases = (list: { chinese: string; local: string; lang: string }[]) => {
+        for (const p of list) {
+            const had = samePhrase(customPhrases.value, p)
+            if (had) updateCustomPhrase(had.id, { chinese: had.chinese, japanese: p.local, romaji: undefined })
+            else addCustomPhrase({ chinese: p.chinese, japanese: p.local, lang: p.lang })
+        }
+    }
+
     // Deprecated: addPhrase (kept for compatibility if needed, but mapped to addCustomPhrase)
     const addPhrase = (categoryId: string, phrase: Omit<ConversationPhrase, 'id'>) => {
         if (categoryId === 'custom') {
@@ -252,6 +265,7 @@ export const useConversationStore = defineStore('conversations', () => {
         addCustomPhrase,
         updateCustomPhrase,
         deleteCustomPhrase,
+        putPhrases,
         addPhrase
     }
 }, {

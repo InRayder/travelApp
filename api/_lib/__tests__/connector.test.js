@@ -263,7 +263,7 @@ describe('Claude 能用的工具', () => {
         for (let i = 1; i < 20; i++) expect((await save(page(`第 ${i} 頁`))).page_id).toBeTruthy()
         expect((await save(page('多的'))).error).toContain('20 頁')
         const off = await connect('amy', { without: ['pages:draft'] })
-        expect((await result(await rpc(off.access_token, 'tools/list'))).tools.map(t => t.name)).toEqual(['list_trips', 'get_trip', 'propose_changes', 'propose_trip', 'propose_guides', 'propose_checklists'])
+        expect((await result(await rpc(off.access_token, 'tools/list'))).tools.map(t => t.name)).toEqual(['list_trips', 'get_trip', 'propose_changes', 'propose_trip', 'propose_guides', 'propose_checklists', 'propose_expenses', 'propose_tickets', 'propose_phrases'])
         expect((await rpc(off.access_token, 'tools/call', { name: 'save_page_draft', arguments: {} })).status).toBe(403)
     })
 
@@ -594,6 +594,68 @@ describe('Claude 能用的工具', () => {
         expect(saved()[0][0].set).toEqual({ addNote: '傍晚點燈最漂亮' })
         const open = await connect('amy', { notes: true })
         expect((await propose(open.access_token, [{ type: 'update', stop_id: 'e1', add_note: 'a', notes: 'b' }])).error).toContain('只能給一個')
+    })
+
+    const money = () => store.set('trips/t1', { ...store.get('trips/t1'), currencies: { JPY: { rate: 1 }, TWD: { rate: 0.22 } }, travelers: ['u1', 'u2'], travelerNames: { u1: 'Amy', u2: '小美' } })
+    const waits = () => [...store].filter(([k]) => k.startsWith('tripProposals/')).map(([, v]) => v)
+    const bill = (more = {}) => ({ title: '一蘭', amount: 1980, currency: 'JPY', date: '2027-01-05', category: 'food', ...more })
+    const spend = async (access, ...expenses) => call(access, 'propose_expenses', { trip_id: 't1', reason: '收據', expenses })
+
+    it('記帳：只放著等使用者看，不會寫進帳裡；行程外的日期記在最近的一天', async () => {
+        money()
+        const { access_token } = await connect('amy')
+        const r = await spend(access_token, bill({ paid_by: '小美' }), bill({ title: '機票', date: '2026-12-01', only_payer: true }))
+        expect(r).toMatchObject({ status: 'waiting_for_user', date_moved: ['機票'] })
+        expect(waits()[0].changes).toEqual([
+            { type: 'expense', id: '', day: -1, before: { title: '一蘭', time: '' }, set: { title: '一蘭', amount: 1980, currency: 'JPY', category: 'food', date: '1/5', payer: 'u2' } },
+            { type: 'expense', id: '', day: -1, before: { title: '機票', time: '' }, set: { title: '機票', amount: 1980, currency: 'JPY', category: 'food', date: '1/4', onlyPayer: true } },
+        ])
+        expect([...store.keys()].some(k => k.includes('/expenses'))).toBe(false)
+    })
+
+    it('不能記帳的會說原因：沒權限、已結算、封存、沒有這個幣別、名單上沒有這個人', async () => {
+        money()
+        const amy = (await connect('amy')).access_token, bob = (await connect('bob')).access_token, main = store.get('trips/t1')
+        expect((await spend(bob, bill())).error).toContain('記帳權限')
+        // 能記帳、不能改行程的旅伴也可以
+        store.set('trips/t1', { ...main, members: { ...main.members, bob: { canEdit: false, canExpense: true } } })
+        expect((await spend(bob, bill())).status).toBe('waiting_for_user')
+        expect((await spend(amy, bill({ currency: 'THB' }))).error).toContain('沒有 THB')
+        expect((await spend(amy, bill({ paid_by: '老王' }))).error).toContain('沒有「老王」')
+        expect((await spend(amy, bill({ date: '2027-02-30' }))).error).toContain('沒有 2027-02-30')
+        store.set('trips/t1', { ...main, settlement: { at: 'x' } })
+        expect((await spend(amy, bill())).error).toContain('已經結算')
+        store.set('trips/t1', { ...main, archivedAt: 'x' })
+        expect((await spend(amy, bill())).error).toContain('封存')
+        const eve = await call(amy, 'propose_expenses', { trip_id: 't2', reason: 'x', expenses: [bill()] })
+        expect(eve.error).toContain('找不到這趟')
+    })
+
+    it('票價和票券：記住是哪一站的第幾段；走路、沒有那一段、天數不夠都退回', async () => {
+        money()
+        const { access_token } = await connect('amy'), source = 'https://www.jrkyushu.co.jp/pass'
+        store.set('trips/t1/days/d001', { _i: 1, events: [{ title: '太宰府', time: '09:00', category: 'fun', transports: [{ type: 'walk' }, { type: 'express', company: 'JR', line: '特急', cost: 777123 }] }] })
+        const tickets = (...changes) => call(access_token, 'propose_tickets', { trip_id: 't1', reason: '票', changes })
+        const fare = { type: 'fare', stop_id: '#2-1', leg: 2, fare: 600, currency: 'JPY', source }
+        const pass = { type: 'pass', name: 'JR 北九州 3 日', price: 12000, currency: 'JPY', days: 3, covers: 'JR 九州', source, use_on: [{ stop_id: '#2-1', leg: 2 }] }
+        const r = await tickets(fare, pass), at = { day: 1, id: '', title: '太宰府', time: '09:00', n: 1, leg: 'JR 特急' }
+        expect(JSON.stringify(r)).not.toContain('777123')
+        expect(waits()[0].changes).toMatchObject([{ type: 'fare', day: -1, id: '', at, set: { fare: 600 } }, { type: 'pass', use: [at], set: { price: 12000, checkedAt: '2027-01-04' } }])
+        expect((await tickets({ ...fare, leg: 1 })).error).toContain('不是電車')
+        expect((await tickets({ ...fare, leg: 3 })).error).toContain('沒有第 3 段')
+        expect((await tickets({ ...fare, stop_id: 'zz' })).error).toContain('找不到')
+        expect((await tickets(fare, fare)).error).toContain('兩次')
+        expect((await call((await connect('bob')).access_token, 'propose_tickets', { trip_id: 't1', reason: 'x', changes: [fare] })).error).toContain('只能檢視')
+        store.set('trips/t1/days/d000', { _i: 0, events: [{ id: 'e1', title: '門司港', time: '10:00', transports: [{ type: 'public' }] }] })
+        expect((await tickets({ ...pass, days: 1, use_on: [...pass.use_on, { stop_id: 'e1' }] })).error).toContain('只能用 1 天')
+    })
+
+    it('會話句：是自己的，只能檢視的人也能提；同一句不能兩次', async () => {
+        const { access_token } = await connect('bob'), say = (...phrases) => call(access_token, 'propose_phrases', { trip_id: 't1', reason: '過敏', lang: 'ja', phrases })
+        const p = { chinese: '我對花生過敏', local: 'ピーナッツアレルギーがあります。' }
+        expect((await say(p)).status).toBe('waiting_for_user')
+        expect(waits()[0].changes).toMatchObject([{ type: 'phrase', day: -1, set: { ...p, lang: 'ja' } }])
+        expect((await say(p, p)).error).toContain('兩次')
     })
 
     it('放太久、退出行程、中斷 Claude 都會清掉；太多份時先擋住', async () => {
