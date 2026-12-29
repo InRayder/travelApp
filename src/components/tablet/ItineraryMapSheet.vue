@@ -11,6 +11,7 @@
           <div class="text-[13px] text-[#6E695F]">{{ days.length }} 天・預估 {{ tripTotal }}</div>
           <h1 data-tour="trip" class="text-[22px] font-black truncate">{{ store.title || '我的旅程' }}</h1>
         </div>
+        <ScopeMark kind="all" />
         <button type="button" class="relative w-11 h-11 rounded-xl border border-[#DCD4BF] bg-white flex items-center justify-center" aria-label="預訂總表" data-test="open-bookings" @click="emit('bookings')">
           <font-awesome-icon icon="fa-solid fa-calendar-check" />
           <span v-if="bookingCount" class="absolute -top-1.5 -right-1.5 min-w-[18px] h-[18px] px-1 rounded-full bg-[#E6B422] text-[#2E2C29] text-[11px] font-bold flex items-center justify-center">{{ bookingCount }}</span>
@@ -136,6 +137,7 @@
 </template>
 
 <script setup lang="ts">
+import ScopeMark from '../scope/ScopeMark.vue'
 import { webUrl } from '../../utils/discounts'
 import ScrollRow from '../ScrollRow.vue'
 import { ref, computed } from 'vue'

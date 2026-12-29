@@ -170,6 +170,7 @@
 </template>
 
 <script setup lang="ts">
+import { alsoGone } from '../composables/useScope'
 import { ref, computed, onMounted, nextTick, watch } from 'vue'
 import { useTripStore } from '../stores/trip.ts'
 import { addMinutes, diffMinutes, parseTime, stringifyTime } from '../utils/time.ts'
@@ -246,7 +247,7 @@ const handleTabletReorder = (oldIndex: number, newIndex: number) => {
 const confirmTabletDeleteDay = (index: number) => {
   const count = days.value[index]?.events?.length || 0
   const msg = count > 0 ? `確定要刪除 Day ${index + 1} 嗎？該天的 ${count} 個行程將會移至備案。` : `確定要刪除 Day ${index + 1} 嗎？`
-  openConfirmModal('刪除這一天', msg, () => {
+  openConfirmModal('刪除這一天', msg + alsoGone(), () => {
     store.removeDay(index)
     selectDay(0)
   })
@@ -637,7 +638,7 @@ const deleteEvent = () => {
   const title = isAddingBackup.value ? '刪除備案' : '刪除行程'
   const msg = isAddingBackup.value ? '確定要刪除此備案嗎？' : '確定要刪除此行程嗎？'
 
-  openConfirmModal(title, msg, () => {
+  openConfirmModal(title, msg + alsoGone(), () => {
     editModalOpen.value = false
     
     if (isAddingBackup.value) {
@@ -695,7 +696,7 @@ const editBackup = (item: Event, idx: number) => {
 }
 
 const deleteBackup = (idx: number) => {
-  openConfirmModal('刪除備案', '確定要刪除此備案嗎？', () => {
+  openConfirmModal('刪除備案', '確定要刪除此備案嗎？' + alsoGone(), () => {
     // 使用封裝的 action
     store.removeBackup(idx)
   })

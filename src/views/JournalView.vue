@@ -21,6 +21,7 @@
       <div v-if="error" class="jn-ui absolute inset-0 flex items-center justify-center p-6 text-center text-white" role="alert">{{ error }}</div>
       <div v-else-if="!desk" class="absolute inset-0 flex items-center justify-center text-white/80" role="status">{{ fetching ? '從雲端拿手札…' : '打開手札…' }}</div>
       <template v-if="desk && ui">
+        <div class="jn-ui absolute left-3 top-3 z-20"><ScopeMark kind="me" /></div>
         <div class="jv-tip" :class="{ on: ui.tip }" role="status" data-test="journal-tip">{{ ui.tip }}</div>
         <div v-if="zoomed" class="jv-zoom jn-ui" data-test="journal-zoom">
           <button type="button" aria-label="縮小" @click="desk.zoomTo(ui.zoom / 1.5 < 1.1 ? 1 : ui.zoom / 1.5)"><font-awesome-icon icon="fa-solid fa-minus" /></button>
@@ -48,6 +49,7 @@
 </template>
 
 <script setup lang="ts">
+import ScopeMark from '../components/scope/ScopeMark.vue'
 import { computed, nextTick, onBeforeUnmount, onMounted, reactive, ref, shallowRef, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import '@fontsource/iansui/400.css'

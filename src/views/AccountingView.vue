@@ -21,6 +21,7 @@
 </template>
 
 <script setup lang="ts">
+import { alsoGone } from '../composables/useScope'
 import { ref, onMounted } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useTripStore } from '../stores/trip.ts'
@@ -89,7 +90,7 @@ const saveExpense = (data: Expense) => {
 }
 
 const deleteExpense = () => {
-  openConfirmModal('刪除支出', '確定要刪除此筆支出嗎？', () => {
+  openConfirmModal('刪除支出', '確定要刪除此筆支出嗎？' + alsoGone(), () => {
     // 使用封裝的 action
     store.removeExpenseById(editingExpense.value?.id, editingIndex.value)
     expenseModalOpen.value = false

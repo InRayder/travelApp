@@ -7,7 +7,9 @@
         <span class="truncate">{{ store.title || '我的旅程' }}</span><font-awesome-icon icon="fa-solid fa-chevron-down" class="shrink-0 text-xs" />
       </button>
       <span v-else-if="note" class="min-w-0 px-2 text-sm text-[#6A645A] truncate">{{ note }}</span>
-      <button type="button" class="ml-auto w-11 h-11 shrink-0 text-lg" aria-label="找東西" data-test="phone-find" @click="openFind()"><font-awesome-icon icon="fa-solid fa-magnifying-glass" /></button>
+      <span class="flex-1"></span>
+      <ScopeMark v-if="scope" :kind="scope" />
+      <button type="button" class="w-11 h-11 shrink-0 text-lg" aria-label="找東西" data-test="phone-find" @click="openFind()"><font-awesome-icon icon="fa-solid fa-magnifying-glass" /></button>
     </div>
   </header>
 
@@ -15,12 +17,14 @@
 </template>
 
 <script setup lang="ts">
+import type { Scope } from '../composables/useScope'
+import ScopeMark from './scope/ScopeMark.vue'
 import { ref } from 'vue'
 import { useTripStore } from '../stores/trip.ts'
 import { openFind } from '../composables/usePhone'
 import TripSwitcherModal from './TripSwitcherModal.vue'
 
-defineProps<{ title: string; trip?: boolean; note?: string }>()
+defineProps<{ title: string; trip?: boolean; note?: string; scope?: Scope }>()
 
 const store = useTripStore()
 const isTripSwitcherOpen = ref(false)

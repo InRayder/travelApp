@@ -4,7 +4,7 @@
     <section class="w-[340px] lg:w-[400px] xl:w-[440px] shrink-0 flex flex-col min-h-0 border-r border-[#ECE6D6]" aria-label="攻略列表">
       <header class="px-6 pt-[max(24px,env(safe-area-inset-top))] pb-3">
         <div class="flex items-center gap-2.5">
-          <h1 class="flex-1 text-[28px] font-black">攻略</h1>
+          <div class="flex-1 flex flex-wrap items-center gap-x-2.5 gap-y-1"><h1 class="text-[28px] font-black">攻略</h1><ScopeMark kind="all" /></div>
           <button type="button" class="h-10 px-3.5 rounded-xl border border-[#DCD4BF] bg-white text-sm flex items-center gap-1.5 hover:border-[#E6B422]" @click="emit('open-import')">
             <font-awesome-icon icon="fa-solid fa-wand-magic-sparkles" class="text-[#8A6A06]" />AI 智能匯入
           </button>
@@ -124,11 +124,11 @@
           </div>
 
           <section>
-            <h3 class="font-bold mb-2">我的筆記</h3>
+            <h3 class="font-bold mb-2">筆記</h3>
             <textarea
               :value="current.guide.user_notes || ''"
-              aria-label="我的筆記"
-              placeholder="點一下寫下自己的筆記…"
+              aria-label="筆記"
+              placeholder="點一下寫下筆記…"
               rows="3"
               class="w-full min-h-[88px] rounded-2xl border border-dashed border-[#D8CFB4] bg-white px-4 py-3.5 text-[15px] text-[#55504A] outline-none focus:border-[#E6B422] resize-y"
               @change="emit('save-notes', current.key, ($event.target as HTMLTextAreaElement).value)"
@@ -151,6 +151,7 @@
 </template>
 
 <script setup lang="ts">
+import ScopeMark from '../scope/ScopeMark.vue'
 import { webUrl } from '../../utils/discounts'
 import { computed, ref, watch } from 'vue'
 import type { Guide } from '../../stores/types'

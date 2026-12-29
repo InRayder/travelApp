@@ -1,7 +1,7 @@
 <template>
   <!-- 旅程回顧的「計畫和實際」：記過「到了」或補記過才有數字 -->
   <section class="rounded-[18px] rc-card px-4 py-4" data-test="recap-actual">
-    <h2 class="text-lg font-black">計畫和實際</h2>
+    <div class="flex items-center gap-2.5"><h2 class="text-lg font-black">計畫和實際</h2><ScopeMark kind="me" /></div>
     <template v-if="sum.visited + sum.skipped + sum.extra">
       <p class="text-[13px] rc-muted">{{ actual.uid && !actual.localOnly ? '只有你自己看得到' : '只存在這台裝置，旅伴看不到' }}{{ isExample ? '。這是範例的示範紀錄' : '' }}</p>
       <div class="mt-3 flex flex-wrap gap-x-6 gap-y-3" data-test="actual-numbers">
@@ -49,6 +49,7 @@
 </template>
 
 <script setup lang="ts">
+import ScopeMark from '../scope/ScopeMark.vue'
 import { computed, ref, watch } from 'vue'
 import ActualDaySheet from './ActualDaySheet.vue'
 import { useTripStore } from '../../stores/trip'

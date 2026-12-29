@@ -1,6 +1,6 @@
 <template>
   <!-- 放票券、刪票券 -->
-  <TodaySheet :isOpen="ticketBox.mode === 'edit'" :title="`${ticketBox.title} 的票券`" data-test="ticket-sheet" @close="close">
+  <TodaySheet :isOpen="ticketBox.mode === 'edit'" :title="`${ticketBox.title} 的票券`" scope="me" data-test="ticket-sheet" @close="close">
     <p v-if="!list.length" class="text-[15px] leading-relaxed text-[#55504A]">把門票、訂房確認信、登機證的截圖放進來，到了直接打開給人看。</p>
     <ul v-else class="grid grid-cols-3 gap-2.5">
       <li v-for="(t, i) in list" :key="t.id" class="flex flex-col" data-test="ticket-item">

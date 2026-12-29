@@ -50,7 +50,7 @@
         <!-- AI 回顧文字：小結（標題在封面、每天一句在每日卡、獎項在語錄後面） -->
         <section v-if="showAiCard" class="rounded-[18px] rc-card px-4 py-4" data-test="recap-ai">
           <template v-if="editing">
-            <h2 class="text-lg font-black">修改回顧文字</h2>
+            <div class="flex items-center gap-2.5"><h2 class="text-lg font-black">修改回顧文字</h2><ScopeMark kind="all" /></div>
             <label class="mt-3 block text-[12px] rc-muted" for="rc-title">標題</label>
             <input id="rc-title" v-model="form.title" :maxlength="RECAP_LIMITS.title" class="mt-1 w-full h-10 px-3 rounded-xl border rc-line text-sm" data-test="recap-edit-title" />
             <label class="mt-3 block text-[12px] rc-muted" for="rc-summary">小結</label>
@@ -306,6 +306,7 @@
 </template>
 
 <script setup lang="ts">
+import ScopeMark from '../components/scope/ScopeMark.vue'
 import { canArchive, openArchive } from '../services/archive'
 import ActualCard from '../components/actual/ActualCard.vue'
 import { actual } from '../services/actual'

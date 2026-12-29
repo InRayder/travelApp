@@ -4,7 +4,7 @@
     <div class="max-w-[1080px] mx-auto px-4 md:pt-[max(16px,env(safe-area-inset-top))] pb-[calc(120px+env(safe-area-inset-bottom))]">
       <header class="flex items-center gap-2">
         <RouterLink :to="{ path: '/passport', query: { tab: 'collect' } }" class="-ml-2 h-11 min-w-11 shrink-0 rounded-full flex items-center justify-center gap-1.5" aria-label="看圖鑑" data-test="wardrobe-back"><font-awesome-icon icon="fa-solid fa-chevron-left" /><span class="md:hidden text-sm font-bold">圖鑑</span></RouterLink>
-        <h1 class="hidden md:block flex-1 min-w-0 text-2xl font-black">阿琵的衣櫃</h1>
+        <div class="hidden md:flex flex-1 min-w-0 items-center gap-2.5"><h1 class="text-2xl font-black">阿琵的衣櫃</h1><ScopeMark kind="me" /></div>
         <span class="ml-auto shrink-0 text-sm text-[#6E695F] tabular-nums" data-test="wardrobe-count">收集到 {{ owned.size }} / {{ TOTAL }}</span>
       </header>
 
@@ -88,6 +88,7 @@
 </template>
 
 <script setup lang="ts">
+import ScopeMark from '../components/scope/ScopeMark.vue'
 import { computed, nextTick, onBeforeUnmount, onMounted, ref } from 'vue'
 import { RouterLink } from 'vue-router'
 import ConfirmModal from '../components/ConfirmModal.vue'
