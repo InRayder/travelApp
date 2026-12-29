@@ -1,29 +1,30 @@
 <template>
   <!-- 補拍他的底片：讀紙條 → 取景 → 調整 → 點主角 → 用手指把照片洗出來。構圖的名字洗出來才說 -->
   <div class="flex flex-col gap-3" data-test="solo-frame">
-    <h2 class="text-2xl font-black">補拍他的底片：{{ f.t }}</h2>
+    <h2 class="text-2xl font-black">補拍他的底片</h2>
+    <p v-if="step === 'learn'" class="-mt-1">他昨天拍壞了一張照片，主角不見了。你挑一個眼前的東西當主角，幫他重拍。</p>
     <template v-if="step === 'learn'">
       <!-- eslint-disable-next-line vue/no-v-html -- App 自己畫的示範 -->
-      <div class="grid grid-cols-[44%_1fr] gap-3 items-center"><div class="demo" v-html="frameDemo(f.id)"></div><div class="paperbox note-in">{{ f.say }}</div></div>
-      <p>這一格的主角沒洗出來。照他的紙條，用你眼前的東西補拍一張。</p>
+      <div class="grid grid-cols-[44%_1fr] gap-3 items-center"><div class="demo" v-html="frameDemo(f.id)"></div><div class="paperbox note-in"><b class="block text-[#A5312A]">{{ f.t }}</b>{{ f.say }}</div></div>
+      <p class="text-[15px] text-[#6A645A]">路燈、雕像、一杯飲料都可以當主角。對準了拿 2 顆星，沒對準也有 1 顆。</p>
       <button v-if="live" type="button" class="btn" data-test="solo-cam" @click="openCam">開始補拍</button>
       <p v-if="error" class="note n" role="alert">{{ error }}</p>
       <SoloSnap :album="live" @pic="use" />
     </template>
 
     <template v-else>
-      <p>{{ step === 'cam' ? f.how : step === 'fit' ? '拖照片、放大一點，調到對的位置。' : step === 'wash' ? (washed ? '洗出來了。' : '用手指在照片上來回擦，把它洗出來。') : off < 0 ? `${f.mark}在哪裡？點一下。` : hit ? '亮了，就是這個位置。' : '差一點點。' }}</p>
-      <div ref="box" class="view" :class="{ move: step === 'fit' || step === 'wash' && !washed, wash: step === 'wash' }" :style="{ aspectRatio: `${ar}`, maxWidth: `calc(${step === 'fit' ? 40 : 46}dvh * ${ar})` }" :role="step === 'mark' ? 'button' : undefined" data-test="solo-view" @pointerdown="down" @pointermove="move" @pointerup="grab = null" @pointercancel="grab = null" @click="mark">
+      <p>{{ step === 'cam' ? f.how : step === 'fit' ? '拖照片、放大一點，調到對的位置。' : step === 'wash' ? (washed ? '洗出來了。' : '用手指在照片上來回擦，把它洗出來。') : off < 0 ? `${[f.mark, ...(f.more || [])][pts.length]}在哪裡？點一下。` : hit ? '亮了，就是這個位置。' : '差一點點。' }}</p>
+      <div ref="box" class="view" :class="{ move: step === 'fit' || step === 'wash' && !washed, wash: step === 'wash' }" :style="{ aspectRatio: `${ar}`, maxWidth: `calc(${step === 'fit' || step === 'wash' ? 40 : 46}dvh * ${ar})` }" :role="step === 'mark' ? 'button' : undefined" data-test="solo-view" @pointerdown="down" @pointermove="move" @pointerup="grab = null" @pointercancel="grab = null" @click="mark">
         <video v-if="step === 'cam'" ref="cam" autoplay playsinline muted></video>
         <img v-else :src="src" alt="你拍的照片" :style="[place, step === 'wash' ? { filter: tone } : {}]">
         <!-- eslint-disable-next-line vue/no-v-html -- App 自己畫的線 -->
         <svg v-if="step !== 'wash' && off < 0" :viewBox="wide ? '0 0 400 300' : '0 0 300 400'" aria-hidden="true" v-html="wide ? guide(f.id, 400, 300) : guide(f.id, 300, 400)"></svg>
-        <span v-if="step === 'mark' && off >= 0" class="dot" :class="{ lit: hit }" :style="{ left: `${at[0] * 100}%`, top: `${at[1] * 100}%` }"></span>
+        <template v-if="step === 'mark'"><span v-for="(p, i) in pts" :key="i" class="dot" :class="{ lit: hit }" :style="{ left: `${p[0] * 100}%`, top: `${p[1] * 100}%` }"></span></template>
       </div>
       <template v-if="step === 'cam'"><button type="button" class="btn" data-test="solo-shutter" @click="snap">拍下來</button></template>
       <template v-else-if="step === 'fit'">
         <label class="grid grid-cols-[auto_1fr] items-center gap-3 font-bold">放大<input v-model.number="z" type="range" min="1" max="3" step=".05" class="w-full h-10 accent-[#E6B422]" data-test="solo-zoom" @input="keep"></label>
-        <button type="button" class="btn" data-test="solo-fit" @click="step = 'mark'; off = -1">對好了</button>
+        <button type="button" class="btn" data-test="solo-fit" @click="step = 'mark'; off = -1; pts = []">對好了</button>
         <button type="button" class="btn line" @click="again">重拍</button>
       </template>
       <template v-else-if="step === 'wash'">
@@ -60,7 +61,7 @@ const WAYS = [[false, '直的'], [true, '橫的']] as const
 const f = SOLO_FRAMES[props.l.n] || SOLO_FRAMES[0], step = ref<'learn' | 'cam' | 'fit' | 'mark' | 'wash'>('learn'), error = ref(''), busy = ref(false)
 /** 能不能在 App 裡開相機；不行就用手機的相機 */
 const live = ref(!!navigator.mediaDevices?.getUserMedia), box = ref<HTMLElement>(), cam = ref<HTMLVideoElement>()
-const src = ref(''), size = ref([3, 4]), wide = ref(false), ar = computed(() => wide.value ? 4 / 3 : 3 / 4), z = ref(1), mid = ref([.5, .5]), at = ref([0, 0]), off = ref(-1), hit = computed(() => off.value >= 0 && off.value <= FRAME_OK), grab = ref<{ x: number; y: number; mid: number[] } | null>(null)
+const src = ref(''), size = ref([3, 4]), wide = ref(false), ar = computed(() => wide.value ? 4 / 3 : 3 / 4), z = ref(1), mid = ref([.5, .5]), pts = ref<number[][]>([]), off = ref(-1), hit = computed(() => off.value >= 0 && off.value <= FRAME_OK), grab = ref<{ x: number; y: number; mid: number[] } | null>(null)
 const crop = computed(() => cropOf(size.value[0], size.value[1], ar.value, z.value, mid.value[0], mid.value[1]))
 const place = computed(() => { const c = crop.value, [w, h] = size.value; return { width: `${w / c.w * 100}%`, height: `${h / c.h * 100}%`, left: `${-c.x / c.w * 100}%`, top: `${-c.y / c.h * 100}%` } })
 /** 洗到幾成；還沒洗好時是暗房的紅色 */
@@ -123,10 +124,11 @@ function move(e: PointerEvent) {
   mid.value = [g.mid[0] - (e.clientX - g.x) / r.width * c.w / size.value[0], g.mid[1] - (e.clientY - g.y) / r.height * c.h / size.value[1]]
 }
 function mark(e: MouseEvent) {
-  if (step.value !== 'mark' || !e.clientX) return
+  if (step.value !== 'mark' || !e.clientX || off.value >= 0) return
   const r = box.value!.getBoundingClientRect()
-  at.value = [(e.clientX - r.left) / r.width, (e.clientY - r.top) / r.height]
-  off.value = frameOff(f.id, at.value[0], at.value[1])
+  pts.value = [...pts.value, [(e.clientX - r.left) / r.width, (e.clientY - r.top) / r.height]]
+  if (pts.value.length <= (f.more?.length || 0)) { beep(784, .15); return }
+  off.value = frameOff(f.id, pts.value)
   beep(hit.value ? 988 : 659, .3)
 }
 async function finish() {

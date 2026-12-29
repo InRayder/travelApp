@@ -84,8 +84,8 @@ describe('昨天的旅人：小挑戰', () => {
     for (let i = 1; i < 50; i++) { const t = mixTiles(9, rng(i * 17)); expect([...t].sort()).toEqual([0, 1, 2, 3, 4, 5, 6, 7, 8]); expect(t.some((p, k) => p === k)).toBe(false) }
   })
   it('構圖：放對地方算準，放錯不算', () => {
-    const good = { thirds: [1 / 3, 2 / 3], center: [.5, .5], mirror: [.5, .9], lead: [2 / 3, 1 / 3], diag: [.2, .8], frame: [.55, .55], space: [.85, .8], layer: [.5, .4] }, bad = { thirds: [.5, .5], center: [.2, .5], mirror: [.7, .5], lead: [.95, .95], diag: [.5, .1], frame: [.1, .1], space: [.5, .5], layer: [.5, .95] }
-    for (const { id } of SOLO_FRAMES) { expect(frameOff(id, good[id][0], good[id][1])).toBeLessThan(FRAME_OK); expect(frameOff(id, bad[id][0], bad[id][1])).toBeGreaterThan(FRAME_OK) }
+    const good = { thirds: [1 / 3, 2 / 3], center: [.5, .5], mirror: [.5, .9], lead: [2 / 3, 1 / 3], diag: [.2, .8], frame: [.55, .55], space: [.85, .8], layer: [.5, .4], tri: [.2, .8, .5, .2, .8, .8], spiral: [.724, .276], small: [.5, .5, .5, .65], low: [.5, .75], look: [.3, .5, .6, .5], odd: [1 / 3, 2 / 3] }, bad = { thirds: [.5, .5], center: [.2, .5], mirror: [.7, .5], lead: [.95, .95], diag: [.5, .1], frame: [.1, .1], space: [.5, .5], layer: [.5, .95], tri: [.2, .5, .5, .52, .8, .5], spiral: [.5, .5], small: [.5, .2, .5, .8], low: [.5, .4], look: [.75, .5, .95, .5], odd: [.5, .5] }, pts = (a: number[]) => Array.from({ length: a.length / 2 }, (_, i) => a.slice(i * 2, i * 2 + 2))
+    for (const { id, more } of SOLO_FRAMES) { expect(pts(good[id])).toHaveLength(1 + (more?.length || 0)); expect(frameOff(id, pts(good[id]))).toBeLessThan(FRAME_OK); expect(frameOff(id, pts(bad[id]))).toBeGreaterThan(FRAME_OK) }
   })
   it('補拍的底片：接成一捲，地名不會變成程式；玩之前看不到構圖的名字', () => {
     const l = { o: 0, k: 'shoot' as const, star: 2 as const, at: '<img src=x>' }, svg = filmRoll([0, 1, 2, 3].map(n => ({ l: { ...l, n }, url: 'data:image/jpeg;base64,AAAA', d: day(1) })), '<img>')

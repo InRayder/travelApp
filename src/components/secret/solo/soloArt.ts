@@ -104,6 +104,22 @@ export function guide(id: SoloFrameId, w: number, h: number): string {
     case 'frame': { const r = m * .36, y = h / 2, x = w / 2, d = `M${x - r} ${y + h * .3}V${y - h * .06}A${r} ${h * .28} 0 0 1 ${x + r} ${y - h * .06}V${y + h * .3}z`; return hole(d) + line(d) + word('旁邊用門窗、樹枝圍起來', .5, .94) }
     case 'space': { const k = h * .4; return line(`M${p(.3, .3)}H${w * .7}V${h * .7}H${w * .3}z`) + `<g opacity=".5">${put(shade(dollSvg({}), '#FFF6DC'), w / 2 - k * .42, h * .5 - k * .5, k * .84, k)}</g>` + word('他的位子', .5, .765) }
     case 'layer': return `<path d="M0 ${h}V${h * .72}${Array.from({ length: 9 }, (_, i) => `Q${p((i + .15) / 9, i % 2 ? .6 : .55)} ${p((i + .5) / 9, .74)}Q${p((i + .8) / 9, i % 3 ? .58 : .63)} ${p((i + 1) / 9, .73)}`).join('')}V${h}z" fill="#241B2E" fill-opacity=".4"/>` + line(`M0 ${h * 2 / 3}H${w}`, '2 10') + word('主角在這邊', .5, .3) + word('花、葉子、杯子放這裡', .5, .88)
+    case 'tri': return line(`M${p(.5, .24)}L${p(.82, .74)}H${.18 * w}z`) + [[.5, .24], [.82, .74], [.18, .74]].map(([x, y], i) => `<circle cx="${x * w}" cy="${y * h}" r="17" fill="${GOLD}" stroke="#241B2E" stroke-width="3"/>${tx(x * w, y * h + 7, `${i + 1}`, 20, '#241B2E', { b: 900 })}`).join('')
+    case 'spiral': { const wide = w > h, P = 1.618034, pt = (x: number, y: number) => wide ? p(y / P, x) : p(x, y / P)
+      // 黃金矩形一直切掉正方形，每一塊畫四分之一圈；切四次會回到一樣的形狀、小一號
+      let d = '', ox = 0, oy = 0, k = 1
+      const [a, b, u] = [.618034, .381966, .236068]
+      for (let i = 0; i < 3; i++) {
+        const at = (x: number, y: number) => pt(ox + x * k, oy + y * k), arc = (r: number, x: number, y: number) => `A${(wide ? r * k / P * w : r * k * w).toFixed(1)} ${(wide ? r * k * h : r * k / P * h).toFixed(1)} 0 0 ${wide ? 0 : 1} ${at(x, y)}`
+        if (!i) d = `M${at(1, P)}`
+        d += arc(1, 0, a) + arc(a, a, 0) + arc(b, 1, b) + arc(u, 1 - u, a)
+        ox += a * k; oy += b * k; k *= .145898
+      }
+      return line(d, '1 0') + `<g stroke="#241B2E" stroke-width="3" stroke-linejoin="round">${wide ? star(w * .276, h * .724, 15, GOLD) : star(w * .724, h * .276, 15, GOLD)}</g>` }
+    case 'small': { const k = h * .2, x = w / 2 - k * .3, y = h * .62; return line(`M${x} ${y}h${k * .6}v${k}h${-k * .6}z`) + `<g opacity=".6">${put(shade(dollSvg({}), GOLD), x + 1, y + k * .16, k * .6 - 2, k * .8)}</g>` + word('主角最多這麼高', .5, .9) }
+    case 'low': return line(`M0 ${h * .68}H${w}`) + `<path d="M${w / 2 - 62} ${h}q-6-40 4-74 26 6 36 24 22-6 44 0 10-18 36-24 10 34 4 74z" fill="#241B2E" stroke="#FFF6DC" stroke-width="2.2" stroke-linejoin="round"/>` + word('地面在這條線下面', .5, .74)
+    case 'look': return line(`M${w * .3} 0V${h}`, '2 10') + line(`M${w * .38} ${h * .42}H${w * .84}m-15-13l15 13-15 13`, '1 0') + `<circle cx="${w * .3}" cy="${h * .42}" r="15" fill="${GOLD}" stroke="#241B2E" stroke-width="3"/>` + word('看的這邊留空', .64, .52)
+    case 'odd': return line([1, 2].map(r => [0, 1, 2, 3, 4, 5].map(i => `M${w * i / 5 - 16 + (i === 0 ? 16 : i === 5 ? -16 : 0)} ${h * r / 3}`).join('')).join('') + `M0 ${h / 3}H${w}M0 ${h * 2 / 3}H${w}`, '2 10') + stars + word('不一樣的那個放在星星上', .5, .52)
   }
 }
 /** 他那一格底片：主角只剩一個發亮的影子 */
@@ -111,6 +127,8 @@ export function frameDemo(id: SoloFrameId): string {
   const api = (x: number, y: number, h: number) => `<ellipse cx="${x}" cy="${y}" rx="${h * .62}" ry="${h * .66}" fill="#FFF6DC" opacity=".45"/>${put(shade(dollSvg({}), '#FFFDF6'), x - h * .42, y - h / 2, h * .84, h)}`, sky = (a: string) => `<rect width="300" height="400" fill="${a}"/>`
   const INK = '#2E2C29', sea = '<rect y="267" width="300" height="133" fill="#6FA8B8"/><path d="M20 300h60M150 320h80M60 350h90M210 372h60" stroke="#fff" stroke-opacity=".5" stroke-width="4" stroke-linecap="round"/>'
   const house = (x: number, y: number, k: number) => `<g transform="translate(${x} ${y}) scale(${k})" stroke="${INK}" stroke-width="3" stroke-linejoin="round"><path d="M-46 0v-58h92V0z" fill="#F4E3C0"/><path d="M-62-56q30-8 62-44 32 36 62 44z" fill="#A5312A"/><path d="M-14 0v-34h28V0z" fill="#6B4A2E"/></g>`
+  const cup = (x: number, y: number) => `<g transform="translate(${x} ${y})" stroke="${INK}" stroke-width="3" stroke-linejoin="round"><path d="M22-26q22-2 18 16-4 14-20 12" fill="none"/><path d="M-26-36h52l-6 46q-20 8-40 0z" fill="#FFF6DC"/><ellipse cy="-36" rx="26" ry="7" fill="#8A5A3B"/></g>`
+  const lamp = (x: number, y: number) => `<g transform="translate(${x} ${y})" stroke="${INK}" stroke-width="3"><path d="M0-44v14" /><ellipse rx="25" ry="30" fill="#C8432F"/><path d="M-13-30h26v-7h-26zM-13 30h26v7h-26z" fill="#4A3A30"/><path d="M-10-26q-8 26 0 52M10-26q8 26 0 52" fill="none" stroke-opacity=".35"/></g>`
   const art: Record<SoloFrameId, string> = {
     thirds: `${sky('#F3CFA6')}<circle cx="86" cy="96" r="34" fill="#FBEBC2"/>${sea}<path d="M140 268h160v-10q-80-14-160 10z" fill="#C9A66B"/>${api(200, 246, 96)}`,
     center: `${sky('#BFD9E4')}<rect y="290" width="300" height="110" fill="#CBB894"/><g fill="#C8432F" stroke="${INK}" stroke-width="3"><path d="M66 130h22v180H66zM212 130h22v180h-22zM52 158h196v16H52z"/><path d="M34 108q116 26 232 0v26H34z"/></g>${api(150, 214, 104)}`,
@@ -120,6 +138,12 @@ export function frameDemo(id: SoloFrameId): string {
     frame: `${sky('#4A3A30')}<rect x="48" y="56" width="204" height="288" fill="#CFE0E6"/><path d="M48 260l70-76 50 46 40-34 44 48v100H48z" fill="#7FA083"/>${api(150, 256, 100)}<g fill="none" stroke="#7A5B41" stroke-width="12"><path d="M48 56h204v288H48z"/></g>`,
     space: `${sky('#A9CBD8')}<path d="M0 372q150-26 300 0v28H0z" fill="#EADBB6"/>${api(240, 346, 62)}`,
     layer: `${sky('#CDE0E4')}<path d="M0 240h300v160H0z" fill="#BFCF9C"/>${house(206, 246, 1)}${api(118, 210, 92)}${[[44, 306, 1.15], [128, 330, .9], [212, 312, 1.05], [276, 336, .85]].map(([x, y, k]) => `<g transform="translate(${x} ${y}) scale(${k})" stroke="${INK}" stroke-width="3" stroke-linejoin="round"><path d="M0 0V120" stroke="#3E7A4C" stroke-width="7"/><path d="M0 92q-34-6-40-46 34 6 40 46zM0 78q30-4 36-40-32 4-36 40z" fill="#4C8A5B"/>${[0, 72, 144, 216, 288].map(r => `<ellipse cy="-15" rx="10" ry="14" transform="rotate(${r})" fill="#E0708A"/>`).join('')}<circle r="8" fill="#F2C94C"/></g>`).join('')}`,
+    tri: `${sky('#E7D2B4')}<path d="M0 250h300v150H0z" fill="#A9764C"/><path d="M0 250h300" stroke="${INK}" stroke-width="3"/><path d="M96 210h108v40H96z" fill="#C9A66B" stroke="${INK}" stroke-width="3"/>${api(150, 160, 92)}${cup(66, 322)}${cup(236, 322)}`,
+    spiral: `${sky('#F1D9B4')}<path d="M0 90h300v310H0z" fill="#E9D3A2"/><path d="M300 400H0V150q20-86 130-84 96 2 118 52 10 44-30 48-30-2-26-30-54 2-60 60 4 110 168 122z" fill="#6FA8B8"/><path d="M300 318q-164-12-168-122 6-58 60-60" fill="none" stroke="#fff" stroke-width="7" stroke-linecap="round"/>${api(217, 112, 62)}`,
+    small: `${sky('#CBDDE6')}<path d="M0 350h300v50H0z" fill="#9BB87E"/><path d="M118 352q14-70 2-150h54q-10 80 8 150z" fill="#7A5B41" stroke="${INK}" stroke-width="3"/><g fill="#4C8A5B" stroke="${INK}" stroke-width="3"><circle cx="86" cy="150" r="66"/><circle cx="214" cy="150" r="66"/><circle cx="150" cy="92" r="74"/></g><circle cx="150" cy="156" r="66" fill="#4C8A5B"/>${api(232, 334, 40)}`,
+    low: `${sky('#A9CFE0')}<circle cx="236" cy="74" r="28" fill="#FBEBC2"/><path d="M0 322h300v78H0z" fill="#8FB574"/>${api(150, 196, 236)}${Array.from({ length: 13 }, (_, i) => `<path d="M${i * 25 - 6} 402q4-${50 + i % 3 * 16} ${i % 2 ? 16 : 2}-${74 + i % 4 * 14} 6 40 12 ${74 + i % 4 * 14}z" fill="${i % 2 ? '#4C8A5B' : '#3E7A4C'}"/>`).join('')}`,
+    look: `${sky('#F3CFA6')}${sea}<path d="M0 262h150q-10 26-50 30H0z" fill="#8A7358" stroke="${INK}" stroke-width="3"/><path d="M196 252h64l-10 16h-46zM226 250v-34l22 30z" fill="#FFF6DC" stroke="${INK}" stroke-width="3" stroke-linejoin="round"/>${api(84, 214, 98)}`,
+    odd: `${sky('#3F4A68')}${[0, 1, 2].map(r => `<path d="M0 ${32 + r * 133}h300" stroke="#E3D8C0" stroke-width="3"/>`).join('')}${[0, 1, 2].flatMap(r => [50, 100, 150, 200, 250].flatMap((_, i) => r === 1 && i === 3 ? [] : [lamp(20 + i * 65, 78 + r * 133)])).join('')}${api(215, 212, 80)}`,
   }
   return `<svg viewBox="0 0 370 420" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="他的底片，主角沒洗出來"><rect width="370" height="420" fill="#241B2E"/>${holes(420, 0, 6)}${holes(420, 0, 348)}<svg x="35" y="10" width="300" height="400" viewBox="0 0 300 400">${art[id]}<rect width="300" height="400" fill="#C98A3D" opacity=".22"/></svg></svg>`
 }

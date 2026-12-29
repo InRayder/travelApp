@@ -1,8 +1,9 @@
 /** 「昨天的旅人」小挑戰的算法：補拍底片的構圖、拼圖。純函式 */
 import type { SoloFrameId } from '../data/soloClues'
 
-/** 主角（0 到 1）離這種構圖該在的地方多遠，0 是剛好 */
-export function frameOff(id: SoloFrameId, x: number, y: number): number {
+/** 點的地方（0 到 1，大部分只點一下主角）離這種構圖該在的樣子多遠，0 是剛好 */
+export function frameOff(id: SoloFrameId, pts: number[][]): number {
+  const [[x, y], [x2, y2] = [x, y], [x3, y3] = [x, y]] = pts
   const mid = Math.hypot(x - .5, y - .5), dot = Math.min(...[1 / 3, 2 / 3].flatMap(a => [1 / 3, 2 / 3].map(b => Math.hypot(x - a, y - b))))
   switch (id) {
     case 'thirds': return dot
@@ -13,8 +14,18 @@ export function frameOff(id: SoloFrameId, x: number, y: number): number {
     case 'frame': return Math.max(0, mid - .12)
     case 'space': return Math.max(0, .2 - Math.max(Math.abs(x - .5), Math.abs(y - .5)))
     case 'layer': return Math.max(0, y - .6)
+    // 三角形太扁就像一直線
+    case 'tri': return Math.max(0, .06 - Math.abs((x2 - x) * (y3 - y) - (x3 - x) * (y2 - y)) / 2) * 3
+    case 'spiral': return Math.min(...[SPIRAL, 1 - SPIRAL].flatMap(a => [SPIRAL, 1 - SPIRAL].map(b => Math.hypot(x - a, y - b))))
+    case 'small': return Math.max(0, Math.abs(y2 - y) - .2)
+    case 'low': return Math.max(0, .68 - y)
+    // 看的那一邊至少要有六成
+    case 'look': return Math.max(0, .6 - (x2 >= x ? 1 - x : x))
+    case 'odd': return dot
   }
 }
+/** 黃金螺旋的中心，從近的那一邊算 */
+export const SPIRAL = .276
 /** 這麼近就算對準了 */
 export const FRAME_OK = .09
 
