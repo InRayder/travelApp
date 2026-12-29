@@ -197,7 +197,7 @@ Easy Trip 用 Firebase（Authentication＋Firestore）做 Google 登入與跨裝
 
 ## 12. LINE 阿琵（LINE 官方帳號）
 
-使用者在 LINE 問行程、記帳、傳訂單。沒設定的話，App 裡不會出現「連接 LINE」。只用回覆訊息，不會用到官方帳號每月的免費則數。
+使用者在 LINE 問行程、記帳、傳訂單。沒設定的話，App 裡不會出現「連接 LINE」。回覆訊息不會用到官方帳號每月的免費則數。只有群組打開的「早報」是主動傳的，照群組人數算則數，用到免費額度的 75% 就停。早報靠第 9 節的排程（`CRON_SECRET`、`VAPID_*`、GitHub Actions）送，沒設定的話開不了。
 
 1. **建立官方帳號**：到 [LINE Official Account Manager](https://manager.line.biz/) 用 LINE 登入，建立一個帳號，名稱可以用「Easy Trip 阿琵」。
 2. **打開 Messaging API**：同一個網站，右上角「設定」→「Messaging API」→ 啟用。會問你要選哪個 Provider（提供者），沒有就新增一個。**選了之後不能改。**
@@ -217,7 +217,7 @@ Easy Trip 用 Firebase（Authentication＋Firestore）做 Google 登入與跨裝
 7. **開放加入群組**（要讓旅伴在群組問才需要）：Official Account Manager →「設定 → 帳號設定」，把「加入群組或多人聊天室」改成接受。也可以在 LINE Developers 的「Messaging API」分頁打開 **Allow bot to join group chats**。
 8. **試一次**：App →「設定 → 已連接的服務 → 連接 LINE」，照畫面傳代碼，再問「今天」。
 
-在 LINE 記的帳寫進那趟行程的 `expenses`，跟 App 記的一樣。其他資料存在 Firestore 的 `lineCodes`、`lineLinks`、`lineInbox`、`lineGroupCodes`、`lineGroups`、`lineDrafts`，前端讀不到，`firestore.rules` 不用改。檔案不存在這裡，打開時才向 LINE 拿。
+在 LINE 記的帳、日記、要買的寫進那趟行程的 `expenses`、`diary`、`checklists`，跟 App 寫的一樣。其他資料存在 Firestore 的 `lineCodes`、`lineLinks`、`lineInbox`、`lineGroupCodes`、`lineGroups`、`lineDrafts`，前端讀不到，`firestore.rules` 不用改。檔案不存在這裡，打開時才向 LINE 拿。
 
 出錯時：Vercel → Logs 搜尋 `/api/line`。401 是 Channel secret 不對；`line reply failed 401` 是 access token 不對。
 
@@ -226,7 +226,7 @@ Easy Trip 用 Firebase（Authentication＋Firestore）做 Google 登入與跨裝
 使用者把 `https://你的正式網址/api/mcp` 加到 Claude，就能在聊天時查行程、提出修改、做「我的頁面」的草稿。只需要第 8 節的 `FIREBASE_SERVICE_ACCOUNT`，不用另外申請，`firestore.rules` 也不用改。
 
 - **誰能連**：只有 `shared/connector.js` 的 `CLIENTS` 列的：Claude（claude.ai、claude.com，和在自己電腦上跑的 Claude Code）。授權完只會回到它的固定網址。要多接一個 App，就在那裡加它公布的 client_id 和回呼網址；拿掉的話，已經連好的也馬上失效。ChatGPT、Grok、Grok Bot 做過又先拿掉，做法在 PR #99、#102、#105。
-- **它能做什麼**：查行程、攻略和清單，提出修改（攻略和清單的工具在 `api/_lib/mcpLists.js`）。伺服器不會改行程，修改先放在 `tripProposals`，使用者在 App 的 `/connect` 按「套用」才寫進行程。開新行程（`api/_lib/mcpNewTrip.js`）也放在同一個地方，按「建立行程」才會有。做頁面（`api/_lib/pageDrafts.js`）是直接寫進使用者自己的 `users/{uid}/pages`，但只寫草稿，在 App 按「啟用」才會用；格式要和 `src/services/myPages.ts` 一致。
+- **它能做什麼**：查行程、攻略和清單，提出修改（攻略和清單的工具在 `api/_lib/mcpLists.js`，記帳、票券、會話句在 `api/_lib/mcpMoney.js`，這幾種只進不出，讀不到原本存的）。伺服器不會改行程，修改先放在 `tripProposals`，使用者在 App 的 `/connect` 按「套用」才由 App 寫進去。開新行程（`api/_lib/mcpNewTrip.js`）也放在同一個地方，按「建立行程」才會有。做頁面（`api/_lib/pageDrafts.js`）是直接寫進使用者自己的 `users/{uid}/pages`，但只寫草稿，在 App 按「啟用」才會用；格式要和 `src/services/myPages.ts` 一致。
 - **資料放哪**：`oauthCodes`（授權碼，5 分鐘）、`oauthGrants`（每個連接一份，鑰匙只存雜湊）、`tripProposals`（放 14 天）。前端都讀不到。
 - **每日上限**：在 `api/_lib/dailyLimit.js`，`connect` 是連接、`mcp` 是查詢、提修改和做頁面。
 - **要多一種功能**：在 `shared/connector.js` 的 `SCOPES` 加權限，在 `api/_lib/mcpTools.js` 的 `TOOLS` 加工具，再到 `src/components/connector/ConnectorConsent.vue` 寫清楚使用者會同意什麼。會多給出資料的權限要放進 `ASK_SCOPES`，授權頁有送出 `also` 才給，還留著舊授權頁的裝置就不會不小心同意。已經連好的人看不到新工具，要在 App 中斷後重新連接一次。只讀資料的工具要標 `readOnlyHint: true`。

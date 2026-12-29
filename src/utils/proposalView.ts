@@ -2,11 +2,11 @@
 export interface ChangeView {
     type: 'add' | 'update' | 'remove'
     title: string
-    /** 現在在第幾天；add 是要加到第幾天。攻略、清單沒有，看 where */
+    /** 現在在第幾天；add 是要加到第幾天。不是一站的沒有，看 where */
     day: number
-    /** 攻略、清單才有：在哪裡 */
+    /** 不是一站的才有：在哪裡 */
     where?: string
-    about?: 'guide' | 'list'
+    about?: 'guide' | 'list' | 'expense' | 'pass' | 'phrase'
     /** map：新圖釘在地圖上的網址；web：查到優惠、末班車的網頁，或攻略、商品的網頁 */
     lines: { label: string; from: string; to: string; map?: string; web?: string }[]
     /** changed 之後有人改過、missing 不見了、noDay 沒有那一天了、same 已經是這樣了 */
