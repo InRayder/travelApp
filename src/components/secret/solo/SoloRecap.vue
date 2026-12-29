@@ -1,13 +1,13 @@
 <template>
-  <!-- 旅程回顧裡的一段：昨天的旅人的明信片、構圖練習的照片和紀念品。只存在這支手機，所以只有自己看得到 -->
+  <!-- 旅程回顧裡的一段：昨天的旅人的明信片、補拍的底片和紀念品。只存在這支手機，所以只有自己看得到 -->
   <section v-if="g && secretOn && !askedToJoin && days.length" class="sg rounded-[18px] rc-card px-4 py-4" data-test="recap-solo">
     <h2 class="text-lg font-black">昨天的旅人</h2><p class="text-[13px] rc-muted">一個人的祕密行動。只有這支手機看得到，分享出去的回顧不會有這一段</p>
     <p class="mt-2 text-[15px] rc-body">{{ facts }}</p>
     <h3 class="mt-3 font-bold">每天的明信片</h3>
     <!-- eslint-disable vue/no-v-html -- App 自己畫的圖，使用者的字有跳脫 -->
     <div class="row"><button v-for="(c, i) in cards" :key="i" type="button" class="solo-pic w-[78%] sm:w-[46%]" :aria-label="`放大第 ${i + 1} 張明信片`" data-test="recap-solo-card" @click="big = { svg: () => c, title: '明信片', file: `明信片-${days[i].d}`, wide: true }" v-html="c"></button></div>
-    <template v-if="shots.length"><h3 class="mt-3 font-bold">練習構圖的照片</h3>
-      <div class="row"><button v-for="s in shots" :key="s.file" type="button" class="solo-pic h-[230px] [&_svg]:!h-full [&_svg]:!w-auto" :aria-label="`放大${s.title}`" data-test="recap-solo-shot" @click="big = { svg: () => s.svg, title: s.title, file: s.file, wide: s.wide }" v-html="s.svg"></button></div></template>
+    <template v-if="shots.length"><h3 class="mt-3 font-bold">他沒拍完的底片</h3>
+      <div class="row"><button v-if="film.length > 1" type="button" class="solo-pic h-[230px] [&_svg]:!h-full [&_svg]:!w-auto" aria-label="放大整捲底片" data-test="recap-solo-film" @click="big = { svg: () => filmRoll(film, g!.city), title: '整捲底片', file: '他沒拍完的底片', wide: film.length > 1 && film.length < 4 }" v-html="filmRoll(film, g.city)"></button><button v-for="s in shots" :key="s.file" type="button" class="solo-pic h-[230px] [&_svg]:!h-full [&_svg]:!w-auto" :aria-label="`放大${s.title}`" data-test="recap-solo-shot" @click="big = { svg: () => s.svg, title: s.title, file: s.file, wide: s.wide }" v-html="s.svg"></button></div></template>
     <template v-if="g.end && fact"><h3 class="mt-3 font-bold">走完拿到的</h3>
       <div class="row"><button v-for="k in (fact.ok ? ['sheet', 'poster'] as const : ['sheet'] as const)" :key="k" type="button" class="solo-pic w-[44%] sm:w-[28%]" :aria-label="k === 'sheet' ? '放大郵票' : '放大海報'" :data-test="`recap-solo-${k}`" @click="big = soloAward(fact!, k)" v-html="soloPic(fact, k)"></button></div></template>
     <!-- eslint-enable vue/no-v-html -->
@@ -26,7 +26,7 @@ import { getShot, soloGame } from '../../../services/solo'
 import { soloFactOf, soloStars } from '../../../utils/solo'
 import AwardSheet from '../award/AwardSheet.vue'
 import type { SheetPic } from '../award/pic'
-import { framedPhoto, postcard, soloAward, soloPic } from './soloArt'
+import { filmRoll, framedPhoto, postcard, soloAward, soloPic } from './soloArt'
 import '../secret.css'
 import './solo.css'
 
@@ -35,7 +35,8 @@ const g = soloGame, big = shallowRef<SheetPic | null>(null), days = computed(() 
 const pics = shallowRef<string[][]>([])
 watch(days, async l => { const p = await Promise.all(l.map(d => Promise.all(d.l.map((x, i) => x.r?.pic ? getShot(d.d, i) : '')))); if (l === days.value) pics.value = p }, { immediate: true })
 const cards = computed(() => days.value.map((d, i) => postcard(g.value!, d, pics.value[i] || [])))
-const shots = computed(() => days.value.flatMap((d, i) => d.l.flatMap((l, k) => l.k === 'shoot' && pics.value[i]?.[k] ? [{ svg: framedPhoto(l, pics.value[i][k], g.value!.city, d.d), title: `${SOLO_FRAMES[l.n]?.t || '構圖'}的照片`, file: `構圖-${d.d}-${k + 1}`, wide: !!l.r?.wide }] : [])))
+const film = computed(() => days.value.flatMap((d, i) => d.l.flatMap((l, k) => l.k === 'shoot' && pics.value[i]?.[k] ? [{ l, url: pics.value[i][k], d: d.d }] : [])))
+const shots = computed(() => film.value.map((s, i) => ({ svg: framedPhoto(s, g.value!.city), title: SOLO_FRAMES[s.l.n]?.t || '補拍的照片', file: `底片-${s.d}-${i + 1}`, wide: !!s.l.r?.wide })))
 const fact = computed(() => g.value ? soloFactOf(g.value) : null)
 const facts = computed(() => { const l = days.value.flatMap(d => d.l), q = days.value.flatMap(d => d.q); return `${days.value.length} 天，做了 ${l.filter(x => x.star).length} 個小挑戰，${q.length} 樣東西猜對 ${q.filter(x => x.won).length} 樣，拿到 ${soloStars(g.value!)} 顆星。` })
 </script>

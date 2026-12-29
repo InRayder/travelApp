@@ -26,7 +26,7 @@ beforeEach(async () => {
 })
 
 describe('旅程回顧裡的昨天的旅人', () => {
-  it('沒玩過、第一晚還沒猜完就不出現；猜完有明信片和構圖照片；關掉祕密行動就收起來', async () => {
+  it('沒玩過、第一晚還沒猜完就不出現；猜完有明信片和補拍的照片；關掉祕密行動就收起來', async () => {
     expect((await show()).find('section').exists()).toBe(false)
     startSoloGame({ name: '小安', mood: 1 }, now)
     nextLetter(now, { id: 'a', title: '神社' })
@@ -39,6 +39,8 @@ describe('旅程回顧裡的昨天的旅人', () => {
     const w = await show()
     expect(w.findAll('[data-test="recap-solo-card"]')).toHaveLength(1)
     expect(w.get('[data-test="recap-solo-shot"]').html()).toContain(PIC)
+    // 只有一格還接不成一捲
+    expect(w.find('[data-test="recap-solo-film"]').exists()).toBe(false)
     expect(w.text()).toContain('1 天，做了 1 個小挑戰')
     // 還沒走完，郵票先不放
     expect(w.find('[data-test="recap-solo-sheet"]').exists()).toBe(false)

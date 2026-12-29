@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { SOLO_FRAMES, SOLO_PARTS, soloPart } from '../../data/soloClues'
 import { colorPct } from '../../components/secret/solo/photo'
-import { postcard, soloPoster, soloSheet } from '../../components/secret/solo/soloArt'
+import { filmRoll, framedPhoto, postcard, soloPoster, soloSheet } from '../../components/secret/solo/soloArt'
 import { FRAME_OK, cropOf, frameOff, mixTiles } from '../soloFrame'
 import { LETTERS, angleOff, ask, bearing, canMeet, drawTask, kmText, newDay, newLetter, newSolo, planOf, readSolo, soloFactOf, soloHits, soloStars, triples, type SoloGame } from '../solo'
 
@@ -86,6 +86,12 @@ describe('昨天的旅人：小挑戰', () => {
   it('構圖：放對地方算準，放錯不算', () => {
     const good = { thirds: [1 / 3, 2 / 3], center: [.5, .5], mirror: [.5, .9], lead: [2 / 3, 1 / 3], diag: [.2, .8], frame: [.55, .55], space: [.85, .8], layer: [.5, .4] }, bad = { thirds: [.5, .5], center: [.2, .5], mirror: [.7, .5], lead: [.95, .95], diag: [.5, .1], frame: [.1, .1], space: [.5, .5], layer: [.5, .95] }
     for (const { id } of SOLO_FRAMES) { expect(frameOff(id, good[id][0], good[id][1])).toBeLessThan(FRAME_OK); expect(frameOff(id, bad[id][0], bad[id][1])).toBeGreaterThan(FRAME_OK) }
+  })
+  it('補拍的底片：接成一捲，地名不會變成程式；玩之前看不到構圖的名字', () => {
+    const l = { o: 0, k: 'shoot' as const, star: 2 as const, at: '<img src=x>' }, svg = filmRoll([0, 1, 2, 3].map(n => ({ l: { ...l, n }, url: 'data:image/jpeg;base64,AAAA', d: day(1) })), '<img>')
+    expect(svg).toContain('補拍了 4 格')
+    expect(svg + framedPhoto({ l: { ...l, n: 0 }, url: '', d: day(1) }, '福岡')).not.toContain('<img')
+    for (const f of SOLO_FRAMES) expect(f.t + f.say + f.how).not.toContain(f.real)
   })
   it('裁照片：不會裁到外面，比例是對的', () => {
     for (const [w, h] of [[4000, 3000], [3000, 4000], [720, 720]]) for (const ar of [3 / 4, 4 / 3]) for (const z of [1, 2.5]) for (const c of [-1, .3, 2]) {
