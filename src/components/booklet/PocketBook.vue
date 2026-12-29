@@ -3,7 +3,7 @@
     <MadeDrafts :pages="book.made" :out="nameOf(pages[place])" :inBook="pages" @take="take" @drop="drop" />
     <div class="max-w-[1240px] mx-auto px-4 md:px-8 pb-36 grid gap-6 lg:grid-cols-[320px_minmax(0,1fr)] items-start">
       <!-- 書 -->
-      <section class="lg:col-start-2 lg:row-span-3 rounded-[20px] bg-[#2F5D50] text-white p-3 pt-4 md:p-6">
+      <section class="lg:col-start-2 lg:row-span-3 rounded-[20px] bg-[#2F5D50] text-white p-3 pt-4 md:p-6" data-tour="book">
         <div ref="stage" class="flex justify-center touch-pan-y select-none" data-test="book-stage" @pointerdown="x0 = $event.clientX" @pointerup="swipe" @pointercancel="x0 = null">
           <FitBox v-for="(n, i) in open" :key="n" :w="PAGE_W" :h="PAGE_H" :scale="pageScale" :class="{ spine: i }"><PocketPage :page="pageAt(n)" :who="who" :no="numberOf(n)" :volume="volumeName(Math.floor(n / 8))" :qr="qr" /></FitBox>
         </div>
