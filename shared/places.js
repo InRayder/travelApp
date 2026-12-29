@@ -79,7 +79,8 @@ export const CITIES = [
     ['黃金海岸', 'au', -28.0167, 153.4, 20], ['凱恩斯', 'au', -16.9186, 145.7781, 25], ['伯斯', 'au', -31.9505, 115.8605, 25],
 ]
 
-function distanceKm(a, b) {
+/** 兩點的直線距離（公里） */
+export function distanceKm(a, b) {
     const rad = Math.PI / 180
     const h = Math.sin((b.lat - a.lat) * rad / 2) ** 2
         + Math.cos(a.lat * rad) * Math.cos(b.lat * rad) * Math.sin((b.lng - a.lng) * rad / 2) ** 2

@@ -27,6 +27,10 @@ vi.mock('../firebaseAdmin.js', () => ({ getAdmin: () => ({ db, verifyIdToken: as
 let limited = false
 vi.mock('../dailyLimit.js', () => ({ overLimit: async () => limited }))
 
+const pushed = []
+vi.mock('../pushHandler.js', () => ({ pushSender: () => () => 1 }))
+vi.mock('../pushActivity.js', async (real) => ({ ...await real(), notifyActivity: async (_, what) => { pushed.push(what) } }))
+
 const { default: handler, KEEP_DAYS, MAX_ITEMS } = await import('../lineHandler.js')
 
 const SECRET = 'channel-secret'
@@ -58,6 +62,7 @@ beforeEach(() => {
     limited = false
     fileStatus = 200
     loading = []
+    pushed.length = 0
     vi.useFakeTimers({ now: Date.parse('2027-01-04T09:30:00+09:00'), toFake: ['Date'] })
     vi.stubEnv('LINE_CHANNEL_SECRET', SECRET)
     vi.stubEnv('LINE_CHANNEL_ACCESS_TOKEN', 'token')
@@ -328,6 +333,75 @@ describe('LINE 群組', () => {
             members: { amy: { role: 'owner', travelerId: 'ta' }, ben: { canExpense: true, travelerId: 'tb' } },
         })
         await link('amy', 'U1')
+    })
+
+    it('群組約集合：按鈕替他傳一句話，認得出是誰；沒連接、不是成員的不行', async () => {
+        await bind()
+        const main = () => store.get('trips/t1/meet/_main')
+        expect((await said('Ux', '阿琵 17:30 鋼彈前面集合')).text).toContain('要先認得你')
+        expect((await said('', '阿琵 17:30 鋼彈前面集合')).text).toContain('看不出是誰')
+        await link('zoe', 'U3')
+        expect((await said('U3', '阿琵 17:30 鋼彈前面集合')).text).toContain('不在這趟行程')
+        expect(main()).toBeUndefined()
+
+        const c = JSON.stringify(await said('U1', '阿琵 17:30 鋼彈前面集合'))
+        for (const x of ['17:30 集合', '鋼彈前面', '小美：還沒回', '"text":"阿琵 我到了"', '"text":"阿琵 會晚到"', '時間是當地時間']) expect(c).toContain(x)
+        expect(main()).toMatchObject({ v: 1, place: '鋼彈前面', at: Date.parse('2027-01-04T17:30:00+09:00'), tz: 'Asia/Tokyo', by: 'amy', off: false })
+        expect(Object.keys(main()).sort()).toEqual(['at', 'by', 'id', 'off', 'place', 'tz', 'v'])
+        expect(pushed).toEqual([{ tripId: 't1', uid: 'amy', kind: 'meet' }])
+
+        await link('ben', 'U2')
+        const late = JSON.stringify(await said('U2', '阿琵 會晚到'))
+        expect(late).toContain('"text":"阿琵 會晚 20 分"')
+        expect(JSON.stringify(await said('U2', '阿琵 會晚 20 分'))).toContain('阿本：會晚 20 分')
+        expect(store.get('trips/t1/meet/ben')).toEqual({ v: 1, meet: main().id, s: 'late', min: 20 })
+        expect(JSON.stringify(await said('U1', '阿琵 我到了'))).toMatch(/小美：到了.*阿本：會晚 20 分/)
+
+        // 只改時間：地點留著，之前回的不算
+        const again = JSON.stringify(await said('U1', '阿琵 改 18:00 集合'))
+        expect(again).toMatch(/18:00 集合.*鋼彈前面.*小美：還沒回.*阿本：還沒回/)
+        expect((await said('U2', '阿琵 取消集合')).text).toContain('原本是 18:00')
+        expect(main()).toMatchObject({ off: true, by: 'ben' })
+        expect(pushed.map(p => p.kind)).toEqual(['meet', 'meetlate', 'meet', 'meet'])
+        expect((await said('U1', '阿琵 我到了')).text).toContain('現在沒有約集合')
+        expect(await said('U1', '17:30 鋼彈前面集合')).toBeUndefined()
+        setTrip({ archivedAt: '2027-01-04' })
+        expect((await said('U1', '阿琵 17:30 大廳集合')).text).toContain('封存')
+    })
+
+    it('天氣、回飯店、給司機看：群組問得到，確認碼和備註不會出去；附近只在一對一', async () => {
+        await bind()
+        store.set('trips/t1/days/d0', { ...store.get('trips/t1/days/d0'), lastTrain: { time: '00:12', line: '機場線', from: '天神', note: '備註X' } })
+        const back = JSON.stringify(await said('Ux', '阿琵 回飯店'))
+        for (const x of ['小倉飯店', '末班車 00:12', '機場線・天神上車', '還有 14 小時 42 分鐘', '"text":"阿琵 給司機看"']) expect(back).toContain(x)
+        expect(JSON.stringify(await said('Ux', '阿琵 給司機看'))).toContain('還沒有當地文字的地址')
+        const d0 = store.get('trips/t1/days/d0')
+        d0.events[2].local = { name: '小倉ホテル', addr: '福岡県北九州市1-1' }
+        const taxi = JSON.stringify(await said('Ux', '阿琵 給司機看'))
+        for (const x of ['すみません、ここまでお願いします。', '小倉ホテル', '福岡県北九州市1-1']) expect(taxi).toContain(x)
+        expect(back + taxi).not.toMatch(/備註X|密碼77|CODE9/)
+        expect((await said('Ux', '阿琵 天氣')).text).toContain('還沒有地圖位置')
+        expect((await said('U1', '阿琵 附近')).text).toContain('一對一')
+    })
+
+    it('傳位置：只在一對一回，列近的、可以抽，位置不存', async () => {
+        const at = (lat, lng) => ({ type: 'location', latitude: lat, longitude: lng, address: '祕密地址' })
+        const guide = (k, lat, lng) => store.set(`trips/t1/guides/${k}`, { _key: k, id: k, icon: 'fa-solid fa-mug-hot', status: 'want_to_go', location: { name: '博多', coordinates: [lat, lng] } })
+        expect(JSON.stringify(await type('U1', '附近'))).toContain('"action":{"type":"location","label":"傳我的位置"}')
+        expect((await send('U1', at(33.5931, 130.4106))).text).toContain('沒有還沒排的')
+        guide('近的', 33.5952, 130.4141)
+        guide('遠的', 33.2665, 131.369)
+        const only = await send('U1', at(33.5931, 130.4106))
+        const c = JSON.stringify(only)
+        expect(c).toMatch(/離你最近的 1 個.*近的.*約 400 公尺/)
+        expect(c).not.toContain('遠的')
+        guide('也近', 33.594, 130.411)
+        const data = /near:[^"]+/.exec(JSON.stringify(await send('U1', at(33.5931, 130.4106))))[0]
+        expect(data).toBe('near:33.593,130.411')
+        expect(JSON.stringify(await pick(data))).toMatch(/阿琵抽到：(近的|也近)/)
+        expect(JSON.stringify(await send('U1', at(35, 135)))).toContain('3 公里內沒有')
+        expect(await send('U1', at(33.5931, 130.4106), { source: { ...G, userId: 'U1' } })).toBeUndefined()
+        expect(JSON.stringify([...store])).not.toMatch(/祕密地址|33\.5931/)
     })
 
     it('沒指定行程前什麼都問不到，連指定的人也一樣；沒叫到就不出聲', async () => {

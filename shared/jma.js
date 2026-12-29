@@ -120,5 +120,43 @@ export const isStale = (mapTime, now) => {
     return !(now - at < STALE_MS)
 }
 
+/** 日本大概的範圍；明顯不在的不用下載對照表 */
+const maybeJapan = p => p.lat > 20 && p.lat < 46 && p.lng > 122.8 && p.lng < 154.5
+
+/** 一個座標在哪些市町村；空的是不在日本。getOnce(path) 讀不太會變的對照表，查不到要丟錯 */
+export async function findAreas(p, getOnce) {
+    if (!maybeJapan(p)) return []
+    const boxes = await getOnce('common/const/class20relm.json')
+    const near = nearAreas(boxes, p.lat, p.lng)
+    if (!near.length) return []
+    const [table, ...shapes] = await Promise.all([
+        getOnce('common/const/area.json'),
+        ...near.map(k => getOnce(`common/const/geojson/class20s/${k}.json`)),
+    ])
+    const codes = areasAt(Object.fromEntries(near.map((k, i) => [k, shapes[i]])), p.lat, p.lng)
+    return codes.map(code => {
+        const office = officeOf(table, code)
+        if (!office) throw new Error('jma area')
+        return { code, office, name: table.class20s?.[code]?.name || boxes[code].name }
+    })
+}
+
+/** 這些市町村現在的警報。failed：有地方沒查到，不能說沒有警報 */
+export async function areaAlerts(areas, getJson, now) {
+    if (!areas.length) return { areas: [], failed: false }
+    const offices = [...new Set(areas.map(a => a.office))]
+    const [time, ...files] = await Promise.all([
+        getJson('warning/data/r8/map_time.json').catch(() => null),
+        ...offices.map(o => getJson(`warning/data/r8/${o}.json`).catch(() => null)),
+    ])
+    let failed = isStale(time, now)
+    const out = areas.flatMap(a => {
+        const alerts = alertsIn(files[offices.indexOf(a.office)], a.code)
+        if (!alerts) { failed = true; return [] }
+        return [{ ...a, alerts }]
+    })
+    return { areas: out, failed }
+}
+
 /** 氣象廳的警報頁，給人看原文 */
 export const jmaPage = office => `${JMA}/warning/${office ? `#area_type=offices&area_code=${office}` : ''}`

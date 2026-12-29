@@ -20,6 +20,7 @@
  *   lineGroups/{群組編號的 sha256}  { uid, tripId, name, homeZone, createdAt }  uid 是指定的人，他不能編輯那趟了就失效
  *   lineDrafts/{訊息編號}       { uid, group, d, at }  群組裡還沒按「記下來」的帳，一天後清掉
  * 群組裡沒叫到阿琵的訊息，不存也不寫進紀錄。
+ * 在 LINE 約的集合、按的「我到了」寫進 trips/{id}/meet，跟 App 同一份（lineMeet.js）。傳來的位置只拿來算遠近，不存。
  * 在 LINE 記的帳寫進 trips/{id}/expenses/line-{訊息編號}，權限照 firestore.rules 的規則在這裡再檢查一次
  */
 import { createHash, randomInt } from 'node:crypto'
@@ -30,7 +31,9 @@ import { overLimit } from './dailyLimit.js'
 import { loadTrip, myTrips } from './myTrips.js'
 import { answer, appUrl, CODE_CHARS, fileKind, pickTrip, readText, say, tripClock, tripMenu, validSignature, validStart } from './lineCore.js'
 import { draftOf, expenseDoc, payerOk, readSpend, readUndo, savedReply, spendCard, spendHelp, unpack, whyNot } from './lineSpend.js'
-import { calledText, canEditTrip, forGroup, GROUP_HELP, groupMenu, groupSay, HOW, JOINED, NOT_BOUND, packGroup, readGroup, readGroupPick, readGroupTap, savedInGroup, shareCard } from './lineGroup.js'
+import { doMeet, hereZone, readMeet } from './lineMeet.js'
+import { nearLot, nearReply, readNear } from './lineTrip.js'
+import { calledText, canEditTrip, forGroup, GROUP_HELP, groupMenu, groupSay, HOW, JOINED, NAME, NOT_BOUND, packGroup, readGroup, readGroupPick, readGroupTap, savedInGroup, shareCard } from './lineGroup.js'
 import { playReply } from './linePlay.js'
 import { HOME_ZONE, validTimeZone } from '../../shared/reminders.js'
 
@@ -137,8 +140,22 @@ async function undoSpend(db, link, { tripId, id }) {
     })
 }
 
-const HELLO = '嗨，我是阿琵。你可以問我「今天」「下一站」「住哪」，傳「換行程」選要看哪一趟。「集合」看約在哪、幾點，「抽晚餐」幫你抽一個。打「拉麵 1200」可以記帳。也可以把訂單 PDF、截圖、網頁連結傳給我，我先幫你收著，打開 App 再放進行程。\n\n想讓旅伴群組也能問我，傳「群組」。'
+const HELLO = '嗨，我是阿琵。可以這樣跟我說：\n「今天」「下一站」「住哪」看行程\n「天氣」看那天的天氣和警報\n「回飯店」看末班車，給司機看地址\n「附近」找離你最近、還沒去的\n「17:30 大廳集合」約旅伴，「集合」看誰到了\n「抽晚餐」幫你抽一個\n「拉麵 1200」記帳\n「換行程」選要看哪一趟\n\n也可以把訂單 PDF、截圖、網頁連結傳給我，我先幫你收著，打開 App 再放進行程。\n\n想讓旅伴群組也能問我，傳「群組」。'
 const NOT_LINKED = '還沒連到你的 Easy Trip。打開 App 的「設定 → 已連接的服務 → 連接 LINE」，拿到代碼後傳給我。'
+
+/** 約集合、回報。旅伴的推播等回覆完再送 */
+async function meetSay(db, trip, uid, want, { now, tz, homeZone, name, later }) {
+    const { reply, kind } = await doMeet(db, trip, uid, want, { now, tz, homeZone, name })
+    if (kind) later.push(tellMates(db, trip.id, uid, kind).catch(e => console.warn('line meet notify failed', e?.message)))
+    return reply
+}
+async function tellMates(db, tripId, uid, kind) {
+    // 有約集合才載入，平常問行程不用等它
+    const { pushSender } = await import('./pushHandler.js')
+    const { notifyActivity } = await import('./pushActivity.js')
+    const push = pushSender(db)
+    if (push) await notifyActivity(db, { tripId, uid, kind }, push)
+}
 
 /** 用代碼把 LINE 和 App 帳號連起來。同時傳兩次也只有一次會成功 */
 async function connect(db, lineId, code, name, now) {
@@ -202,7 +219,7 @@ async function bindGroup(db, groupRef, source, code, token, now) {
     // 名稱只用來在 App 認出是哪個群組，拿不到就算了
     const info = source.type === 'group' ? await lineApi(`group/${source.groupId}/summary`, token).then(r => r.ok ? r.json() : null).catch(() => null) : null
     if (info?.groupName) await groupRef.update({ name: String(info.groupName).slice(0, 60) }).catch(() => {})
-    return groupSay(`好，這個群組現在看「${result.title}」。每個人都問得到站名、時間、地點、交通、集合和想去的地方。\n\n${GROUP_HELP}`)
+    return groupSay(`好，這個群組現在看「${result.title}」。每個人都問得到站名、時間、地點、交通、天氣、住宿地址、集合和想去的地方。\n\n${GROUP_HELP}`)
 }
 
 /** 這個群組看的那一趟；指定的人不能編輯了、行程刪了，就當作沒指定 */
@@ -239,6 +256,17 @@ async function draftInGroup(db, groupRef, { group, main }, spend, message, userI
     return forGroup(spendCard(d, main, packGroup))
 }
 
+/** 群組裡約集合、回報。時區要讀了行程才知道，所以這裡再看一次那句話 */
+async function meetInGroup(db, { group, main }, said, userId, now, later) {
+    if (!userId) return say('這裡看不出是誰傳的，請用手機的 LINE 再傳一次。')
+    const link = await linkOf(db, userId)
+    if (!link) return groupSay('要先認得你才能約和回報：加我好友，再到 App 的「設定 → 已連接的服務 → 連接 LINE」。只是想看約在哪，說「阿琵 集合」就好。')
+    const trip = await loadTrip(db, group.tripId, main)
+    if (!validStart(trip.startDate) || !trip.days.length) return say(NO_DATE)
+    const tz = hereZone(trip, now, group.homeZone)
+    return forGroup(await meetSay(db, trip, link.uid, readMeet(said, now, tz), { now, tz, homeZone: group.homeZone, name: `${NAME} `, later }))
+}
+
 /** 群組裡按了記帳卡片。誰按都算提的人記的：權限照提的人看，內容也只能換幣別和付款人 */
 async function tapInGroup(db, groupRef, now, tap) {
     const draft = (await db.doc(`lineDrafts/${tap.id}`).get()).data()
@@ -264,10 +292,11 @@ async function handleGroup(ev, { db, token, origin, now, later }) {
     const tap = ev.type === 'postback' ? readGroupTap(ev.postback?.data) : null
     const called = ev.type === 'message' ? calledText(ev.message) : null
     if (!tap && !called) return null
-    const want = called && readGroup(called.text), read = called && readText(called.text)
-    const spend = called && !want && ['help', 'ask'].includes(read.type) ? readSpend(called.text) : null
+    const meeting = called && readMeet(called.text, now, HOME_ZONE)
+    const want = called && !meeting && readGroup(called.text), read = called && readText(called.text)
+    const spend = called && !want && !meeting && ['help', 'ask'].includes(read.type) ? readSpend(called.text) : null
     // 聽不懂、又不是特地叫我的，不插嘴
-    if (called && !want && !spend && read.type !== 'ask' && called.text !== '記帳' && !called.sure) return null
+    if (called && !want && !meeting && !spend && read.type !== 'ask' && called.text !== '記帳' && !called.sure) return null
 
     if (await overLimit(db, `group-${groupRef.id.slice(0, 32)}`, 'line', later)) return say('今天在這裡問太多次了，明天再來。行程可以直接打開 App 看。')
     if (tap) return tapInGroup(db, groupRef, now, tap)
@@ -276,11 +305,12 @@ async function handleGroup(ev, { db, token, origin, now, later }) {
     const bound = await groupTrip(db, groupRef)
     if (!bound) return say(NOT_BOUND)
     if (want?.type === 'unbind') return unbindGroup(db, groupRef, bound, source.userId)
+    if (meeting) return meetInGroup(db, bound, called.text, source.userId, now, later)
     if (spend) return draftInGroup(db, groupRef, bound, spend, ev.message, source.userId, now)
     if (read.type !== 'ask') return groupSay(GROUP_HELP)
     const trip = await loadTrip(db, bound.group.tripId, bound.main)
     if (!validStart(trip.startDate) || !trip.days.length) return say(NO_DATE)
-    return forGroup(await playReply(db, read.ask, trip, { now, origin, said: called.text }) || answer(read.ask, trip, { now, origin, homeZone: bound.group.homeZone }))
+    return forGroup(await playReply(db, read.ask, trip, { now, origin, said: called.text, homeZone: bound.group.homeZone, name: `${NAME} ` }) || answer(read.ask, trip, { now, origin, homeZone: bound.group.homeZone }))
 }
 
 /** 一個事件要回什麼；回 null 就不出聲 */
@@ -293,7 +323,7 @@ async function handleEvent(ev, ctx) {
 
     // 封鎖或刪好友：當成中斷
     if (!['follow', 'unfollow', 'message', 'postback'].includes(ev.type)) return null
-    if (ev.type === 'postback' || ev.message?.type === 'text') later.push(showLoading(userId, token))
+    if (ev.type === 'postback' || ['text', 'location'].includes(ev.message?.type)) later.push(showLoading(userId, token))
     const link = (await linkRef.get()).data()
     const unlink = () => Promise.all([linkRef.delete(), forget(db, link.uid)])
     if (ev.type === 'unfollow') {
@@ -313,13 +343,22 @@ async function handleEvent(ev, ctx) {
         await unlink()
         return say('已經中斷，我看不到你的行程了。還沒處理的檔案和連結也清掉了。你指定過的群組也不能再問。')
     }
+    const meeting = m.type === 'text' && readMeet(m.text, now, HOME_ZONE)
     // 問行程最常用：一邊查次數一邊讀行程，不用等兩輪
-    const reading = want?.type === 'ask' && !readSpend(m.text) ? currentTrip(db, link, now) : null
+    const near = ev.type === 'postback' ? readNear(ev.postback?.data) : m.type === 'location' && Number.isFinite(m.latitude) && Number.isFinite(m.longitude) ? { lat: m.latitude, lng: m.longitude } : null
+    const reading = meeting || near || (want?.type === 'ask' && !readSpend(m.text)) ? currentTrip(db, link, now) : null
     reading?.catch(() => {})
     if (await overLimit(db, link.uid, 'line', later)) return say('今天問太多次了，明天再來。行程可以直接打開 App 看。')
     // 剛好同時中斷時 update 會失敗，不會把刪掉的連結寫回來
     if (now - (link.usedAt || 0) > USED_EVERY_MS) later.push(linkRef.update({ usedAt: now }).catch(() => {}))
 
+    if (meeting || near) {
+        const trip = await reading
+        if (!trip) return say(NO_TRIPS)
+        if (near) return (ev.type === 'postback' ? nearLot : nearReply)(db, trip, near, { now, origin, homeZone: link.homeZone })
+        const tz = hereZone(trip, now, link.homeZone)
+        return meetSay(db, trip, link.uid, readMeet(m.text, now, tz), { now, tz, homeZone: link.homeZone, name: '', later })
+    }
     if (want?.type === 'link') return keep(db, link.uid, m.id, { kind: 'link', url: want.url, text: want.text }, origin, now)
     if (ev.type === 'postback') {
         const data = ev.postback?.data, spend = unpack(data), undo = readUndo(data), group = readGroupPick(data)
@@ -340,7 +379,7 @@ async function handleEvent(ev, ctx) {
     if (want?.type === 'ask') {
         const trip = await reading
         if (!trip) return say(NO_TRIPS)
-        return await playReply(db, want.ask, trip, { now, origin, said: m.text }) || answer(want.ask, trip, { now, origin, homeZone: link.homeZone })
+        return await playReply(db, want.ask, trip, { now, origin, said: m.text, homeZone: link.homeZone, name: '' }) || answer(want.ask, trip, { now, origin, homeZone: link.homeZone })
     }
     if (m.type === 'image') {
         const reply = await keep(db, link.uid, m.id, { kind: 'image' }, origin, now)

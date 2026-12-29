@@ -12,7 +12,7 @@
           <div>上次使用：{{ dateText(lineState.link.usedAt, true) }}</div>
           <button v-if="lineState.items.length" type="button" class="mt-1 min-h-9 text-sm font-bold text-[#8A6A00] underline underline-offset-2" data-test="line-items" @click="emit('share')">去看傳來的 {{ lineState.items.length }} 份</button>
         </template>
-        <div v-else>在 LINE 問「今天」「下一站」「住哪」「集合」「抽晚餐」，打「拉麵 1200」記帳，或把訂單 PDF、截圖、連結傳給阿琵。</div>
+        <div v-else>在 LINE 問「今天」「下一站」「住哪」「天氣」「回飯店」「附近」，說「17:30 大廳集合」約旅伴，打「拉麵 1200」記帳，或把訂單 PDF、截圖、連結傳給阿琵。</div>
       </div>
       <button v-if="lineState.link" type="button" class="h-9 px-3 rounded-lg bg-gray-100 text-sm font-bold text-gray-700 shrink-0 disabled:opacity-50" :disabled="busy" aria-label="中斷 LINE" data-test="line-unlink" @click="askUnlink">中斷</button>
     </div>
@@ -21,7 +21,7 @@
       <div class="text-sm font-bold text-jp-dark">能問行程的群組</div>
       <p v-if="!lineState.groups.length">還沒有。在 LINE 跟阿琵一對一聊天，傳「群組」就能選。</p>
       <template v-else>
-        <p>群組裡每個人都問得到站名、時間、地點和交通。</p>
+        <p>群組裡每個人都問得到站名、時間、地點、交通、天氣、末班車、住宿的當地地址、約好的集合和想去的地方。</p>
         <ul>
           <li v-for="g in lineState.groups" :key="g.id" class="mt-2 flex items-center gap-3" data-test="line-group">
             <div class="flex-1 min-w-0">

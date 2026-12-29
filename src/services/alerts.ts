@@ -2,9 +2,9 @@
  * 氣象警報：直接讀日本氣象廳網站的公開資料，不用金鑰。
  * 座標只在這台裝置上比對，傳出去的只有「要哪個縣的檔案」。
  */
-import { JMA, alertsIn, areasAt, isStale, nearAreas, officeOf, type JmaAlert, type JmaAreaTable, type JmaBox, type JmaShape } from '../../shared/jma.js'
+import { JMA, areaAlerts, findAreas, type JmaAlert, type JmaArea } from '../../shared/jma.js'
 
-export interface AlertArea { code: string; name: string; office: string }
+export type AlertArea = JmaArea
 export interface AreaAlerts extends AlertArea { alerts: JmaAlert[] }
 export interface AlertResult {
     /** 每個座標（pointKey）對到哪些市町村；空的是不在日本，沒有這個 key 是沒查到 */
@@ -54,26 +54,6 @@ function getOnce<T>(path: string): Promise<T> {
     return once.get(path) as Promise<T>
 }
 
-/** 日本大概的範圍；明顯不在的不用下載對照表 */
-const maybeJapan = (p: { lat: number; lng: number }) => p.lat > 20 && p.lat < 46 && p.lng > 122.8 && p.lng < 154.5
-
-async function findAreas(p: { lat: number; lng: number }): Promise<AlertArea[]> {
-    if (!maybeJapan(p)) return []
-    const boxes = await getOnce<Record<string, JmaBox>>('common/const/class20relm.json')
-    const near = nearAreas(boxes, p.lat, p.lng)
-    if (!near.length) return []
-    const [table, ...shapes] = await Promise.all([
-        getOnce<JmaAreaTable>('common/const/area.json'),
-        ...near.map(k => getOnce<JmaShape>(`common/const/geojson/class20s/${k}.json`)),
-    ])
-    const codes = areasAt(Object.fromEntries(near.map((k, i) => [k, shapes[i]])), p.lat, p.lng)
-    return codes.map(code => {
-        const office = officeOf(table, code)
-        if (!office) throw new Error('jma area')
-        return { code, office, name: table.class20s?.[code]?.name || boxes[code].name }
-    })
-}
-
 export async function fetchAlerts(points: { lat: number; lng: number }[], now = Date.now()): Promise<AlertResult> {
     const saved = loadSaved(), places: AlertResult['places'] = {}
     let failed = false, fresh = false
@@ -81,7 +61,7 @@ export async function fetchAlerts(points: { lat: number; lng: number }[], now = 
         const hit = saved[key]
         if (hit && now - hit.at < KEEP_MS) { places[key] = hit.areas; return }
         try {
-            places[key] = await findAreas(p)
+            places[key] = await findAreas(p, getOnce)
             saved[key] = { at: now, areas: places[key] }
             fresh = true
         } catch {
@@ -91,18 +71,6 @@ export async function fetchAlerts(points: { lat: number; lng: number }[], now = 
     if (fresh) save(saved)
 
     const areas = [...new Map(Object.values(places).flat().map(a => [a.code, a])).values()]
-    if (!areas.length) return { places, areas: [], failed, at: now }
-
-    const offices = [...new Set(areas.map(a => a.office))]
-    const [time, ...files] = await Promise.all([
-        getJson<{ latestControlDatetime?: string }>('warning/data/r8/map_time.json').catch(() => null),
-        ...offices.map(o => getJson<unknown>(`warning/data/r8/${o}.json`).catch(() => null)),
-    ])
-    if (isStale(time, now)) failed = true
-    const out = areas.flatMap((a): AreaAlerts[] => {
-        const alerts = alertsIn(files[offices.indexOf(a.office)], a.code)
-        if (!alerts) { failed = true; return [] }
-        return [{ ...a, alerts }]
-    })
-    return { places, areas: out, failed, at: now }
+    const found = await areaAlerts(areas, getJson, now)
+    return { places, areas: found.areas, failed: failed || found.failed, at: now }
 }
