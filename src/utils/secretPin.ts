@@ -11,6 +11,21 @@ const at = (n: number, r: Rand) => Math.floor(r() * n) % n
 
 /** f 兩個共同祕密（間諜的有一個是假的，自己不知道是哪個）；c 暗號：哪一種、第幾組、報哪個數字；k 知不知道怎麼回；e 票根撕開的地方、l 三條線的高度 */
 export interface PinHand { f: number[]; c: number[]; k: boolean; e: number[]; l: number[] }
+const whole = (v: unknown, min: number, max: number, no: number) => typeof v === 'number' && Number.isFinite(v) ? Math.min(max, Math.max(min, Math.round(v))) : no
+const row = (v: unknown, n: number, min: number, max: number, no: (i: number) => number) => Array.from({ length: n }, (_, i) => whole(Array.isArray(v) ? v[i] : undefined, min, max, no(i)))
+/** 票根撕開的地方九格、三條線的高度：畫圖只用這兩個整理過的數字 */
+export const ticketEdge = (v: unknown) => row(v, 9, -16, 16, () => 0)
+export const ticketLines = (v: unknown) => row(v, 3, 0, 108, i => [24, 50, 76][i])
+/** 手牌是發牌的人寫的，接頭那一格讀進來先整理成固定範圍的整數 */
+export function readHand(v: unknown): SecretHand {
+  const h = v as SecretHand
+  if (!h.pin) return h
+  const p = h.pin as unknown as Record<string, unknown>, kind = whole(Array.isArray(p.c) ? p.c[0] : 0, 0, 2, 0)
+  return { ...h, pin: {
+    f: row(p.f, 2, 0, PIN_FACTS.length - 1, i => i), k: p.k === true, e: ticketEdge(p.e), l: ticketLines(p.l),
+    c: [kind, whole(Array.isArray(p.c) ? p.c[1] : 0, 0, [PIN_PAIRS.length, 5, PIN_SIGNS.length][kind] - 1, 0), whole(Array.isArray(p.c) ? p.c[2] : 2, 2, 9, 2)],
+  } }
+}
 export const spiesIn = (n: number) => n > 4 ? 2 : 1
 
 /** spies 已經抽好的間諜 */

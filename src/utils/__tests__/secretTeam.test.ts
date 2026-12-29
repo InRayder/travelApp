@@ -1,8 +1,9 @@
 import { describe, expect, it } from 'vitest'
+import { halfTicket } from '../../components/secret/parts'
 import { PIN_FACTS } from '../../data/secretPin'
 import { deal, readDay, settle, type DealInput, type SecretMode, type SecretVote, type Secrets } from '../secret'
 import { DIGITS, allowed, blown, bombTime, boomOf, cleared, clockOf, leftAt, lit, opOf, readKey, readers, slipped } from '../secretBomb'
-import { codeOf, pinWon, spiesIn } from '../secretPin'
+import { codeOf, dealPin, pinWon, readHand, spiesIn } from '../secretPin'
 
 const rand = (seed: number) => () => { seed = (seed * 1664525 + 1013904223) % 4294967296; return seed / 4294967296 }
 const UIDS = ['a', 'b', 'c', 'd', 'e', 'f'], stops = Array.from({ length: 5 }, (_, i) => ({ id: `s${i}`, title: `第 ${i} 站` }))
@@ -10,6 +11,13 @@ const input = (mode: SecretMode, n: number, x: Partial<DealInput> = {}): DealInp
 const sum = (l: { n: number }[]) => l.reduce((a, x) => a + x.n, 0)
 
 describe('接頭', () => {
+  it('手牌讀進來：正常發的不變，不對的整理成固定範圍的整數', () => {
+    for (let n = 0; n < 200; n++) for (const h of Object.values(dealPin(['a', 'b', 'c', 'd', 'e'], ['b', 'd'], Math.random))) expect(readHand(h)).toEqual(h)
+    const bad = '"/><b>', { pin } = readHand({ v: 1, pin: { f: [bad, 999], c: [bad, -5, {}], k: bad, e: bad, l: [bad, 1e9, NaN, bad], x: bad } })
+    expect(pin).toEqual({ f: [0, PIN_FACTS.length - 1], c: [0, 0, 2], k: false, e: Array(9).fill(0), l: [24, 108, 76] })
+    expect(halfTicket(true, [bad] as never, [bad, bad, bad] as never)).not.toContain('<b>')
+    expect(readHand({ v: 1, slot: 'x' })).toEqual({ v: 1, slot: 'x' })
+  })
   it('三到六個人：間諜人數對、PIN 不重複、隊員的票根一樣，間諜的對不上', () => {
     for (let n = 3; n <= 6; n++) for (let s = 1; s < 60; s++) {
       const d = deal(input('pin', n), rand(s * 7919)), h = Object.values(d.hands), spies = h.filter(x => x.spy), crew = h.filter(x => !x.spy)
