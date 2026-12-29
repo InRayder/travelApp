@@ -14,8 +14,8 @@ interface Row { id: string; body: string; at: string; uid?: string; sent?: strin
 export function docBox(name: string) {
     const STORE = 'docs', CURSOR = `easy_trip_${name}_cursor_v1:`
     const db = openIdb(`easy_trip_${name}`, 1, d => { d.createObjectStore(STORE, { keyPath: 'id' }) })
-    /** wait：還沒送出去 */
-    const state = reactive({ docs: new Map<string, string>(), loaded: false, error: '', backup: 'off' as 'off' | 'busy' | 'ok' | 'wait' })
+    /** wait：還沒送出去；who：docs 是哪個帳號的 */
+    const state = reactive({ docs: new Map<string, string>(), who: '', loaded: false, error: '', backup: 'off' as 'off' | 'busy' | 'ok' | 'wait' })
     let uid = '', last = ''
 
     const rows = () => db.read(STORE, s => s.getAll() as IDBRequest<Row[]>)
@@ -26,8 +26,10 @@ export function docBox(name: string) {
 
     async function load() {
         try {
+            const all = await rows()
             // 沒登入時只看得到沒有歸給帳號的
-            state.docs = new Map((await rows()).filter(r => (!r.uid || r.uid === uid) && !r.gone).map(r => [r.id, r.body]))
+            state.docs = new Map(all.filter(r => (!r.uid || r.uid === uid) && !r.gone).map(r => [r.id, r.body]))
+            state.who = uid
             state.error = ''
         } catch (e) {
             console.warn(`[${name}] 讀取失敗`, e)

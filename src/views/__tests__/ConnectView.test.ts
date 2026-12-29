@@ -6,6 +6,7 @@ import ConnectorCard from '../../components/settings/ConnectorCard.vue'
 import { SETTINGS_DIALOG_KEY } from '../../components/settings/dialog'
 import { checkLinked, connectorState, forgetConnector, wasLinked } from '../../services/connectorLink'
 import { useAuthStore } from '../../stores/auth'
+import { useConversationStore } from '../../stores/conversations'
 import { useTripStore } from '../../stores/trip'
 import { useTripListStore } from '../../stores/tripList'
 import ConnectView from '../ConnectView.vue'
@@ -135,6 +136,47 @@ describe('看 AI 提的修改', () => {
         expect(connectorState.waiting).toBe(0)
         await w.find(t('conn-undo')).trigger('click')
         expect(store.days[0].events[0].time).toBe('10:00')
+    })
+
+    const bill = (more = {}) => ({ type: 'expense', id: '', day: -1, before: { title: '一蘭', time: '' }, set: { title: '一蘭', amount: 1980, currency: 'JPY', category: 'food', date: '1/4', ...more } })
+    it('記帳：沒選誰付的不能套用；記好可以復原；只能記帳的旅伴也能用', async () => {
+        const store = useTripStore()
+        Object.assign(store, { travelers: ['u1', 'u2'], travelerNames: { u1: '我', u2: '小美' }, expenses: [] })
+        useTripListStore().trips[0] = { id: 't1', title: '九州', cloud: true, role: 'member', canEdit: false, canExpense: true } as any
+        proposals = [{ ...proposals[0], changes: [bill(), bill({ title: '計程車', payer: 'u1', onlyPayer: true, amount: 900 })] }]
+        const w = await open()
+        expect(w.find(t('proposal-apply')).attributes('disabled')).toBeDefined()
+        await w.find(t('proposal-payer')).setValue('u2')
+        await w.find(t('proposal-apply')).trigger('click')
+        await flushPromises()
+        expect(store.expenses.map(e => [e.title, e.payer, e.involved])).toEqual([['一蘭', 'u2', ['u1', 'u2']], ['計程車', 'u1', ['u1']]])
+        await w.find(t('conn-undo')).trigger('click')
+        expect(store.expenses).toEqual([])
+    })
+    it('記帳：沒有記帳權限、已經結算都不能套用，也不會拿掉那一份', async () => {
+        const store = useTripStore()
+        proposals = [{ ...proposals[0], changes: [bill({ payer: 'u1' })] }]
+        useTripListStore().trips[0] = { id: 't1', title: '九州', cloud: true, role: 'member', canEdit: true, canExpense: false } as any
+        const w = await open()
+        expect(w.find(t('proposal-blocked')).text()).toContain('記帳權限')
+        useTripListStore().trips[0] = { id: 't1', title: '九州', cloud: true, role: 'owner' } as any
+        store.settlement = { at: 'x' } as any
+        await flushPromises()
+        expect(w.find(t('proposal-blocked')).text()).toContain('已經結算')
+        expect(w.find(t('proposal-apply')).attributes('disabled')).toBeDefined()
+        expect(calls.some(c => c.action === 'take')).toBe(false)
+    })
+    it('會話句：只能檢視也能放；中文一樣的換翻譯；可以復原', async () => {
+        const talk = useConversationStore(), say = (chinese: string, local: string) => ({ type: 'phrase', id: '', day: -1, before: { title: chinese, time: '' }, set: { chinese, local, lang: 'ja' } })
+        useTripListStore().trips[0] = { id: 't1', title: '九州', cloud: true, role: 'member' } as any
+        talk.customPhrases = [{ id: '1', chinese: '我過敏', japanese: '舊', lang: 'ja' }]
+        proposals = [{ ...proposals[0], changes: [say('我過敏。', '新'), say('請退稅', '免税')] }]
+        const w = await open()
+        await w.find(t('proposal-apply')).trigger('click')
+        await flushPromises()
+        expect(talk.customPhrases.map(p => [p.chinese, p.japanese])).toEqual([['我過敏', '新'], ['請退稅', '免税']])
+        await w.find(t('conn-undo')).trigger('click')
+        expect(talk.customPhrases.map(p => p.japanese)).toEqual(['舊'])
     })
 
     it('攻略和清單：套用、復原一次到位，不會說要重查交通', async () => {

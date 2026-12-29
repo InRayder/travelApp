@@ -41,8 +41,8 @@
         <template v-else>
           <ul class="mt-3 divide-y divide-[#F3EDDD] border-y border-[#F3EDDD]">
             <li v-for="(v, i) in viewsOf(p)" :key="i">
-              <label class="flex items-start gap-3 py-3" :class="usable(v) && store.canEditTrip ? 'cursor-pointer' : ''">
-                <input type="checkbox" class="mt-1 w-5 h-5 shrink-0 accent-[#E6B422]" :checked="isPicked(p, i, v)" :disabled="!usable(v) || !store.canEditTrip" :data-test="`pick-${i}`" @change="picks[`${p.id}:${i}`] = ($event.target as HTMLInputElement).checked">
+              <label class="flex items-start gap-3 py-3" :class="usable(v) && !blocked(p) ? 'cursor-pointer' : ''">
+                <input type="checkbox" class="mt-1 w-5 h-5 shrink-0 accent-[#E6B422]" :checked="isPicked(p, i, v)" :disabled="!usable(v) || !!blocked(p)" :data-test="`pick-${i}`" @change="picks[`${p.id}:${i}`] = ($event.target as HTMLInputElement).checked">
                 <span class="flex-1 min-w-0" :class="usable(v) ? '' : 'opacity-60'">
                   <span class="block font-bold break-words"><span class="mr-1.5 px-1.5 py-0.5 rounded-md text-xs align-[2px]" :class="TYPE[v.type].style">{{ TYPE[v.type].name }}</span>{{ v.title }}</span>
                   <span class="block text-sm text-[#5F5A50]">{{ v.where || dayText(v.day) }}<template v-if="v.type === 'remove' && !v.about">，會放到備案</template></span>
@@ -58,10 +58,16 @@
               </label>
             </li>
           </ul>
-          <p v-if="!store.canEditTrip" class="mt-3 text-sm font-bold text-[#A33D2B]">{{ store.isArchived ? '這趟已經封存，要先解除封存才能套用。' : '你在這趟只能檢視，不能套用。' }}</p>
+          <label v-if="askPayer(p) && !blocked(p)" class="mt-3 flex items-center gap-3 text-sm font-bold">{{ picked(p).some(c => isExpense(c) && c.set.payer) ? '其他幾筆誰付的' : '這幾筆誰付的' }}
+            <select v-model="payers[p.id]" class="flex-1 min-w-0 h-12 px-3 rounded-[14px] border border-[#DCD4BF] bg-white text-base" data-test="proposal-payer">
+              <option value="" disabled>選一位</option>
+              <option v-for="t in store.travelerList" :key="t.id" :value="t.id">{{ t.name }}</option>
+            </select>
+          </label>
+          <p v-if="blocked(p)" class="mt-3 text-sm font-bold text-[#A33D2B]" data-test="proposal-blocked">{{ blocked(p) }}</p>
           <div class="mt-3 flex gap-2">
             <button type="button" class="btn border border-[#DCD4BF]" :disabled="!!busy" data-test="proposal-drop" @click="drop(p)">不要</button>
-            <button type="button" class="btn flex-1 bg-[#E6B422]" :disabled="!!busy || !store.canEditTrip || !picked(p).length" data-test="proposal-apply" @click="apply(p)">{{ busy === p.id ? '處理中…' : `套用 ${picked(p).length} 項` }}</button>
+            <button type="button" class="btn flex-1 bg-[#E6B422]" :disabled="!!busy || !!blocked(p) || !picked(p).length || (askPayer(p) && !payers[p.id])" data-test="proposal-apply" @click="apply(p)">{{ busy === p.id ? '處理中…' : `套用 ${picked(p).length} 項` }}</button>
           </div>
           <p class="mt-2 text-xs text-[#6E695F]">沒勾的不會改。套用後，這份修改就會收起來。</p>
         </template>
@@ -82,11 +88,16 @@ import { useAuthStore } from '../../stores/auth'
 import { useNotificationStore } from '../../stores/notification'
 import { useTripStore } from '../../stores/trip'
 import { useTripListStore } from '../../stores/tripList'
-import { applyChanges, viewChange, type ChangeView, type TripParts } from '../../utils/tripProposal'
+import { useConversationStore } from '../../stores/conversations'
+import { useTravelerLinks } from '../../composables/useTravelerLinks'
+import { expenseOf } from '../../utils/moneyProposal'
+import { applyChanges, isExpense, isPhrase, viewChange, type ChangeView, type TripParts } from '../../utils/tripProposal'
 
 const auth = useAuthStore()
 const store = useTripStore()
 const trips = useTripListStore()
+const talk = useConversationStore()
+const { myTraveler } = useTravelerLinks()
 const notify = useNotificationStore()
 const route = useRoute()
 const router = useRouter()
@@ -96,15 +107,20 @@ const TYPE = {
   update: { name: '改', style: 'bg-[#DCE9F4] text-[#23577F]' },
   remove: { name: '拿掉', style: 'bg-[#F6E3D6] text-[#8A4B1E]' },
 }
-const NOTE: Record<'stop' | 'guide' | 'list', Partial<Record<ChangeView['state'], string>>> = {
+const NOTE: Record<'stop' | NonNullable<ChangeView['about']>, Partial<Record<ChangeView['state'], string>>> = {
   stop: { changed: '這站後來有人改過，看一下還要不要', missing: '這站已經不在行程裡了', noDay: '行程沒有這一天了', same: '行程已經是這樣了' },
   guide: { changed: '這篇後來有人改過，看一下還要不要', missing: '這篇攻略已經不在了', same: '攻略裡已經有了' },
+  expense: { changed: '那天已經有一筆一樣的金額，看一下是不是同一筆' },
+  pass: { changed: '要用這張票搭的交通後來改過，看一下還要不要', same: '票券裡已經有了' },
+  phrase: { same: '我的對話裡已經有了' },
   list: { changed: '這項後來有人改過，看一下還要不要', missing: '這項已經不在清單裡了', same: '清單裡已經有了' },
 }
 const SEE = {
   stop: { path: '/', text: '看行程' },
   guide: { path: '/guides', text: '看攻略' },
   list: { path: '/checklist', text: '看清單' },
+  expense: { path: '/accounting', text: '看記帳' },
+  phrase: { path: '/conversation', text: '看會話' },
 }
 
 const loaded = ref(false)
@@ -112,7 +128,11 @@ const error = ref('')
 const busy = ref('')
 /** 自己勾或取消過的；沒動過的看狀態決定 */
 const picks = reactive<Record<string, boolean>>({})
-const done = ref<{ title: string; count: number; after: string; stops: boolean; see: typeof SEE.stop; before: TripParts } | null>(null)
+/** 沒寫誰付的那幾筆，每份問一次；認得出自己就先選自己 */
+const payers = reactive<Record<string, string>>({})
+type Phrases = Pick<typeof talk, 'customPhrases' | 'favoriteIds'>
+/** before、spent、phrases：給「復原」用。原本的內容，或這次記的那幾筆帳 */
+const done = ref<{ title: string; count: number; after: string; stops: boolean; see: typeof SEE.stop; before: TripParts | null; spent: string[]; phrases: Phrases | null } | null>(null)
 
 /** 從聊天 App 給的連結打開（?p=）：那一份排最前面 */
 const wanted = computed(() => typeof route.query.p === 'string' ? route.query.p : '')
@@ -122,11 +142,30 @@ const message = (e: unknown) => e instanceof Error ? e.message : '連不上，�
 const dateText = (t: number) => new Date(t).toLocaleString('zh-TW', { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit', hour12: false })
 const dayText = (day: number) => `第 ${day + 1} 天${store.days[day]?.dateStr ? ` ${store.days[day].dateStr}` : ''}`
 
-const viewsOf = (p: TripProposal) => p.changes.map(c => viewChange(store, c))
+const now = computed(() => ({
+  days: store.days, attractionGuides: store.attractionGuides, checklists: store.checklists, passes: store.passes, expenses: store.expenses,
+  currencies: store.currencies, settings: store.settings, nameOf: store.nameOf, phrases: talk.customPhrases,
+}))
+/** 不能套用的原因。記帳看記帳權限；會話句是自己的，誰都能放 */
+function blocked(p: TripProposal): string {
+  const spend = p.changes.some(isExpense), trip = p.changes.some(c => !isExpense(c) && !isPhrase(c))
+  if (!spend && !trip) return ''
+  if (store.isArchived) return '這趟已經封存，要先解除封存才能套用。'
+  if (spend && !store.canEditExpenses) return '你在這趟沒有記帳權限，不能套用。'
+  if (spend && store.settlement) return '這趟已經結算，記帳鎖住了。要先到記帳頁「取消結算」。'
+  return trip && !store.canEditTrip ? '你在這趟只能檢視，不能套用。' : ''
+}
+const viewsOf = (p: TripProposal) => p.changes.map(c => viewChange(now.value, c))
 const siteOf = (url: string) => new URL(url).hostname.replace(/^www\./, '')
 const usable = (v: ChangeView) => v.state === 'ok' || v.state === 'changed'
 const isPicked = (p: TripProposal, i: number, v: ChangeView) => usable(v) && (picks[`${p.id}:${i}`] ?? v.state === 'ok')
 const picked = (p: TripProposal) => { const views = viewsOf(p); return p.changes.filter((_, i) => isPicked(p, i, views[i])) }
+
+const askPayer = (p: TripProposal) => picked(p).some(c => isExpense(c) && !c.set.payer)
+watch(() => [store.id, myTraveler.value, list.value], () => {
+  const only = store.travelers.length === 1 ? store.travelers[0] : ''
+  for (const p of list.value) if (p.tripId === store.id && !payers[p.id]) payers[p.id] = myTraveler.value || only
+}, { immediate: true })
 
 const hasTrip = (id: string) => trips.trips.some(t => t.id === id)
 function openTrip(id: string) {
@@ -154,21 +193,27 @@ watch(() => connectorState.proposals.find(p => p.id === wanted.value && hasTrip(
   if (id !== store.id) openTrip(id)
 }, { immediate: true })
 
-const content = () => JSON.stringify([store.id, store.days.map(d => [d.events, d.lastTrain]), store.backups, store.attractionGuides, store.checklists])
+const content = () => JSON.stringify([store.id, store.days.map(d => [d.events, d.lastTrain]), store.backups, store.attractionGuides, store.checklists, store.passes, store.expenses, talk.customPhrases, talk.favoriteIds])
 /** 套用後行程又改過，復原會蓋掉新改的，就不給了 */
 const canUndo = computed(() => done.value?.after === content())
 
 async function apply(p: TripProposal) {
-  if (busy.value || !store.guardEdit()) return
+  if (busy.value || blocked(p)) return
   busy.value = p.id
   try {
     await takeProposal(p.id)
     // 等伺服器的時候行程可能換了或改了，用當下的再算一次
     if (store.id !== p.tripId) throw new Error('行程換掉了，這份沒有套用。請回聊天 App 再提一次。')
-    const changes = picked(p), next = applyChanges(store, changes)
-    const before = store.replaceParts(next)
-    const stops = changes.some(c => c.type !== 'guide' && c.type !== 'list'), see = SEE[stops ? 'stop' : changes[0]?.type === 'list' ? 'list' : 'guide']
-    if (before) done.value = { before, title: p.title, count: changes.length, stops, see, after: content() }
+    const why = blocked(p), changes = picked(p), payer = payers[p.id] || ''
+    if (why) throw new Error(`${why}這份沒有套用，請回聊天 App 再提一次。`)
+    const spend = changes.filter(isExpense), phrases = changes.filter(isPhrase), rest = changes.filter(c => !isExpense(c) && !isPhrase(c))
+    const spent = spend.map(c => ({ ...expenseOf(c, { payer, travelers: store.travelers, japan: store.destination.id === 'jp' }), id: crypto.randomUUID() })).filter(e => store.addExpenseRecord(e)).map(e => e.id)
+    const said = phrases.length ? JSON.parse(JSON.stringify({ customPhrases: talk.customPhrases, favoriteIds: talk.favoriteIds })) as Phrases : null
+    talk.putPhrases(phrases.map(c => c.set))
+    const before = rest.length ? store.replaceParts(applyChanges(store, rest)) : null
+    const stops = rest.some(c => !['guide', 'list', 'pass', 'fare'].includes(c.type)), first = changes[0]?.type
+    const see = SEE[first === 'guide' || first === 'list' || first === 'expense' || first === 'phrase' ? first : 'stop']
+    done.value = { before, spent, phrases: said, title: p.title, count: changes.length, stops, see: stops ? SEE.stop : see, after: content() }
   } catch (e) {
     notify.add(message(e), 'error', 8000)
     void load()
@@ -177,10 +222,12 @@ async function apply(p: TripProposal) {
   }
 }
 function undo() {
-  if (done.value && canUndo.value && store.replaceParts(done.value.before)) {
-    notify.add('已經復原，跟原本一樣', 'success')
-    done.value = null
-  }
+  const d = done.value
+  if (!d || !canUndo.value || (d.before && !store.replaceParts(d.before))) return
+  d.spent.forEach(id => store.removeExpenseById(id, -1))
+  if (d.phrases) talk.$patch(d.phrases)
+  notify.add('已經復原，跟原本一樣', 'success')
+  done.value = null
 }
 async function drop(p: TripProposal) {
   if (busy.value) return

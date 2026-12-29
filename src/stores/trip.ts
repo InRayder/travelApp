@@ -1046,12 +1046,13 @@ export const useTripStore = defineStore('trip', {
             this.saveData()
             return before
         },
-        /** 套用 Claude 提的修改：站、備案、攻略、清單一次換掉，只存一次。回傳原本的內容，給「復原」用 */
+        /** 套用 Claude 提的修改：站、備案、攻略、清單、票券一次換掉，只存一次。回傳原本的內容，給「復原」用 */
         replaceParts(next: TripParts): TripParts | null {
-            const before = { attractionGuides: clone(this.attractionGuides), checklists: clone(this.checklists) }
+            const before = { attractionGuides: clone(this.attractionGuides), checklists: clone(this.checklists), passes: clone(this.passes) }
             if (!this.guardEdit()) return null
             this.attractionGuides = clone(next.attractionGuides)
             this.checklists = clone(next.checklists)
+            this.passes = clone(next.passes)
             return { ...before, ...this.replaceStops(next.days, next.backups)! }
         },
         moveEventToBackup(dayIndex: number, eventId: string) {
