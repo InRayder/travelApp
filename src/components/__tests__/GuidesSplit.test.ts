@@ -19,11 +19,16 @@ describe('電腦的攻略：排好了沒看行程', () => {
     const open = () => mount(GuidesSplit, { props: { guides: useTripStore().attractionGuides }, global: { stubs: { 'font-awesome-icon': true } } })
 
     it('還沒排只算不在行程裡、也沒去過的；請 AI 排也只排這些', async () => {
+        useTripStore().settings.aiSettings = { apiKey: 'k' } as never
         const w = open()
         expect(w.find('[data-test="guides-todo"]').text()).toBe('還沒排 1')
         expect(w.find('[data-test="guides-done"]').text()).toBe('排好的 2')
         await w.find('[data-test="open-pool-plan"]').trigger('click')
         expect(w.emitted('plan-pool')).toEqual([[['柳川']]])
+    })
+
+    it('不能用 AI 就沒有「依票數排進行程」', () => {
+        expect(open().find('[data-test="open-pool-plan"]').exists()).toBe(false)
     })
 
     it('標成去過了，再按一次改回來', async () => {
