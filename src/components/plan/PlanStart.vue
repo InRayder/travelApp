@@ -25,7 +25,7 @@
         <span class="flex items-center gap-2 text-[17px] font-bold"><font-awesome-icon icon="fa-solid fa-wand-magic-sparkles" class="text-[#8A6A06]" />AI 幫我排一趟</span>
         <span class="block text-sm text-[#5F5A50]">回答 5 題，整趟交給 AI，會用 AI 次數</span>
       </button>
-      <div v-if="isCloudConfigured" :class="CARD" class="w-full p-4" data-test="plan-claude">
+      <div v-if="isCloudConfigured" :class="CARD" class="w-full p-4" data-tour="claude" data-test="plan-claude">
         <button type="button" class="w-full text-left" data-test="plan-claude-go" @click="askClaude">
           <span class="block text-[17px] font-bold">跟 Claude 聊著排</span>
           <span class="block text-sm text-[#5F5A50]">{{ link === 'ready' ? '複製一句話貼過去，排好會送回來給你看' : link === 'old' ? '你的 Claude 不能提修改，先中斷再重新連接' : '先連接 Claude，排好會送回來給你看' }}</span>

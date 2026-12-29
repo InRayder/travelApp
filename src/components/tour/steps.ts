@@ -37,16 +37,19 @@ export const TOUR_STEPS: TourStep[] = [
   { id: 'kind', part: 'plan', route: '/', kindDay: true, at: ['kind'], title: '這一站是什麼地方', text: '點開一站就看得到。神社、市場、溫泉會自動標好，之後圖鑑就照這個收集。標錯了，點一下就能改。', tablet: '神社、市場、溫泉會自動標好，之後圖鑑就照這個收集。標錯了，點開那一站再改。' },
   { id: 'transport', part: 'plan', route: '/', at: ['transport'], title: '中間接的是交通', text: '點一下就展開每一段：搭什麼、幾點、幾號月台。有票券的，旁邊按了就能出示。', tablet: '搭什麼、幾點出發都寫在這。點一下看完整路線，也能改。' },
   { id: 'add', part: 'plan', route: '/', at: ['add'], title: '想多加一站', text: '按這裡加在最後面。想插在中間，點開前一站，按「在這站後面加一站」。', tablet: '按這個＋，新增一站。' },
-  { id: 'check', part: 'plan', route: '/', at: ['check'], title: '排完按一下「體檢」', text: '點這排的「⋯」就有預訂、體檢和備案。體檢會找出時間撞到、交通來不及、走太遠的地方，很多可以一鍵修好。', tablet: '找出時間撞到、交通來不及、走太遠的地方，很多可以一鍵修好。裡面的「省錢」會算周遊券划不划算。' },
+  { id: 'check', part: 'plan', route: '/', at: ['check'], title: '排完按一下「體檢」', text: '點這排的「⋯」就有預訂、體檢、省錢和備案。體檢會找出時間撞到、交通來不及、走太遠的地方，很多可以一鍵修好。', tablet: '找出時間撞到、交通來不及、走太遠的地方，很多可以一鍵修好。裡面的「省錢」會算周遊券划不划算。' },
   { id: 'guides', part: 'plan', route: '/guides', at: ['votes', 'nav:/guides'], title: '想去的先收在「攻略」', text: '按「想去」投票，一起去的旅伴也看得到。決定了再排進行程。' },
+  // 沒設定雲端時沒有這個選項，會跳過
+  { id: 'claude', part: 'plan', route: '/plan', at: ['claude'], title: '也能跟 Claude 聊著排', text: '想開新的一趟，按「我的行程 → 新增行程」就會到這裡。複製一句話貼給 Claude，聊好整趟會送回來，你看過、按「建立行程」才會有。不算 App 的 AI 次數。' },
 
   { id: 'checklist', part: 'go', route: '/checklist', at: ['checklist', 'nav:/checklist'], title: '行李用「智慧清單」', text: '照目的地、季節和天數列好要帶什麼，勾一勾就加進來。' },
-  { id: 'today', part: 'go', route: '/today', at: ['today', 'nav:/today'], title: '出門看「今天」就好', text: '出發前提醒你還差什麼。旅途中一站一張卡片，左右滑看下一站、幾點該出門。每到一站按「到了」，就會記下時間，也會收集到貼紙。' },
+  { id: 'book', part: 'go', route: '/booklet', at: ['book', 'nav:/booklet'], title: '出發前印一本「口袋書」', text: '印一張 A4，折一折就是八頁小書，手機沒電也看得到行程。在「更多 → 口袋書」。', wide: { text: '印一張 A4，折一折就是八頁小書，手機沒電也看得到行程。左邊那排的「口袋書」就是這裡。' } },
+  { id: 'today', part: 'go', route: '/today', at: ['today', 'nav:/today'], title: '出門看「今天」就好', text: '出發前提醒你還差什麼。旅途中一站一張卡片，看下一站和幾點該出門。到了按「到了」，會記下時間、收集貼紙。下面那排小工具，可以約集合、抽晚餐。' },
   { id: 'phrase', part: 'go', route: '/conversation', at: ['phrase', 'nav:/conversation'], title: '不會說，就給店員看', text: '點餐、問路、購物的常用句都有，按喇叭會唸出來。' },
   { id: 'accounting', part: 'go', route: '/accounting', at: ['expense', 'nav:/accounting'], title: '花了錢就「記一筆」', text: '選誰付的、分給誰，最後自動算好誰該給誰。' },
   // 只有手機有這顆按鈕，iPad、電腦會跳過
   { id: 'quick', part: 'go', route: '/', at: ['quick'], title: '點我，常用的都在這', text: '點一下會打開五個快速動作：記一筆、到了、出示票券……想放什麼，按「自訂」自己換。' },
-  { id: 'more', part: 'go', route: '/', at: ['more'], title: '其他都收在「更多」', text: '清單、會話、旅行手札、旅行護照都在裡面。忘了怎麼用，就看「使用說明」。', tablet: '會話、旅行手札、旅行護照都在裡面。忘了怎麼用，就看「使用說明」。', wide: { title: '其他都在左邊這排', text: '清單、會話、旅行手札、旅行護照，往下捲還有。忘了怎麼用，就看「使用說明」。' } },
+  { id: 'more', part: 'go', route: '/', at: ['more'], title: '其他都收在「更多」', text: '照出門用、帶出去、留作紀念分好了，找不到就按放大鏡「找東西」。想和旅伴玩「祕密行動」，先到「設定 → 行程資訊」打開。', tablet: '照出門用、帶出去、留作紀念分好了，找不到就按裡面的「找東西」。想和旅伴玩「祕密行動」，先到「設定 → 行程資訊」打開。', wide: { title: '其他都在左邊這排', text: '往下捲還有，找不到就按左下角的「找東西」。想和旅伴玩「祕密行動」，先到「設定 → 行程資訊」打開。' } },
 
   { ...BOOK, id: 'passport', at: ['passport', 'nav:/passport'], title: '收集都在「旅行護照」', text: '「旅程」是去過的每一趟，「圖鑑」收貼紙，「印章盒」放自己做的印章。這裡先用範例給你看。' },
   { ...BOOK, id: 'sticker', tap: 'co-kind', at: ['sticker', 'co-kind', 'co-food'], title: '去過就有一張貼紙', text: '20 種地點、12 種美食，貼紙上寫著店名和日期。同一種去越多次，外框會從銀框、金框升到星空框。' },

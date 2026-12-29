@@ -52,7 +52,8 @@ def whoosh(d=.5):
     n=int(d*SR);t=np.linspace(0,1,n);x=np.convolve(rng.normal(size=n),np.ones(9)/9,'same');return x*np.sin(np.pi*t)**2
 CH={'C':(67,60,64,72),'G':(67,62,67,71),'Am':(69,60,64,69),'F':(69,60,65,69),'Dm':(69,62,65,69),'E7':(68,62,64,71)}
 RT={'C':48,'G':43,'Am':45,'F':41,'Dm':50,'E7':40}
-prog=['C','C','F','G']+['C','G','Am','F']*2+['C','E7','Am','F']+['C','G','Am','F']+['Dm','G','C']+['F','C','G','Am','F']+['Dm','F','G']+['C','G','C']  # 34 小節
+NIGHT=range(15,19);SECRET=range(23,26)  # 下雨、約集合那兩幕安靜一點；祕密行動神祕一點
+prog=['C','C','F','G']+['C','G','Am','F','C','G']+['Am','F','G','C','G']+['Am','F','Dm','G']+['C','G','Am','F']+['Am','E7','Am']+['F','G','C']+['F','Dm','G']+['G','C']  # 34 小節
 # 旋律：(拍, 音, 長度拍)
 M1=[(0,79,.5),(.5,76,.5),(1,79,1),(2.5,81,.5),(3,79,1)];M2=[(0,74,.5),(.5,76,.5),(1,79,1),(2.5,76,.5),(3,74,1)]
 M3=[(0,72,.5),(.5,76,.5),(1,81,1),(2.5,79,.5),(3,76,1)];M4=[(0,77,.5),(.5,76,.5),(1,72,1),(2,74,.5),(2.5,76,.5),(3,74,1)]
@@ -74,10 +75,10 @@ def uke(b,c):
     if b>=4:
         for q in(0,2):put(kick(),T+q*B,.3)
         for q in range(8):put(shake(),T+q*B/2,.05 if q%2==0 else .09,.45)
-    if 4<=b and b not in(14,):
+    if 4<=b and b not in SECRET:
         for q in(1,3):put(clap(),T+q*B,.17,.1)
     mel=[M1,M2,M3,M4][(b-4)%4] if b>=4 else None
-    if b in(12,13,14,15):   # 旅途中：下雨、夜車，改用鐘琴，輕一點
+    if b in NIGHT or b in SECRET:   # 旅途中：下雨、夜車，改用鐘琴，輕一點
         for q,i in((0,3),(1,2),(2,3),(3,1)):put(glock(CH[c][i]+12),T+q*B,.13,.3)
     elif mel:
         for q,m,d in mel:put(whistle(m+ (0),d*B*.95),T+q*B,.13,.05)
@@ -144,7 +145,7 @@ def cafe(b,c):
     for q,m,g in((0,JR[c],.42),(1.5,JR[c]+7,.26),(2,JR[c]+7,.34),(3.5,JR[c],.26)):put(bass(m,.6),T+q*B,g)
     if b>=4:
         for q in range(8):put(shake(),T+q*B/2,.07 if q%2 else .04,.45)
-        if b not in(12,13,14,15):
+        if b not in NIGHT and b not in SECRET:
             for q in(0,2):put(kick(),T+q*B,.2)
     if b<4:
         for q,i in((0,3),(2,2)):put(vibes(ch[i]+12),T+q*B,.1,.3)
@@ -154,7 +155,7 @@ def cafe(b,c):
         if tone:put(vibes(m),T+q*B,.17,.15)
         else:put(flute(m,d*B*.95),T+q*B,.16,.05)
 def city(b,c):
-    T=b*4*B;ch=JZ[c];night=12<=b<16
+    T=b*4*B;ch=JZ[c];night=b in NIGHT or b in SECRET
     if b==33:ending(c,T,epiano,.17);put(sbass(JR[c],1.4),T,.4);put(kick(),T,.4);return
     if b<2:
         for q,i in((0,0),(1.5,1),(2.5,3)):put(epiano(ch[i],1.8),T+q*B,.2,-.1)
@@ -173,35 +174,37 @@ def city(b,c):
             for q in(1,3):put(snare(),T+q*B,.17,.05)
     if b>=8 or b<4:
         for s in range(16):put(arp(ch[(0,1,2,3,2,1,3,2)[s%8]]+12),T+s*B/4,.035 if b>=8 else .05,.5 if s%2 else -.5)
-    if b in(19,27) or b==3:
+    if b in(3,18,22,25):
         for i in range(4):put(snare(),T+(3+i/4)*B,.07+.03*i)   # 換段前的小過門
     if b>=4:
         for q,m,d in CITY[c][(b//4)%2]:
             if night:put(epiano(m,1.4),T+q*B,.16,.15)
             else:
                 put(lead(m,d*B*.95),T+q*B,.16,.05)
-                if b>=23:put(glock(m,.7),T+q*B,.045,.35)
-prog2={'cafe':['C','Am','Dm','G']+['Dm','G','C','Am']*2+['Dm','E7','Am','Am']+['Dm','G','C','Am']+['Dm','G','C']+['F','G','C','Am','Dm']+['F','Dm','G']+['C','G','C'],
- 'city':['F','G','F','G']+['F','G','Em','Am']*2+['F','E7','Am','C']+['F','G','Em','Am']+['F','G','C']+['F','G','Em','Am','Dm']+['F','Em','G']+['F','G','C']}
+                if b>=26:put(glock(m,.7),T+q*B,.045,.35)
+prog2={'cafe':['C','Am','Dm','G']+['Dm','G','C','Am','Dm','G']+['C','Am','E7','Dm','G']+['Dm','E7','Am','Am']+['Dm','G','C','Am']+['Dm','E7','Am']+['F','G','C']+['Am','Dm','G']+['G','C'],
+ 'city':['F','G','F','G']+['F','G','Em','Am','F','G']+['Em','Am','C','F','G']+['F','E7','Am','C']+['F','G','Em','Am']+['Dm','E7','Am']+['F','G','C']+['Am','Dm','G']+['G','C']}
 play={'uke':uke,'cafe':cafe,'city':city}[STYLE]
 P34=prog2.get(STYLE,prog);assert len(P34)==34
 for b,c in enumerate(P34):play(b,c)
 # 對畫面的音效（秒）
-for t in(4,8,14,20,24,28,32,40,46,52,56,62):put(whoosh(.45),t-.25,.16)
-for t in(8.45,8.87,9.29,9.71,10.13):put(glock(91),t,.07,-.3)   # 五個泡泡
-for t,m in((14.5,84),(15.1,88),(15.8,91)):put(glock(m),t,.1,-.2)  # 三站
-for i in range(6):put(glock((88,91,93,96,98,100)[i],.6),21.2+i*.2,.05,.2)  # 愛心
-put(glock(96),29.6,.12,.3)  # 綠燈
-put(shutter(),33,.35);put(glock(100),38.55,.12,.2);put(glock(103),38.8,.12,.3)
-for i in range(4):put(glock((88,91,93,96)[i],.6),34.85+i*.25,.07,.2)  # 菜單備註
-put(glock(96),26.5,.12);put(stamp(),43,.6)
-for i in range(6):put(stamp(),46.95+i*.45,.22)  # 六張貼紙貼上去
-for i,m in enumerate((88,93,100)):put(glock(m,.8),50.1+i*.09,.09,.2)  # 升金框
-for t in(53.35,54.5):put(glock(93,.7),t,.08,-.2);put(glock(100,.7),t+.1,.08,.2)  # 換裝
-for t,m in((56.45,88),(56.7,91),(58.8,96)):put(glock(m,.6),t,.08,-.2)  # 網站、說一句話
-put(whoosh(.4),57.95,.12)  # 換位置
-for t in(59.85,60.15,60.45):put(stamp(),t,.28)  # 集章
-for i,m in enumerate((88,93,100)):put(glock(m,.8),60.8+i*.09,.09,.2)  # 放進選單
+for t in(4,8,12,16,20,26,30,34,38,46,52,58,64):put(whoosh(.45),t-.25,.16)
+for i in range(5):put(glock(91),8.3+i*.24,.07,-.3)   # 五個泡泡
+put(glock(88,.6),12.35,.08,-.2);put(glock(96),14.6,.12,.2)  # 說一句話、建立行程
+for i in range(6):put(glock((88,91,93,96,98,100)[i],.6),17.2+i*.2,.05,.2)  # 愛心
+for t,m in((20.5,84),(21.1,88),(21.8,91)):put(glock(m),t,.1,-.2)  # 三站
+for t in(27.05,27.5):put(whoosh(.3),t,.14)  # 折紙
+for t,m in((27.85,88),(28.35,91),(28.5,95)):put(glock(m,.8),t,.09,.2)  # 三本小書
+put(glock(96),32.5,.12)  # 到了
+for t,m in((34.3,88),(35.5,93),(35.85,96)):put(glock(m,.7),t,.09,.2)  # 傳訊息、到了
+put(shutter(),39,.35);put(glock(100),44.55,.12,.2);put(glock(103),44.8,.12,.3)
+for i in range(4):put(glock((88,91,93,96)[i],.6),40.85+i*.25,.07,.2)  # 菜單備註
+put(stamp(),47.25,.5);put(whoosh(.5),47.8,.14)  # 蠟封裂開、抽出信紙
+for i,m in enumerate((81,84,88,93)):put(glock(m,1.2),50+i*.07,.1,.2)  # 臥底是你
+put(stamp(),55,.6)
+for i in range(6):put(stamp(),58.7+i*.3,.22)  # 六張貼紙貼上去
+for i,m in enumerate((88,93,100)):put(glock(m,.8),60.7+i*.09,.09,.2)  # 升金框
+for t in(61.5,62.5):put(glock(93,.7),t,.08,-.2);put(glock(100,.7),t+.1,.08,.2)  # 換裝
 # 一點點空間感
 for X in(L,R):
     d=np.zeros(N)
