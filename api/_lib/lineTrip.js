@@ -54,10 +54,23 @@ async function alertRows(stops, now) {
         rows.push(text(`${a.name}：${big.map(x => x.name ? `${x.name}${x.seaOnly ? '（海上）' : ''}` : '有新公告').join('、')}`, { weight: 'bold', color: RED }))
         rows.push(text(`會影響：${stops.filter((_, i) => at[i].some(y => y.code === a.code)).map(e => clip(e.title, 20)).join('、')}`, { size: 'xs' }))
     }
+    const big = [...rows]
     if (minor.size) rows.push(text([...minor].map(([name, where]) => `${name}（${where.join('、')}）`).join('、'), { size: 'xs', color: SOFT }))
     if (failed || found.failed) rows.push(text('有地方查不到警報，不代表沒有，請看氣象廳原文。', { size: 'xs', color: RED }))
     else if (!rows.length) rows.push(text('日本氣象廳現在沒有對這幾站發警報。', { size: 'xs', color: SOFT }))
-    return { rows: rows.slice(0, 12), office }
+    return { rows: rows.slice(0, 12), big: big.slice(0, 6), office }
+}
+
+/** 早報用：那天第一個有位置的站（都沒有就看住宿）一句話的天氣；查不到是空的 */
+export async function dayWeather(trip, i, date) {
+    const spot = eventsOf(trip.days[i]).find(e => e.category !== 'flight' && hasPoint(e)) || stayOn(trip, i)?.e
+    const w = hasPoint(spot) ? await fetchWeather(spot.lat, spot.lng, date) : null
+    return w ? `${clip(spot.title, 20)}：${sky(w.code)}，${Math.round(w.min)}°–${Math.round(w.max)}°${w.rain != null ? `，降雨 ${w.rain}%` : ''}` : ''
+}
+/** 早報用：只有警報以上才講，注意報和「沒有警報」不放 */
+export async function bigAlerts(trip, i, now) {
+    const stops = eventsOf(trip.days[i]).filter(e => e.category !== 'flight' && hasPoint(e)).slice(0, 12)
+    return stops.length ? (await alertRows(stops, now))?.big || [] : []
 }
 
 /** 「天氣」「明天天氣」「後天天氣」 */

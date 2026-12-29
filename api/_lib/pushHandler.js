@@ -8,7 +8,7 @@
  * - tripChanged（POST，需登入、是行程成員）：雲端行程改了，替這趟所有開了提醒的成員重排
  * - notify（POST，需登入、是行程成員）：剛留言、寫日記、加入、結算、約集合，通知同行程的旅伴（pushActivity.js）
  * - tick（GET/POST，需 CRON_SECRET）：排程每幾分鐘呼叫一次，送出 4 分鐘內到時間的提醒；
- *   台灣 03:00 那一小時內第一次執行時，順便把所有雲端行程的提醒重排一次
+ *   順便送 LINE 群組的早報（lineMorning.js）；台灣 03:00 那一小時內第一次執行時，順便把所有雲端行程的提醒重排一次
  *
  * Firestore（只有 Admin SDK 能讀寫，firestore.rules 的「其他一律禁止」已涵蓋）：
  *   pushSubs/{endpointHash}     { uid, subscription, updatedAt }
@@ -24,6 +24,7 @@ import { RequestError } from './aiCore.js'
 import { authenticate } from './authenticate.js'
 import { dailyRecomputeDue, endpointId, fetchWeather, sanitizeReminders, sanitizeSubscription, tripFromDocs, weatherLine } from './pushCore.js'
 import { cleanNotifyLog, notifyActivity } from './pushActivity.js'
+import { sendMornings } from './lineMorning.js'
 import { buildReminders, destinationTimeZone, HOME_ZONE, normalizePrefs, validTimeZone } from '../../shared/reminders.js'
 
 /** 寧可早一點不要晚：排程最多晚 10 分鐘才跑，所以 4 分鐘內要到的就先送 */
@@ -94,7 +95,9 @@ async function handleTick(db, keys) {
         sent += await notifyUser(db, r.uid, { title: r.title, body, url: r.url, tag: r.id }, keys)
     }
     const daily = await dailyRecompute(db, now)
-    return { due: due.size, sent, ...(daily ? { recomputed: daily } : {}) }
+    // 早報送不出去不影響提醒
+    const mornings = await sendMornings(db, now).catch(e => { console.error('line mornings failed', String(e?.message || e).slice(0, 200)); return 0 })
+    return { due: due.size, sent, ...(mornings ? { mornings } : {}), ...(daily ? { recomputed: daily } : {}) }
 }
 
 /** 讀雲端行程（主文件＋每天），不存在回傳 null */

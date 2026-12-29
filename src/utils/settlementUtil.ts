@@ -1,5 +1,6 @@
 import type { Currency, Expense, PaymentAccount } from '../stores/types'
 import { convertAmount } from './eventForm'
+import { sharesOf } from '../../shared/shares.js'
 
 /**
  * 把每筆記帳（含自訂分攤金額）換算成同一個幣別，結算前一定要先換算，
@@ -34,24 +35,6 @@ export function moneyText(n: number, currency: string): string {
 }
 
 const num = (v: unknown) => { const n = Number(v); return Number.isFinite(n) ? n : 0 }
-
-/**
- * 一筆支出每個人要負擔多少，加起來一定等於總金額。
- * 舊資料或匯入的檔案沒寫分給誰、或分攤加起來不夠時，差額算付款人自己的；
- * 不然付款人會多出一筆沒有人欠他的錢，別人的還款就會轉錯人。
- */
-function sharesOf(e: Expense): Record<string, number> {
-    const amount = num(e.amount)
-    const custom = Object.entries(e.customShares || {}).map(([p, v]) => [p, num(v)] as const).filter(([, v]) => v !== 0)
-    if (e.splitMethod !== 'average' && custom.length) {
-        const out: Record<string, number> = Object.fromEntries(custom)
-        out[e.payer] = (out[e.payer] || 0) + amount - custom.reduce((s, [, v]) => s + v, 0)
-        return out
-    }
-    const named = e.involved?.length ? e.involved : e.splitMethod !== 'custom' && e.split?.length ? e.split : [e.payer]
-    const people = [...new Set(named)]
-    return Object.fromEntries(people.map(p => [p, amount / people.length]))
-}
 
 export interface SettlementTransfer {
     from: string
