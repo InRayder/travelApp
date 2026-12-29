@@ -286,6 +286,85 @@ describe('在 LINE 記帳', () => {
         expect(JSON.stringify(await type('U1', '咖啡 300'))).toContain('誰付的')
     })
 
+    it('小美付、不含誰：卡片寫清楚，記進去只分給那幾位；名單改過就不記', async () => {
+        setup({ travelers: ['ta', 'tb', 'tc'], travelerNames: { ta: '小美', tb: '阿本', tc: '阿凱' } })
+        const r = await type('U1', '阿本付 水炊鍋 9600 不含阿凱')
+        expect(JSON.stringify(r)).toMatch(/水炊鍋.*¥9,600.*阿本.*小美、阿本，每人 ¥4,800/)
+        const [save, pick] = datas(r)
+        expect(save.length).toBeLessThan(300)
+        // 換人付之後，分給誰還在
+        const [byMe] = datas(await tap(pick))
+        setup({ travelers: ['tc', 'ta', 'tb'], travelerNames: { ta: '小美', tb: '阿本', tc: '阿凱' } })
+        expect((await tap(save)).text).toContain('名單改過')
+        setup({ travelers: ['ta', 'tb', 'tc'], travelerNames: { ta: '小美', tb: '阿本', tc: '阿凱' } })
+        expect((await tap(save)).text).toContain('阿本付，小美、阿本分')
+        expect(spent()).toMatchObject([{ payer: 'tb', involved: ['ta', 'tb'], splitMethod: 'average' }])
+        expect((await tap(byMe)).text).toContain('已經記過')
+        expect((await type('U1', '鍋 900 小華付')).text).toContain('找不到「小華」')
+    })
+
+    it('今天花多少：換算、算我的份、還款不算；別人看不到', async () => {
+        const e = (id, more) => store.set(`trips/t1/expenses/${id}`, { id, title: id, amount: 1000, currency: 'JPY', date: '1/4', payer: 'tb', splitMethod: 'average', involved: ['ta', 'tb'], ...more })
+        e('烏龍麵'); e('計程車', { amount: 200, currency: 'TWD' }); e('阿本的', { involved: ['tb'] }); e('還款', { kind: 'settlement', amount: 99999 }); e('昨晚', { date: '1/5', amount: 500 })
+        const today = JSON.stringify(await type('U1', '今天花多少'))
+        expect(today).toMatch(/今天 ¥3,000.*你的份 ¥1,000.*NT\$200/)
+        expect(today).not.toMatch(/還款|昨晚/)
+        expect(JSON.stringify(await type('U1', '總共花多少'))).toMatch(/整趟 ¥3,500.*你的份 ¥1,250.*一共 4 筆/)
+        expect((await type('U1', '昨天花多少')).text).toContain('不在')
+    })
+
+    const undoData = (r) => r.quickReply.items[0].action.data
+    it('日記：寫進今天、接在後面、可以復原；App 寫的照片和心情不動', async () => {
+        const key = 'trips/t1/diary/2027-01-04_amy'
+        const first = await type('U1', '日記 門司港風好大，明天 17:30 大廳集合')
+        expect(first.text).toContain('寫進 1/4 的日記')
+        expect(store.get(key)).toEqual({ date: '2027-01-04', uid: 'amy', name: '小美', text: '門司港風好大，明天 17:30 大廳集合', mood: '', ratings: {}, photos: [], updatedAt: '2027-01-04T00:30:00.000Z' })
+        expect(pushed).toEqual([{ tripId: 't1', uid: 'amy', kind: 'diary', id: '2027-01-04_amy' }])
+        await tap(undoData(first))
+        expect(store.has(key)).toBe(false)
+
+        store.set(key, { date: '2027-01-04', uid: 'amy', name: '小美', text: '早上', mood: 'good', ratings: { x: 'up' }, photos: [{ url: 'p' }], updatedAt: 'x' })
+        const more = await type('U1', '日記：下午也很好')
+        expect(store.get(key)).toMatchObject({ text: '早上\n下午也很好', mood: 'good', photos: [{ url: 'p' }] })
+        expect(pushed).toHaveLength(1)
+        expect((await type('U1', `日記 ${'好'.repeat(195)}`)).text).toContain('沒有寫進去')
+        await tap(undoData(more))
+        expect(store.get(key).text).toBe('早上')
+        const again = await type('U1', '日記 晚上')
+        store.set(key, { ...store.get(key), updatedAt: 'y' })
+        expect((await tap(undoData(again))).text).toContain('改過')
+        // 半夜寫的算前一天；出發前不寫
+        vi.setSystemTime(Date.parse('2027-01-05T01:00:00+09:00'))
+        expect((await type('U1', '日記 睡不著')).text).toContain('1/4')
+        vi.setSystemTime(Date.parse('2027-01-02T12:00:00+09:00'))
+        expect((await type('U1', '日記 收行李')).text).toContain('還沒出發')
+        expect((await type('U1', '日記')).text).toContain('這樣寫')
+    })
+
+    it('要買的：加進購物清單、不重複、重送不多加、可以復原；不能編輯的不行', async () => {
+        store.set('trips/t1/checklists/c0', { id: 'c0', name: '證件', items: [], _o: 0 })
+        const r = await type('U1', '買 合利他命、明太子，合利他命')
+        expect(JSON.stringify(r)).toMatch(/加了 2 樣.*合利他命.*明太子/)
+        const key = [...store.keys()].find(k => k.includes('/checklists/line-'))
+        expect(store.get(key)).toMatchObject({ name: '購物清單', _o: 1, updatedBy: 'amy', items: [{ text: '合利他命', checked: false }, { text: '明太子', checked: false }] })
+        expect(store.get(key).id).toBe(key.split('/').pop())
+        expect((await type('U1', '買 明太子')).text).toContain('已經在清單')
+        const two = await type('U1', '買 眼藥水')
+        expect(JSON.stringify(two)).toContain('之前還有 2 樣沒買')
+        expect(JSON.stringify(await type('U1', '要買什麼'))).toMatch(/還有 3 樣沒買.*合利他命.*明太子.*眼藥水/)
+        expect((await tap(undoData(two))).text).toContain('眼藥水')
+        expect(store.get(key).items).toHaveLength(2)
+        // 有寫價錢的是記帳
+        expect(JSON.stringify(await type('U1', '買 明太子 1200'))).toContain('還沒記')
+        setup({ ownerId: 'ben', members: { amy: { canExpense: true } } })
+        expect((await type('U1', '買 襪子')).text).toContain('不能改清單')
+        expect((await tap(undoData(r))).text).toContain('不能改清單')
+        setup({ archivedAt: 'x' })
+        expect((await type('U1', '買 襪子')).text).toContain('封存')
+        setup({ memberIds: ['ben'], ownerId: 'ben' })
+        expect((await tap(undoData(r))).text).toContain('不在這趟')
+    })
+
     it('打「記帳」教怎麼打；問行程照舊', async () => {
         expect((await type('U1', '記帳')).text).toContain('拉麵 1200')
         expect(JSON.stringify(await type('U1', '今天'))).toContain('門司港')
@@ -402,6 +481,32 @@ describe('LINE 群組', () => {
         expect(JSON.stringify(await send('U1', at(35, 135)))).toContain('3 公里內沒有')
         expect(await send('U1', at(33.5931, 130.4106), { source: { ...G, userId: 'U1' } })).toBeUndefined()
         expect(JSON.stringify([...store])).not.toMatch(/祕密地址|33\.5931/)
+    })
+
+    it('花多少、日記、要買的不在群組講', async () => {
+        await bind()
+        for (const t of ['今天花多少', '日記 好累', '買 襪子', '要買什麼']) expect((await said('U1', `阿琵 ${t}`)).text, t).toContain('一對一')
+        expect([...store.keys()].some(k => /diary|checklists/.test(k))).toBe(false)
+    })
+
+    it('群組早報：能編輯的人才開得了，誰都能關；開著才存群組編號', async () => {
+        await bind()
+        const group = () => [...store].find(([k]) => k.startsWith('lineGroups/'))[1]
+        expect((await said('U1', '阿琵 開早報')).text).toContain('還沒開通')
+        for (const k of ['CRON_SECRET', 'VAPID_PUBLIC_KEY', 'VAPID_PRIVATE_KEY']) vi.stubEnv(k, 'x')
+        expect((await said('Ux', '阿琵 開早報')).text).toContain('要先認得你')
+        await link('ben', 'U2')
+        const main = store.get('trips/t1')
+        store.set('trips/t1', { ...main, memberIds: [...new Set([...main.memberIds, 'ben'])], members: { ...main.members, ben: { canEdit: false } } })
+        expect((await said('U2', '阿琵 開早報')).text).toContain('要能編輯')
+        expect(group().chatId).toBeUndefined()
+        expect((await said('U1', '阿琵 開早報')).text).toContain('從 1/5 開始')
+        expect(group()).toMatchObject({ morning: true, chatId: 'G', morningSent: '2027-01-04' })
+        expect((await said('Ux', '阿琵 早報')).text).toContain('早報開著')
+        expect((await api('status', 'amy')).body.groups[0].morning).toBe(true)
+        expect((await said('Ux', '阿琵 關早報')).text).toContain('關掉了')
+        expect(Object.keys(group())).not.toEqual(expect.arrayContaining(['chatId']))
+        expect(group().morning).toBeUndefined()
     })
 
     it('沒指定行程前什麼都問不到，連指定的人也一樣；沒叫到就不出聲', async () => {

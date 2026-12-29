@@ -197,7 +197,7 @@ Easy Trip 用 Firebase（Authentication＋Firestore）做 Google 登入與跨裝
 
 ## 12. LINE 阿琵（LINE 官方帳號）
 
-使用者在 LINE 問行程、記帳、傳訂單。沒設定的話，App 裡不會出現「連接 LINE」。只用回覆訊息，不會用到官方帳號每月的免費則數。
+使用者在 LINE 問行程、記帳、傳訂單。沒設定的話，App 裡不會出現「連接 LINE」。回覆訊息不會用到官方帳號每月的免費則數。只有群組打開的「早報」是主動傳的，照群組人數算則數，用到免費額度的 75% 就停。早報靠第 9 節的排程（`CRON_SECRET`、`VAPID_*`、GitHub Actions）送，沒設定的話開不了。
 
 1. **建立官方帳號**：到 [LINE Official Account Manager](https://manager.line.biz/) 用 LINE 登入，建立一個帳號，名稱可以用「Easy Trip 阿琵」。
 2. **打開 Messaging API**：同一個網站，右上角「設定」→「Messaging API」→ 啟用。會問你要選哪個 Provider（提供者），沒有就新增一個。**選了之後不能改。**
@@ -217,7 +217,7 @@ Easy Trip 用 Firebase（Authentication＋Firestore）做 Google 登入與跨裝
 7. **開放加入群組**（要讓旅伴在群組問才需要）：Official Account Manager →「設定 → 帳號設定」，把「加入群組或多人聊天室」改成接受。也可以在 LINE Developers 的「Messaging API」分頁打開 **Allow bot to join group chats**。
 8. **試一次**：App →「設定 → 已連接的服務 → 連接 LINE」，照畫面傳代碼，再問「今天」。
 
-在 LINE 記的帳寫進那趟行程的 `expenses`，跟 App 記的一樣。其他資料存在 Firestore 的 `lineCodes`、`lineLinks`、`lineInbox`、`lineGroupCodes`、`lineGroups`、`lineDrafts`，前端讀不到，`firestore.rules` 不用改。檔案不存在這裡，打開時才向 LINE 拿。
+在 LINE 記的帳、日記、要買的寫進那趟行程的 `expenses`、`diary`、`checklists`，跟 App 寫的一樣。其他資料存在 Firestore 的 `lineCodes`、`lineLinks`、`lineInbox`、`lineGroupCodes`、`lineGroups`、`lineDrafts`，前端讀不到，`firestore.rules` 不用改。檔案不存在這裡，打開時才向 LINE 拿。
 
 出錯時：Vercel → Logs 搜尋 `/api/line`。401 是 Channel secret 不對；`line reply failed 401` 是 access token 不對。
 

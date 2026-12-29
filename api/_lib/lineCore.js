@@ -105,7 +105,7 @@ export const button = (label, uri, style = 'link') => ({ type: 'button', style, 
 export const sayButton = (label, words, style = 'link') => ({ ...button(label, '', style), action: { type: 'message', label, text: words } })
 
 /** 手機底部的快速按鈕，每次回覆都帶著 */
-export const QUICK = { items: ['今天', '下一站', '住哪', '明天', '天氣', '回飯店', '附近', '換行程'].map(t => ({ type: 'action', action: { type: 'message', label: t, text: t } })) }
+export const QUICK = { items: ['今天', '下一站', '住哪', '明天', '天氣', '回飯店', '附近', '花多少', '要買什麼', '換行程'].map(t => ({ type: 'action', action: { type: 'message', label: t, text: t } })) }
 
 export const say = (t, quick = false) => ({ type: 'text', text: t, ...(quick ? { quickReply: QUICK } : {}) })
 
