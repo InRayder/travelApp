@@ -224,6 +224,7 @@ import { startMenu } from './services/menu'
 import { startExamplePages } from './services/examplePages'
 import { newBookDrafts } from './services/bookPages'
 import { newScripts } from './services/scriptBooks'
+import { startLongGame } from './services/longGame'
 import { newDrafts, startPages, syncPages } from './services/myPages'
 import { startPhraseSync } from './services/phraseSync'
 
@@ -314,6 +315,7 @@ onMounted(() => {
     ask: () => notify.add('祕密行動：有人拿著東西來問你，到「我的本子」選一句回答', 'info', 8000),
     reveal: () => notify.add('祕密行動：今晚揭曉了，打開來看是誰', 'info', 8000),
   })
+  startLongGame()
   startPageShares(list => {
     // 清單就在眼前的話不用再說
     if (route.path !== '/pages') notify.add(`${sharerName(list[0])} ${takenFrom(list[0]) ? '更新了' : '分享了'}「${list[0].name}」${list.length > 1 ? `等 ${list.length} 頁` : ''}，到「更多 → 我的頁面」看`, 'info', 8000)
@@ -407,7 +409,7 @@ async function remindProposals() {
   const book = newBookDrafts()
   if (book.length && route.path !== '/booklet') notify.add(`Claude 做好了口袋書的「${book[0].draft!.page.name}」${book.length > 1 ? `等 ${book.length} 頁` : ''}，到「更多 → 口袋書」看`, 'info', 8000)
   const plays = newScripts()
-  if (plays.length && route.path !== '/secret') notify.add(`Claude 寫好了劇本「${plays[0].script.t}」${plays.length > 1 ? `等 ${plays.length} 本` : ''}，玩劇本殺時就能選`, 'info', 8000)
+  if (plays.length && route.path !== '/secret') notify.add(`Claude 寫好了劇本「${'book' in plays[0] ? plays[0].book.t : plays[0].script.t}」${plays.length > 1 ? `等 ${plays.length} 本` : ''}，在「祕密行動」就能選`, 'info', 8000)
 }
 watch(() => authStore.isSignedIn, () => { void remindProposals() }, { immediate: true })
 onMounted(() => document.addEventListener('visibilitychange', remindProposals))

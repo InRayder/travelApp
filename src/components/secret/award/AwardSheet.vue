@@ -1,12 +1,14 @@
 <template>
-  <!-- 一張海報或票根放大看，可以存成圖片 -->
+  <!-- 一張海報、票根或長篇的郵票放大看，可以存成圖片 -->
   <Teleport to="body">
     <div ref="box" class="fixed inset-0 bg-[#1D0A11]/95 text-white overflow-y-auto outline-none" :style="{ zIndex }" role="dialog" aria-modal="true" :aria-label="title" tabindex="-1" data-test="award-sheet" @keydown.esc="emit('close')" @click.self="emit('close')">
-      <div class="min-h-full mx-auto flex flex-col justify-center gap-3 px-4 pt-[max(16px,env(safe-area-inset-top))] pb-[max(20px,env(safe-area-inset-bottom))]" :class="film ? 'max-w-[min(560px,64dvh)]' : 'max-w-[900px]'">
-        <AwardArt :film="film" :ticket="ticket" :hide="hide" />
+      <div class="min-h-full mx-auto flex flex-col justify-center gap-3 px-4 pt-[max(16px,env(safe-area-inset-top))] pb-[max(20px,env(safe-area-inset-bottom))]" :class="film || long ? 'max-w-[min(560px,64dvh)]' : 'max-w-[900px]'">
+        <LongArt v-if="long" :fact="long.fact" :kind="long.kind" />
+        <AwardArt v-else :film="film" :ticket="ticket" :hide="hide" />
         <div v-if="ticket?.ok || film?.ok === 2" class="grid grid-cols-2 gap-1 p-1 w-full max-w-[440px] mx-auto rounded-2xl bg-white/15" role="group" :aria-label="film ? '海報的版本' : '票根的版本'">
           <button v-for="[v, t] in VERSIONS" :key="t" type="button" class="min-h-[44px] rounded-xl font-bold" :class="hide === v ? 'bg-[#FFF9EA] text-[#2E2C29]' : ''" :aria-pressed="hide === v" :data-test="v ? 'award-hide' : 'award-show'" @click="hide = v">{{ t }}</button>
         </div>
+        <p v-if="long?.kind === 'fancy'" class="text-center text-sm text-balance">精美版畫的是故事裡的重要一幕，還沒玩過的朋友先別給他們看。</p>
         <p v-if="film?.ok === 2 && !hide" class="text-center text-sm text-balance">滿分版畫的是真相那一幕，還沒玩過的朋友先別給他們看。</p>
         <div class="grid grid-cols-2 gap-2 w-full max-w-[440px] mx-auto">
           <button type="button" class="min-h-[50px] rounded-2xl border-[1.5px] border-white font-bold" data-test="award-close" @click="emit('close')">關閉</button>
@@ -21,24 +23,26 @@
 import { computed, onMounted, ref, shallowRef, watch } from 'vue'
 import { useDynamicZIndex } from '../../../composables/useZIndex'
 import { useNotificationStore } from '../../../stores/notification'
-import type { FilmFact, TicketFact } from '../../../utils/secretAward'
+import type { FilmFact, LongFact, TicketFact } from '../../../utils/secretAward'
 import { scriptOf } from '../../../utils/secretScript'
 import { deviceKind } from '../../../services/calendarFeed'
 import { downloadFiles, shareFiles } from '../../../utils/shareFiles'
+import LongArt from '../long/LongArt.vue'
+import type { LongPic } from '../long/art'
 import AwardArt from './AwardArt.vue'
 
-const props = defineProps<{ film?: FilmFact; ticket?: TicketFact }>()
+const props = defineProps<{ film?: FilmFact; ticket?: TicketFact; long?: { fact: LongFact; kind: LongPic } }>()
 const emit = defineEmits<{ close: [] }>()
 const { zIndex } = useDynamicZIndex(ref(true)), notify = useNotificationStore()
 const box = ref<HTMLElement | null>(null), file = shallowRef<File | null>(null), failed = ref(false), iphone = deviceKind() === 'iphone'
 const VERSIONS = [[false, props.film ? '手繪滿分版' : '寫上答案'], [true, '防爆雷']] as const, hide = ref(false)
-const title = computed(() => props.film ? `${scriptOf({ sc: props.film.s }).t}的海報` : '偵探任務的票根')
+const title = computed(() => props.long ? `${props.long.fact.t}的${props.long.kind === 'sheet' ? '郵票' : '海報'}` : props.film ? `${scriptOf({ sc: props.film.s }).t}的海報` : '偵探任務的票根')
 onMounted(() => box.value?.focus({ preventScroll: true }))
 // 先做好，按下去才能馬上打開分享選單；換版本就重做，慢回來的舊版不算
 watch(hide, async v => {
   file.value = null; failed.value = false
   try {
-    const f = await (await import('./saveAward')).awardFile({ ...props, hide: v })
+    const f = props.long ? await (await import('../long/saveLong')).longFile(props.long.fact, props.long.kind) : await (await import('./saveAward')).awardFile({ film: props.film, ticket: props.ticket, hide: v })
     if (hide.value === v) file.value = f
   } catch (e) { console.warn('[award]', e); if (hide.value === v) failed.value = true }
 }, { immediate: true })

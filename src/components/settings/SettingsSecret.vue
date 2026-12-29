@@ -2,7 +2,7 @@
   <!-- 祕密行動的開關：預設不玩，沒打開的話 App 裡完全看不到 -->
   <div v-if="secret.kind" class="rounded-xl border border-gray-200 p-3 space-y-2" data-setting="secret" data-test="settings-secret">
     <button type="button" role="switch" :aria-checked="on" class="w-full min-h-11 flex items-center gap-3 text-left disabled:opacity-50" :disabled="busy || (!on && !store.canEditTrip) || (on && !store.canEditTrip)" data-test="settings-secret-switch" @click="toggle">
-      <span class="flex-1 min-w-0"><span class="block text-sm font-bold text-jp-dark">祕密行動</span><span class="block text-xs text-gray-500 leading-relaxed">旅途中的祕密任務遊戲。白天按「到了」拆信封，晚上一起揭曉。兩個人以上才能玩。</span></span>
+      <span class="flex-1 min-w-0"><span class="block text-sm font-bold text-jp-dark">祕密行動</span><span class="block text-xs text-gray-500 leading-relaxed">旅途中的祕密任務遊戲。白天按「到了」拆信封，晚上一起揭曉。每天的玩法要兩個人以上，長篇劇本殺一個人也能玩。</span></span>
       <span class="shrink-0 w-11 h-6 rounded-full p-0.5 transition-colors" :class="on ? 'bg-[#2F6B33]' : 'bg-[#CFC6AF]'"><span class="block w-5 h-5 rounded-full bg-white transition-transform" :class="on ? 'translate-x-5' : ''"></span></span>
     </button>
     <p v-if="!store.canEditTrip && !on" class="text-xs text-gray-500">要請能編輯行程的旅伴打開。</p>
