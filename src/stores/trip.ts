@@ -14,6 +14,7 @@ import type { TripCopy } from '../utils/copyTrip'
 import { normalizeSavedTrip, parseImportJson, sanitizeImportedTrip } from './tripCore/migrations'
 import { seedDisplay } from '../services/displayPrefs'
 import { loadDeviceAiSettings, resolveAiSettings, saveDeviceAiSettings, stripAiSettings } from './tripCore/deviceAi'
+import { isSharedList, isSharedText, joinLists, SHARED_PREP, SHARED_PREP_NAME, splitLists, type MyLists } from '../utils/listSplit'
 import { saveHooks } from './tripCore/saveHooks'
 import { useNotificationStore } from './notification'
 import { taskOf } from '../data/countdownTasks'
@@ -29,7 +30,7 @@ import { guessDestination } from '../utils/guessDestination'
 import { cleanLastTrain } from '../utils/lastTrain'
 import type { TripSnapshot } from './tripCore/cloudDocs'
 import type { TripParts } from '../utils/tripProposal'
-import type {
+import type { ChecklistCategory,
     Guide,
     TransportPass,
     Event,
@@ -98,6 +99,8 @@ export const useTripStore = defineStore('trip', {
         settlement: null as SettlementLock | null,
         days: [],
         checklists: [],
+        myLists: null,
+        hiddenLists: [],
         backups: [],
         expenses: [],
         passes: [],
@@ -125,6 +128,10 @@ export const useTripStore = defineStore('trip', {
         /** 目前行程的目的地（沒設定也猜不到時視為日本） */
         destination(): ResolvedDestination {
             return resolveDestination(this.tripDestination)
+        },
+        /** 清單分成「我的」和「大家的」了嗎 */
+        listsSplit(): boolean {
+            return !!this.myLists || this.checklists.some(c => c.mine)
         },
         currentCurrency(): Currency {
             return this.currencies[this.settings.currency] || this.currencies['JPY']
@@ -195,62 +202,73 @@ export const useTripStore = defineStore('trip', {
             this.settlement = lock
             this.persistLocal()
         },
-        addChecklistItem(categoryId: string, text: string) {
-            if (!this.guardEdit()) return
+        /** 我的清單自己都能改，大家的要有編輯權限 */
+        guardList(mine?: boolean): boolean {
+            return mine ? this.guardArchived() : this.guardEdit()
+        },
+        /** 找清單，不能改的回傳 undefined */
+        openList(categoryId: string): ChecklistCategory | undefined {
             const category = this.checklists.find(c => c.id === categoryId)
-            if (category) {
-                category.items.push({
-                    id: crypto.randomUUID(),
-                    text,
-                    checked: false
-                })
-                this.saveData()
-            }
+            return category && this.guardList(category.mine) ? category : undefined
+        },
+        addChecklistItem(categoryId: string, text: string) {
+            const category = this.openList(categoryId)
+            if (!category) return
+            category.items.push({ id: crypto.randomUUID(), text, checked: false })
+            this.saveData()
         },
         toggleChecklistItem(categoryId: string, itemId: string) {
-            if (!this.guardEdit()) return
-            const category = this.checklists.find(c => c.id === categoryId)
-            if (category) {
-                const item = category.items.find(i => i.id === itemId)
-                if (item) {
-                    item.checked = !item.checked
-                    this.saveData()
-                }
-            }
+            const item = this.openList(categoryId)?.items.find(i => i.id === itemId)
+            if (!item) return
+            item.checked = !item.checked
+            this.saveData()
         },
-        /** 存整理好的「行前準備」（utils/preTrip.ts），沒有這個分類就放在最前面 */
-        setPreTrip(next: PreTrip) {
-            if (!this.canEditTrip) return
-            const category = this.checklists.find(c => c.id === PRE_TRIP)
+        /** 存整理好的「行前準備」或「共同準備」（utils/preTrip.ts），沒有這個分類就放在最前面 */
+        setPreTrip(next: PreTrip, id = PRE_TRIP) {
+            const mine = this.listsSplit && id === PRE_TRIP
+            if (mine ? this.isArchived : !this.canEditTrip) return
+            const category = this.checklists.find(c => c.id === id)
             if (category) category.items = next.items
-            else if (next.items.length) this.checklists.unshift({ id: PRE_TRIP, name: '行前準備', items: next.items })
-            this.settings.preTripTasks = next.handled
+            else if (next.items.length) {
+                const made: ChecklistCategory = id === PRE_TRIP ? { id, name: '行前準備', items: next.items, ...(mine ? { mine } : {}) } : { id, name: SHARED_PREP_NAME, items: next.items, shared: true }
+                if (id === PRE_TRIP) this.checklists.unshift(made)
+                else this.checklists.splice(this.checklists.filter(c => c.mine).length, 0, made)
+            }
+            if (mine && this.myLists) this.myLists.handled = next.handled
+            else this.settings.preTripTasks = next.handled
             this.saveData()
         },
         /** 行前準備的這一項出發前幾天放到今天頁（null 只留在清單） */
         setChecklistToday(itemId: string, today: number | null) {
-            if (!this.guardEdit()) return
-            const item = this.checklists.find(c => c.id === PRE_TRIP)?.items.find(i => i.id === itemId)
+            const category = this.checklists.find(c => (c.id === PRE_TRIP || c.id === SHARED_PREP) && c.items.some(i => i.id === itemId))
+            const item = category && this.guardList(category.mine) && category.items.find(i => i.id === itemId)
             if (!item) return
             if (today === null) delete item.today
             else item.today = today
             this.saveData()
         },
-        /** 智慧範本：一次加入多項，分類用名字找（沒有就新增），同名項目不重複 */
+        /** 智慧範本：一次加入多項，分類用名字找（沒有就新增），同名項目不重複。分成兩份時，全團辦一次的放大家的 */
         addChecklistTemplate(groups: { id?: string; name: string; items: string[] }[]): number {
-            if (!this.guardEdit()) return 0
-            const key = (t: string) => t.replace(/\s/g, '')
+            const split = this.listsSplit, key = (t: string) => t.replace(/\s/g, '')
+            if (!this.guardList(split)) return 0
+            const all = groups.flatMap(g => {
+                if (!split || !this.canEditTrip) return [{ ...g, mine: split }]
+                if (isSharedList(g)) return [{ ...g, mine: false }]
+                const shared = g.id === PRE_TRIP ? g.items.filter(isSharedText) : []
+                return [{ ...g, items: g.items.filter(t => !shared.includes(t)), mine: true }, { id: SHARED_PREP, name: SHARED_PREP_NAME, items: shared, mine: false }]
+            })
             let added = 0
-            for (const g of groups) {
+            for (const g of all) {
                 if (!g.items.length) continue
-                let category = this.checklists.find(c => (g.id && c.id === g.id) || c.name === g.name)
+                let category = this.checklists.find(c => !!c.mine === g.mine && ((g.id && c.id === g.id) || c.name === g.name))
                 if (!category) {
-                    category = { id: g.id || crypto.randomUUID(), name: g.name, items: [] }
-                    if (g.id === 'pre-trip') this.checklists.unshift(category)
+                    category = { id: g.id || crypto.randomUUID(), name: g.name, items: [], ...(g.mine ? { mine: true as const } : split ? { shared: true as const } : {}) }
+                    if (g.id === PRE_TRIP) this.checklists.unshift(category)
                     else this.checklists.push(category)
+                    category = this.checklists.find(c => c.id === category!.id)!
                 }
                 for (const text of g.items) {
-                    const task = g.id === PRE_TRIP ? taskOf(text) : undefined
+                    const task = g.id === PRE_TRIP || g.id === SHARED_PREP ? taskOf(text) : undefined
                     if (category.items.some(i => key(i.text) === key(text) || (task && taskOf(i.text) === task))) continue
                     category.items.push({ id: crypto.randomUUID(), text, checked: false })
                     added++
@@ -261,37 +279,50 @@ export const useTripStore = defineStore('trip', {
         },
         /** 指定誰帶（null 取消） */
         setChecklistOwner(categoryId: string, itemId: string, owner: string | null) {
-            if (!this.guardEdit()) return
-            const item = this.checklists.find(c => c.id === categoryId)?.items.find(i => i.id === itemId)
+            const item = this.openList(categoryId)?.items.find(i => i.id === itemId)
             if (!item) return
             if (owner) item.owner = owner
             else delete item.owner
             this.saveData()
         },
         deleteChecklistItem(categoryId: string, itemId: string) {
-            if (!this.guardEdit()) return
-            const category = this.checklists.find(c => c.id === categoryId)
-            if (category) {
-                category.items = category.items.filter(i => i.id !== itemId)
-                this.saveData()
-            }
-        },
-        addChecklistCategory(name: string) {
-            if (!this.guardEdit()) return
-            this.checklists.push({
-                id: crypto.randomUUID(),
-                name,
-                items: []
-            })
+            const category = this.openList(categoryId)
+            if (!category) return
+            category.items = category.items.filter(i => i.id !== itemId)
             this.saveData()
         },
-        /** 加到「購物清單」分類（沒有就建一個），回傳加了幾項 */
+        /** 搬到另一份：我的 ↔ 大家的。放進同名的分類，行前準備對共同準備。回傳搬到哪個分類 */
+        moveChecklistItem(categoryId: string, itemId: string): string {
+            const from = this.checklists.find(c => c.id === categoryId), item = from?.items.find(i => i.id === itemId)
+            if (!from || !item || !this.listsSplit || !this.guardEdit()) return ''
+            const mine = !from.mine
+            const [id, name] = from.id === PRE_TRIP ? [SHARED_PREP, SHARED_PREP_NAME] : from.id === SHARED_PREP ? [PRE_TRIP, '行前準備'] : ['', from.name]
+            let to = this.checklists.find(c => !!c.mine === mine && (c.id === id || c.name === name))
+            if (!to) {
+                const made: ChecklistCategory = { id: id || crypto.randomUUID(), name, items: [], ...(mine ? { mine: true as const } : { shared: true as const }) }
+                this.checklists.push(made)
+                to = this.checklists[this.checklists.length - 1]
+            }
+            const moved = { ...item }
+            if (mine) delete moved.owner
+            if (to.items.some(i => i.id === moved.id)) moved.id = crypto.randomUUID()
+            from.items = from.items.filter(i => i.id !== itemId)
+            to.items.push(moved)
+            this.saveData()
+            return to.id
+        },
+        addChecklistCategory(name: string, mine = false) {
+            if (!this.guardList(mine)) return
+            this.checklists.push({ id: crypto.randomUUID(), name, items: [], ...(mine ? { mine: true as const } : this.listsSplit ? { shared: true as const } : {}) })
+            this.saveData()
+        },
+        /** 加到「購物清單」分類（沒有就建一個；分成兩份時放我的），回傳加了幾項 */
         addShoppingItems(items: Array<{ text: string; link?: string }>, categoryName = '購物清單'): number {
-            if (!this.guardEdit()) return 0
             let category = this.checklists.find(c => c.name === categoryName)
+            if (!this.guardList(category ? category.mine : this.listsSplit)) return 0
             if (!category) {
-                category = { id: crypto.randomUUID(), name: categoryName, items: [] }
-                this.checklists.push(category)
+                this.checklists.push({ id: crypto.randomUUID(), name: categoryName, items: [], ...(this.listsSplit ? { mine: true as const } : {}) })
+                category = this.checklists[this.checklists.length - 1]
             }
             const have = new Set(category.items.map(i => i.text.trim()))
             let added = 0
@@ -306,9 +337,43 @@ export const useTripStore = defineStore('trip', {
             return added
         },
         deleteChecklistCategory(id: string) {
-            if (!this.guardEdit()) return
+            if (!this.openList(id)) return
             this.checklists = this.checklists.filter(c => c.id !== id)
             this.saveData()
+        },
+        /** 行程裡存的清單：不含我的，已經拿成我的那幾個原樣放回去 */
+        rawLists(): ChecklistCategory[] {
+            return this.myLists ? [...this.checklists.filter(c => !c.mine), ...this.hiddenLists] : this.checklists
+        },
+        /** 我的那一份；沒分是 null */
+        myListsDoc(): MyLists | null {
+            return this.myLists && { lists: this.checklists.filter(c => c.mine), handled: this.myLists.handled, seeds: this.myLists.seeds }
+        },
+        /** 行程裡的清單和我的合起來放進畫面 */
+        putLists(raw: ChecklistCategory[], my: MyLists | null) {
+            this.myLists = my && { handled: my.handled, seeds: my.seeds }
+            const { lists, hidden } = my ? joinLists(raw, my) : { lists: raw, hidden: [] }
+            this.checklists = lists
+            this.hiddenLists = hidden
+        },
+        setMyLists(my: MyLists) {
+            this.putLists(this.rawLists(), my)
+        },
+        /** 有其他人加入後，把一份清單分成兩份。keepTicks：打過的勾留給我（只有擁有者） */
+        splitMyLists(keepTicks: boolean) {
+            const raw = clone(this.rawLists()), { my, prep } = splitLists(raw, this.settings.preTripTasks || [], keepTicks)
+            if (prep.length && !this.settings.sharedPrep && this.canEditTrip && !raw.some(c => c.id === SHARED_PREP)) {
+                raw.push({ id: SHARED_PREP, name: SHARED_PREP_NAME, items: prep, shared: true })
+                this.settings.sharedPrep = true
+            }
+            this.putLists(raw, my)
+            this.saveData()
+        },
+        /** 新多出來的分類歸哪一份 */
+        sortNewLists(lists: ChecklistCategory[]): ChecklistCategory[] {
+            if (!this.listsSplit) return lists
+            const had = new Set(this.checklists.map(c => c.id))
+            return lists.map(c => had.has(c.id) || c.mine ? c : { ...c, ...(isSharedList(c) ? { shared: true as const } : { mine: true as const }) })
         },
         // Onboarding Actions
         checkOnboarding() {
@@ -366,6 +431,7 @@ export const useTripStore = defineStore('trip', {
                 // 雲端行程在這台裝置還沒有快取：先顯示空白，等雲端資料下載後由同步程式填入
                 if (useTripListStore().trips.find(t => t.id === id)?.cloud) {
                     const meta = useTripListStore().trips.find(t => t.id === id)!
+                    this.putLists([], saveHooks.readMine?.(id) ?? null)
                     this.applySnapshot({
                         title: meta.title, startDate: this.startDate, settings: stripAiSettings(createDefaultSettings()),
                         travelers: [], days: [], backups: [], expenses: [], passes: [], attractionGuides: {},
@@ -394,7 +460,7 @@ export const useTripStore = defineStore('trip', {
                 this.expenses = data.expenses
                 this.passes = data.passes
                 this.attractionGuides = data.attractionGuides
-                this.checklists = data.checklists
+                this.putLists(data.checklists, useTripListStore().trips.find(t => t.id === id)?.cloud ? saveHooks.readMine?.(id) ?? null : null)
                 // 沒存幣別時沿用目前的值
                 if (data.currencies) this.currencies = data.currencies
                 // 本機行程：舊資料（旅伴記名字）直接轉成 ID。雲端行程由擁有者打開時轉（見 cloudSync）
@@ -422,7 +488,7 @@ export const useTripStore = defineStore('trip', {
                 expenses: this.expenses,
                 passes: this.passes,
                 attractionGuides: this.attractionGuides,
-                checklists: this.checklists,
+                checklists: this.rawLists(),
                 currencies: this.currencies
             }
         },
@@ -443,12 +509,14 @@ export const useTripStore = defineStore('trip', {
             this.expenses = data.expenses
             this.passes = data.passes
             this.attractionGuides = data.attractionGuides
-            this.checklists = data.checklists
+            this.putLists(data.checklists, this.myListsDoc())
             if (data.currencies && Object.keys(data.currencies).length) this.currencies = data.currencies
             if (opts.persist !== false) this.persistLocal()
         },
         saveData() {
             this.persistLocal()
+            const my = this.myListsDoc()
+            if (my) saveHooks.saveMine?.(this.id || LEGACY_TRIP_ID, my)
             saveHooks.afterSave?.(this.id || LEGACY_TRIP_ID)
         },
         /** 只寫本機 localStorage 與行程索引 */
@@ -470,7 +538,7 @@ export const useTripStore = defineStore('trip', {
                 title: this.title,
                 startDate: this.startDate,
                 currencies: this.currencies,
-                checklists: this.checklists
+                checklists: this.rawLists()
             }
             saveDeviceAiSettings(this.settings.aiSettings)
             const id = this.id || LEGACY_TRIP_ID
@@ -495,7 +563,7 @@ export const useTripStore = defineStore('trip', {
             this.setFreshTravelers()
             this.passes = []
             this.attractionGuides = {}
-            this.checklists = []
+            this.putLists([], null)
             this.settings = createDefaultSettings(currentApiKey, currentModel)
             this.currencies = createDefaultCurrencies()
             this.saveData()
@@ -577,7 +645,7 @@ export const useTripStore = defineStore('trip', {
             this.title = sourceData.title || 'Easy Trip'
             this.startDate = sourceData.startDate || '2025-09-10'
             this.currencies = createDefaultCurrencies()
-            this.checklists = sourceData.checklists ? clone(sourceData.checklists) : createDefaultChecklists()
+            this.putLists(sourceData.checklists ? clone(sourceData.checklists) : createDefaultChecklists(), null)
 
             // Initialize default data with default currency and IDs
             this.days.forEach(day => {
@@ -1059,7 +1127,7 @@ export const useTripStore = defineStore('trip', {
             const before = { attractionGuides: clone(this.attractionGuides), checklists: clone(this.checklists), passes: clone(this.passes) }
             if (!this.guardEdit()) return null
             this.attractionGuides = clone(next.attractionGuides)
-            this.checklists = clone(next.checklists)
+            this.checklists = this.sortNewLists(clone(next.checklists))
             this.passes = clone(next.passes)
             return { ...before, ...this.replaceStops(next.days, next.backups)! }
         },
@@ -1175,7 +1243,7 @@ export const useTripStore = defineStore('trip', {
                     expenses: parsed.expenses || this.expenses,
                     passes: parsed.passes || this.passes,
                     attractionGuides: parsed.attractionGuides || this.attractionGuides,
-                    checklists: parsed.checklists || this.checklists
+                    checklists: parsed.checklists ? this.sortNewLists(parsed.checklists) : this.checklists
                 })
                 // 旅伴對照表要整份換掉（$patch 會合併物件）；舊格式的檔案沒有，就轉成 ID
                 if (parsed.travelers) {

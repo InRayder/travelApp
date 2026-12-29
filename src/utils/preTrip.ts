@@ -5,7 +5,7 @@
  * - 放過的記在 handled，使用者刪掉或拿掉標籤的不會再加回來
  * 新項目的 id 固定（task-…），兩支手機同時整理也不會多一條。
  */
-import { COUNTDOWN_TASKS, taskOf } from '../data/countdownTasks'
+import { COUNTDOWN_TASKS, taskOf, type CountdownTask } from '../data/countdownTasks'
 import type { ChecklistItem } from '../stores/types'
 
 export const PRE_TRIP = 'pre-trip'
@@ -15,8 +15,8 @@ const TASK_ID = 'task-'
 
 export interface PreTrip { items: ChecklistItem[]; handled: string[] }
 
-/** 整理好的清單；沒有要改的回傳 null。booked＝住宿和機票都標了「已訂」 */
-export function tidyPreTrip(old: PreTrip, dest: string, booked = false): PreTrip | null {
+/** 整理好的清單；沒有要改的回傳 null。booked＝住宿和機票都標了「已訂」；tasks：這份清單管哪些任務 */
+export function tidyPreTrip(old: PreTrip, dest: string, booked = false, tasks: CountdownTask[] = COUNTDOWN_TASKS): PreTrip | null {
     const items: ChecklistItem[] = [], first = new Map<string, ChecklistItem>()
     let handled = [...old.handled]
     for (const i of old.items) {
@@ -37,7 +37,7 @@ export function tidyPreTrip(old: PreTrip, dest: string, booked = false): PreTrip
         if (!same.owner && item.owner) same.owner = item.owner
         if (!same.link && item.link) same.link = item.link
     }
-    for (const task of COUNTDOWN_TASKS) {
+    for (const task of tasks) {
         if (handled.includes(task.id) || (task.only && !task.only.includes(dest))) continue
         handled.push(task.id)
         const have = first.get(task.id)
@@ -55,7 +55,7 @@ export function tidyPreTrip(old: PreTrip, dest: string, booked = false): PreTrip
 }
 
 /** 今天頁現在要列的：時間到了的，沒勾的在前面、越急的越前面 */
-export function todayItems(items: ChecklistItem[], daysUntil: number): ChecklistItem[] {
+export function todayItems<T extends ChecklistItem>(items: T[], daysUntil: number): T[] {
     return items.filter(i => i.today !== undefined && daysUntil <= i.today)
         .sort((a, b) => Number(a.checked) - Number(b.checked) || a.today! - b.today!)
 }

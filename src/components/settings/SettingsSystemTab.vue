@@ -144,6 +144,7 @@
 
 <script setup lang="ts">
 import { ref, computed } from 'vue'
+import { flattenLists } from '../../utils/listSplit'
 import { useTripStore, getTripStorageKey } from '../../stores/trip'
 import { EXCEL_PROMPT, PRO_PLANNER_PROMPT } from '../../data/tripImportPrompts'
 import { backupFileName, formatTripBackup, prepareBackupForImport } from '../../utils/tripBackup'
@@ -191,7 +192,13 @@ const openOnboarding = () => {
 const showExportOptions = ref(false)
 const exportCopyStatus = ref('複製內容')
 
-const getFormattedData = () => formatTripBackup(localStorage.getItem(getTripStorageKey(store.id)))
+/** 分成兩份的清單，匯出時合成一份（只有自己拿得到這個檔案） */
+const getFormattedData = () => {
+  const text = formatTripBackup(localStorage.getItem(getTripStorageKey(store.id)))
+  if (!text || !store.listsSplit) return text
+  const { settings: { sharedPrep: _p, ...settings }, ...trip } = JSON.parse(text)
+  return JSON.stringify({ ...trip, settings, checklists: flattenLists(store.checklists) }, null, 2)
+}
 
 const handleExportFile = () => {
   const formatted = getFormattedData()
@@ -243,6 +250,7 @@ const processImportData = (jsonString: string) => {
   try {
     localStorage.setItem(getTripStorageKey(store.id), prepareBackupForImport(jsonString))
     store.loadData()
+    if (store.myLists) store.splitMyLists(true)
     dialog.openAlert('資料匯入成功')
     emit('close')
     showImportOptions.value = false

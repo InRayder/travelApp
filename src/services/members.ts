@@ -25,6 +25,7 @@ import { useTripStore } from '../stores/trip'
 import { deleteJournal, journalId } from './journal'
 import { deleteActual } from './actual'
 import { deleteRefunds } from './refunds'
+import { deleteMyLists } from './myLists'
 import { dropTripPages } from './bookPages'
 import { deleteTickets } from './tickets'
 import { INVITE_PARAM } from './inviteLink'
@@ -285,6 +286,7 @@ export async function leaveTrip(tripId: string) {
     list.deleteTrip(tripId)
     void deleteJournal(journalId(tripId, user.uid)).catch(e => console.warn('[journal] 手札沒有刪掉', e))
     void deleteActual(tripId, user.uid).catch(e => console.warn('[actual] 實際紀錄沒有刪掉', e))
+    void deleteMyLists(tripId, user.uid).catch(e => console.warn('[lists] 我的清單沒有刪掉', e))
     void deleteRefunds(tripId, user.uid).catch(e => console.warn('[refunds] 退稅進度沒有刪掉', e))
     void deleteTickets(tripId, user.uid).catch(e => console.warn('[tickets] 票券沒有刪掉', e))
     void dropTripPages(tripId).catch(e => console.warn('[booklet] 口袋書的頁沒有刪掉', e))

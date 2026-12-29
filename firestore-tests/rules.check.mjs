@@ -235,6 +235,16 @@ await t('passport: wrong type rejected', assertFails(setDoc(doc(owner, 'users/u1
 await t('passport: others cannot delete', assertFails(deleteDoc(doc(bob, 'users/u1/passport/t1'))))
 await t('passport: owner deletes (account delete)', assertSucceeds(deleteDoc(doc(owner, 'users/u1/passport/t1'))))
 
+// 我的清單：只有本人能讀寫自己的 users/{uid}/lists
+const ml = (o = {}) => ({ v: 1, lists: [], handled: [], seeds: [], updatedAt: '2026-12-30T00:00:00.000Z', ...o })
+await t('lists: owner writes own', assertSucceeds(setDoc(doc(owner, 'users/u1/lists/t1'), ml())))
+await t('lists: owner reads own', assertSucceeds(getDoc(doc(owner, 'users/u1/lists/t1'))))
+await t('lists: owner reads missing', assertSucceeds(getDoc(doc(owner, 'users/u1/lists/none'))))
+await t('lists: others cannot read', assertFails(getDoc(doc(bob, 'users/u1/lists/t1'))))
+await t('lists: others cannot write', assertFails(setDoc(doc(bob, 'users/u1/lists/t2'), ml())))
+await t('lists: bad keys rejected', assertFails(setDoc(doc(owner, 'users/u1/lists/t3'), ml({ evil: 1 }))))
+await t('lists: wrong type rejected', assertFails(setDoc(doc(owner, 'users/u1/lists/t3'), ml({ lists: {} }))))
+
 // 退稅進度：只有本人能讀寫自己的 users/{uid}/refunds
 const rf = (o = {}) => ({ v: 1, marks: { e1: { ok: '2027-01-08', at: '2027-01-08T00:00:00Z' } }, updatedAt: '2027-01-08T00:00:00Z', ...o })
 await t('refunds: owner writes own', assertSucceeds(setDoc(doc(owner, 'users/u1/refunds/t1'), rf())))

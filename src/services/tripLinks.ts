@@ -57,7 +57,7 @@ export async function loadTripLinks() {
 
 /** 這趟會給出去的內容，畫面上列給使用者看；這台裝置上沒有就是 null */
 export function shareContent(tripId: string, o: ShareOptions): CopySource | null {
-    const src = readTrip(tripId)
+    const src = readTrip(tripId, false)
     return src && toShared(src, o)
 }
 /** 要給的內容裡有沒有旅伴名字、訂位代號、電話…（只在手機上比對；地點本來就要給，不算） */

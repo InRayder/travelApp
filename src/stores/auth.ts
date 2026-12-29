@@ -12,6 +12,7 @@ import { deleteMyProfile } from '../services/payProfile'
 import { deleteMyPassport } from '../services/passport'
 import { deleteMyActual } from '../services/actual'
 import { deleteMyRefunds } from '../services/refunds'
+import { forgetMyLists } from '../services/myLists'
 import { deleteMyTickets } from '../services/tickets'
 import { deleteMyParked } from '../services/parked'
 import { deleteMyCollection } from '../services/collection'
@@ -218,6 +219,7 @@ export const useAuthStore = defineStore('auth', {
                 await deleteMyProfile(fbUser.uid).catch(e => console.warn('[auth] 刪除個人資料失敗', e))
                 await deleteMyPassport(fbUser.uid).catch(e => console.warn('[auth] 刪除旅行護照失敗', e))
                 await deleteMyActual(fbUser.uid).catch(e => console.warn('[auth] 刪除實際旅程失敗', e))
+                await forgetMyLists(fbUser.uid).catch(e => console.warn('[auth] 刪除我的清單失敗', e))
                 await deleteMyRefunds(fbUser.uid).catch(e => console.warn('[auth] 刪除退稅進度失敗', e))
                 await deleteMyTickets(fbUser.uid).catch(e => console.warn('[auth] 刪除票券失敗', e))
                 await deleteMyParked(fbUser.uid).catch(e => console.warn('[auth] 刪除放東西的位置失敗', e))
