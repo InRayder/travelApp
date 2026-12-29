@@ -23,7 +23,7 @@
             </button>
 
             <section>
-              <h3>必做<small v-if="g.highlights?.length">做完就勾{{ poolVisible ? '，旅伴也看得到' : '' }}</small></h3>
+              <h3>必做<small v-if="g.highlights?.length">做完就勾</small><ScopeMark kind="all" class="ml-2" /></h3>
               <button v-for="(h, i) in g.highlights || []" :key="i" type="button" class="ck" :class="done.has(h) ? 'is-on' : ''" role="checkbox" :aria-checked="done.has(h)" data-test="must-do" @click="tick(h)">
                 <i><font-awesome-icon v-if="done.has(h)" icon="fa-solid fa-check" /></i>
                 <span class="min-w-0"><b class="block break-words">{{ splitPoint(h)[0] }}</b><span v-if="splitPoint(h)[1]" class="block text-[15px] text-[#55504A] break-words">{{ splitPoint(h)[1] }}</span></span>
@@ -76,6 +76,7 @@
 </template>
 
 <script setup lang="ts">
+import ScopeMark from '../../scope/ScopeMark.vue'
 import { computed, nextTick, onBeforeUnmount, ref, toRef, watch } from 'vue'
 import { useAiAvailable } from '../../../composables/useAiAvailable'
 import { useGuidePlan } from '../../../composables/useGuidePlan'

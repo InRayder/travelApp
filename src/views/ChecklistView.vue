@@ -6,7 +6,7 @@
       <header class="flex flex-wrap items-center gap-5">
         <div class="flex-1 min-w-[260px]">
           <div class="text-sm text-[#6E695F]">做好萬全準備，享受無憂旅程</div>
-          <h1 class="mt-0.5 text-[30px] font-black">準備清單</h1>
+          <div class="mt-0.5 flex items-center gap-3"><h1 class="text-[30px] font-black">準備清單</h1><ScopeMark kind="all" /></div>
         </div>
         <div class="flex items-center gap-3.5 rounded-[18px] bg-white border border-[#EEE8D8] px-[18px] py-3">
           <div class="w-[72px] h-[72px] rounded-full flex items-center justify-center" :style="{ background: `conic-gradient(#E6B422 ${overall.pct}%, #EFEADC 0)` }">
@@ -25,7 +25,6 @@
         </button>
       </header>
 
-      <p v-if="poolVisible" class="-mt-1 text-sm text-[#55504A]" data-test="shared-hint"><font-awesome-icon icon="fa-solid fa-user-group" class="mr-1.5 text-[#3E5124]" />這份清單和旅伴共用，你打的勾他們也看得到</p>
       <div class="grid gap-4 items-start grid-cols-[repeat(auto-fill,minmax(270px,1fr))]">
         <section v-for="category in store.checklists" :key="category.id" class="rounded-[20px] bg-white border border-[#EEE8D8] px-4 pt-4 pb-3">
           <div class="flex items-center gap-2 mb-2">
@@ -114,7 +113,6 @@
     <!-- Content -->
     <div class="flex-1 overflow-y-auto p-6 pb-24">
       <div v-if="activeCategory" class="space-y-4">
-        <p v-if="poolVisible" class="-mt-2 text-[13px] text-[#55504A]" data-test="shared-hint"><font-awesome-icon icon="fa-solid fa-user-group" class="mr-1.5 text-[#3E5124]" />這份清單和旅伴共用，你打的勾他們也看得到</p>
         <!-- Progress -->
         <div class="bg-white rounded-xl p-4 shadow-sm border border-gray-100 mb-6">
           <div class="flex justify-between items-end mb-2">
@@ -212,7 +210,7 @@
     <ConfirmModal
       :isOpen="showDeleteCategoryModal"
       title="刪除清單"
-      message="確定要刪除此清單及其所有項目嗎？此動作無法復原。"
+      :message="`確定要刪除此清單及其所有項目嗎？此動作無法復原。${alsoGone()}`"
       confirmText="刪除"
       type="danger"
       @close="showDeleteCategoryModal = false"
@@ -222,7 +220,7 @@
     <ConfirmModal
       :isOpen="showDeleteItemModal"
       title="刪除項目"
-      :message="`確定要刪除「${itemToDelete}」嗎？`"
+      :message="`確定要刪除「${itemToDelete}」嗎？${alsoGone()}`"
       confirmText="刪除"
       type="danger"
       @close="showDeleteItemModal = false"
@@ -232,6 +230,8 @@
 </template>
 
 <script setup lang="ts">
+import ScopeMark from '../components/scope/ScopeMark.vue'
+import { alsoGone } from '../composables/useScope'
 import { webUrl } from '../utils/discounts'
 import { shouldSubmitOnEnter } from '../utils/ime'
 import { ref, computed, watch } from 'vue'
@@ -246,7 +246,6 @@ import { usePreTrip } from '../composables/usePreTrip'
 import { PRE_TRIP } from '../utils/preTrip'
 import { useLayoutMode } from '../composables/useLayoutMode'
 import { useRoute } from 'vue-router'
-import { poolVisible } from '../services/ideaPool'
 
 const { isPhone } = useLayoutMode()
 

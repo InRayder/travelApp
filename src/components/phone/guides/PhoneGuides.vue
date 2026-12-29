@@ -8,7 +8,7 @@
     <header class="absolute inset-x-0 top-0 z-20 h-[54px] flex items-center" :class="snap === 'full' && !dragging ? 'pl-4 pr-1.5 bg-[#FDFCF6]' : 'px-2.5 pt-2 gap-2 is-float'">
       <h1 class="shrink-0 text-[22px] font-black" :class="snap === 'full' && !dragging ? '' : 'sr-only'">攻略</h1>
       <button type="button" class="min-w-0 h-11 px-2 text-sm text-[#6A645A] flex items-center gap-1.5" :class="snap === 'full' && !dragging ? '' : 'hidden'" aria-label="切換行程" data-test="guides-trip" @click="tripsOpen = true"><span class="truncate">{{ store.title || '我的旅程' }}</span><font-awesome-icon icon="fa-solid fa-chevron-down" class="shrink-0 text-[10px]" /></button>
-      <span class="flex-1"></span>
+      <span class="flex-1"></span><ScopeMark kind="all" />
       <button type="button" class="hbtn w-11 h-11 shrink-0 text-lg" :aria-label="finding ? '關閉搜尋' : '搜尋攻略'" :aria-expanded="finding" data-test="guides-find" @click="toggleFind"><font-awesome-icon :icon="finding ? 'fa-solid fa-xmark' : 'fa-solid fa-magnifying-glass'" /></button>
       <button type="button" class="hbtn w-11 h-11 shrink-0 text-lg" :aria-label="snap === 'full' ? '看地圖' : '看清單'" data-test="guides-map" @click="setSnap(snap === 'full' ? 'half' : 'full')"><font-awesome-icon :icon="snap === 'full' ? 'fa-solid fa-map' : 'fa-solid fa-list'" /></button>
       <button v-if="store.canEditTrip" type="button" class="hbtn w-11 h-11 shrink-0 text-xl" aria-label="加一個地方" data-test="guides-add" @click="addOpen = true"><font-awesome-icon icon="fa-solid fa-plus" /></button>
@@ -73,6 +73,7 @@
 </template>
 
 <script setup lang="ts">
+import ScopeMark from '../../scope/ScopeMark.vue'
 import { computed, defineAsyncComponent, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useAiAvailable } from '../../../composables/useAiAvailable'
 import { useGuidePlan, type GuideItem } from '../../../composables/useGuidePlan'

@@ -8,7 +8,7 @@
       <header class="flex flex-wrap" :class="compact ? 'items-center gap-2' : 'items-end gap-3.5'">
         <div class="flex-1" :class="compact ? 'min-w-0' : 'min-w-[240px]'">
           <div class="text-sm text-[#6E695F]" :class="compact ? 'whitespace-nowrap' : ''"><template v-if="!compact">{{ store.title || '我的旅程' }}・</template>{{ travelers.length }} 人分帳</div>
-          <h1 v-if="!compact" class="mt-0.5 font-black text-[30px]">記帳分帳</h1>
+          <div v-if="!compact" class="mt-0.5 flex items-center gap-3"><h1 class="font-black text-[30px]">記帳分帳</h1><ScopeMark kind="all" /></div>
         </div>
         <button v-if="aiAvailable && store.canEditExpenses" type="button" class="h-11 px-3.5 rounded-xl bg-white border border-[#E5DFCE] text-[15px] font-bold flex items-center gap-2" data-test="acc-snap-receipt" :class="locked ? 'opacity-50' : ''" @click="store.guardExpense() && openAiSnap('receipt')">
           <font-awesome-icon :icon="locked ? 'fa-solid fa-lock' : 'fa-solid fa-camera'" />拍收據
@@ -303,6 +303,7 @@
 </template>
 
 <script setup lang="ts">
+import ScopeMark from '../scope/ScopeMark.vue'
 import { openAiSnap } from '../../composables/useAiSnap'
 import { useAiAvailable } from '../../composables/useAiAvailable'
 import { computed, reactive, ref } from 'vue'

@@ -1,5 +1,5 @@
 <template>
-  <TodaySheet :isOpen="orderImport.open" title="匯入訂單" data-test="order-import" @close="close">
+  <TodaySheet :isOpen="orderImport.open" title="匯入訂單" scope="all" data-test="order-import" @close="close">
     <p v-if="!planning && !store.canEditTrip" class="pb-4 text-[15px] leading-relaxed text-[#55504A]" data-test="order-readonly">你在這趟行程沒有編輯權限，不能匯入訂單。</p>
 
     <!-- 選檔案 -->

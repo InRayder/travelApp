@@ -5,6 +5,7 @@
       <header class="mb-4 flex items-center gap-2" :class="making ? '' : 'max-md:hidden'">
         <RouterLink v-if="making" to="/pages" class="-ml-2 flex h-11 w-11 shrink-0 items-center justify-center rounded-full" aria-label="回我的頁面" data-test="pages-back"><font-awesome-icon icon="fa-solid fa-chevron-left" /></RouterLink>
         <h1 class="min-w-0 flex-1 text-2xl font-black">{{ !making ? '我的頁面' : editing ? `改「${editing.name}」` : '做一頁新的' }}</h1>
+        <ScopeMark kind="me" class="max-md:hidden" />
         <span v-if="!making && myPages.length" class="shrink-0 text-sm tabular-nums text-[#6E695F]">{{ myPages.length }} / {{ PAGE_LIMITS.pages }}</span>
       </header>
 
@@ -34,6 +35,7 @@
 </template>
 
 <script setup lang="ts">
+import ScopeMark from '../components/scope/ScopeMark.vue'
 import { computed, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useOwnHeader } from '../composables/usePhone'

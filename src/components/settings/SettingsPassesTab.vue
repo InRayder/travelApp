@@ -26,6 +26,7 @@
 </template>
 
 <script setup lang="ts">
+import { alsoGone } from '../../composables/useScope'
 import { ref } from 'vue'
 import { useTripStore } from '../../stores/trip'
 import type { TransportPass } from '../../stores/types'
@@ -50,7 +51,7 @@ function save(pass: Omit<TransportPass, 'id'>) {
 }
 
 const remove = (id: string) => {
-  dialog.open('刪除票券', '確定要刪除此票券嗎？有綁這張的交通段會改回單買。', () => {
+  dialog.open('刪除票券', '確定要刪除此票券嗎？有綁這張的交通段會改回單買。' + alsoGone(), () => {
     store.removePass(id)
   })
 }

@@ -41,7 +41,7 @@
       </component>
     </div>
     
-    <div class="no-print"><GlobalNotification /></div>
+    <div class="no-print"><GlobalNotification /><ScopeSheet /></div>
     <WaitOverlay v-if="!isConsent" />
     <!-- 預覽版標記：裝到手機時跟正式版分得出來 -->
     <div
@@ -104,6 +104,8 @@
 </template>
 
 <script setup lang="ts">
+import ScopeSheet from './components/scope/ScopeSheet.vue'
+import { PAGE_SCOPE, startScope } from './composables/useScope'
 import { computed, defineAsyncComponent, h, onMounted, onBeforeUnmount, ref, watch } from 'vue'
 import { installPayProfileSync } from './services/payProfile'
 import { RouterView, useRoute, useRouter } from 'vue-router'
@@ -255,7 +257,7 @@ const isFullPage = computed(() => route.path === '/journal' || route.path === '/
 const phoneHead = computed(() => {
   const title = route.path === '/connect' ? 'AI 提的修改' : MENU_ITEMS.find(i => i.to === route.path)?.label
   if (!title) return null
-  return { title, trip: !isCrossTrip.value, note: ['/passport', '/wardrobe'].includes(route.path) ? '所有旅行' : undefined }
+  return { title, trip: !isCrossTrip.value, note: ['/passport', '/wardrobe'].includes(route.path) ? '所有旅行' : undefined, scope: PAGE_SCOPE[route.path] }
 })
 const aiAvailable = useAiAvailable()
 /** 這趟不能改的原因：封存了，或自己沒有編輯權限。跨所有旅行的頁面不用提 */
@@ -314,6 +316,7 @@ onMounted(() => {
   // 個人收款帳號：登入後讀取，並同步到開著的雲端行程
   void installPayProfileSync()
   startIdeaPool()
+  startScope(text => notify.add(text, 'info', 10000))
   startMeet(m => notify.add(`${meetName(m.by)}約 ${whenText(m.at, new Date())} 在「${m.place}」集合`, 'info', 8000))
   startSecret({
     letter: n => notify.add(`祕密行動：第 ${n} 封信打開了，到「今天」頁看`, 'info', 8000),

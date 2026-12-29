@@ -10,7 +10,7 @@
 
         <!-- 手機標題列 -->
         <div v-if="isPhone" class="flex justify-between items-center mb-4 shrink-0">
-          <h3 class="font-bold text-lg">{{ heading }}</h3>
+          <div class="flex items-center gap-2.5"><h3 class="font-bold text-lg">{{ heading }}</h3><ScopeMark kind="all" /></div>
           <div class="flex gap-2">
             <button v-if="!isBackup && !isAdding" @click="emit('move-to-backup')" class="text-gray-400 hover:text-orange-500" title="移至備案">
               <font-awesome-icon icon="fa-solid fa-arrow-down-long" />
@@ -28,7 +28,7 @@
         <header v-else class="shrink-0 px-8 pt-[max(24px,env(safe-area-inset-top))] pb-4 border-b border-[#ECE6D6]">
           <div class="flex items-center gap-2">
             <div class="flex-1 min-w-0">
-              <div class="text-[13px] text-[#6E695F]">{{ isBackup ? '備案' : '行程' }}</div>
+              <div class="flex items-center gap-2 text-[13px] text-[#6E695F]">{{ isBackup ? '備案' : '行程' }}<ScopeMark kind="all" /></div>
               <h3 class="text-[26px] leading-tight font-black truncate">{{ form.title || heading }}</h3>
             </div>
             <button v-if="!isBackup && !isAdding" type="button" class="h-10 px-3.5 rounded-xl border border-[#E5DFCE] bg-white text-sm text-[#55504A] flex items-center gap-1.5 hover:border-orange-300 hover:text-orange-600" @click="emit('move-to-backup')">
@@ -249,7 +249,9 @@
 
         </div>
 
-        <div class="pt-4 border-t border-gray-100 flex gap-3 shrink-0" :class="isPhone ? '' : 'md:px-8 md:pb-[max(20px,env(safe-area-inset-bottom))] md:border-[#ECE6D6] md:justify-end'">
+        <ScopeSave v-if="isPhone" kind="all" class="shrink-0 pt-3 border-t border-gray-100" />
+        <div class="flex gap-3 shrink-0" :class="isPhone ? (scopeVisible ? 'pt-3' : 'pt-4 border-t border-gray-100') : 'pt-4 border-t md:px-8 md:pb-[max(20px,env(safe-area-inset-bottom))] md:border-[#ECE6D6] md:justify-end'">
+          <ScopeSave v-if="!isPhone" kind="all" class="mr-auto" />
           <button @click="emit('close')" class="flex-1 py-3 rounded-xl bg-gray-100 text-gray-600 font-bold" :class="isPhone ? '' : 'md:flex-none md:px-8'">取消</button>
           <button @click="save" class="flex-[2] py-3 rounded-xl bg-jp-mustard text-white font-bold shadow-lg shadow-jp-mustard/30" :class="isPhone ? '' : 'md:flex-none md:px-10'">儲存{{ isBackup ? '備案' : '變更' }}</button>
         </div>
@@ -268,6 +270,9 @@
 </template>
 
 <script setup lang="ts">
+import ScopeMark from './scope/ScopeMark.vue'
+import ScopeSave from './scope/ScopeSave.vue'
+import { scopeVisible } from '../composables/useScope'
 import SearchSuggestions from './SearchSuggestions.vue'
 import { setGrounding } from '../services/grounding'
 import { ref, watch, toRaw, nextTick, computed, toRef } from 'vue'

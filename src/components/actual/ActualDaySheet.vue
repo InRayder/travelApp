@@ -1,6 +1,6 @@
 <template>
   <!-- 補記一天：每一站去了沒、幾點到、幾點走；今天頁和旅程回顧共用 -->
-  <TodaySheet :isOpen="isOpen" :title="`${day?.dateStr.split(' ')[0] || '這天'} 實際怎麼走`" data-test="sheet-actual" @close="emit('close')">
+  <TodaySheet :isOpen="isOpen" :title="`${day?.dateStr.split(' ')[0] || '這天'} 實際怎麼走`" scope="me" data-test="sheet-actual" @close="emit('close')">
     <p class="text-sm text-[#55504A]">時間不記得可以空著。{{ note }}</p>
     <button v-if="blank.length" type="button" class="mt-3 w-full h-11 rounded-2xl bg-[#F3ECDA] font-bold text-sm" data-test="actual-all" @click="allVisited">{{ blank.length === events.length ? '每一站都去了' : `剩下 ${blank.length} 站都去了` }}</button>
     <ul class="mt-2">

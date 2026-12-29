@@ -1,7 +1,7 @@
 <template>
   <!-- 記帳時選刷哪張卡（選填）：自己付的外幣消費才出現 -->
   <div v-if="show" data-test="expense-card">
-    <div class="text-[13px] font-bold text-[#6E695F] mb-1.5">刷哪張卡（選填，只有你看得到卡名）</div>
+    <div class="text-[13px] font-bold text-[#6E695F] mb-1.5 flex items-center gap-2">刷哪張卡（選填）<ScopeMark kind="me" /></div>
     <div class="flex flex-wrap gap-2">
       <button v-for="c in options" :key="c.id" type="button" class="h-9 px-3 rounded-full border text-xs font-bold" :aria-pressed="expense.card === c.id"
         :class="expense.card === c.id ? 'bg-[#2E2C29] text-white border-[#2E2C29]' : 'bg-white text-[#55504A] border-[#E5DFCE]'" data-test="expense-card-option" @click="pick(c.id)">{{ c.name }}</button>
@@ -15,6 +15,7 @@
 </template>
 
 <script setup lang="ts">
+import ScopeMark from '../scope/ScopeMark.vue'
 import { computed } from 'vue'
 import type { Expense } from '../../stores/types'
 import { useTripStore } from '../../stores/trip'

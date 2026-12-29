@@ -7,6 +7,7 @@
           <span class="block text-[13px] text-[#6E695F]">{{ days.length }} 天・{{ eventCount }} 個行程・預估 {{ cost.total }}</span>
           <span class="flex items-center gap-2 text-[28px] leading-tight font-black tracking-tight"><span class="truncate">{{ store.title || '我的旅程' }}</span><font-awesome-icon icon="fa-solid fa-chevron-down" class="text-sm text-[#8C877D] shrink-0" /></span>
         </button>
+        <ScopeMark kind="all" class="mt-2" />
         <ScrollRow data-tour="days" wrap-class="mt-4" row-class="flex gap-2" :active-key="currentDayIndex" role="tablist" aria-label="選擇天數">
           <button
             v-for="(day, i) in days" :key="i" type="button" role="tab" :aria-selected="i === currentDayIndex"
@@ -161,6 +162,7 @@
 </template>
 
 <script setup lang="ts">
+import ScopeMark from '../scope/ScopeMark.vue'
 import { webUrl } from '../../utils/discounts'
 import { BADGE_TONE, bookingBadges } from '../../utils/booking'
 import { localIsoDate } from '../../utils/today'
