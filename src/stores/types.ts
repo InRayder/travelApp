@@ -101,7 +101,9 @@ export interface Transport {
 
 export interface Event {
     id?: string;
+    /** 給自己看的名稱，可以寫「放行李」 */
     title: string;
+    /** Google 地圖上找得到的名稱，導航用它找 */
     location: string;
     lat?: number;
     lng?: number;

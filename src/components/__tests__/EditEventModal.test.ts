@@ -82,7 +82,7 @@ describe('EditEventModal', () => {
         })
 
         const wrapper = await mountModal({ isAdding: true, dayIndex: 0 })
-        await wrapper.find('input[placeholder="地點描述 (e.g. 博多駅)"]').setValue('福岡機場')
+        await wrapper.find('[data-test="event-location"]').setValue('福岡機場')
         wrapper.findComponent(TransportSegmentEditor).vm.$emit('suggest')
         await flushPromises()
 

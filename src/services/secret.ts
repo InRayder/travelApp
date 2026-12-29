@@ -26,7 +26,7 @@ import { readSay, readTruth } from '../utils/secretCase'
 import { boomOf, type Boom } from '../utils/secretBomb'
 import { askOf, crimeOf, extras, isSecret, mayAsk, maySay, mayPress, myClues, pressable, tabled, waitsFor } from '../utils/secretCrime'
 import { betOpen, checks, foundAt, foundBy, foundLeft, goesOn, keyIds, lineAt, lineId, mayPost, postLeft, prizes, scriptOf } from '../utils/secretScript'
-import { spiesOf } from '../utils/secretPin'
+import { readHand, spiesOf } from '../utils/secretPin'
 import { LONG_DOC, arriveOpens, readLong, type LongGame } from '../utils/longGame'
 import { syncState } from './cloudSync'
 import { getFirebase } from './firebase'
@@ -474,6 +474,7 @@ function loadHere() {
   const raw = readJson<{ main?: SecretMain; days?: Record<string, unknown>; boxes?: Record<string, Box>; longs?: Record<string, unknown>; longVotes?: Record<string, Record<string, number[]>> }>(KEY + secret.tripId, {})
   secret.days = Object.fromEntries(Object.entries(raw.days || {}).flatMap(([k, d]) => { const x = readDay(d, k); return x ? [[k, x]] : [] }))
   secret.boxes = raw.boxes || {}
+  for (const b of Object.values(secret.boxes)) for (const [u, h] of Object.entries(b.hands || {})) b.hands[u] = readHand(h)
   secret.longs = Object.fromEntries(Object.entries(raw.longs || {}).flatMap(([k, d]) => { const x = LONG_DOC.test(k) && readLong(d); return x ? [[k, x]] : [] }))
   secret.longVotes = raw.longVotes || {}
   if (secret.kind === 'local') secret.main = raw.main || null
@@ -498,14 +499,14 @@ async function pull(date: string, again = 2): Promise<void> {
       const spied = b.cards[uid]?.who
       await Promise.all([
         ...envs.map(async k => { const v = await one('env', k); if (v) b.env[k] = v as SecretEnv }),
-        ...(b.hands[uid] ? [] : [one('hand', uid).then(v => { if (v) b.hands[uid] = v as SecretHand })]),
+        ...(b.hands[uid] ? [] : [one('hand', uid).then(v => { if (v) b.hands[uid] = readHand(v) })]),
         ...(b.cards[uid] ? [] : [one('card', uid).then(v => { if (v) b.cards[uid] = v as SecretCard })]),
         ...(b.votes[uid] ? [] : [one('vote', uid).then(v => { if (v) b.votes[uid] = v as SecretVote })]),
         ...(spied && !b.cards[spied] ? [one('card', spied).then(v => { if (v) b.cards[spied] = v as SecretCard })] : []),
       ])
     } else await Promise.all((['hands', 'cards', 'votes', 'env'] as const).map(async k => {
       const s = await getDocs(collection(db, 'trips', trip, 'secret', date, k === 'env' ? 'env' : SUB[k]))
-      if (!s.empty) (b[k] as Record<string, unknown>) = Object.fromEntries(s.docs.map(x => [x.id, x.data()]))
+      if (!s.empty) (b[k] as Record<string, unknown>) = Object.fromEntries(s.docs.map(x => [x.id, k === 'hands' ? readHand(x.data()) : x.data()]))
     }))
   } catch (e) {
     // 剛打開的信，伺服器可能慢一點才認得

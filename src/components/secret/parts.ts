@@ -1,6 +1,7 @@
 /** 祕密行動短片和劇本插圖共用的場景、道具。全部是寫死的字串，不放使用者打的字 */
 import { backdropStill } from '../mascot/backdrop'
 import { doll, egg, own } from './art'
+import { ticketEdge, ticketLines } from '../../utils/secretPin'
 
 /** 把一張圖放進場景裡的某個位置 */
 export const put = (svg: string, x: number, y: number, w: number, h: number, cls = '') => `<g class="${cls}">${svg.replace(/^<svg[^>]*>/, t => t.replace(/ (width|height|class)="[^"]*"/g, '').replace('>', ` x="${x}" y="${y}" width="${w}" height="${h}">`))}</g>`
@@ -62,7 +63,8 @@ export const CASEBAG = (x: number, y: number, s = 1, c = '#3F7FB0') => `<g trans
 
 /** 半張票根：left 左半張，e 撕開的地方、l 三條線的高度。左右兩張的 e 和 l 一樣才接得起來 */
 export const TICKET_EDGE = [6, -8, 9, -5, 4, -10, 7, -3, 8]
-export function halfTicket(left: boolean, e: number[], l?: number[]): string {
+export function halfTicket(left: boolean, edge: number[], rows?: number[]): string {
+  const e = ticketEdge(edge), l = rows && ticketLines(rows)
   const W = 96, H = 108, c = left ? W : 0, o = left ? 0 : W, x = (y: number) => { const p = y / H * 8, i = Math.min(7, Math.floor(p)); return c + e[i] * (1 - (p - i)) + e[i + 1] * (p - i) }
   const lines = l ? l.map((y, i) => `<path d="M${o} ${y}H${x(y).toFixed(1)}" stroke="${['#3F7FB0', '#A5312A', '#4C8A5B'][i]}" stroke-width="5"/>`).join('')
     : `<path d="M${left ? 14 : 22} 22h52M${left ? 14 : 22} 38h40M${left ? 14 : 22} 54h52" stroke="#7A5226" stroke-opacity=".5" stroke-width="4" stroke-linecap="round"/>`

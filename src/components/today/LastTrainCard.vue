@@ -72,6 +72,7 @@ import { useTripStore } from '../../stores/trip'
 import type { Event } from '../../stores/types'
 import { findLastTrain } from '../../services/lastTrainAi'
 import { lastStopOf, normalizeHm, verifyLinks } from '../../utils/lastTrain'
+import { placeQuery } from '../../utils/mapLink'
 import { toAiError } from '../../services/geminiClient'
 
 const props = defineProps<{
@@ -88,14 +89,8 @@ const store = useTripStore()
 const day = computed(() => store.days[props.dayIndex])
 const saved = computed(() => day.value?.lastTrain || null)
 const lastStop = computed(() => lastStopOf(day.value))
-const fromPlace = computed(() => {
-  const stop = lastStop.value
-  return stop ? (stop.lat && stop.lng ? `${stop.lat},${stop.lng}` : stop.location || stop.title) : ''
-})
-const toPlace = computed(() => {
-  const st = props.stay
-  return st ? (st.lat && st.lng ? `${st.lat},${st.lng}` : st.location || st.title) : ''
-})
+const fromPlace = computed(() => lastStop.value ? placeQuery(lastStop.value) : '')
+const toPlace = computed(() => props.stay ? placeQuery(props.stay) : '')
 const links = computed(() => (draft.value || saved.value) ? verifyLinks(draft.value || saved.value, fromPlace.value, toPlace.value) : [])
 const fromLabel = computed(() => lastStop.value?.title || props.place || '最後一站')
 const toLabel = computed(() => props.stay?.title || '住宿')

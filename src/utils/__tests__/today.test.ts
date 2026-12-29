@@ -63,7 +63,9 @@ describe('今晚住哪、今天花費、導航', () => {
     it('導航依第一段交通選交通方式', () => {
         const walk = { title: 'A', lat: 1, lng: 2, transports: [{ type: 'walk' }] } as unknown as Event
         const car = { title: 'B', location: '糸島', transports: [{ type: 'drive' }] } as unknown as Event
-        expect(directionsUrl(walk)).toContain('destination=1%2C2&travelmode=walking')
+        expect(directionsUrl(walk)).toContain('destination=A&travelmode=walking')
+        expect(directionsUrl({ ...walk, mapUrl: 'https://maps.app.goo.gl/a' })).toBe('https://maps.app.goo.gl/a')
+        expect(directionsUrl({ ...walk, mapUrl: 'https://example.com/' })).toContain('destination=A&')
         expect(directionsUrl(car)).toContain('travelmode=driving')
         expect(directionsUrl({ title: 'C' } as Event)).toContain('travelmode=transit')
     })
