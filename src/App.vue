@@ -399,7 +399,7 @@ async function remindProposals() {
   await Promise.all([loadProposals().catch(() => {}), syncPages()])
   const fresh = connectorState.proposals.filter(p => !toldProposals.has(p.id))
   fresh.forEach(p => toldProposals.add(p.id))
-  if (fresh.length) notify.add(`${[...new Set(fresh.map(p => APP_NAMES[p.app]))].join('、')} 提了 ${fresh.length} 份行程修改，到「設定 → 已連接的服務」看`, 'info', 8000)
+  if (fresh.length) notify.add(`${[...new Set(fresh.map(p => APP_NAMES[p.app]))].join('、')} 提了 ${fresh.length} 份${fresh.every(p => p.newTrip) ? '新行程' : '修改'}，到「設定 → 已連接的服務」看`, 'info', 8000)
   const drafts = newDrafts()
   if (drafts.length && !route.path.endsWith('/draft')) notify.add(`Claude 做好了「${drafts[0].name}」${drafts.length > 1 ? `等 ${drafts.length} 頁` : ''}，到「更多 → 我的頁面」預覽`, 'info', 8000)
   const book = newBookDrafts()

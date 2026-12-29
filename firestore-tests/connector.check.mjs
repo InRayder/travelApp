@@ -80,7 +80,7 @@ for (const mode of [undefined, 'auto']) {
   const tag = mode ? '新版協定' : '舊版協定'
   t(`${tag}：連得上`, done === null, String(done))
   const { tools } = await client.listTools()
-  t(`${tag}：十五個工具，讀的都標唯讀`, tools.length === 15 && tools.filter(x => x.annotations.readOnlyHint).map(x => x.name).join() === 'list_trips,get_trip,get_guides,get_checklists,get_page_spec,list_pages,get_page,get_booklet,get_script_rules', JSON.stringify(tools.map(x => x.name)))
+  t(`${tag}：十六個工具，讀的都標唯讀`, tools.length === 16 && tools.filter(x => x.annotations.readOnlyHint).map(x => x.name).join() === 'list_trips,get_trip,get_guides,get_checklists,get_page_spec,list_pages,get_page,get_booklet,get_script_rules', JSON.stringify(tools.map(x => x.name)))
   const list = text(await client.callTool({ name: 'list_trips', arguments: {} }))
   t(`${tag}：列出行程`, list.trips?.[0]?.end_date === '2027-01-04' && list.trips[0].can_propose, JSON.stringify(list))
   const trip = text(await client.callTool({ name: 'get_trip', arguments: { trip_id: tripId } }))

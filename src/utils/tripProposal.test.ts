@@ -99,6 +99,18 @@ describe('套用', () => {
     })
 })
 
+describe('補備註', () => {
+    it('加在原本的後面；已經有的不會再加一次', () => {
+        const t = trip()
+        t.days[0].events[0].notes = '帶水'
+        const c = update({ addNote: '傍晚點燈最漂亮' })
+        expect(viewChange(t, c).lines).toEqual([{ label: '備註', from: '帶水', to: '帶水\n傍晚點燈最漂亮' }])
+        const r = applyChanges(t, [c])
+        expect(viewChange(r, c).lines).toEqual([])
+        expect(r.days[0].events[0]).not.toHaveProperty('addNote')
+    })
+})
+
 describe('訂單、末班車、類型、優惠', () => {
     const booked = (more = {}) => { const t = trip(); t.days[0].events[0].booking = { status: 'todo', deadline: '2027-01-01', note: '靠窗' }; t.days[0].events[0].discounts = [{ name: '九折', url: 'https://a.test/' }, { name: '學生票', url: '' }]; return Object.assign(t, more) }
 

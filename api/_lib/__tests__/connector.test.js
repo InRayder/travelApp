@@ -263,7 +263,7 @@ describe('Claude 能用的工具', () => {
         for (let i = 1; i < 20; i++) expect((await save(page(`第 ${i} 頁`))).page_id).toBeTruthy()
         expect((await save(page('多的'))).error).toContain('20 頁')
         const off = await connect('amy', { without: ['pages:draft'] })
-        expect((await result(await rpc(off.access_token, 'tools/list'))).tools.map(t => t.name)).toEqual(['list_trips', 'get_trip', 'propose_changes', 'propose_guides', 'propose_checklists'])
+        expect((await result(await rpc(off.access_token, 'tools/list'))).tools.map(t => t.name)).toEqual(['list_trips', 'get_trip', 'propose_changes', 'propose_trip', 'propose_guides', 'propose_checklists'])
         expect((await rpc(off.access_token, 'tools/call', { name: 'save_page_draft', arguments: {} })).status).toBe(403)
     })
 
@@ -538,6 +538,62 @@ describe('Claude 能用的工具', () => {
         expect((await offer(access_token, 'checklists', [{ type: 'remove', item_id: 'pre-trip/9' }])).error).toContain('get_checklists')
         store.set('trips/t1', { ...store.get('trips/t1'), archivedAt: 'x' })
         expect((await offer(access_token, 'checklists', [{ type: 'add', list: '衣物', text: '帽子' }])).error).toContain('已經封存')
+    })
+
+    const fresh = (more = {}) => ({
+        title: '由布院三天', start_date: '2027-03-01', country: '日本', city: '由布院', people: 2, reason: '慢慢泡湯',
+        days: [
+            { stops: [{ type: 'flight', flight_no: 'br 106', from: 'TPE', to: 'FUK', dep: '08:10', arr: '11:15' }, { type: 'stop', title: '旅館', time: '16:00', category: 'stay', stay: { check_in: '2027-03-01', check_out: '2027-03-03' } }] },
+            { stops: [{ type: 'stop', title: '金鱗湖', time: '07:00', lat: 33.26, lng: 131.36 }], last_train: { time: '21:10', source: 'https://a.test/t' } },
+            { stops: [] },
+        ],
+        guides: [{ name: 'B-speak', category: 'food' }], checklist: [{ list: '衣物', text: '發熱衣' }], ...more,
+    })
+    it('開新行程：只存草稿，不會真的建立；改了會換掉舊的那份', async () => {
+        const { access_token } = await connect('amy'), trips = [...store.keys()].filter(k => k.startsWith('trips/')).length
+        const r = await call(access_token, 'propose_trip', fresh())
+        expect(r.review_url).toBe(`${ORIGIN}/connect?p=${r.draft_id}`)
+        expect(r.no_pin).toEqual(['旅館'])
+        expect([...store.keys()].filter(k => k.startsWith('trips/')).length).toBe(trips)
+        const { proposals } = (await app(mcp, '/api/mcp?action=proposals', 'amy')).body
+        expect(proposals).toHaveLength(1)
+        expect(proposals[0]).toMatchObject({ tripId: '', title: '由布院三天', newTrip: { title: '由布院三天', startDate: '2027-03-01', days: 3, country: '日本', city: '由布院', people: 2 } })
+        expect(proposals[0].changes.map(c => [c.type, c.day])).toEqual([['guide', -1], ['add', 0], ['add', 0], ['add', 1], ['lastTrain', 1], ['list', -1]])
+        expect((await app(mcp, '/api/mcp?action=proposals', 'bob')).body.proposals).toEqual([])
+        // 別人的草稿換不掉
+        await call((await connect('bob')).access_token, 'propose_trip', fresh({ draft_id: r.draft_id }))
+        expect(store.has(`tripProposals/${r.draft_id}`)).toBe(true)
+        const next = await call(access_token, 'propose_trip', fresh({ title: '由布院', draft_id: r.draft_id }))
+        expect((await app(mcp, '/api/mcp?action=proposals', 'amy')).body.proposals.map(p => p.id)).toEqual([next.draft_id])
+        // 同一份重送還在，不會把自己換掉
+        await call(access_token, 'propose_trip', fresh({ title: '由布院', draft_id: next.draft_id }))
+        expect(store.has(`tripProposals/${next.draft_id}`)).toBe(true)
+        // draft_id 只換得掉開新行程的草稿，不會動到別趟的修改
+        await propose(access_token, [{ type: 'remove', stop_id: 'e1' }])
+        const other = [...store].find(([k, v]) => k.startsWith('tripProposals/') && v.tripId === 't1')[0]
+        await call(access_token, 'propose_trip', fresh({ title: 'x', draft_id: other.split('/')[1] }))
+        expect(store.has(other)).toBe(true)
+    })
+
+    it('開新行程填錯會退回：日期過了或不存在、全空、住宿放錯天、同一班兩次', async () => {
+        const { access_token } = await connect('amy'), say = async (more) => (await call(access_token, 'propose_trip', fresh(more))).error
+        const stop = (more) => ({ days: [{ stops: [{ type: 'stop', title: 'a', time: '10:00', ...more }] }] })
+        expect(await say({ start_date: '2026-03-01' })).toContain('已經過了')
+        expect(await say({ start_date: '2027-02-30' })).toContain('沒有 2027-02-30')
+        expect(await say({ days: [{ stops: [] }] })).toContain('整趟都是空的')
+        expect(await say(stop({ category: 'stay', stay: { check_in: '2027-03-02', check_out: '2027-03-03' } }))).toContain('入住那天')
+        const f = { type: 'flight', flight_no: 'BR106', from: 'TPE', to: 'FUK', dep: '08:10' }
+        expect(await say({ days: [{ stops: [f, f] }] })).toContain('兩次')
+        expect(await say({ guides: [{ name: 'a' }, { name: 'a' }] })).toContain('兩次')
+        expect(await say(stop({ cost: 5 }))).toBeTruthy()
+    })
+
+    it('補重點和提醒：看不到備註也能加在後面，跟 notes 不能一起給', async () => {
+        const { access_token } = await connect('amy')
+        expect((await propose(access_token, [{ type: 'update', stop_id: 'e1', add_note: '傍晚點燈最漂亮' }])).status).toBe('waiting_for_user')
+        expect(saved()[0][0].set).toEqual({ addNote: '傍晚點燈最漂亮' })
+        const open = await connect('amy', { notes: true })
+        expect((await propose(open.access_token, [{ type: 'update', stop_id: 'e1', add_note: 'a', notes: 'b' }])).error).toContain('只能給一個')
     })
 
     it('放太久、退出行程、中斷 Claude 都會清掉；太多份時先擋住', async () => {
