@@ -48,6 +48,13 @@ describe('SettingsModal', () => {
         expect(store.travelerList.map(t => t.name)).toEqual(['我', '旅伴 2'])
     })
 
+    it('誰看得到：四組都在，本機行程先說明只有自己看得到', async () => {
+        const wrapper = await mountSettings()
+        await clickTab(wrapper, 'who')
+        expect(wrapper.findAll('[data-test="who-tab"] ul')).toHaveLength(4)
+        expect(wrapper.find('[data-test="who-local"]').exists()).toBe(true)
+    })
+
     it('分組清單：顯示摘要，點項目進入內容、返回回到清單', async () => {
         const store = useTripStore()
         store.title = '九州'
