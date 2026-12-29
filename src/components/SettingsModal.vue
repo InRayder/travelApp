@@ -28,7 +28,7 @@
               <button v-if="query" type="button" class="w-8 h-8 -mr-1.5 rounded-lg text-gray-400 hover:bg-black/5" aria-label="清除搜尋" @click="query = ''"><font-awesome-icon icon="fa-solid fa-times" /></button>
             </label>
           </div>
-          <div v-if="query.trim()" class="flex-1 overflow-y-auto hide-scrollbar pt-2 pb-[calc(96px+env(safe-area-inset-bottom))] md:pb-4" data-test="settings-results">
+          <div v-if="query.trim()" class="flex-1 overflow-y-auto hide-scrollbar pt-2 pb-[calc(112px+max(10px,env(safe-area-inset-bottom)))] md:pb-4" data-test="settings-results">
             <div v-if="found.length" class="mx-3 rounded-2xl bg-white border border-[#EEE7D6] overflow-hidden">
               <button v-for="e in found" :key="e.tab + e.label" type="button" class="w-full flex items-center gap-3 px-3.5 py-3 text-left border-b border-[#F1EBDD] last:border-b-0 hover:bg-[#FFFBEF]" data-test="settings-result" @click="jump(e)">
                 <span class="flex-1 min-w-0">
@@ -40,7 +40,7 @@
             </div>
             <p v-else class="px-6 py-8 text-center text-sm text-gray-500">找不到「{{ query.trim() }}」。<br />換個說法，或看「使用說明」。</p>
           </div>
-          <div v-else class="flex-1 overflow-y-auto hide-scrollbar pb-[calc(96px+env(safe-area-inset-bottom))] md:pb-4">
+          <div v-else class="flex-1 overflow-y-auto hide-scrollbar pb-[calc(112px+max(10px,env(safe-area-inset-bottom)))] md:pb-4">
             <template v-for="group in groups" :key="group.name">
               <div class="px-5 pt-3 pb-1.5 text-xs text-gray-500"><span class="font-bold text-[#55504A]">{{ group.name }}</span>・{{ group.note }}</div>
               <div class="mx-3 rounded-2xl bg-white border border-[#EEE7D6] overflow-hidden">
@@ -95,7 +95,7 @@
               <font-awesome-icon icon="fa-solid fa-times" class="text-lg" />
             </button>
           </div>
-          <div ref="content" class="flex-1 overflow-y-auto hide-scrollbar px-5 md:px-6 pb-[calc(96px+env(safe-area-inset-bottom))] md:pb-8 pt-1">
+          <div ref="content" class="flex-1 overflow-y-auto hide-scrollbar px-5 md:px-6 pb-[calc(112px+max(10px,env(safe-area-inset-bottom)))] md:pb-8 pt-1">
             <div :class="activeTab === 'menu' ? '' : 'max-w-xl'">
               <SettingsTripTab v-if="activeTab === 'trip'" />
               <SettingsPassesTab v-else-if="activeTab === 'passes'" />
