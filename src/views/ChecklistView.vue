@@ -157,8 +157,11 @@
             <OwnerChip v-if="ownerFor(activeCategory!.name, item.owner)" :owner="item.owner" :label="item.text" @set="o => store.setChecklistOwner(activeCategory!.id, item.id, o)" />
 
             <button 
+              type="button"
               @click="deleteItem(item.id)"
-              class="w-8 h-8 flex items-center justify-center text-gray-300 hover:text-red-400 opacity-0 group-hover:opacity-100 transition-all"
+              :aria-label="`刪除 ${item.text}`"
+              data-test="item-delete"
+              class="shrink-0 w-11 h-11 -my-2.5 -mr-3 flex items-center justify-center text-[#8C877D] hover:text-red-500 transition-colors"
             >
               <font-awesome-icon icon="fa-solid fa-trash" />
             </button>
@@ -212,7 +215,7 @@
     <ConfirmModal
       :isOpen="showDeleteItemModal"
       title="刪除項目"
-      message="確定要刪除此項目嗎？"
+      :message="`確定要刪除「${itemToDelete}」嗎？`"
       confirmText="刪除"
       type="danger"
       @close="showDeleteItemModal = false"
@@ -295,9 +298,11 @@ const overall = computed(() => {
 })
 
 const itemToDeleteCategoryId = ref<string | null>(null)
+const itemToDelete = ref('')
 const deleteItem = (itemId: string, categoryId?: string) => {
   itemToDeleteCategoryId.value = categoryId || activeCategory.value?.id || null
   itemToDeleteId.value = itemId
+  itemToDelete.value = store.checklists.find(c => c.id === itemToDeleteCategoryId.value)?.items.find(i => i.id === itemId)?.text || ''
   showDeleteItemModal.value = true
 }
 
