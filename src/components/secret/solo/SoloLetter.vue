@@ -2,7 +2,7 @@
   <!-- 第幾封信：先拆，再看他想請你做什麼 -->
   <div class="flex flex-col gap-3" data-test="solo-letter">
     <h2 class="text-2xl font-black">第 {{ i + 1 }} 封信</h2>
-    <template v-if="!l.seen"><p>點一下蠟封打開</p><SoloEnvelope :key="i" @open="open" /></template>
+    <SoloEnvelope v-if="!l.seen" :key="i" :note="l.at ? `${l.at}的信` : `第 ${i + 1} 封信`" @open="open" />
     <template v-else>
       <div class="paperbox" data-test="solo-paper"><p v-for="(t, k) in letterText(d, i)" :key="k">{{ t }}</p><p class="by">昨天的旅人</p></div>
       <section class="box text-left !text-[#2E2C29]"><small class="font-bold text-[#A5312A]">他想請你做一件事</small><h3 class="text-xl font-black">{{ soloTask(l.k).n }}</h3><p>{{ soloTask(l.k).d }}</p></section>

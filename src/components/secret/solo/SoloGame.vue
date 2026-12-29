@@ -9,7 +9,7 @@
     <SoloBook v-else-if="sub === 'book'" :g="g" />
     <template v-else-if="g.mail && !g.mailed">
       <h2 class="text-2xl font-black">先等一下，有你的信</h2>
-      <template v-if="!mail"><p>上一趟寫的，他送到了。點一下蠟封打開。</p><SoloEnvelope @open="mail = true" /></template>
+      <SoloEnvelope v-if="!mail" hint="上一趟寫的，他送到了。點一下蠟封打開。" note="上一趟的你寫的信" @open="mail = true" />
       <template v-else><div class="paperbox"><p class="whitespace-pre-line [overflow-wrap:anywhere]" data-test="solo-mail">{{ g.mail.t }}</p><p class="by">{{ g.mail.from }}，{{ +g.mail.d.slice(0, 4) }}/{{ +g.mail.d.slice(5, 7) }}/{{ +g.mail.d.slice(8) }}</p></div><button type="button" class="btn" data-test="solo-mail-ok" @click="openMail(now)">收好，出發</button></template>
     </template>
     <SoloMeet v-else-if="sub === 'meet'" :g="g" @meet="t => meetSolo(t, now)" @done="fresh = true; sub = ''" />
