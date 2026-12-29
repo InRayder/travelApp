@@ -15,6 +15,17 @@ export function dollInner(on: Outfit, moving = false): string {
     return ownIds(moving ? art : still(art))
 }
 
+/** 只剩一個顏色的影子 */
+export const shade = (svg: string, c: string) => svg.replace(/(fill|stroke)="(?!none|url)[^"]*"/g, `$1="${c}"`)
+/** 還不知道是誰：阿琵本人是影子，只有 on 這幾樣看得到顏色；fresh 是剛揭曉的那一樣 */
+export function mysteryInner(on: Outfit, c: string, fresh = ''): string {
+    const keys = Object.entries(on).map(([s, id]) => `${s}:${id}`)
+    return ownIds(DOLL_PARTS.filter(([when]) => !when || when.split('&').every(w => w === 'worn' || (w === 'arm:hold' ? !!on.hand : w === 'arm:fold' ? !on.hand : keys.includes(w)))).map(([when, art]) => {
+        const item = when.split('&').some(w => keys.includes(w)), s = still(art)
+        return !item ? shade(s, c) : fresh && when.includes(`${fresh}:`) ? `<g class="fresh">${s}</g>` : s
+    }).join(''))
+}
+
 /** 剛好包住這一套的 viewBox，外面留 9 給白邊 */
 export function dollBox(on: Outfit): [number, number, number, number] {
     const b = [...PART_BOX.base]

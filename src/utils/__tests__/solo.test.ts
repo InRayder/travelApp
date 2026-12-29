@@ -1,0 +1,104 @@
+import { describe, expect, it } from 'vitest'
+import { SOLO_PARTS, soloPart } from '../../data/soloClues'
+import { colorPct } from '../../components/secret/solo/photo'
+import { postcard, soloPoster, soloSheet } from '../../components/secret/solo/soloArt'
+import { LETTERS, angleOff, ask, bearing, canMeet, drawTask, kmText, newDay, newLetter, newSolo, planOf, readSolo, soloFactOf, soloHits, soloStars, triples, type SoloGame } from '../solo'
+
+const rng = (seed: number) => () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647 }
+const day = (i: number) => `2026-05-0${i}`
+const game = (last = day(5), o = {}, r = rng(7)) => newSolo({ city: '台南', name: '小安', mood: 1, start: day(1), last, ...o }, r)
+/** 一天玩完：三封都拿兩顆星，猜對或猜錯 */
+function play(g: SoloGame, d: string, won = true, star = 2) {
+  const n = newDay(g, d, rng(3))
+  g.days.push(n)
+  for (let i = 0; i < LETTERS; i++) n.l.push({ ...newLetter(g, 'color', rng(i + 1)), star })
+  n.q.forEach(q => { q.won = won })
+  n.done = true
+}
+
+describe('昨天的旅人：線索', () => {
+  it.each(SOLO_PARTS.flatMap(p => p.items.map(a => [p.s, a] as const)))('%s 的 %s：三封湊起來只剩它，少一封就分不出來', (s, a) => {
+    expect(triples(s, a).length).toBeGreaterThan(0)
+    for (let seed = 1; seed <= 30; seed++) {
+      const q = ask(s, a, rng(seed * 97)), fits = (cs: number[]) => q.o.filter(x => cs.every(c => soloPart(s).clues[c].fit.includes(x)))
+      expect(new Set(q.o).size).toBe(6)
+      expect(fits(q.c)).toEqual([a])
+      for (const c of q.c) expect(fits(q.c.filter(x => x !== c)).length).toBeGreaterThan(1)
+    }
+  })
+  it('他不會跟主角戴一樣的斗笠', () => { for (let i = 1; i < 200; i++) expect(game(day(5), {}, rng(i * 31)).on.hat).not.toBe('bamboo') })
+})
+
+describe('昨天的旅人：天數和星星', () => {
+  it('天數少就一晚猜兩樣', () => {
+    expect([1, 2, 3, 5].map(n => planOf(day(1), day(n)))).toEqual([2, 4, 5, 5])
+    expect(newDay(game(day(1)), day(1)).q).toHaveLength(2)
+    expect(newDay(game(), day(1)).q).toHaveLength(1)
+  })
+  it.each([1, 2, 3, 5])('%i 天的行程玩得完，最後一晚才見得到他', n => {
+    const g = game(day(n))
+    for (let i = 1; i <= n; i++) { expect(canMeet(g, day(i))).toBe(false); play(g, day(i)) }
+    expect(canMeet(g, day(n))).toBe(true)
+    expect(g.days.flatMap(d => d.q.map(q => q.s)).length).toBe(g.plan)
+  })
+  it('全部猜對、沒跳過：郵票都有顏色、有海報，三枚勳章', () => {
+    const g = game(day(2))
+    play(g, day(1)); play(g, day(2)); g.end = day(2)
+    const f = soloFactOf(g)
+    expect([f.ok, f.got, f.day, f.stars]).toEqual([true, [2, 2, 2, 2, 0], [1, 1, 2, 2, 0], soloStars(g)])
+    expect(soloStars(g)).toBe(2 * (3 * 2 + 2 * 3))
+    expect(Object.keys(soloHits(g)).sort()).toEqual(['noskip', 'seethru', 'yesterday'])
+  })
+  it('猜錯一晚、跳過一站：還是走得完，只是少了海報和兩枚勳章', () => {
+    const g = game(day(2))
+    play(g, day(1), false); play(g, day(2), true, 0); g.end = day(2)
+    expect(soloFactOf(g).ok).toBe(false)
+    expect(Object.keys(soloHits(g))).toEqual(['yesterday'])
+  })
+})
+
+describe('昨天的旅人：小挑戰', () => {
+  const at = { hour: 10, gap: true, sensor: true }
+  it('同一天不重複；沒感應、沒上一站、晚上、安靜一點的不會抽到做不了的', () => {
+    for (let i = 1; i < 60; i++) {
+      const r = rng(i * 13), g = game(), d = newDay(g, day(1))
+      g.days.push(d)
+      for (let k = 0; k < 3; k++) d.l.push({ ...newLetter(g, 'color'), k: drawTask(g, d, at, [], r) })
+      expect(new Set(d.l.map(l => l.k)).size).toBe(3)
+      expect(['point', 'tea', 'far', 'coin', 'say']).not.toContain(drawTask(game(day(5), { mood: 0 }), newDay(g, day(1)), { hour: 22, gap: false, sensor: false }, [], r))
+    }
+  })
+  it('方向和距離', () => {
+    expect(Math.round(bearing({ la: 23, ln: 120 }, { la: 24, ln: 120 }))).toBe(0)
+    expect(Math.round(bearing({ la: 0, ln: 120 }, { la: 0, ln: 121 }))).toBe(90)
+    expect([angleOff(350, 10), angleOff(90, 270)]).toEqual([20, 180])
+    expect([kmText(.42), kmText(2.13), kmText(20.6)]).toEqual(['420 公尺', '2.1 公里', '21 公里'])
+  })
+})
+
+describe('昨天的旅人：存檔和圖', () => {
+  it('讀得回來；壞掉的當沒有', () => {
+    const g = game()
+    play(g, day(1))
+    expect(readSolo(JSON.parse(JSON.stringify(g)))).toEqual(g)
+    for (const bad of [null, {}, { ...g, v: 2 }, { ...g, on: { ...g.on, hat: '<b>' } }]) expect(readSolo(bad)).toBeNull()
+  })
+  it('地名、名字、寫的話不會變成程式', () => {
+    const x = '<img src=x onerror=alert(1)>', g = game(day(2), { city: x, name: x })
+    play(g, day(1)); play(g, day(2)); g.end = day(2)
+    g.days[0].say = x
+    g.days[0].l[0].at = x
+    g.days[0].l[0].r = { t: x }
+    const f = soloFactOf(g)
+    for (const svg of [soloSheet(f), soloPoster(f), postcard(g, g.days[0], [])]) expect(svg).not.toContain('<img')
+  })
+})
+
+describe('昨天的旅人：顏色獵人', () => {
+  const W = 20, paint = (r: number, g: number, b: number) => Array.from({ length: W * W }, () => [r, g, b, 255]).flat()
+  it('整張都是那個顏色是滿的，灰色和別的顏色不算', () => {
+    expect(colorPct(paint(200, 55, 45), W, [.5, .5], -20, 16)).toBeGreaterThan(95)
+    expect(colorPct(paint(63, 127, 176), W, [.5, .5], -20, 16)).toBe(0)
+    expect(colorPct(paint(128, 128, 128), W, [.5, .5], -20, 16)).toBe(0)
+  })
+})

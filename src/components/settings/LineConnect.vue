@@ -8,11 +8,12 @@
         <template v-if="lineState.link">
           <div data-test="line-linked">已連接{{ lineState.link.name ? `：${lineState.link.name}` : '' }}，{{ dateText(lineState.link.createdAt) }}</div>
           <div>看得到：你的雲端行程的站名、時間、地點、交通</div>
-          <div>記帳：打「拉麵 1200」，你按「記下來」才會記</div>
+          <div>你一對一問的時候，也會給花了多少、還沒買的東西</div>
+          <div>記帳：打「拉麵 1200」，你按「記下來」才會記。日記和要買的，你說了就會寫進去，可以按「復原」</div>
           <div>上次使用：{{ dateText(lineState.link.usedAt, true) }}</div>
           <button v-if="lineState.items.length" type="button" class="mt-1 min-h-9 text-sm font-bold text-[#8A6A00] underline underline-offset-2" data-test="line-items" @click="emit('share')">去看傳來的 {{ lineState.items.length }} 份</button>
         </template>
-        <div v-else>在 LINE 問「今天」「下一站」「住哪」「天氣」「回飯店」「附近」，說「17:30 大廳集合」約旅伴，打「拉麵 1200」記帳，或把訂單 PDF、截圖、連結傳給阿琵。</div>
+        <div v-else>在 LINE 問「今天」「下一站」「住哪」「天氣」「回飯店」「附近」，說「17:30 大廳集合」約旅伴，打「拉麵 1200」記帳、「日記 …」寫一句日記、「買 …」記要買的，或把訂單 PDF、截圖、連結傳給阿琵。</div>
       </div>
       <button v-if="lineState.link" type="button" class="h-9 px-3 rounded-lg bg-gray-100 text-sm font-bold text-gray-700 shrink-0 disabled:opacity-50" :disabled="busy" aria-label="中斷 LINE" data-test="line-unlink" @click="askUnlink">中斷</button>
     </div>
@@ -26,7 +27,7 @@
           <li v-for="g in lineState.groups" :key="g.id" class="mt-2 flex items-center gap-3" data-test="line-group">
             <div class="flex-1 min-w-0">
               <div class="font-bold text-jp-dark truncate">{{ g.name || 'LINE 群組' }}</div>
-              <div class="truncate">看「{{ g.trip || '我的行程' }}」，{{ dateText(g.createdAt) }}開始</div>
+              <div class="truncate">看「{{ g.trip || '我的行程' }}」，{{ dateText(g.createdAt) }}開始{{ g.morning ? '，每天早上會傳早報' : '' }}</div>
               <div v-if="g.by" class="truncate" data-test="line-group-by">{{ g.by }}開的，你是這趟的擁有者，也可以取消</div>
             </div>
             <button type="button" class="h-9 px-3 rounded-lg bg-gray-100 text-sm font-bold text-gray-700 shrink-0 disabled:opacity-50" :disabled="busy" :aria-label="`取消 ${g.name || 'LINE 群組'}`" data-test="line-group-remove" @click="askGroup(g)">取消</button>
