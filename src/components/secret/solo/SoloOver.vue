@@ -1,6 +1,6 @@
 <template>
   <!-- 掛在 App.vue：在今天頁按「到了」，信就跳出來 -->
-  <div v-if="d && i >= 0" ref="panel" class="sg over" :style="{ zIndex }" role="dialog" aria-modal="true" aria-label="昨天的旅人的信" tabindex="-1" data-test="solo-over" @keydown.esc="shut">
+  <div v-if="d && i >= 0" ref="panel" class="sg over" :class="{ letter: !d.l[i].seen }" :style="{ zIndex }" role="dialog" aria-modal="true" aria-label="昨天的旅人的信" tabindex="-1" data-test="solo-over" @keydown.esc="shut">
     <PhoneNeed kind="solo" :note="`${d.l[i].at || '這一站'}的信到了`" />
     <SoloLetter :d="d" :i="i" :now="now" over @go="play" @later="shut" />
     <button v-if="!d.l[i].seen" type="button" class="btn line" @click="shut">等一下再看</button>
