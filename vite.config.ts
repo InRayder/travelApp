@@ -72,8 +72,8 @@ export default defineConfig({
           handler: 'CacheFirst',
           options: { cacheName: 'card-fonts', expiration: { maxEntries: 300 }, cacheableResponse: { statuses: [200] } }
         }, {
-          // 旅行手札：海岸線（一塊一個小檔）、阿琵的底圖、滿分版海報，用過的留著，旅途中沒網路也能用
-          urlPattern: /\/journal\/coast\/[^/]+\.json$|\/assets\/(?:ap|film)-[^/]+\.webp$/,
+          // 旅行手札：海岸線（一塊一個小檔）、阿琵的底圖、滿分版海報、長篇的圖，用過的留著，旅途中沒網路也能用
+          urlPattern: /\/journal\/coast\/[^/]+\.json$|\/assets\/(?:ap|film|long)-[^/]+\.webp$/,
           handler: 'CacheFirst',
           options: { cacheName: 'journal-art', expiration: { maxEntries: 400 }, cacheableResponse: { statuses: [200] } }
         }]

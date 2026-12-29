@@ -17,6 +17,7 @@ import { listPages, readPageCode, savePageDraft } from './pageDrafts.js'
 import { listBookPages, saveBookPageDraft } from './bookPageDrafts.js'
 import { BOOK_BLOCKS, BOOK_PAGE_ID, BOOK_PAGE_LIMITS, BOOK_PAGE_SPEC } from '../../shared/bookPage.js'
 import { saveScript } from './scriptDrafts.js'
+import { LONG_DAYS, LONG_SIZES, longRules } from '../../shared/longBook.js'
 import { KIND_NAMES, LEVEL_NAMES, MOOD_NAMES, playersOf, scriptRules } from '../../shared/scriptBook.js'
 import { PAGE_LIMITS, PAGE_SPEC, pageWarnings, unwrapPage } from '../../shared/pageSpec.js'
 
@@ -178,25 +179,31 @@ async function saveBooklet({ trip_id, page, page_id }, { db, grant, origin, now 
 }
 
 // ---- 祕密行動的劇本殺 ----
-const scriptWant = ({ kind, players, mood, level }) => ({ kind, n: playersOf(kind, players), mood, lv: level })
+const scriptWant = ({ kind, players, mood, level, size, spots }) => {
+    if (kind !== 'long') return { kind, n: playersOf(kind, players), mood, lv: level }
+    if (spots?.length && !LONG_DAYS[spots.length]) throw new ToolError('spots 要給 3 到 6 天，一天一個陣列。沒有景點的那天給空陣列。')
+    return { kind, mood, lv: level, size, spots: spots?.length ? spots : null }
+}
 const getScriptRules = async (args) => ({
-    rules: scriptRules({ ...scriptWant(args), link: true }),
+    rules: (args.kind === 'long' ? longRules : scriptRules)({ ...scriptWant(args), link: true }),
     how: '照規則寫好整本後，用 save_script 送出，參數和這次一樣。退回來會寫哪裡要改，改好再送一次。從頭到尾不要在對話裡說出劇情、角色的祕密或答案，因為使用者也要玩。',
 })
 async function saveBook(args, { db, grant, origin, now }) {
     const r = await saveScript(db, grant.uid, { book: args.book, ...scriptWant(args) }, now, FieldValue.serverTimestamp())
     if (r.problems) throw new ToolError(`還不能玩，請改好整本再送一次，不要在對話裡說出劇情：\n${r.problems.map(x => `- ${x}`).join('\n')}`)
     return {
-        status: 'saved', title: r.title, difficulty: `${r.level} 分（滿分 100）`, open_url: `${origin}/secret?book=${r.id}`,
-        message: '劇本存好了。只告訴使用者名稱和難度，不要說劇情。旅途中到「祕密行動」選「劇本殺」就看得到這一本，大家的手機會一起拿到。',
+        status: 'saved', title: r.title, difficulty: `${r.level} 分（滿分 100）`, open_url: `${origin}/secret?${args.kind === 'long' ? 'long=1&' : ''}book=${r.id}`,
+        message: '劇本存好了。只告訴使用者名稱和難度，不要說劇情。旅途中到「祕密行動」' + (args.kind === 'long' ? '的「長篇劇本殺」' : '選「隨行劇本殺」') + '就看得到這一本，大家的手機會一起拿到。',
     }
 }
 
 const scriptArgs = {
-    kind: z.enum(Object.keys(KIND_NAMES)).default('truth'),
-    players: z.number().int().min(2).max(6).default(3).describe('幾個人玩。crime 固定 4 個人'),
+    kind: z.enum([...Object.keys(KIND_NAMES), 'long']).default('truth'),
+    players: z.number().int().min(2).max(6).default(3).describe('幾個人玩。crime 和 long 固定 4 個角色'),
     mood: z.enum(MOOD_NAMES).default('溫馨'),
     level: z.enum(LEVEL_NAMES).default('普通'),
+    size: z.enum(Object.keys(LONG_SIZES)).default('長一點').describe('只有 long 用。短一點是每人 1000 到 2000 字，長一點是 3000 到 5000 字'),
+    spots: z.array(z.array(z.string().max(60)).max(8)).max(6).optional().describe('只有 long 用。要貼合景點時，照順序給每一天去的景點名稱，3 到 6 天。不貼合就不要給'),
 }
 
 const pageId = z.string().regex(/^p_[a-z0-9]{6,20}$/)
@@ -294,7 +301,7 @@ export const TOOLS = [
         name: 'get_script_rules', scope: SCOPES.pages, run: getScriptRules,
         config: {
             title: '看劇本殺的規則',
-            description: '使用者想要一本新的劇本殺（App 的「祕密行動」，旅伴邊走邊玩）時，先用這個看規則和格式。kind：truth 找真相，2 到 6 個人；crime 抓兇手，有兇手和共犯，剛好 4 個人。使用者沒說的就用預設，不用一直問。',
+            description: '使用者想要一本新的劇本殺（App 的「祕密行動」，旅伴邊走邊玩）時，先用這個看規則和格式。kind：truth 找真相，2 到 6 個人；crime 抓兇手，有兇手和共犯，剛好 4 個人；long 長篇，四個角色、六章，整趟玩 3 到 6 天，可以貼合每天的景點（使用者沒列出景點就用 get_trip 看）。使用者說「長篇」就用 long。使用者沒說的就用預設，不用一直問。',
             inputSchema: z.object({ ...scriptArgs }),
             annotations: { readOnlyHint: true, openWorldHint: false },
         },

@@ -1,6 +1,7 @@
 import { createHash } from 'node:crypto'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { PLACE_KINDS } from '../../../src/data/placeKinds'
+import LONG_BOOK from '../../../src/utils/__tests__/fixtures/longBook.json'
 import { CRIME_BOOK, TRUTH_BOOK } from '../../../src/utils/__tests__/fixtures/scriptBooks'
 
 // 記憶體裡的簡易 Firestore：只實作連接器用到的部分
@@ -319,6 +320,20 @@ describe('Claude 能用的工具', () => {
         expect((await call(access_token, 'get_booklet', { trip_id: 't1' })).pages).toEqual([])
         for (let i = 2; i < 20; i++) await save(TRUTH_BOOK)
         expect((await save(TRUTH_BOOK)).error).toContain('20 本')
+    })
+
+    it('長篇劇本殺：規則帶著景點，貼合景點才存；連結直接打開那一本', async () => {
+        const { access_token } = await connect('amy'), spots = [['櫛田神社', '中洲屋台街'], ['太宰府天滿宮', '九州國立博物館'], ['門司港車站'], ['福岡塔']], want = { kind: 'long', mood: '搞笑', level: '普通', size: '短一點', spots }
+        const { rules } = await call(access_token, 'get_script_rules', want)
+        expect(rules).toContain('第一章：櫛田神社')
+        expect(rules).toContain('save_script')
+        expect((await call(access_token, 'get_script_rules', { ...want, spots: [['a'], ['b']] })).error).toContain('3 到 6 天')
+        const r = await call(access_token, 'save_script', { ...want, book: LONG_BOOK }), q = new URL(r.open_url).searchParams
+        expect(r).toMatchObject({ status: 'saved', title: '今天誰是大福貓', difficulty: '50 分（滿分 100）' })
+        expect(q.get('long')).toBe('1')
+        expect(JSON.parse(store.get(`users/amy/pages/${q.get('book')}`).body).book.kind).toBe('long')
+        expect((await call(access_token, 'save_script', { ...want, spots: undefined, book: LONG_BOOK })).error).toContain('place')
+        expect((await call(access_token, 'save_script', { ...want, book: { title: '空的' } })).error).toContain('還不能玩')
     })
 
     it('提修改不會改到行程；重送只有一份；處理一次就沒了', async () => {
