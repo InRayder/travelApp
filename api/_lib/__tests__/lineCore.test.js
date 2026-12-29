@@ -63,4 +63,13 @@ describe('回答行程', () => {
         expect(s).toContain('還有 8 站')
         expect(s).not.toContain('"text":""')
     })
+    it('「開地圖」跟 App 的導航一樣：先用存好的連結，再用名稱，不用座標', () => {
+        const stop = { title: '抵達博多', location: '都酒店 放行李', time: '15:00', lat: 33.58975, lng: 130.42284 }
+        const map = more => ask('next', trip('九州', '2027-01-04', [[{ ...stop, ...more }]]), '2027-01-04T12:00+09:00')
+        expect(map({})).toContain(`query=${encodeURIComponent('都酒店')}"`)
+        expect(map({ title: '都酒店放行李', location: '' })).toContain(`query=${encodeURIComponent('都酒店')}"`)
+        expect(map({ mapUrl: 'https://maps.app.goo.gl/a' })).toContain('"https://maps.app.goo.gl/a"')
+        // LINE 不收超過 1000 字的網址，整張卡片會送不出去
+        expect(map({ mapUrl: `https://maps.app.goo.gl/${'a'.repeat(1000)}` })).toContain(`query=${encodeURIComponent('都酒店')}"`)
+    })
 })

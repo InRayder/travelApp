@@ -76,8 +76,8 @@ interface Transport {
 }
 
 interface Event {
-  title: string; // 活動或地點名稱
-  location: string; // 詳細地址或位置說明
+  title: string; // 活動或地點名稱，給使用者看，可以寫「飯店放行李」
+  location: string; // Google 地圖上找得到的店名、景點名或地址，導航用它找，不要寫「放行李」這類的事
   lat?: number; // 地理座標：緯度 (選填)
   lng?: number; // 地理座標：經度 (選填)
   mapUrl?: string; // Google Maps 連結 (選填)

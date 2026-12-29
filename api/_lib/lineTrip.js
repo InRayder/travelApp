@@ -8,7 +8,7 @@ import { distanceKm } from '../../shared/places.js'
 import { spanOf } from '../../shared/takeout.js'
 import { taxiLang, taxiLine } from '../../shared/taxi.js'
 import { fetchWeather } from './pushCore.js'
-import { appUrl, button, card, dayTitle, eventsOf, GOLD, mapUrl, nextStop, QUICK, say, sayButton, SOFT, stayOn, text, tripClock } from './lineCore.js'
+import { appUrl, button, card, dayTitle, eventsOf, GOLD, nextStop, QUICK, say, sayButton, SOFT, stayOn, stopMap, text, tripClock } from './lineCore.js'
 
 const titleOf = (trip) => String(trip.title || '我的行程').slice(0, 60)
 const hasPoint = (e) => Number.isFinite(e?.lat) && Number.isFinite(e.lng) && !!(e.lat || e.lng)
@@ -146,7 +146,7 @@ export function backReply(trip, { now, origin, homeZone, name = '' }) {
     } else body.push(text('這是第一晚住的地方。', { size: 'xs', color: SOFT }))
     return card({
         alt: `回飯店：${clip(stay.title, 60)}`, kicker: `${titleOf(trip)}・回飯店`, title: clip(stay.title, 60), body,
-        footer: [sayButton('給司機看', `${name}給司機看`, 'primary'), button('開地圖', mapUrl(stay)), button('打開 Easy Trip', appUrl(origin, '/today'))],
+        footer: [sayButton('給司機看', `${name}給司機看`, 'primary'), button('開地圖', stopMap(stay)), button('打開 Easy Trip', appUrl(origin, '/today'))],
     })
 }
 
@@ -160,13 +160,13 @@ export function taxiReply(trip, { now, origin, homeZone }) {
     if (!addr) return card({
         alt: '還沒有當地文字的地址', kicker: `${titleOf(trip)}・給司機看`, title: clip(stay.title, 60),
         body: [text('還沒有當地文字的地址。到 App 的「會話 → 計程車卡」點這間住宿，按「幫我找」或自己貼上，存好我就能放大給司機看。'), text('急的話先開地圖給司機看。', { size: 'xs', color: SOFT })],
-        footer: [button('開地圖', mapUrl(stay), 'primary'), open],
+        footer: [button('開地圖', stopMap(stay), 'primary'), open],
     })
     const line = taxiLine(taxiLang(trip.destinationId))
     return card({
         alt: `${line} ${clip(name || stay.title, 60)}`, kicker: '給司機看：請載我到這裡', title: line,
         body: [text(name || stay.title, { size: 'xxl', weight: 'bold' }), text(addr, { size: 'xl', weight: 'bold' })],
-        footer: [button('開地圖', mapUrl(stay), 'primary'), open],
+        footer: [button('開地圖', stopMap(stay), 'primary'), open],
     })
 }
 
@@ -191,7 +191,7 @@ async function lotsAround(db, trip, here) {
     const placed = lots.filter(hasPoint).map(l => ({ ...l, km: distanceKm(here, l) })).sort((a, b) => a.km - b.km)
     return { total: lots.length, placed, near: placed.filter(l => l.km <= NEAR_KM) }
 }
-const lotMap = (l) => mapUrl({ lat: l.lat, lng: l.lng, title: l.title })
+const lotMap = (l) => stopMap({ location: [l.title, l.place !== l.title ? l.place : ''].filter(Boolean).join(' ') })
 
 /** 離這裡最近、還沒排的 */
 export async function nearReply(db, trip, here, { now, origin, homeZone }) {
