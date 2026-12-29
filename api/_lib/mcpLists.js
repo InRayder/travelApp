@@ -78,7 +78,7 @@ const guideChange = z.discriminatedUnion('type', [
 ])
 
 /** 給還沒更新的舊版 App 看的：它會當成「不在行程裡」而略過，不會壞掉 */
-const forOldApp = (title) => ({ id: '', day: -1, before: { title, time: '' } })
+export const forOldApp = (title) => ({ id: '', day: -1, before: { title, time: '' } })
 export const newGuide = ({ name, lat, lng, ...more }) => {
     if ((lat === undefined) !== (lng === undefined)) throw new ToolError('lat 和 lng 要一起給。')
     return { type: 'guide', op: 'add', ...forOldApp(name), name, set: clean({ ...more, lat: round6(lat), lng: round6(lng) }) }

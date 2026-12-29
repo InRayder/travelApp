@@ -41,7 +41,7 @@
             </label>
             <label v-if="request.scopes.includes(SCOPES.propose)" class="row cursor-pointer">
               <input v-model="propose" type="checkbox" class="mt-0.5 w-5 h-5 shrink-0 accent-[#E6B422]" data-test="consent-propose">
-              <span><strong>提出修改和新行程</strong><small>{{ app }} 不能直接改。你在這裡看過、按「套用」或「建立行程」才會有</small></span>
+              <span><strong>提出修改和新行程</strong><small>{{ app }} 不能直接改。你在這裡看過、按「套用」或「建立行程」才會有。也能幫你記帳、加票券和會話句</small></span>
             </label>
             <label v-if="request.scopes.includes(SCOPES.pages)" class="row cursor-pointer">
               <input v-model="pages" type="checkbox" class="mt-0.5 w-5 h-5 shrink-0 accent-[#E6B422]" data-test="consent-pages">
@@ -52,7 +52,7 @@
               <span><strong>也看備註</strong><small>每一站的備註和攻略的「我的筆記」。有寫訂位代號或電話，就不要開</small></span>
             </label>
           </div>
-          <p class="mt-3 text-sm leading-relaxed text-[#5F5A50]">確認碼、花費、收款帳號、信用卡、日記和票券照片都不會給。{{ app }} 看到的內容會留在你和它的對話裡。要停掉，到「設定 → 已連接的服務」按「中斷」。</p>
+          <p class="mt-3 text-sm leading-relaxed text-[#5F5A50]">確認碼、記過的花費、收款帳號、信用卡、日記和票券照片都不會給。{{ app }} 看到的內容會留在你和它的對話裡。要停掉，到「設定 → 已連接的服務」按「中斷」。</p>
           <p v-if="error" class="mt-3 text-sm font-bold text-[#A33D2B]" role="alert" data-test="consent-error">{{ error }}</p>
           <button type="button" class="btn bg-[#E6B422]" :disabled="busy" data-test="consent-allow" @click="allow">{{ busy ? '連接中…' : '允許' }}</button>
         </template>
