@@ -16,6 +16,7 @@ import { seedDisplay } from '../services/displayPrefs'
 import { loadDeviceAiSettings, resolveAiSettings, saveDeviceAiSettings, stripAiSettings } from './tripCore/deviceAi'
 import { saveHooks } from './tripCore/saveHooks'
 import { useNotificationStore } from './notification'
+import { samePreTripTask } from '../data/countdownTasks'
 import { budgetStatus, crossedBudget } from '../utils/budget'
 import { withRates } from '../utils/rates'
 import { mergeExpense } from '../utils/expenseMerge'
@@ -212,11 +213,15 @@ export const useTripStore = defineStore('trip', {
                 const item = category.items.find(i => i.id === itemId)
                 if (item) {
                     item.checked = !item.checked
+                    // 行前準備裡同一件事的另一種寫法一起勾，今天頁才不會對不上
+                    if (categoryId === 'pre-trip') {
+                        for (const i of category.items) if (samePreTripTask(i.text, item.text)) i.checked = item.checked
+                    }
                     this.saveData()
                 }
             }
         },
-        /** 出發倒數任務打勾／取消：寫進「行前準備」清單（沒有就新增那一項） */
+        /** 出發倒數任務打勾／取消：寫進「行前準備」清單（同一件事的不同寫法也算，都沒有才新增） */
         setPreTripTask(text: string, checked: boolean) {
             if (!this.guardEdit()) return
             let category = this.checklists.find(c => c.id === 'pre-trip')
@@ -224,8 +229,8 @@ export const useTripStore = defineStore('trip', {
                 category = { id: 'pre-trip', name: '行前準備', items: [] }
                 this.checklists.unshift(category)
             }
-            const item = category.items.find(i => i.text === text)
-            if (item) item.checked = checked
+            const same = category.items.filter(i => samePreTripTask(i.text, text))
+            if (same.length) same.forEach(i => { i.checked = checked })
             else category.items.push({ id: crypto.randomUUID(), text, checked })
             this.saveData()
         },

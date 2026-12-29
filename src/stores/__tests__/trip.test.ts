@@ -564,3 +564,29 @@ describe('旅伴 ID', () => {
         expect(store.travelerList).toEqual([{ id: '小明', name: '小明' }, { id: '阿華', name: '阿華' }])
     })
 })
+
+describe('行前準備和今天頁的倒數任務同步', () => {
+    const preTrip = (store: ReturnType<typeof useTripStore>) => store.checklists.find(c => c.id === 'pre-trip')!.items
+    const setup = (texts: string[]) => {
+        const store = useTripStore()
+        store.checklists = [{ id: 'pre-trip', name: '行前準備', items: texts.map((text, i) => ({ id: `${i}`, text, checked: false })) }]
+        return store
+    }
+    it('今天頁勾了，清單裡寫法不同的同一件事也勾，不會多一條', () => {
+        const store = setup(['檢查護照有效期', '自己加的'])
+        store.setPreTripTask('檢查護照有效期（6 個月以上）', true)
+        expect(preTrip(store).map(i => i.checked)).toEqual([true, false])
+        store.setPreTripTask('檢查護照有效期（6 個月以上）', false)
+        expect(preTrip(store).map(i => i.checked)).toEqual([false, false])
+    })
+    it('以前留下的重複項目，在清單勾一條另一條也跟著', () => {
+        const store = setup(['購買旅遊保險', '買旅遊保險', '訂好機票與住宿'])
+        store.toggleChecklistItem('pre-trip', '0')
+        expect(preTrip(store).map(i => i.checked)).toEqual([true, true, false])
+    })
+    it('清單沒有那件事才新增', () => {
+        const store = setup(['檢查護照有效期'])
+        store.setPreTripTask('看當地天氣，決定要帶的衣服', true)
+        expect(preTrip(store)).toHaveLength(2)
+    })
+})

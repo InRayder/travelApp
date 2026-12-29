@@ -369,7 +369,7 @@ import PhoneToday from '../components/phone/PhoneToday.vue'
 import TripSwitcherModal from '../components/TripSwitcherModal.vue'
 import { dateText } from '../utils/dayLabel'
 import { expensesInCurrency } from '../utils/settlementUtil'
-import { COUNTDOWN_TASKS, TAX_REFUND_URL, tasksFor } from '../data/countdownTasks'
+import { COUNTDOWN_TASKS, TAX_REFUND_URL, samePreTripTask, tasksFor } from '../data/countdownTasks'
 import RefundSheet from '../components/refund/RefundSheet.vue'
 import { useRefunds } from '../components/refund/useRefunds'
 import { listBookings, shortDate } from '../utils/booking'
@@ -554,7 +554,7 @@ const staysAndFlightsBooked = computed(() => {
   return list.length > 0 && list.every(e => e.booking?.status === 'booked')
 })
 const BOOKING_TASK = COUNTDOWN_TASKS.find(t => t.id === 'booking')?.text
-const isTaskDone = (text: string) => (text === BOOKING_TASK && staysAndFlightsBooked.value) || preTripItems.value.some(i => i.text === text && i.checked)
+const isTaskDone = (text: string) => (text === BOOKING_TASK && staysAndFlightsBooked.value) || preTripItems.value.some(i => i.checked && samePreTripTask(i.text, text))
 const countdownDone = computed(() => countdownTasks.value.filter(t => isTaskDone(t.text)).length)
 /** 收行李：下面「出發前該做的事」還剩幾件；有待訂的預訂也算一件 */
 const packing = computed(() => {
