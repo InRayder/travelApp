@@ -55,6 +55,7 @@
       <h2>{{ who(item.by) }}找到一樣東西</h2>
       <div class="thing"><b>{{ item.n }}</b><p>{{ item.h }}</p></div>
       <template v-if="g.said[s.n] !== undefined"><p>{{ who(item.on) }}說了一句真話：</p><blockquote>「{{ item.say[g.said[s.n]] }}」</blockquote><button type="button" class="go" data-test="long-next" @click="next">下一步</button></template>
+      <template v-else-if="shut"><p>已經揭曉了，這樣東西沒有拿去問。</p><button type="button" class="go" data-test="long-next" @click="next">下一步</button></template>
       <template v-else-if="!g.cast[item.on]"><p>這樣東西跟{{ b.roles[item.on] }}有關。被問到的人，一定要說一句真話。</p><button type="button" class="go" :disabled="busy" data-test="long-ask" @click="run(() => askBot(doc, b, s.k === 'item' ? s.n : 0))">問{{ b.roles[item.on] }}</button></template>
       <template v-else-if="here.includes(item.on)">
         <button v-if="here.length > 1 && !opened" type="button" class="go" data-test="long-open" @click="opened = true">把手機交給{{ who(item.on) }}，挑一句真話</button>
@@ -73,8 +74,9 @@
       <h2>今晚的檢查</h2><p class="m">{{ g.players.length > 1 ? '大家一起討論，一支手機回答就好。' : '' }}{{ hard ? '答案最後一晚才公布，之前都可以改。' : '只能答一次。' }}</p>
       <h4 v-if="b.era" class="era">問的是{{ thenOf(b, s.c) }}</h4>
       <h3>{{ check[1] }}</h3>
-      <div class="opts"><button v-for="(t, i) in check[2]" :key="i" type="button" :disabled="busy || (!hard && saved !== undefined)" :class="hard || saved === undefined ? '' : i === check[3] ? 'yes' : i === saved ? 'no' : ''" :aria-pressed="(hard || saved === undefined) && (pick ?? saved) === i" :data-test="`long-check-${i}`" @click="pick = i">{{ t }}</button></div>
+      <div class="opts"><button v-for="(t, i) in check[2]" :key="i" type="button" :disabled="busy || shut || (!hard && saved !== undefined)" :class="hard || saved === undefined ? '' : i === check[3] ? 'yes' : i === saved ? 'no' : ''" :aria-pressed="(hard || saved === undefined) && (pick ?? saved) === i" :data-test="`long-check-${i}`" @click="pick = i">{{ t }}</button></div>
       <template v-if="!hard && saved !== undefined"><p>{{ saved === check[3] ? '答對了，全隊 1 顆星。' : '可惜，不是。' }}{{ check[4] }}</p><button type="button" class="go" data-test="long-next" @click="next">下一步</button></template>
+      <template v-else-if="shut"><p>已經揭曉了，不能再改。</p><button type="button" class="go" data-test="long-next" @click="next">下一步</button></template>
       <button v-else type="button" class="go" :disabled="busy || (pick ?? saved) === undefined" data-test="long-check-go" @click="sendCheck">{{ (pick ?? saved) === undefined ? '先選一個' : '就選這個' }}</button>
     </template>
 
@@ -86,6 +88,8 @@
       <button type="button" class="go" data-test="long-next" @click="next">{{ s.d < g.days - 1 ? '睡覺，明天見' : '下一步' }}</button>
     </template>
 
+    <!-- 旅伴按了「不等了」：答案收不進去，讓他直接去看結局 -->
+    <div v-else-if="s.k === 'final' && shut" class="gate" data-test="long-shut"><h2>已經揭曉了</h2><p>{{ waiting.includes(g.cast[s.r]) ? `${here.length > 1 ? who(s.r) : '你'}還沒交，這次由程式代答。` : '答案已經交了。' }}</p><button type="button" class="go" data-test="long-next" @click="next">去看結局</button></div>
     <template v-else-if="s.k === 'final'">
       <h2>最後一晚</h2><p class="m">跟你有關的那題不用答。想不起來，就翻記錄或看筆記，筆記裡可以先把不可能的劃掉。交出去就不能改。</p>
       <template v-for="q in asks" :key="q"><h3>{{ b.finals[q].q }}</h3><div class="opts" :class="b.finals[q].o ? 'one' : 'three'"><button v-for="[t, i] in choices(b, q, s.r)" :key="i" type="button" :aria-pressed="draft[q] === i" :class="notes.cut[q]?.includes(i) ? 'cut' : ''" :data-test="`long-final-${q}-${i}`" @click="draft[q] = i">{{ t }}</button></div></template>
@@ -178,6 +182,8 @@ const send = () => run(async () => {
   next()
 })
 const waiting = computed(() => props.g.players.filter(u => !props.g.voted.includes(u)))
+/** 揭曉後就不收答案了。還沒看到這裡的人要能一路往下看 */
+const shut = computed(() => props.g.phase !== 'play')
 // 揭曉了就自己往下走
 watch(() => props.step.k === 'wait' && props.g.phase === 'done', yes => { if (yes) next() }, { immediate: true })
 const choice = (q: number, i: number) => props.book.finals[q].o?.[i] ?? props.book.roles[i] ?? '沒有作答'

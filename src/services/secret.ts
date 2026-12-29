@@ -143,6 +143,13 @@ async function patchDay(date: string, p: Patch) {
   if (offline.value) { applyPatch(secret.days[date] as unknown as Record<string, unknown>, p); save(); return }
   await cloud((_db, fs, at) => fs.updateDoc(at(date), Object.fromEntries(Object.entries(p).map(([k, v]) => [k, v instanceof Add ? fs.arrayUnion(...v.list) : plain(v)]))))
 }
+/** 兩支手機同時按揭曉、看結局：旅伴的先存好了就用他的，不算失敗 */
+export async function firstWins(id: string, to: 'reveal' | 'done', run: () => Promise<unknown>) {
+  try { await run() } catch (e) {
+    const now = offline.value ? '' : await cloud(async (_db, fs, at) => (await fs.getDoc(at(id))).data()?.phase).catch(() => '')
+    if (now !== to && now !== 'done') throw e
+  }
+}
 type Priv = 'hands' | 'cards' | 'votes'
 const SUB: Record<Priv, string> = { hands: 'hand', cards: 'card', votes: 'vote' }
 async function put<K extends Priv>(date: string, kind: K, uid: string, v: Box[K][string]) {
@@ -372,7 +379,7 @@ export async function castVote(date: string, uid: string, v: Omit<SecretVote, 'v
   if (secret.kind === 'demo') botVotes(date)
 }
 export async function revealDay(date: string) {
-  await patchDay(date, { phase: 'reveal' })
+  await firstWins(date, 'reveal', () => patchDay(date, { phase: 'reveal' }))
   await pull(date)
 }
 export const judgeTask = (date: string, target: string, voter: string, ok: boolean) => patchDay(date, { [`judge.${target}.${voter}`]: ok })
@@ -380,7 +387,7 @@ export async function finishDay(date: string) {
   await pull(date)
   const d = secret.days[date]
   if (!d || d.phase !== 'reveal') return
-  await patchDay(date, { phase: 'done', end: settle(d, boxOn(date)) })
+  await firstWins(date, 'done', () => patchDay(date, { phase: 'done', end: settle(d, boxOn(date)) }))
 }
 /** 明天有補給箱的人 */
 export const nextBox = (d: SecretDay) => boxOf([d], d.players)
