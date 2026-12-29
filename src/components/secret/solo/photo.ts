@@ -1,4 +1,5 @@
 /** 小挑戰用的照片：裁成正方形、算顏色、挑一格。全部在手機上算，不上傳 */
+import { dollSvg, shade } from '../../mascot/doll'
 import { CITY, NIGHT } from '../parts'
 
 export const SIZE = 720
@@ -46,6 +47,22 @@ export async function pickTile(url: string, n: number, flip: boolean): Promise<n
   }
   rank.sort((a, b) => b[0] - a[0])
   return rank[Math.floor(Math.random() * Math.min(rank.length, n))][1]
+}
+/** 把他的影子藏進照片裡：找東西多的地方，太空的一眼就看到。回傳新照片和位置（0 到 1） */
+export async function hideHim(url: string): Promise<{ url: string; pos: [number, number] }> {
+  const { c, g } = canvas(), h = SIZE * .15, w = h * .84, best = { s: -1, x: 0, y: 0, m: 0 }
+  g.drawImage(await loadImg(url), 0, 0, SIZE, SIZE)
+  for (let i = 0; i < 14; i++) {
+    const x = SIZE * (.12 + Math.random() * .76), y = SIZE * (.12 + Math.random() * .76), d = g.getImageData(x - w / 2, y - h / 2, w, h).data
+    let a = 0, b = 0, n = 0
+    for (let k = 0; k < d.length; k += 64) { const v = d[k] * .3 + d[k + 1] * .59 + d[k + 2] * .11; a += v; b += v * v; n++ }
+    const m = a / n, s = Math.min(45, Math.sqrt(Math.max(0, b / n - m * m))) + Math.random() * 12
+    if (s > best.s) Object.assign(best, { s, x, y, m })
+  }
+  const svg = shade(dollSvg({}), best.m < 95 ? '#CFC8EA' : '#2B2A45')
+  g.globalAlpha = .5
+  g.drawImage(await loadImg(`data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`), best.x - w / 2, best.y - h / 2, w, h)
+  return { url: c.toDataURL('image/jpeg', .85), pos: [best.x / SIZE, best.y / SIZE] }
 }
 /** 範例行程用的照片 */
 export function samplePic(k: 'color' | 'view', c = '#C8372D'): string {

@@ -16,7 +16,8 @@
     <SoloGifts v-else-if="g.end" :g="g" :fresh="fresh" />
     <SoloReveal v-else-if="sub === 'reveal' && last" :g="g" :d="last" @done="sub = ''" />
     <SoloNight v-else-if="sub === 'night' && d && !d.done" :d="d" :now="now" @step="emit('top')" @done="sub = 'reveal'" />
-    <component :is="TASK[d.l[at].k]" v-else-if="sub === 'task' && d && d.l[at]" :key="`${at}${d.l[at].k}`" :l="d.l[at]" :gap="gapOf(d, at)" @done="done" @none="none" />
+    <component :is="TASK[d.l[at].k as keyof typeof TASK]" v-else-if="sub === 'task' && d && d.l[at]" :key="`${at}${d.l[at].k}`" :l="d.l[at]" :gap="gapOf(d, at)" @done="done" @none="none" />
+    <TaskFrame v-else-if="sub === 'film' && d" :key="`film${pickN}`" :l="{ o: 0, k: 'shoot', n: pickN }" extra @done="filmed" @other="nextFilm" />
     <SoloLetter v-else-if="d && open >= 0" :key="open" :d="d" :i="open" :now="now" @go="at = open; sub = 'task'" @skipped="emit('top')" />
     <template v-else-if="last && (d?.done || !d) && (soloMeet(now) || d?.done)">
       <h2 class="text-2xl font-black">{{ d?.done ? '今天的明信片' : '最後一張明信片' }}</h2>
@@ -27,6 +28,7 @@
     <p v-else-if="!soloToday(now) && !d" class="box">旅途中才會收到信。{{ g.days.length ? '以前的信在下面。' : '' }}</p>
     <SoloRoad v-else :g="g" :d="d" :date="soloToday(now)" :dark="!!d && soloDark(d, now)" @collect="collect" @night="allLetters(now); sub = 'night'" />
 
+    <section v-if="g?.film && !sub && open < 0 && canFilm(g, d)" class="box !text-left grid gap-2"><p><b>他還有 {{ filmLeft(g).length }} 張照片沒拍好。</b>想拍就繼續拍，沒有星星，照片會接進底片。</p><button type="button" class="btn line" data-test="solo-more" @click="nextFilm(); sub = 'film'">再補拍一張</button></section>
     <p v-if="msg" class="note n" role="status">{{ msg }}</p>
     <div v-if="g?.film && !sub && g.days.some(x => x.done)" class="grid gap-1 pt-2 justify-items-center"><button type="button" class="min-h-11 font-bold underline underline-offset-4" data-test="solo-open-book" @click="sub = 'book'">翻以前的信和明信片</button></div>
     <button v-if="g?.film && !sub && open < 0" type="button" class="min-h-11 text-[15px] underline underline-offset-4 opacity-80" data-test="solo-quit" @click="quit">{{ sure ? `信、照片和進度都會刪掉，真的要${g.end ? '重新開始' : '不玩了'}？再按一次` : g.end ? '從頭再玩一次' : '不玩了' }}</button>
@@ -37,8 +39,8 @@
 import { computed, ref, watch, type Component } from 'vue'
 import { soloPart, type SoloTaskId } from '../../../data/soloClues'
 import { secret } from '../../../services/secret'
-import { allLetters, finishTask, gapOf, meetSolo, nextLetter, openMail, putShot, quitSolo, soloDark, soloDay, soloGame, soloMeet, soloToday, stopHere, soloBox, swapTask, touchSolo } from '../../../services/solo'
-import { slotsFor, type SoloDone } from '../../../utils/solo'
+import { allLetters, finishTask, gapOf, meetSolo, moreFilm, nextLetter, openMail, putShot, quitSolo, soloDark, soloDay, soloGame, soloMeet, soloToday, stopHere, soloBox, swapTask, touchSolo } from '../../../services/solo'
+import { canFilm, filmLeft, slotsFor, type SoloDone } from '../../../utils/solo'
 import SoundButton from '../SoundButton.vue'
 import SoloBook from './SoloBook.vue'
 import SoloEnvelope from './SoloEnvelope.vue'
@@ -52,15 +54,18 @@ import SoloReveal from './SoloReveal.vue'
 import SoloRoad from './SoloRoad.vue'
 import SoloStart from './SoloStart.vue'
 import TaskEyes from './TaskEyes.vue'
+import TaskFrame from './TaskFrame.vue'
 import TaskPhoto from './TaskPhoto.vue'
 import TaskSense from './TaskSense.vue'
+import TaskShot from './TaskShot.vue'
+import TaskSketch from './TaskSketch.vue'
 import TaskWord from './TaskWord.vue'
 import './solo.css'
 
-const TASK: Record<SoloTaskId, Component> = { color: TaskPhoto, flip: TaskPhoto, where: TaskPhoto, eyes: TaskEyes, point: TaskSense, tea: TaskSense, far: TaskWord, coin: TaskWord, say: TaskWord }
+const TASK: Record<Exclude<SoloTaskId, 'tea'>, Component> = { color: TaskPhoto, flip: TaskPhoto, where: TaskPhoto, hide: TaskShot, puzzle: TaskShot, shoot: TaskFrame, sketch: TaskSketch, eyes: TaskEyes, point: TaskSense, far: TaskWord, coin: TaskWord, say: TaskWord }
 const props = defineProps<{ now: Date }>()
 const emit = defineEmits<{ close: []; top: [] }>()
-const g = soloGame, sub = ref<'' | 'task' | 'night' | 'reveal' | 'meet' | 'book'>(''), at = ref(0), sure = ref(false), mail = ref(false), fresh = ref(false), msg = ref('')
+const g = soloGame, sub = ref<'' | 'task' | 'film' | 'night' | 'reveal' | 'meet' | 'book'>(''), at = ref(0), sure = ref(false), mail = ref(false), fresh = ref(false), msg = ref('')
 const d = computed(() => soloDay(props.now)), open = computed(() => d.value && !d.value.done ? d.value.l.findIndex(l => l.star === undefined) : -1)
 if (soloBox.go && open.value >= 0) { at.value = open.value; sub.value = 'task' }
 soloBox.go = false
@@ -76,6 +81,14 @@ async function done(star: number, r: SoloDone, pic?: string) {
   if (pic) await putShot(d.value!.d, at.value, pic)
   finishTask(at.value, props.now, star, r)
   sub.value = ''
+}
+/** 再補拍一張：從還沒拍過的題目挑，換題目時不挑同一張 */
+const pickN = ref(0)
+function nextFilm() { const l = filmLeft(g.value!), o = l.filter(n => n !== pickN.value), from = o.length ? o : l; pickN.value = from[Math.floor(Math.random() * from.length)] }
+async function filmed(_: number, r: SoloDone, pic: string) {
+  await moreFilm(d.value!.d, pickN.value, r, pic)
+  sub.value = ''
+  msg.value = '收進底片了。旅程回顧裡看得到整捲。'
 }
 function none() {
   swapTask(at.value, props.now, true)

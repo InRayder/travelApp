@@ -5,7 +5,7 @@
 import { computed, reactive, watch } from 'vue'
 import { useAuthStore } from '../stores/auth'
 import { useTripStore } from '../stores/trip'
-import { LETTERS, MAX_SWAP, canMeet, drawTask, gapKm, newDay, newLetter, newSolo, readSolo, type SoloDay, type SoloDone, type SoloGame, type SoloLetter, type SoloMail } from '../utils/solo'
+import { LETTERS, MAX_SWAP, MORE, canMeet, drawTask, gapKm, newDay, newLetter, newSolo, readSolo, type SoloDay, type SoloDone, type SoloGame, type SoloLetter, type SoloMail } from '../utils/solo'
 import { dayIsoDate, tripPhase } from '../utils/today'
 import { openIdb } from '../utils/idb'
 import { voterName } from './ideaPool'
@@ -130,6 +130,7 @@ export function swapTask(i: number, now: Date, free = false) {
   const g = solo.g, d = soloDay(now)
   if (!g || !d || (!free && d.swap >= MAX_SWAP)) return
   d.l[i].seen = true
+  if (d.l[i].k === 'shoot') d.nofilm = true
   if (free) noSensor = true
   deal(g, d, i, now)
   if (!free) d.swap++
@@ -139,6 +140,15 @@ export function finishTask(i: number, now: Date, star: number, r?: SoloDone) {
   const d = soloDay(now)
   if (!d?.l[i]) return
   Object.assign(d.l[i], { star, seen: true, ...(r ? { r } : {}) })
+  save()
+}
+/** 再補拍一張：照片先存好，再記下來 */
+export async function moreFilm(date: string, n: number, r: SoloDone, pic: string) {
+  const d = solo.g?.days.find(x => x.d === date)
+  if (!d) return
+  const i = d.more?.length || 0
+  await putShot(date, MORE + i, pic)
+  d.more = [...d.more || [], { o: 0, k: 'shoot', n, star: 0, seen: true, r }]
   save()
 }
 /** 天黑了：還沒收到的信一起收下，沒做的算跳過 */

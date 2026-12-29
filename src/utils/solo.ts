@@ -2,16 +2,16 @@
  * 一個人的祕密行動「昨天的旅人」：一天三封信、三個小挑戰，晚上猜寫信的人身上一樣東西。純函式。
  * 存取在 services/solo.ts，信的內容在 data/soloClues.ts。
  */
-import { SOLO_COLORS, SOLO_OPEN, SOLO_PARTS, SOLO_SAYS, SOLO_TASKS, soloPart, type SoloSlot, type SoloTaskId } from '../data/soloClues'
+import { SOLO_COLORS, SOLO_FRAMES, SOLO_OPEN, SOLO_PARTS, SOLO_SAYS, SOLO_TASKS, soloPart, type SoloSlot, type SoloTaskId } from '../data/soloClues'
 import type { SoloFact } from './secretAward'
 import { distanceKm } from '../services/tripCheck'
 
 /** 挑戰的結果：找到哪個顏色、有幾成、閉眼幾毫秒、聽到什麼、猜多遠、指歪幾度、硬幣、寫的話 */
-export interface SoloDone { c?: number; pct?: number; ms?: number; snd?: number[]; km?: number; off?: number; coin?: string; t?: string; pic?: boolean }
+export interface SoloDone { c?: number; pct?: number; ms?: number; snd?: number[]; km?: number; off?: number; coin?: string; t?: string; pic?: boolean; /** 拼圖換了幾次 */ got?: number; /** 照片是橫的 */ wide?: boolean }
 export interface SoloLetter { /** 開頭那句 */ o: number; k: SoloTaskId; /** 顏色、要說的話，第幾個 */ n: number; /** 沒做是 undefined，跳過是 0 */ star?: number; seen?: boolean; r?: SoloDone; at?: string; la?: number; ln?: number; /** 行程上的那一站 */ ev?: string }
 /** 一題：a 答案、o 六個選項、c 三封信的線索是第幾條、x 劃掉的 */
 export interface SoloAsk { s: SoloSlot; a: string; o: string[]; c: number[]; x: string[]; won?: boolean }
-export interface SoloDay { d: string; q: SoloAsk[]; l: SoloLetter[]; swap: number; say: string; done: boolean }
+export interface SoloDay { d: string; q: SoloAsk[]; l: SoloLetter[]; swap: number; /** 今天把「補拍他的底片」換掉了 */ nofilm?: boolean; /** 拍完還想拍的底片，沒有星星 */ more?: SoloLetter[]; say: string; done: boolean }
 export interface SoloMail { t: string; from: string; d: string }
 export interface SoloGame { v: 1; city: string; name: string; mood: number; /** 哪天開始、行程最後一天 */ start: string; last: string; /** 這趟打算猜幾樣 */ plan: number; on: Record<SoloSlot, string>; order: SoloSlot[]; days: SoloDay[]; film?: boolean; bye?: string; end?: string; /** 上一趟寄來的信 */ mail?: SoloMail; mailed?: string }
 
@@ -64,19 +64,30 @@ export const newDay = (g: SoloGame, date: string, r: Rand = Math.random): SoloDa
 export const canMeet = (g: SoloGame, date: string) => !g.end && !g.days.some(d => !d.done) && (asked(g).length >= g.plan || date > g.last || (date === g.last && g.days.some(d => d.d === date)))
 
 export interface TaskAt { hour: number; /** 知道上一站和這一站在哪裡，而且夠遠 */ gap: boolean; sensor: boolean }
-/** 抽一個挑戰：今天出過的不要，整趟出過的少抽一點 */
+/** 底片以外要拍照的，一天最多一個 */
+const PHOTO: SoloTaskId[] = ['color', 'flip', 'where', 'hide', 'puzzle']
+/** 抽一個挑戰：每天一定有一張底片要補拍，排在第幾封隨機；其他的今天出過的不要，整趟出過的少抽一點。要拍照的一天最多兩個 */
 export function drawTask(g: SoloGame, day: SoloDay, at: TaskAt, not: SoloTaskId[] = [], r: Rand = Math.random): SoloTaskId {
-  const fits = SOLO_TASKS.map(t => t.id).filter(id => id === 'say' ? g.mood === 2 : id === 'coin' ? g.mood > 0 && at.hour >= 7 && at.hour < 16 : id === 'point' ? at.gap && at.sensor : id === 'far' ? at.gap : id === 'tea' ? at.sensor : true)
+  const fits = SOLO_TASKS.map(t => t.id).filter(id => id === 'shoot' ? false : id === 'say' ? g.mood === 2 : id === 'coin' ? g.mood > 0 && at.hour >= 7 && at.hour < 16 : id === 'point' ? at.gap && at.sensor : id === 'far' ? at.gap : !(PHOTO.includes(id) && day.l.some(l => PHOTO.includes(l.k))))
   const today = [...day.l.map(l => l.k), ...not], fresh = fits.filter(id => !today.includes(id)), used = (id: SoloTaskId) => g.days.flatMap(d => d.l).filter(l => l.k === id).length
   // 熱鬧一點：一天一定有一次開口
   if (g.mood === 2 && fresh.includes('say') && day.l.length === LETTERS - 1) return 'say'
+  // 剩幾封可以放底片，越後面越一定
+  const room = LETTERS - day.l.length - (g.mood === 2 && fresh.includes('say') ? 1 : 0)
+  if (!day.nofilm && !today.includes('shoot') && r() * room < 1) return 'shoot'
   const least = Math.min(...fresh.map(used))
   return pick(fresh.filter(id => used(id) === least), r)
 }
 export const newLetter = (g: SoloGame, k: SoloTaskId, r: Rand = Math.random): Pick<SoloLetter, 'o' | 'k' | 'n'> => {
-  const had = g.days.flatMap(d => d.l), fresh = SOLO_OPEN.map((_, i) => i).filter(i => !had.some(l => l.o === i)), seen = (i: number) => had.some(l => l.k === k && l.n === i), n = Array.from({ length: k === 'say' ? SOLO_SAYS.length : SOLO_COLORS.length }, (_, i) => i), left = n.filter(i => !seen(i))
+  const had = g.days.flatMap(d => [...d.l, ...d.more || []]), fresh = SOLO_OPEN.map((_, i) => i).filter(i => !had.some(l => l.o === i)), seen = (i: number) => had.some(l => l.k === k && l.n === i), n = Array.from({ length: k === 'say' ? SOLO_SAYS.length : k === 'shoot' ? SOLO_FRAMES.length : SOLO_COLORS.length }, (_, i) => i), left = n.filter(i => !seen(i))
   return { o: pick(fresh.length ? fresh : SOLO_OPEN.map((_, i) => i), r), k, n: pick(left.length ? left : n, r) }
 }
+/** 還沒拍過的底片題目 */
+export const filmLeft = (g: SoloGame) => { const had = g.days.flatMap(d => [...d.l, ...d.more || []]).filter(l => l.k === 'shoot').map(l => l.n); return SOLO_FRAMES.map((_, i) => i).filter(i => !had.includes(i)) }
+/** 今天的底片拍過了（或換掉了），還有題目，就能再補拍 */
+export const canFilm = (g: SoloGame, d?: SoloDay) => !!d && !g.end && (d.nofilm || d.l.some(l => l.k === 'shoot' && l.star !== undefined)) && filmLeft(g).length > 0
+/** 多拍的照片存在第幾格，跟三封信的分開 */
+export const MORE = 10
 /** 第 i 封信的內容：一句日記，再加每一題的線索 */
 export const letterText = (d: SoloDay, i: number) => [...(d.l[i] ? [SOLO_OPEN[d.l[i].o]] : []), ...d.q.map(q => soloPart(q.s).clues[q.c[i]].t)]
 /** 揭曉時說明：一條一條看，剩下哪幾個 */
@@ -118,5 +129,7 @@ export function readSolo(raw: unknown): SoloGame | null {
   const g = raw as SoloGame | null
   if (!g || g.v !== 1 || typeof g.start !== 'string' || typeof g.last !== 'string' || !Array.isArray(g.days) || !g.on) return null
   const good = SOLO_PARTS.every(p => p.items.includes(g.on[p.s])) && g.days.every(d => Array.isArray(d.q) && Array.isArray(d.l) && d.q.every(q => soloPart(q.s) && q.c.every(c => soloPart(q.s).clues[c])))
+  // 端一杯茶拿掉了，還沒做的換成速寫
+  if (good) for (const d of g.days) for (const l of d.l) if (l.k === 'tea' && l.star === undefined) l.k = d.l.some(x => x.k === 'sketch') ? 'hide' : 'sketch'
   return good ? g : null
 }
