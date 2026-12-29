@@ -21,7 +21,19 @@ describe('toShared', () => {
     it('私人的東西、日期、住宿、清單預設都不在裡面', () => {
         const text = JSON.stringify(toShared(src(), { stays: false, guides: true, lists: false }))
         for (const s of ['小美', '2027', '1/6', '1/7', '旅館', '祇園', 'ABC123', '8812', 'booking.com', 't.co', 'SAVE10', '7車', '私人', 'base64', '我的筆記', 'evil', 'visited', '胃藥', 'done']) expect(text).not.toContain(s)
-        for (const s of ['清水寺', '錦市場', '嵐山', '一日券', '舞台', 'tabelog', '"trainNumber":"1"']) expect(text).toContain(s)
+        for (const s of ['清水寺', '錦市場', '嵐山', '一日券', '舞台', 'tabelog', ]) expect(text).toContain(s)
+    })
+    it('沒勾住宿：入住後又去別的地方，隔天第一站的交通也不給；飛機照給', () => {
+        const walk = (dep: string) => [{ type: 'walk', dep }], s = src() as unknown as { days: { events: Record<string, unknown>[] }[]; backups: Record<string, unknown>[] }
+        s.days[0].events.push({ title: '居酒屋', location: '', category: 'food', time: '19:00', cost: 0, transports: walk('甲') }, { title: '夜景', location: '', category: 'fun', time: '21:00', cost: 0, transports: walk('乙') })
+        s.days[1].events[0].transports = [...walk('丙'), { type: 'flight', flightNo: 'BR105' }]
+        s.backups[0].transports = walk('丁')
+        const t = toShared(s as unknown as CopySource, { stays: false, guides: false, lists: false }), text = JSON.stringify(t)
+        for (const x of ['甲', '丙', '丁']) expect(text).not.toContain(x)
+        expect(text).toContain('乙')
+        expect(t.days[1].events[0].transports).toEqual([expect.objectContaining({ flightNo: 'BR105' })])
+        const all = JSON.stringify(toShared(s as unknown as CopySource, { stays: true, guides: false, lists: false }))
+        for (const x of ['甲', '乙', '丙', '丁']) expect(all).toContain(x)
     })
     it('勾了住宿和清單才給；訂房連結、備註還是不給', () => {
         const t = toShared(src(), { stays: true, guides: false, lists: true }), text = JSON.stringify(t)

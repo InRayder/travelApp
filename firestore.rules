@@ -611,12 +611,16 @@ service cloud.firestore {
         allow delete: if signedIn() && trip().ownerId == me();
 
         match /hand/{uid} {
+          // 接頭的每一格只能是數字
+          function ints(l, n) { return l is list && l.size() == n && l.join(',').matches('^-?[0-9]{1,3}(,-?[0-9]{1,3})*$'); }
+          function pinOk(p) { return p.keys().hasOnly(['f', 'c', 'k', 'e', 'l']) && ints(p.f, 2) && ints(p.c, 3) && p.k is bool && ints(p.e, 9) && ints(p.l, 3); }
           allow read: if isMemberOf(trip()) && (me() == uid || day().phase != 'play');
           allow create: if dealing() && uid in newDay().players
             && request.resource.data.keys().hasOnly(['v', 'spy', 'slot', 'deck', 'swap', 'lv', 'meal', 'cards', 'say', 'mine', 'pin', 'pg', 'lie'])
             && request.resource.data.get('say', []) is list && request.resource.data.get('say', []).size() <= 3 && shortText(request.resource.data.get('mine', ''), 80)
             // 接頭的暗號和票根、拆彈的說明書
             && request.resource.data.get('pin', {}) is map && request.resource.data.get('pin', {}).size() <= 5
+            && (!('pin' in request.resource.data) || pinOk(request.resource.data.pin))
             && request.resource.data.get('pg', []) is list && request.resource.data.get('pg', []).size() <= 3 && request.resource.data.get('lie', []) is list && request.resource.data.get('lie', []).size() <= 3
             && request.resource.data.spy is bool && shortText(request.resource.data.slot, 12)
             && request.resource.data.deck is list && request.resource.data.deck.size() <= 9
