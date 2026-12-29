@@ -81,6 +81,7 @@ import { computed, reactive, ref, toRef, watch } from 'vue'
 import { useDynamicZIndex } from '../composables/useZIndex'
 import { useTripStore } from '../stores/trip'
 import { useNotificationStore } from '../stores/notification'
+import { taskOf } from '../data/countdownTasks'
 import { CATEGORY_IDS, CATEGORY_ORDER, buildTemplate, detectCtx, norm, seasonLabel, type Season, type TemplateCtx, type TemplateItem } from '../data/checklistTemplates'
 import { stopsOf, suggestChecklist } from '../services/checklistAi'
 import { toAiError } from '../services/geminiClient'
@@ -106,12 +107,15 @@ const detect = () => detectCtx({ dest: store.destination.id, startDate: store.st
 const ctx = reactive<TemplateCtx>(detect())
 const picked = ref(new Set<string>())
 
+/** 行前準備裡寫法不同的同一件事也算有了 */
+const tasksHad = computed(() => new Set((store.checklists.find(c => c.id === 'pre-trip')?.items || []).map(i => taskOf(i.text)).filter(Boolean)))
+const has = (i: TemplateItem) => existing.value.has(norm(i.text)) || (i.category === '行前準備' && tasksHad.value.has(taskOf(i.text)))
 const existing = computed(() => new Set(store.checklists.flatMap(c => c.items.map(i => norm(i.text)))))
-const baseItems = computed(() => buildTemplate({ ...ctx }).map(i => ({ ...i, ai: false, exists: existing.value.has(norm(i.text)) })))
+const baseItems = computed(() => buildTemplate({ ...ctx }).map(i => ({ ...i, ai: false, exists: has(i) })))
 const aiItems = ref<TemplateItem[]>([])
 const items = computed(() => {
   const seen = new Set(baseItems.value.map(i => norm(i.text)))
-  const extra = aiItems.value.filter(i => !seen.has(norm(i.text))).map(i => ({ ...i, ai: true, exists: existing.value.has(norm(i.text)) }))
+  const extra = aiItems.value.filter(i => !seen.has(norm(i.text))).map(i => ({ ...i, ai: true, exists: has(i) }))
   return [...baseItems.value, ...extra]
 })
 

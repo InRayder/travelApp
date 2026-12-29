@@ -272,6 +272,8 @@ export interface Settings {
     voiceURI?: string;
     /** 地圖底圖樣式（見 utils/mapTiles.ts），未設定時用預設樣式 */
     mapStyle?: MapStyleId;
+    /** 已經放進「行前準備」過的內建倒數任務（id）：刪掉的不會再加回來 */
+    preTripTasks?: string[];
     /** 每位旅伴的收款帳號（key 是旅伴名字） */
     /** 旅伴的收款帳號（代填）；舊資料是單一帳號，新資料是清單 */
     paymentAccounts?: Record<string, PaymentAccount | PaymentAccount[]>;
@@ -304,6 +306,8 @@ export interface ChecklistItem {
     link?: string;
     /** 誰負責帶（旅伴 ID） */
     owner?: string;
+    /** 行前準備：出發前幾天開始也放到今天頁；沒有就只留在清單 */
+    today?: number;
 }
 
 export interface ChecklistCategory {

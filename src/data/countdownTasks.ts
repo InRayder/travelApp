@@ -1,11 +1,11 @@
 /**
  * 出發倒數的行前任務（藍圖 P8）：依距離出發的天數，提醒那個時間點該做的事。
- * 勾選後會寫進清單的「行前準備」，在清單頁也看得到。
+ * 這些會放進清單的「行前準備」（見 utils/preTrip.ts），今天頁只列清單裡時間到了的項目。
  */
 export interface CountdownTask {
     id: string
     text: string
-    /** 清單裡意思一樣、寫法不同的項目（預設清單、智慧清單、範例）：勾哪一邊都算 */
+    /** 清單裡意思一樣、寫法不同的項目（預設清單、智慧清單、範例）：當成同一件，不會重複放 */
     same?: string[]
     /** 從出發前第幾天開始提醒（含） */
     from: number
@@ -38,18 +38,8 @@ export const COUNTDOWN_TASKS: CountdownTask[] = [
     { id: 'charge', text: '行動電源充飽、行李秤重', from: 1 },
 ]
 
-/** 現在（距離出發 daysUntil 天）要顯示的任務，最急的在前面 */
-export function tasksFor(daysUntil: number, destinationId: string): CountdownTask[] {
-    return COUNTDOWN_TASKS
-        .filter(t => daysUntil <= t.from && (!t.only || t.only.includes(destinationId)))
-        .sort((a, b) => a.from - b.from)
-}
-
 const key = (t: string) => t.replace(/\s/g, '')
-const taskKeys = COUNTDOWN_TASKS.map(t => new Set([t.text, ...(t.same || [])].map(key)))
+const byText = new Map(COUNTDOWN_TASKS.flatMap(t => [t.text, ...(t.same || [])].map(x => [key(x), t] as const)))
 
-/** 「行前準備」裡的兩個項目是不是同一件事（字一樣，或是同一個倒數任務的不同寫法） */
-export function samePreTripTask(a: string, b: string): boolean {
-    const x = key(a), y = key(b)
-    return x === y || taskKeys.some(k => k.has(x) && k.has(y))
-}
+/** 清單的這一項是哪個內建任務（字一樣，或是另一種寫法）；自己加的沒有 */
+export const taskOf = (text: string): CountdownTask | undefined => byText.get(key(text))

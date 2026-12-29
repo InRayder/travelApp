@@ -39,12 +39,15 @@
             <div class="h-full bg-[#E6B422] transition-all duration-500" :style="{ width: `${category.items.length ? (category.items.filter(i => i.checked).length / category.items.length) * 100 : 0}%` }"></div>
           </div>
           <div v-for="item in category.items" :key="item.id" class="group flex items-center gap-1 rounded-[10px] hover:bg-[#FBF8EF]">
-            <button type="button" role="checkbox" :aria-checked="item.checked" class="flex-1 min-w-0 flex items-center gap-3 min-h-11 px-1.5 py-1 text-left" @click="store.toggleChecklistItem(category.id, item.id)">
+            <div class="flex-1 min-w-0">
+            <button type="button" role="checkbox" :aria-checked="item.checked" class="w-full flex items-center gap-3 min-h-11 px-1.5 py-1 text-left" @click="store.toggleChecklistItem(category.id, item.id)">
               <span class="shrink-0 w-[22px] h-[22px] rounded-md border-2 flex items-center justify-center text-xs" :class="item.checked ? 'bg-[#E6B422] border-[#E6B422] text-white' : 'border-[#C9BF9F] text-transparent'">
                 <font-awesome-icon icon="fa-solid fa-check" />
               </span>
               <span class="text-[15px]" :class="item.checked ? 'text-[#8C877D] line-through' : ''">{{ item.text }}</span>
             </button>
+            <TodayChip v-if="category.id === PRE_TRIP && daysUntil !== null" :item="item" :daysUntil="daysUntil" class="ml-10 -mt-1 mb-2" @open="todayId = item.id" />
+            </div>
             <a v-if="webUrl(item.link)" :href="webUrl(item.link)" target="_blank" rel="noopener" class="shrink-0 w-9 h-9 rounded-lg text-[#8A6A00] hover:bg-[#F3ECD9] flex items-center justify-center" aria-label="打開連結" data-test="item-link">
               <font-awesome-icon icon="fa-solid fa-arrow-up-right-from-square" class="text-xs" />
             </a>
@@ -145,12 +148,15 @@
               <font-awesome-icon icon="fa-solid fa-check" class="text-xs" />
             </button>
             
-            <span 
-              class="flex-1 text-sm font-medium transition-all"
-              :class="item.checked ? 'text-gray-400 line-through' : 'text-jp-dark'"
-            >
-              {{ item.text }}
-            </span>
+            <div class="flex-1 min-w-0">
+              <span
+                class="block text-sm font-medium transition-all"
+                :class="item.checked ? 'text-gray-400 line-through' : 'text-jp-dark'"
+              >
+                {{ item.text }}
+              </span>
+              <TodayChip v-if="activeCategory.id === PRE_TRIP && daysUntil !== null" :item="item" :daysUntil="daysUntil" class="mt-1.5" @open="todayId = item.id" />
+            </div>
             <a v-if="webUrl(item.link)" :href="webUrl(item.link)" target="_blank" rel="noopener" class="w-8 h-8 flex items-center justify-center text-jp-mustard" aria-label="打開連結" data-test="item-link">
               <font-awesome-icon icon="fa-solid fa-arrow-up-right-from-square" class="text-xs" />
             </a>
@@ -194,6 +200,7 @@
   </div>
     <!-- Modals -->
     <ChecklistTemplateModal :isOpen="templateOpen" @close="templateOpen = false" @added="onTemplateAdded" />
+    <TodaySheet :item="todayItem" @close="todayId = ''" />
     <InputModal
       :isOpen="showAddCategoryModal"
       title="新增清單分類"
@@ -233,6 +240,10 @@ import ConfirmModal from '../components/ConfirmModal.vue'
 import InputModal from '../components/InputModal.vue'
 import ChecklistTemplateModal from '../components/ChecklistTemplateModal.vue'
 import OwnerChip from '../components/checklist/OwnerChip.vue'
+import TodayChip from '../components/checklist/TodayChip.vue'
+import TodaySheet from '../components/checklist/TodaySheet.vue'
+import { usePreTrip } from '../composables/usePreTrip'
+import { PRE_TRIP } from '../utils/preTrip'
 import { useLayoutMode } from '../composables/useLayoutMode'
 import { useRoute } from 'vue-router'
 import { poolVisible } from '../services/ideaPool'
@@ -245,6 +256,10 @@ const route = useRoute()
 const activeTab = ref(typeof route?.query?.cat === 'string' ? route.query.cat : 'pre-trip')
 const newItemText = ref('')
 const templateOpen = ref(false)
+// 行前準備和今天頁是同一份：出發前每一項可以選什麼時候放到今天頁
+const { daysUntil } = usePreTrip()
+const todayId = ref('')
+const todayItem = computed(() => store.checklists.find(c => c.id === PRE_TRIP)?.items.find(i => i.id === todayId.value) || null)
 // 「誰帶」：有旅伴時，共用物品清單（或已經指定過的項目）才顯示，個人用品不用
 const ownerFor = (categoryName: string, owner?: string) => store.travelers.length > 1 && (!!owner || /共用/.test(categoryName))
 const onTemplateAdded = () => {
