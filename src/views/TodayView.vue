@@ -117,11 +117,11 @@
             </RouterLink>
           </li>
           <li v-for="{ item, task } in dueItems" :key="item.id" class="flex items-center gap-3 py-2 border-b border-[#F4F0E4] last:border-0">
-            <button type="button" role="checkbox" :aria-checked="item.checked" :aria-label="item.text" :disabled="!store.canEditTrip"
+            <button type="button" role="checkbox" :aria-checked="item.checked" :aria-label="item.text" :disabled="!canTick(item.list)"
               class="relative w-6 h-6 rounded-md border-2 flex items-center justify-center shrink-0 before:absolute before:-inset-2.5"
               :class="item.checked ? 'bg-[#2E2C29] border-[#2E2C29] text-white' : 'border-[#D8D2C2]'"
               :data-test="`countdown-task-${task?.id || item.id}`"
-              @click="store.toggleChecklistItem(PRE_TRIP, item.id)">
+              @click="store.toggleChecklistItem(item.list, item.id)">
               <font-awesome-icon v-if="item.checked" icon="fa-solid fa-check" class="text-xs" />
             </button>
             <span class="flex-1 min-w-0 text-[15px]" :class="item.checked ? 'line-through text-[#A39E92]' : ''">{{ item.text }}</span>
@@ -545,6 +545,8 @@ const highlights = computed(() => store.days
   .map((d, i) => d.highlight ? { day: i + 1, ...d.highlight } : null)
   .filter((h): h is { day: number; title: string; note?: string } => !!h))
 const { items: preTripItems, daysUntil } = usePreTrip(now)
+/** 我的清單自己都能勾，大家的要有編輯權限 */
+const canTick = (list: string) => list === PRE_TRIP && store.listsSplit ? !store.isArchived : store.canEditTrip
 /** 行前準備裡時間到了的；內建的帶著連結 */
 const dueItems = computed(() => daysUntil.value === null ? [] : todayItems(preTripItems.value, daysUntil.value).map(item => ({ item, task: taskOf(item.text) })))
 // 預訂：待訂幾筆

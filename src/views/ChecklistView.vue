@@ -6,7 +6,7 @@
       <header class="flex flex-wrap items-center gap-5">
         <div class="flex-1 min-w-[260px]">
           <div class="text-sm text-[#6E695F]">做好萬全準備，享受無憂旅程</div>
-          <div class="mt-0.5 flex items-center gap-3"><h1 class="text-[30px] font-black">準備清單</h1><ScopeMark kind="all" /></div>
+          <div class="mt-0.5 flex items-center gap-3"><h1 class="text-[30px] font-black">準備清單</h1><ScopeMark v-if="!split" kind="all" /></div>
         </div>
         <div class="flex items-center gap-3.5 rounded-[18px] bg-white border border-[#EEE8D8] px-[18px] py-3">
           <div class="w-[72px] h-[72px] rounded-full flex items-center justify-center" :style="{ background: `conic-gradient(#E6B422 ${overall.pct}%, #EFEADC 0)` }">
@@ -25,8 +25,10 @@
         </button>
       </header>
 
-      <div class="grid gap-4 items-start grid-cols-[repeat(auto-fill,minmax(270px,1fr))]">
-        <section v-for="category in store.checklists" :key="category.id" class="rounded-[20px] bg-white border border-[#EEE8D8] px-4 pt-4 pb-3">
+      <ListSwitch v-if="split" v-model="side" class="max-w-[560px]" />
+
+      <div class="grid gap-4 items-start grid-cols-[repeat(auto-fill,minmax(300px,1fr))]">
+        <section v-for="category in lists" :key="category.id" class="rounded-[20px] bg-white border border-[#EEE8D8] px-4 pt-4 pb-3">
           <div class="flex items-center gap-2 mb-2">
             <h2 class="flex-1 min-w-0 text-[17px] font-bold truncate">{{ category.name }}</h2>
             <span class="text-[13px] text-[#6E695F] tabular-nums">{{ category.items.filter(i => i.checked).length }}/{{ category.items.length }}</span>
@@ -45,13 +47,16 @@
               </span>
               <span class="text-[15px]" :class="item.checked ? 'text-[#8C877D] line-through' : ''">{{ item.text }}</span>
             </button>
-            <TodayChip v-if="category.id === PRE_TRIP && daysUntil !== null" :item="item" :daysUntil="daysUntil" class="ml-10 -mt-1 mb-2" @open="todayId = item.id" />
+            <TodayChip v-if="hasToday(category.id) && daysUntil !== null" :item="item" :daysUntil="daysUntil" class="ml-10 -mt-1 mb-2" @open="todayId = item.id" />
             </div>
             <a v-if="webUrl(item.link)" :href="webUrl(item.link)" target="_blank" rel="noopener" class="shrink-0 w-9 h-9 rounded-lg text-[#8A6A00] hover:bg-[#F3ECD9] flex items-center justify-center" aria-label="打開連結" data-test="item-link">
               <font-awesome-icon icon="fa-solid fa-arrow-up-right-from-square" class="text-xs" />
             </a>
             <OwnerChip v-if="ownerFor(category.name, item.owner)" :owner="item.owner" :label="item.text" @set="o => store.setChecklistOwner(category.id, item.id, o)" />
-            <button type="button" class="shrink-0 w-9 h-9 rounded-lg text-[#C9BF9F] hover:text-red-500 opacity-0 group-hover:opacity-100 focus:opacity-100 [@media(hover:none)]:opacity-100" :aria-label="`刪除 ${item.text}`" @click="deleteItem(item.id, category.id)">
+            <button v-if="canMove" type="button" class="shrink-0 w-9 h-9 [@media(hover:hover)]:w-7 rounded-lg text-[#C9BF9F] hover:text-[#33312D] opacity-0 group-hover:opacity-100 focus:opacity-100 [@media(hover:none)]:opacity-100" :aria-label="moveLabel(item.text)" :title="moveLabel(item.text)" data-test="item-move" @click="askMove(category, item)">
+              <font-awesome-icon icon="fa-solid fa-arrow-right-arrow-left" class="text-sm" />
+            </button>
+            <button type="button" class="shrink-0 w-9 h-9 [@media(hover:hover)]:w-7 rounded-lg text-[#C9BF9F] hover:text-red-500 opacity-0 group-hover:opacity-100 focus:opacity-100 [@media(hover:none)]:opacity-100" :aria-label="`刪除 ${item.text}`" @click="deleteItem(item.id, category.id)">
               <font-awesome-icon icon="fa-solid fa-xmark" />
             </button>
           </div>
@@ -71,11 +76,12 @@
     </div>
   </div>
   <div v-else class="h-full flex flex-col bg-gray-50">
+    <div v-if="split" class="shrink-0 px-4 pt-1 pb-1.5 bg-[#FDFCF6]"><ListSwitch v-model="side" /></div>
     <!-- Tabs -->
     <div class="shrink-0 flex items-center gap-2 pr-4 border-b border-gray-200 bg-[#FDFCF6]">
     <div class="flex-1 min-w-0 flex pl-2 overflow-x-auto no-scrollbar items-center">
       <button 
-        v-for="category in store.checklists" 
+        v-for="category in lists" 
         :key="category.id"
         @click="activeTab = category.id"
         class="pb-3 pt-2 px-4 text-sm font-bold relative transition-colors whitespace-nowrap flex items-center gap-2 group"
@@ -153,12 +159,15 @@
               >
                 {{ item.text }}
               </span>
-              <TodayChip v-if="activeCategory.id === PRE_TRIP && daysUntil !== null" :item="item" :daysUntil="daysUntil" class="mt-1.5" @open="todayId = item.id" />
+              <TodayChip v-if="hasToday(activeCategory.id) && daysUntil !== null" :item="item" :daysUntil="daysUntil" class="mt-1.5" @open="todayId = item.id" />
             </div>
             <a v-if="webUrl(item.link)" :href="webUrl(item.link)" target="_blank" rel="noopener" class="w-8 h-8 flex items-center justify-center text-jp-mustard" aria-label="打開連結" data-test="item-link">
               <font-awesome-icon icon="fa-solid fa-arrow-up-right-from-square" class="text-xs" />
             </a>
             <OwnerChip v-if="ownerFor(activeCategory!.name, item.owner)" :owner="item.owner" :label="item.text" @set="o => store.setChecklistOwner(activeCategory!.id, item.id, o)" />
+            <button v-if="canMove" type="button" class="shrink-0 w-11 h-11 -my-2.5 flex items-center justify-center text-[#8C877D]" :aria-label="moveLabel(item.text)" data-test="item-move" @click="askMove(activeCategory!, item)">
+              <font-awesome-icon icon="fa-solid fa-arrow-right-arrow-left" />
+            </button>
 
             <button 
               type="button"
@@ -210,7 +219,7 @@
     <ConfirmModal
       :isOpen="showDeleteCategoryModal"
       title="刪除清單"
-      :message="`確定要刪除此清單及其所有項目嗎？此動作無法復原。${alsoGone()}`"
+      :message="`確定要刪除此清單及其所有項目嗎？此動作無法復原。${side === 'mine' ? '' : alsoGone()}`"
       confirmText="刪除"
       type="danger"
       @close="showDeleteCategoryModal = false"
@@ -220,18 +229,31 @@
     <ConfirmModal
       :isOpen="showDeleteItemModal"
       title="刪除項目"
-      :message="`確定要刪除「${itemToDelete}」嗎？${alsoGone()}`"
+      :message="`確定要刪除「${itemToDelete}」嗎？${side === 'mine' ? '' : alsoGone()}`"
       confirmText="刪除"
       type="danger"
       @close="showDeleteItemModal = false"
       @confirm="handleDeleteItemConfirm"
+    />
+    <ConfirmModal
+      :isOpen="!!moving"
+      title="搬到我的清單"
+      :message="`「${moving?.text}」會從大家的清單拿掉，${companionText || '旅伴'}那邊就看不到了。`"
+      confirmText="搬過來"
+      type="info"
+      @close="moving = null"
+      @confirm="moving && move(moving)"
     />
 </div>
 </template>
 
 <script setup lang="ts">
 import ScopeMark from '../components/scope/ScopeMark.vue'
-import { alsoGone } from '../composables/useScope'
+import { alsoGone, companionText, scopeVisible } from '../composables/useScope'
+import ListSwitch from '../components/checklist/ListSwitch.vue'
+import { SHARED_PREP } from '../utils/listSplit'
+import { useNotificationStore } from '../stores/notification'
+import type { ChecklistCategory, ChecklistItem } from '../stores/types'
 import { webUrl } from '../utils/discounts'
 import { shouldSubmitOnEnter } from '../utils/ime'
 import { ref, computed, watch } from 'vue'
@@ -251,6 +273,11 @@ const { isPhone } = useLayoutMode()
 
 const store = useTripStore()
 const route = useRoute()
+/** 分成兩份、而且有其他人在才切開看；旅伴都退出後變回一份 */
+const split = computed(() => store.listsSplit && scopeVisible.value)
+const side = ref<'mine' | 'all'>('mine')
+const lists = computed(() => split.value ? store.checklists.filter(c => !!c.mine === (side.value === 'mine')) : store.checklists)
+const hasToday = (id: string) => id === PRE_TRIP || id === SHARED_PREP
 // /checklist?cat=<分類 id>：直接打開那個分類（例如分享進購物清單後）
 const activeTab = ref(typeof route?.query?.cat === 'string' ? route.query.cat : 'pre-trip')
 const newItemText = ref('')
@@ -258,11 +285,11 @@ const templateOpen = ref(false)
 // 行前準備和今天頁是同一份：出發前每一項可以選什麼時候放到今天頁
 const { daysUntil } = usePreTrip()
 const todayId = ref('')
-const todayItem = computed(() => store.checklists.find(c => c.id === PRE_TRIP)?.items.find(i => i.id === todayId.value) || null)
+const todayItem = computed(() => store.checklists.filter(c => hasToday(c.id)).flatMap(c => c.items).find(i => i.id === todayId.value) || null)
 // 「誰帶」：有旅伴時，共用物品清單（或已經指定過的項目）才顯示，個人用品不用
 const ownerFor = (categoryName: string, owner?: string) => store.travelers.length > 1 && (!!owner || /共用/.test(categoryName))
 const onTemplateAdded = () => {
-  if (!activeCategory.value?.items.length) activeTab.value = store.checklists.find(c => c.items.length)?.id || activeTab.value
+  if (!activeCategory.value?.items.length) activeTab.value = lists.value.find(c => c.items.length)?.id || activeTab.value
 }
 
 // Modal states
@@ -273,14 +300,34 @@ const itemToDeleteId = ref<string | null>(null)
 const categoryToDeleteId = ref<string | null>(null)
 
 // Ensure activeTab is valid
-watch(() => store.checklists, (newVal) => {
+watch(lists, (newVal) => {
   if (newVal.length > 0 && !newVal.find(c => c.id === activeTab.value)) {
     activeTab.value = newVal[0].id
   }
 }, { deep: true })
+// 從別的地方指定打開大家的分類
+watch(split, on => {
+  const c = on && store.checklists.find(x => x.id === activeTab.value)
+  if (c) side.value = c.mine ? 'mine' : 'all'
+}, { immediate: true })
+
+// 搬到另一份：搬去大家的直接搬，從大家的拿走要先問
+const moving = ref<{ list: string; id: string; text: string } | null>(null)
+const canMove = computed(() => split.value && store.canEditTrip)
+const moveLabel = (text: string) => `把「${text}」搬到${side.value === 'mine' ? '大家的' : '我的'}`
+const askMove = (c: ChecklistCategory, i: ChecklistItem) => {
+  const m = { list: c.id, id: i.id, text: i.text }
+  if (c.mine) move(m)
+  else moving.value = m
+}
+const move = (m: { list: string; id: string; text: string }) => {
+  moving.value = null
+  const id = store.moveChecklistItem(m.list, m.id), to = store.checklists.find(c => c.id === id)
+  if (to) useNotificationStore().add(to.mine ? `搬到我的「${to.name}」了` : `搬到大家的「${to.name}」了，${companionText.value}也看得到`, 'success', 4000)
+}
 
 const activeCategory = computed(() => {
-  return store.checklists?.find(c => c.id === activeTab.value)
+  return lists.value.find(c => c.id === activeTab.value)
 })
 
 const totalCount = computed(() => activeCategory.value?.items.length || 0)
@@ -306,7 +353,7 @@ const addItemTo = (categoryId: string) => {
 }
 
 const overall = computed(() => {
-  const items = (store.checklists || []).flatMap(c => c.items)
+  const items = lists.value.flatMap(c => c.items)
   const done = items.filter(i => i.checked).length
   return { done, total: items.length, pct: items.length ? Math.round((done / items.length) * 100) : 0 }
 })
@@ -333,7 +380,7 @@ const addCategory = () => {
 
 const handleAddCategoryConfirm = (name: string) => {
   if (name && name.trim()) {
-    store.addChecklistCategory(name.trim())
+    store.addChecklistCategory(name.trim(), split.value ? side.value === 'mine' : store.listsSplit)
     // Switch to the new category (it will be the last one)
     setTimeout(() => {
       const newCategory = store.checklists[store.checklists.length - 1]

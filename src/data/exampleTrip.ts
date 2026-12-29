@@ -137,10 +137,10 @@ const CHECKLISTS: ChecklistCategory[] = [
     {
         id: 'pre-trip',
         name: '行前準備',
+        mine: true,
         items: [
             { id: 'p1', text: '檢查護照有效期（6 個月以上）', checked: true },
             { id: 'p2', text: '填寫 Visit Japan Web', checked: false },
-            { id: 'p3', text: '劃位：由布院之森（全車指定席）', checked: false },
             { id: 'p4', text: '駕照日文譯本（糸島自駕）', checked: true },
             { id: 'p5', text: '網卡／eSIM', checked: false },
             { id: 'p6', text: '換日幣、帶信用卡', checked: true },
@@ -149,12 +149,24 @@ const CHECKLISTS: ChecklistCategory[] = [
     {
         id: 'luggage',
         name: '冬季行李',
+        mine: true,
         items: [
             { id: 'l1', text: '發熱衣 ×2', checked: false },
             { id: 'l2', text: '羽絨外套、圍巾、手套', checked: false },
             { id: 'l3', text: '暖暖包', checked: false },
             { id: 'l4', text: '護唇膏、乳液（很乾）', checked: false },
             { id: 'l5', text: '泡湯用小毛巾', checked: false },
+        ]
+    },
+    {
+        id: 'shared-prep',
+        name: '共同準備',
+        shared: true,
+        items: [
+            { id: 'g1', text: '訂好機票與住宿', checked: true },
+            { id: 'p3', text: '劃位：由布院之森（全車指定席）', checked: false },
+            { id: 'g2', text: '租車加保全險、確認 ETC 卡', checked: true },
+            { id: 'g3', text: '確認餐廳、門票的預約時間', checked: false },
         ]
     },
     {
@@ -171,6 +183,7 @@ const CHECKLISTS: ChecklistCategory[] = [
     {
         id: 'checkout',
         name: '退房前準備',
+        mine: true,
         items: [
             { id: 'c1', text: '護照、機票、周遊券', checked: false },
             { id: 'c2', text: '充電器、行動電源', checked: false },

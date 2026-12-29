@@ -1,3 +1,4 @@
+import type { MyLists } from '../utils/listSplit'
 import type { MapStyleId } from '../utils/mapTiles'
 import type { PlaceKind } from '../data/placeKinds'
 import type { FoodKind } from '../data/foodKinds'
@@ -274,6 +275,8 @@ export interface Settings {
     mapStyle?: MapStyleId;
     /** 已經放進「行前準備」過的內建倒數任務（id）：刪掉的不會再加回來 */
     preTripTasks?: string[];
+    /** 已經從行前準備挑出「共同準備」 */
+    sharedPrep?: boolean;
     /** 每位旅伴的收款帳號（key 是旅伴名字） */
     /** 旅伴的收款帳號（代填）；舊資料是單一帳號，新資料是清單 */
     paymentAccounts?: Record<string, PaymentAccount | PaymentAccount[]>;
@@ -314,6 +317,10 @@ export interface ChecklistCategory {
     id: string;
     name: string;
     items: ChecklistItem[];
+    /** 我的：只有自己看得到，不跟著行程同步（utils/listSplit.ts） */
+    mine?: true;
+    /** 分成兩份以後加在「大家的」的 */
+    shared?: true;
 }
 
 // ============================================
@@ -385,7 +392,12 @@ export interface TripState {
     tour: '' | 'ask' | 'on';
     categories: Category[];
     installPromptEvent: any;
+    /** 畫面用的清單：分成兩份時，我的（mine）在前面、大家的在後面 */
     checklists: ChecklistCategory[];
+    /** 分成兩份的記錄；沒分是 null */
+    myLists: Omit<MyLists, 'lists'> | null;
+    /** 行程裡已經拿成我的、不再顯示的分類，存檔時要放回去 */
+    hiddenLists: ChecklistCategory[];
     isSettingsOpen: boolean;
     isAiAssistantOpen: boolean;
     settingsTab: string;

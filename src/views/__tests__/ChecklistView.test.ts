@@ -4,6 +4,8 @@ import { createPinia, setActivePinia } from 'pinia'
 import ChecklistView from '../ChecklistView.vue'
 import ConfirmModal from '../../components/ConfirmModal.vue'
 import { useTripStore } from '../../stores/trip'
+import { ideaPool } from '../../services/ideaPool'
+import { useTripListStore } from '../../stores/tripList'
 
 vi.mock('vue-router', () => ({ useRoute: () => ({ query: {} }), useRouter: () => ({ push: vi.fn() }) }))
 vi.mock('../../composables/useLayoutMode', async () => {
@@ -46,5 +48,28 @@ describe('手機的清單', () => {
         expect(w.find('[data-test="today-chip"]').text()).toBe('今天頁顯示中')
         await w.findAll('button').find(b => b.text() === '行李')!.trigger('click')
         expect(w.findAll('.group:not(.list-leave-active)').filter(r => r.text().includes('外套'))[0].find('[data-test="today-chip"]').exists()).toBe(false)
+    })
+    it('分成兩份：切換、從大家的搬走要先問；旅伴都退出就合起來看', async () => {
+        const store = useTripStore(), list = useTripListStore()
+        // 範例行程：小美、阿凱也在
+        store.loadData()
+        Object.assign(ideaPool, { tripId: list.activeTripId, names: { a: '小美', b: '阿凱' } })
+        const w = mount(ChecklistView, { global: { stubs: { 'font-awesome-icon': true, 'transition-group': false, Teleport: true } } })
+        expect(w.find('[data-test="list-note"]').text()).toContain('只有你看得到')
+        expect(w.text()).toContain('冬季行李')
+        expect(w.text()).not.toContain('共同準備')
+        await w.find('[data-test="list-all"]').trigger('click')
+        expect(w.find('[data-test="list-note"]').text()).toContain('也會勾起來')
+        expect(w.text()).toContain('共同準備')
+        const shared = () => store.checklists.filter(c => !c.mine).flatMap(c => c.items).length, before = shared()
+        await w.find('.group:not(.list-leave-active) [data-test="item-move"]').trigger('click')
+        expect(shared()).toBe(before)
+        w.findAllComponents(ConfirmModal).find(m => m.props('isOpen'))!.vm.$emit('confirm')
+        await w.vm.$nextTick()
+        expect(shared()).toBe(before - 1)
+        store.checklists = store.checklists.map(({ mine: _m, ...c }) => c)
+        await w.vm.$nextTick()
+        expect(w.find('[data-test="list-all"]').exists()).toBe(false)
+        Object.assign(ideaPool, { tripId: '', names: {} })
     })
 })

@@ -151,6 +151,20 @@ service cloud.firestore {
       allow create, update: if signedIn() && me() == uid && refundsOk(request.resource.data);
     }
 
+    // 我的清單：每人每趟一份（行前準備、行李…），只有本人能讀寫，旅伴看不到（見 src/services/myLists.ts）
+    function myListsOk(d) {
+      return d.keys().hasOnly(['v', 'lists', 'handled', 'seeds', 'updatedAt'])
+        && d.v is int
+        && d.lists is list && d.lists.size() <= 100
+        && d.handled is list && d.handled.size() <= 200
+        && d.seeds is list && d.seeds.size() <= 200
+        && d.updatedAt is string && d.updatedAt.size() <= 40;
+    }
+    match /users/{uid}/lists/{tripId} {
+      allow read, delete: if signedIn() && me() == uid;
+      allow create, update: if signedIn() && me() == uid && myListsOk(request.resource.data);
+    }
+
     // 圖鑑：每人每趟一份「去了哪些地方」，只有本人能讀寫
     // 上限跟 src/utils/collection.ts 的 FACTS_LIMITS 一致
     function secOk(s) {
