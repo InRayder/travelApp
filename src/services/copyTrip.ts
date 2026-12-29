@@ -3,7 +3,9 @@ import { markRaw, reactive } from 'vue'
 import { normalizeSavedTrip } from '../stores/tripCore/migrations'
 import { useTripStore } from '../stores/trip'
 import { getTripStorageKey, useTripListStore } from '../stores/tripList'
-import type { TripMeta } from '../stores/types'
+import type { ChecklistCategory, TripMeta } from '../stores/types'
+import { flattenLists, joinLists } from '../utils/listSplit'
+import { readMyLists } from './myLists'
 import { copyTrip, type CopySource } from '../utils/copyTrip'
 import { guessDestination } from '../utils/guessDestination'
 
@@ -12,16 +14,19 @@ export const copyDialog = reactive({ open: false, tripId: '', /** 朋友用連�
 export const openCopy = (tripId = '') => { Object.assign(copyDialog, { open: true, tripId, from: null }) }
 export const openCopyFrom = (src: CopySource, by: string) => { Object.assign(copyDialog, { open: true, tripId: '', from: { src: markRaw(src), by } }) }
 
-/** 沒在這台裝置打開過的雲端行程讀不到，回傳 null */
-export function readTrip(id: string): CopySource | null {
+/** 沒在這台裝置打開過的雲端行程讀不到，回傳 null。mine：要不要帶我的清單（給朋友的連結不帶） */
+export function readTrip(id: string, mine = true): CopySource | null {
     try {
         const raw = JSON.parse(localStorage.getItem(getTripStorageKey(id)) || 'null')
         if (!raw?.days?.length) return null
         // normalizeSavedTrip 會幫沒有備案欄位的舊資料補範例，這裡只要真的有的
         const backups = raw.backups?.length || raw.days.some((d: { backups?: unknown[] }) => d.backups?.length)
         const t = normalizeSavedTrip(raw)
+        // 我的清單只有自己複製時才帶
+        const saved: ChecklistCategory[] = raw.checklists || [], my = readMyLists(id)
+        const lists = (my ? joinLists(saved, my).lists : saved).filter(c => mine || !c.mine)
         return {
-            title: t.title, startDate: t.startDate, days: t.days, backups: backups ? t.backups : [], passes: t.passes, guides: t.attractionGuides, checklists: raw.checklists || [],
+            title: t.title, startDate: t.startDate, days: t.days, backups: backups ? t.backups : [], passes: t.passes, guides: t.attractionGuides, checklists: flattenLists(lists),
             currency: t.settings.currency, currencies: t.currencies, destination: t.settings.destination || guessDestination({ title: t.title, days: t.days, currency: t.settings.currency }),
         }
     } catch (e) {

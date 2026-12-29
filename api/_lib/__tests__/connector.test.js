@@ -538,6 +538,21 @@ describe('Claude 能用的工具', () => {
         expect((await offer((await connect('bob', ALSO)).access_token, 'guides', [{ type: 'add', name: 'a' }])).error).toContain('只能檢視')
     })
 
+    it('清單分成兩份：給自己的和大家的，寫清楚是誰的；看不到旅伴的', async () => {
+        lists()
+        store.set('trips/t1/checklists/shared-prep', { id: 'shared-prep', _o: 2, name: '共同準備', shared: true, items: [{ id: 'b', text: '訂房', checked: true }] })
+        store.set('users/amy/lists/t1', { v: 1, lists: [{ id: 'pre-trip', name: '行前準備', items: [{ id: '1', text: '護照', checked: false }] }], handled: [], seeds: ['pre-trip', 'checkout'], updatedAt: '' })
+        store.set('users/bob/lists/t1', { v: 1, lists: [{ id: 'z', name: '祕密', items: [{ id: '1', text: '驚喜', checked: false }] }], handled: [], seeds: [], updatedAt: '' })
+        const { access_token } = await connect('amy', ALSO), got = await call(access_token, 'get_checklists', { trip_id: 't1' })
+        expect(got.lists).toEqual([
+            { list: '行前準備', whose: '我的', items: [{ item_id: 'pre-trip/1', text: '護照', done: false }] },
+            { list: '共同準備', whose: '大家的', items: [{ item_id: 'shared-prep/b', text: '訂房', done: true }] },
+        ])
+        await offer(access_token, 'checklists', [{ type: 'update', item_id: 'pre-trip/1', done: true }])
+        expect(saved()[0]).toMatchObject([{ listId: 'pre-trip', was: { checked: false }, set: { checked: true } }])
+        expect((await offer(access_token, 'checklists', [{ type: 'remove', item_id: 'checkout/1' }])).error).toContain('get_checklists')
+    })
+
     it('清單：看得到打勾，看不到誰帶；不同清單的同一個編號不會弄混', async () => {
         lists()
         const { access_token } = await connect('amy', ALSO), got = await call(access_token, 'get_checklists', { trip_id: 't1' })

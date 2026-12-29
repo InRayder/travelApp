@@ -34,6 +34,8 @@ import { useNotificationStore } from '../stores/notification'
 import { backupJournals, deleteJournal, deleteJournalCloud, journalId, moveJournal, pullJournal } from './journal'
 import { deleteActual, moveActual } from './actual'
 import { deleteRefunds, moveRefunds } from './refunds'
+import { deleteMyLists, readMyLists } from './myLists'
+import { flattenLists, joinLists, type MyLists } from '../utils/listSplit'
 import { deleteTickets, moveTickets } from './tickets'
 import { moveFacts } from './collection'
 import { dropTripPages, moveTripPages } from './bookPages'
@@ -1087,6 +1089,13 @@ function readTripSnapshot(tripId: string): TripSnapshot {
     }
 }
 
+/** 清單變回一份（我的和大家的合起來）。範例上傳、改回只在這台裝置時用；之後有人加入會再分 */
+function oneList(s: TripSnapshot, my: MyLists | null = null): TripSnapshot {
+    const { sharedPrep: _p, ...settings } = s.settings
+    if (my) settings.preTripTasks = [...new Set([...(settings.preTripTasks || []), ...my.handled])]
+    return { ...s, settings, checklists: flattenLists(my ? joinLists(s.checklists, my).lists : s.checklists) }
+}
+
 export async function uploadLocalTrip(localId: string): Promise<string> {
     if (!currentUser) throw new Error('請先登入')
     const user = currentUser
@@ -1095,7 +1104,7 @@ export async function uploadLocalTrip(localId: string): Promise<string> {
     const meta = list.trips.find(t => t.id === localId)
     if (!meta || meta.cloud) throw new Error('找不到這個本機行程')
 
-    const snapshot = readTripSnapshot(localId)
+    const snapshot = oneList(readTripSnapshot(localId))
     const raw = localStorage.getItem(getTripStorageKey(localId))
     if (raw) localStorage.setItem(BACKUP_KEY_PREFIX + localId, raw)
 
@@ -1154,6 +1163,7 @@ export async function uploadLocalTrip(localId: string): Promise<string> {
         if (store.id === localId) {
             store.id = newId
             store.ownerId = user.uid
+            store.putLists(JSON.parse(JSON.stringify(snapshot.checklists)), null)
             await syncActiveTrip()
         }
         return newId
@@ -1230,6 +1240,7 @@ export async function deleteTrip(tripId: string) {
     if (meta.cloud) void deleteJournalCloud(tripId, currentUser?.uid || '').catch(e => console.warn('[journal] 雲端的手札沒有刪掉', e))
     void deleteActual(tripId, meta.cloud ? currentUser?.uid : '').catch(e => console.warn('[actual] 實際紀錄沒有刪掉', e))
     void deleteRefunds(tripId, meta.cloud ? currentUser?.uid : '').catch(e => console.warn('[refunds] 退稅進度沒有刪掉', e))
+    void deleteMyLists(tripId, meta.cloud ? currentUser?.uid : '').catch(e => console.warn('[lists] 我的清單沒有刪掉', e))
     void import('./secret').then(m => m.deleteSecretHere(tripId))
     void import('./solo').then(m => m.deleteSoloHere(tripId))
     void dropTripPages(tripId).catch(e => console.warn('[booklet] 口袋書的頁沒有刪掉', e))
@@ -1253,7 +1264,7 @@ export async function unsyncTrip(cloudId: string): Promise<string> {
     const uid = currentUser?.uid || ''
     const gotJournal = await pullJournal(journalId(cloudId, uid)).then(() => true, e => { console.warn('[journal] 雲端的手札拿不回來', e); return false })
 
-    const snapshot = readTripSnapshot(cloudId)
+    const snapshot = oneList(readTripSnapshot(cloudId), readMyLists(cloudId))
     const localId = crypto.randomUUID()
     const now = new Date().toISOString()
     localStorage.setItem(getTripStorageKey(localId), JSON.stringify({ ...snapshot, id: localId, ownerId: 'local', collaborators: [] }))
@@ -1272,6 +1283,7 @@ export async function unsyncTrip(cloudId: string): Promise<string> {
     if (wasActive) {
         store.id = localId
         store.ownerId = 'local'
+        store.putLists(JSON.parse(JSON.stringify(snapshot.checklists)), null)
         store.persistLocal()
     }
     // 刪除期間雲端清單監聽可能還看得到它，先跳過，免得又被加回清單
@@ -1281,6 +1293,7 @@ export async function unsyncTrip(cloudId: string): Promise<string> {
         if (gotJournal) void deleteJournalCloud(cloudId, uid).catch(e => console.warn('[journal] 雲端的手札沒有刪掉', e))
         void deleteActual(cloudId, currentUser?.uid).catch(e => console.warn('[actual] 實際紀錄沒有刪掉', e))
         void deleteRefunds(cloudId, currentUser?.uid).catch(e => console.warn('[refunds] 退稅進度沒有刪掉', e))
+        void deleteMyLists(cloudId, currentUser?.uid).catch(e => console.warn('[lists] 我的清單沒有刪掉', e))
     } finally {
         list.uploadingIds = list.uploadingIds.filter(id => id !== cloudId)
     }
