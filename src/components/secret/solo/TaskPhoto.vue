@@ -5,12 +5,7 @@
     <div v-if="k === 'color'" class="flex items-center gap-3.5 rounded-[18px] bg-[#F3ECDA] px-3.5 py-3"><i class="w-14 h-14 rounded-2xl shrink-0" :style="{ background: color.c }"></i><span><b class="block text-lg">{{ color.n }}</b>{{ color.eg }}。別拍到人臉。</span></div>
     <template v-if="!pic">
       <p>{{ { color: '不用很會拍，讓它在照片裡大一點就好。', flip: '拍一張你想記得的風景。有招牌、窗戶、電線的最好玩。', where: '拍一張眼前的風景，越熱鬧越好玩。拍好馬上開始倒數十秒。' }[k] }}</p>
-      <div class="grid gap-2">
-        <label class="btn grid place-items-center cursor-pointer">拍照<input type="file" accept="image/*" capture="environment" class="sr-only" data-test="solo-camera" @change="take"></label>
-        <label class="btn line grid place-items-center cursor-pointer">從相簿選<input type="file" accept="image/*" class="sr-only" data-test="solo-album" @change="take"></label>
-        <button v-if="secret.kind === 'demo'" type="button" class="btn line" data-test="solo-sample" @click="use(samplePic(k === 'color' ? 'color' : 'view', color.c))">用範例照片</button>
-      </div>
-      <p class="text-[15px] text-[#6A645A]">照片只留在這支手機，不會上傳，也不用 AI。站到旁邊再拍，不要擋到路。</p>
+      <SoloSnap :sample="k === 'color' ? 'color' : 'view'" :c="color.c" @pic="use" />
     </template>
 
     <template v-else-if="k === 'color'">
@@ -50,10 +45,10 @@
 <script setup lang="ts">
 import { onBeforeUnmount, ref } from 'vue'
 import { SOLO_COLORS, soloTask } from '../../../data/soloClues'
-import { secret } from '../../../services/secret'
 import type { SoloDone, SoloLetter } from '../../../utils/solo'
 import { beep } from '../sound'
-import { RING, pctOf, pickTile, samplePic, toSquare } from './photo'
+import { RING, pctOf, pickTile, toSquare } from './photo'
+import SoloSnap from './SoloSnap.vue'
 
 const props = defineProps<{ l: SoloLetter }>()
 const emit = defineEmits<{ done: [star: number, r: SoloDone, pic: string] }>()
@@ -61,11 +56,6 @@ const k = props.l.k as 'color' | 'flip' | 'where', task = soloTask(k), color = S
 const pic = ref(''), error = ref(''), pos = ref<[number, number]>([.5, .5]), pct = ref(-1), ans = ref(-1), sel = ref(-1), tries = ref(0), hit = ref(false), hint = ref(''), left = ref(0)
 let timer = 0
 onBeforeUnmount(() => clearInterval(timer))
-async function take(e: Event) {
-  const el = e.target as HTMLInputElement, f = el.files?.[0]
-  el.value = ''
-  if (f) await use(f)
-}
 async function use(src: Blob | string) {
   error.value = ''
   try {

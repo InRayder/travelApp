@@ -2,12 +2,12 @@
  * 一個人的祕密行動「昨天的旅人」：一天三封信、三個小挑戰，晚上猜寫信的人身上一樣東西。純函式。
  * 存取在 services/solo.ts，信的內容在 data/soloClues.ts。
  */
-import { SOLO_COLORS, SOLO_OPEN, SOLO_PARTS, SOLO_SAYS, SOLO_TASKS, soloPart, type SoloSlot, type SoloTaskId } from '../data/soloClues'
+import { SOLO_COLORS, SOLO_OPEN, SOLO_PARTS, SOLO_SAYS, SOLO_SHOOTS, SOLO_TASKS, soloPart, type SoloSlot, type SoloTaskId } from '../data/soloClues'
 import type { SoloFact } from './secretAward'
 import { distanceKm } from '../services/tripCheck'
 
 /** 挑戰的結果：找到哪個顏色、有幾成、閉眼幾毫秒、聽到什麼、猜多遠、指歪幾度、硬幣、寫的話 */
-export interface SoloDone { c?: number; pct?: number; ms?: number; snd?: number[]; km?: number; off?: number; coin?: string; t?: string; pic?: boolean }
+export interface SoloDone { c?: number; pct?: number; ms?: number; snd?: number[]; km?: number; off?: number; coin?: string; t?: string; pic?: boolean; /** 接到幾條、走對幾步、換了幾次 */ got?: number; /** 街角賓果的九格和看到的 */ b?: number[]; x?: number[]; /** 湊成十的四個數字 */ num?: number[] }
 export interface SoloLetter { /** 開頭那句 */ o: number; k: SoloTaskId; /** 顏色、要說的話，第幾個 */ n: number; /** 沒做是 undefined，跳過是 0 */ star?: number; seen?: boolean; r?: SoloDone; at?: string; la?: number; ln?: number; /** 行程上的那一站 */ ev?: string }
 /** 一題：a 答案、o 六個選項、c 三封信的線索是第幾條、x 劃掉的 */
 export interface SoloAsk { s: SoloSlot; a: string; o: string[]; c: number[]; x: string[]; won?: boolean }
@@ -64,9 +64,10 @@ export const newDay = (g: SoloGame, date: string, r: Rand = Math.random): SoloDa
 export const canMeet = (g: SoloGame, date: string) => !g.end && !g.days.some(d => !d.done) && (asked(g).length >= g.plan || date > g.last || (date === g.last && g.days.some(d => d.d === date)))
 
 export interface TaskAt { hour: number; /** 知道上一站和這一站在哪裡，而且夠遠 */ gap: boolean; sensor: boolean }
-/** 抽一個挑戰：今天出過的不要，整趟出過的少抽一點 */
+const PHOTO: SoloTaskId[] = ['color', 'flip', 'where', 'hide', 'puzzle', 'shoot']
+/** 抽一個挑戰：今天出過的不要，整趟出過的少抽一點，要拍照的一天最多兩個 */
 export function drawTask(g: SoloGame, day: SoloDay, at: TaskAt, not: SoloTaskId[] = [], r: Rand = Math.random): SoloTaskId {
-  const fits = SOLO_TASKS.map(t => t.id).filter(id => id === 'say' ? g.mood === 2 : id === 'coin' ? g.mood > 0 && at.hour >= 7 && at.hour < 16 : id === 'point' ? at.gap && at.sensor : id === 'far' ? at.gap : id === 'tea' ? at.sensor : true)
+  const fits = SOLO_TASKS.map(t => t.id).filter(id => id === 'say' ? g.mood === 2 : id === 'coin' ? g.mood > 0 && at.hour >= 7 && at.hour < 16 : id === 'point' ? at.gap && at.sensor : id === 'far' ? at.gap : !(PHOTO.includes(id) && day.l.filter(l => PHOTO.includes(l.k)).length > 1))
   const today = [...day.l.map(l => l.k), ...not], fresh = fits.filter(id => !today.includes(id)), used = (id: SoloTaskId) => g.days.flatMap(d => d.l).filter(l => l.k === id).length
   // 熱鬧一點：一天一定有一次開口
   if (g.mood === 2 && fresh.includes('say') && day.l.length === LETTERS - 1) return 'say'
@@ -74,7 +75,7 @@ export function drawTask(g: SoloGame, day: SoloDay, at: TaskAt, not: SoloTaskId[
   return pick(fresh.filter(id => used(id) === least), r)
 }
 export const newLetter = (g: SoloGame, k: SoloTaskId, r: Rand = Math.random): Pick<SoloLetter, 'o' | 'k' | 'n'> => {
-  const had = g.days.flatMap(d => d.l), fresh = SOLO_OPEN.map((_, i) => i).filter(i => !had.some(l => l.o === i)), seen = (i: number) => had.some(l => l.k === k && l.n === i), n = Array.from({ length: k === 'say' ? SOLO_SAYS.length : SOLO_COLORS.length }, (_, i) => i), left = n.filter(i => !seen(i))
+  const had = g.days.flatMap(d => d.l), fresh = SOLO_OPEN.map((_, i) => i).filter(i => !had.some(l => l.o === i)), seen = (i: number) => had.some(l => l.k === k && l.n === i), n = Array.from({ length: k === 'say' ? SOLO_SAYS.length : k === 'shoot' ? SOLO_SHOOTS.length : SOLO_COLORS.length }, (_, i) => i), left = n.filter(i => !seen(i))
   return { o: pick(fresh.length ? fresh : SOLO_OPEN.map((_, i) => i), r), k, n: pick(left.length ? left : n, r) }
 }
 /** 第 i 封信的內容：一句日記，再加每一題的線索 */
@@ -118,5 +119,7 @@ export function readSolo(raw: unknown): SoloGame | null {
   const g = raw as SoloGame | null
   if (!g || g.v !== 1 || typeof g.start !== 'string' || typeof g.last !== 'string' || !Array.isArray(g.days) || !g.on) return null
   const good = SOLO_PARTS.every(p => p.items.includes(g.on[p.s])) && g.days.every(d => Array.isArray(d.q) && Array.isArray(d.l) && d.q.every(q => soloPart(q.s) && q.c.every(c => soloPart(q.s).clues[c])))
+  // 端一杯茶拿掉了，還沒做的換成接魚
+  if (good) for (const d of g.days) for (const l of d.l) if (l.k === 'tea' && l.star === undefined) l.k = d.l.some(x => x.k === 'catch') ? 'echo' : 'catch'
   return good ? g : null
 }

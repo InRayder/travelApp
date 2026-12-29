@@ -2,7 +2,7 @@
  * 「昨天的旅人」的圖：寫信的人、三幕短片、每天的明信片、郵票小全張、海報。全部回傳 SVG 字串。
  * 名字、城市、地點、自己寫的話一律跳脫（tx）；照片是手機自己轉的 data URL。
  */
-import { SOLO_COLORS, SOLO_PARTS, SOLO_SOUNDS, type SoloSlot } from '../../../data/soloClues'
+import { SOLO_COLORS, SOLO_PARTS, SOLO_SHOOTS, SOLO_SOUNDS, SOLO_STREET, type SoloSlot } from '../../../data/soloClues'
 import { WEARS } from '../../../data/wardrobe'
 import type { SoloFact } from '../../../utils/secretAward'
 import { kmText, type SoloDay, type SoloDone, type SoloGame, type SoloLetter } from '../../../utils/solo'
@@ -49,6 +49,15 @@ export function doneLine(l: SoloLetter, city: string): string {
     case 'color': return `在${at}找到了${SOLO_COLORS[l.n]?.n || '一種顏色'}`
     case 'flip': return `把${at}的風景多看了兩眼`
     case 'where': return `把${at}的樣子背了起來`
+    case 'hide': return `在${at}找到了躲起來的他`
+    case 'puzzle': return `把${at}拆成九塊，又拼了回來`
+    case 'shoot': return SOLO_SHOOTS[l.n] ? `照著題目「${SOLO_SHOOTS[l.n].t}」，在${at}拍了一張` : `在${at}拍了一張`
+    case 'sketch': return `在${at}畫了三十秒`
+    case 'echo': return `跟著他走了 ${r.got || 5} 步，沒有踩錯`
+    case 'catch': return `幫阿琵接到 ${r.got || 0} 條魚`
+    case 'ten': return r.num?.length ? `用路上的 ${r.num.join('、')} 湊出了 10` : '用路上的數字湊出了 10'
+    case 'bingo': return `路上看到了${(r.x || []).slice(0, 3).map(i => SOLO_STREET[r.b?.[i] ?? -1]).filter(Boolean).join('、') || '好多東西'}`
+    case 'price': return r.off ? `猜${r.t || '一樣東西'}的價錢，只差 ${r.off}%` : `一次就猜中${r.t || '一樣東西'}的價錢`
     case 'eyes': return `閉上眼睛，聽了 ${Math.round((r.ms || 30_000) / 1000)} 秒的${city}`
     case 'point': return `指得出上一站在哪，只歪了 ${Math.round(r.off || 0)} 度`
     case 'far': return `走了 ${kmText(r.km || 0)}到${at}`

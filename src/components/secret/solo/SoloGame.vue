@@ -16,7 +16,7 @@
     <SoloGifts v-else-if="g.end" :g="g" :fresh="fresh" />
     <SoloReveal v-else-if="sub === 'reveal' && last" :g="g" :d="last" @done="sub = ''" />
     <SoloNight v-else-if="sub === 'night' && d && !d.done" :d="d" :now="now" @step="emit('top')" @done="sub = 'reveal'" />
-    <component :is="TASK[d.l[at].k]" v-else-if="sub === 'task' && d && d.l[at]" :key="`${at}${d.l[at].k}`" :l="d.l[at]" :gap="gapOf(d, at)" @done="done" @none="none" />
+    <component :is="TASK[d.l[at].k as keyof typeof TASK]" v-else-if="sub === 'task' && d && d.l[at]" :key="`${at}${d.l[at].k}`" :l="d.l[at]" :gap="gapOf(d, at)" @done="done" @none="none" />
     <SoloLetter v-else-if="d && open >= 0" :key="open" :d="d" :i="open" :now="now" @go="at = open; sub = 'task'" @skipped="emit('top')" />
     <template v-else-if="last && (d?.done || !d) && (soloMeet(now) || d?.done)">
       <h2 class="text-2xl font-black">{{ d?.done ? '今天的明信片' : '最後一張明信片' }}</h2>
@@ -52,12 +52,18 @@ import SoloReveal from './SoloReveal.vue'
 import SoloRoad from './SoloRoad.vue'
 import SoloStart from './SoloStart.vue'
 import TaskEyes from './TaskEyes.vue'
+import TaskCatch from './TaskCatch.vue'
+import TaskEcho from './TaskEcho.vue'
 import TaskPhoto from './TaskPhoto.vue'
 import TaskSense from './TaskSense.vue'
+import TaskShot from './TaskShot.vue'
+import TaskSketch from './TaskSketch.vue'
+import TaskStreet from './TaskStreet.vue'
+import TaskTen from './TaskTen.vue'
 import TaskWord from './TaskWord.vue'
 import './solo.css'
 
-const TASK: Record<SoloTaskId, Component> = { color: TaskPhoto, flip: TaskPhoto, where: TaskPhoto, eyes: TaskEyes, point: TaskSense, tea: TaskSense, far: TaskWord, coin: TaskWord, say: TaskWord }
+const TASK: Record<Exclude<SoloTaskId, 'tea'>, Component> = { color: TaskPhoto, flip: TaskPhoto, where: TaskPhoto, hide: TaskShot, puzzle: TaskShot, shoot: TaskShot, sketch: TaskSketch, eyes: TaskEyes, echo: TaskEcho, catch: TaskCatch, ten: TaskTen, bingo: TaskStreet, price: TaskStreet, point: TaskSense, far: TaskWord, coin: TaskWord, say: TaskWord }
 const props = defineProps<{ now: Date }>()
 const emit = defineEmits<{ close: []; top: [] }>()
 const g = soloGame, sub = ref<'' | 'task' | 'night' | 'reveal' | 'meet' | 'book'>(''), at = ref(0), sure = ref(false), mail = ref(false), fresh = ref(false), msg = ref('')
