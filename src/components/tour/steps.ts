@@ -39,6 +39,8 @@ export const TOUR_STEPS: TourStep[] = [
   { id: 'add', part: 'plan', route: '/', at: ['add'], title: '想多加一站', text: '按這裡加在最後面。想插在中間，點開前一站，按「在這站後面加一站」。', tablet: '按這個＋，新增一站。' },
   { id: 'check', part: 'plan', route: '/', at: ['check'], title: '排完按一下「體檢」', text: '點這排的「⋯」就有預訂、體檢、省錢和備案。體檢會找出時間撞到、交通來不及、走太遠的地方，很多可以一鍵修好。', tablet: '找出時間撞到、交通來不及、走太遠的地方，很多可以一鍵修好。裡面的「省錢」會算周遊券划不划算。' },
   { id: 'guides', part: 'plan', route: '/guides', at: ['votes', 'nav:/guides'], title: '想去的先收在「攻略」', text: '按「想去」投票，一起去的旅伴也看得到。決定了再排進行程。' },
+  // 沒設定雲端時沒有這個選項，會跳過
+  { id: 'claude', part: 'plan', route: '/plan', at: ['claude'], title: '也能跟 Claude 聊著排', text: '想開新的一趟，按「我的行程 → 新增行程」就會到這裡。複製一句話貼給 Claude，聊好整趟會送回來，你看過、按「建立行程」才會有。不算 App 的 AI 次數。' },
 
   { id: 'checklist', part: 'go', route: '/checklist', at: ['checklist', 'nav:/checklist'], title: '行李用「智慧清單」', text: '照目的地、季節和天數列好要帶什麼，勾一勾就加進來。' },
   { id: 'book', part: 'go', route: '/booklet', at: ['book', 'nav:/booklet'], title: '出發前印一本「口袋書」', text: '印一張 A4，折一折就是八頁小書，手機沒電也看得到行程。在「更多 → 口袋書」。', wide: { text: '印一張 A4，折一折就是八頁小書，手機沒電也看得到行程。左邊那排的「口袋書」就是這裡。' } },

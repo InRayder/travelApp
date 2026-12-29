@@ -90,7 +90,7 @@ describe('帶我走一圈', () => {
         spots[3].addEventListener('click', tapped)
         const w = mount(TourGuide)
         await settle()
-        expect(w.get('[data-test="tour-count"]').text()).toBe('1/8')
+        expect(w.get('[data-test="tour-count"]').text()).toBe('1/9')
         await w.get('[data-test="tour-part-collect"]').trigger('click'); await settle()
         expect([route.path, route.query.tab]).toEqual(['/passport', 'collect'])
         expect(w.get('[data-test="tour-title"]').text()).toContain('旅行護照')
