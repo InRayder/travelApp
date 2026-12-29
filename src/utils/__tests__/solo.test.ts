@@ -69,17 +69,35 @@ describe('昨天的旅人：小挑戰', () => {
       expect(new Set(d.l.map(l => l.k)).size).toBe(3)
       const photos = d.l.filter(l => ['color', 'flip', 'where', 'hide', 'puzzle', 'shoot'].includes(l.k)).length
       expect(photos).toBeLessThan(3)
+      expect(d.l.filter(l => l.k === 'shoot')).toHaveLength(1)
       expect(['point', 'tea', 'far', 'coin', 'say']).not.toContain(drawTask(game(day(5), { mood: 0 }), newDay(g, day(1)), { hour: 22, gap: false, sensor: false }, [], r))
     }
   })
-  it('玩五天，十二種幾乎都會玩到', () => {
-    const r = rng(11), g = game()
-    for (let n = 1; n <= 5; n++) {
-      const d = newDay(g, day(n), r)
-      g.days.push(d)
-      for (let k = 0; k < 3; k++) d.l.push({ ...newLetter(g, drawTask(g, d, at, [], r), r), star: 1 })
+  it('底片每天一張、題目不重複；熱鬧一點也有，換掉了那天就不再出', () => {
+    for (let i = 1; i < 40; i++) {
+      const r = rng(i * 29), g = game(day(5), { mood: 2 })
+      for (let n = 1; n <= 5; n++) {
+        const d = newDay(g, day(n), r)
+        g.days.push(d)
+        for (let k = 0; k < 3; k++) d.l.push(newLetter(g, drawTask(g, d, at, [], r), r))
+        expect(d.l.map(l => l.k)).toEqual(expect.arrayContaining(['shoot', 'say']))
+      }
+      expect(new Set(g.days.flatMap(d => d.l.filter(l => l.k === 'shoot').map(l => l.n))).size).toBe(5)
+      const d = { ...newDay(g, day(1), r), nofilm: true }
+      for (let k = 0; k < 3; k++) d.l.push(newLetter(g, drawTask(g, d, at, [], r), r))
+      expect(d.l.some(l => l.k === 'shoot')).toBe(false)
     }
-    expect(new Set(g.days.flatMap(d => d.l.map(l => l.k))).size).toBeGreaterThanOrEqual(11)
+  })
+  it('玩五天，除了每天的底片，其他的輪流，十二種至少玩到九種', () => {
+    for (let i = 1; i < 60; i++) {
+      const r = rng(i * 11), g = game()
+      for (let n = 1; n <= 5; n++) {
+        const d = newDay(g, day(n), r)
+        g.days.push(d)
+        for (let k = 0; k < 3; k++) d.l.push({ ...newLetter(g, drawTask(g, d, at, [], r), r), star: 1 })
+      }
+      expect(new Set(g.days.flatMap(d => d.l.map(l => l.k))).size).toBeGreaterThanOrEqual(9)
+    }
   })
   it('拼圖打散後沒有一塊在原位', () => {
     for (let i = 1; i < 50; i++) { const t = mixTiles(9, rng(i * 17)); expect([...t].sort()).toEqual([0, 1, 2, 3, 4, 5, 6, 7, 8]); expect(t.some((p, k) => p === k)).toBe(false) }

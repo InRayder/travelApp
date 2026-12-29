@@ -130,6 +130,7 @@ export function swapTask(i: number, now: Date, free = false) {
   const g = solo.g, d = soloDay(now)
   if (!g || !d || (!free && d.swap >= MAX_SWAP)) return
   d.l[i].seen = true
+  if (d.l[i].k === 'shoot') d.nofilm = true
   if (free) noSensor = true
   deal(g, d, i, now)
   if (!free) d.swap++
