@@ -2,7 +2,8 @@ import { describe, expect, it } from 'vitest'
 import { SOLO_FRAMES, SOLO_PARTS, soloPart } from '../../data/soloClues'
 import { colorPct } from '../../components/secret/solo/photo'
 import { filmRoll, framedPhoto, postcard, soloPoster, soloSheet } from '../../components/secret/solo/soloArt'
-import { FRAME_OK, cropOf, frameOff, mixTiles } from '../soloFrame'
+import { FRAME_OK, bestCrop, cropOf, frameOff, mixTiles, rollOf, turnScale } from '../soloFrame'
+import { BLUR, develop, lightOf, sharpOf } from '../soloTone'
 import { LETTERS, angleOff, ask, bearing, canMeet, drawTask, kmText, newDay, newLetter, newSolo, planOf, readSolo, soloFactOf, soloHits, soloStars, triples, type SoloGame } from '../solo'
 
 const rng = (seed: number) => () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647 }
@@ -86,6 +87,31 @@ describe('昨天的旅人：小挑戰', () => {
   it('構圖：放對地方算準，放錯不算', () => {
     const good = { thirds: [1 / 3, 2 / 3], center: [.5, .5], mirror: [.5, .9], lead: [2 / 3, 1 / 3], diag: [.2, .8], frame: [.55, .55], space: [.85, .8], layer: [.5, .4], tri: [.2, .8, .5, .2, .8, .8], spiral: [.724, .276], small: [.5, .5, .5, .65], low: [.5, .75], look: [.3, .5, .6, .5], odd: [1 / 3, 2 / 3] }, bad = { thirds: [.5, .5], center: [.2, .5], mirror: [.7, .5], lead: [.95, .95], diag: [.5, .1], frame: [.1, .1], space: [.5, .5], layer: [.5, .95], tri: [.2, .5, .5, .52, .8, .5], spiral: [.5, .5], small: [.5, .2, .5, .8], low: [.5, .4], look: [.75, .5, .95, .5], odd: [.5, .5] }, pts = (a: number[]) => Array.from({ length: a.length / 2 }, (_, i) => a.slice(i * 2, i * 2 + 2))
     for (const { id, more } of SOLO_FRAMES) { expect(pts(good[id])).toHaveLength(1 + (more?.length || 0)); expect(frameOff(id, pts(good[id]))).toBeLessThan(FRAME_OK); expect(frameOff(id, pts(bad[id]))).toBeGreaterThan(FRAME_OK) }
+  })
+  it('水平線：直拿是 0，順時針是正的，畫面跟著轉就抵掉，平放看不出來', () => {
+    expect(rollOf(90, 0, 0)).toBeCloseTo(0)
+    expect(rollOf(80, 23.4, 0)!).toBeCloseTo(4, 0)
+    expect(rollOf(0, 90, 0)).toBeCloseTo(90)
+    expect(rollOf(0, -90, 90)).toBeCloseTo(0)
+    expect(rollOf(0, 0, 0)).toBeNull()
+    expect(turnScale(4, 3, 0)).toBe(1)
+    expect(turnScale(4, 3, 5)).toBeGreaterThan(1.1)
+  })
+  it('幫忙對準：裁完真的對準，也不會裁到主角；太靠邊就不硬裁', () => {
+    const c = bestCrop('thirds', [[.5, .5]], 4000, 3000, 3 / 4)!, k = cropOf(4000, 3000, 3 / 4, c.z, c.cx, c.cy)
+    expect(frameOff('thirds', [[(2000 - k.x) / k.w, (1500 - k.y) / k.h]])).toBeLessThan(FRAME_OK)
+    expect(c.z).toBeLessThanOrEqual(1.35)
+    expect(bestCrop('center', [[.02, .02]], 3000, 4000, 3 / 4)).toBeNull()
+  })
+  it('洗照片：暗的變亮、夜景還是暗的、原本不動；糊的認得出來', () => {
+    const w = 64, make = (f: (x: number, y: number) => number) => Uint8ClampedArray.from({ length: w * w * 4 }, (_, i) => i % 4 === 3 ? 255 : f((i >> 2) % w, Math.floor((i >> 2) / w)))
+    const dark = make((x, y) => 10 + (x + y) * .7), was = lightOf(dark).mid, keep = make((x, y) => 10 + (x + y) * .7)
+    develop(dark, w, 'raw', lightOf(dark)); expect(dark).toEqual(keep)
+    develop(dark, w, 'plain', lightOf(dark)); expect(lightOf(dark).mid).toBeGreaterThan(was + 10)
+    const night = make((x, y) => x > 58 && y > 50 ? 250 : 18)
+    develop(night, w, 'plain', lightOf(night)); expect(lightOf(night).mid).toBeLessThan(45)
+    expect(sharpOf(make(x => x % 16 < 8 ? 40 : 200), w)).toBeGreaterThan(BLUR)
+    expect(sharpOf(make(x => 120 + 60 * Math.sin(x / 10)), w)).toBeLessThan(BLUR)
   })
   it('補拍的底片：接成一捲，地名不會變成程式；玩之前看不到構圖的名字', () => {
     const l = { o: 0, k: 'shoot' as const, star: 2 as const, at: '<img src=x>' }, svg = filmRoll([0, 1, 2, 3].map(n => ({ l: { ...l, n }, url: 'data:image/jpeg;base64,AAAA', d: day(1) })), '<img>')

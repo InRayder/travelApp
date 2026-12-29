@@ -43,3 +43,30 @@ export function mixTiles(n: number, r: () => number = Math.random): number[] {
   for (let i = n - 1; i > 0; i--) { const j = Math.floor(r() * i); [a[i], a[j]] = [a[j], a[i]] }
   return a
 }
+
+/** 手機歪了幾度，順時針是正的；平放或朝天看不出來就是 null。angle 是畫面自己轉了幾度 */
+export function rollOf(beta: number, gamma: number, angle: number): number | null {
+  const b = beta * Math.PI / 180, g = gamma * Math.PI / 180, x = Math.cos(b) * Math.sin(g), y = Math.sin(b)
+  if (Math.hypot(x, y) < .5) return null
+  const r = Math.atan2(x, y) * 180 / Math.PI + angle
+  return ((r + 540) % 360) - 180
+}
+/** 照片轉 deg 度後要放大幾倍，四個角才不會露出空白 */
+export function turnScale(w: number, h: number, deg: number): number {
+  const a = Math.abs(deg) * Math.PI / 180
+  return Math.cos(a) + Math.sin(a) * Math.max(w / h, h / w)
+}
+/** 幫忙裁：pts 是點在整張照片的哪裡（0 到 1）。找放大最少、又對得準的裁法；裁越少越好，不然屋頂、燈光會被切掉；怎麼裁都不行就是 null */
+export function bestCrop(id: SoloFrameId, pts: number[][], iw: number, ih: number, ar: number, max = 1.35): { z: number; cx: number; cy: number } | null {
+  let best: { z: number; cx: number; cy: number } | null = null, low = Infinity
+  for (let z = 1; z <= max + 1e-9; z += .05) {
+    if (z - 1 >= low) break
+    for (let i = 0; i <= 24; i++) for (let j = 0; j <= 24; j++) {
+      const c = cropOf(iw, ih, ar, z, i / 24, j / 24), at = pts.map(([x, y]) => [(x * iw - c.x) / c.w, (y * ih - c.y) / c.h])
+      if (at.some(p => p.some(v => v < .04 || v > .96))) continue
+      const off = frameOff(id, at), cost = z - 1 + off * .3
+      if (off <= FRAME_OK * .95 && cost < low) { low = cost; best = { z, cx: c.cx, cy: c.cy } }
+    }
+  }
+  return best
+}
