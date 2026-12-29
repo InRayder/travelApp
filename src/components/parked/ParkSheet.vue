@@ -1,6 +1,6 @@
 <template>
   <!-- 東西放哪：停好車、放好行李時記一下 -->
-  <TodaySheet :isOpen="parkSheet.open" title="東西放哪" data-test="park-sheet" @close="close">
+  <TodaySheet :isOpen="parkSheet.open" title="東西放哪" scope="me" data-test="park-sheet" @close="close">
     <div class="flex gap-2" role="radiogroup" aria-label="放了什麼">
       <button v-for="k in PARKED_KINDS" :key="k.id" type="button" role="radio" :aria-checked="kind === k.id" class="flex-1 h-12 rounded-2xl font-bold flex items-center justify-center gap-2" :class="kind === k.id ? 'bg-[#2E2C29] text-white' : 'bg-[#F3ECDA]'" :data-test="`park-kind-${k.id}`" @click="kind = k.id">
         <font-awesome-icon :icon="k.icon" />{{ k.label }}

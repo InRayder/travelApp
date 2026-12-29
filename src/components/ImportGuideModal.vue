@@ -118,7 +118,7 @@
             </div>
 
             <div>
-              <label class="text-xs font-bold text-gray-500 block mb-1">個人筆記 (User Notes)</label>
+              <label class="text-xs font-bold text-gray-500 block mb-1">筆記</label>
               <textarea v-model="analyzedData.user_notes" rows="2" class="w-full bg-yellow-50 p-3 rounded-xl outline-none border border-yellow-200 text-sm resize-none focus:bg-white focus:border-jp-mustard transition-colors" placeholder="為什麼想去？"></textarea>
             </div>
 
@@ -171,7 +171,8 @@
         </div>
 
         <!-- Footer Buttons (Only for Analyzed State) -->
-        <div v-if="analyzedData" class="absolute bottom-0 left-0 right-0 p-4 bg-white border-t border-gray-100 flex gap-3 z-10">
+        <div v-if="analyzedData" class="absolute bottom-0 left-0 right-0 p-4 bg-white border-t border-gray-100 flex flex-wrap gap-3 z-10">
+          <ScopeSave kind="all" class="w-full" />
           <button @click="reset" class="flex-1 py-3 rounded-xl text-sm font-bold text-gray-500 bg-gray-100 hover:bg-gray-200 transition-colors">重新分析</button>
           <button @click="save" class="flex-[2] py-3 rounded-xl text-sm font-bold text-white bg-jp-dark shadow-lg hover:bg-gray-800 transition-all flex items-center justify-center gap-2">
             <font-awesome-icon icon="fa-solid fa-save" />
@@ -185,6 +186,7 @@
 </template>
 
 <script setup lang="ts">
+import ScopeSave from './scope/ScopeSave.vue'
 import SearchSuggestions from './SearchSuggestions.vue'
 import { ref, reactive, watch, toRef, computed } from 'vue'
 import { useTripStore } from '../stores/trip.ts'

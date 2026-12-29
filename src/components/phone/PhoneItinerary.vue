@@ -9,6 +9,7 @@
       <button type="button" class="hbtn flex-1 min-w-0 h-11 flex items-center gap-2 text-left text-[19px] font-black" aria-label="切換行程" data-tour="trip" data-test="phone-trip" @click="tripsOpen = true">
         <span class="truncate">{{ store.title || '我的旅程' }}</span><font-awesome-icon icon="fa-solid fa-chevron-down" class="shrink-0 text-xs text-[#6A645A]" />
       </button>
+      <ScopeMark kind="all" />
       <button type="button" class="hbtn w-11 h-11 shrink-0 text-lg" aria-label="找東西" data-test="phone-find" @click="openFind()"><font-awesome-icon icon="fa-solid fa-magnifying-glass" /></button>
       <button type="button" class="hbtn w-11 h-11 shrink-0 text-lg" :aria-label="snap === 'full' ? '看地圖' : '看時間軸'" data-test="phone-map" @click="setSnap(snap === 'full' ? 'half' : 'full')"><font-awesome-icon :icon="snap === 'full' ? 'fa-solid fa-map' : 'fa-solid fa-list'" /></button>
     </header>
@@ -71,6 +72,7 @@
 </template>
 
 <script setup lang="ts">
+import ScopeMark from '../scope/ScopeMark.vue'
 import { computed, defineAsyncComponent, nextTick, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue'
 import { useAiAvailable } from '../../composables/useAiAvailable'
 import { useLayoutMode } from '../../composables/useLayoutMode'

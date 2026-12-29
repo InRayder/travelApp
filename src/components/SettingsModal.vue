@@ -90,7 +90,8 @@
             <button type="button" class="md:hidden w-11 h-11 rounded-xl text-gray-500 hover:bg-black/5 flex items-center justify-center" aria-label="回到設定清單" data-test="settings-back" @click="detailOpen = false">
               <font-awesome-icon icon="fa-solid fa-chevron-left" class="text-lg" />
             </button>
-            <h3 class="text-lg md:text-xl font-black text-jp-dark flex-1">{{ current.name }}</h3>
+            <h3 class="text-lg md:text-xl font-black text-jp-dark">{{ current.name }}</h3>
+            <ScopeMark v-if="TAB_SCOPE[activeTab]" :kind="TAB_SCOPE[activeTab]!" class="ml-2" /><span class="flex-1"></span>
             <button type="button" class="hidden md:flex w-11 h-11 rounded-xl text-gray-500 hover:bg-black/5 items-center justify-center" aria-label="關閉設定" @click="emit('close')">
               <font-awesome-icon icon="fa-solid fa-times" class="text-lg" />
             </button>
@@ -128,6 +129,8 @@
 </template>
 
 <script setup lang="ts">
+import type { Scope } from '../composables/useScope'
+import ScopeMark from './scope/ScopeMark.vue'
 import { ref, computed, nextTick, watch, toRef, provide } from 'vue'
 import { searchSettings, type SettingEntry, type SettingsTabId as ItemId } from '../data/settingsIndex'
 import { displayPrefs } from '../services/displayPrefs'
@@ -202,6 +205,8 @@ const menuSummary = computed(() => {
   return [p.links.length && `${p.links.length} 個連結`, off && `收起來 ${off} 個`].filter(Boolean).join(' · ') || '排選單、加常用網站'
 })
 
+/** 整頁都是同一種的才標；信用卡和收款帳號混在一起，各標各的 */
+const TAB_SCOPE: Partial<Record<ItemId, Scope>> = { trip: 'all', passes: 'all', services: 'me', menu: 'me', prefs: 'me', notify: 'me', ai: 'me' }
 const groups = computed<{ name: string; note: string; items: Item[] }[]>(() => {
   const trip = tripList.activeTrip
   const members = syncState.tripId === trip?.id ? syncState.members.length : 0

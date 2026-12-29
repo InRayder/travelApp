@@ -2,6 +2,7 @@
   <div class="h-full flex" :class="isPhone ? 'flex-col bg-gray-50' : 'flex-row bg-[#FDFCF6] text-[#33312D]'">
     <!-- iPad／桌面：左側情境分類（POC「會話 平板版」） -->
     <aside v-if="!isPhone" aria-label="情境分類" class="w-[240px] lg:w-[280px] shrink-0 flex flex-col gap-1 px-4 pt-[max(28px,env(safe-area-inset-top))] pb-28 border-r border-[#ECE6D6] bg-[#F7F4EA] overflow-y-auto">
+      <ScopeMark kind="me" class="mx-2 mb-1 self-start" />
       <h1 class="mx-2 mb-4 text-[26px] font-black leading-tight">實用{{ dest.languageName }}會話</h1>
       <button
         v-for="category in store.categories" :key="category.id" type="button"
@@ -173,6 +174,7 @@
 </template>
 
 <script setup lang="ts">
+import ScopeMark from '../components/scope/ScopeMark.vue'
 import { voiceFor } from '../services/displayPrefs'
 import { showCards } from '../composables/useShowCards'
 import { ref, computed, watch } from 'vue'

@@ -13,8 +13,8 @@
   </TodaySheet>
 
   <!-- 補當地的店名和地址 -->
-  <TodaySheet :isOpen="showCards.mode === 'fill'" title="當地寫法的店名和地址" data-test="card-fill" @close="close">
-    <p class="text-[15px] text-[#55504A]">「{{ showCards.title }}」補一次就好，旅伴也看得到。可以從 Google 地圖或訂房信複製{{ dest.languageName }}地址。</p>
+  <TodaySheet :isOpen="showCards.mode === 'fill'" title="當地寫法的店名和地址" scope="all" data-test="card-fill" @close="close">
+    <p class="text-[15px] text-[#55504A]">「{{ showCards.title }}」補一次就好。可以從 Google 地圖或訂房信複製{{ dest.languageName }}地址。</p>
     <button type="button" class="mt-3 w-full h-12 rounded-2xl bg-[#F3ECDA] font-bold flex items-center justify-center gap-2 disabled:opacity-60" :disabled="finding" data-test="card-find" @click="find"><font-awesome-icon :icon="finding ? 'fa-solid fa-spinner' : 'fa-solid fa-magnifying-glass'" :spin="finding" />{{ finding ? '找找看…' : '幫我找' }}</button>
     <p v-if="hint" class="mt-2 text-sm font-bold" :class="found ? 'text-[#7A5A00]' : 'text-[#B5473A]'" role="status" data-test="card-hint">{{ hint }}</p>
     <label class="mt-3 block text-sm font-bold" for="card-name">店名</label>
@@ -26,7 +26,7 @@
   </TodaySheet>
 
   <!-- 飲食卡：勾一次就記住 -->
-  <TodaySheet :isOpen="showCards.mode === 'diet'" title="有什麼不能吃？" data-test="card-diet" @close="close">
+  <TodaySheet :isOpen="showCards.mode === 'diet'" title="有什麼不能吃？" scope="me" data-test="card-diet" @close="close">
     <p class="text-[15px] text-[#55504A]">點一下是「不吃」，再點一下是「過敏」，第三下取消。勾一次就記住。</p>
     <div class="mt-3 grid grid-cols-3 gap-2">
       <button v-for="f in FOODS" :key="f.id" type="button" class="min-h-[88px] px-1 py-2 rounded-2xl border-2 flex flex-col items-center justify-center gap-1 text-[15px] font-bold leading-tight" :class="diet[f.id] === 'allergy' ? 'bg-[#F9C9BE] border-[#B5473A]' : diet[f.id] ? 'bg-[#F6E3A6] border-[#C99A12]' : 'bg-white border-[#ECE5D3]'" :data-test="`food-${f.id}`" @click="tap(f.id)">
@@ -34,7 +34,7 @@
       </button>
     </div>
     <button type="button" class="mt-4 w-full h-14 rounded-2xl bg-[#E6B422] font-black text-[17px] disabled:opacity-50" :disabled="!picked" data-test="food-show" @click="showCards.mode = 'food'">拿給店員看</button>
-    <p class="mt-3 text-[13px] leading-relaxed text-[#6E695F]">只存在這台裝置，旅伴看不到。{{ dietLang(dest.lang) !== dest.lang ? `這張卡沒有${dest.languageName}，會用英文。` : '' }}店員也可能弄錯，過敏嚴重的話，藥帶在身上，不確定就不要吃。</p>
+    <p class="mt-3 text-[13px] leading-relaxed text-[#6E695F]">只存在這台裝置。{{ dietLang(dest.lang) !== dest.lang ? `這張卡沒有${dest.languageName}，會用英文。` : '' }}店員也可能弄錯，過敏嚴重的話，藥帶在身上，不確定就不要吃。</p>
   </TodaySheet>
 
   <!-- 全螢幕大字：白底、可以轉過去給對面的人看 -->

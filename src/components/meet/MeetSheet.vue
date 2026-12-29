@@ -1,6 +1,6 @@
 <template>
   <!-- 約集合：在哪、幾點，按了旅伴就收到通知 -->
-  <TodaySheet :isOpen="meetSheet.open" :title="old ? '改時間或地點' : '約集合'" data-test="meet-sheet" @close="close">
+  <TodaySheet :isOpen="meetSheet.open" :title="old ? '改時間或地點' : '約集合'" scope="all" data-test="meet-sheet" @close="close">
     <label class="block text-sm font-bold" for="meet-place">在哪裡</label>
     <div v-if="places.length" class="mt-1.5 flex flex-wrap gap-2">
       <button v-for="p in places" :key="p.place" type="button" class="min-h-11 px-3.5 py-1.5 rounded-2xl text-left font-bold text-[15px]" :class="place === p.place ? 'bg-[#2E2C29] text-white' : 'bg-[#F3ECDA]'" :aria-pressed="place === p.place" data-test="meet-place-pick" @click="place = p.place">{{ p.place }}</button>

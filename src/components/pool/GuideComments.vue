@@ -1,7 +1,7 @@
 <template>
   <!-- 想去池：攻略留言 -->
   <section class="flex flex-col gap-2" data-test="guide-comments">
-    <h3 class="font-bold flex items-center gap-2"><font-awesome-icon icon="fa-regular fa-comment" class="text-[#C99A12]" />旅伴留言<span v-if="list.length" class="text-xs font-normal text-[#8A8478]">{{ list.length }}</span></h3>
+    <h3 class="font-bold flex items-center gap-2"><font-awesome-icon icon="fa-regular fa-comment" class="text-[#C99A12]" />旅伴留言<span v-if="list.length" class="text-xs font-normal text-[#8A8478]">{{ list.length }}</span><ScopeMark kind="seen" /></h3>
     <ul v-if="list.length" class="flex flex-col gap-2">
       <li v-for="c in list" :key="c.id" class="rounded-2xl bg-white border border-[#EEE8D8] px-4 py-2.5 flex gap-2 items-start">
         <div class="flex-1 min-w-0">
@@ -23,6 +23,7 @@
 </template>
 
 <script setup lang="ts">
+import ScopeMark from '../scope/ScopeMark.vue'
 import { computed, ref } from 'vue'
 import { addComment, deleteComment, ideaPool, myCommentName, MAX_COMMENT, type PoolComment } from '../../services/ideaPool'
 import { syncState } from '../../services/cloudSync'

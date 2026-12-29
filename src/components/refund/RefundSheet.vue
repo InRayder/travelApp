@@ -1,5 +1,5 @@
 <template>
-  <TodaySheet :isOpen="isOpen" title="日本退稅" data-test="refund-sheet" @close="emit('close')">
+  <TodaySheet :isOpen="isOpen" title="日本退稅" scope="me" data-test="refund-sheet" @close="emit('close')">
     <p v-if="!people.length" class="text-[15px] leading-relaxed text-[#55504A]">還沒有要退稅的收據。記帳時勾「結帳時辦了免稅，回國要退稅」，就會列在這裡。</p>
     <p v-else class="text-sm text-[#55504A]" data-test="refund-summary">
       <template v-if="total.todo">還有 {{ total.todo }} 張要辦<template v-if="deadline">，{{ short(deadline) }} 前要出境確認</template>。</template>

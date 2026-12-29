@@ -3,7 +3,7 @@
     <div class="absolute inset-0 bg-black/30 backdrop-blur-sm" @click="emit('close')"></div>
     <div class="relative z-10 w-full sm:max-w-md max-h-[90vh] flex flex-col bg-[#FDFCF6] rounded-t-3xl sm:rounded-3xl shadow-xl overflow-hidden text-[#2E2C29]">
       <div class="px-5 pt-5 pb-3 flex items-center gap-2 border-b border-[#EDE6D3]">
-        <h3 class="flex-1 text-lg font-bold">行前預算</h3>
+        <h3 class="text-lg font-bold">行前預算</h3><ScopeMark kind="all" /><span class="flex-1"></span>
         <button type="button" class="w-9 h-9 rounded-full hover:bg-[#F1ECDF]" aria-label="關閉" @click="emit('close')">
           <font-awesome-icon icon="fa-solid fa-xmark" />
         </button>
@@ -36,7 +36,8 @@
         </div>
       </div>
 
-      <div class="px-5 py-4 border-t border-[#EDE6D3] flex gap-2">
+      <div class="px-5 py-4 border-t border-[#EDE6D3] flex flex-wrap gap-2">
+        <ScopeSave kind="all" class="w-full" />
         <button v-if="existing" type="button" class="h-12 px-4 rounded-xl border border-[#E5DFCE] text-[15px] font-bold text-[#C0392B]" data-test="budget-clear" @click="clear">清除</button>
         <button type="button" class="h-12 flex-1 rounded-xl bg-[#2E2C29] text-white text-[15px] font-bold disabled:opacity-40" :disabled="!valid" data-test="budget-save" @click="save">儲存</button>
       </div>
@@ -45,6 +46,8 @@
 </template>
 
 <script setup lang="ts">
+import ScopeSave from '../scope/ScopeSave.vue'
+import ScopeMark from '../scope/ScopeMark.vue'
 import { computed, reactive, ref } from 'vue'
 import { useTripStore } from '../../stores/trip'
 import { useDynamicZIndex } from '../../composables/useZIndex'

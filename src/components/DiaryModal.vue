@@ -9,7 +9,7 @@
           <div class="flex-1 min-w-0">
             <h3 class="text-lg font-black leading-tight">一分鐘日記</h3>
             <p class="text-xs text-[#8A8478]">Day {{ dayIndex + 1 }} · {{ day?.dateStr }}</p>
-            <p v-if="poolVisible" class="mt-1 inline-flex items-center gap-1.5 rounded-full bg-[#E3ECD6] px-2 py-0.5 text-xs font-bold text-[#3E5124]" data-test="diary-who"><font-awesome-icon icon="fa-solid fa-user-group" />旅伴也看得到，只有你能改</p>
+            <ScopeMark kind="seen" class="mt-1" />
           </div>
           <button type="button" class="w-9 h-9 rounded-full text-gray-400 hover:text-gray-600" aria-label="關閉" @click="close"><font-awesome-icon icon="fa-solid fa-times" /></button>
         </header>
@@ -87,6 +87,7 @@
         </div>
 
         <footer class="px-5 py-3 border-t border-[#EDE6D3] shrink-0 pb-[max(0.75rem,env(safe-area-inset-bottom))]">
+          <ScopeSave kind="seen" class="mb-3" />
           <button type="button" class="w-full h-12 rounded-xl bg-[#E6B422] text-[#2E2C29] font-black disabled:opacity-40" :disabled="saving || processing || empty" data-test="diary-save" @click="save">
             <font-awesome-icon v-if="saving" icon="fa-solid fa-spinner" spin class="mr-2" />{{ saving ? (newPhotos.length ? '上傳照片中…' : '儲存中…') : '存下今天' }}
           </button>
@@ -97,6 +98,8 @@
 </template>
 
 <script setup lang="ts">
+import ScopeMark from './scope/ScopeMark.vue'
+import ScopeSave from './scope/ScopeSave.vue'
 import { computed, reactive, ref, toRef, watch } from 'vue'
 import { withWait } from '../composables/useWait'
 import { useDynamicZIndex } from '../composables/useZIndex'
@@ -105,7 +108,6 @@ import { useNotificationStore } from '../stores/notification'
 import { shrinkImageDataUrl } from '../utils/imageResize'
 import { diary, MAX_PHOTOS, MAX_TEXT, MOODS, myEntry, saveDiary, diaryName, storageReady, type DiaryPhoto, type Rating } from '../services/diary'
 import { getCloudUser } from '../services/cloudSync'
-import { poolVisible } from '../services/ideaPool'
 import { suggestDiary } from '../services/diaryAi'
 import { toAiError } from '../services/geminiClient'
 import { useAiAvailable } from '../composables/useAiAvailable'

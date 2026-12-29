@@ -14,7 +14,7 @@
       <header class="flex items-center md:items-end gap-3" :class="tab === 'trips' ? '' : 'max-md:hidden'">
         <div class="flex-1 min-w-0">
           <div class="text-xs pp-muted"><span class="max-md:hidden">我的・跨所有旅行（</span>只有你看得到<span class="max-md:hidden">）</span></div>
-          <h1 class="max-md:hidden mt-0.5 text-2xl font-black">旅行護照</h1>
+          <div class="max-md:hidden mt-0.5 flex items-center gap-2.5"><h1 class="text-2xl font-black">旅行護照</h1><ScopeMark kind="me" /></div>
         </div>
         <button v-if="tab === 'trips'" type="button" class="shrink-0 h-9 px-3.5 rounded-full pp-dark text-sm font-bold disabled:opacity-50" :disabled="busy" data-test="passport-backfill" @click="backfill">
           <font-awesome-icon :icon="busy ? 'fa-solid fa-spinner' : 'fa-solid fa-rotate'" :spin="busy" class="mr-1" />整理過去的行程
@@ -118,6 +118,7 @@
 </template>
 
 <script setup lang="ts">
+import ScopeMark from '../components/scope/ScopeMark.vue'
 import { computed, defineAsyncComponent, ref, shallowRef, watch } from 'vue'
 import { withWait } from '../composables/useWait'
 import { useRoute, useRouter } from 'vue-router'

@@ -3,7 +3,7 @@
     <div class="absolute inset-0 bg-black/30" @click="emit('close')"></div>
     <div class="relative w-full max-w-md max-h-[85vh] flex flex-col rounded-[24px] bg-[#FDFCF6] text-[#33312D] shadow-2xl" data-test="payment-accounts">
       <div class="flex items-center gap-2 px-5 pt-5 pb-3">
-        <h2 class="flex-1 text-lg font-bold">收款帳號</h2>
+        <h2 class="text-lg font-bold">收款帳號</h2><ScopeMark kind="all" /><span class="flex-1"></span>
         <button type="button" class="w-10 h-10 rounded-xl text-[#6E695F] hover:bg-[#F6F3EA]" aria-label="關閉" @click="emit('close')">
           <font-awesome-icon icon="fa-solid fa-xmark" />
         </button>
@@ -45,7 +45,8 @@
           </template>
         </div>
       </div>
-      <div class="flex gap-2 px-5 pb-5 pt-2">
+      <div class="flex flex-wrap gap-2 px-5 pb-5 pt-2">
+        <ScopeSave kind="all" class="w-full" />
         <button type="button" class="flex-1 h-11 rounded-xl bg-[#F1EDE2] text-[#55504A] font-bold" @click="emit('close')">取消</button>
         <button type="button" class="flex-1 h-11 rounded-xl bg-[#2E2C29] text-white font-bold" data-test="acc-save" @click="save">儲存</button>
       </div>
@@ -54,6 +55,8 @@
 </template>
 
 <script setup lang="ts">
+import ScopeSave from '../scope/ScopeSave.vue'
+import ScopeMark from '../scope/ScopeMark.vue'
 import { reactive, toRef, watch } from 'vue'
 import { useTripStore } from '../../stores/trip'
 import type { PaymentAccount } from '../../stores/types'

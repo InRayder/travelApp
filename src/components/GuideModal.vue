@@ -50,7 +50,7 @@
            <div v-if="displayData.user_notes" class="bg-yellow-50 p-4 rounded-xl border border-yellow-100 mb-8">
                 <h4 class="text-xs font-bold text-yellow-600 mb-1 flex items-center gap-1">
                     <font-awesome-icon icon="fa-solid fa-note-sticky" />
-                    個人筆記
+                    筆記
                 </h4>
                 <p class="text-sm text-gray-700 leading-relaxed">{{ displayData.user_notes }}</p>
            </div>
@@ -85,6 +85,8 @@
 
         <!-- 編輯模式 (Edit Mode) -->
         <div v-else class="flex-1 overflow-y-auto p-6 bg-gray-50 relative space-y-4 max-md:[&_:is(input,textarea,select)]:text-base">
+          <ScopeSave v-if="!isPhone" kind="all" />
+          <ScopeMark v-else kind="all" />
           <div>
             <label class="text-xs font-bold text-gray-500 block mb-1">景點名稱</label>
             <input v-model="editForm.title" class="w-full bg-white p-3 rounded-xl outline-none border border-gray-200 text-sm font-bold text-jp-dark" placeholder="景點名稱">
@@ -132,7 +134,7 @@
           </div>
 
           <div>
-             <label class="text-xs font-bold text-gray-500 block mb-1">個人筆記</label>
+             <label class="text-xs font-bold text-gray-500 block mb-1">筆記</label>
              <textarea v-model="editForm.user_notes" rows="2" class="w-full bg-white p-3 rounded-xl outline-none border border-gray-200 text-sm resize-none" placeholder="為什麼想去？"></textarea>
            </div>
 
@@ -194,7 +196,8 @@
 
           <div class="h-8"></div>
         </div>
-        <div v-if="isEditing && isPhone" class="shrink-0 flex gap-2 px-3 pt-2 pb-[max(12px,env(safe-area-inset-bottom))] bg-[#F3ECDA]">
+        <div v-if="isEditing && isPhone" class="shrink-0 flex flex-wrap gap-2 px-3 pt-2 pb-[max(12px,env(safe-area-inset-bottom))] bg-[#F3ECDA]">
+          <ScopeSave kind="all" class="w-full px-1" />
           <button type="button" class="w-24 h-[52px] rounded-2xl bg-white font-bold text-[#2E2C29]" @click="cancelEdit">取消</button>
           <button type="button" class="flex-1 h-[52px] rounded-2xl bg-[#E6B422] font-black text-[#2E2C29] disabled:opacity-50" :disabled="!editForm.title.trim()" data-test="guide-save" @click="saveEdit">儲存</button>
         </div>
@@ -204,6 +207,8 @@
 </template>
 
 <script setup lang="ts">
+import ScopeMark from './scope/ScopeMark.vue'
+import ScopeSave from './scope/ScopeSave.vue'
 import { webUrl } from '../utils/discounts'
 import { ref, computed, watch, toRef } from 'vue'
 import type { Guide } from '../stores/trip.ts'
