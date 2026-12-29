@@ -50,8 +50,19 @@
                 v-if="!trip.cloud && tripListStore.isPristineExample(trip.id)"
                 class="px-1.5 py-0.5 rounded-full font-bold bg-[#F3E7CA] text-[#7A5B00]"
               >範例</span>
-              <span>最後更新：{{ formatDate(trip.updatedAt) }}</span>
+              <span>{{ trip.offline && !trip.cloud ? takenAt(trip) : `最後更新：${formatDate(trip.updatedAt)}` }}</span>
             </div>
+          </button>
+          <button
+            v-if="trip.offline && !trip.cloud"
+            @click="refresh(trip.id)"
+            :disabled="refreshing === trip.id"
+            class="text-gray-400 hover:text-[#5B84B1] w-8 h-8 flex items-center justify-center shrink-0 disabled:opacity-50"
+            aria-label="拿最新的離線版"
+            title="拿最新的離線版"
+            data-test="offline-refresh"
+          >
+            <font-awesome-icon icon="fa-solid fa-arrows-rotate" :spin="refreshing === trip.id" class="text-sm" />
           </button>
           <button
             v-if="authStore.isSignedIn && !trip.cloud"
@@ -161,6 +172,7 @@ import { useAuthStore } from '../stores/auth'
 import { useNotificationStore } from '../stores/notification'
 import { canArchive, openArchive } from '../services/archive'
 import { openCopy } from '../services/copyTrip'
+import { refreshOffline, takenAt } from '../services/offlineTrip'
 import { deleteTrip, unsyncTrip, uploadLocalTrip } from '../services/cloudSync'
 
 const props = defineProps({
@@ -238,6 +250,18 @@ const openPlan = () => {
 const copy = () => {
   emit('close')
   openCopy()
+}
+
+const refreshing = ref('')
+const refresh = async (id: string) => {
+  refreshing.value = id
+  try {
+    const got = await refreshOffline(id)
+    notify.add(got ? '換成最新的了' : '已經是最新的', 'success')
+    if (got) emit('close')
+  } catch (e) {
+    notify.add((e as Error).message, 'error')
+  } finally { refreshing.value = '' }
 }
 
 const handleUpload = async (id: string) => {

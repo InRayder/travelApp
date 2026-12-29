@@ -2,7 +2,8 @@
  * 不登入也能拿的離線版：GET /api/offline?code={邀請碼}
  *
  * - peek=1：只問能不能拿，回傳行程名稱、誰邀請的
- * - 沒有 peek：回傳行程內容，手機存成自己的一份，之後不會同步
+ * - version=1：只問現在是哪一版，離線版拿來比對大家有沒有改過
+ * - 都沒有：回傳行程內容和版本，手機存成自己的一份，之後不會同步
  *
  * 不用登入，邀請碼就是權限（20 碼亂數）。要邀請還有效、擁有者做連結時有打開 offline、行程沒有封存。
  * 舊的邀請沒有 offline 欄位，一律不給。
@@ -43,6 +44,14 @@ export function offlineTrip(main, { days, guides, passes }) {
     }
 }
 
+/** 欄位順序不一樣也算同一版 */
+const sorted = (v) => Array.isArray(v) ? v.map(sorted) : v && typeof v === 'object' ? Object.fromEntries(Object.keys(v).sort().map(k => [k, sorted(v[k])])) : v
+/** 給出去的內容的指紋。匯率和攻略封面圖 App 會自己更新，不算改過 */
+export function versionOf({ currencies: _c, guides, ...trip }) {
+    const text = Object.entries(guides).map(([k, { thumbnail_url: _u, thumbnail_credit: _t, thumbnail_page: _p, ...g }]) => [k, g])
+    return createHash('sha256').update(JSON.stringify(sorted({ ...trip, guides: text }))).digest('hex').slice(0, 16)
+}
+
 const gone = () => new RequestError(404, 'gone', '這個邀請不能用了，請對方再傳一次新的')
 
 async function openInvite(db, code) {
@@ -74,7 +83,8 @@ export default async function handler(req, res) {
         if (req.query?.peek) return send(200, head)
         if (await overLimit(db, createHash('sha256').update(code).digest('hex').slice(0, 24), 'offline')) throw new RequestError(429, 'quota', '今天拿太多次了，明天再試')
         const [days, guides, passes] = await Promise.all(['days', 'guides', 'passes'].map(async name => (await db.collection(`trips/${inv.tripId}/${name}`).get()).docs.map(d => d.data())))
-        return send(200, { ...head, trip: offlineTrip(main, { days, guides, passes }) })
+        const trip = offlineTrip(main, { days, guides, passes }), version = versionOf(trip)
+        return send(200, req.query?.version ? { ...head, version } : { ...head, version, trip })
     } catch (e) {
         if (e instanceof RequestError) return send(e.status, { error: e.code, message: e.message })
         console.error('offline endpoint error', String(e?.message || e).slice(0, 200))

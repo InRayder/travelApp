@@ -39,6 +39,17 @@ describe('不登入拿離線版', () => {
         expect(body.trip.guides['旅館'].desc).toBe('好住')
         expect(JSON.stringify(body)).not.toContain('SECRET')
     })
+    it('版本：內容改了才變，私人欄位、匯率、封面圖不算', async () => {
+        const v = async () => (await run({ code: 'abc123', version: '1' })).body
+        const first = await v()
+        expect(first).toEqual({ tripId: 't1', title: '九州', by: '艾咪', version: expect.stringMatching(/^[a-f0-9]{16}$/) })
+        expect((await run({ code: 'abc123' })).body.version).toBe(first.version)
+        store.set('trips/t1', { ...store.get('trips/t1'), currencies: { JPY: { rate: 0.2 } }, travelers: ['x'] })
+        store.set('trips/t1/guides/g', { thumbnail_url: 'https://a', user_notes: 'y', desc: '好住', id: 'g', _key: '旅館' })
+        expect((await v()).version).toBe(first.version)
+        store.set('trips/t1/days/d001', { _i: 1, events: [{ title: '別府' }] })
+        expect((await v()).version).not.toBe(first.version)
+    })
     it('peek 只給名稱和誰邀請的', async () => {
         expect((await run({ code: 'abc123', peek: '1' })).body).toEqual({ tripId: 't1', title: '九州', by: '艾咪' })
     })

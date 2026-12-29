@@ -14,7 +14,7 @@ import { useTripStore } from '../../stores/trip'
 import { useTripListStore } from '../../stores/tripList'
 import { tidyPreTrip } from '../../utils/preTrip'
 import { pendingInvite } from '../inviteLink'
-import { leftover, offerOriginal, offlineOffer, resolveLeftover, settleOffline, takeOffline, tidyOffline } from '../offlineTrip'
+import { checkNewer, leftover, newer, offerOriginal, offlineOf, offlineOffer, refreshOffline, skipNewer, resolveLeftover, settleOffline, takeOffline, tidyOffline } from '../offlineTrip'
 
 const trip = { title: '九州', startDate: '2027-01-04', currency: 'JPY', days: [{ events: [{ title: '門司港', time: '10:00', category: 'fun', notes: '不該有', transports: [{ type: 'public', trainNumber: 'のぞみ1', dep: 'A', arr: 'B' }] }] }, { events: [] }], backups: [], passes: [], guides: { 門司港: { id: 'g', desc: '港口' } }, currencies: {} }
 const reply = (ok: boolean, body: unknown) => vi.stubGlobal('fetch', vi.fn(async () => ({ ok, json: async () => body })))
@@ -37,6 +37,7 @@ describe('離線版', () => {
         expect(store.id).toBe(id)
         expect(store.startDate).toBe('2027-01-04')
         expect(store.days).toHaveLength(2)
+        expect(store.currencies.JPY?.rate).toBeGreaterThan(0)
         const e = store.days[0].events[0]
         expect(e).toMatchObject({ title: '門司港' })
         expect(e.id).toBeTruthy()
@@ -92,6 +93,23 @@ describe('離線版', () => {
         const c = await takeOffline('abc123')
         expect(get(b)).toBeTruthy()
         expect(get(c)!.title).toContain('拿的')
+    })
+    it('雲端是別的版本才提醒，說先不用就不再提醒同一版', async () => {
+        reply(true, { tripId: 't1', title: '九州', by: '艾咪', trip, version: 'v1' })
+        const id = await takeOffline('abc123')
+        expect(get(id)!.offline).toMatchObject({ version: 'v1' })
+        expect(await refreshOffline(id)).toBe(false)
+        reply(true, { title: '九州', version: 'v2', tripId: 't1', trip })
+        await checkNewer(id)
+        expect(newer.id).toBe(id)
+        skipNewer()
+        expect(get(id)!.offline!.seen).toBe('v2')
+        vi.useFakeTimers({ now: Date.now() + 3600_000 })
+        await checkNewer(id)
+        vi.useRealTimers()
+        expect(newer.id).toBe('')
+        expect(await refreshOffline(id)).toBe(true)
+        expect(offlineOf('abc123')!.offline!.version).toBe('v2')
     })
     it('登入後：邀請能用就問，說過不要就不再問', async () => {
         await takeOffline('abc123')

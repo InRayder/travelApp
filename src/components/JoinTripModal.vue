@@ -1,13 +1,22 @@
 <template>
-  <div v-if="code || leftover.ids.length" class="fixed inset-0 flex items-center justify-center px-4" :style="{ zIndex }">
+  <div v-if="code || leftover.ids.length || newer.id" class="fixed inset-0 flex items-center justify-center px-4" :style="{ zIndex }">
     <div class="absolute inset-0 bg-black/40 backdrop-blur-sm" @click="dismiss"></div>
     <div role="dialog" aria-labelledby="join-trip-title" class="relative z-10 w-full max-w-sm bg-[#FDFCF6] rounded-3xl shadow-xl p-6 space-y-4">
       <div class="w-12 h-12 rounded-2xl bg-[#F3E7CA] text-jp-dark flex items-center justify-center">
         <font-awesome-icon icon="fa-solid fa-user-plus" />
       </div>
 
+      <!-- 離線版比雲端舊 -->
+      <template v-if="!code && !leftover.ids.length">
+        <h3 id="join-trip-title" class="text-xl font-black text-jp-dark break-words">「{{ newer.title }}」有新的內容</h3>
+        <p class="text-sm leading-relaxed text-gray-500">你的離線版是 {{ newerTaken }}，之後大家改過行程。拿最新的會換掉這份；如果你在離線版改過東西，舊的會留著，不會被蓋掉。</p>
+        <p v-if="problem" class="text-sm text-[#C2363B]" role="alert">{{ problem }}</p>
+        <button type="button" class="w-full h-12 rounded-2xl bg-jp-dark text-white font-bold text-sm disabled:opacity-60" :disabled="taking" data-test="newer-take" @click="takeNewer">{{ taking ? '正在拿…' : '拿最新的' }}</button>
+        <button type="button" class="w-full h-11 text-sm font-bold text-gray-500" data-test="newer-skip" @click="dismiss">先不用</button>
+      </template>
+
       <!-- 加入後，之前拿的離線版改過 -->
-      <template v-if="!code">
+      <template v-else-if="!code">
         <h3 id="join-trip-title" class="text-xl font-black text-jp-dark">離線版要留著嗎？</h3>
         <p class="text-sm leading-relaxed text-gray-500">已經加入原本那趟了。你在離線版「{{ leftover.title }}」改過或記過東西，這些不會放進大家的行程。</p>
         <button type="button" class="w-full h-12 rounded-2xl bg-jp-dark text-white font-bold text-sm" data-test="offline-keep" @click="settleLeftover(true)">留著，當成我自己的一趟</button>
@@ -29,7 +38,7 @@
           {{ auth.busy ? '登入中…' : '使用 Google 帳號繼續' }}
         </button>
         <div v-if="offer || copy" class="space-y-2 border-t border-gray-200 pt-4" data-test="offline-box">
-          <p class="text-sm leading-relaxed text-gray-500">{{ copy ? '你已經有一份離線版了。' : '不想登入，可以拿一份離線版，存在這台裝置，沒網路也能看。之後大家改了，這份不會跟著變。想加入時再登入就好。' }}</p>
+          <p class="text-sm leading-relaxed text-gray-500">{{ copy ? `你已經有一份離線版了，${takenAt(copy)}。` : '不想登入，可以拿一份離線版，存在這台裝置，沒網路也能看。之後大家改了，這份不會跟著變。想加入時再登入就好。' }}</p>
           <button v-if="copy" type="button" class="w-full h-12 rounded-2xl bg-jp-dark text-white font-bold text-sm" data-test="offline-open" @click="openCopy">打開我的離線版</button>
           <button v-if="offer" type="button" class="w-full h-12 rounded-2xl border border-gray-300 bg-white font-bold text-sm text-jp-dark disabled:opacity-60" :disabled="taking" data-test="offline-take" @click="take">{{ taking ? '正在拿…' : copy ? '重新拿一份最新的' : '不登入，拿離線版' }}</button>
           <p v-if="problem" class="text-sm text-[#C2363B]" role="alert">{{ problem }}</p>
@@ -84,14 +93,14 @@
 </template>
 
 <script setup lang="ts">
-import { computed, ref, watch } from 'vue'
+import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { withWait } from '../composables/useWait'
 import { useDynamicZIndex } from '../composables/useZIndex'
 import { useAuthStore } from '../stores/auth'
 import { useNotificationStore } from '../stores/notification'
 import { askTraveler, fetchInvite, inviteState, isAlreadyIn, joinTrip, type InviteInfo } from '../services/members'
 import { useRouter } from 'vue-router'
-import { leftover, offlineOf, offlineOffer, resolveLeftover, settleOffline, takeOffline, tidyOffline, type OfflineOffer } from '../services/offlineTrip'
+import { checkNewer, leftover, newer, offlineOf, offlineOffer, resolveLeftover, settleOffline, skipNewer, takenAt, takeOffline, tidyOffline, type OfflineOffer } from '../services/offlineTrip'
 import { useTripStore } from '../stores/trip'
 import { useTripListStore } from '../stores/tripList'
 import { clearPendingInvite, markAutoJoin, pendingInvite, takeAutoJoin } from '../services/inviteLink'
@@ -99,7 +108,7 @@ import { clearPendingInvite, markAutoJoin, pendingInvite, takeAutoJoin } from '.
 const auth = useAuthStore()
 const notify = useNotificationStore()
 const code = computed(() => pendingInvite.code)
-const { zIndex } = useDynamicZIndex(computed(() => !!code.value || !!leftover.ids.length))
+const { zIndex } = useDynamicZIndex(computed(() => !!code.value || !!leftover.ids.length || !!newer.id))
 const tripList = useTripListStore(), router = useRouter()
 const offer = ref<OfflineOffer | null>(null), taking = ref(false)
 const copy = computed(() => code.value ? offlineOf(code.value) : undefined)
@@ -188,12 +197,23 @@ const settleLeftover = async (keep: boolean) => {
   askTraveler(tripId)
 }
 
-const take = async () => {
+/** 沒登入、開著離線版：打開或切回 App 時看看大家有沒有改過 */
+const look = () => { if (auth.ready && !auth.user && !code.value && document.visibilityState === 'visible') void checkNewer(tripList.activeTripId) }
+watch(() => [auth.ready, auth.user?.uid, tripList.activeTripId, code.value], () => { if (newer.id !== tripList.activeTripId) newer.id = ''; look() }, { immediate: true })
+onMounted(() => document.addEventListener('visibilitychange', look))
+onBeforeUnmount(() => document.removeEventListener('visibilitychange', look))
+const newerTrip = computed(() => tripList.trips.find(t => t.id === newer.id))
+const newerTaken = computed(() => newerTrip.value ? takenAt(newerTrip.value) : '')
+
+const take = () => takeFrom(code.value)
+const takeNewer = () => takeFrom(newerTrip.value?.offline?.code || '')
+const takeFrom = async (from: string) => {
   taking.value = true
   problem.value = ''
   try {
-    await takeOffline(code.value)
+    await takeOffline(from)
     clearPendingInvite()
+    newer.id = ''
     notify.add('離線版存好了，沒網路也能看', 'success', 3500)
     void router.push('/')
   } catch (e) { problem.value = (e as Error).message } finally { taking.value = false }
@@ -207,6 +227,8 @@ const openCopy = () => {
 }
 
 const dismiss = () => {
+  problem.value = ''
+  if (!code.value && !leftover.ids.length) return skipNewer()
   // 沒選就關掉：留著，不會誤刪
   if (!code.value) return void settleLeftover(true)
   // 登入了還是說先不要：離線版就是自己的一趟，不再問
