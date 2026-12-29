@@ -86,7 +86,7 @@
       </section>
     </template>
 
-    <AwardWall v-else-if="section === 'film'" :films="data.films" :tickets="data.tickets" :longs="data.longs" />
+    <AwardWall v-else-if="section === 'film'" :films="data.films" :tickets="data.tickets" :longs="data.longs" :solos="data.solos" />
 
     <CountryMap v-else :key="sample ? 'sample' : 'mine'" :points="data.points" :start="lastCountry" :info="tripInfo" @open="emit('open', $event)" />
 

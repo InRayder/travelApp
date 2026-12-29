@@ -61,6 +61,7 @@
       <ParkSheet />
       <MeetSheet />
       <LetterOver v-if="letterBox.queue.length" />
+      <SoloOver v-else-if="soloBox.open" />
       <LotSheet v-if="lotSheet.open || lotUsed" />
       <ShowCards />
       <OrderImportModal />
@@ -131,6 +132,7 @@ import TicketBox from './components/ticket/TicketBox.vue'
 import ParkSheet from './components/parked/ParkSheet.vue'
 import MeetSheet from './components/meet/MeetSheet.vue'
 import { letterBox, startSecret } from './services/secret'
+import { soloBox, startSolo } from './services/solo'
 import ShowCards from './components/showcard/ShowCards.vue'
 import { useRouteLoading } from './composables/useRouteLoading'
 import { startWait } from './composables/useWait'
@@ -140,6 +142,7 @@ import InstallPrompt from './components/InstallPrompt.vue'
 // 開場影片只在第一次打開（或重看）時才下載
 /** 祕密行動的信：有信才下載 */
 const LetterOver = defineAsyncComponent(() => import('./components/secret/LetterOver.vue'))
+const SoloOver = defineAsyncComponent(() => import('./components/secret/solo/SoloOver.vue'))
 /** 按了才載入；用過就留著，關閉動畫才做得完 */
 const TripListImport = defineAsyncComponent(() => import('./components/plan/TripListImport.vue'))
 const listImportUsed = ref(false)
@@ -316,6 +319,7 @@ onMounted(() => {
     reveal: () => notify.add('祕密行動：今晚揭曉了，打開來看是誰', 'info', 8000),
   })
   startLongGame()
+  startSolo()
   startPageShares(list => {
     // 清單就在眼前的話不用再說
     if (route.path !== '/pages') notify.add(`${sharerName(list[0])} ${takenFrom(list[0]) ? '更新了' : '分享了'}「${list[0].name}」${list.length > 1 ? `等 ${list.length} 頁` : ''}，到「更多 → 我的頁面」看`, 'info', 8000)

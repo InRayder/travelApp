@@ -69,11 +69,10 @@ describe('Google 地圖清單', () => {
         }
         await expect(readGmapsFiles([new File(['x'.repeat(50)], 'a.zip')])).rejects.toThrow()
     })
-    it('換算來的位置導航用名稱，自己改過就用座標', () => {
+    it('換算來的位置只是大概，導航開清單裡的地圖連結', () => {
         const [p] = parseListCsv(CSV)
         const e = { title: p.name, location: p.name, lat: p.lat, lng: p.lng, mapUrl: p.mapUrl } as never
         expect(isRoughPoint(e)).toBe(true)
-        expect(directionsUrl(e)).toContain(encodeURIComponent('東京鐵塔'))
-        expect(directionsUrl({ ...(e as object), lat: 35.6586 } as never)).toContain('35.6586')
+        expect(directionsUrl(e)).toBe(TOWER)
     })
 })

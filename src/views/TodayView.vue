@@ -356,6 +356,7 @@ import ParkedCards from '../components/parked/ParkedCards.vue'
 import MeetCard from '../components/meet/MeetCard.vue'
 import SecretStrip from '../components/secret/SecretStrip.vue'
 import { secret, secretArrived, secretOn } from '../services/secret'
+import { soloArrived } from '../services/solo'
 import RainCard from '../components/rain/RainCard.vue'
 import { REPLAN_REASONS, remainingEvents, type ReplanReason } from '../services/replan'
 import {
@@ -465,6 +466,7 @@ const arrive = (e: Event, a: string) => {
   record(e.id!, { s: 'visited', by: 'checkin', d: isoDate.value, p: recOf(e)?.p || e.time, t: e.title, c: e.category, a })
   // 祕密行動：到了就拆信封
   if (!demo.value || secret.kind === 'demo') void secretArrived(e.id!, dayIndex.value, now.value).catch(err => useNotificationStore().add(`祕密行動的信沒有打開：${(err as Error).message}`, 'error', 6000))
+  if (!demo.value || secret.kind === 'demo') soloArrived({ id: e.id!, title: e.title, lat: e.lat, lng: e.lng }, dayIsoDate(store.startDate, dayIndex.value), now.value)
 }
 const leave = (e: Event) => { const r = recOf(e); if (r) { const { at: _at, ...rest } = r; record(e.id!, { ...rest, l: hm(now.value) }) } }
 const actualOpen = ref(false)

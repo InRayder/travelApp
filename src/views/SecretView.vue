@@ -20,14 +20,16 @@
 
         <LongGame v-if="long === 'play' && shown" :key="shown.doc" :doc="shown.doc" :g="shown.g" :now="now" @close="long = ''" @top="top" />
         <LongStart v-else-if="long === 'shelf'" :now="now" @close="long = ''" @started="openLong('')" @top="top" />
+        <SoloGame v-else-if="solo" :now="now" @close="solo = false" @top="top" />
         <SecretGames v-else-if="games" :players="gamers" :day="day?.phase === 'play' ? day : undefined" @close="games = false" />
         <SecretNotes v-else-if="tab === 'notes' && day" :key="day.date" :day="day" />
         <CaseBoard v-else-if="tab === 'board' && day" :key="`b${day.date}`" :day="day" />
-        <SecretPlot v-else-if="tab === 'plot'" @long="openLong" />
+        <SecretPlot v-else-if="tab === 'plot'" @long="openLong" @solo="solo = true" />
         <SecretRank v-else-if="tab === 'rank'" :over="phase.phase === 'after' || lastDone" />
 
         <template v-else>
           <p v-if="secret.kind === 'demo'" class="rounded-2xl bg-[#E3ECD6] px-4 py-2.5 text-[15px]" data-test="secret-demo">這是試玩：{{ day?.players.includes(EXTRA.uid) ? '小美、阿凱和小雨' : '小美和阿凱' }}由 App 代打，離開後不會留下紀錄。<button v-if="day?.phase === 'done' && at && at.index < store.days.length - 1" type="button" class="underline font-bold min-h-8" @click="secret.demoDate = dayIsoDate(store.startDate, at.index + 1)">玩下一天</button></p>
+          <SoloCard v-if="soloFirst" :now="now" @open="solo = true" />
           <LongCard v-if="longOn && (longNow || !day)" :now="now" @open="openLong('')" @shelf="long = 'shelf'" />
           <section v-if="!at" class="box flex flex-col gap-3" data-test="secret-wait">
             <p>{{ phase.phase === 'before' ? `再 ${phase.daysUntil} 天出發。出發那天早上打開這裡，就能開始第一天。` : phase.phase === 'after' ? '這趟玩完了。劇情和星星都還在，隨時能回來看。' : '先到設定填出發日期，旅途中就能開始。' }}</p>
@@ -35,7 +37,7 @@
             <button type="button" class="btn line" @click="games = true">先玩小遊戲</button>
           </section>
           <section v-else-if="!day && secretPeople.length < 2" class="box flex flex-col gap-3" data-test="secret-alone">
-            <p>要兩個人以上才能玩。{{ waitingJoin.length ? `${waitingJoin.join('、')}還沒回答要不要參加。` : onePhone ? '到「設定 → 行程資訊」加旅伴。' : '先邀請旅伴加入這趟行程，或在設定改成「大家共用一支」。' }}</p>
+            <p>每天的祕密行動要兩個人以上才能玩。{{ waitingJoin.length ? `${waitingJoin.join('、')}還沒回答要不要參加。` : onePhone ? '到「設定 → 行程資訊」加旅伴。' : '先邀請旅伴加入這趟行程，或在設定改成「大家共用一支」。' }}</p>
             <button type="button" class="btn line" @click="store.setSettingsOpen(true, 'trip')">打開設定</button>
           </section>
           <p v-else-if="!day && store.isArchived" class="box">這趟已經封存，不能再開新的一天。</p>
@@ -48,6 +50,7 @@
           <EndFilm v-else-if="!goesOn(day) && !isSeen(day.date, 'end')" :day="day" @done="markSeen(day.date, 'end')" />
           <template v-else><p v-if="goesOn(day)" class="rounded-2xl bg-[#FBF0CB] px-4 py-3" data-test="secret-tomorrow"><b>{{ dayTitle(day) }}還沒完。</b>明天打開這裡，按「接著玩」，沒人演的本子會在路上輪流撿到。</p><AwardCard :day="day" /><DayStars :day="day" /><button type="button" class="btn" @click="tab = 'plot'">看今天的劇情</button><button type="button" class="btn line" @click="games = true">再玩個小遊戲</button></template>
           <LongCard v-if="longOn && !longNow && day" :now="now" @shelf="long = 'shelf'" />
+          <SoloCard v-if="longOn && !soloFirst && (soloGame || at && !store.isArchived)" :now="now" @open="solo = true" />
         </template>
       </template>
     </div>
@@ -69,6 +72,7 @@ import PinNight from '../components/secret/PinNight.vue'
 import PinReveal from '../components/secret/PinReveal.vue'
 import RevealStage from '../components/secret/RevealStage.vue'
 import LongCard from '../components/secret/long/LongCard.vue'
+import SoloCard from '../components/secret/solo/SoloCard.vue'
 import SecretFilm from '../components/secret/SecretFilm.vue'
 import SecretGames from '../components/secret/SecretGames.vue'
 import SecretJoin from '../components/secret/SecretJoin.vue'
@@ -83,6 +87,7 @@ import { playersOf } from '../components/secret/players'
 import '../components/secret/secret.css'
 import { EXTRA, askedToJoin, elsewhere, isPlayer, isSeen, markSeen, onePhone, secret, secretOn, secretPeople, secretToday, waitingJoin } from '../services/secret'
 import { inLong, longList, longNow } from '../services/longGame'
+import { soloAlone, soloGame } from '../services/solo'
 import { useTripStore } from '../stores/trip'
 import { MAX_PLAYERS, dayTitle, hasBoard } from '../utils/secret'
 import { goesOn } from '../utils/secretScript'
@@ -91,20 +96,22 @@ import { dayIsoDate, tripPhase } from '../utils/today'
 /** 晚上和揭曉的畫面；偵探任務和劇本殺用 StoryVote、StoryReveal */
 const NIGHT: Record<string, Component> = { spy: NightVote, all: NightVote, pin: PinNight, bomb: BombNight }, REVEAL: Record<string, Component> = { spy: RevealStage, all: RevealStage, pin: PinReveal, bomb: BombReveal }
 /** 長篇的畫面、圖和字型很大，打開才下載 */
-const LongGame = defineAsyncComponent(() => import('../components/secret/long/LongGame.vue')), LongStart = defineAsyncComponent(() => import('../components/secret/long/LongStart.vue'))
+const LongGame = defineAsyncComponent(() => import('../components/secret/long/LongGame.vue')), LongStart = defineAsyncComponent(() => import('../components/secret/long/LongStart.vue')), SoloGame = defineAsyncComponent(() => import('../components/secret/solo/SoloGame.vue'))
 const store = useTripStore(), route = useRoute(), router = useRouter()
 const now = ref(new Date()), timer = window.setInterval(() => { now.value = new Date() }, 20_000)
 onBeforeUnmount(() => clearInterval(timer))
 const phase = computed(() => tripPhase(store.startDate, store.days.length, now.value))
 const at = computed(() => secretToday(now.value)), day = computed(() => at.value ? secret.days[at.value.date] : undefined)
-const tab = ref<'today' | 'board' | 'notes' | 'plot' | 'rank'>('today'), games = ref(false), long = ref<'' | 'play' | 'shelf'>('')
+const tab = ref<'today' | 'board' | 'notes' | 'plot' | 'rank'>('today'), games = ref(false), solo = ref(false), long = ref<'' | 'play' | 'shelf'>('')
 /** 打開哪一本：平常是現在這本，「劇情」可以翻以前的 */
 const longDoc = ref(''), shown = computed(() => longList.value.find(l => l.doc === longDoc.value) || longNow.value)
 const openLong = (doc: string) => { longDoc.value = doc; long.value = 'play' }
 /** 整頁都是遊戲：上面的標題和頁籤收起來 */
-const full = computed(() => games.value || (long.value === 'play' ? !!shown.value : long.value === 'shelf'))
+const full = computed(() => games.value || solo.value || (long.value === 'play' ? !!shown.value : long.value === 'shelf'))
 /** 正在看信、短片、投票、揭曉時不插進來。沒開新的一天、白天和結算後才有 */
 const longOn = computed(() => !day.value || !isPlayer(day.value) || (day.value.phase === 'play' ? isSeen(day.value.date, 'film') && !day.value.shown.includes('v') : day.value.phase === 'done' && (goesOn(day.value) || isSeen(day.value.date, 'end'))))
+/** 昨天的旅人：只有一個人，或已經在玩又還沒走完，就放在最上面 */
+const soloFirst = computed(() => longOn.value && !day.value && (soloGame.value ? soloAlone.value || !soloGame.value.end : soloAlone.value && !!at.value && !store.isArchived))
 const tabs = computed(() => [{ id: 'today' as const, n: '今天' }, ...(day.value && isPlayer(day.value) && hasBoard(day.value) ? [{ id: 'board' as const, n: day.value.mode === 'script' ? '案件板' : '案件簿' }] : []), ...(day.value && isPlayer(day.value) ? [{ id: 'notes' as const, n: '筆記' }] : []), { id: 'plot' as const, n: '劇情' }, { id: 'rank' as const, n: '星星' }])
 /** 案件板上有沒看過的：信、貼出來的句子、公開的線索 */
 const boardKey = computed(() => { const d = day.value; return d && d.phase === 'play' && hasBoard(d) && isPlayer(d) ? `b${d.shown.filter(x => x !== 'v' && x !== 'g').length}.${d.post?.length || 0}.${Object.keys(d.pub || {}).length}` : '' })
@@ -115,10 +122,10 @@ watch(tabs, l => { if (!l.some(t => t.id === tab.value)) tab.value = 'today' })
 const gamers = computed(() => day.value ? playersOf(day.value) : secretPeople.value.slice(0, MAX_PLAYERS).map((p, look) => ({ ...p, look })))
 const lastDone = computed(() => { const d = store.days.length ? secret.days[dayIsoDate(store.startDate, store.days.length - 1)] : undefined; return d?.phase === 'done' })
 watch(() => route.query, q => {
-  if (q.long) { long.value = longNow.value && inLong(longNow.value.g) ? 'play' : 'shelf'; void router.replace({ path: '/secret', query: q.book ? { book: q.book } : {} }) } else if (q.play) { games.value = true; void router.replace({ path: '/secret' }) } else if (q.tab === 'plot' || q.tab === 'rank') { tab.value = q.tab; void router.replace({ path: '/secret' }) }
+  if (q.solo) { solo.value = true; void router.replace({ path: '/secret' }) } else if (q.long) { long.value = longNow.value && inLong(longNow.value.g) ? 'play' : 'shelf'; void router.replace({ path: '/secret', query: q.book ? { book: q.book } : {} }) } else if (q.play) { games.value = true; void router.replace({ path: '/secret' }) } else if (q.tab === 'plot' || q.tab === 'rank') { tab.value = q.tab; void router.replace({ path: '/secret' }) }
 }, { immediate: true })
 const page = ref<HTMLElement | null>(null)
 /** 換了一段就回到最上面 */
 async function top() { await nextTick(); if (page.value) page.value.scrollTop = 0 }
-watch(() => [tab.value, games.value, long.value, day.value?.phase, day.value?.shown.includes('v'), day.value && isSeen(day.value.date, 'film')], top)
+watch(() => [tab.value, games.value, solo.value, long.value, day.value?.phase, day.value?.shown.includes('v'), day.value && isSeen(day.value.date, 'film')], top)
 </script>

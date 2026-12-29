@@ -18,7 +18,7 @@ import { stickerLevel } from './badge'
 import { foodOf } from './foodKind'
 import { kindOf } from './placeKind'
 import type { SecretDay } from './secret'
-import { secretFacts, secretKey, type FilmFact, type LongFact, type SecretFacts, type TallyFact, type TicketFact } from './secretAward'
+import { isSolo, secretFacts, secretKey, type AwardInput, type FilmFact, type LongFact, type SecretFacts, type SoloFact, type TallyFact, type TicketFact } from './secretAward'
 import { dayIsoDate, localIsoDate } from './today'
 
 export const FACTS_VERSION = 2
@@ -65,7 +65,7 @@ export interface FactsInput {
     /** 這本手札每一頁都貼了東西 */
     bookDone?: boolean
     /** 祕密行動：me 是我，共用一支手機是 null */
-    secret?: { days: SecretDay[]; me: string | null; city: string; longs?: LongFact[] }
+    secret?: { days: SecretDay[]; me: string | null; city: string; longs?: LongFact[]; solo?: AwardInput['solo'] }
     now?: Date
 }
 
@@ -215,6 +215,7 @@ export interface AchCard { id: AchievementId; name: string; cond: string; note?:
 export type FilmCard = FilmFact & { tripId: string; tripTitle: string }
 export type TicketCard = TicketFact & { tripId: string; tripTitle: string }
 export type LongCard = LongFact & { tripId: string; tripTitle: string }
+export type SoloCard = SoloFact & { tripId: string; tripTitle: string }
 export interface MapPoint { lat: number; lng: number; date: string; /** 地方的名字，只有護照足跡的舊行程是空的 */ name: string; tripId: string; tripTitle: string }
 export interface Collection {
     kinds: TypeCard[]
@@ -230,6 +231,8 @@ export interface Collection {
     films: FilmCard[]
     tickets: TicketCard[]
     longs: LongCard[]
+    /** 「昨天的旅人」的郵票和海報 */
+    solos: SoloCard[]
     /** 玩過祕密行動；沒玩過的話，成就裡沒有祕密行動的 */
     secret: boolean
     /** 拿到的全部貼紙，新的在前面 */
@@ -323,7 +326,7 @@ export function buildCollection(all: Record<string, TripFacts>, extra: { stamps?
     const ended = trips.filter(([, f]) => f.end < today)
     // 祕密行動
     const inTrips = <T extends { d: string }>(of: (s: SecretFacts) => T[] | undefined) => trips.flatMap(([id, f]) => (f.sec && of(f.sec) || []).map(x => ({ ...x, tripId: id, tripTitle: f.title }))).sort((a, b) => b.d.localeCompare(a.d))
-    const films = inTrips<FilmFact>(s => s.films), tickets = inTrips<TicketFact>(s => s.tickets), tallies = inTrips<TallyFact>(s => s.days).reverse(), longs = inTrips<LongFact>(s => s.longs)
+    const films = inTrips<FilmFact>(s => s.films), tickets = inTrips<TicketFact>(s => s.tickets), tallies = inTrips<TallyFact>(s => s.days).reverse(), longs = inTrips<LongFact>(s => s.longs?.filter(l => !isSolo(l)) as LongFact[]), solos = inTrips<SoloFact>(s => s.longs?.filter(isSolo))
     const mark = (x: { d: string; tripId: string; tripTitle: string }) => ({ date: x.d, tripId: x.tripId, tripTitle: x.tripTitle })
     const tally = (of: (x: TallyFact) => number) => tallies.map(x => ({ n: of(x), where: mark(x) }))
     /** 每一種只算第一次 */
@@ -337,7 +340,7 @@ export function buildCollection(all: Record<string, TripFacts>, extra: { stamps?
         sleuth: firsts(tickets.filter(t => t.ok), t => t.k), cinema: firsts(films, f => f.s),
         stamps: [...(extra.stamps || [])].sort().map(d => ({ n: 1, where: { date: d.slice(0, 10), tripId: '', tripTitle: '' } })),
     }
-    const secret = !!extra.secret || tallies.length > 0 || longs.length > 0
+    const secret = !!extra.secret || tallies.length > 0 || longs.length > 0 || solos.length > 0
     const achievements: AchCard[] = ACHIEVEMENTS.filter(a => secret || !SECRET_ACHIEVEMENTS.has(a.id)).map(a => {
         const base = { id: a.id, name: a.name, cond: a.cond, ...(a.note ? { note: a.note } : {}) }
         const card = (w: Mark | null, times: number) => ({ times, sticker: w ? { ...w, id: `ach:${a.id}`, key: `ach:${a.id}`, type: 'ach' as const, name: a.name, lv: stickerLevel(times) } : null })
@@ -353,7 +356,7 @@ export function buildCollection(all: Record<string, TripFacts>, extra: { stamps?
     const newest = (l: Sticker[]) => l.sort((a, b) => b.date.localeCompare(a.date))
     const rest = [...[...cities, ...regions].map(c => c.sticker), ...achievements.flatMap(a => a.sticker || [])], types = [...kinds, ...foods]
     return {
-        kinds, foods, cities, regions, achievements, countries: [...new Set([...cities, ...regions].map(c => c.country))], points, films, tickets, longs, secret,
+        kinds, foods, cities, regions, achievements, countries: [...new Set([...cities, ...regions].map(c => c.country))], points, films, tickets, longs, solos, secret,
         stickers: newest([...types.flatMap(t => t.all), ...rest]), shown: newest([...types.flatMap(t => t.sticker || []), ...rest]),
     }
 }

@@ -74,8 +74,8 @@ describe('整天路線', () => {
     it('走路、開車每 5 站一段，前一段的終點接後一段', () => {
         const links = routeLinks([1, 2, 3, 4, 5, 6, 7].map(n => at(`${n}`, 130 + n)), 'driving')
         expect(links.map(l => l.stops)).toEqual([['1', '2', '3', '4', '5'], ['5', '6', '7']])
-        expect(params(links[0].url).get('waypoints')).toBe('33.5,132|33.5,133|33.5,134')
-        expect(params(links[1].url).get('origin')).toBe('33.5,135')
+        expect(params(links[0].url).get('waypoints')).toBe('2|3|4')
+        expect(params(links[1].url).get('origin')).toBe('5')
     })
     it('照行程：搭車單獨一段，飛機不列，沒填交通時近的走路', () => {
         const links = routeLinks([at('a', 130), at('b', 130.01, 'walk'), at('c', 130.02, 'walk'), at('d', 130.3, 'public'), at('e', 130.6, 'public'), at('f', 130.601), at('g', 121, 'flight')])

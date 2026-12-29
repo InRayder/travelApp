@@ -43,6 +43,19 @@ describe('圖鑑的存取', () => {
         expect(fs.set).toHaveBeenCalledTimes(1)
         expect(fs.set.mock.calls[0][0]).toBe('users/u1/collection/c1')
     })
+    it('「昨天的旅人」只存在玩的那支手機：別支手機重算時不會把郵票和勳章弄丟', () => {
+        startCollection()
+        const solo = { b: 'solo' as const, t: '昨天的旅人', d: '2026-01-08', from: '2026-01-04', c: '福岡', p: '小安', ok: true, got: [2, 2, 2, 2, 2], day: [1, 2, 3, 4, 5], on: ['fisher', 'scarf', 'raincoat', 'pack', 'boots'], stars: 40 }
+        const sec = { days: [], films: [], tickets: [], longs: [solo] }
+        saveFacts('t1', facts({ hits: { first: '2026-01-04', yesterday: '2026-01-08', seethru: '2026-01-08', mailed: '2026-01-04' }, sec }), false)
+        // 有打開祕密行動、但沒有這支手機的進度
+        saveFacts('t1', facts({ hits: { first: '2026-01-04', mission: '2026-01-05' }, sec: { days: [], films: [], tickets: [], longs: [] } }), false)
+        expect(allFacts.value.t1.hits).toEqual({ first: '2026-01-04', mission: '2026-01-05', yesterday: '2026-01-08', seethru: '2026-01-08', mailed: '2026-01-04' })
+        expect(collection.value.solos.map(s => s.c)).toEqual(['福岡'])
+        // 沒玩祕密行動時也留著
+        saveFacts('t1', facts(), false)
+        expect(collection.value.solos).toHaveLength(1)
+    })
     it('雲端寫不進去時留在這台裝置，而且不會一直重試', async () => {
         fs.set.mockRejectedValue(new Error('permission-denied'))
         vi.spyOn(console, 'warn').mockImplementation(() => {})
