@@ -117,6 +117,18 @@ async function handleRedeem(db, user, body) {
     return { ok: true }
 }
 
+/** 刪除帳號：開通紀錄（email、名字、邀請碼）刪掉。被停用的只留「停用」，不然刪掉再兌換就繞過去了 */
+async function handleForget(db, user) {
+    const ref = db.doc(`aiAccess/${user.uid}`)
+    await db.runTransaction(async (tx) => {
+        const snap = await tx.get(ref)
+        if (!snap.exists) return
+        if (snap.data().revoked) tx.set(ref, { revoked: true, grantedAt: snap.data().grantedAt || null })
+        else tx.delete(ref)
+    })
+    return { ok: true }
+}
+
 /** 先占用一次額度（交易內檢查上限），失敗時再退回 */
 async function reserveQuota(db, uid, limit, totalLimit) {
     const ref = db.doc(`aiUsage/${taipeiDayKey()}`)
@@ -273,7 +285,7 @@ export default async function handler(req, res) {
     const action = String(req.query?.action || '')
     const method = req.method || 'GET'
     try {
-        if (!['status', 'redeem', 'generate', 'admin'].includes(action)) throw new RequestError(404, 'not_found', 'Not found')
+        if (!['status', 'redeem', 'generate', 'admin', 'forget'].includes(action)) throw new RequestError(404, 'not_found', 'Not found')
         if (action === 'status' ? method !== 'GET' : method !== 'POST') throw new RequestError(405, 'method', 'Method not allowed')
         const config = readConfig()
         let admin
@@ -287,6 +299,7 @@ export default async function handler(req, res) {
         const body = typeof req.body === 'string' ? JSON.parse(req.body || '{}') : (req.body || {})
         if (action === 'status') return send(res, 200, await handleStatus(admin.db, user, config))
         if (action === 'redeem') return send(res, 200, await handleRedeem(admin.db, user, body))
+        if (action === 'forget') return send(res, 200, await handleForget(admin.db, user))
         if (action === 'admin') return send(res, 200, await handleAdmin(admin.db, user, body, config))
         return await handleGenerate(admin.db, user, body, config, res)
     } catch (e) {

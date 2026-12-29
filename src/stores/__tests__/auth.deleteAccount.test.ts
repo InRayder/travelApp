@@ -35,8 +35,12 @@ vi.mock('../../services/passport', () => ({
 }))
 
 vi.mock('../../services/members', () => ({
-    leaveAllSharedTrips: vi.fn(async () => { calls.push('leaveShared'); return 1 })
+    leaveAllSharedTrips: vi.fn(async (erase: boolean) => { calls.push(erase ? 'leaveShared' : 'leaveSharedKeep'); return 1 })
 }))
+
+const forgetMyAi = vi.fn(async () => { calls.push('forgetAi') })
+vi.mock('../../services/aiProxy', () => ({ forgetMyAi: () => forgetMyAi(), refreshAiAccess: vi.fn() }))
+vi.mock('../../services/pushReminders', () => ({ forgetMyPush: vi.fn(async () => { calls.push('forgetPush') }), notifyCompanions: vi.fn() }))
 
 import { useAuthStore } from '../auth'
 
@@ -53,7 +57,7 @@ describe('刪除帳號', () => {
         auth.user = { uid: 'u1', name: 'A', photoURL: '', provider: 'google.com' }
         expect(await auth.needsReauthForDelete()).toBe(false)
         expect(await auth.deleteAccount()).toBe(true)
-        expect(calls).toEqual(['leaveShared', 'deleteTrips', 'deleteProfile', 'deletePassport', 'deleteUser'])
+        expect(calls).toEqual(['forgetAi', 'forgetPush', 'leaveShared', 'deleteTrips', 'deleteProfile', 'deletePassport', 'deleteUser'])
     })
 
     it('登入很久了：先重新確認身分，取消就什麼都不刪', async () => {
@@ -66,6 +70,18 @@ describe('刪除帳號', () => {
         expect(calls).toEqual([])
 
         expect(await auth.deleteAccount()).toBe(true)
-        expect(calls).toEqual(['reauth', 'leaveShared', 'deleteTrips', 'deleteProfile', 'deletePassport', 'deleteUser'])
+        expect(calls).toEqual(['reauth', 'forgetAi', 'forgetPush', 'leaveShared', 'deleteTrips', 'deleteProfile', 'deletePassport', 'deleteUser'])
+    })
+
+    it('AI 開通紀錄刪不掉就先停，其他都還沒動；可以選把寫過的留給旅伴', async () => {
+        fbUser.metadata.lastSignInTime = new Date().toUTCString()
+        const auth = useAuthStore()
+        auth.user = { uid: 'u1', name: 'A', photoURL: '', provider: 'google.com' }
+        forgetMyAi.mockImplementationOnce(async () => { throw new Error('網路連線失敗') })
+        expect(await auth.deleteAccount()).toBe(false)
+        expect(auth.error).toContain('網路連線失敗')
+        expect(calls).toEqual([])
+        expect(await auth.deleteAccount(false)).toBe(true)
+        expect(calls).toContain('leaveSharedKeep')
     })
 })

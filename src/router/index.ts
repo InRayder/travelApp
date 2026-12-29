@@ -109,6 +109,16 @@ const router = createRouter({
             component: () => import('../views/HelpView.vue')
         },
         {
+            // 隱私權政策、使用條款、資料來源：不用登入，Google 登入和 LINE 的設定也要填這裡的網址
+            path: '/legal',
+            redirect: '/legal/privacy'
+        },
+        {
+            path: '/legal/:page(privacy|terms|sources)',
+            name: 'legal',
+            component: () => import('../views/LegalView.vue')
+        },
+        {
             // 已移除的頁面（例如舊的 /vlog-script、/ai-camera）與打錯的網址回到行程
             path: '/:pathMatch(.*)*',
             redirect: '/'

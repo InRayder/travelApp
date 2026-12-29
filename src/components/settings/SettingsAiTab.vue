@@ -25,6 +25,7 @@
           <input v-model="inviteCode" class="flex-1 min-w-0 p-2 rounded-lg bg-white border border-purple-200 text-sm uppercase tracking-widest outline-none focus:border-purple-400" placeholder="ABCD-2345" autocomplete="off" maxlength="12">
           <button type="submit" class="px-3 rounded-lg bg-purple-600 text-white text-xs font-bold disabled:opacity-50" :disabled="redeeming || !inviteCode.trim()">{{ redeeming ? '開通中…' : '開通' }}</button>
         </form>
+        <p class="text-xs leading-relaxed text-purple-800" data-test="ai-notice">滿 18 歲才能使用。按下 AI 功能時，會把那次需要的文字或照片送給 Google Gemini。AI 可能寫錯，請自己確認。開通會記下你的名字和 email，細節看<a href="/legal/privacy" target="_blank" class="font-bold underline">隱私權政策</a>。</p>
         <p v-if="redeemError" class="text-[11px] text-red-600">{{ redeemError }}</p>
       </template>
       <p v-else class="text-[11px] text-purple-700">
@@ -48,6 +49,8 @@
         </div>
       </div>
       
+      <p class="text-xs leading-relaxed text-gray-600" data-test="key-notice">滿 18 歲才能使用。免費金鑰送出的內容，Google 可能拿去改善產品，也可能有人看到，不要送證件、訂位代號或別人的個資。</p>
+
       <!-- API Key Guide -->
       <div class="bg-blue-50 rounded-lg border border-blue-100 mt-2 overflow-hidden transition-all">
         <button 

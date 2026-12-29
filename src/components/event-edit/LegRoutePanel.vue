@@ -37,7 +37,7 @@
       <span class="flex-1">{{ applied }}，請核對後儲存。</span>
       <button type="button" class="font-bold underline shrink-0 h-9 px-1" data-test="route-undo" @click="restore">復原</button>
     </div>
-    <p v-if="hasPoints" class="text-[11px] text-[#8C877D]">步行、開車路線：© OpenStreetMap 貢獻者，開車不含塞車。</p>
+    <p v-if="hasPoints" class="text-[11px] text-[#8C877D]">步行、開車路線：<a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener" class="underline underline-offset-2">© OpenStreetMap 貢獻者</a>，開車不含塞車。<a href="https://www.openstreetmap.org/fixthemap" target="_blank" rel="noopener" class="underline underline-offset-2">地圖有錯？</a></p>
   </section>
 </template>
 

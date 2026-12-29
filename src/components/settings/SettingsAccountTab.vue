@@ -35,7 +35,8 @@
         </button>
       </div>
       <p v-if="auth.error" class="text-sm text-[#C2363B]">{{ auth.error }}</p>
-      <p class="text-xs leading-relaxed text-gray-400">只會取得你的名字與大頭貼，用來顯示給旅伴看。AI 金鑰只存在這台裝置，不會上傳。</p>
+      <LoginTerms />
+      <p class="text-xs leading-relaxed text-gray-500">會取得你的名字、email 和大頭貼。旅伴只看得到名字和大頭貼。AI 金鑰只存在這台裝置，不會上傳。</p>
     </template>
 
     <!-- 已登入 -->
@@ -123,6 +124,10 @@
       <p class="text-xs leading-relaxed text-gray-400">登出後，這台裝置只會留下本機行程；雲端行程不會被刪除，下次登入會再下載。</p>
 
       <div class="pt-4 mt-2 border-t border-gray-100 space-y-2">
+        <label v-if="sharedCount" class="flex items-start gap-3 rounded-xl bg-gray-50 border border-gray-100 p-3 cursor-pointer">
+          <input v-model="eraseShared" type="checkbox" class="mt-0.5 w-5 h-5 shrink-0 accent-[#C2363B]" :disabled="auth.busy" data-test="delete-erase-shared" />
+          <span class="text-sm text-jp-dark">刪除帳號時，也刪掉我在旅伴的 {{ sharedCount }} 趟行程裡寫的日記、照片、投票、留言和分享的頁面<small class="block text-xs text-gray-500">不勾就留給旅伴看，之後你自己刪不到。</small></span>
+        </label>
         <button
           type="button"
           class="w-full py-3 rounded-xl border border-[#C2363B]/40 text-[#C2363B] font-bold text-sm hover:bg-[#C2363B]/5 disabled:opacity-50"
@@ -133,13 +138,14 @@
         >
           {{ auth.busy ? '正在刪除帳號與雲端行程…' : '刪除帳號' }}
         </button>
-        <p class="text-xs leading-relaxed text-gray-400">會刪除你建立的所有雲端行程和這個帳號，所有裝置都看不到，且無法復原。這台裝置上「只在這台裝置」的行程會保留。</p>
+        <p class="text-xs leading-relaxed text-gray-400">會刪除你建立的所有雲端行程、AI 開通紀錄、提醒和這個帳號，所有裝置都看不到，且無法復原。旅伴行程裡大家共用的行程、花費、清單和你的旅伴名字會留著。這台裝置上「只在這台裝置」的行程會保留。</p>
       </div>
     </template>
   </div>
 </template>
 
 <script setup lang="ts">
+import LoginTerms from '../LoginTerms.vue'
 import { computed, inject, ref } from 'vue'
 import { withWait } from '../../composables/useWait'
 import { useAuthStore } from '../../stores/auth'
@@ -160,6 +166,9 @@ const localCount = computed(() => {
   return localOnlyTrips().length
 })
 const cloudTrips = computed(() => tripList.trips.filter(t => t.cloud))
+/** 旅伴分享給我的：刪除帳號時，我在裡面寫的東西要不要一起刪 */
+const sharedCount = computed(() => cloudTrips.value.filter(t => t.role !== 'owner').length)
+const eraseShared = ref(true)
 const tripStore = useTripStore()
 const refreshing = ref(false)
 
@@ -220,12 +229,15 @@ const uploadActive = async () => {
 
 const handleDeleteAccount = async () => {
   const run = async () => {
-    const ok = await withWait('正在刪除帳號', () => auth.deleteAccount(), '雲端上的行程會一起刪除')
+    const ok = await withWait('正在刪除帳號', () => auth.deleteAccount(eraseShared.value), '雲端上的行程會一起刪除')
     if (ok) dialog?.openAlert('帳號和你建立的雲端行程都已刪除，已自動登出。這台裝置上「只在這台裝置」的行程還在。')
     else if (auth.error) dialog?.openAlert(auth.error)
   }
   const count = cloudTrips.value.filter(t => t.role === 'owner').length
   let msg = `確定要刪除帳號嗎？你建立的 ${count} 個雲端行程會一起刪除，所有裝置都會消失；你的旅行手札和印章也會刪掉，且無法復原。`
+  if (sharedCount.value) msg += eraseShared.value
+    ? '\n\n你在旅伴的行程裡寫的日記、照片、投票、留言和分享的頁面也會刪掉。大家共用的行程和花費會留著。'
+    : '\n\n你在旅伴的行程裡寫的日記、照片、投票、留言會留給旅伴，之後你自己刪不到。'
   if (await auth.needsReauthForDelete()) {
     msg += `\n\n為了確認是你本人，按「確定」後會開啟 Google 帳號視窗，請選擇目前登入的帳號（${auth.user?.name || ''}）。這不是重新登入，選完就會開始刪除。`
   }

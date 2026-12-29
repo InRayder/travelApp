@@ -17,6 +17,7 @@
           <template v-if="!auth.user && auth.configured">
             <p class="mt-1">Claude 做的頁面放在你的帳號裡，要先登入。</p>
             <button type="button" class="mt-3 h-11 rounded-xl bg-[#2E2C29] px-4 font-bold text-white disabled:opacity-50" :disabled="auth.busy" data-test="page-login" @click="auth.signInWithGoogle()">用 Google 登入</button>
+            <LoginTerms class="mt-2" />
           </template>
           <p v-else-if="pagesState.backup === 'wait'" class="mt-1">現在連不上你的帳號，等一下再打開看看。</p>
         </template>
@@ -67,6 +68,7 @@
 </template>
 
 <script setup lang="ts">
+import LoginTerms from '../components/LoginTerms.vue'
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import PageBox from '../components/pages/PageBox.vue'

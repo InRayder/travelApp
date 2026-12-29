@@ -6,7 +6,6 @@ import { generateJson, Type, type AiCallConfig, type Schema } from './geminiClie
 import type { Event } from '../stores/types'
 import { foodLinkFor, isJapanTrip } from '../utils/foodLink'
 import { aiKind, KIND_ENUM, KIND_HINT } from '../utils/placeKind'
-import { upgradeTabelogLinks } from './tabelogLookup'
 
 export type ReplanReason = 'late' | 'rain' | 'tired' | 'custom'
 
@@ -163,8 +162,5 @@ export async function replanToday(ctx: {
         `時間都要在 ${ctx.nowTime} 之後、依序不重疊，要留交通時間；注意營業時間。全部用台灣繁體中文。`,
     ].filter(Boolean).join('\n')
     const raw = await generateJson<any>({ config: ctx.config, prompt, schema: SCHEMA, feature: 'replan', signal: ctx.signal, timeoutMs: 45_000 })
-    const result = normalizeReplan(raw, ctx.remaining, ctx.currency, isJapanTrip({ currency: ctx.currency, place: ctx.place }))
-    // 新加的日本餐廳換成真正的 Tabelog 店家頁（查不到保留搜尋連結）
-    await upgradeTabelogLinks(result.events.filter(e => !ctx.remaining.some(r => r.id === e.id)), [ctx.place], ctx.signal)
-    return result
+    return normalizeReplan(raw, ctx.remaining, ctx.currency, isJapanTrip({ currency: ctx.currency, place: ctx.place }))
 }

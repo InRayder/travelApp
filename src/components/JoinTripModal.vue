@@ -20,6 +20,7 @@
           <span aria-hidden="true" class="w-6 h-6 rounded-full border border-gray-300 text-[13px] font-black text-[#4285F4] flex items-center justify-center">G</span>
           {{ auth.busy ? '登入中…' : '使用 Google 帳號繼續' }}
         </button>
+        <LoginTerms />
       </template>
 
       <template v-else>
@@ -69,6 +70,7 @@
 </template>
 
 <script setup lang="ts">
+import LoginTerms from './LoginTerms.vue'
 import { computed, ref, watch } from 'vue'
 import { withWait } from '../composables/useWait'
 import { useDynamicZIndex } from '../composables/useZIndex'

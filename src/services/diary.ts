@@ -235,6 +235,19 @@ export async function saveDiary(date: string, draft: DiaryDraft, name: string): 
     return entry
 }
 
+/** 刪除帳號時：刪掉我在別人行程裡寫的日記和照片（照片先刪，刪不掉就停，不留下找不到的照片） */
+export async function eraseMyDiary(tripId: string, uid: string) {
+    const { app, db } = await getFirebase()
+    const { collection, query, where, getDocs, deleteDoc } = await import('firebase/firestore')
+    const mine = (await getDocs(query(collection(db, 'trips', tripId, 'diary'), where('uid', '==', uid)))).docs
+    const paths = mine.flatMap(d => ((d.data().photos || []) as DiaryPhoto[]).map(p => p.path || '')).filter(p => p.startsWith(`trips/${tripId}/diary/${uid}/`))
+    if (paths.length && storageReady()) {
+        const { getStorage, ref, deleteObject } = await import('firebase/storage')
+        await Promise.all(paths.map(p => deleteObject(ref(getStorage(app), p)).catch(e => { if (e?.code !== 'storage/object-not-found') throw e })))
+    }
+    await Promise.all(mine.map(d => deleteDoc(d.ref)))
+}
+
 /** 刪除雲端行程時：把日記照片一起刪掉（擁有者可以刪每個人的） */
 export async function deleteDiaryPhotosOf(tripId: string, docs: Array<{ photos?: DiaryPhoto[] }>) {
     if (!storageReady()) return

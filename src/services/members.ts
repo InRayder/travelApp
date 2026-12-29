@@ -293,13 +293,28 @@ export async function leaveTrip(tripId: string) {
     await syncActiveTrip()
 }
 
-/** 刪除帳號前：退出所有「別人的」行程 */
-export async function leaveAllSharedTrips(): Promise<number> {
+/** 我在別人行程裡自己寫的：日記和照片、攻略投票和留言、分享的頁面。退出後就刪不到了，要先刪 */
+async function eraseMineIn(tripId: string, uid: string) {
+    const { db } = await getFirebase()
+    const { collection, deleteDoc, doc, getDocs, query, where } = await import('firebase/firestore')
+    const { eraseMyDiary } = await import('./diary')
+    await eraseMyDiary(tripId, uid)
+    for (const sub of ['comments', 'pages', 'pageCode']) {
+        const mine = await getDocs(query(collection(db, 'trips', tripId, sub), where('uid', '==', uid)))
+        await Promise.all(mine.docs.map(d => deleteDoc(d.ref)))
+    }
+    await deleteDoc(doc(db, 'trips', tripId, 'votes', uid))
+}
+
+/** 刪除帳號前：退出所有「別人的」行程。erase：連我在裡面寫的日記、照片、投票、留言也刪掉 */
+export async function leaveAllSharedTrips(erase = false): Promise<number> {
     const user = requireUser()
     const { db } = await getFirebase()
     const { collection, query, where, getDocs } = await import('firebase/firestore')
     const snap = await getDocs(query(collection(db, 'trips'), where('memberIds', 'array-contains', user.uid)))
     const shared = snap.docs.filter(d => d.data().ownerId !== user.uid).map(d => d.id)
+    // 全部刪完才開始退出：中間失敗的話還是成員，可以再試一次
+    if (erase) for (const id of shared) await eraseMineIn(id, user.uid)
     for (const id of shared) await dropMember(id, user.uid)
     return shared.length
 }

@@ -9,7 +9,7 @@ const ref = (path) => ({
     set: async (d) => { store.set(path, { ...d }) },
     update: async (d) => {
         if (!store.has(path)) throw new Error('not found')
-        store.set(path, { ...store.get(path), ...d })
+        store.set(path, Object.fromEntries(Object.entries({ ...store.get(path), ...d }).filter(([, v]) => v !== GONE)))
     },
     delete: async () => { store.delete(path) },
 })
@@ -23,6 +23,8 @@ const db = {
     },
     runTransaction: (fn) => fn({ get: r => r.get(), set: (r, d) => { store.set(r.path, { ...d }) }, delete: r => { store.delete(r.path) } }),
 }
+const GONE = Symbol('delete')
+vi.mock('firebase-admin/firestore', () => ({ FieldValue: { delete: () => GONE, increment: n => n } }))
 vi.mock('../firebaseAdmin.js', () => ({ getAdmin: () => ({ db, verifyIdToken: async (t) => { if (t === 'bad') throw new Error('x'); return { uid: t, name: `帳號${t}`, email: `${t}@example.com` } } }) }))
 let limited = false
 vi.mock('../dailyLimit.js', () => ({ overLimit: async () => limited }))
@@ -71,7 +73,6 @@ beforeEach(() => {
         if (url.endsWith('/message/reply')) { replies.push(...JSON.parse(init.body).messages); return Response.json({}) }
         if (url.endsWith('/chat/loading/start')) { loading.push(JSON.parse(init.body)); return Response.json({}, { status: 202 }) }
         if (url.endsWith('/info')) return Response.json({ basicId: '@api' })
-        if (url.endsWith('/group/G/summary')) return Response.json({ groupName: '九州旅伴' })
         if (url.includes('/profile/')) return Response.json({ displayName: '小美' })
         if (url.startsWith('https://api-data.line.me/')) return new Response('PDFDATA', { status: fileStatus })
         throw new Error(`沒預期的網址 ${url}`)
@@ -592,12 +593,24 @@ describe('LINE 群組', () => {
     it('App 看得到指定過的群組，自己能取消，其他旅伴不行', async () => {
         await bind()
         const { groups } = (await api('status', 'amy')).body
-        expect(groups).toMatchObject([{ name: '九州旅伴', trip: '九州' }])
+        expect(groups).toMatchObject([{ trip: '九州' }])
         expect((await api('status', 'ben')).body.groups).toEqual([])
         expect((await api('ungroup', 'ben', { id: groups[0].id })).status).toBe(404)
         expect((await api('ungroup', 'amy', { id: '../trips/t1' })).status).toBe(404)
         expect((await api('ungroup', 'amy', { id: groups[0].id })).status).toBe(200)
         expect((await said('U1', '阿琵 今天')).text).toContain('還沒選')
+    })
+
+    it('不存群組名稱；以前存過的，App 打開或群組問一次就清掉', async () => {
+        await bind()
+        const path = [...store.keys()].find(p => p.startsWith('lineGroups/'))
+        for (const look of [() => api('status', 'amy'), () => said('U1', '阿琵 今天')]) {
+            expect(store.get(path)).not.toHaveProperty('name')
+            store.set(path, { ...store.get(path), name: '舊名字' })
+            await look()
+        }
+        expect(store.get(path)).toMatchObject({ uid: 'amy', tripId: 't1' })
+        expect(store.get(path)).not.toHaveProperty('name')
     })
 
     it('旅伴把我的行程開給群組：擁有者看得到是誰開的，也能取消；別人的行程不會列', async () => {
@@ -608,7 +621,7 @@ describe('LINE 群組', () => {
         await api('unlink', 'amy')
         const { link: linked, groups } = (await api('status', 'amy')).body
         expect(linked).toBeNull()
-        expect(groups).toMatchObject([{ name: '九州旅伴', trip: '九州', by: '阿本' }])
+        expect(groups).toMatchObject([{ trip: '九州', by: '阿本' }])
         expect((await api('status', 'ben')).body.groups).toMatchObject([{ by: '' }])
         expect((await api('status', 'cat')).body.groups).toEqual([])
         expect((await api('ungroup', 'cat', { id: groups[0].id })).status).toBe(404)

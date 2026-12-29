@@ -96,6 +96,11 @@ export async function redeemAiInvite(code: string): Promise<void> {
     await refreshAiAccess(true)
 }
 
+/** 刪除帳號前：請伺服器刪掉 AI 開通紀錄（email、名字、邀請碼）。沒設定 AI 的網站本來就沒有，不算失敗 */
+export async function forgetMyAi(): Promise<void> {
+    await request('forget', { body: {} }).catch(e => { if (!(e instanceof AiProxyError && [404, 503].includes(e.status))) throw e })
+}
+
 export interface ProxyGenerateResult {
     text: string
     blockReason?: string

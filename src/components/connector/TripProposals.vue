@@ -14,6 +14,7 @@
       <div v-if="!auth.user" class="empty" data-test="conn-login">
         <p class="font-bold">{{ auth.ready ? '登入後才看得到' : '讀取中…' }}</p>
         <button v-if="auth.ready && auth.configured" type="button" class="btn bg-[#E6B422] mx-auto mt-3" :disabled="auth.busy" @click="auth.signInWithGoogle()">{{ auth.busy ? '登入中…' : '使用 Google 帳號登入' }}</button>
+        <LoginTerms v-if="auth.ready && auth.configured" class="mt-2" />
         <p v-if="auth.error" class="mt-2 text-sm font-bold text-[#A33D2B]" role="alert">{{ auth.error }}</p>
       </div>
       <p v-else-if="error" class="mt-4 rounded-2xl bg-red-50 p-4 text-sm text-[#A33D2B]" role="alert" data-test="conn-error">
@@ -78,6 +79,7 @@
 </template>
 
 <script setup lang="ts">
+import LoginTerms from '../LoginTerms.vue'
 import { computed, reactive, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import NewTripProposal from './NewTripProposal.vue'

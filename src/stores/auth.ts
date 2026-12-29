@@ -6,8 +6,9 @@ import {
 import { useTripListStore } from './tripList'
 import { useTripStore } from './trip'
 import { useNotificationStore } from './notification'
-import { refreshAiAccess } from '../services/aiProxy'
+import { forgetMyAi, refreshAiAccess } from '../services/aiProxy'
 import { leaveAllSharedTrips } from '../services/members'
+import { forgetMyPush } from '../services/pushReminders'
 import { deleteMyProfile } from '../services/payProfile'
 import { deleteMyPassport } from '../services/passport'
 import { deleteMyActual } from '../services/actual'
@@ -183,9 +184,10 @@ export const useAuthStore = defineStore('auth', {
         /**
          * 刪除帳號：先確認最近登入過（太久沒登入會要求再選一次 Google 帳號），
          * 再刪掉自己擁有的所有雲端行程與旅行護照，最後刪除 Firebase 帳號。這台裝置的本機行程保留。
+         * eraseShared：連我在別人行程裡寫的日記、照片、投票、留言也刪掉；false 就留給旅伴。
          * 成功回傳 true；使用者取消或失敗時回傳 false，錯誤訊息放在 error。
          */
-        async deleteAccount(): Promise<boolean> {
+        async deleteAccount(eraseShared = true): Promise<boolean> {
             if (!this.configured || !this.user || this.busy) return false
             this.busy = true
             this.error = ''
@@ -211,8 +213,11 @@ export const useAuthStore = defineStore('auth', {
                         throw e
                     }
                 }
+                // 伺服器上的 AI 開通紀錄（有 email）和推播。放最前面：刪不掉就停在這裡，其他資料都還在，可以再試
+                await forgetMyAi()
+                await forgetMyPush()
                 // 先退出別人分享給我的行程，再刪掉我擁有的行程（含分享給別人的）
-                await leaveAllSharedTrips()
+                await leaveAllSharedTrips(eraseShared)
                 await deleteAllOwnedCloudTrips()
                 // 個人資料清不掉（例如規則還沒更新）不擋刪除帳號
                 await deleteMyProfile(fbUser.uid).catch(e => console.warn('[auth] 刪除個人資料失敗', e))

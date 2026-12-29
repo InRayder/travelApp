@@ -127,7 +127,7 @@
           <div v-if="form.category === 'food'" class="animate-fade-in">
             <div class="flex items-center justify-between mb-1">
               <label class="text-xs font-bold text-orange-500"><font-awesome-icon icon="fa-solid fa-utensils" /> {{ japanTrip ? 'Tabelog 連結' : '餐廳官網' }}</label>
-              <button v-if="japanTrip && form.title && (!form.link || isTabelogSearch(form.link))" type="button" @click="fillTabelog" :disabled="tabelogLoading" class="text-xs font-bold text-orange-600 hover:underline disabled:opacity-50" data-test="fill-tabelog">{{ tabelogLoading ? '找店家中…' : '找 Tabelog 店家頁' }}</button>
+              <a v-if="tabelogSearch" :href="tabelogSearch" target="_blank" rel="noopener" class="text-xs font-bold text-orange-600 hover:underline" data-test="fill-tabelog" @click="form.link = form.link || tabelogSearch">在 Tabelog 搜尋</a>
             </div>
             <input v-model="form.link" class="w-full bg-orange-50 p-3 rounded-xl outline-none focus:ring-2 focus:ring-orange-200 transition-all text-sm text-orange-800 placeholder-orange-300" :placeholder="japanTrip ? 'https://tabelog.com/...' : 'https://...'">
           </div>
@@ -304,22 +304,12 @@ import EventLocationFields from './event-edit/EventLocationFields.vue'
 import { useDynamicZIndex } from '../composables/useZIndex'
 import { useAiAvailable } from '../composables/useAiAvailable'
 import { isJapanTrip, searchNameOf, tabelogSearchUrl } from '../utils/foodLink'
-import { findTabelogShop, isTabelogSearch, queryOf } from '../services/tabelogLookup'
 
 const store = useTripStore()
 const japanTrip = computed(() => isJapanTrip({ destId: store.destination.id, country: store.destination.country, currency: store.settings.currency }))
-const tabelogLoading = ref(false)
-/** 先去 Tabelog 找真正的店家頁；找不到（或沒登入）就放店名搜尋連結 */
-const fillTabelog = async () => {
-  const q = form.value.link ? queryOf(form.value) : searchNameOf(form.value.title || '')
-  tabelogLoading.value = true
-  try {
-    const url = await findTabelogShop(q, [form.value.location || '', store.destination.city || ''])
-    form.value.link = url || tabelogSearchUrl(q)
-  } finally {
-    tabelogLoading.value = false
-  }
-}
+/** 日本餐廳還沒有店家頁時，讓使用者自己打開 Tabelog 搜尋；連結空著就先放搜尋結果。不由伺服器去抓 Tabelog */
+const tabelogSearch = computed(() => japanTrip.value && !/tabelog\.com\/[a-z]+\/A\d+/i.test(form.value.link || '')
+  ? tabelogSearchUrl(searchNameOf(form.value.title || '')) : '')
 const aiAvailable = useAiAvailable()
 
 const props = defineProps<{

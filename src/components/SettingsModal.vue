@@ -80,7 +80,10 @@
               </span>
               <font-awesome-icon icon="fa-solid fa-chevron-right" class="text-xs text-[#C9BE9F]" />
             </button>
-            <VersionTag :name="appName" class="text-center text-[11px] text-gray-400 pt-5 pb-2" />
+            <nav class="mt-4 flex justify-center text-xs text-gray-500" aria-label="隱私與條款" data-test="settings-legal">
+              <a v-for="p in LEGAL_PAGES" :key="p.id" :href="`/legal/${p.id}`" target="_blank" class="h-11 px-2.5 flex items-center underline underline-offset-4">{{ p.label }}</a>
+            </nav>
+            <VersionTag :name="appName" class="text-center text-[11px] text-gray-400 pt-1 pb-2" />
           </div>
         </nav>
 
@@ -136,6 +139,7 @@ import { useTripListStore } from '../stores/tripList'
 import { useAuthStore } from '../stores/auth'
 import { aiAccess } from '../services/aiProxy'
 import { syncState } from '../services/cloudSync'
+import { LEGAL_PAGES } from '../data/legal'
 import ConfirmModal from './ConfirmModal.vue'
 import VersionTag from './fools/VersionTag.vue'
 import SettingsTripTab from './settings/SettingsTripTab.vue'

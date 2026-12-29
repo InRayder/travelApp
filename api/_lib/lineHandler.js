@@ -17,7 +17,7 @@
  *   lineLinks/{LINE 帳號的 sha256}  { uid, name, homeZone, tripId, createdAt, usedAt }
  *   lineInbox/{訊息編號}        { uid, kind, name, url, text, at, seen }
  *   lineGroupCodes/{代碼的 sha256}  { uid, lineId, tripId, homeZone, expiresAt }  給群組看哪一趟；跟連帳號的代碼分開放，拿來連帳號沒有用
- *   lineGroups/{群組編號的 sha256}  { uid, tripId, name, homeZone, createdAt, 開了早報才有：morning, chatId, morningSent }  uid 是指定的人，他不能編輯那趟了就失效
+ *   lineGroups/{群組編號的 sha256}  { uid, tripId, homeZone, createdAt, 開了早報才有：morning, chatId, morningSent }  uid 是指定的人，他不能編輯那趟了就失效
  *   lineDrafts/{訊息編號}       { uid, group, d, at }  群組裡還沒按「記下來」的帳，一天後清掉
  * 群組裡沒叫到阿琵的訊息，不存也不寫進紀錄。
  * 在 LINE 約的集合、按的「我到了」寫進 trips/{id}/meet，跟 App 同一份（lineMeet.js）。傳來的位置只拿來算遠近，不存。
@@ -25,6 +25,7 @@
  * 在 LINE 記的帳寫進 trips/{id}/expenses/line-{訊息編號}，權限照 firestore.rules 的規則在這裡再檢查一次
  */
 import { createHash, randomInt } from 'node:crypto'
+import { FieldValue } from 'firebase-admin/firestore'
 import { getAdmin } from './firebaseAdmin.js'
 import { RequestError } from './aiCore.js'
 import { authenticate } from './authenticate.js'
@@ -217,7 +218,7 @@ async function offerGroup(db, lineId, link, tripId, now) {
 }
 
 /** 在群組傳了那句話。要是同一個人傳的，也還能編輯那趟 */
-async function bindGroup(db, groupRef, source, code, token, now) {
+async function bindGroup(db, groupRef, source, code, now) {
     if (!source.userId) return say('這裡看不出是誰傳的，請用手機的 LINE 再傳一次。')
     const codeRef = db.doc(`lineGroupCodes/${hash(code)}`)
     const result = await db.runTransaction(async tx => {
@@ -227,13 +228,10 @@ async function bindGroup(db, groupRef, source, code, token, now) {
         const main = (await tx.get(db.doc(`trips/${found.tripId}`))).data()
         if (!canEditTrip(main, found.uid)) return { error: '你不能編輯這趟，或它已經不在了。' }
         tx.delete(codeRef)
-        tx.set(groupRef, { uid: found.uid, tripId: found.tripId, name: '', homeZone: found.homeZone, createdAt: now })
+        tx.set(groupRef, { uid: found.uid, tripId: found.tripId, homeZone: found.homeZone, createdAt: now })
         return { title: String(main.title || '我的行程').slice(0, 60) }
     })
     if (result.error) return say(result.error)
-    // 名稱只用來在 App 認出是哪個群組，拿不到就算了
-    const info = source.type === 'group' ? await lineApi(`group/${source.groupId}/summary`, token).then(r => r.ok ? r.json() : null).catch(() => null) : null
-    if (info?.groupName) await groupRef.update({ name: String(info.groupName).slice(0, 60) }).catch(() => {})
     return groupSay(`好，這個群組現在看「${result.title}」。每個人都問得到站名、時間、地點、交通、天氣、住宿地址、集合和想去的地方。\n\n${GROUP_HELP}`)
 }
 
@@ -242,6 +240,7 @@ async function groupTrip(db, groupRef) {
     const group = (await groupRef.get()).data()
     if (!group) return null
     const main = (await db.doc(`trips/${group.tripId}`).get()).data()
+    await dropGroupName(groupRef, group)
     if (canEditTrip(main, group.uid)) return { group, main }
     await groupRef.delete()
     return null
@@ -319,7 +318,7 @@ async function handleGroup(ev, { db, token, origin, now, later }) {
 
     if (await overLimit(db, `group-${groupRef.id.slice(0, 32)}`, 'line', later)) return say('今天在這裡問太多次了，明天再來。行程可以直接打開 App 看。')
     if (tap) return tapInGroup(db, groupRef, now, tap)
-    if (want?.type === 'bind') return bindGroup(db, groupRef, source, want.code, token, now)
+    if (want?.type === 'bind') return bindGroup(db, groupRef, source, want.code, now)
     if (want?.type === 'how') return say(HOW)
     const bound = await groupTrip(db, groupRef)
     if (!bound) return say(NOT_BOUND)
@@ -473,18 +472,22 @@ async function groupsOnMyTrips(db, uid) {
         db.collection('lineGroups').where('tripId', 'in', ids.slice(i * IN_MAX, (i + 1) * IN_MAX)).get()))
     return found.flatMap(s => s.docs).map(d => ({ id: d.id, ...d.data() })).filter(g => g.uid !== uid && canEditTrip(trips.get(g.tripId), g.uid)).map(g => {
         const main = trips.get(g.tripId)
-        return { id: g.id, name: g.name, trip: String(main.title || ''), by: String(main.members?.[g.uid]?.name || '旅伴').slice(0, 40), createdAt: g.createdAt, morning: !!g.morning }
+        return { id: g.id, trip: String(main.title || ''), by: String(main.members?.[g.uid]?.name || '旅伴').slice(0, 40), createdAt: g.createdAt, morning: !!g.morning }
     })
 }
 
+/** 群組名稱不存（LINE 規定群組資訊不能留超過 24 小時）；0.17 以前存過的，看到就清掉 */
+const dropGroupName = async (ref, group) => { if ('name' in group) await ref.update({ name: FieldValue.delete() }).catch(() => {}) }
+
 async function status(db, uid, now) {
     const [[links, items, groups], others] = await Promise.all([Promise.all(['lineLinks', 'lineInbox', 'lineGroups'].map(col => mine(db, col, uid))), groupsOnMyTrips(db, uid)])
+    await Promise.all(groups.map(g => dropGroupName(g.ref, g.data())))
     const link = links[0]?.data()
     const titles = await Promise.all(groups.map(async g => String((await db.doc(`trips/${g.data().tripId}`).get()).data()?.title || '')))
     return {
         ready: true,
         link: link ? { name: link.name, createdAt: link.createdAt, usedAt: link.usedAt } : null,
-        groups: [...groups.map((g, i) => ({ id: g.id, name: g.data().name, trip: titles[i], by: '', createdAt: g.data().createdAt, morning: !!g.data().morning })), ...others].sort((a, b) => b.createdAt - a.createdAt),
+        groups: [...groups.map((g, i) => ({ id: g.id, trip: titles[i], by: '', createdAt: g.data().createdAt, morning: !!g.data().morning })), ...others].sort((a, b) => b.createdAt - a.createdAt),
         items: items.map(d => ({ id: d.id, ...d.data() })).filter(i => i.at >= now - KEEP_DAYS * 86400_000)
             .sort((a, b) => b.at - a.at).map(({ id, kind, name, url, text, at, seen }) => ({ id, kind, name, url, text, at, seen })),
     }

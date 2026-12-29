@@ -157,7 +157,7 @@ export default async function handler(req, res) {
     const action = String(req.query?.action || '')
     const method = req.method || 'GET'
     try {
-        if (!['config', 'subscribe', 'unsubscribe', 'test', 'tick', 'tripChanged', 'notify'].includes(action)) throw new RequestError(404, 'not_found', 'Not found')
+        if (!['config', 'subscribe', 'unsubscribe', 'test', 'tick', 'tripChanged', 'notify', 'forget'].includes(action)) throw new RequestError(404, 'not_found', 'Not found')
         const keys = vapid()
         if (action === 'config') return send(res, 200, { publicKey: keys.publicKey })
 
@@ -199,6 +199,15 @@ export default async function handler(req, res) {
                 : null
             if (result === null) throw new RequestError(403, 'forbidden', '你不是這個行程的成員')
             return send(res, 200, result)
+        }
+
+        // 刪除帳號：這個人所有裝置的訂閱、排好的提醒和偏好都清掉
+        if (action === 'forget') {
+            const subs = await db.collection('pushSubs').where('uid', '==', user.uid).get()
+            await Promise.all(subs.docs.map(d => d.ref.delete()))
+            await replaceReminders(db, user.uid, [])
+            await db.doc(`pushPrefs/${user.uid}`).delete()
+            return send(res, 200, { ok: true })
         }
 
         const sub = sanitizeSubscription(body.subscription)

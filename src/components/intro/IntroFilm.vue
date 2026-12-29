@@ -42,6 +42,7 @@
             <p><b>{{ r.name }}</b><span>{{ r.note }}</span></p>
             <button type="button" :disabled="r.done" :data-test="`intro-${r.id}`" @click="r.run">{{ r.done ? r.doneText : r.action }}</button>
           </div>
+          <p v-if="auth.configured && !auth.isSignedIn" class="if-foot">登入代表你同意<a href="/legal/terms" target="_blank" style="text-decoration: underline">使用條款</a>，也看過<a href="/legal/privacy" target="_blank" style="text-decoration: underline">隱私權政策</a></p>
           <button type="button" class="if-enter" data-test="intro-enter" @click="finish">{{ onExample ? '進 App，先看範例行程' : '進 App' }}</button>
           <p v-if="onExample" class="if-foot">範例可以隨便點，之後排好自己的行程就能刪掉</p>
         </div>
