@@ -23,7 +23,7 @@ import '@fontsource/lxgw-wenkai-tc/700.css'
 import { SOLO_FRAMES } from '../../../data/soloClues'
 import { askedToJoin, secretOn } from '../../../services/secret'
 import { getShot, soloGame } from '../../../services/solo'
-import { soloFactOf, soloStars } from '../../../utils/solo'
+import { MORE, soloFactOf, soloStars } from '../../../utils/solo'
 import AwardSheet from '../award/AwardSheet.vue'
 import type { SheetPic } from '../award/pic'
 import { filmRoll, framedPhoto, postcard, soloAward, soloPic } from './soloArt'
@@ -32,10 +32,10 @@ import './solo.css'
 
 const g = soloGame, big = shallowRef<SheetPic | null>(null), days = computed(() => g.value?.days.filter(d => d.done) || [])
 /** 每天三張照片，沒有的是空字串 */
-const pics = shallowRef<string[][]>([])
-watch(days, async l => { const p = await Promise.all(l.map(d => Promise.all(d.l.map((x, i) => x.r?.pic ? getShot(d.d, i) : '')))); if (l === days.value) pics.value = p }, { immediate: true })
+const pics = shallowRef<string[][]>([]), more = shallowRef<string[][]>([])
+watch(days, async l => { const p = await Promise.all(l.map(d => Promise.all(d.l.map((x, i) => x.r?.pic ? getShot(d.d, i) : '')))); const m = await Promise.all(l.map(d => Promise.all((d.more || []).map((_, i) => getShot(d.d, MORE + i))))); if (l === days.value) { pics.value = p; more.value = m } }, { immediate: true })
 const cards = computed(() => days.value.map((d, i) => postcard(g.value!, d, pics.value[i] || [])))
-const film = computed(() => days.value.flatMap((d, i) => d.l.flatMap((l, k) => l.k === 'shoot' && pics.value[i]?.[k] ? [{ l, url: pics.value[i][k], d: d.d }] : [])))
+const film = computed(() => days.value.flatMap((d, i) => [...d.l.map((l, k) => ({ l, url: pics.value[i]?.[k], d: d.d })), ...(d.more || []).map((l, k) => ({ l, url: more.value[i]?.[k], d: d.d }))].filter(s => s.l.k === 'shoot' && s.url)))
 const shots = computed(() => film.value.map((s, i) => ({ svg: framedPhoto(s, g.value!.city), title: SOLO_FRAMES[s.l.n]?.t || '補拍的照片', file: `底片-${s.d}-${i + 1}`, wide: !!s.l.r?.wide })))
 const fact = computed(() => g.value ? soloFactOf(g.value) : null)
 const facts = computed(() => { const l = days.value.flatMap(d => d.l), q = days.value.flatMap(d => d.q); return `${days.value.length} 天，做了 ${l.filter(x => x.star).length} 個小挑戰，${q.length} 樣東西猜對 ${q.filter(x => x.won).length} 樣，拿到 ${soloStars(g.value!)} 顆星。` })

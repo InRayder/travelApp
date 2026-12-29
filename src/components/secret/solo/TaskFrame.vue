@@ -8,20 +8,22 @@
       <div class="grid grid-cols-[44%_1fr] gap-3 items-center"><div class="demo" v-html="frameDemo(f.id)"></div><div class="paperbox note-in"><b class="block text-[#A5312A]">{{ f.t }}</b>{{ f.say }}</div></div>
       <p class="note"><b>小撇步：</b>{{ f.pro }}</p>
       <button v-if="live" type="button" class="btn" data-test="solo-cam" @click="openCam">開始補拍</button>
+      <button v-if="extra" type="button" class="btn line" data-test="solo-other" @click="emit('other')">換一張題目</button>
       <p v-if="error" class="note n" role="alert">{{ error }}</p>
       <SoloSnap :cam="live" @pic="use" />
     </template>
 
     <template v-else>
       <p>{{ said }}</p>
-      <div ref="box" class="view" :class="{ move: step === 'fit' || step === 'wash' && !washed, wash: step === 'wash' }" :style="{ aspectRatio: `${ar}`, maxWidth: `calc(${step === 'fit' ? 36 : step === 'wash' ? 40 : 46}dvh * ${ar})` }" :role="step === 'mark' ? 'button' : undefined" data-test="solo-view" @pointerdown="down" @pointermove="move" @pointerup="grab = null" @pointercancel="grab = null" @click="mark">
+      <div ref="box" class="view" :class="{ move: step === 'fit' || ringing || step === 'wash' && !washed, wash: step === 'wash' }" :style="{ aspectRatio: `${ar}`, maxWidth: `calc(${step === 'fit' ? 36 : step === 'wash' ? 40 : 46}dvh * ${ar})` }" :role="step === 'mark' ? 'button' : undefined" data-test="solo-view" @pointerdown="down" @pointermove="move" @pointerup="up" @pointercancel="grab = null; path = []" @click="mark">
         <video v-if="step === 'cam'" ref="cam" autoplay playsinline muted></video>
         <img v-else-if="step === 'wash'" :src="after" alt="洗好的照片" class="inset-0 w-full h-full" :style="{ filter: tone }">
         <div v-else class="absolute overflow-hidden" :style="place"><img :src="src" alt="你拍的照片" class="w-full h-full" :style="{ transform: `rotate(${deg}deg) scale(${turnScale(size[0], size[1], deg)})` }"></div>
         <!-- eslint-disable-next-line vue/no-v-html -- App 自己畫的線 -->
         <svg v-if="step !== 'wash' && off < 0" :viewBox="wide ? '0 0 400 300' : '0 0 300 400'" aria-hidden="true" v-html="wide ? guide(f.id, 400, 300) : guide(f.id, 300, 400)"></svg>
         <template v-if="step === 'cam'"><i v-if="tilt !== null && !slant" class="level" :class="{ ok: Math.abs(tilt) < 1.5 }" :style="{ transform: `translate(-50%, -50%) rotate(${-tilt}deg)` }" aria-hidden="true"></i><span class="hint" :class="{ ok: !warn }" data-test="solo-hint">{{ warn || '很好，拍吧' }}</span></template>
-        <template v-if="step === 'mark'"><span v-for="(p, i) in pts" :key="i" class="dot" :class="{ lit: hit }" :style="{ left: `${p[0] * 100}%`, top: `${p[1] * 100}%` }"></span></template>
+        <span v-if="step === 'mark' && loop" class="loop" :class="{ lit: hit }" :style="{ left: `${loop[0] * 100}%`, top: `${loop[1] * 100}%`, width: `${(loop[2] - loop[0]) * 100}%`, height: `${(loop[3] - loop[1]) * 100}%` }" data-test="solo-loop"></span>
+        <template v-if="step === 'mark'"><span v-show="i || !ring" v-for="(p, i) in pts" :key="i" class="dot" :class="{ lit: hit }" :style="{ left: `${p[0] * 100}%`, top: `${p[1] * 100}%` }"></span></template>
       </div>
       <template v-if="step === 'cam'"><button type="button" class="btn" :disabled="busy" data-test="solo-shutter" @click="snap">{{ busy ? '拿穩，別動…' : '拍下來' }}</button></template>
       <template v-else-if="step === 'fit'">
@@ -33,13 +35,14 @@
       <template v-else-if="step === 'wash'">
         <template v-if="washed">
           <div class="films" role="group" aria-label="選一種底片"><button v-for="x in SOLO_FILMS" :key="x.id" type="button" :aria-pressed="film === x.id" :disabled="busy" @click="pick(x.id)">{{ x.t }}</button></div>
-          <p class="note y">{{ hit ? '站對位置，拿 2 顆星。' : '補拍成功，拿 1 顆星。' }}攝影師叫這招「{{ f.real }}」：{{ f.why }}</p>
+          <p class="note y">{{ extra ? hit ? '站對位置了。' : '補拍成功。' : hit ? '站對位置，拿 2 顆星。' : '補拍成功，拿 1 顆星。' }}攝影師叫這招「{{ f.real }}」：{{ f.why }}</p>
           <button type="button" class="btn" :disabled="busy" data-test="solo-done" @click="finish">放進底片</button>
         </template>
         <template v-else><div class="meter" aria-hidden="true"><i class="bg-[#B8432F] !transition-none" :style="{ width: `${wash}%` }"></i></div><button type="button" class="min-h-11 underline underline-offset-4 font-bold" data-test="solo-washed" @click="wash = 100">不擦了，直接洗好</button></template>
       </template>
       <template v-else-if="off >= 0">
-        <p v-if="!hit" class="note">{{ f.tip }}{{ help ? '可以幫你裁到剛好。' : '現在洗也可以，會拿 1 顆星。' }}</p>
+        <p v-if="advice" class="note" data-test="solo-advice">{{ advice }}</p>
+        <p v-if="!hit" class="note">{{ f.tip }}{{ help ? '可以幫你裁到剛好。' : extra ? '現在洗也可以。' : '現在洗也可以，會拿 1 顆星。' }}</p>
         <button v-if="!hit && help" type="button" class="btn" data-test="solo-help" @click="align">幫我對準</button>
         <button type="button" class="btn" :class="{ line: !hit && help }" :disabled="busy" data-test="solo-wash" @click="toWash">拿去洗</button>
         <button type="button" class="btn line" data-test="solo-refit" @click="step = 'fit'; clear()">再調一下</button>
@@ -54,15 +57,16 @@
 import { computed, nextTick, onBeforeUnmount, ref, useId } from 'vue'
 import { SOLO_FRAMES } from '../../../data/soloClues'
 import type { SoloDone, SoloLetter } from '../../../utils/solo'
-import { FRAME_OK, bestCrop, cropOf, frameOff, rollOf, turnScale } from '../../../utils/soloFrame'
+import { FRAME_OK, bestCrop, cropOf, frameOff, ringIn, ringTip, rollOf, turnScale, type Ring } from '../../../utils/soloFrame'
 import { BLUR, SOLO_FILMS, develop, lightOf, sharpOf, type Light, type SoloFilm } from '../../../utils/soloTone'
 import { beep } from '../sound'
 import SoloSnap from './SoloSnap.vue'
 import { loadImg } from './photo'
 import { frameDemo, guide } from './soloArt'
 
-const props = defineProps<{ l: SoloLetter }>()
-const emit = defineEmits<{ done: [star: number, r: SoloDone, pic: string] }>()
+/** extra：拍完今天的還想拍，沒有星星，可以換題目 */
+const props = defineProps<{ l: SoloLetter; extra?: boolean }>()
+const emit = defineEmits<{ done: [star: number, r: SoloDone, pic: string]; other: [] }>()
 const WAYS = [[false, '直的'], [true, '橫的']] as const, id = useId()
 const f = SOLO_FRAMES[props.l.n] || SOLO_FRAMES[0], step = ref<'learn' | 'cam' | 'fit' | 'mark' | 'wash'>('learn'), error = ref(''), busy = ref(false)
 /** 斜的那一題本來就要歪，不管水平 */
@@ -71,6 +75,10 @@ const slant = f.id === 'diag'
 const live = ref(!!navigator.mediaDevices?.getUserMedia), box = ref<HTMLElement>(), cam = ref<HTMLVideoElement>()
 const src = ref(''), size = ref([3, 4]), wide = ref(false), ar = computed(() => wide.value ? 4 / 3 : 3 / 4), z = ref(1), mid = ref([.5, .5]), deg = ref(0), blur = ref(false), grab = ref<{ x: number; y: number; mid: number[] } | null>(null)
 const pts = ref<number[][]>([]), off = ref(-1), helped = ref(false), hit = computed(() => off.value >= 0 && off.value <= FRAME_OK), help = ref<ReturnType<typeof bestCrop>>(null)
+/** 主角圈在哪裡（畫面上的 0 到 1）。path 是手指正在畫的 */
+const ring = ref<Ring>(), path = ref<number[][]>([]), ringing = computed(() => !!f.ring && step.value === 'mark' && !pts.value.length)
+const boxOf = (l: number[][]): Ring => { const a = l.map(p => p[0]), b = l.map(p => p[1]); return [Math.min(...a), Math.min(...b), Math.max(...a), Math.max(...b)] }
+const loop = computed(() => path.value.length > 1 ? boxOf(path.value) : ring.value), advice = computed(() => off.value >= 0 && ring.value ? ringTip(f.id, ring.value) : '')
 const crop = computed(() => cropOf(size.value[0], size.value[1], ar.value, z.value, mid.value[0], mid.value[1]))
 const place = computed(() => { const c = crop.value, [w, h] = size.value; return { width: `${w / c.w * 100}%`, height: `${h / c.h * 100}%`, left: `${-c.x / c.w * 100}%`, top: `${-c.y / c.h * 100}%` } })
 /** 洗到幾成；還沒洗好時是暗房的紅色 */
@@ -79,11 +87,12 @@ const said = computed(() => {
   if (step.value === 'cam') return `${f.how}拍寬一點沒關係，等一下可以裁。`
   if (step.value === 'fit') return '拖照片、放大一點，調到對的位置。'
   if (step.value === 'wash') return washed.value ? '洗出來了。換一種底片看看，喜歡哪個就留哪個。' : '用手指在照片上來回擦，把它洗出來。'
+  if (ringing.value) return `用手指把${f.mark}整個圈起來。只點一下也可以。`
   if (off.value < 0) return `${[f.mark, ...(f.more || [])][pts.value.length]}在哪裡？點一下。`
-  return hit.value ? helped.value ? '幫你裁好了。主角有被切到的話，退後幾步再拍一張會更好看。' : '亮了，就是這個位置。' : '差一點點。'
+  return hit.value ? helped.value ? ring.value ? '幫你裁好了，主角都還在。' : '幫你裁好了。主角有被切到的話，退後幾步再拍一張會更好看。' : '亮了，就是這個位置。' : '差一點點。'
 })
 const keep = () => { mid.value = [crop.value.cx, crop.value.cy] }
-function clear() { off.value = -1; pts.value = []; help.value = null; helped.value = false }
+function clear() { off.value = -1; pts.value = []; ring.value = undefined; path.value = []; help.value = null; helped.value = false }
 let stream: MediaStream | null = null, url = '', gone = false, img: HTMLImageElement | null = null, peek = 0
 function closeCam() { stream?.getTracks().forEach(t => t.stop()); stream = null; clearInterval(peek) }
 function drop() { if (url) URL.revokeObjectURL(url); url = '' }
@@ -184,12 +193,26 @@ async function use(p: Blob | string, r: number | null = null, tall = true) {
   } catch { step.value = 'learn'; error.value = '這張照片打不開，換一張試試。' }
 }
 function again() { step.value = 'learn'; src.value = ''; img = null; drop(); if (live.value) void openCam() }
+const spot = (e: MouseEvent) => { const r = box.value!.getBoundingClientRect(); return [(e.clientX - r.left) / r.width, (e.clientY - r.top) / r.height].map(v => Math.min(1, Math.max(0, v))) }
+let drew = false
 function down(e: PointerEvent) {
+  drew = false
+  if (ringing.value) { try { box.value!.setPointerCapture(e.pointerId) } catch { /* 抓不住也能畫 */ } path.value = [spot(e)]; return }
   if (step.value !== 'fit' && step.value !== 'wash') return
   try { box.value!.setPointerCapture(e.pointerId) } catch { /* 抓不住也能拖 */ }
   grab.value = { x: e.clientX, y: e.clientY, mid: [crop.value.cx, crop.value.cy] }
 }
+function up() {
+  grab.value = null
+  if (path.value.length > 1) {
+    const b = boxOf(path.value), w = b[2] - b[0], h = b[3] - b[1]
+    // 只抖了一下就當成點一下
+    if (Math.max(w, h) > .06) { drew = true; ring.value = b; put([(b[0] + b[2]) / 2, (b[1] + b[3]) / 2]) }
+  }
+  path.value = []
+}
 function move(e: PointerEvent) {
+  if (path.value.length && ringing.value) { path.value = [...path.value, spot(e)]; return }
   const g = grab.value
   if (g && step.value === 'wash' && !washed.value) {
     // 大約來回擦五六趟
@@ -204,22 +227,29 @@ function move(e: PointerEvent) {
 }
 /** 畫面上的點換成在整張照片的哪裡 */
 const onPhoto = () => { const k = crop.value, [w, h] = size.value; return pts.value.map(([x, y]) => [(k.x + x * k.w) / w, (k.y + y * k.h) / h]) }
+/** 圈起來的換成在整張照片的哪裡 */
+const whole = (): Ring | undefined => { const k = crop.value, [w, h] = size.value, b = ring.value; return b && [(k.x + b[0] * k.w) / w, (k.y + b[1] * k.h) / h, (k.x + b[2] * k.w) / w, (k.y + b[3] * k.h) / h] }
 function mark(e: MouseEvent) {
+  // 圈完放手也會來一次 click，不算
+  if (drew) { drew = false; return }
   if (step.value !== 'mark' || !e.clientX || off.value >= 0) return
-  const r = box.value!.getBoundingClientRect()
-  pts.value = [...pts.value, [(e.clientX - r.left) / r.width, (e.clientY - r.top) / r.height]]
+  put(spot(e))
+}
+function put(p: number[]) {
+  pts.value = [...pts.value, p]
   if (pts.value.length <= (f.more?.length || 0)) { beep(784, .15); return }
-  off.value = frameOff(f.id, pts.value)
-  if (!hit.value) help.value = bestCrop(f.id, onPhoto(), size.value[0], size.value[1], ar.value)
+  off.value = frameOff(f.id, pts.value, ring.value)
+  if (!hit.value) help.value = bestCrop(f.id, onPhoto(), size.value[0], size.value[1], ar.value, whole())
   beep(hit.value ? 988 : 659, .3)
 }
 function align() {
-  const h = help.value, at = onPhoto(), [w, y] = size.value
+  const h = help.value, at = onPhoto(), b = whole(), [w, y] = size.value
   if (!h) return
   z.value = h.z; mid.value = [h.cx, h.cy]
   const k = crop.value
   pts.value = at.map(p => [(p[0] * w - k.x) / k.w, (p[1] * y - k.y) / k.h])
-  off.value = frameOff(f.id, pts.value)
+  if (b) ring.value = ringIn(b, w, y, k)
+  off.value = frameOff(f.id, pts.value, ring.value)
   helped.value = true
   beep(988, .3)
 }

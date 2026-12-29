@@ -2,9 +2,9 @@ import { describe, expect, it } from 'vitest'
 import { SOLO_FRAMES, SOLO_PARTS, soloPart } from '../../data/soloClues'
 import { colorPct } from '../../components/secret/solo/photo'
 import { filmRoll, framedPhoto, postcard, soloPoster, soloSheet } from '../../components/secret/solo/soloArt'
-import { FRAME_OK, bestCrop, cropOf, frameOff, mixTiles, rollOf, turnScale } from '../soloFrame'
+import { FRAME_OK, bestCrop, cropOf, frameOff, mixTiles, ringIn, ringTip, rollOf, turnScale, type Ring } from '../soloFrame'
 import { BLUR, develop, lightOf, sharpOf } from '../soloTone'
-import { LETTERS, angleOff, ask, bearing, canMeet, drawTask, kmText, newDay, newLetter, newSolo, planOf, readSolo, soloFactOf, soloHits, soloStars, triples, type SoloGame } from '../solo'
+import { LETTERS, angleOff, ask, bearing, canFilm, canMeet, drawTask, filmLeft, kmText, newDay, newLetter, newSolo, planOf, readSolo, soloFactOf, soloHits, soloStars, triples, type SoloGame } from '../solo'
 
 const rng = (seed: number) => () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647 }
 const day = (i: number) => `2026-05-0${i}`
@@ -88,6 +88,17 @@ describe('昨天的旅人：小挑戰', () => {
       expect(d.l.some(l => l.k === 'shoot')).toBe(false)
     }
   })
+  it('再補拍：今天的拍過才有，題目不重複，不算星星，14 張拍完就沒了', () => {
+    const g = game(), d = newDay(g, day(1))
+    g.days.push(d)
+    expect(canFilm(g, d)).toBe(false)
+    d.l.push({ o: 0, k: 'shoot', n: 3, star: 2 })
+    expect([canFilm(g, d), filmLeft(g).length, filmLeft(g).includes(3)]).toEqual([true, SOLO_FRAMES.length - 1, false])
+    const was = soloStars(g)
+    d.more = filmLeft(g).map(n => ({ o: 0, k: 'shoot', n, star: 0 }))
+    expect([canFilm(g, d), soloStars(g)]).toEqual([false, was])
+    expect(readSolo(JSON.parse(JSON.stringify(g)))).toEqual(g)
+  })
   it('玩五天，除了每天的底片，其他的輪流，十二種至少玩到九種', () => {
     for (let i = 1; i < 60; i++) {
       const r = rng(i * 11), g = game()
@@ -103,8 +114,26 @@ describe('昨天的旅人：小挑戰', () => {
     for (let i = 1; i < 50; i++) { const t = mixTiles(9, rng(i * 17)); expect([...t].sort()).toEqual([0, 1, 2, 3, 4, 5, 6, 7, 8]); expect(t.some((p, k) => p === k)).toBe(false) }
   })
   it('構圖：放對地方算準，放錯不算', () => {
-    const good = { thirds: [1 / 3, 2 / 3], center: [.5, .5], mirror: [.5, .9], lead: [2 / 3, 1 / 3], diag: [.2, .8], frame: [.55, .55], space: [.85, .8], layer: [.5, .4], tri: [.2, .8, .5, .2, .8, .8], spiral: [.724, .276], small: [.5, .5, .5, .65], low: [.5, .75], look: [.3, .5, .6, .5], odd: [1 / 3, 2 / 3] }, bad = { thirds: [.5, .5], center: [.2, .5], mirror: [.7, .5], lead: [.95, .95], diag: [.5, .1], frame: [.1, .1], space: [.5, .5], layer: [.5, .95], tri: [.2, .5, .5, .52, .8, .5], spiral: [.5, .5], small: [.5, .2, .5, .8], low: [.5, .4], look: [.75, .5, .95, .5], odd: [.5, .5] }, pts = (a: number[]) => Array.from({ length: a.length / 2 }, (_, i) => a.slice(i * 2, i * 2 + 2))
+    const good = { thirds: [1 / 3, 2 / 3], center: [.5, .5], mirror: [.5, .9], lead: [2 / 3, 1 / 3, .1, 1], diag: [.8, .15, .2, .85], frame: [.55, .55], space: [.85, .8], layer: [.5, .4], tri: [.2, .8, .5, .2, .8, .8], spiral: [.724, .276], small: [.5, .5, .5, .65], low: [.5, .75], look: [.3, .5, .6, .5], odd: [1 / 3, 2 / 3] }, bad = { thirds: [.5, .5], center: [.2, .5], mirror: [.7, .5], lead: [2 / 3, 1 / 3, .5, .5], diag: [.5, .1, .5, .9], frame: [.1, .1], space: [.5, .5], layer: [.5, .95], tri: [.2, .5, .5, .52, .8, .5], spiral: [.5, .5], small: [.5, .2, .5, .8], low: [.5, .4], look: [.75, .5, .95, .5], odd: [.5, .5] }, pts = (a: number[]) => Array.from({ length: a.length / 2 }, (_, i) => a.slice(i * 2, i * 2 + 2))
     for (const { id, more } of SOLO_FRAMES) { expect(pts(good[id])).toHaveLength(1 + (more?.length || 0)); expect(frameOff(id, pts(good[id]))).toBeLessThan(FRAME_OK); expect(frameOff(id, pts(bad[id]))).toBeGreaterThan(FRAME_OK) }
+  })
+  it('圈主角：高塔壓在線上就算；太大、碰到邊會提醒；幫忙對準不會切到圈起來的', () => {
+    const tower: Ring = [.28, .05, .4, .9]
+    expect(frameOff('thirds', [[.34, .475]], tower)).toBeLessThan(FRAME_OK)
+    expect(frameOff('thirds', [[.34, .475]])).toBeGreaterThan(FRAME_OK)
+    expect(frameOff('space', [[.8, .6]], [.4, .3, 1, .9])).toBeGreaterThan(FRAME_OK)
+    expect(ringTip('thirds', [.1, .1, .9, .9])).toContain('太大')
+    expect(ringTip('center', [0, .3, .4, .8])).toContain('邊')
+    expect(ringTip('center', [.3, .3, .7, .7])).toBe('')
+    let done = 0
+    for (let i = 1; i < 80; i++) {
+      const r = rng(i * 31), x = r() * .5, y = r() * .5, b: Ring = [x, y, x + .1 + r() * .4, y + .1 + r() * .4], c = bestCrop('thirds', [[(b[0] + b[2]) / 2, (b[1] + b[3]) / 2]], 4000, 3000, 4 / 3, b)
+      if (!c) continue
+      done++
+      const k = ringIn(b, 4000, 3000, cropOf(4000, 3000, 4 / 3, c.z, c.cx, c.cy))
+      expect(Math.min(k[0], k[1], 1 - k[2], 1 - k[3])).toBeGreaterThanOrEqual(-1e-6)
+    }
+    expect(done).toBeGreaterThan(20)
   })
   it('水平線：直拿是 0，順時針是正的，畫面跟著轉就抵掉，平放看不出來', () => {
     expect(rollOf(90, 0, 0)).toBeCloseTo(0)

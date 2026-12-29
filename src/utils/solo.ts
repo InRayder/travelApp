@@ -11,7 +11,7 @@ export interface SoloDone { c?: number; pct?: number; ms?: number; snd?: number[
 export interface SoloLetter { /** 開頭那句 */ o: number; k: SoloTaskId; /** 顏色、要說的話，第幾個 */ n: number; /** 沒做是 undefined，跳過是 0 */ star?: number; seen?: boolean; r?: SoloDone; at?: string; la?: number; ln?: number; /** 行程上的那一站 */ ev?: string }
 /** 一題：a 答案、o 六個選項、c 三封信的線索是第幾條、x 劃掉的 */
 export interface SoloAsk { s: SoloSlot; a: string; o: string[]; c: number[]; x: string[]; won?: boolean }
-export interface SoloDay { d: string; q: SoloAsk[]; l: SoloLetter[]; swap: number; /** 今天把「補拍他的底片」換掉了 */ nofilm?: boolean; say: string; done: boolean }
+export interface SoloDay { d: string; q: SoloAsk[]; l: SoloLetter[]; swap: number; /** 今天把「補拍他的底片」換掉了 */ nofilm?: boolean; /** 拍完還想拍的底片，沒有星星 */ more?: SoloLetter[]; say: string; done: boolean }
 export interface SoloMail { t: string; from: string; d: string }
 export interface SoloGame { v: 1; city: string; name: string; mood: number; /** 哪天開始、行程最後一天 */ start: string; last: string; /** 這趟打算猜幾樣 */ plan: number; on: Record<SoloSlot, string>; order: SoloSlot[]; days: SoloDay[]; film?: boolean; bye?: string; end?: string; /** 上一趟寄來的信 */ mail?: SoloMail; mailed?: string }
 
@@ -79,9 +79,15 @@ export function drawTask(g: SoloGame, day: SoloDay, at: TaskAt, not: SoloTaskId[
   return pick(fresh.filter(id => used(id) === least), r)
 }
 export const newLetter = (g: SoloGame, k: SoloTaskId, r: Rand = Math.random): Pick<SoloLetter, 'o' | 'k' | 'n'> => {
-  const had = g.days.flatMap(d => d.l), fresh = SOLO_OPEN.map((_, i) => i).filter(i => !had.some(l => l.o === i)), seen = (i: number) => had.some(l => l.k === k && l.n === i), n = Array.from({ length: k === 'say' ? SOLO_SAYS.length : k === 'shoot' ? SOLO_FRAMES.length : SOLO_COLORS.length }, (_, i) => i), left = n.filter(i => !seen(i))
+  const had = g.days.flatMap(d => [...d.l, ...d.more || []]), fresh = SOLO_OPEN.map((_, i) => i).filter(i => !had.some(l => l.o === i)), seen = (i: number) => had.some(l => l.k === k && l.n === i), n = Array.from({ length: k === 'say' ? SOLO_SAYS.length : k === 'shoot' ? SOLO_FRAMES.length : SOLO_COLORS.length }, (_, i) => i), left = n.filter(i => !seen(i))
   return { o: pick(fresh.length ? fresh : SOLO_OPEN.map((_, i) => i), r), k, n: pick(left.length ? left : n, r) }
 }
+/** 還沒拍過的底片題目 */
+export const filmLeft = (g: SoloGame) => { const had = g.days.flatMap(d => [...d.l, ...d.more || []]).filter(l => l.k === 'shoot').map(l => l.n); return SOLO_FRAMES.map((_, i) => i).filter(i => !had.includes(i)) }
+/** 今天的底片拍過了（或換掉了），還有題目，就能再補拍 */
+export const canFilm = (g: SoloGame, d?: SoloDay) => !!d && !g.end && (d.nofilm || d.l.some(l => l.k === 'shoot' && l.star !== undefined)) && filmLeft(g).length > 0
+/** 多拍的照片存在第幾格，跟三封信的分開 */
+export const MORE = 10
 /** 第 i 封信的內容：一句日記，再加每一題的線索 */
 export const letterText = (d: SoloDay, i: number) => [...(d.l[i] ? [SOLO_OPEN[d.l[i].o]] : []), ...d.q.map(q => soloPart(q.s).clues[q.c[i]].t)]
 /** 揭曉時說明：一條一條看，剩下哪幾個 */
