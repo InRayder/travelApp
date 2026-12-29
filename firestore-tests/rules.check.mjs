@@ -566,6 +566,9 @@ await t('meet: owner deletes with trip', assertSucceeds(deleteDoc(doc(owner, `${
     }
     const PG = { pg: ['a', 'b', 'c'], lie: ['x', 'y', 'z'] }, boom = (x = {}) => ({ boom: { s: 0, m: 0, l: 120, r: 5, ...x } })
     await t('pin: hand too big', assertFails(team(owner, N1, { mode: 'pin' }, { pin: { ...pin, x: 1 } })))
+    for (const [n, x] of [['text in lines', { l: ['x', 50, 76] }], ['text in edge', { e: ['x', 2, 3, 4, 5, 6, 7, 8, 9] }], ['edge too short', { e: [1] }], ['edge not a list', { e: 'x' }], ['half numbers', { l: [1.5, 2, 3] }], ['flag not bool', { k: 'x' }]])
+      await t(`pin: ${n}`, assertFails(team(owner, N1, { mode: 'pin' }, { pin: { ...pin, ...x } })))
+    await t('pin: deals negative edges', assertSucceeds(team(owner, '2026-10-19', { mode: 'pin' }, { pin: { ...pin, e: [6, -8, 9, -5, 4, -10, 7, -3, 8] } })))
     await t('pin: deals', assertSucceeds(team(owner, N1, { mode: 'pin' }, { pin })))
     await t('pin: reads own ticket', assertSucceeds(getDoc(at(cat, `${N1}/hand/u4`))))
     await t('pin: cannot see who is the spy', assertFails(getDoc(at(cat, `${N1}/hand/u2`))))

@@ -90,14 +90,15 @@ export function toShared(src: CopySource, o: ShareOptions): CopySource {
     if (!t) throw new Error('這趟還沒有內容')
     const real = t.startDate, base = real ? dayIsoDate('2001-01-01', (new Date(`${real}T00:00:00Z`).getUTCDay() + 6) % 7) : ''
     const move = real ? (Date.parse(base) - Date.parse(real)) / 86400000 : 0, shift = (d: string) => /^\d{4}-\d{2}-\d{2}$/.test(d) && real ? dayIsoDate(d, move) : ''
-    const keep = (events: Event[], before?: Event) => events.flatMap((e, i): Event[] => {
+    const keep = (events: Event[], spare = false) => events.flatMap((e, i): Event[] => {
         if (e.category === 'stay' && !o.stays) return []
         const { transports, linkedGuide, stayInfo, ...rest } = e, out: Event = rest
-        // 從住宿出發的那一段也會看出住哪
-        if (transports && (o.stays || (events[i - 1] || before)?.category !== 'stay')) out.transports = transports
+        // 從住宿出發的那一段也會看出住哪：每天第一站、住宿的下一站、備案只留飛機
+        const legs = o.stays || (!spare && i && events[i - 1].category !== 'stay') ? transports : transports?.filter(x => x.type === 'flight')
+        if (legs?.length) out.transports = legs
         if (linkedGuide && o.guides) out.linkedGuide = linkedGuide
         if (stayInfo) out.stayInfo = { ...stayInfo, startDate: shift(stayInfo.startDate), endDate: shift(stayInfo.endDate) }
         return [out]
     })
-    return { ...t, startDate: base, days: t.days.map((d, i) => ({ ...d, events: keep(d.events, t.days[i - 1]?.events.slice(-1)[0]) })), backups: keep(t.backups), guides: o.guides ? t.guides : {}, checklists: o.lists ? t.checklists : [] }
+    return { ...t, startDate: base, days: t.days.map(d => ({ ...d, events: keep(d.events) })), backups: keep(t.backups, true), guides: o.guides ? t.guides : {}, checklists: o.lists ? t.checklists : [] }
 }
