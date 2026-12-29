@@ -43,7 +43,7 @@ function leg(t: Raw): Transport | [] {
 function stop(e: Raw): Event {
     const local = obj(e.local), stay = obj(e.stayInfo), legs = list(e.transports, 12).flatMap(leg)
     return fill({ title: '', location: '', time: '', cost: 0 }, {
-        title: str(e.title, 120), location: str(e.location, 200), lat: num(e.lat, -90, 90), lng: num(e.lng, -180, 180), mapUrl: url(e.mapUrl), mapName: str(e.mapName, 120),
+        title: str(e.title, 120), location: str(e.location, 200), lat: num(e.lat, -90, 90), lng: num(e.lng, -180, 180), mapUrl: url(e.mapUrl),
         local: local.name || local.addr ? { name: str(local.name, 200), addr: str(local.addr, 300) } : undefined,
         category: oneOf(e.category, CATEGORIES) || 'fun', time: str(e.time, 10), endTime: str(e.endTime, 10), duration: num(e.duration, 0, 1e5), cost: money(e.cost),
         currency: str(e.currency, 5), link: url(e.link), kind: oneOf(e.kind, KINDS), dish: oneOf(e.dish, DISHES), linkedGuide: str(e.linkedGuide, 200),

@@ -191,7 +191,7 @@ async function lotsAround(db, trip, here) {
     const placed = lots.filter(hasPoint).map(l => ({ ...l, km: distanceKm(here, l) })).sort((a, b) => a.km - b.km)
     return { total: lots.length, placed, near: placed.filter(l => l.km <= NEAR_KM) }
 }
-const lotMap = (l) => stopMap({ mapName: [l.title, l.place !== l.title ? l.place : ''].filter(Boolean).join(' ') })
+const lotMap = (l) => stopMap({ location: [l.title, l.place !== l.title ? l.place : ''].filter(Boolean).join(' ') })
 
 /** 離這裡最近、還沒排的 */
 export async function nearReply(db, trip, here, { now, origin, homeZone }) {

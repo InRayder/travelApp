@@ -101,13 +101,13 @@ export interface Transport {
 
 export interface Event {
     id?: string;
+    /** 給自己看的名稱，可以寫「放行李」 */
     title: string;
+    /** Google 地圖上找得到的名稱，導航用它找 */
     location: string;
     lat?: number;
     lng?: number;
     mapUrl?: string;
-    /** Google 地圖上的名稱，導航用；沒填就用地點、站名找 */
-    mapName?: string;
     /** 當地寫法的店名和地址，給司機看的大字卡用。換了地點會自動拿掉 */
     local?: { name: string; addr: string };
     category: 'fun' | 'food' | 'shop' | 'stay' | 'transport' | 'flight';

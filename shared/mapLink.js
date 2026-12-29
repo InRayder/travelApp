@@ -2,7 +2,7 @@
  * 一站在外面的地圖怎麼開。App（src/utils/mapLink.ts）和 LINE 阿琵（api/_lib/lineCore.js）共用。
  * 純 JS、不依賴其他檔案，型別寫在 mapLink.d.ts。
  *
- * 順序：存好的地圖連結 → 自己填的「地圖上的名稱」→ 地點 → 站名。
+ * 順序：存好的地圖連結 → 地點 → 站名。站名是給自己看的，可能寫了「放行李」這類的事。
  * 經緯度只用來放圖釘：用它開 Google 地圖只看得到數字，不知道是哪裡。什麼名稱都沒有才用。
  */
 const GOOGLE = /^(www\.|maps\.)?google\.(com|[a-z]{2}|com?\.[a-z]{2})$/
@@ -48,7 +48,7 @@ const byPlace = (e) => {
 
 /** 用文字找這一站時要打什麼；路線的起點、終點只能給文字，不能給連結 */
 export function placeQuery(e) {
-    const name = String(e.mapName || '').trim() || nameInLink(e.mapUrl) || byPlace(e) || String(e.location || e.title || '').trim()
+    const name = nameInLink(e.mapUrl) || byPlace(e) || String(e.location || e.title || '').trim()
     return name.slice(0, 200) || (Number.isFinite(e.lat) && Number.isFinite(e.lng) ? `${e.lat},${e.lng}` : '')
 }
 

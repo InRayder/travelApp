@@ -152,7 +152,7 @@ function merge(e: Event, { booking, stayInfo, discounts, addNote, ...set }: Prop
     const next: Event = { ...e }
     // 換了地點：舊座標和地圖連結是別的地方；自己選過的類型也一樣
     if (set.location !== undefined && set.location !== e.location) {
-        for (const k of ['lat', 'lng', 'mapUrl', 'mapName', 'kind', 'dish', 'local'] as const) delete next[k]
+        for (const k of ['lat', 'lng', 'mapUrl', 'kind', 'dish', 'local'] as const) delete next[k]
     }
     Object.assign(next, set)
     // 和照名稱判斷的一樣就不用記

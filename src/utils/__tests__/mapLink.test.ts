@@ -40,12 +40,11 @@ it('不是地圖網站的連結，改用地點搜尋', () => {
 
 describe('placeQuery：用文字找一站', () => {
     const at = { lat: 33.58975, lng: 130.42284 }
-    it('地圖上的名稱 → 完整連結裡的店名 → 地點 → 站名，都沒有才用座標', () => {
-        const e = { ...at, title: '抵達博多', location: 'Miyako Hotel Hakata', mapUrl: 'https://www.google.com/maps/place/%E9%83%BD+%E3%83%9B%E3%83%86%E3%83%AB/@33.5,130.4,17z', mapName: '都ホテル 博多' }
-        expect(placeQuery(e)).toBe('都ホテル 博多')
-        expect(placeQuery({ ...e, mapName: ' ' })).toBe('都 ホテル')
-        expect(placeQuery({ ...e, mapName: '', mapUrl: 'https://maps.app.goo.gl/a' })).toBe('Miyako Hotel Hakata')
-        expect(placeQuery({ ...at, title: '櫛田神社' })).toBe('櫛田神社')
+    it('完整連結裡的店名 → 地點 → 站名，都沒有才用座標', () => {
+        const e = { ...at, title: '都酒店放行李', location: 'Miyako Hotel Hakata', mapUrl: 'https://www.google.com/maps/place/%E9%83%BD+%E3%83%9B%E3%83%86%E3%83%AB/@33.5,130.4,17z' }
+        expect(placeQuery(e)).toBe('都 ホテル')
+        expect(placeQuery({ ...e, mapUrl: 'https://maps.app.goo.gl/a' })).toBe('Miyako Hotel Hakata')
+        expect(placeQuery({ ...e, mapUrl: '', location: '' })).toBe('都酒店')
         expect(placeQuery({ ...at, title: '', location: '' })).toBe('33.58975,130.42284')
     })
     it('地點只寫到縣市、區，把站名加在前面', () => {

@@ -125,7 +125,7 @@ export function card({ alt, kicker, title, body, footer }) {
 /** 行程裡的一站：順序跟 App 的「導航」一樣，要給整站（outEvent 沒有地圖連結）。LINE 的按鈕網址最長 1000 字 */
 export const stopMap = (e) => {
     const url = stopMapUrl(e)
-    return url.length <= 1000 ? url : stopMapUrl({ title: String(e.mapName || e.location || e.title || '').slice(0, 80) })
+    return url.length <= 1000 ? url : stopMapUrl({ title: String(e.location || e.title || '').slice(0, 80) })
 }
 /** 約集合這種「就在這個點」的：有位置用位置 */
 export const mapUrl = (e) => `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(Number.isFinite(e.lat) && Number.isFinite(e.lng) ? `${e.lat},${e.lng}` : String(e.location || e.title || '').slice(0, 80))}`

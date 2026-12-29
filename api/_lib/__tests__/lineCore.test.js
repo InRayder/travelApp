@@ -67,7 +67,7 @@ describe('回答行程', () => {
         const stop = { title: '抵達博多', location: '都酒店 放行李', time: '15:00', lat: 33.58975, lng: 130.42284 }
         const map = more => ask('next', trip('九州', '2027-01-04', [[{ ...stop, ...more }]]), '2027-01-04T12:00+09:00')
         expect(map({})).toContain(`query=${encodeURIComponent('都酒店')}"`)
-        expect(map({ mapName: '都ホテル 博多' })).toContain(`query=${encodeURIComponent('都ホテル 博多')}"`)
+        expect(map({ title: '都酒店放行李', location: '' })).toContain(`query=${encodeURIComponent('都酒店')}"`)
         expect(map({ mapUrl: 'https://maps.app.goo.gl/a' })).toContain('"https://maps.app.goo.gl/a"')
         // LINE 不收超過 1000 字的網址，整張卡片會送不出去
         expect(map({ mapUrl: `https://maps.app.goo.gl/${'a'.repeat(1000)}` })).toContain(`query=${encodeURIComponent('都酒店')}"`)
