@@ -2,7 +2,7 @@
  * 設定的搜尋清單：打「匯率」「通知」就找得到在哪一頁。
  * 新增設定項目時加一筆；at 對應畫面上的 data-setting，點了會捲到那裡（那一項暫時沒顯示時就停在頁面最上面）。
  */
-export type SettingsTabId = 'trip' | 'passes' | 'members' | 'account' | 'services' | 'wallet' | 'menu' | 'prefs' | 'notify' | 'ai' | 'system'
+export type SettingsTabId = 'trip' | 'passes' | 'members' | 'who' | 'account' | 'services' | 'wallet' | 'menu' | 'prefs' | 'notify' | 'ai' | 'system'
 
 export interface SettingEntry { tab: SettingsTabId; label: string; keywords: string; at?: string }
 
@@ -16,6 +16,7 @@ export const SETTINGS_INDEX: SettingEntry[] = [
   { tab: 'trip', label: '祕密行動', keywords: '臥底 任務 遊戲 參加 打開 關掉', at: 'secret' },
   { tab: 'passes', label: '周遊券', keywords: '交通票券 一日券 JR Pass 票價' },
   { tab: 'members', label: '成員與邀請', keywords: '共用 分享 邀請連結 權限 退出 旅伴 一起編輯' },
+  { tab: 'who', label: '誰看得到', keywords: '隱私 共用 個人 旅伴 看不到 同時改 蓋掉' },
   { tab: 'account', label: '登入與登出', keywords: 'Google 帳號' },
   { tab: 'account', label: '雲端上的行程', keywords: '同步 上傳 下載', at: 'cloud-trips' },
   { tab: 'account', label: '刪除帳號', keywords: '移除 註銷', at: 'delete-account' },

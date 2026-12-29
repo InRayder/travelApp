@@ -24,7 +24,7 @@ const keyed = (l: Json[]) => l.every(idOf) && new Set(l.map(idOf)).size === l.le
 const plain = (l: Json[]) => l.every(v => v === null || typeof v !== 'object') && new Set(l).size === l.length
 
 /** 順序照 theirs，我新加的放在我這邊的前一筆後面 */
-function place<T>(theirs: T[], mine: T[], wanted: Set<T>): T[] {
+export function place<T>(theirs: T[], mine: T[], wanted: Set<T>): T[] {
     const out = theirs.filter(k => wanted.has(k)), placed = new Set(out)
     mine.forEach((k, i) => {
         if (!wanted.has(k) || placed.has(k)) return

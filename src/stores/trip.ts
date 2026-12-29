@@ -19,6 +19,7 @@ import { useNotificationStore } from './notification'
 import { budgetStatus, crossedBudget } from '../utils/budget'
 import { withRates } from '../utils/rates'
 import { mergeExpense } from '../utils/expenseMerge'
+import { mergeStop } from '../utils/tripMerge'
 import { addClash } from '../services/expenseClash'
 import { migrateTravelers, newTravelerId, resolveTravelerId, travelerList, usesTraveler, type TravelerRef } from '../utils/travelers'
 import { DESTINATION_PRESETS, findPreset, resolveDestination, type ResolvedDestination } from '../data/destinations'
@@ -828,15 +829,22 @@ export const useTripStore = defineStore('trip', {
             this.transportConflictIds = transportConflicts
             this.eventConflictIds = eventConflicts
         },
-        updateEvent(dayIndex: number, eventId: string, updatedEvent: Partial<Event>) {
+        /** @param base 打開編輯視窗時的樣子：旅伴在這段時間改過的欄位才不會被蓋掉 */
+        updateEvent(dayIndex: number, eventId: string, updatedEvent: Partial<Event>, base?: Event | null) {
             if (!this.guardEdit()) return
+            if (base && !this.days[dayIndex]?.events.some(e => e.id === eventId)) {
+                // 旅伴把這站搬到別天，或拿掉了
+                dayIndex = this.days.findIndex(d => d.events.some(e => e.id === eventId))
+                if (dayIndex < 0) return void useNotificationStore().add('這站剛被旅伴拿掉了，你的修改沒有存', 'warning', 6000)
+            }
             const day = this.days[dayIndex]
             if (day) {
                 const eventIndex = day.events.findIndex(e => e.id === eventId)
                 if (eventIndex !== -1) {
-                    const merged: Event = { ...day.events[eventIndex], ...updatedEvent }
+                    const now = day.events[eventIndex]
+                    const merged: Event = base ? mergeStop(base, { ...base, ...updatedEvent }, now) : { ...now, ...updatedEvent }
                     // 明確設成 undefined 的欄位（例如預訂改回「不用訂」）要真的拿掉
-                    for (const [k, v] of Object.entries(updatedEvent)) if (v === undefined) delete (merged as unknown as Record<string, unknown>)[k]
+                    if (!base) for (const [k, v] of Object.entries(updatedEvent)) if (v === undefined) delete (merged as unknown as Record<string, unknown>)[k]
                     // 換了地點，給司機看的當地地址是舊地方的
                     const old = day.events[eventIndex]
                     const moved = merged.location !== old.location || merged.lat !== old.lat || merged.lng !== old.lng
@@ -941,12 +949,13 @@ export const useTripStore = defineStore('trip', {
                 this.saveData()
             }
         },
-        updateBackup(index: number, data: Event) {
+        updateBackup(index: number, data: Event, base?: Event | null) {
             if (!this.guardEdit()) return
+            if (base?.id) index = this.backups.findIndex(b => b.id === base.id)
             if (index >= 0 && index < this.backups.length) {
-                this.backups[index] = { ...data }
+                this.backups[index] = base ? mergeStop(base, { ...data }, this.backups[index]) : { ...data }
                 this.saveData()
-            }
+            } else if (base) useNotificationStore().add('這個備案剛被旅伴拿掉了，你的修改沒有存', 'warning', 6000)
         },
         promoteBackupToEvent(backupIndex: number, dayIndex: number, eventData: Event) {
             if (!this.guardEdit()) return

@@ -4,8 +4,9 @@
  * - 作用中的雲端行程：監聽 trips/{id} 與各子集合，別台裝置的變更即時套用。
  * - 本機存檔（tripStore.saveData）後稍等一下，把有變的文件寫回雲端。
  * - 離線時 Firestore 會把寫入排隊，連上網路後自動送出；畫面一律以本機資料為準。
- * - 衝突：以「文件」為單位。本機改過、還沒上傳的文件保留本機版，其他用雲端版；
- *   兩人同時改同一份文件（例如同一天的行程）時，後送出的為準。
+ * - 衝突：本機改過、還沒上傳的文件保留本機版，其他用雲端版。兩人都改過同一份文件（例如同一天的行程）時，
+ *   逐格合起來，同一格兩邊都改才用後送出的，並提醒（utils/tripMerge.ts）。
+ * - 除了新增的記帳，寫入前都會先確認雲端還是上次看到的樣子；變了就先合再送。所以沒網路時改的留在這台，連上才送。
  * - 記帳例外：修改和刪除會先比對雲端版本，逐格合起來；同一格兩邊都改，先留雲端的，讓使用者選（expenseClash.ts）。
  *
  * 「上次確認的雲端版本」指紋存在 localStorage，關掉 App 再開也能分辨哪些是離線時改的。
@@ -25,6 +26,8 @@ import { stripAiSettings } from '../stores/tripCore/deviceAi'
 import type { TripMeta, PaymentAccount } from '../stores/types'
 import { toAccountList } from '../utils/payment'
 import { mergeExpense } from '../utils/expenseMerge'
+import { mergeOne, mergePlan, slim, type TripClash } from '../utils/tripMerge'
+import { tellMerged, whereOf } from './tripClash'
 import { CLASH_KEY_PREFIX, addClash, loadClashes } from './expenseClash'
 import { resolveTravelerId } from '../utils/travelers'
 import { useNotificationStore } from '../stores/notification'
@@ -103,6 +106,7 @@ const SYNCED_KEY_PREFIX = 'easy_trip_sync_v1:'
 const ORDERS_KEY_PREFIX = 'easy_trip_orders_v1:'
 const INFLIGHT_KEY_PREFIX = 'easy_trip_inflight_v1:'
 const BASES_KEY_PREFIX = 'easy_trip_bases_v1:'
+const DRAFTS_KEY_PREFIX = 'easy_trip_docbases_v1:'
 export const BACKUP_KEY_PREFIX = 'easy_trip_backup_v1:'
 const PUSH_DELAY_MS = 800
 /** 連不到雲端時，隔多久再試一次 */
@@ -129,6 +133,13 @@ let session: {
     /** 要先比對雲端版本才能存、還沒存好的記帳 */
     waiting: Set<string>
     guarding: Promise<void> | null
+    /** 行程、清單、攻略、票券上次跟雲端一致時的內容（長字串換成指紋），h 是完整內容的指紋 */
+    docBases: DocBases
+    /** 記帳以外、還沒存好的文件 */
+    unsent: Set<string>
+    /** 正在存的內容；雲端先通知、存檔的回覆還沒到時，才認得出是自己剛存的 */
+    sending: { docs: CloudDocs; rels: string[] } | null
+    saving: Promise<void> | null
 } | null = null
 
 /**
@@ -136,6 +147,8 @@ let session: {
  * 雲端還停在 prev 就代表沒寫進去（被拒絕、App 被關掉時快取不見），要當成本機的修改，不能當成被別人刪掉。
  */
 type Inflight = Record<string, { sent: string; prev: string[] }>
+
+type DocBases = Record<string, { h: string; d: CloudDoc }>
 
 const loadSynced = (tripId: string): Record<string, string> | null => {
     try {
@@ -170,9 +183,18 @@ const saveBases = (s: { tripId: string; bases: CloudDocs }) => {
     // 存不下就算了：少了它只會多問一次，不會蓋掉
     try { localStorage.setItem(BASES_KEY_PREFIX + s.tripId, JSON.stringify(s.bases)) } catch { localStorage.removeItem(BASES_KEY_PREFIX + s.tripId) }
 }
+const loadDocBases = (tripId: string): DocBases => {
+    try { return JSON.parse(localStorage.getItem(DRAFTS_KEY_PREFIX + tripId) || '{}') || {} } catch { return {} }
+}
+const saveDocBases = (s: { tripId: string; docBases: DocBases }) => {
+    // 存不下就算了：少了它只是分不出誰改的，兩邊都留
+    try { localStorage.setItem(DRAFTS_KEY_PREFIX + s.tripId, JSON.stringify(s.docBases)) } catch { localStorage.removeItem(DRAFTS_KEY_PREFIX + s.tripId) }
+}
+const docBaseOf = (d: CloudDoc) => ({ h: hashDoc(d), d: slim(contentOf(d)) as CloudDoc })
 const expensesOf = (docs: CloudDocs): CloudDocs => Object.fromEntries(Object.entries(docs).filter(([rel]) => isExpense(rel)).map(([rel, d]) => [rel, contentOf(d)!]))
 const dropSyncRecord = (tripId: string) => {
     localStorage.removeItem(BASES_KEY_PREFIX + tripId)
+    localStorage.removeItem(DRAFTS_KEY_PREFIX + tripId)
     localStorage.removeItem(CLASH_KEY_PREFIX + tripId)
     localStorage.removeItem(ORDERS_KEY_PREFIX + tripId)
     localStorage.removeItem(SYNCED_KEY_PREFIX + tripId)
@@ -239,7 +261,8 @@ async function startTripSync(tripId: string) {
         tripId, unsubs: [], remote: {}, synced: loadSynced(tripId) || {},
         pending: new Set(['trip', ...SUBCOLLECTIONS]), ready: false, pushTimer: null, applyTimer: null,
         inflight: loadInflight(tripId), orders: loadOrders(tripId), deniedMain: null,
-        bases: loadBases(tripId), waiting: new Set(), guarding: null
+        bases: loadBases(tripId), waiting: new Set(), guarding: null,
+        docBases: loadDocBases(tripId), unsent: new Set(), sending: null, saving: null
     }
     loadClashes(tripId)
     const s = session
@@ -357,7 +380,7 @@ const mainKey = (s: NonNullable<typeof session>) => JSON.stringify(s.remote[TRIP
 
 function updateStatusFromMetadata(hasPendingWrites: boolean, fromCache: boolean) {
     if (syncState.status === 'error') return
-    if (hasPendingWrites || session?.pushTimer || session?.waiting.size || Object.keys(session?.inflight || {}).length) {
+    if (hasPendingWrites || session?.pushTimer || session?.waiting.size || session?.unsent.size || Object.keys(session?.inflight || {}).length) {
         syncState.status = isOnline() ? 'syncing' : 'offline'
     } else if (fromCache && !isOnline()) {
         syncState.status = 'offline'
@@ -403,6 +426,60 @@ function mergeExpenses(s: NonNullable<typeof session>, local: CloudDocs, known: 
 const notifyRevived = (title: string) => useNotificationStore().add(`旅伴刪掉了「${title}」，但你剛改過，先幫你留著。不要的話再刪一次`, 'warning', 8000)
 const notifyNotDeleted = (title: string) => useNotificationStore().add(`「${title}」旅伴剛改過，所以先沒刪。看過還是要刪，再刪一次`, 'warning', 8000)
 
+/** 記帳以外的文件，我改過、旅伴也改過：合起來。known 會改成雲端現在的指紋 */
+function mergeDocs(s: NonNullable<typeof session>, local: CloudDocs, known: Record<string, string>): CloudDocs {
+    const out = { ...local }, clashes: TripClash[] = [], places: string[] = [], who = new Set<string>()
+    const settle = (rel: string) => { if (s.remote[rel]) known[rel] = hashDoc(s.remote[rel]); else delete known[rel] }
+    // 自己剛存好的，不是別人改的
+    for (const rel of s.sending?.rels || []) {
+        const sent = s.sending!.docs[rel]
+        if (hashDoc(s.remote[rel]) !== hashDoc(sent) || known[rel] === hashDoc(sent)) continue
+        settle(rel)
+        if (sent) s.docBases[rel] = docBaseOf(sent)
+        else delete s.docBases[rel]
+    }
+    const rels = [...new Set([...Object.keys(local), ...Object.keys(s.remote), ...Object.keys(known)])].filter(rel => !isExpense(rel))
+    const mineChanged = (rel: string) => hashDoc(local[rel]) !== (known[rel] || '')
+    const both = rels.filter(rel => {
+        if (!mineChanged(rel) || hashDoc(s.remote[rel]) === (known[rel] || '')) return false
+        if (hashDoc(local[rel]) !== hashDoc(s.remote[rel])) return true
+        settle(rel) // 改成一樣的
+        return false
+    })
+    if (!both.length) return out
+    const base = (rel: string) => known[rel] && s.docBases[rel]?.h === known[rel] ? s.docBases[rel].d : undefined
+    const mark = (rel: string) => {
+        const by = s.remote[rel]?.updatedBy
+        who.add(by === currentUser?.uid ? '你的另一台裝置' : syncState.members.find(m => m.uid === by)?.name || '旅伴')
+        places.push(whereOf(rel, s.remote[rel]))
+    }
+
+    const isPlan = (rel: string) => rel === TRIP_DOC || rel.startsWith('days/')
+    if (both.some(isPlan)) {
+        const plan = rels.filter(isPlan), pickDocs = (from: (rel: string) => CloudDoc | undefined) => Object.fromEntries(plan.flatMap(rel => { const d = from(rel); return d ? [[rel, d]] : [] })) as CloudDocs
+        const merged = mergePlan(pickDocs(base), pickDocs(rel => local[rel]), pickDocs(rel => contentOf(s.remote[rel])))
+        clashes.push(...merged.clashes)
+        both.filter(rel => isPlan(rel) && s.remote[rel]).forEach(mark)
+        for (const rel of plan) { delete out[rel]; settle(rel) }
+        Object.assign(out, merged.docs)
+    }
+    for (const rel of both.filter(rel => !isPlan(rel))) {
+        const mine = local[rel], theirs = s.remote[rel], title = String((theirs || mine).name || (theirs || mine)._key || '')
+        if (mine && theirs) {
+            const merged = mergeOne(rel, base(rel), mine, contentOf(theirs)!)
+            out[rel] = merged.doc
+            clashes.push(...merged.clashes)
+            mark(rel)
+        } else if (theirs) {
+            out[rel] = contentOf(theirs)!
+            notifyNotDeleted(title)
+        } else notifyRevived(title)
+        settle(rel)
+    }
+    if (who.size) tellMerged(who.size === 1 ? [...who][0] : '旅伴', places, clashes, s.remote)
+    return out
+}
+
 function applyRemote(remoteWins = false) {
     const s = session
     if (!s || !s.ready) return
@@ -424,12 +501,20 @@ function applyRemote(remoteWins = false) {
     for (const rel of Object.keys(local)) {
         if (known[rel] && !s.remote[rel] && s.orders[rel] === undefined && !rel.startsWith('days/')) known[rel] = hashDoc(local[rel])
     }
-    const { docs, dirty } = remoteWins ? { docs: s.remote, dirty: false } : reconcile(s.remote, mergeExpenses(s, local, known), known)
+    // 不能改行程、已經封存的，等一下 pushNow 會還原或先留著，這裡不用合
+    const canMerge = !!currentUser && permsOf(s.remote[TRIP_DOC], currentUser.uid).canEdit && !archivedAtOf(s.remote[TRIP_DOC])
+    const mergeAll = () => mergeExpenses(s, canMerge ? mergeDocs(s, local, known) : local, known)
+    const { docs, dirty } = remoteWins ? { docs: s.remote, dirty: false } : reconcile(s.remote, mergeAll(), known)
     s.synced = hashAll(s.remote)
     saveSynced(s.tripId, s.synced)
     saveOrders(s, docs)
     s.bases = expensesOf(s.remote)
     saveBases(s)
+    s.docBases = Object.fromEntries(Object.entries(s.remote).filter(([rel]) => !isExpense(rel)).map(([rel, d]) => {
+        const old = s.docBases[rel]
+        return [rel, old?.h === s.synced[rel] ? old : docBaseOf(d)]
+    }))
+    saveDocBases(s)
 
     const merged = mergeTrip(docs)
     if (merged && hashAllEqual(docs, local) === false) {
@@ -553,6 +638,7 @@ async function pushNow() {
     if (archivedAtOf(s.remote[TRIP_DOC])) {
         if (set.length || del.length) notifyHeldByArchive(s.tripId)
         s.waiting.clear()
+        s.unsent.clear()
         updateStatusFromMetadata(false, false)
         return
     }
@@ -578,9 +664,11 @@ async function pushNow() {
     // 雲端已經有的記帳：先比對旅伴有沒有改過再存，不直接蓋掉
     const guarded = [...set, ...del].filter(rel => isExpense(rel) && rel in s.synced)
     s.waiting = new Set(guarded)
-    const saving = guarded.length ? pushGuarded(s, guarded, local) : null
-    set = set.filter(rel => !guarded.includes(rel))
-    del = del.filter(rel => !guarded.includes(rel))
+    const plain = [...set, ...del].filter(rel => !isExpense(rel))
+    s.unsent = new Set(plain)
+    const saving = Promise.all([guarded.length ? pushGuarded(s, guarded, local) : null, plain.length ? pushDocs(s, plain, local) : null])
+    set = set.filter(rel => isExpense(rel) && !guarded.includes(rel))
+    del = del.filter(rel => isExpense(rel) && !guarded.includes(rel))
     if (!set.length && !del.length) {
         await saving
         updateStatusFromMetadata(false, false)
@@ -592,15 +680,9 @@ async function pushNow() {
     const ops: Op[] = []
     const before = { ...s.synced }
     for (const rel of set) {
-        if (rel === TRIP_DOC && s.remote[TRIP_DOC]) {
-            // 主文件只更新內容欄位，成員名單交給成員管理（避免蓋掉別人剛加入或改過的權限）
-            ops.push({ path: fullPath(s.tripId, rel), data: { ...local[rel], updatedAt: now, updatedBy: currentUser.uid }, update: true })
-            s.synced[rel] = hashDoc(local[rel])
-            continue
-        }
         const prevMeta = metaOf(s.remote[rel])
         const data: DocumentData = { ...local[rel], ...prevMeta, updatedAt: now, updatedBy: currentUser.uid }
-        if (rel.startsWith('expenses/') && !prevMeta.createdBy) data.createdBy = currentUser.uid
+        if (!prevMeta.createdBy) data.createdBy = currentUser.uid
         ops.push({ path: fullPath(s.tripId, rel), data })
         s.synced[rel] = hashDoc(local[rel])
     }
@@ -622,7 +704,6 @@ async function pushNow() {
         await commitOps(db, ops)
         if (session === s) s.deniedMain = null
         if (session === s) updateStatusFromMetadata(false, false)
-        if ([...set, ...del].some(rel => rel === TRIP_DOC || rel.startsWith('days/'))) uploadListeners.forEach(fn => fn(s.tripId))
     } catch (e: any) {
         console.error('上傳失敗', e)
         if (session !== s) return
@@ -643,6 +724,94 @@ async function pushNow() {
         }
     }
     await saving
+}
+
+/**
+ * 行程、清單、攻略、票券：雲端還是上次看到的樣子才寫入，一批一起成功。
+ * 別人先改過就不寫，拿最新的回來合好（mergeDocs）再送一次。沒網路就先留在這台。
+ */
+async function pushDocs(s: NonNullable<typeof session>, rels: string[], local: CloudDocs) {
+    // 上一次還沒存完：好了會再叫（下面的 finally）。升級前排隊的寫入也等它好
+    if (!isOnline() || s.saving || rels.some(rel => s.inflight[rel])) return
+    const run = async () => {
+        const { db } = await getFirebase()
+        const { doc, runTransaction } = await import('firebase/firestore')
+        const uid = currentUser?.uid || '', was = { ...s.synced }
+        for (let i = 0; i < rels.length; i += BATCH_LIMIT) {
+            const part = rels.slice(i, i + BATCH_LIMIT)
+            s.sending = { docs: local, rels: part }
+            const stale = await runTransaction(db, async tx => {
+                const snaps = await Promise.all(part.map(rel => tx.get(doc(db, fullPath(s.tripId, rel)))))
+                const now = part.map((rel, n) => ({ rel, theirs: snaps[n].exists() ? snaps[n].data() as CloudDoc : undefined }))
+                const moved = now.filter(x => hashDoc(x.theirs) !== (was[x.rel] || '') && hashDoc(x.theirs) !== hashDoc(local[x.rel]))
+                if (moved.length) return moved
+                const stamp = { updatedAt: new Date().toISOString(), updatedBy: uid }
+                for (const { rel, theirs } of now) {
+                    const ref = doc(db, fullPath(s.tripId, rel)), mine = local[rel]
+                    if (!mine) { if (theirs) tx.delete(ref) }
+                    // 主文件只更新內容欄位，成員名單交給成員管理（避免蓋掉別人剛加入或改過的權限）
+                    else if (rel === TRIP_DOC) tx.update(ref, { ...mine, ...stamp })
+                    else tx.set(ref, { ...mine, ...metaOf(theirs), ...stamp })
+                }
+                return null
+            })
+            if (session !== s) return
+            if (stale) {
+                for (const { rel, theirs } of stale) {
+                    if (theirs) s.remote[rel] = theirs
+                    else delete s.remote[rel]
+                }
+                // 主文件被刪掉就不用合了，監聽那邊會處理
+                if (s.remote[TRIP_DOC]) scheduleApply()
+                return
+            }
+            for (const rel of part) {
+                const mine = local[rel]
+                setSynced(s, rel, mine && hashDoc(mine))
+                if (mine) {
+                    s.docBases[rel] = docBaseOf(mine)
+                    s.remote[rel] = { ...metaOf(s.remote[rel]), ...mine }
+                } else {
+                    delete s.docBases[rel]
+                    delete s.remote[rel]
+                }
+                s.unsent.delete(rel)
+            }
+            saveSynced(s.tripId, s.synced)
+            saveDocBases(s)
+            saveOrders(s, { ...s.remote, ...local })
+        }
+        s.deniedMain = null
+        if (rels.some(rel => rel === TRIP_DOC || rel.startsWith('days/'))) uploadListeners.forEach(fn => fn(s.tripId))
+    }
+    s.saving = run()
+    try {
+        await s.saving
+        if (session === s) updateStatusFromMetadata(false, false)
+    } catch (e: any) {
+        console.error('上傳失敗', e)
+        if (session !== s) return
+        if (e?.code === 'permission-denied') {
+            s.deniedMain = mainKey(s)
+            // 連上網路才發現已經封存：留在本機
+            if (archivedAtOf(s.remote[TRIP_DOC])) schedulePush()
+            else {
+                syncState.status = 'error'
+                syncState.error = '你沒有修改這部分的權限'
+            }
+        } else if (!s.pushTimer) {
+            syncState.status = isOnline() ? 'syncing' : 'offline'
+            s.pushTimer = setTimeout(() => { void pushNow() }, RETRY_MS)
+        }
+    } finally {
+        s.saving = null
+        s.sending = null
+        // 存的時候又改了
+        if (session === s && !s.pushTimer && !s.applyTimer && s.deniedMain === null) {
+            const { set, del } = diffDocs(s.synced, localDocs())
+            if ([...set, ...del].some(rel => !isExpense(rel))) schedulePush()
+        }
+    }
 }
 
 /** 修改或刪除雲端已經有的記帳。沒網路就先留在這台，連上再比對 */
@@ -739,15 +908,20 @@ export async function flushPending(tripId: string) {
     const s = session
     if (s?.tripId !== tripId) return
     if (s.guarding) await s.guarding.catch(() => {})
-    if (!s.pushTimer && !s.applyTimer && !s.waiting.size) return
-    if (s.pushTimer) clearTimeout(s.pushTimer)
-    await pushNow()
-    if (session !== s) return
-    // 跟旅伴的修改合過的，馬上套到畫面，後面才會用對的金額算
-    if (s.applyTimer) {
-        clearTimeout(s.applyTimer)
-        applyRemote()
+    if (s.saving) await s.saving.catch(() => {})
+    if (!s.pushTimer && !s.applyTimer && !s.waiting.size && !s.unsent.size) return
+    // 旅伴剛好也改了，要合好再送一次
+    for (let i = 0; i < 3 && (!i || s.unsent.size); i++) {
+        if (s.pushTimer) clearTimeout(s.pushTimer)
+        await pushNow()
+        if (session !== s) return
+        // 跟旅伴的修改合過的，馬上套到畫面，後面才會用對的金額算
+        if (s.applyTimer) {
+            clearTimeout(s.applyTimer)
+            applyRemote()
+        }
     }
+    if (s.unsent.size) throw new Error('還有修改沒上傳，連上網路再試一次')
     if (s.waiting.size) throw new Error('還有記帳沒上傳，連上網路再試一次')
     if (syncState.status === 'error') throw new Error(syncState.error || '還有修改沒上傳')
 }
@@ -1136,7 +1310,7 @@ export async function deleteAllOwnedCloudTrips(): Promise<number> {
 export function clearSyncRecords() {
     for (let i = localStorage.length - 1; i >= 0; i--) {
         const k = localStorage.key(i)
-        if ([SYNCED_KEY_PREFIX, INFLIGHT_KEY_PREFIX, ORDERS_KEY_PREFIX, BASES_KEY_PREFIX, CLASH_KEY_PREFIX].some(p => k?.startsWith(p))) localStorage.removeItem(k!)
+        if ([SYNCED_KEY_PREFIX, INFLIGHT_KEY_PREFIX, ORDERS_KEY_PREFIX, BASES_KEY_PREFIX, DRAFTS_KEY_PREFIX, CLASH_KEY_PREFIX].some(p => k?.startsWith(p))) localStorage.removeItem(k!)
     }
 }
 
