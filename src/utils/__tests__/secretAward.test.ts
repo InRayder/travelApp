@@ -111,7 +111,7 @@ describe('祕密行動的成就', () => {
   it('沒玩過的人看不到這些成就；玩過就有，六張海報都有才算收齊', () => {
     const none = buildCollection({ t: facts([]) }, { today: '2027-01-20' })
     expect([none.secret, none.achievements.length, facts([]).sec]).toEqual([false, 36, undefined])
-    expect(buildCollection({ t: facts([]) }, { today: '2027-01-20', secret: true }).achievements).toHaveLength(49)
+    expect(buildCollection({ t: facts([]) }, { today: '2027-01-20', secret: true }).achievements).toHaveLength(53)
     const list = SCRIPTS.map((s, i) => script(s.id, Object.keys(NAMES).slice(0, s.roles.length), {}, `2027-01-0${4 + i}`)), of = (l: SecretDay[]) => buildCollection({ t: facts(l) }, { today: '2027-01-20' })
     const got = (c: ReturnType<typeof of>, id: string) => c.achievements.find(a => a.id === id)!
     expect(got(of(list.slice(1)), 'cinema')).toMatchObject({ sticker: null, have: 5 })

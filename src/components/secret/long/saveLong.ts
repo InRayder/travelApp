@@ -37,9 +37,10 @@ const load = (src: string) => new Promise<HTMLImageElement>((ok, no) => {
   i.onerror = () => no(new Error('圖片做不出來'))
   i.src = src
 })
-export async function longFile(fact: LongFact, kind: LongPic): Promise<File> {
-  let svg = longPic(fact, kind)
-  const [w, h] = svg.match(/viewBox="0 0 (\d+) (\d+)"/)!.slice(1).map(Number), k = kind === 'sheet' ? 3 : 2
+export const longFile = (fact: LongFact, kind: LongPic) => svgFile(longPic(fact, kind), kind === 'sheet' ? 3 : 2, `${fact.t}-${kind === 'sheet' ? '郵票' : '海報'}`)
+/** 任何一張自己畫的 SVG 存成 JPEG：k 放大幾倍 */
+export async function svgFile(svg: string, k: number, name: string): Promise<File> {
+  const [w, h] = svg.match(/viewBox="0 0 (\d+) (\d+)"/)!.slice(1).map(Number)
   const used = [...new Set([...svg.matchAll(/<image[^>]*? href="([^"]+)"/g)].map(m => m[1]))].filter(u => !u.startsWith('data:'))
   for (const [u, d] of await Promise.all(used.map(async u => [u, await dataUrl(new URL(u, location.href).href)] as const))) svg = svg.split(`href="${u}"`).join(`href="${d}"`)
   const css = await fonts(svg)
@@ -56,5 +57,5 @@ export async function longFile(fact: LongFact, kind: LongPic): Promise<File> {
   } finally { URL.revokeObjectURL(url) }
   const blob = await new Promise<Blob | null>(ok => canvas.toBlob(ok, 'image/jpeg', .92))
   if (!blob) throw new Error('沒有產生圖片')
-  return new File([blob], `${fact.t}-${kind === 'sheet' ? '郵票' : '海報'}.jpg`, { type: 'image/jpeg' })
+  return new File([blob], `${name}.jpg`, { type: 'image/jpeg' })
 }

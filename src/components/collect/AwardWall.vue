@@ -1,5 +1,5 @@
 <template>
-  <!-- 圖鑑的「海報」：劇本殺的電影海報、長篇的郵票和海報、偵探任務的票根 -->
+  <!-- 圖鑑的「海報」：劇本殺的電影海報、長篇的郵票和海報、昨天的旅人的郵票、偵探任務的票根 -->
   <div class="flex flex-col gap-5" data-test="award-wall">
     <section>
       <h2 class="mb-2 font-bold">隨行劇本殺的海報 <span class="font-normal text-sm pp-muted">{{ got.size }} / {{ SCRIPTS.length }} 部</span></h2>
@@ -28,6 +28,19 @@
       </div>
       <p v-else class="rounded-[18px] pp-card px-5 py-6 text-center text-sm pp-muted">玩完一本長篇劇本殺，六張郵票和一張海報會收在這裡。六章都全對，海報是手繪的精美版。</p>
     </section>
+    <section data-test="wall-solos">
+      <h2 class="mb-2 font-bold">昨天的旅人 <span class="font-normal text-sm pp-muted">{{ solos.length }} 趟</span></h2>
+      <div v-if="solos.length" class="flex flex-col gap-5">
+        <div v-for="s in solos" :key="`${s.tripId}|${s.d}`">
+          <div class="grid grid-cols-2 sm:grid-cols-3 gap-3 items-start">
+            <button type="button" aria-label="昨天的旅人的郵票" data-test="wall-solo-sheet" @click="show(s, 'sheet')"><SoloArt :fact="s" kind="sheet" /></button>
+            <button v-if="s.ok" type="button" aria-label="昨天的旅人的海報" data-test="wall-solo-poster" @click="show(s, 'poster')"><SoloArt :fact="s" kind="poster" class="ring-1 ring-black/10" /></button>
+          </div>
+          <b class="mt-1.5 block text-sm leading-snug">{{ s.c }}</b><span class="block text-xs pp-muted">{{ day(s.d) }}・{{ s.stars }} 顆星{{ s.ok ? '，每晚都猜對' : '' }}</span>
+        </div>
+      </div>
+      <p v-else class="rounded-[18px] pp-card px-5 py-6 text-center text-sm pp-muted">一個人走完「昨天的旅人」，有一套郵票。每晚都猜對，多一張手繪海報。</p>
+    </section>
     <section>
       <h2 class="mb-2 font-bold">偵探任務的票根 <span class="font-normal text-sm pp-muted">{{ new Set(tickets.map(t => t.k)).size }} / {{ CASES.length }} 個案子</span></h2>
       <div v-if="tickets.length" class="grid sm:grid-cols-2 gap-3">
@@ -35,7 +48,7 @@
       </div>
       <p v-else class="rounded-[18px] pp-card px-5 py-6 text-center text-sm pp-muted">玩完一個案子，就有一張票根。破案的那張會剪一個星星洞。</p>
     </section>
-    <AwardSheet v-if="open" :film="open.film" :ticket="open.ticket" :long="open.long" @close="open = null" />
+    <AwardSheet v-if="open" :pic="open.pic" :film="open.film" :ticket="open.ticket" :long="open.long" @close="open = null" />
   </div>
 </template>
 
@@ -43,15 +56,19 @@
 import { computed, ref } from 'vue'
 import { CASES } from '../../data/secretCases'
 import { SCRIPTS } from '../../data/secretScripts'
-import type { FilmCard, LongCard, TicketCard } from '../../utils/collection'
+import type { FilmCard, LongCard, SoloCard, TicketCard } from '../../utils/collection'
 import { scriptOf } from '../../utils/secretScript'
 import AwardArt from '../secret/award/AwardArt.vue'
 import AwardSheet from '../secret/award/AwardSheet.vue'
+import type { SheetPic } from '../secret/award/pic'
 import LongArt from '../secret/long/LongArt.vue'
+import SoloArt from '../secret/solo/SoloArt.vue'
+import type { SoloPic } from '../secret/solo/soloArt'
 import type { LongPic } from '../secret/long/art'
 
-const props = defineProps<{ films: FilmCard[]; tickets: TicketCard[]; longs: LongCard[] }>()
-const open = ref<{ film?: FilmCard; ticket?: TicketCard; long?: { fact: LongCard; kind: LongPic } } | null>(null), got = computed(() => new Set(props.films.map(f => f.s)))
+const props = defineProps<{ films: FilmCard[]; tickets: TicketCard[]; longs: LongCard[]; solos: SoloCard[] }>()
+const open = ref<{ film?: FilmCard; ticket?: TicketCard; long?: { fact: LongCard; kind: LongPic }; pic?: SheetPic } | null>(null), got = computed(() => new Set(props.films.map(f => f.s)))
+const show = async (s: SoloCard, kind: SoloPic) => { open.value = { pic: (await import('../secret/solo/soloArt')).soloAward(s, kind) } }
 const posterOf = (l: LongCard): LongPic => l.got.length === 6 && l.got.every(x => x === 2) ? 'fancy' : 'plain'
 const day = (iso: string) => `${Number(iso.slice(0, 4))}/${Number(iso.slice(5, 7))}/${Number(iso.slice(8, 10))}`
 </script>

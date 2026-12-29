@@ -51,7 +51,7 @@ export function beep(hz: number, len = .16) {
 }
 
 // ---- 配樂：一格是半拍。bpm 速度、bar 幾格換一次和弦、mel 主旋律（MIDI 音高，0 休息）、ch 和弦、bs 低音、pc 打擊 ----
-export type ThemeId = StoryId | 'win' | 'lose'
+export type ThemeId = StoryId | 'win' | 'lose' | 'solo'
 interface Theme { bpm: number; bar: number; w: OscillatorType; len: number; once?: boolean; /** 和弦拆開彈 */ arp?: number; /** 三拍 */ waltz?: number; mel: number[]; ch: number[][]; bs: number[]; pc: string }
 const THEME: Record<ThemeId, Theme> = {
   spy: { bpm: 116, bar: 8, w: 'triangle', len: .16, mel: [69, 0, 0, 72, 0, 71, 0, 68, 69, 0, 0, 0, 64, 0, 0, 0, 67, 0, 0, 70, 0, 69, 0, 65, 64, 0, 0, 68, 0, 71, 0, 0], ch: [[57, 60, 64], [57, 60, 64], [55, 58, 62], [52, 56, 59]], bs: [1, 0, 0, 0, 1, 0, 0, 1], pc: '..t...t.' },
@@ -69,6 +69,8 @@ const THEME: Record<ThemeId, Theme> = {
   s6: { bpm: 112, bar: 8, w: 'triangle', len: .3, mel: [69, 0, 0, 0, 72, 0, 76, 0, 74, 0, 0, 72, 0, 0, 0, 0, 65, 0, 0, 0, 69, 0, 72, 0, 71, 0, 0, 67, 0, 0, 0, 0], ch: [[45, 52, 60], [50, 53, 57], [41, 48, 57], [43, 50, 59]], bs: [1, 1, 0, 1, 1, 1, 0, 1], pc: 't.ttt.tt' },
   // 滴答聲當底
   s7: { bpm: 100, bar: 8, w: 'triangle', len: .34, mel: [62, 0, 0, 65, 0, 0, 69, 0, 68, 0, 0, 0, 65, 0, 0, 0, 62, 0, 0, 65, 0, 0, 70, 0, 69, 0, 0, 0, 61, 0, 0, 0], ch: [[50, 53, 57], [46, 53, 56], [43, 50, 58], [45, 49, 55]], bs: [1, 0, 0, 0, 1, 0, 0, 0], pc: 't.t.t.t.' },
+  // 昨天的旅人：慢慢走，和弦一個一個彈
+  solo: { bpm: 80, bar: 8, w: 'triangle', len: .8, mel: [76, 0, 0, 74, 72, 0, 67, 0, 69, 0, 0, 72, 67, 0, 0, 0, 65, 0, 0, 69, 72, 0, 74, 0, 71, 0, 0, 67, 0, 0, 0, 0], ch: [[48, 55, 64], [45, 52, 60], [41, 48, 57], [43, 50, 59]], bs: [1, 0, 0, 0, 0, 0, 0, 0], arp: 1, pc: '........' },
   win: { bpm: 144, bar: 8, w: 'square', len: .16, once: true, mel: [67, 67, 67, 72, 0, 76, 0, 79, 0, 76, 79, 0, 84, 0, 0, 0], ch: [[48, 55, 64], [48, 55, 64]], bs: [1, 0, 1, 0, 1, 0, 1, 0], pc: 'k.t.k.t.' },
   lose: { bpm: 88, bar: 8, w: 'sawtooth', len: .34, once: true, mel: [67, 0, 66, 0, 65, 0, 64, 64, 64, 0, 0, 0, 0, 0, 0, 0], ch: [[51, 55, 58], [48, 52, 55]], bs: [1, 0, 0, 0, 1, 0, 0, 0], pc: '........' },
 }
