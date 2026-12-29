@@ -11,7 +11,7 @@ import { useTripStore } from '../stores/trip'
 import { MAX_LONG, ROLES, inLongCity, openCount, packsOf, readable, settleLong, stepsOf, type LongGame } from '../utils/longGame'
 import { localIsoDate } from '../utils/today'
 import { getFirebase } from './firebase'
-import { LONG_HERE, Add, cityName, cloud, guard, offline, onePhone, patchLong, plain, readJson, save, secret, secretPeople, writeJson } from './secret'
+import { LONG_HERE, Add, cityName, cloud, firstWins, guard, offline, onePhone, patchLong, plain, readJson, save, secret, secretPeople, writeJson } from './secret'
 
 /** 內建的三本。難度、介紹要先看得到，內容選了才下載 */
 export const LONG_SHELF: { id: Exclude<LongId, 'w'>; t: string; d: string; lv: number; tag: string }[] = [
@@ -109,7 +109,7 @@ export async function castLong(doc: string, uid: string, a: number[]) {
 /** 揭曉：先公布，再由這支手機算好存起來。沒作答的當作程式演 */
 export async function revealLong(doc: string, b: LongPlay, now: Date) {
   if (!guard()) return
-  if (secret.longs[doc].phase === 'play') await patchLong(doc, { phase: 'reveal' })
+  if (secret.longs[doc].phase === 'play') await firstWins(doc, 'reveal', () => patchLong(doc, { phase: 'reveal' }))
   if (!offline.value) {
     const { db } = await getFirebase(), { collection, getDocs } = await import('firebase/firestore')
     const s = await getDocs(collection(db, 'trips', secret.tripId, 'secret', doc, 'vote'))
@@ -117,12 +117,7 @@ export async function revealLong(doc: string, b: LongPlay, now: Date) {
   }
   const g = secret.longs[doc]
   if (g.phase === 'done') return
-  try {
-    await patchLong(doc, { phase: 'done', end: settleLong(b, g, secret.longVotes[doc] || {}, localIsoDate(now)) })
-  } catch (e) {
-    // 旅伴的手機先算好了，用先到的
-    if (secret.longs[doc].phase !== 'done') throw e
-  }
+  await firstWins(doc, 'done', () => patchLong(doc, { phase: 'done', end: settleLong(b, g, secret.longVotes[doc] || {}, localIsoDate(now)) }))
 }
 
 /** App.vue 呼叫一次：現在這本的內容先下載好，今天頁才知道有沒有新的 */
