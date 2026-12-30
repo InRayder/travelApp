@@ -1076,10 +1076,10 @@ export function stopWatchingCloudTrips() {
     listUnsub = null
 }
 
-/** 這台裝置上還沒上傳、值得上傳的本機行程（沒改過的範例行程不算，每台裝置都有一份；離線版先問要不要加入原本那趟） */
+/** 這台裝置上還沒上傳、值得上傳的本機行程（範例行程不算，每台裝置都有一份；離線版先問要不要加入原本那趟） */
 export function localOnlyTrips(): TripMeta[] {
     const list = useTripListStore()
-    return list.trips.filter(t => !t.cloud && !t.offline && !list.isPristineExample(t.id))
+    return list.trips.filter(t => !t.cloud && !t.offline && !list.isExample(t.id))
 }
 
 /**

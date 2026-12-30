@@ -67,8 +67,9 @@ async function take() {
   problem.value = ''
   try {
     const to = await takeLink(link.value!)
+    // 先換頁再關，才不會以為他什麼都沒拿、跳出第一個畫面
+    await router.push(to)
     clearPageLink()
-    void router.push(to)
   } catch (e) { problem.value = (e as Error).message } finally { busy.value = false }
 }
 </script>

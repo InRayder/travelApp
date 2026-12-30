@@ -116,7 +116,7 @@ export function startPassport() {
         const meta = list.activeTrip
         if (!id || !meta) return null
         if (tripPhase(store.startDate, store.days.length, new Date()).phase !== 'after') return null
-        if (list.isPristineExample(id)) return null
+        if (list.isExample(id)) return null
         if (!diary.loaded || diary.tripId !== id) return null
         if (meta.cloud && (!passport.uid || syncState.tripId !== id || syncState.status !== 'synced')) return null
         if (recap.value.empty) return null
@@ -153,7 +153,7 @@ export async function backfillPassport(): Promise<BackfillResult> {
     const now = new Date()
     for (const meta of list.trips) {
         if (meta.cloud && !passport.uid) { res.notOnDevice++; continue }
-        if (list.isPristineExample(meta.id)) continue
+        if (list.isExample(meta.id)) continue
         const raw = localStorage.getItem(getTripStorageKey(meta.id))
         if (!raw) { res.notOnDevice++; continue }
         try {

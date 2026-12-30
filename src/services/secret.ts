@@ -8,7 +8,7 @@
  * 一支手機輪流玩（沒登入的旅伴也能玩）：全部只存在這支手機。範例行程：旅伴由程式代打，不存。
  * 「到了」的紀錄還是只有本人看得到，這裡只寫「第幾封信打開了」。
  */
-import { computed, reactive, watch } from 'vue'
+import { computed, reactive, ref, watch } from 'vue'
 import type { DocumentReference, Firestore } from 'firebase/firestore'
 import { EXAMPLE_POOL_NAMES } from '../data/examplePool'
 import type { ScriptId } from '../data/secretScripts'
@@ -523,14 +523,16 @@ async function pull(date: string, again = 2): Promise<void> {
 }
 
 let stop: (() => void) | undefined
+/** 第一次用的人在範例上記過帳，重新打開後不算「沒改過的範例」，還是要能試玩：這趟一律當試玩 */
+export const playDemo = ref('')
 /** App.vue 呼叫一次。letter：旅伴按了「到了」，信打開了；ask：有人拿東西來問我；reveal：今晚揭曉了 */
 export function startSecret(on: { letter: (n: number) => void; ask: () => void; reveal: () => void }) {
   const list = useTripListStore(), auth = useAuthStore()
-  watch(() => [list.activeTripId, !!list.activeTrip?.cloud, auth.user?.uid || ''] as const, async ([tripId, isCloud, uid]) => {
+  watch(() => [list.activeTripId, !!list.activeTrip?.cloud, auth.user?.uid || '', playDemo.value] as const, async ([tripId, isCloud, uid]) => {
     stop?.()
     stop = undefined
     Object.assign(letterBox, { date: '', queue: [] })
-    const demo = !!tripId && !isCloud && list.isPristineExample(tripId), kind = !tripId ? '' : demo ? 'demo' : isCloud ? (uid ? 'cloud' : '') : 'local'
+    const demo = !!tripId && !isCloud && (list.isPristineExample(tripId) || playDemo.value === tripId), kind = !tripId ? '' : demo ? 'demo' : isCloud ? (uid ? 'cloud' : '') : 'local'
     Object.assign(secret, { tripId, uid: kind === 'cloud' ? uid : ME, kind, ready: kind === 'local' || kind === 'demo', main: null, days: {}, boxes: {}, longs: {}, longVotes: {}, demoDate: '', seen: kind === 'demo' ? [] : readJson<string[]>(SEEN + tripId, []) })
     if (kind === 'local') loadHere()
     if (kind !== 'cloud') { void settleOverdue(); return }

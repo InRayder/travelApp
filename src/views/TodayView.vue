@@ -151,8 +151,8 @@
 
       <template v-if="activeDay">
         <div v-if="previewIndex !== null && phase.phase !== 'during'" class="text-xs text-[#6E695F] flex items-center gap-2" :class="phoneDay ? '' : '-mt-2'">
-          預覽模式：用現在的時間看 Day {{ dayIndex + 1 }}
-          <button type="button" class="font-bold text-[#C99A12]" data-test="today-preview-exit" @click="previewIndex = null">結束預覽</button>
+          {{ pretend ? `假裝現在是第 ${dayIndex + 1} 天，早上 11:35` : `預覽模式：用現在的時間看 Day ${dayIndex + 1}` }}
+          <button type="button" class="font-bold text-[#C99A12]" data-test="today-preview-exit" @click="stopPreview">結束預覽</button>
         </div>
 
         <!-- 日本的最後一天：退稅要在託運行李前辦 -->
@@ -354,6 +354,7 @@ import AlertCard from '../components/alerts/AlertCard.vue'
 import ParkedCards from '../components/parked/ParkedCards.vue'
 import MeetCard from '../components/meet/MeetCard.vue'
 import SecretStrip from '../components/secret/SecretStrip.vue'
+import { firstRun, trying } from '../services/firstRun'
 import { secret, secretArrived, secretOn } from '../services/secret'
 import { soloArrived } from '../services/solo'
 import RainCard from '../components/rain/RainCard.vue'
@@ -398,9 +399,12 @@ const store = useTripStore()
 const aiAvailable = useAiAvailable()
 
 // 每 30 秒更新一次現在時間（倒數會跟著變）
-const now = ref(new Date())
+// 第一個畫面按「看今天」：假裝是範例的第一天 11:35，飛機剛到、五分鐘後要去飯店
+const pretend = computed(() => firstRun.today && trying.value && !!store.days.length)
+const clock = () => { const d = new Date(); if (pretend.value) d.setHours(11, 35, 0, 0); return d }
+const now = ref(clock())
 let timer: ReturnType<typeof setInterval> | undefined
-onMounted(() => { timer = setInterval(() => { now.value = new Date() }, 30_000) })
+onMounted(() => { timer = setInterval(() => { now.value = clock() }, 30_000) })
 onUnmounted(() => clearInterval(timer))
 
 const phase = computed(() => tripPhase(store.startDate, store.days.length, now.value))
@@ -418,7 +422,10 @@ const passportLine = computed(() => {
   const t = passportTotals(passportList.value)
   return `${t.countries} 個國家・${t.cities} 座城市・${t.days} 天旅行`
 })
-const previewIndex = ref<number | null>(null)
+const previewIndex = ref<number | null>(pretend.value ? 0 : null)
+// 回第一個畫面再按一次「看今天」：從第一天重新看
+watch(pretend, on => { if (on) { previewIndex.value = 0; now.value = clock() } })
+const stopPreview = () => { firstRun.today = false; previewIndex.value = null; now.value = clock() }
 const dayIndex = computed(() => phase.value.phase === 'during' ? phase.value.dayIndex : (previewIndex.value ?? -1))
 const activeDay = computed(() => store.days[dayIndex.value] || null)
 /** 手機、旅途中（或預覽某一天）：換成一站一張的版面，頁首也自己放 */
@@ -454,10 +461,10 @@ const sortedEvents = computed(() => [...(activeDay.value?.events || [])].sort((a
 // ---- 實際旅程：到了、走了、沒去 ----
 const tripList = useTripListStore()
 /** 預覽和範例行程：按了只是試試看，不存 */
-const demo = computed(() => phase.value.phase === 'before' || (phase.value.phase === 'during' && tripList.isPristineExample(tripList.activeTripId)))
+const demo = computed(() => pretend.value || phase.value.phase === 'before' || (phase.value.phase === 'during' && tripList.isPristineExample(tripList.activeTripId)))
 watch(previewIndex, () => { demoStops.value = {} })
 const stops = computed<ActualStops>(() => (demo.value ? demoStops.value : actual.tripId === store.id ? actual.stops : {}))
-const canCheckIn = computed(() => !!activeDay.value && phase.value.phase !== 'after')
+const canCheckIn = computed(() => !!activeDay.value && (pretend.value || phase.value.phase !== 'after'))
 const record = (id: string, stop: Omit<ActualStop, 'at'> | null) => {
   if (demo.value) setDemoStop(id, stop)
   else if (!setStop(id, stop)) useNotificationStore().add('這台裝置的空間不夠，紀錄沒有存起來', 'error')

@@ -12,7 +12,7 @@ export const examplePages = computed(() => onExample.value ? EXAMPLE_PAGES : [])
 /** App.vue 呼叫一次。是不是範例記在 localStorage，不會自己通知，所以換行程、換頁時再看一次 */
 export function startExamplePages(path: () => string) {
     const list = useTripListStore(), trip = useTripStore()
-    watch([path, () => list.activeTripId, () => trip.id, () => trip.title], () => { onExample.value = !!list.activeTripId && list.isPristineExample(list.activeTripId) }, { immediate: true, flush: 'post' })
+    watch([path, () => list.activeTripId, () => trip.id, () => trip.title], () => { onExample.value = !!list.activeTripId && list.isExample(list.activeTripId) }, { immediate: true, flush: 'post' })
 }
 
 export function exampleStored(id: string): unknown {

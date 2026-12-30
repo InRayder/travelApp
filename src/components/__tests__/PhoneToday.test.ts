@@ -40,12 +40,34 @@ describe('手機今天頁', () => {
         const { w } = show()
         const scenes = w.findAll('[data-test="card-scene"]')
         expect(scenes.length).toBeGreaterThan(1)
-        const ids = scenes.map(s => s.get('g[id]').attributes('id'))
-        expect(new Set(ids).size).toBe(ids.length)
-        scenes.forEach((s, i) => {
+        for (const s of scenes) {
             expect(s.element.parentElement!.querySelector('a.big, button')).toBeTruthy()
-            expect(s.element.parentElement!.querySelector('use')!.getAttribute('href')).toBe(`#${ids[i]}`)
-        })
+            expect(s.element.parentElement!.querySelector('.ground')!.innerHTML).toBe(s.element.innerHTML)
+        }
+    })
+
+    it('滑到一半不換插圖、不開關動畫，停下來才換（不然手機會閃）', async () => {
+        vi.useFakeTimers()
+        const { w, el } = show({ events: ['10:00', '12:00', '13:00', '14:00', '15:00'].map((t, i) => ev(`站${i}`, t)) })
+        await w.vm.$nextTick()
+        const deck = el('today-deck').element as HTMLElement
+        Array.from(deck.children).forEach((c, i) => Object.defineProperty(c, 'offsetLeft', { value: i * 100 }))
+        const look = () => w.findAll('article').map(a => (a.find('[data-test="card-scene"]').exists() ? 'o' : '.') + (a.classes('ap-rest') ? '' : '*')).join(' ')
+        const slide = async (x: number) => { deck.scrollLeft = x; await el('today-deck').trigger('scroll') }
+        const stop = async () => { await el('today-deck').trigger('scrollend'); vi.advanceTimersByTime(200); await w.vm.$nextTick() }
+        await slide(100)
+        await stop()
+        const before = look()
+        expect(before).toBe('o o* o . . .')
+        await slide(170)
+        expect(look()).toBe(before)
+        expect(w.find('[aria-current="true"]').attributes('aria-label')).toContain('站2')
+        await slide(250)
+        expect(look()).toBe('o o* o o . .')
+        await slide(300)
+        await stop()
+        expect(look()).toBe('. . o o* o .')
+        vi.useRealTimers()
     })
 
     it('記過的站寫幾點到、差多少，點開可以改時間', async () => {

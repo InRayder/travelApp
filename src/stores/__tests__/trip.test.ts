@@ -418,7 +418,46 @@ describe('雲端行程（清單與套用）', () => {
 })
 
 describe('範例行程與刪除', () => {
-    it('剛載入的範例行程標記為範例，內容一改就不再算範例', () => {
+    it('範例標示一直留著：改內容、改名、重新打開都在；複製出來的、匯入備份換掉的才沒有', async () => {
+        const list = useTripListStore(), store = useTripStore(), marks = () => list.trips.map(t => !!t.example)
+        list.loadIndex()
+        store.loadData(LEGACY_TRIP_ID)
+        store.addDay()
+        store.title = '我們的九州'
+        store.saveData()
+        expect([marks(), list.isExample(LEGACY_TRIP_ID)]).toEqual([[true], true])
+        const { createCopy, readTrip } = await import('../../services/copyTrip')
+        const id = createCopy(readTrip(LEGACY_TRIP_ID)!, { title: '我的九州', startDate: '2027-03-01', guides: true, lists: true })
+        expect([marks(), list.isExample(id)]).toEqual([[true, false], false])
+        list.loadIndex()
+        expect(marks()).toEqual([true, false])
+        // 上傳到雲端：標示還在，但照一般行程算
+        list.replaceWithCloudTrip(LEGACY_TRIP_ID, { ...list.trips[0], id: 'c1', cloud: true })
+        list.mergeCloudTrips([{ id: 'c1', title: '我們的九州', ownerId: 'u', collaborators: [], createdAt: '', updatedAt: '', cloud: true, role: 'owner' }])
+        expect([list.trips[0].example, list.isExample('c1')]).toEqual([true, false])
+        store.loadData(list.createTrip('範例行程'))
+        expect(list.activeTrip?.example).toBe(true)
+        expect(store.importData(JSON.stringify({ title: '東京', startDate: '2027-04-01', days: [{ dateStr: '4/1 (Thu)', events: [] }] })).success).toBe(true)
+        expect(list.activeTrip?.example).toBeFalsy()
+    })
+
+    it('以前就在的範例，沒改過的補上標示，改過的不動', () => {
+        const list = useTripListStore(), store = useTripStore()
+        list.loadIndex()
+        store.loadData(LEGACY_TRIP_ID)
+        delete list.trips[0].example
+        list.saveIndex()
+        list.loadIndex()
+        expect(list.trips[0].example).toBe(true)
+        delete list.trips[0].example
+        list.saveIndex()
+        store.addDay()
+        store.saveData()
+        list.loadIndex()
+        expect(list.trips[0].example).toBeUndefined()
+    })
+
+    it('範例內容一改，就不再算「沒改過的範例」', () => {
         const list = useTripListStore()
         list.loadIndex()
         const store = useTripStore()

@@ -19,6 +19,7 @@
       >
         <font-awesome-icon :icon="readOnly.icon" class="text-xs" />{{ readOnly.text }}<span v-if="readOnly.unlock" class="ml-auto underline">解除封存</span>
       </component>
+      <div v-if="exampleBand" class="bg-[#FDFCF6] px-3.5 pt-1.5 pb-1"><ExampleBand :trial="onTrial" @again="store.openFirstScreen()" @copy="openCopy(tripListStore.activeTripId)" /></div>
     </div>
     <div v-if="!isPhone && !isFullPage" class="no-print shrink-0 flex"><TabletNav :mode="layoutMode" /></div>
     <div class="view-port flex-1 min-w-0 overflow-hidden relative"> <!-- 內距由視圖處理 (Padding handled by views) -->
@@ -39,6 +40,7 @@
       >
         <font-awesome-icon :icon="readOnly.icon" class="text-[11px]" />{{ readOnly.text }}<span v-if="readOnly.unlock" class="underline">解除</span>
       </component>
+      <div v-if="exampleBand && !isPhone" class="no-print absolute left-3 z-30" :class="layoutMode === 'tablet-portrait' ? 'bottom-28' : 'bottom-3'"><ExampleBand :trial="onTrial" @again="store.openFirstScreen()" @copy="openCopy(tripListStore.activeTripId)" /></div>
     </div>
     
     <div class="no-print"><GlobalNotification /><ScopeSheet /></div>
@@ -86,14 +88,15 @@
     </button>
 
     <div class="no-print">
-      <InstallPrompt v-if="!isConsent && !store.isOnboardingOpen && !store.tour && !fools.open" />
-      <IntroFilm v-if="store.isOnboardingOpen" :replay="store.onboardingReplay" @started="store.markOnboardingSeen()" @close="closeIntro" />
+      <InstallPrompt v-if="!isConsent && !store.isOnboardingOpen && !store.tour && !fools.open && !holdInstall" />
+      <IntroFilm v-if="store.isOnboardingOpen" :replay="store.onboardingReplay" @close="closeIntro" />
+      <ReadySheet v-if="firstRun.ready && !isConsent" @close="closeReady" />
       <FoolsFilm v-if="fools.open" :egg="fools.from === 'egg'" @started="onFoolsStarted" @close="fools.open = false" />
-      <TourGuide v-if="!isConsent && store.tour && !store.isOnboardingOpen && !store.isSettingsOpen" :ask="store.tour === 'ask'" @close="closeTour" />
+      <TourGuide v-if="!isConsent && store.tour && !store.isOnboardingOpen && !store.isSettingsOpen" @close="closeTour" />
       <TripSwitcherModal :isOpen="tripsOpen" @close="tripsOpen = false" />
       <ArchiveModal />
       <CopyTripModal />
-      <CloudMigrationModal v-if="authStore.configured && !isConsent" />
+      <CloudMigrationModal v-if="authStore.configured && !isConsent && !firstRun.ready" />
       <JoinTripModal v-if="authStore.configured" />
       <PageLinkModal v-if="authStore.configured && pendingPage.code && !pendingInvite.code" />
       <TripLinkModal v-if="authStore.configured && pendingTrip.code && !pendingInvite.code && !pendingPage.code" />
@@ -124,6 +127,7 @@ import TripSwitcherModal from './components/TripSwitcherModal.vue'
 import ArchiveModal from './components/ArchiveModal.vue'
 import CopyTripModal from './components/CopyTripModal.vue'
 import TripLinkModal from './components/TripLinkModal.vue'
+import { copyDialog, openCopy } from './services/copyTrip'
 import { canArchive, openArchive } from './services/archive'
 import SettingsModal from './components/SettingsModal.vue'
 import AiAssistantModal from './components/AiAssistantModal.vue'
@@ -133,6 +137,7 @@ import { listImportOpen } from './composables/useListImport'
 import TicketBox from './components/ticket/TicketBox.vue'
 import ParkSheet from './components/parked/ParkSheet.vue'
 import MeetSheet from './components/meet/MeetSheet.vue'
+import { FIRST_PATH, checkReady, endFirstRun, position, firstRun, holdInstall, loadFirstRun, onTrial, startFirstRun, trying, type FirstChoice } from './services/firstRun'
 import { letterBox, startSecret } from './services/secret'
 import { soloBox, startSolo } from './services/solo'
 import ShowCards from './components/showcard/ShowCards.vue'
@@ -140,6 +145,7 @@ import { useRouteLoading } from './composables/useRouteLoading'
 import { startWait } from './composables/useWait'
 import WaitOverlay from './components/WaitOverlay.vue'
 import { openAiSnap } from './composables/useAiSnap'
+import ExampleBand from './components/intro/ExampleBand.vue'
 import InstallPrompt from './components/InstallPrompt.vue'
 // 開場影片只在第一次打開（或重看）時才下載
 /** 祕密行動的信：有信才下載 */
@@ -171,16 +177,34 @@ const onFoolsStarted = () => {
   markFoolsFound()
   if (fools.from === 'day') markFoolsSeen(new Date())
 }
-const closeIntro = (settings?: string) => {
+let leavingFirst = false
+const closeIntro = async (go?: FirstChoice) => {
+  leavingFirst = true
+  if (!store.onboardingReplay) {
+    const from = firstRun.from
+    // 先換好頁再收起來，才不會閃一下行程頁；換頁失敗（沒網路）就留在行程頁
+    await startFirstRun(go).catch(e => console.warn('[firstRun]', e))
+    if (go) await router.push(FIRST_PATH[go]).catch(() => {})
+    // 本來就在那一頁，沒有換頁：返回鍵還是退到上次進來的地方
+    if (from >= 0 && position() === firstRun.from) firstRun.from = from
+  }
   store.completeOnboarding()
+  leavingFirst = false
+}
+/** 排好第一趟自己的行程才問，問一次；瀏覽器的安裝提示這次也不再跳 */
+const ReadySheet = defineAsyncComponent({
+  loader: () => import('./components/intro/ReadySheet.vue'),
+  onError: (_e, _retry, fail) => { firstRun.ready = false; fail() }
+})
+const closeReady = (settings?: string) => {
+  endFirstRun()
+  store.clearInstallPrompt()
   if (settings) store.setSettingsOpen(true, settings)
-  // 去設定開通 AI 的話，等設定關掉才出現
-  store.askTour()
 }
 // 實際導覽：要用時才下載；下載不到就算了，不擋路
 const TourGuide = defineAsyncComponent({
   loader: () => import('./components/tour/TourGuide.vue'),
-  onError: (_e, _retry, fail) => { store.tour = ''; fail() }
+  onError: (_e, _retry, fail) => { store.tour = false; fail() }
 })
 const tripsOpen = ref(false)
 const closeTour = (openTrips: boolean) => {
@@ -269,6 +293,18 @@ const readOnly = computed(() => {
     : { icon: 'fa-solid fa-eye', text: '共用行程：只能檢視', unlock: false }
 })
 
+/** 開著範例行程就一直寫著，改過也一樣；複製出來的才不寫 */
+const exampleBand = computed(() => !!tripListStore.activeTrip?.example && !readOnly.value && !isFullPage.value && !isCrossTrip.value && !store.isOnboardingOpen)
+/** 還有朋友給的東西沒看完 */
+const linkBusy = computed(() => !!(pendingInvite.code || pendingPage.code || pendingTrip.code || copyDialog.open))
+// 看了朋友的連結卻說先不要：手上還是只有範例，這時才出現第一個畫面
+watch(linkBusy, (busy, was) => { if (was && !busy && route.path === '/') store.checkOnboarding() })
+// 在第一個畫面登入，拿回以前的行程：直接打開，不用再選
+watch(() => tripListStore.activeTripId, id => { if (store.isOnboardingOpen && !store.onboardingReplay && !leavingFirst && tripListStore.trips.length > 1 && !tripListStore.isPristineExample(id)) store.completeOnboarding() })
+// 手機的返回鍵一路退回去，也會回到第一個畫面
+router.afterEach(() => { if (trying.value && firstRun.from >= 0 && position() === firstRun.from && !leavingFirst) store.openFirstScreen() })
+watch(() => [route.path, tripListStore.activeTripId], () => checkReady(route.path), { flush: 'post' })
+
 const handleInstallPrompt = (e: Event) => {
   // Prevent the mini-infobar from appearing on mobile
   e.preventDefault()
@@ -297,6 +333,8 @@ onMounted(() => {
   if (fromPush && tripListStore.trips.some(t => t.id === fromPush)) tripListStore.setActiveTrip(fromPush)
   startBadge()
   store.loadData(tripListStore.activeTripId)
+  loadFirstRun()
+  void router.isReady().then(() => checkReady(route.path))
   startDiary()
   startActual()
   startRefunds()
@@ -370,7 +408,7 @@ onMounted(() => {
       pathname: location.pathname,
       search: location.search,
       phase: tripPhase(store.startDate, store.days.length, now).phase,
-      busy: store.isOnboardingOpen || !!store.tour,
+      busy: store.isOnboardingOpen || store.tour,
       online: navigator.onLine,
       reducedMotion: !!window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
     })) openFools(isFoolsPreview(location.search) ? 'preview' : 'day')
