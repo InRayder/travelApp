@@ -1,11 +1,12 @@
 <template>
-  <!-- 開場影片：封面（按了才能出聲）→ 影片 → 出發前三件事 → 進 App。第一次打開自動出現，設定和使用說明可以重看 -->
+  <!-- 第一次打開：第一個畫面（三個選項、想看才看的影片）。設定和使用說明重看時，封面是登機證，按了才能出聲 -->
   <div ref="root" class="intro-film fixed inset-0" :class="{ 'if-paused': step === 'film' && !playing, 'if-still': still }" :style="{ zIndex }"
     role="dialog" aria-modal="true" aria-label="Easy Trip 開場影片" tabindex="-1" data-test="intro-film" @keydown.esc="escape">
     <div class="if-stage">
       <div v-show="step === 'film'" ref="filmEl" class="absolute inset-0" @click="onFilmClick"></div>
 
-      <div v-if="step === 'cover'" class="if-scene if-cover">
+      <FirstScreen v-if="step === 'cover' && !replay" :still="still" :busy="leaving" :watched="watched" @go="choose" @film="depart(false)" />
+      <div v-else-if="step === 'cover'" class="if-scene if-cover">
         <svg class="if-art" viewBox="0 0 400 500" preserveAspectRatio="xMidYMax meet" aria-hidden="true" v-html="cover"></svg>
         <div class="if-txt">
           <div class="if-pass" :class="{ 'if-tear': tearing }">
@@ -14,7 +15,7 @@
           </div>
           <div class="if-alt">
             <button v-if="!still" type="button" data-test="intro-quiet" @click="depart(true)"><font-awesome-icon icon="fa-solid fa-volume-xmark" />靜音看</button>
-            <button type="button" data-test="intro-close" @click="finish">{{ replay ? '關閉' : '直接進 App' }}</button>
+            <button type="button" data-test="intro-close" @click="finish">關閉</button>
           </div>
         </div>
       </div>
@@ -32,33 +33,15 @@
         <button v-if="page < SCENES.length - 1" type="button" data-test="intro-next" @click="flip(1)">下一張</button>
       </div>
 
-      <div v-if="step === 'sheet'" class="if-scene if-sheet">
-        <div class="if-card">
-          <svg class="if-peek" viewBox="0 0 220 120" aria-hidden="true" v-html="AP_FOUND"></svg>
-          <h2>出發前，{{ '零一兩三'[rows.length] }}件事</h2>
-          <p class="if-card-sub">現在不做也沒關係</p>
-          <div v-for="r in rows" :key="r.id" class="if-row">
-            <span class="if-ico" :style="{ background: r.bg }"><font-awesome-icon :icon="r.icon" /></span>
-            <p><b>{{ r.name }}</b><span>{{ r.note }}</span></p>
-            <button type="button" :disabled="r.done" :data-test="`intro-${r.id}`" @click="r.run">{{ r.done ? r.doneText : r.action }}</button>
-          </div>
-          <p v-if="auth.configured && !auth.isSignedIn" class="if-foot">登入代表你同意<a href="/legal/terms" target="_blank" style="text-decoration: underline">使用條款</a>，也看過<a href="/legal/privacy" target="_blank" style="text-decoration: underline">隱私權政策</a></p>
-          <button type="button" class="if-enter" data-test="intro-enter" @click="finish">{{ onExample ? '進 App，先看範例行程' : '進 App' }}</button>
-          <p v-if="onExample" class="if-foot">範例可以隨便點，之後排好自己的行程就能刪掉</p>
-        </div>
-      </div>
     </div>
   </div>
 </template>
 
 <script setup lang="ts">
-import { computed, onBeforeUnmount, onMounted, ref, shallowRef } from 'vue'
-import { useTripStore } from '../../stores/trip'
-import { useTripListStore } from '../../stores/tripList'
-import { useAuthStore } from '../../stores/auth'
-import { useAiAvailable } from '../../composables/useAiAvailable'
+import { onBeforeUnmount, onMounted, ref, shallowRef } from 'vue'
 import { useDynamicZIndex } from '../../composables/useZIndex'
-import { AP_FOUND } from '../mascot/apei'
+import type { FirstChoice } from '../../services/firstRun'
+import FirstScreen from './FirstScreen.vue'
 import { SCENES, TOTAL, coverArt } from './scenes'
 import { makeFilm, type Film } from './film'
 import { makeMusic, type Music } from './music'
@@ -67,18 +50,14 @@ import '../mascot/mascot.css'
 import '../today/bento.css'
 import './intro.css'
 
-/** replay：從設定或使用說明重看，播完直接關掉，不再問三件事 */
+/** replay：從設定或使用說明重看，播完直接關掉；第一次看完會回到第一個畫面 */
 const props = defineProps<{ replay?: boolean }>()
-/** settings：關掉後打開設定的哪一項 */
-const emit = defineEmits<{ close: [settings?: string]; started: [] }>()
+/** go：第一個畫面選了什麼 */
+const emit = defineEmits<{ close: [go?: FirstChoice] }>()
 
-const store = useTripStore()
-const tripList = useTripListStore()
-const auth = useAuthStore()
-const aiAvailable = useAiAvailable()
 const { zIndex } = useDynamicZIndex(ref(true))
 
-const step = ref<'cover' | 'film' | 'sheet'>('cover')
+const step = ref<'cover' | 'film'>('cover')
 const still = !!window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
 const root = ref<HTMLElement | null>(null)
 const filmEl = ref<HTMLElement | null>(null)
@@ -133,11 +112,11 @@ function depart(quiet: boolean) {
   if (tearing.value) return
   tearing.value = true
   muted.value = quiet
-  emit('started')
   if (still) return startFilm()
   music?.mute(quiet)
   music?.unlock()
-  timer = setTimeout(startFilm, 600)
+  if (props.replay) timer = setTimeout(startFilm, 600)
+  else startFilm()
 }
 function startFilm() {
   step.value = 'film'
@@ -169,7 +148,21 @@ function stop() {
 function afterFilm() {
   stop()
   if (props.replay) return finish()
-  step.value = 'sheet'
+  watched.value = true
+  // 影片下次再看就從頭來
+  film.value?.destroy()
+  film.value = null
+  page.value = 0
+  tearing.value = false
+  step.value = 'cover'
+  root.value?.focus({ preventScroll: true })
+}
+const leaving = ref(false)
+/** 看過影片回來：換一句話，不會像又回到原點 */
+const watched = ref(false)
+function choose(go: FirstChoice) {
+  leaving.value = true
+  emit('close', go)
 }
 function finish() {
   stop()
@@ -197,40 +190,6 @@ function onVisibility() {
     music?.unlock()
   }
 }
-
-// ---- 出發前三件事 ----
-const onExample = tripList.isPristineExample(tripList.activeTripId)
-const ua = navigator.userAgent.toLowerCase()
-const isIOS = /iphone|ipad|ipod/.test(ua) || (ua.includes('macintosh') && navigator.maxTouchPoints > 1)
-const installed = ref(!!window.matchMedia?.('(display-mode: standalone)').matches || (navigator as { standalone?: boolean }).standalone === true)
-const installHelp = ref('')
-
-async function install() {
-  const e = store.installPromptEvent
-  if (!e) {
-    installHelp.value = isIOS ? '按瀏覽器的「分享」，再選「加入主畫面」' : '打開瀏覽器選單，選「安裝」或「加入主畫面」'
-    return
-  }
-  e.prompt()
-  const { outcome } = await e.userChoice
-  store.clearInstallPrompt()
-  if (outcome === 'accepted') installed.value = true
-}
-
-const rows = computed(() => [
-  ...(auth.configured ? [{
-    id: 'login', name: '用 Google 登入', note: auth.error || '換手機也在，還能跟旅伴一起改', icon: 'fa-solid fa-cloud', bg: '#5B84B1',
-    action: auth.busy ? '登入中' : '登入', done: auth.isSignedIn, doneText: '已登入', run: () => { void auth.signInWithGoogle() }
-  }] : []),
-  {
-    id: 'install', name: '加到主畫面', note: installHelp.value || '像 App 一樣打開，沒網路也能看', icon: 'fa-solid fa-download', bg: '#5E7A3E',
-    action: '加入', done: installed.value, doneText: '已加入', run: () => { void install() }
-  },
-  {
-    id: 'ai', name: '開通 AI', note: '輸入邀請碼，或用自己的金鑰', icon: 'fa-solid fa-ticket', bg: '#B8860B',
-    action: '開通', done: aiAvailable.value, doneText: '已開通', run: () => { stop(); emit('close', 'ai') }
-  }
-])
 
 onMounted(() => {
   root.value?.focus({ preventScroll: true })

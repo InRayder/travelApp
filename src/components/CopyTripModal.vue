@@ -86,7 +86,8 @@ function fill(from: CopySource | null) {
   src.value = from
   if (!src.value) return
   start.value = (friend.value ? sameWeekday : nextStart)(src.value.startDate, localIsoDate(new Date()))
-  title.value = friend.value ? src.value.title : `${src.value.title} 再訪`.slice(0, 60)
+  const example = !friend.value && list.trips.find(t => t.id === tripId.value)?.example
+  title.value = friend.value ? src.value.title : (example ? (src.value.title.startsWith('我') ? src.value.title : `我的${src.value.title}`) : `${src.value.title} 再訪`).slice(0, 60)
 }
 const has = computed(() => ({ guides: !friend.value || !!Object.keys(src.value?.guides || {}).length, lists: !friend.value || !!src.value?.checklists.length }))
 

@@ -418,7 +418,9 @@ describe('cloudSync', () => {
         // 重新讀取本機資料也還在
         store.loadData(localId)
         expect(store.expenses.some(e => e.id === 'x0')).toBe(true)
-        // 改回本機後可以再上傳
+        // 改回本機後可以再上傳（這趟是從範例上傳的，標示還在，不會主動提醒）
+        expect(meta.example).toBe(true)
+        list.unmarkExample(localId)
         expect(localOnlyTrips().map(t => t.id)).toContain(localId)
     })
 
@@ -433,7 +435,7 @@ describe('cloudSync', () => {
         expect(db.has('trips/other/days/d000')).toBe(true)
     })
 
-    it('沒改過的範例行程不列入要上傳的本機行程', async () => {
+    it('範例行程改過也不列入要上傳的本機行程，自己的才列', async () => {
         const list = useTripListStore()
         list.loadIndex()
         const store = useTripStore()
@@ -441,7 +443,10 @@ describe('cloudSync', () => {
         expect(localOnlyTrips()).toEqual([])
         store.title = '我改過了'
         store.saveData()
-        expect(localOnlyTrips().map(t => t.id)).toEqual([list.activeTripId])
+        expect(localOnlyTrips()).toEqual([])
+        const mine = list.createTrip('京都')
+        store.initBlankTrip(mine, '京都')
+        expect(localOnlyTrips().map(t => t.id)).toEqual([mine])
     })
 
     it('登入中新增行程：即時監聽先收到新行程時，清單也不會出現兩筆', async () => {

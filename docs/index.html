@@ -153,7 +153,7 @@ graph TD
       <div class="card p-6 overflow-x-auto">
         <ul class="tree text-sm leading-7 whitespace-pre font-mono text-slate-700">
 <li>📦 <b>Easy Trip</b>
-  ├─ 🚀 <a href="#onboarding" class="text-teal-700 hover:underline">開場影片</a>（開場影片 / 出發前三件事）
+  ├─ 🚀 <a href="#onboarding" class="text-teal-700 hover:underline">開場影片</a>（第一個畫面 / 開場影片 / 排好才問）
   ├─ 🗺️ <a href="#itinerary" class="text-teal-700 hover:underline">行程規劃</a> /
   │    ├─ 清單模式（時間軸）／地圖模式（Leaflet）
   │    ├─ 拖曳排序 + 時間自動重算
@@ -203,11 +203,11 @@ graph TD
       </div>
       <div class="grid md:grid-cols-2 gap-6 items-start">
         <div class="card p-5 space-y-3">
-          <p class="text-sm text-slate-700">使用者初次進入 App 時播放 68 秒的開場影片，看完可以直接登入、安裝 PWA、開通 AI。</p>
+          <p class="text-sm text-slate-700">使用者初次進入 App 時，先在範例行程上試一個功能；68 秒的開場影片想看再看。</p>
           <ol class="text-sm text-slate-600 list-decimal list-inside space-y-1">
-            <li>封面：按登機證的「出發」才播，也能靜音看或直接進 App</li>
+            <li>第一個畫面：看今天、記一筆、一起玩，或直接排我的行程</li>
             <li>影片：阿琵帶路 14 幕，隨時可以靜音、略過</li>
-            <li>出發前三件事：Google 登入、加到主畫面、開通 AI</li>
+            <li>排好第一趟才問：加到主畫面、登入找旅伴</li>
           </ol>
           <div class="pt-2">
             <p class="font-semibold text-slate-800 text-sm mb-1">關鍵實作</p>
@@ -223,9 +223,9 @@ graph TD
       <div class="mermaid">
 graph LR
   A["App 掛載"] --> B{"看過了?"}
-  B -- 否 --> C["封面"] --> D["影片 68 秒"] --> E["出發前三件事"] --> F["進 App"]
-  C -- 直接進 App --> F
-  D -- 略過 --> E
+  B -- 否 --> C["第一個畫面"] --> D["在範例上試"] --> E["換成我的"] --> G["行程排好了"] --> F["進 App"]
+  C -- 想看影片 --> H["影片 68 秒"] --> C
+  C -- 排我的行程 --> E
   B -- 是 --> F
       </div>
     </section>

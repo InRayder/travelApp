@@ -116,6 +116,9 @@ export const useTripListStore = defineStore('tripList', {
                 this.trash = []
             }
 
+            // 有這個記號之前就在的範例：還沒改過的補上
+            this.trips.forEach(t => { if (!t.example && !t.cloud && this.isPristineExample(t.id)) t.example = true })
+
             this.isLoaded = true
             this.saveIndex()
         },
@@ -221,8 +224,10 @@ export const useTripListStore = defineStore('tripList', {
             localStorage.removeItem(EXAMPLE_MARK_PREFIX + id)
             localStorage.removeItem(LANDMARK_KEY_PREFIX + id)
         },
-        /** 記下「這份行程是剛載入、還沒改過的範例」：之後內容一變就不再算範例 */
+        /** 記下「這份行程是剛載入的範例」。範例標示一直留著，內容的指紋用來看有沒有改過 */
         markExample(id: string) {
+            const meta = this.trips.find(t => t.id === id)
+            if (meta) { meta.example = true; this.saveIndex() }
             const raw = localStorage.getItem(getTripStorageKey(id))
             if (raw) localStorage.setItem(EXAMPLE_MARK_PREFIX + id, hashString(raw))
         },
@@ -234,6 +239,16 @@ export const useTripListStore = defineStore('tripList', {
             if (mark) return hashString(raw) === mark
             // 舊版建立的範例沒有標記：內容（標題、每天的行程點）跟範例一模一樣也算
             return looksLikeUntouchedExample(raw)
+        },
+        /** 範例行程，改過也算：不列入護照、圖鑑、下一趟，也不提醒上傳。上傳到雲端就是真的要用，照一般行程算 */
+        isExample(id: string): boolean {
+            const meta = this.trips.find(t => t.id === id)
+            return (!!meta?.example && !meta.cloud) || this.isPristineExample(id)
+        },
+        /** 整趟換成別的內容（匯入備份）：已經不是範例了 */
+        unmarkExample(id: string) {
+            const meta = this.trips.find(t => t.id === id)
+            if (meta?.example) { delete meta.example; this.saveIndex() }
         },
         /** 本機行程上傳到雲端後換成雲端 id（保留在清單中的位置） */
         replaceWithCloudTrip(oldId: string, meta: TripMeta) {

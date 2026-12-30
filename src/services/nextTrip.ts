@@ -6,7 +6,7 @@ import { nextTripOf, type NextTrip } from '../utils/yearRecap'
 
 function starts(): { title: string; start: string }[] {
     const list = useTripListStore(), store = useTripStore()
-    return list.trips.filter(t => !list.isPristineExample(t.id)).map(t => {
+    return list.trips.filter(t => !list.isExample(t.id)).map(t => {
         if (t.id === store.id) return { title: store.title, start: store.startDate || '' }
         try { return { title: t.title, start: String(JSON.parse(localStorage.getItem(getTripStorageKey(t.id)) || '{}').startDate || '') } } catch { return { title: '', start: '' } }
     })
