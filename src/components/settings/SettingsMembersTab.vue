@@ -108,6 +108,10 @@
           </select>
           <span class="ml-auto">{{ permText(newCanEdit, newCanExpense) }}</span>
         </div>
+        <label class="flex items-start gap-2 px-3 py-2 rounded-xl bg-white border cursor-pointer" :class="newOffline ? 'border-[#E6B422]' : 'border-gray-200'">
+          <input v-model="newOffline" type="checkbox" class="mt-0.5 w-4 h-4 shrink-0 accent-[#E6B422]" data-test="invite-offline" />
+          <span class="text-xs leading-relaxed"><b class="text-jp-dark">不登入也能拿離線版</b><span class="block text-gray-500">對方拿到一份自己的，之後不會同步。會有日期、每天的站、交通、住宿、攻略；不會有備註、旅伴、花費、確認碼、清單。拿走後收不回來。</span></span>
+        </label>
         <button
           type="button"
           class="w-full py-2.5 rounded-xl bg-jp-dark text-white font-bold text-sm disabled:opacity-50"
@@ -122,7 +126,7 @@
           <div class="text-xs font-bold text-gray-500">已產生的連結</div>
           <div v-for="inv in activeInvites" :key="inv.code" class="rounded-xl bg-white border border-gray-100 p-3 space-y-2">
             <div class="flex items-center gap-2 text-xs">
-              <span class="font-bold text-jp-dark">{{ permText(inv.canEdit, inv.canExpense) }}</span>
+              <span class="font-bold text-jp-dark">{{ permText(inv.canEdit, inv.canExpense) }}{{ inv.offline ? '・可拿離線版' : '' }}</span>
               <span class="ml-auto" :class="stateOf(inv) === 'ok' ? 'text-[#5E7A3E]' : 'text-gray-400'">{{ stateLabel(inv) }}</span>
             </div>
             <div v-if="stateOf(inv) === 'ok'" class="flex gap-2">
@@ -141,7 +145,7 @@
             </div>
           </div>
         </div>
-        <p class="text-xs leading-relaxed text-gray-400">拿到連結的人用 Google 登入後就會加入。連結外流時按「作廢」，連結會被刪除、不能再用；已加入的人不受影響，可以在上面個別移除。過期的連結不會列出。</p>
+        <p class="text-xs leading-relaxed text-gray-400">拿到連結的人用 Google 登入後就會加入；有開離線版的，不登入也能拿一份。連結外流時按「作廢」，連結會被刪除、不能再用；已加入的人不受影響，可以在上面個別移除。過期的連結不會列出。</p>
       </section>
 
       <!-- 成員：自己的權限與退出 -->
@@ -174,7 +178,7 @@
         </div>
         <div>
           <div class="font-bold text-jp-dark">邀請旅伴</div>
-          擁有者在這裡選好權限與期限，按「產生邀請連結」後用 LINE 傳出去。旅伴打開連結、用 Google 登入，按「加入行程」就完成了。
+          擁有者在這裡選好權限與期限，按「產生邀請連結」後用 LINE 傳出去。旅伴打開連結、用 Google 登入，按「加入行程」就完成了。不想登入的，可以按「不登入，拿離線版」，之後想登入再加入。
         </div>
         <div>
           <div class="font-bold text-jp-dark">權限</div>
@@ -238,6 +242,7 @@ const pickTraveler = (m: MemberInfo, value: string) => {
 const busy = ref(false)
 const newCanEdit = ref(true)
 const newCanExpense = ref(true)
+const newOffline = ref(true)
 const newDays = ref(7)
 const invites = ref<InviteInfo[]>([])
 /** 只列還能用的連結；作廢的會刪掉，過期的不顯示 */
@@ -309,7 +314,7 @@ const upload = () => run(async () => {
 
 const create = () => run(async () => {
   // 只擋產生連結這一段，後面會打開手機的分享視窗
-  const inv = await withWait('正在產生邀請連結', () => createInvite(activeTrip.value!.id, { canEdit: newCanEdit.value, canExpense: newCanExpense.value, days: newDays.value }))
+  const inv = await withWait('正在產生邀請連結', () => createInvite(activeTrip.value!.id, { canEdit: newCanEdit.value, canExpense: newCanExpense.value, days: newDays.value, offline: newOffline.value }))
   invites.value = [inv, ...invites.value]
   await showQr(inv)
   await share(inv)

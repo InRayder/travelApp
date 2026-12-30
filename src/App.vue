@@ -215,6 +215,7 @@ import { useAiAvailable } from './composables/useAiAvailable'
 import { startDiary } from './services/diary'
 import { startActual } from './services/actual'
 import { startRefunds } from './services/refunds'
+import { startMyLists } from './services/myLists'
 import { startTickets } from './services/tickets'
 import { startParked } from './services/parked'
 import { meetName, startMeet } from './services/meet'
@@ -257,7 +258,7 @@ const isFullPage = computed(() => route.path === '/journal' || route.path === '/
 const phoneHead = computed(() => {
   const title = route.path === '/connect' ? 'AI 提的修改' : MENU_ITEMS.find(i => i.to === route.path)?.label
   if (!title) return null
-  return { title, trip: !isCrossTrip.value, note: ['/passport', '/wardrobe'].includes(route.path) ? '所有旅行' : undefined, scope: PAGE_SCOPE[route.path] }
+  return { title, trip: !isCrossTrip.value, note: ['/passport', '/wardrobe'].includes(route.path) ? '所有旅行' : undefined, scope: route.path === '/checklist' && store.listsSplit ? undefined : PAGE_SCOPE[route.path] }
 })
 const aiAvailable = useAiAvailable()
 /** 這趟不能改的原因：封存了，或自己沒有編輯權限。跨所有旅行的頁面不用提 */
@@ -299,6 +300,7 @@ onMounted(() => {
   startDiary()
   startActual()
   startRefunds()
+  startMyLists()
   startTickets()
   startParked()
   startRates()

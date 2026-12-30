@@ -14,9 +14,9 @@ import { useAuthStore } from '../stores/auth'
 export type Scope = 'all' | 'seen' | 'me'
 
 export const SCOPES: Record<Scope, { name: string; icon: string; box: string; what: string; eg: string }> = {
-    all: { name: '大家的', icon: 'fa-solid fa-user-group', box: 'bg-[#3E5124] text-white border-[#3E5124]', what: '你改了，旅伴那邊也會變。', eg: '行程、清單、攻略、記帳、預算、周遊券' },
+    all: { name: '大家的', icon: 'fa-solid fa-user-group', box: 'bg-[#3E5124] text-white border-[#3E5124]', what: '你改了，旅伴那邊也會變。', eg: '行程、「大家的」清單、攻略、記帳、預算、周遊券' },
     seen: { name: '我的，大家看得到', icon: 'fa-solid fa-eye', box: 'bg-white text-[#2F5785] border-[#2F5785]', what: '只有你能改，旅伴看得到。', eg: '一分鐘日記、投票、留言、收款帳號' },
-    me: { name: '我的', icon: 'fa-solid fa-lock', box: 'bg-white text-[#6B4F00] border-[#B08D2E]', what: '旅伴看不到，怎麼改都不影響別人。', eg: '手札、票券截圖、信用卡、圖鑑、「到了」紀錄' }
+    me: { name: '我的', icon: 'fa-solid fa-lock', box: 'bg-white text-[#6B4F00] border-[#B08D2E]', what: '旅伴看不到，怎麼改都不影響別人。', eg: '「我的」清單、手札、票券截圖、信用卡、圖鑑、「到了」紀錄' }
 }
 
 /** 整頁都是同一種的頁面：標示放在頁首 */

@@ -7,11 +7,17 @@ import { z } from 'zod'
 import { SCOPES } from '../../shared/connector.js'
 import { stopsByGuide } from '../../shared/guideStops.js'
 import { iconCategory } from '../../shared/lots.js'
+import { myListsRef, visibleLists } from './myLists.js'
 import { canEdit, clean, memberTrip, mustEdit, round6, saveChanges, source, ToolError, tripIdArg } from './mcpTrip.js'
 
 const MAX_FULL = 8
 const docsOf = async (db, path) => (await db.collection(path).get()).docs.map(d => ({ id: d.id, ...d.data() }))
 const inOrder = (docs) => docs.sort((a, b) => (a._o ?? 0) - (b._o ?? 0))
+/** 使用者自己看得到的清單：我的加上大家的 */
+const listsOf = async (db, tripId, uid) => {
+    const [raw, my] = await Promise.all([docsOf(db, `trips/${tripId}/checklists`), myListsRef(db, uid, tripId).get()])
+    return visibleLists(inOrder(raw), my.data())
+}
 const words = (v) => (Array.isArray(v) ? v : []).filter(x => typeof x === 'string' && x)
 const web = (v) => source.safeParse(v).success ? v : undefined
 
@@ -50,10 +56,11 @@ async function getGuides({ trip_id, names }, { db, grant }) {
 
 async function getChecklists({ trip_id }, { db, grant }) {
     const { main, trip } = await memberTrip(db, trip_id, grant.uid)
+    const all = await listsOf(db, trip_id, grant.uid), split = all.some(c => c.mine)
     return {
         trip: trip.title, can_propose: canEdit(main, grant.uid),
-        lists: inOrder(await docsOf(db, `trips/${trip_id}/checklists`)).map(c => ({
-            list: String(c.name || ''),
+        lists: all.map(c => ({
+            list: String(c.name || ''), ...(split ? { whose: c.mine ? '我的' : '大家的' } : {}),
             items: (c.items || []).filter(Boolean).map(i => clean({ item_id: `${c.id}/${i.id}`, text: String(i.text || ''), done: i.checked === true, link: web(i.link) })),
         })),
     }
@@ -118,7 +125,7 @@ async function proposeGuides({ trip_id, reason, changes }, ctx) {
 const listName = z.string().trim().min(1).max(30)
 const itemText = z.string().trim().min(1).max(120)
 export const newItemFields = {
-    list: listName.describe('放進哪個清單，沒有的會新增。App 常用的：行前準備、證件與錢、電子用品、衣物、盥洗與藥品、共用物品（誰帶）、購物清單'),
+    list: listName.describe('放進哪個清單，沒有的會新增。App 常用的：行前準備、證件與錢、電子用品、衣物、盥洗與藥品、共用物品（誰帶）、購物清單。全團辦一次就好的（訂房、劃位、租車、訂餐廳）放「共同準備」'),
     text: itemText, link: source.optional().describe('商品頁。要真的打開看過的'),
 }
 const listChange = z.discriminatedUnion('type', [
@@ -131,7 +138,7 @@ async function proposeChecklists({ trip_id, reason, changes }, ctx) {
     const { db, grant } = ctx, { main, trip } = await memberTrip(db, trip_id, grant.uid)
     mustEdit(main, grant.uid)
     const open = grant.scopes.includes(SCOPES.lists)
-    const items = new Map(!open ? [] : (await docsOf(db, `trips/${trip_id}/checklists`)).flatMap(c => (c.items || []).filter(Boolean).map(i => [`${c.id}/${i.id}`, { c, i }])))
+    const items = new Map(!open ? [] : (await listsOf(db, trip_id, grant.uid)).flatMap(c => (c.items || []).filter(Boolean).map(i => [`${c.id}/${i.id}`, { c, i }])))
     const seen = new Set()
     const list = changes.map(c => {
         if (c.type === 'add') {
@@ -177,7 +184,7 @@ export const LIST_TOOLS = [
         name: 'get_checklists', scope: SCOPES.lists, run: getChecklists,
         config: {
             title: '看清單', annotations: reads,
-            description: '行前準備、要帶的東西、購物清單，每一項有沒有打勾。看不到誰負責帶。',
+            description: '行前準備、要帶的東西、購物清單，每一項有沒有打勾。有旅伴一起用的行程分成兩份：whose「我的」只有使用者自己看得到，「大家的」旅伴也會跟著變。看不到誰負責帶。',
             inputSchema: z.object({ trip_id: tripIdArg }),
         },
     },

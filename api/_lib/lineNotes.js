@@ -1,10 +1,12 @@
 /**
  * 在 LINE 寫一句日記、記要買的。只在一對一。
- * 寫進 trips/{id}/diary 和 trips/{id}/checklists，格式和權限照 firestore.rules、src/services/diary.ts、stores/trip.ts 的 addShoppingItems。
+ * 寫進 trips/{id}/diary 和 trips/{id}/checklists；清單分成兩份的人，要買的寫進自己的 users/{uid}/lists/{id}。
+ * 格式和權限照 firestore.rules、src/services/diary.ts、stores/trip.ts 的 addShoppingItems。
  */
 import { addDays, zonedParts } from '../../shared/reminders.js'
 import { appUrl, button, card, QUICK, say, SOFT, text } from './lineCore.js'
 import { canEditTrip } from './lineGroup.js'
+import { myListsRef, visibleLists } from './myLists.js'
 import { hereZone } from './lineMeet.js'
 import { readSpend } from './lineSpend.js'
 import { memberName } from './pushActivity.js'
@@ -79,6 +81,13 @@ export async function undoNote(db, uid, u, now) {
             else tx.set(ref, { ...old, text: old.text.slice(0, Number(u.keep)), updatedAt: new Date(now).toISOString() })
             return say('復原了，這句沒有留在日記。', true)
         }
+        const own = myListsRef(db, uid, u.tripId), my = (await tx.get(own)).data(), from = my?.lists?.find(c => c.id === u.listId)
+        if (from) {
+            const gone = (from.items || []).filter(i => i?.id?.startsWith(`line-${u.id}-`) && !i.checked)
+            if (!gone.length) return say('這幾樣已經不在清單上，或已經買了。', true)
+            tx.set(own, { ...my, lists: my.lists.map(c => c === from ? { ...c, items: c.items.filter(i => !gone.includes(i)) } : c), updatedAt: new Date(now).toISOString() })
+            return say(`復原了，拿掉「${gone.map(i => i.text).join('、').slice(0, 200)}」。`, true)
+        }
         const no = cantList(main, uid)
         if (no) return say(no, true)
         const mine = (old?.items || []).filter(i => i?.id?.startsWith(`line-${u.id}-`) && !i.checked)
@@ -96,21 +105,25 @@ const shopping = (lists) => lists.find(l => l.name === LIST)
 /** 「買 合利他命、明太子」 */
 export async function addToBuy(db, trip, uid, { items, cut }, { id, now }) {
     return db.runTransaction(async tx => {
-        const [main, lists] = await Promise.all([tx.get(db.doc(`trips/${trip.id}`)).then(d => d.data()), listsOf(q => tx.get(q), db, trip.id)])
+        const own = myListsRef(db, uid, trip.id)
+        const [main, raw, my] = await Promise.all([tx.get(db.doc(`trips/${trip.id}`)).then(d => d.data()), listsOf(q => tx.get(q), db, trip.id), tx.get(own).then(d => d.data())])
+        const lists = visibleLists(raw, my)
         if (!main?.memberIds?.includes(uid)) return say('你已經不在這趟行程裡了。', true)
-        const no = cantList(main, uid)
+        // 自己的清單不用編輯權限
+        const found = shopping(lists), mine = !!my?.lists && (!found || found.mine), no = main.archivedAt || !mine ? cantList(main, uid) : ''
         if (no) return say(no, true)
-        const found = shopping(lists), listId = found?.docId || `line-${id}`, old = (found?.items || []).filter(Boolean)
+        const listId = (mine ? found?.id : found?.docId) || `line-${id}`, old = (found?.items || []).filter(Boolean)
         // LINE 重送同一則時不會多加一次
         if (old.some(i => String(i.id).startsWith(`line-${id}-`))) return null
         const have = new Set(old.filter(i => !i.checked).map(i => String(i.text || '').trim())), add = items.filter(t => !have.has(t))
         if (!add.length) return say(`${items.length > 1 ? '這幾樣' : `「${items[0]}」`}已經在清單上了。`, true)
         if (old.length + add.length > MAX_LIST) return say(`購物清單已經有 ${old.length} 樣，太多了。先到 App 清掉一些。`, true)
+        const fresh = add.map((t, n) => ({ id: `line-${id}-${n}`, text: t, checked: false })), updatedAt = new Date(now).toISOString()
         const { docId, ...rest } = found || { id: listId, name: LIST, _o: Math.max(-1, ...lists.map(l => Number(l._o) || 0)) + 1 }
-        tx.set(db.doc(`trips/${trip.id}/checklists/${listId}`), {
-            ...rest, items: [...old, ...add.map((t, n) => ({ id: `line-${id}-${n}`, text: t, checked: false }))],
-            updatedAt: new Date(now).toISOString(), updatedBy: uid,
-        })
+        if (mine) {
+            const next = { id: listId, name: LIST, mine: true, items: [...old, ...fresh] }
+            tx.set(own, { ...my, lists: found ? my.lists.map(c => c.id === listId ? next : c) : [...my.lists, next], updatedAt })
+        } else tx.set(db.doc(`trips/${trip.id}/checklists/${listId}`), { ...rest, items: [...old, ...fresh], updatedAt, updatedBy: uid })
         const left = old.filter(i => !i.checked).length, same = items.length - add.length
         return quick(card({
             alt: `購物清單加了 ${add.join('、')}`, kicker: `${titleOf(main)}・購物清單`, title: `加了 ${add.length} 樣`,
@@ -121,8 +134,9 @@ export async function addToBuy(db, trip, uid, { items, cut }, { id, now }) {
 }
 
 /** 「要買什麼」 */
-export async function buyList(db, trip, { origin }) {
-    const left = (shopping(await listsOf(q => q.get(), db, trip.id))?.items || []).filter(i => i && !i.checked && i.text)
+export async function buyList(db, trip, uid, { origin }) {
+    const [raw, my] = await Promise.all([listsOf(q => q.get(), db, trip.id), myListsRef(db, uid, trip.id).get()])
+    const left = (shopping(visibleLists(raw, my.data()))?.items || []).filter(i => i && !i.checked && i.text)
     if (!left.length) return say('購物清單上沒有還沒買的。想到什麼就說「買 合利他命、明太子」。', true)
     return card({
         alt: `還有 ${left.length} 樣沒買`, kicker: `${titleOf(trip.main)}・購物清單`, title: `還有 ${left.length} 樣沒買`,

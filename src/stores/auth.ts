@@ -9,10 +9,12 @@ import { useNotificationStore } from './notification'
 import { forgetMyAi, refreshAiAccess } from '../services/aiProxy'
 import { leaveAllSharedTrips } from '../services/members'
 import { forgetMyPush } from '../services/pushReminders'
+import { offerOriginal } from '../services/offlineTrip'
 import { deleteMyProfile } from '../services/payProfile'
 import { deleteMyPassport } from '../services/passport'
 import { deleteMyActual } from '../services/actual'
 import { deleteMyRefunds } from '../services/refunds'
+import { forgetMyLists } from '../services/myLists'
 import { deleteMyTickets } from '../services/tickets'
 import { deleteMyParked } from '../services/parked'
 import { deleteMyCollection } from '../services/collection'
@@ -129,6 +131,8 @@ export const useAuthStore = defineStore('auth', {
             }
             // 從 Claude 的授權頁登入：一下子就要回去，下次打開 App 再問要不要上傳
             if (new URLSearchParams(location.search).has('client_id')) return
+            // 手上有邀請的離線版：先問要不要加入原本那趟
+            await offerOriginal()
             if (firstTimeHere && localOnlyTrips().length > 0) {
                 this.isMigrationOpen = true
             }
@@ -223,6 +227,7 @@ export const useAuthStore = defineStore('auth', {
                 await deleteMyProfile(fbUser.uid).catch(e => console.warn('[auth] 刪除個人資料失敗', e))
                 await deleteMyPassport(fbUser.uid).catch(e => console.warn('[auth] 刪除旅行護照失敗', e))
                 await deleteMyActual(fbUser.uid).catch(e => console.warn('[auth] 刪除實際旅程失敗', e))
+                await forgetMyLists(fbUser.uid).catch(e => console.warn('[auth] 刪除我的清單失敗', e))
                 await deleteMyRefunds(fbUser.uid).catch(e => console.warn('[auth] 刪除退稅進度失敗', e))
                 await deleteMyTickets(fbUser.uid).catch(e => console.warn('[auth] 刪除票券失敗', e))
                 await deleteMyParked(fbUser.uid).catch(e => console.warn('[auth] 刪除放東西的位置失敗', e))

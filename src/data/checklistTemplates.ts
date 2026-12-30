@@ -30,7 +30,7 @@ export interface TemplateItem {
 
 export const CATEGORY_ORDER = ['行前準備', '證件與錢', '電子用品', '衣物', '盥洗與藥品', '共用物品（誰帶）'] as const
 /** 行前準備對應到既有的「行前準備」清單 id */
-export const CATEGORY_IDS: Record<string, string> = { 行前準備: 'pre-trip' }
+export const CATEGORY_IDS: Record<string, string> = { 行前準備: 'pre-trip', 共同準備: 'shared-prep' }
 
 const SEASON_LABEL: Record<Season, string> = { spring: '春天', summer: '夏天', autumn: '秋天', winter: '冬天' }
 export const seasonLabel = (s: Season) => SEASON_LABEL[s]

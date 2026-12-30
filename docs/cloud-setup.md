@@ -40,7 +40,7 @@ Easy Trip 用 Firebase（Authentication＋Firestore）做 Google 登入與跨裝
 | `trips/{tripId}/guides/{id}` | 攻略 |
 | `trips/{tripId}/checklists/{id}` | 清單分類 |
 | `trips/{tripId}/passes/{id}` | 票券（圖片超過約 700 KB 不上傳） |
-| `invites/{code}` | 邀請連結：行程、權限（可編輯行程／可記帳）、期限、是否作廢 |
+| `invites/{code}` | 邀請連結：行程、權限（可編輯行程／可記帳）、期限、是否作廢、能不能不登入拿離線版（`offline`，由 `api/offline.js` 讀） |
 
 - **只留在裝置上**：自己的 AI 金鑰與 AI 設定、會話紀錄。
 - **離線**：Firestore 離線快取，沒網路也能看、能改，連上後自動上傳。

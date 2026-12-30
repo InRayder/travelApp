@@ -166,7 +166,7 @@ async function tellMates(db, tripId, uid, kind, id) {
 async function privateReply(db, trip, link, { note, spent }, id, { now, origin, later }) {
     const { uid, homeZone } = link
     if (spent) return spentReply((await db.collection(`trips/${trip.id}/expenses`).get()).docs.map(d => d.data()), trip, uid, spent, { now, origin, homeZone })
-    if (note.type === 'list') return buyList(db, trip, { origin })
+    if (note.type === 'list') return buyList(db, trip, uid, { origin })
     if (note.type === 'buy') return addToBuy(db, trip, uid, note, { id, now })
     const { reply, created } = await writeDiary(db, trip, uid, note.text, { now, homeZone })
     if (created) later.push(tellMates(db, trip.id, uid, 'diary', created).catch(e => console.warn('line diary notify failed', e?.message)))

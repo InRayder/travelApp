@@ -342,6 +342,26 @@ describe('在 LINE 記帳', () => {
         expect((await type('U1', '日記')).text).toContain('這樣寫')
     })
 
+    it('清單分成兩份的人：要買的放進自己的那一份，行程裡的不動；沒有編輯權限也可以', async () => {
+        setup({ ownerId: 'ben', members: { amy: { canExpense: true } } })
+        store.set('trips/t1/checklists/shop', { id: 'shop', name: '購物清單', items: [{ id: 'x', text: '旅伴的', checked: false }], _o: 0 })
+        const mine = { v: 1, lists: [{ id: 'pre-trip', name: '行前準備', items: [] }], handled: ['sim'], seeds: ['shop'], updatedAt: '' }
+        store.set('users/amy/lists/t1', mine)
+        const r = await type('U1', '買 合利他命')
+        const doc = () => store.get('users/amy/lists/t1')
+        expect(doc()).toMatchObject({ handled: ['sim'], seeds: ['shop'], lists: [{ id: 'pre-trip' }, { name: '購物清單', mine: true, items: [{ text: '合利他命', checked: false }] }] })
+        await type('U1', '買 眼藥水')
+        expect(doc().lists).toHaveLength(2)
+        const all = JSON.stringify(await type('U1', '要買什麼'))
+        expect(all).toMatch(/還有 2 樣沒買.*合利他命.*眼藥水/)
+        expect(all).not.toContain('旅伴的')
+        expect((await tap(undoData(r))).text).toContain('合利他命')
+        expect(doc().lists[1].items.map(i => i.text)).toEqual(['眼藥水'])
+        expect(store.get('trips/t1/checklists/shop').items).toHaveLength(1)
+        setup({ archivedAt: 'x' })
+        expect((await type('U1', '買 襪子')).text).toContain('封存')
+    })
+
     it('要買的：加進購物清單、不重複、重送不多加、可以復原；不能編輯的不行', async () => {
         store.set('trips/t1/checklists/c0', { id: 'c0', name: '證件', items: [], _o: 0 })
         const r = await type('U1', '買 合利他命、明太子，合利他命')
