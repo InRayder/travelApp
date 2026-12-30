@@ -13,7 +13,10 @@
         <span class="fs-name"><b>{{ c.name }}</b><small>{{ c.note }}</small></span>
         <span v-if="firstRun.tried.includes(c.id)" class="fs-tried">試過了</span>
       </button>
-      <button type="button" class="fs-main" :disabled="busy" data-test="first-plan" @click="emit('go', 'plan')">排我的行程</button>
+      <div class="fs-mains">
+        <button type="button" class="fs-main is-light" :disabled="busy" data-test="first-look" @click="emit('go', 'look')">逛範例行程</button>
+        <button type="button" class="fs-main" :disabled="busy" data-test="first-plan" @click="emit('go', 'plan')">排我的行程</button>
+      </div>
       <div class="fs-links">
         <button type="button" :disabled="busy" data-test="first-film" @click="emit('film')">{{ watched ? '再看一次影片' : `先看影片，${TOTAL} 秒` }}</button>
         <button v-if="auth.configured" type="button" :disabled="busy" data-test="first-have" @click="have = true">已經有行程了</button>

@@ -14,6 +14,8 @@
 .fs-name small { display: block; font-size: 14.5px; line-height: 1.35; color: #6B655B; }
 .fs-tried { margin-left: auto; font-size: 14px; color: #5E7A3E; }
 .fs-main { display: block; width: 100%; height: 54px; margin-top: 4px; border-radius: 99px; background: #2E2C29; color: #FFFDF6; font-size: 19px; transition: transform .12s; }
+.fs-mains { display: flex; gap: 10px; }
+.fs-main.is-light { background: #FFFDF6; color: #2E2C29; box-shadow: inset 0 0 0 2px #2E2C29; }
 .fs-links { display: flex; justify-content: center; gap: 12px; }
 .fs-links button { height: 44px; padding: 0 10px; font-size: 15px; color: #5C564C; text-decoration: underline; text-underline-offset: 4px; }
 

@@ -50,7 +50,7 @@ describe('開場影片', () => {
     })
 
     it('第一次：三個選項和排行程，選了哪個就帶著關掉，不會先出聲', async () => {
-        for (const go of ['today', 'expense', 'play', 'plan']) {
+        for (const go of ['today', 'expense', 'play', 'look', 'plan']) {
             const w = make()
             expect(w.find('[data-test="intro-go"]').exists()).toBe(false)
             await w.get(`[data-test="first-${go}"]`).trigger('click')

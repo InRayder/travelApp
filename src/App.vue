@@ -181,9 +181,12 @@ let leavingFirst = false
 const closeIntro = async (go?: FirstChoice) => {
   leavingFirst = true
   if (!store.onboardingReplay) {
+    const from = firstRun.from
     // 先換好頁再收起來，才不會閃一下行程頁；換頁失敗（沒網路）就留在行程頁
     await startFirstRun(go).catch(e => console.warn('[firstRun]', e))
     if (go) await router.push(FIRST_PATH[go]).catch(() => {})
+    // 本來就在那一頁，沒有換頁：返回鍵還是退到上次進來的地方
+    if (from >= 0 && position() === firstRun.from) firstRun.from = from
   }
   store.completeOnboarding()
   leavingFirst = false

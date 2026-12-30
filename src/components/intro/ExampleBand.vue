@@ -14,6 +14,6 @@ import { RouterLink, useRoute } from 'vue-router'
 const emit = defineEmits<{ again: [] }>()
 const route = useRoute()
 /** 每個功能只提示一件事 */
-const HINTS: Record<string, string> = { '/today': '到了就按「到了」', '/accounting': '往下捲，看誰要給誰', '/secret': '按住「我的任務」' }
+const HINTS: Record<string, string> = { '/': '點一站，看細節', '/today': '到了就按「到了」', '/accounting': '往下捲，看誰要給誰', '/secret': '按住「我的任務」' }
 const hint = computed(() => HINTS[route.path] || '')
 </script>

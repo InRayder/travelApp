@@ -7,8 +7,8 @@ import { useTripListStore } from '../stores/tripList'
 import { playDemo, secret, secretPeople, secretToday, setSecretOn, startSecretDay } from './secret'
 
 /** 第一個畫面選了什麼 */
-export type FirstChoice = 'today' | 'expense' | 'play' | 'plan'
-export const FIRST_PATH: Record<FirstChoice, string> = { today: '/today', expense: '/accounting?add=1', play: '/secret', plan: '/plan' }
+export type FirstChoice = 'today' | 'expense' | 'play' | 'look' | 'plan'
+export const FIRST_PATH: Record<FirstChoice, string> = { today: '/today', expense: '/accounting?add=1', play: '/secret', look: '/?day=0', plan: '/plan' }
 
 const KEY = 'easy_trip_first_v1'
 export const firstRun = reactive({
