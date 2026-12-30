@@ -34,10 +34,10 @@ const badge = '<svg xmlns="http://www.w3.org/2000/svg" width="96" height="96" vi
 
 const SVGS = {
     'icon': icon(5.86, 133, 79),
-    'icon-maskable': icon(4.3, 120, 52),
+    'icon-maskable': icon(4.7, 128, 72),
     'favicon': icon(6.3, 131, 72),
     'icon-preview': icon(5.86, 133, 79, ribbon(764, 260, 170, 888)),
-    'icon-maskable-preview': icon(4.3, 120, 52, ribbon(720, 304, 120, 822)),
+    'icon-maskable-preview': icon(4.7, 128, 72, ribbon(720, 304, 120, 822)),
     'badge': badge,
 }
 const PNGS = [
