@@ -82,6 +82,14 @@ describe('行事曆訂閱', () => {
         expect((await fetchFeed(key)).status).toBe(404)
     })
 
+    it('在回收桶時抓不到，還原後同一條網址還能用', async () => {
+        const { body: { key } } = await post('create', 'ben', { tripId: 't1' }), main = store.get('trips/t1')
+        store.set('trips/t1', { ...main, memberIds: ['amy'], trashed: { at: 'x', memberIds: ['amy', 'ben'] } })
+        expect((await fetchFeed(key)).status).toBe(404)
+        store.set('trips/t1', main)
+        expect((await fetchFeed(key)).status).toBe(200)
+    })
+
     it('亂猜的鑰匙 404；資料庫壞掉回 503，不讓行事曆以為被刪了', async () => {
         for (const k of ['', '../trips/t1', 'a'.repeat(43)]) expect((await fetchFeed(k)).status).toBe(404)
         const { body: { key } } = await post('create', 'amy', { tripId: 't1' })

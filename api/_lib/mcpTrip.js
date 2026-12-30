@@ -23,7 +23,7 @@ export function mustEdit(main, uid) {
 
 export async function memberTrip(db, tripId, uid) {
     const main = (await db.doc(`trips/${tripId}`).get()).data()
-    if (!main?.memberIds?.includes(uid)) throw new ToolError('找不到這趟行程。先用 list_trips 看有哪些。')
+    if (!main?.memberIds?.includes(uid) || main.trashed) throw new ToolError('找不到這趟行程。先用 list_trips 看有哪些。')
     const days = await db.collection(`trips/${tripId}/days`).get()
     return { main, trip: tripFromDocs(main, days.docs.map(d => d.data())) }
 }

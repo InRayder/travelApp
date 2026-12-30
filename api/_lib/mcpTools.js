@@ -32,7 +32,7 @@ const byTime = (events) => events.filter(Boolean).map((e, i) => ({ e, i })).sort
 
 async function listTrips(_args, { db, grant, now }) {
     const snap = await db.collection('trips').where('memberIds', 'array-contains', grant.uid).get()
-    const docs = snap.docs.sort((a, b) => String(b.data().startDate || '').localeCompare(String(a.data().startDate || ''))).slice(0, MAX_TRIPS)
+    const docs = snap.docs.filter(d => !d.data().trashed).sort((a, b) => String(b.data().startDate || '').localeCompare(String(a.data().startDate || ''))).slice(0, MAX_TRIPS)
     const trips = await Promise.all(docs.map(async d => {
         const main = d.data(), dest = main.settings?.destination
         const days = (await db.collection(`trips/${d.id}/days`).count().get()).data().count

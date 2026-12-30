@@ -661,6 +661,27 @@ await t('archive: member writes diary', assertSucceeds(setDoc(doc(bob, `${T9}/di
 await t('archive: owner cannot create invite', assertFails(setDoc(doc(owner, 'invites/inv9b'), inv9)))
 await t('archive: old invite does not work', assertFails(joinWith(cat, 'u4', 'inv9', { memberIds: arrayUnion('u4'), 'members.u4': { role: 'member', canEdit: false, canExpense: true, name: 'D', photoURL: '', joinedAt: now } }, 't9')))
 await t('archive: owner unarchives', assertSucceeds(updateDoc(doc(owner, T9), { archivedAt: deleteField(), archivedBy: deleteField() })))
+// 回收桶：擁有者把旅伴先拿掉再封存，還原時放回來（services/trash.ts）
+{
+  const before = (await getDoc(doc(owner, T9))).data()
+  const trashed = { at: now, memberIds: before.memberIds, archivedAt: null }
+  await t('trash: member cannot trash', assertFails(updateDoc(doc(bob, T9), { trashed, memberIds: ['u1'], archivedAt: now, archivedBy: 'u2' })))
+  await t('trash: owner trashes', assertSucceeds(updateDoc(doc(owner, T9), { trashed, memberIds: ['u1'], archivedAt: now, archivedBy: 'u1' })))
+  await t('trash: member no longer reads', assertFails(getDoc(doc(bob, T9))))
+  await t('trash: member no longer reads days', assertFails(getDocs(collection(bob, `${T9}/days`))))
+  await t('trash: member cannot write', assertFails(setDoc(doc(bob, `${T9}/days/d000`), { x: 9 })))
+  await t('trash: old invite does not work', assertFails(joinWith(cat, 'u4', 'inv9', { memberIds: arrayUnion('u4'), 'members.u4': { role: 'member', canEdit: false, canExpense: true, name: 'D', photoURL: '', joinedAt: now } }, 't9')))
+  await t('trash: owner still reads', assertSucceeds(getDocs(collection(owner, `${T9}/days`))))
+  await t('trash: owner restores', assertSucceeds(updateDoc(doc(owner, T9), { trashed: deleteField(), memberIds: before.memberIds, archivedAt: deleteField(), archivedBy: deleteField() })))
+  await t('trash: member reads again', assertSucceeds(getDoc(doc(bob, T9))))
+  // 原本就封存的：先解除並標記，再封存
+  await updateDoc(doc(owner, T9), { archivedAt: now, archivedBy: 'u1' })
+  await t('trash: archived trip is unarchived and marked', assertSucceeds(updateDoc(doc(owner, T9), { trashed: { ...trashed, archivedAt: now }, memberIds: ['u1'], archivedAt: deleteField(), archivedBy: deleteField() })))
+  await t('trash: then archived', assertSucceeds(updateDoc(doc(owner, T9), { archivedAt: now, archivedBy: 'u1' })))
+  await t('trash: archived trip restores', assertSucceeds(updateDoc(doc(owner, T9), { trashed: deleteField(), memberIds: before.memberIds, archivedAt: deleteField(), archivedBy: deleteField() })))
+  await t('trash: archived again after restore', assertSucceeds(updateDoc(doc(owner, T9), { archivedAt: now, archivedBy: 'u1' })))
+  await updateDoc(doc(owner, T9), { archivedAt: deleteField(), archivedBy: deleteField() })
+}
 await t('unarchived: editor writes again', assertSucceeds(setDoc(doc(bob, `${T9}/days/d000`), { x: 3 })))
 await t('archive: again', assertSucceeds(updateDoc(doc(owner, T9), { archivedAt: now, archivedBy: 'u1' })))
 await t('archive: member leaves', assertSucceeds(updateDoc(doc(bob, T9), { memberIds: arrayRemove('u2'), 'members.u2': deleteField() })))
