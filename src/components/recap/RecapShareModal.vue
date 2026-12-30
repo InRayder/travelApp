@@ -160,6 +160,7 @@ import type { RecapText } from '../../services/recapAi'
 import { availableCards, cardFileName, CARD_SIZES, CARD_THEMES, themeOf, type CardSize, type CardSpec } from '../../utils/recapCards'
 import { canvasToBlob, COVER_MAP, coverMapKey, loadImage, mapShotKey, renderCard, statsMapBox, type CardData } from './recapCardDraw'
 import { renderMapShot, type MapShot } from './recapMapShot'
+import { loadQr, type RecapQr } from './recapQr'
 import RecapExport from './RecapExport.vue'
 import RecapLandmarks from './RecapLandmarks.vue'
 import { loadLandmarks } from '../../services/landmarkAi'
@@ -183,6 +184,8 @@ const props = defineProps<{
 const emit = defineEmits<{ (e: 'close'): void }>()
 const { zIndex } = useDynamicZIndex(toRef(props, 'isOpen'))
 
+/** 不要最後那張 QR Code：取消勾選後記住 */
+const QR_KEY = 'easy_trip_recap_qr_v1'
 const THEME_KEY = 'easy_trip_recap_theme_v1'
 const SPEED_KEY = 'easy_trip_recap_speed_v1'
 const MODES = [{ id: 'cards', label: '圖卡' }, { id: 'video', label: '影片' }, { id: 'text', label: '文字' }] as const
@@ -204,6 +207,8 @@ const showMap = ref(true)
 const coverPick = ref('')
 /** AI 畫的景點（只有拼貼、鐵路用得到） */
 const landmarks = shallowRef<Landmark[]>([])
+const qr = shallowRef<RecapQr>()
+const noQr = () => { try { return localStorage.getItem(QR_KEY) === 'off' } catch { return false } }
 const selected = reactive(new Set<string>())
 const thumbs = reactive<Record<string, string>>({})
 const images = new Map<string, HTMLImageElement | null>()
@@ -230,7 +235,7 @@ const missingPhotos = ref(0)
 /** 已經產生好的檔案（分享要在按下去的當下呼叫，所以先做好） */
 let ready: { key: string; files: File[] } | null = null
 
-const specs = computed(() => availableCards(props.recap, props.text, { myUid: props.myUid, showOthers: showOthers.value }))
+const specs = computed(() => availableCards(props.recap, props.text, { myUid: props.myUid, showOthers: showOthers.value, qr: !!qr.value }))
 const chosen = computed(() => specs.value.filter(s => selected.has(s.id)))
 const hasOthers = computed(() => props.recap.quotes.some(q => q.uid !== props.myUid) || props.recap.days.some(d => d.entries.some(e => e.uid !== props.myUid)))
 
@@ -239,7 +244,7 @@ const canShareVideo = computed(() => canShareType('a.mp4', 'video/mp4'))
 
 const cardData = (): CardData => ({
   recap: props.recap, text: props.text, tripTitle: props.tripTitle, travelers: props.travelers,
-  dateRange: props.dateRange, money: props.money, myUid: props.myUid, showOthers: showOthers.value, showMap: showMap.value, maps, images, cover: coverPick.value || undefined, landmarks: landmarks.value,
+  dateRange: props.dateRange, money: props.money, myUid: props.myUid, showOthers: showOthers.value, showMap: showMap.value, maps, images, cover: coverPick.value || undefined, landmarks: landmarks.value, qr: qr.value,
 })
 
 /** 封面可以選的：地圖＋每天前幾張照片（最多 8 張） */
@@ -270,13 +275,17 @@ async function prepare() {
     photosTotal.value = urls.length
     // 地圖不等：先畫預覽，地圖好了再補畫；字型和照片一起抓
     ensureMap()
-    const [loaded] = await Promise.all([
+    const [loaded, , code] = await Promise.all([
       Promise.all(urls.map(u => loadImage(u).finally(() => { photosDone.value++ }))),
       ensureArt(),
+      // 載不到就少這一張，其他照常
+      qr.value || loadQr().catch(e => { console.warn('QR Code 做不出來', e); return undefined }),
     ])
+    // 跟下面的預設勾選同時放進去，太早放會變成只勾到這一張
+    qr.value = code
     urls.forEach((u, i) => images.set(u, loaded[i]))
     missingPhotos.value = [...images.entries()].filter(([u, im]) => !im && !u.startsWith('data:')).length
-    if (!selected.size) specs.value.forEach(s => selected.add(s.id))
+    if (!selected.size) specs.value.forEach(s => { if (s.kind !== 'end' || !noQr()) selected.add(s.id) })
     // 頁碼、左右相連都照「要分享的那一疊」算；沒勾的照全部的順序
     await drawThumbs()
   } finally {
@@ -453,12 +462,13 @@ watch(() => chosen.value.map(s => s.id).join(), () => { if (props.isOpen && !pre
 // 勾了／取消「也放旅伴的」時，語錄卡會出現或消失：新出現的預設勾選
 watch(specs, (now, before) => {
   const old = new Set((before || []).map(s => s.id))
-  now.forEach(s => { if (!old.has(s.id)) selected.add(s.id) })
+  now.forEach(s => { if (!old.has(s.id) && (s.kind !== 'end' || !noQr())) selected.add(s.id) })
 })
 
 function toggle(id: string) {
   if (selected.has(id)) selected.delete(id)
   else selected.add(id)
+  if (id === 'end') try { localStorage.setItem(QR_KEY, selected.has(id) ? 'on' : 'off') } catch { /* 無痕模式存不了就算了 */ }
 }
 function toggleAll() {
   if (chosen.value.length === specs.value.length) selected.clear()

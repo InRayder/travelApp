@@ -11,6 +11,7 @@ import { box, clamp, DONE, fiber, fitLines, fitSize, grain, inout, lerp, MARKER,
 import { drawLandmark, landmarkOf } from './landmark'
 import { airliner, bench, bus, car, CREAM, ferry, flap, INK, person, platform, poster, railcar, rods, roof, sign, station, travelers, vend, type Traveler } from './railParts'
 import { cloud, col, farMt, ground, hill, house, night, openSea, platformTop, PORTAL, round, sea, seaSpans, track, tunnel, uAt, view, way, type Run } from './railWorld'
+import { drawQr } from '../recapQr'
 import { coverTitle, dayStory, people } from './story'
 
 const LINE = ['#D8392F', '#2A7FB5', '#E39A22', '#4F8F5B', '#8A5A9E']
@@ -348,11 +349,12 @@ function drawStation(c: Ctx, st: Stage, i: number, p: number, t: number) {
         return
     }
     if (spec.kind === 'day') { dayStop(c, st, i, p, t, team); return }
-    const heads = { ratings: ['愛店與雷點', ''], summary: ['這趟的小結', ''], awards: ['旅伴獎項', ''], quote: ['旅伴語錄', ''] } as const
+    const heads = { ratings: ['愛店與雷點', ''], summary: ['這趟的小結', ''], awards: ['旅伴獎項', ''], quote: ['旅伴語錄', ''], end: ['下一站', ''] } as const
     roof(c, 60, W - 60, y, H, heads[spec.kind][0], clipChars(d.recap.title || '', 12), LINE[2])
     const top = y + 92, bh = H * (T ? 0.46 : 0.47)
     if (spec.kind === 'ratings') favorites(c, st, p, top, bh)
     else if (spec.kind === 'awards') awards(c, st, p, top, bh)
+    else if (spec.kind === 'end') nextStop(c, st, p, top, bh)
     else letter(c, st, spec, p, top, bh)
     crowd(c, st, i, t, team, [430, 540, 650, 760, 320], i % 2 ? { x: 215, w: 80, draw: (x, py) => bench(c, x, py) } : { x: W - 190, w: 40, draw: (x, py) => vend(c, x, py) })
 }
@@ -503,6 +505,23 @@ function letter(c: Ctx, st: Stage, spec: CardSpec, p: number, top: number, bh: n
     if (signed) text(c, `— ${signed}`, W - x, top + bh - 46, { s: 36, w: 500, c: '#4B5F68', al: 'right', a: seg(p, 1.4, 0.3) })
 }
 
+/** 最後一張：看板上貼 QR Code */
+function nextStop(c: Ctx, st: Stage, p: number, top: number, bh: number) {
+    const { d, h: H } = st, qr = d.qr
+    board(c, H, top, bh, CREAM, '#5E3A33')
+    text(c, '下一站，換你出發', W / 2, top + 112, { s: 78, w: 400, f: MARKER, c: LINE[0], al: 'center', a: seg(p, 0.2, 0.3) })
+    const size = Math.min(600, bh - 230), y = top + 140
+    if (!qr) return
+    c.save()
+    c.globalAlpha = seg(p, 0.5, 0.3)
+    c.fillStyle = '#FFFFFF'
+    box(c, W / 2 - size / 2, y, size, size, 10)
+    c.fill()
+    drawQr(c, qr, W / 2 - size / 2, y, size, INK)
+    c.restore()
+    text(c, qr.host, W / 2, y + size + 50, { s: 32, w: 600, c: '#4B5F68', al: 'center', a: seg(p, 0.8, 0.3) })
+}
+
 /** 花費：晚上的城市，大樓的高度就是花費的比例 */
 function nightCity(c: Ctx, st: Stage, p: number) {
     const { d, h: H } = st, T = tall(H), s = d.recap.spend, cats = topSpend(d.recap), total = d.money(s.total), y = H * (T ? 0.1 : 0.075), by = H * 0.79
@@ -597,7 +616,8 @@ function captions(c: Ctx, st: Stage, i: number, p: number) {
         const s = dayStory(d, spec.day!), more = s.photos.length ? s.places.filter(x => x !== s.place).slice(0, 3).join('、') : ''
         const words = s.quote || more
         if (words) caption(c, H, twoLines(c, words), p)
-    } else if (spec.kind === 'spend') {
+    } else if (spec.kind === 'end') caption(c, H, ['這趟用 Easy Trip 排的'], p)
+    else if (spec.kind === 'spend') {
         const cats = topSpend(d.recap), x0 = W / 2 - (cats.length * 241 - 39) / 2, y = H * 0.9
         cats.forEach((cat, j) => text(c, clipChars(cat.name, 5), x0 + j * 241 + 101, y, { s: 42, c: '#fff', al: 'center' }))
         text(c, d.travelers.length > 1 ? `每人 ${d.money(d.recap.spend.perPerson)}` : `每天 ${d.money(d.recap.spend.perDay)}`, W / 2, y + 76, { s: 44, c: GOLD, al: 'center' })

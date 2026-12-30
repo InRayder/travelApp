@@ -9,7 +9,7 @@
 import type { Recap } from './recap'
 import type { RecapText } from '../services/recapAi'
 
-export type CardKind = 'cover' | 'stats' | 'day' | 'ratings' | 'spend' | 'summary' | 'awards' | 'quote'
+export type CardKind = 'cover' | 'stats' | 'day' | 'ratings' | 'spend' | 'summary' | 'awards' | 'quote' | 'end'
 
 export interface CardSpec {
     id: string
@@ -114,7 +114,7 @@ export function clipSentences(s: string, n: number): string {
 }
 
 /** 這趟可以做哪幾張圖卡（依順序）。一頁一個重點：小結和獎項分開，語錄一人一張 */
-export function availableCards(recap: Recap, text: RecapText | null, opts: { myUid?: string; showOthers?: boolean } = {}): CardSpec[] {
+export function availableCards(recap: Recap, text: RecapText | null, opts: { myUid?: string; showOthers?: boolean; qr?: boolean } = {}): CardSpec[] {
     if (recap.empty) return []
     const out: CardSpec[] = [
         { id: 'cover', kind: 'cover', label: '封面' },
@@ -128,6 +128,7 @@ export function availableCards(recap: Recap, text: RecapText | null, opts: { myU
     if (text?.summary) out.push({ id: 'summary', kind: 'summary', label: '小結' })
     if (text?.awards.length) out.push({ id: 'awards', kind: 'awards', label: '旅伴獎項' })
     visibleQuotes(recap, opts).forEach(q => out.push({ id: `quote-${q.uid}`, kind: 'quote', label: `語錄・${q.name}`, uid: q.uid }))
+    if (opts.qr) out.push({ id: 'end', kind: 'end', label: 'QR Code' })
     return out
 }
 

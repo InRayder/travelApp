@@ -23,6 +23,14 @@ describe('回顧圖卡', () => {
         expect(all.length).toBeGreaterThan(1)
     })
 
+    it('QR Code 算好了才有那張，而且放最後；沒資料的行程不放', () => {
+        const opts = { myUid: 'me', showOthers: true, qr: true }
+        const all = ids(availableCards(recap, EXAMPLE_RECAP_TEXT, opts))
+        expect(all[all.length - 1]).toBe('end')
+        expect(all.filter(i => i === 'end')).toHaveLength(1)
+        expect(availableCards({ ...recap, empty: true }, null, opts)).toEqual([])
+    })
+
     it('沒有 AI 文字就沒有小結卡；只放自己的語錄、自己沒寫就沒有語錄卡', () => {
         const noAi = ids(availableCards(recap, null, { myUid: 'me' }))
         expect(noAi).not.toContain('summary')
