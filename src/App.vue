@@ -19,7 +19,7 @@
       >
         <font-awesome-icon :icon="readOnly.icon" class="text-xs" />{{ readOnly.text }}<span v-if="readOnly.unlock" class="ml-auto underline">解除封存</span>
       </component>
-      <div v-if="exampleBand" class="bg-[#FDFCF6] px-3.5 pt-1.5 pb-1"><ExampleBand /></div>
+      <div v-if="exampleBand" class="bg-[#FDFCF6] px-3.5 pt-1.5 pb-1"><ExampleBand @again="store.openFirstScreen()" /></div>
     </div>
     <div v-if="!isPhone && !isFullPage" class="no-print shrink-0 flex"><TabletNav :mode="layoutMode" /></div>
     <div class="view-port flex-1 min-w-0 overflow-hidden relative"> <!-- 內距由視圖處理 (Padding handled by views) -->
@@ -40,7 +40,7 @@
       >
         <font-awesome-icon :icon="readOnly.icon" class="text-[11px]" />{{ readOnly.text }}<span v-if="readOnly.unlock" class="underline">解除</span>
       </component>
-      <div v-if="exampleBand && !isPhone" class="no-print absolute left-3 z-30" :class="layoutMode === 'tablet-portrait' ? 'bottom-28' : 'bottom-3'"><ExampleBand /></div>
+      <div v-if="exampleBand && !isPhone" class="no-print absolute left-3 z-30" :class="layoutMode === 'tablet-portrait' ? 'bottom-28' : 'bottom-3'"><ExampleBand @again="store.openFirstScreen()" /></div>
     </div>
     
     <div class="no-print"><GlobalNotification /><ScopeSheet /></div>
@@ -136,7 +136,7 @@ import { listImportOpen } from './composables/useListImport'
 import TicketBox from './components/ticket/TicketBox.vue'
 import ParkSheet from './components/parked/ParkSheet.vue'
 import MeetSheet from './components/meet/MeetSheet.vue'
-import { FIRST_PATH, checkReady, endFirstRun, firstRun, holdInstall, loadFirstRun, onTrial, startFirstRun, type FirstChoice } from './services/firstRun'
+import { FIRST_PATH, checkReady, endFirstRun, position, firstRun, holdInstall, loadFirstRun, onTrial, startFirstRun, type FirstChoice } from './services/firstRun'
 import { letterBox, startSecret } from './services/secret'
 import { soloBox, startSolo } from './services/solo'
 import ShowCards from './components/showcard/ShowCards.vue'
@@ -176,13 +176,16 @@ const onFoolsStarted = () => {
   markFoolsFound()
   if (fools.from === 'day') markFoolsSeen(new Date())
 }
+let leavingFirst = false
 const closeIntro = async (go?: FirstChoice) => {
+  leavingFirst = true
   if (!store.onboardingReplay) {
     // 先換好頁再收起來，才不會閃一下行程頁；換頁失敗（沒網路）就留在行程頁
     await startFirstRun(go).catch(e => console.warn('[firstRun]', e))
     if (go) await router.push(FIRST_PATH[go]).catch(() => {})
   }
   store.completeOnboarding()
+  leavingFirst = false
 }
 /** 排好第一趟自己的行程才問，問一次；瀏覽器的安裝提示這次也不再跳 */
 const ReadySheet = defineAsyncComponent({
@@ -288,6 +291,8 @@ const readOnly = computed(() => {
 
 /** 還在看範例行程：頁首下面放一條「換成我的」 */
 const exampleBand = computed(() => onTrial.value && !readOnly.value && !isFullPage.value && !isCrossTrip.value && !store.isOnboardingOpen)
+// 手機的返回鍵一路退回去，也會回到第一個畫面
+router.afterEach(() => { if (onTrial.value && firstRun.from >= 0 && position() === firstRun.from && !leavingFirst) store.openFirstScreen() })
 watch(() => [route.path, tripListStore.activeTripId], () => checkReady(route.path), { flush: 'post' })
 
 const handleInstallPrompt = (e: Event) => {

@@ -377,7 +377,10 @@ export const useTripStore = defineStore('trip', {
         },
         // Onboarding Actions
         checkOnboarding() {
-            if (localStorage.getItem('has_seen_onboarding_v1')) return
+            if (!localStorage.getItem('has_seen_onboarding_v1')) this.openFirstScreen()
+        },
+        /** 第一次打開，或試完一個回來試別的 */
+        openFirstScreen() {
             this.onboardingReplay = false
             this.isOnboardingOpen = true
         },

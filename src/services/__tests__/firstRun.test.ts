@@ -71,4 +71,24 @@ describe('第一次用', () => {
         expect(list.isPristineExample(list.activeTripId)).toBe(true)
         expect(Object.keys(localStorage).some(k => k.startsWith('easy_trip_secret_v1:'))).toBe(false)
     })
+
+    it('試完一個可以回來試別的：記過帳、重新打開之後，一起玩還是能試玩，回來再按接著同一局', async () => {
+        const { store } = boot()
+        await startFirstRun('expense')
+        const { at } = firstRun
+        store.expenses.push({ item: '拉麵', amount: 980, currency: 'JPY', category: 'food', payer: store.travelers[0] } as never)
+        store.saveData()
+        Object.assign(firstRun, { trip: '', at: '', tried: [] })
+        loadFirstRun()
+        startSecret({ letter: () => {}, ask: () => {}, reveal: () => {} })
+        expect(secret.kind).toBe('local')
+        await startFirstRun('play')
+        expect([secret.kind, Object.keys(secret.days).length]).toEqual(['demo', 1])
+        expect([firstRun.tried, firstRun.at]).toEqual([['expense', 'play'], at])
+        const day = Object.values(secret.days)[0]
+        await startFirstRun('today')
+        expect(firstRun.today).toBe(true)
+        await startFirstRun('play')
+        expect([Object.values(secret.days)[0], firstRun.today]).toEqual([day, false])
+    })
 })

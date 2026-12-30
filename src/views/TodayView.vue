@@ -423,6 +423,8 @@ const passportLine = computed(() => {
   return `${t.countries} 個國家・${t.cities} 座城市・${t.days} 天旅行`
 })
 const previewIndex = ref<number | null>(pretend.value ? 0 : null)
+// 回第一個畫面再按一次「看今天」：從第一天重新看
+watch(pretend, on => { if (on) { previewIndex.value = 0; now.value = clock() } })
 const stopPreview = () => { firstRun.today = false; previewIndex.value = null; now.value = clock() }
 const dayIndex = computed(() => phase.value.phase === 'during' ? phase.value.dayIndex : (previewIndex.value ?? -1))
 const activeDay = computed(() => store.days[dayIndex.value] || null)

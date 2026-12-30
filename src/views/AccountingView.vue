@@ -22,7 +22,7 @@
 
 <script setup lang="ts">
 import { alsoGone } from '../composables/useScope'
-import { ref, onMounted } from 'vue'
+import { ref, onMounted, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useTripStore } from '../stores/trip.ts'
 import ExpenseModal from '../components/ExpenseModal.vue'
@@ -60,12 +60,14 @@ const openAddExpense = () => {
 // Android 捷徑「記一筆」：/accounting?add=1
 const route = useRoute()
 const router = useRouter()
-onMounted(() => {
-  if (route.query.add === '1') {
-    openAddExpense()
-    router.replace({ path: route.path })
-  }
-})
+const addFromLink = () => {
+  if (route.query.add !== '1') return
+  openAddExpense()
+  void router.replace({ path: route.path })
+}
+onMounted(addFromLink)
+// 已經在這一頁，又從別的地方按「記一筆」
+watch(() => route.query.add, addFromLink)
 
 const openEditExpense = (exp: Expense, idx: number) => {
   if (expenseModalOpen.value && !isPhone.value) {

@@ -11,6 +11,7 @@
       <button v-for="c in CHOICES" :key="c.id" type="button" class="fs-row" :disabled="busy" :data-test="`first-${c.id}`" @click="emit('go', c.id)">
         <span :style="{ background: c.bg }" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" v-html="c.icon"></svg></span>
         <span class="fs-name"><b>{{ c.name }}</b><small>{{ c.note }}</small></span>
+        <span v-if="firstRun.tried.includes(c.id)" class="fs-tried">試過了</span>
       </button>
       <button type="button" class="fs-main" :disabled="busy" data-test="first-plan" @click="emit('go', 'plan')">排我的行程</button>
       <button type="button" class="fs-film" :disabled="busy" data-test="first-film" @click="emit('film')">先看阿琵的影片，{{ TOTAL }} 秒</button>
@@ -21,7 +22,7 @@
 
 <script setup lang="ts">
 import { nextTick, onBeforeUnmount, onMounted, ref } from 'vue'
-import type { FirstChoice } from '../../services/firstRun'
+import { firstRun, type FirstChoice } from '../../services/firstRun'
 import { BOARD_TEXT, STILL_AT, airportArt, makeBoard, makeSky } from './airport'
 import { TOTAL } from './scenes'
 import './first.css'

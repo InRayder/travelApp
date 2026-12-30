@@ -1,10 +1,10 @@
 /** 第一次用：先在範例行程上試，排好自己的行程之後才問加到主畫面和登入。舊用戶沒有這個記號，什麼都不會出現 */
-import { computed, reactive } from 'vue'
+import { computed, nextTick, reactive } from 'vue'
 import { EXAMPLE_TRIP } from '../data/exampleTrip'
 import { useAuthStore } from '../stores/auth'
 import { useTripStore } from '../stores/trip'
 import { useTripListStore } from '../stores/tripList'
-import { secretPeople, secretToday, setSecretOn, startSecretDay } from './secret'
+import { playDemo, secret, secretPeople, secretToday, setSecretOn, startSecretDay } from './secret'
 
 /** 第一個畫面選了什麼 */
 export type FirstChoice = 'today' | 'expense' | 'play' | 'plan'
@@ -18,30 +18,48 @@ export const firstRun = reactive({
   at: '',
   /** 今天頁假裝在旅途中（只在這次打開） */
   today: false,
+  /** 試過哪幾個，第一個畫面打勾 */
+  tried: [] as FirstChoice[],
+  /** 從瀏覽紀錄的第幾頁進來的：按手機的返回鍵退到這裡，就回第一個畫面 */
+  from: -1,
   /** 「行程排好了」開著 */
   ready: false,
 })
+
+/** 瀏覽紀錄的第幾頁（vue-router 記的） */
+export const position = (): number => (window.history.state as { position?: number } | null)?.position ?? -1
 
 export function loadFirstRun() {
   try { Object.assign(firstRun, JSON.parse(localStorage.getItem(KEY) || '{}')) } catch { /* 壞了就當沒有 */ }
 }
 export async function startFirstRun(go?: FirstChoice) {
   const list = useTripListStore()
-  if (!list.isPristineExample(list.activeTripId)) return
-  Object.assign(firstRun, { trip: list.activeTripId, at: new Date().toISOString(), today: go === 'today' })
-  localStorage.setItem(KEY, JSON.stringify({ trip: firstRun.trip, at: firstRun.at }))
+  if (!onTrial.value) {
+    if (!list.isPristineExample(list.activeTripId)) return
+    Object.assign(firstRun, { trip: list.activeTripId, at: new Date().toISOString(), tried: [] })
+  }
+  firstRun.today = go === 'today'
+  firstRun.from = position()
+  if (go && go !== 'plan' && !firstRun.tried.includes(go)) firstRun.tried.push(go)
+  localStorage.setItem(KEY, JSON.stringify({ trip: firstRun.trip, at: firstRun.at, tried: firstRun.tried }))
   if (go === 'play') await playExample()
 }
 export function endFirstRun() {
-  Object.assign(firstRun, { trip: '', at: '', today: false, ready: false })
+  Object.assign(firstRun, { trip: '', at: '', today: false, tried: [], from: -1, ready: false })
+  playDemo.value = ''
   localStorage.removeItem(KEY)
 }
 
 /** 範例行程直接開一局「一個臥底」，不存 */
 async function playExample() {
+  if (secret.kind !== 'demo') {
+    playDemo.value = firstRun.trip
+    await nextTick()
+  }
   await setSecretOn(true)
   const day = secretToday(new Date())
-  if (day) await startSecretDay(day.date, 'spy', secretPeople.value.map(p => p.uid))
+  // 回來再按一次：接著玩剛剛那局
+  if (day && !secret.days[day.date]) await startSecretDay(day.date, 'spy', secretPeople.value.map(p => p.uid))
 }
 
 /** 還在看範例：上面放「這是範例行程，換成我的」。改了名稱或日期，就是要拿來當自己的，不再提 */
