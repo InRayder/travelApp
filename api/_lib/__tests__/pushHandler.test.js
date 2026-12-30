@@ -112,6 +112,20 @@ describe('旅途提醒：伺服器依雲端行程重排', () => {
         expect(store.get('pushPrefs/amy').tripId).toBeNull()
     })
 
+    it('行程在回收桶：連擁有者的提醒都停，還原後重排', async () => {
+        await call('subscribe', { uid: 'amy', body: { subscription: SUB, reminders: [], tripId: 't1' } })
+        const main = store.get('trips/t1')
+        store.set('pushMeta/daily', { date: '2000-01-01' })
+        vi.setSystemTime(Date.UTC(2027, 0, 1, 19, 0))
+        store.set('trips/t1', { ...main, memberIds: ['amy'], trashed: { at: 'x', memberIds: ['amy', 'ben'] } })
+        await call('tick', { secret: 'cron' })
+        expect(remindersOf('amy')).toHaveLength(0)
+        expect(store.get('pushPrefs/amy').tripId).toBe('t1')
+        store.set('trips/t1', main)
+        await call('tripChanged', { uid: 'ben', body: { tripId: 't1' } })
+        expect(remindersOf('amy').length).toBeGreaterThan(0)
+    })
+
     it('排程：4 分鐘內要到的先送；台灣 3 點順便全部重排一次', async () => {
         await call('subscribe', { uid: 'amy', body: { subscription: SUB, reminders: [], tripId: 't1' } })
         vi.setSystemTime(Date.UTC(2027, 0, 3, 19, 0)) // 台灣 1/4 03:00

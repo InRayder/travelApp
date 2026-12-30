@@ -174,7 +174,7 @@ describe('SettingsModal', () => {
         store.loadExampleData()
         const wrapper = await mountSettings()
         await clickTab(wrapper, '系統')
-        await clickButton(wrapper, '清空所有資料')
+        await clickButton(wrapper, '清空這趟的內容')
 
         const confirm = wrapper.findComponent(ConfirmModal)
         expect(confirm.props('isOpen')).toBe(true)
@@ -185,7 +185,7 @@ describe('SettingsModal', () => {
         expect(store.days).toEqual([])
         expect(wrapper.emitted('close')).toHaveLength(1)
         expect(confirm.props('isOpen')).toBe(true)
-        expect(confirm.props('message')).toBe('資料已清空')
+        expect(confirm.props('message')).toContain('已清空')
     })
 
     it('系統分頁：貼上文字匯入', async () => {

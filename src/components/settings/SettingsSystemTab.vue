@@ -137,7 +137,7 @@
     <hr class="border-gray-100 mb-3">
 
     <button @click="handleReset" data-setting="reset" class="w-full py-3 rounded-xl bg-red-50 text-red-500 font-bold hover:bg-red-100 flex items-center justify-center gap-2 text-sm">
-      <font-awesome-icon icon="fa-solid fa-trash-can" /> 清空所有資料
+      <font-awesome-icon icon="fa-solid fa-trash-can" /> 清空這趟的內容
     </button>
   </div>
 </template>
@@ -146,6 +146,8 @@
 import { ref, computed } from 'vue'
 import { flattenLists } from '../../utils/listSplit'
 import { useTripStore, getTripStorageKey } from '../../stores/trip'
+import { LEGACY_TRIP_ID, useTripListStore } from '../../stores/tripList'
+import { keepCopyInTrash, TRASH_DAYS } from '../../services/trash'
 import { EXCEL_PROMPT, PRO_PLANNER_PROMPT } from '../../data/tripImportPrompts'
 import { backupFileName, formatTripBackup, prepareBackupForImport } from '../../utils/tripBackup'
 import { useSettingsDialog } from './dialog'
@@ -153,25 +155,34 @@ import { useSettingsDialog } from './dialog'
 const emit = defineEmits<{ close: [] }>()
 
 const store = useTripStore()
+const tripList = useTripListStore()
 const dialog = useSettingsDialog()
 
 // ============================================
 // 清空 / 範例資料
 // ============================================
 const handleReset = () => {
-  if (!store.guardArchived()) return
-  dialog.open('清空資料', '確定要清空所有資料嗎？此動作將刪除所有行程與設定且無法復原。', () => {
+  if (!store.guardEdit()) return
+  const shared = (tripList.activeTrip?.memberCount || 1) > 1 ? '這是共用行程，旅伴看到的也會清空。\n' : ''
+  dialog.open('清空這趟的內容', `「${store.title}」的行程、記帳、攻略、票券、旅伴名單和行程設定都會清空，其他趟不受影響。\n${shared}清空前的內容會留一份在「我的行程」的回收桶，${TRASH_DAYS} 天內可以還原。`, () => {
+    try {
+      keepCopyInTrash(store.id || LEGACY_TRIP_ID)
+    } catch (e) {
+      console.warn('[trash] 清空前沒有留到一份', e)
+      dialog.openAlert('這台裝置的空間不夠，沒辦法先留一份，所以沒有清空。可以先匯出備份，再到回收桶永久刪除不要的行程。')
+      return
+    }
     store.clearData()
-    dialog.openAlert('資料已清空')
+    dialog.openAlert('已清空。要拿回來，到「我的行程 → 回收桶」按還原')
     emit('close')
   })
 }
 
 const handleLoadExample = () => {
-  if (!store.guardArchived()) return
-  dialog.open(`載入範例`, `確定要載入福岡範例行程嗎？目前的資料將被覆蓋。`, () => {
-    store.loadExampleData()
-    dialog.openAlert(`範例行程已載入`)
+  dialog.open('載入範例', '會新增一趟福岡範例行程並打開它，你現在的行程不會變。', () => {
+    // 新的一趟還沒有內容，loadData 會放進範例
+    store.loadData(tripList.createTrip('範例行程'))
+    dialog.openAlert('範例行程已新增。要回到原本的，到「我的行程」切換')
     emit('close')
   })
 }

@@ -113,13 +113,15 @@ async function recomputeTrip(db, tripId, now = Date.now()) {
     const prefsSnap = await db.collection('pushPrefs').where('tripId', '==', tripId).get()
     if (prefsSnap.empty) return 0
     const trip = await loadTrip(db, tripId)
+    // 在回收桶：先停掉提醒，偏好留著，還原後會重排
+    const trashed = !!(await db.doc(`trips/${tripId}`).get()).data()?.trashed
     let users = 0
     for (const d of prefsSnap.docs) {
         const uid = d.id
         const p = d.data()
         if (!trip || !trip.memberIds.includes(uid)) {
             await replaceReminders(db, uid, [])
-            await d.ref.update({ tripId: null })
+            if (!trashed) await d.ref.update({ tripId: null })
             continue
         }
         const zone = destinationTimeZone(trip.destinationId, p.homeZone)
@@ -150,7 +152,7 @@ const TRIP_ID = /^[A-Za-z0-9_-]{1,80}$/
 async function isMember(db, tripId, uid) {
     if (!TRIP_ID.test(String(tripId || ''))) return false
     const snap = await db.doc(`trips/${tripId}`).get()
-    return snap.exists && (snap.data()?.memberIds || []).includes(uid)
+    return snap.exists && !snap.data()?.trashed && (snap.data()?.memberIds || []).includes(uid)
 }
 
 export default async function handler(req, res) {

@@ -76,7 +76,7 @@ const MENU_TRIPS = 8
 async function chosenTrip(db, link, now) {
     if (!link.tripId) return null
     const main = (await db.doc(`trips/${link.tripId}`).get()).data()
-    if (!main?.memberIds?.includes(link.uid) || !validStart(main.startDate)) return null
+    if (!main?.memberIds?.includes(link.uid) || main.trashed || !validStart(main.startDate)) return null
     const trip = await loadTrip(db, link.tripId, main)
     return trip.days.length && tripClock(trip, now, link.homeZone).phase !== 'after' ? trip : null
 }
@@ -242,6 +242,8 @@ async function groupTrip(db, groupRef) {
     const main = (await db.doc(`trips/${group.tripId}`).get()).data()
     await dropGroupName(groupRef, group)
     if (canEditTrip(main, group.uid)) return { group, main }
+    // 在回收桶：先當作沒有，還原後不用重新設定
+    if (main?.trashed) return null
     await groupRef.delete()
     return null
 }

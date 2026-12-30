@@ -4,7 +4,7 @@ import { setActivePinia, createPinia } from 'pinia'
 
 const push = vi.fn()
 vi.mock('vue-router', () => ({ useRouter: () => ({ push }), useRoute: () => ({ query: {} }) }))
-vi.mock('../../services/cloudSync', () => ({ uploadLocalTrip: vi.fn(), deleteTrip: vi.fn(), getCloudUser: () => null, flushPending: vi.fn() }))
+vi.mock('../../services/cloudSync', async orig => ({ ...await orig<any>(), uploadLocalTrip: vi.fn(), getCloudUser: () => null, flushPending: vi.fn() }))
 
 import TripSwitcherModal from '../TripSwitcherModal.vue'
 import ArchiveModal from '../ArchiveModal.vue'
@@ -33,6 +33,41 @@ describe('TripSwitcherModal 新增行程', () => {
         await wrapper.find('[data-test="copy-trip-open"]').trigger('click')
         expect(copyDialog.open).toBe(true)
         expect(wrapper.emitted('close')).toBeTruthy()
+    })
+})
+
+describe('TripSwitcherModal 回收桶', () => {
+    it('刪除後進回收桶，內容還在；還原後回到清單；永久刪除才清掉', async () => {
+        const list = useTripListStore()
+        const base = { ownerId: 'local', collaborators: [], createdAt: '', updatedAt: '' }
+        list.trips = [{ ...base, id: 'now', title: '現在的' }, { ...base, id: 'old', title: '去年的' }]
+        list.activeTripId = 'now'
+        const key = 'easy_trip_data_v7:old'
+        localStorage.setItem(key, JSON.stringify({ title: '去年的', startDate: '2020-01-01', days: [{ events: [] }] }))
+        const w = mount(TripSwitcherModal, { props: { isOpen: false }, global: { stubs: { 'font-awesome-icon': true, transition: false } } })
+        await w.setProps({ isOpen: true })
+        expect(w.find('[data-test="trash-group"]').exists()).toBe(false)
+        const confirm = async (text: string) => {
+            await w.findAll('button').filter(b => b.text() === text).pop()!.trigger('click')
+            await flushPromises()
+        }
+        const remove = async () => { await w.findAll('[aria-label="刪除行程"]')[1].trigger('click'); expect(w.text()).toContain('30 天內可以還原'); await confirm('刪除') }
+
+        await remove()
+        expect(list.trips.map(t => t.id)).toEqual(['now'])
+        expect(localStorage.getItem(key)).toBeTruthy()
+        await w.find('[data-test="trash-group"]').trigger('click')
+        expect(w.find('[data-test="trash-old"]').text()).toContain('30 天後永久刪除')
+        await w.find('[data-test="trash-restore-old"]').trigger('click')
+        await flushPromises()
+        expect(list.trips.map(t => t.id)).toEqual(['now', 'old'])
+        expect(list.trash).toEqual([])
+
+        await remove()
+        await w.find('[data-test="trash-purge-old"]').trigger('click')
+        await confirm('永久刪除')
+        expect(localStorage.getItem(key)).toBeNull()
+        expect(list.trash).toEqual([])
     })
 })
 

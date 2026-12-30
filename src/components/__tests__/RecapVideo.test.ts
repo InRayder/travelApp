@@ -45,8 +45,8 @@ describe('回顧影片', () => {
         expect(w.find('[data-test="recap-share-size-post"]').exists()).toBe(false)
         await w.find('[data-test="recap-video-make"]').trigger('click')
         await vi.waitFor(() => expect(w.find('[data-test="recap-video-done"]').exists()).toBe(true))
-        // 預設是桌上拼貼、標準速度，整格自己畫
-        expect(render.mock.calls[0][0]).toMatchObject({ cards: 3, sec: 4 })
+        // 預設是桌上拼貼、標準速度，整格自己畫；最後一張是 QR Code
+        expect(render.mock.calls[0][0]).toMatchObject({ cards: 4, sec: 4 })
         expect(render.mock.calls[0][0].frame).toBeTypeOf('function')
         await w.find('[data-test="recap-video-speed-slow"]').trigger('click')
         expect(w.find('[data-test="recap-video-done"]').exists()).toBe(false)
@@ -56,6 +56,17 @@ describe('回顧影片', () => {
         await w.find('[data-test="recap-share-theme-night"]').trigger('click')
         expect(w.find('[data-test="recap-video-done"]').exists()).toBe(false)
         expect(URL.revokeObjectURL).toHaveBeenCalledWith('blob:v')
+    })
+
+    it('QR Code 那張預設會放；取消勾選後，下次打開也不放，其他張照常勾好', async () => {
+        const on = (w: Awaited<ReturnType<typeof open>>) => w.findAll('[data-test^="recap-share-card-"]').map(c => c.attributes('aria-pressed'))
+        const w = await open()
+        expect(on(w)).toEqual(['true', 'true', 'true', 'true'])
+        await w.find('[data-test="recap-share-card-end"]').trigger('click')
+        const again = await open()
+        expect(on(again)).toEqual(['true', 'true', 'true', 'false'])
+        await again.find('[data-test="recap-share-card-end"]').trigger('click')
+        expect(on(await open())).toEqual(['true', 'true', 'true', 'true'])
     })
 
     it('取消會停下來，不留錯誤；失敗會說怎麼辦', async () => {

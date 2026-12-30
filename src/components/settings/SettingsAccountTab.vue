@@ -150,7 +150,8 @@ import { computed, inject, ref } from 'vue'
 import { withWait } from '../../composables/useWait'
 import { useAuthStore } from '../../stores/auth'
 import { useTripListStore } from '../../stores/tripList'
-import { cloudListState, deleteTrip, localOnlyTrips, syncState, uploadLocalTrip, watchCloudTrips } from '../../services/cloudSync'
+import { trashTrip, TRASH_DAYS } from '../../services/trash'
+import { cloudListState, localOnlyTrips, syncState, uploadLocalTrip, watchCloudTrips } from '../../services/cloudSync'
 import { useTripStore } from '../../stores/trip'
 import { SETTINGS_DIALOG_KEY } from './dialog'
 
@@ -186,13 +187,13 @@ const refresh = async () => {
 const confirmDeleteCloud = (id: string, title: string) => {
   const run = async () => {
     try {
-      await withWait('正在刪除行程', () => deleteTrip(id))
+      await withWait('正在刪除行程', () => trashTrip(id))
     } catch (e: any) {
       dialog?.openAlert('刪除失敗：' + (e?.message || e))
     }
   }
   if (dialog) {
-    dialog.open('從雲端刪除行程', `確定要刪除「${title}」嗎？刪除後所有登入同一帳號的裝置都會一起消失，旅行手札也會刪掉，且無法復原。`, () => { void run() })
+    dialog.open('刪除行程', `「${title}」會移到「我的行程」的回收桶，你的其他裝置和旅伴都會看不到。${TRASH_DAYS} 天內可以還原，之後會永久刪除。`, () => { void run() })
   }
 }
 

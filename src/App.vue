@@ -204,6 +204,7 @@ import { captureAiInviteFromUrl, clearPendingAiInvite, pendingAiInvite } from '.
 import { aiAccess, redeemAiInvite } from './services/aiProxy'
 import { useNotificationStore } from './stores/notification'
 import { useAuthStore } from './stores/auth'
+import { sweepTrash } from './services/trash'
 import { onTripUploaded, syncActiveTrip, syncState } from './services/cloudSync'
 import { loadLine, unseenItems, wasLinked } from './services/lineLink'
 import { APP_NAMES } from '../shared/connector'
@@ -292,6 +293,7 @@ function stripInviteParams() {
 onMounted(() => {
   // 先讀取（或建立）多行程索引，取得目前作用中的行程 id，再載入該行程的實際資料
   tripListStore.loadIndex()
+  void sweepTrash()
   // 從旅伴動態通知打開（?trip=）：先切到那個行程
   const fromPush = new URLSearchParams(location.search).get('trip')
   if (fromPush && tripListStore.trips.some(t => t.id === fromPush)) tripListStore.setActiveTrip(fromPush)

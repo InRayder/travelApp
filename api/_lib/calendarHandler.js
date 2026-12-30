@@ -48,7 +48,7 @@ function sendText(res, status, text) {
 async function memberTrip(db, tripId, uid) {
     const snap = await db.doc(`trips/${tripId}`).get()
     const data = snap.exists ? snap.data() : null
-    return (data?.memberIds || []).includes(uid) ? data : null
+    return !data?.trashed && (data?.memberIds || []).includes(uid) ? data : null
 }
 
 /** 行事曆軟體來抓。資料庫出錯要回 503，回 404 有些軟體會把整份行事曆拿掉 */
@@ -60,6 +60,8 @@ async function serveFeed(res, db, key, now = Date.now()) {
     if (!feed) return gone()
     const main = await memberTrip(db, feed.tripId, feed.uid)
     if (!main) {
+        // 在回收桶：先抓不到，網址留著，還原後同一條還能用
+        if ((await db.doc(`trips/${feed.tripId}`).get()).data()?.trashed) return gone()
         await ref.delete()
         return gone()
     }
