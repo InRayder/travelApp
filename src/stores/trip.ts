@@ -377,7 +377,11 @@ export const useTripStore = defineStore('trip', {
         },
         // Onboarding Actions
         checkOnboarding() {
-            if (!localStorage.getItem('has_seen_onboarding_v1')) this.openFirstScreen()
+            if (localStorage.getItem('has_seen_onboarding_v1')) return
+            // 已經加入朋友的行程、拿了離線版、登入拿回自己的：有真的行程了，不用再試範例
+            const list = useTripListStore()
+            if (list.trips.length === 1 && list.isPristineExample(list.activeTripId)) this.openFirstScreen()
+            else this.completeOnboarding()
         },
         /** 第一次打開，或試完一個回來試別的 */
         openFirstScreen() {

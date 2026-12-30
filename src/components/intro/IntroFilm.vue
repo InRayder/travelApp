@@ -5,7 +5,7 @@
     <div class="if-stage">
       <div v-show="step === 'film'" ref="filmEl" class="absolute inset-0" @click="onFilmClick"></div>
 
-      <FirstScreen v-if="step === 'cover' && !replay" :still="still" :busy="leaving" @go="choose" @film="depart(false)" />
+      <FirstScreen v-if="step === 'cover' && !replay" :still="still" :busy="leaving" :watched="watched" @go="choose" @film="depart(false)" />
       <div v-else-if="step === 'cover'" class="if-scene if-cover">
         <svg class="if-art" viewBox="0 0 400 500" preserveAspectRatio="xMidYMax meet" aria-hidden="true" v-html="cover"></svg>
         <div class="if-txt">
@@ -148,6 +148,7 @@ function stop() {
 function afterFilm() {
   stop()
   if (props.replay) return finish()
+  watched.value = true
   // 影片下次再看就從頭來
   film.value?.destroy()
   film.value = null
@@ -157,6 +158,8 @@ function afterFilm() {
   root.value?.focus({ preventScroll: true })
 }
 const leaving = ref(false)
+/** 看過影片回來：換一句話，不會像又回到原點 */
+const watched = ref(false)
 function choose(go: FirstChoice) {
   leaving.value = true
   emit('close', go)

@@ -6,28 +6,34 @@
       <canvas :key="rows" ref="board" class="fs-board" role="img" aria-label="出發航班表"></canvas>
     </div>
     <div ref="txt" class="fs-txt">
-      <h1>旅途中，打開就知道</h1>
-      <p class="fs-sub">先用九州 6 天的範例試試看</p>
+      <h1>{{ watched ? '換你了，先試哪一個？' : '旅途中，打開就知道' }}</h1>
+      <p class="fs-sub">{{ watched ? '用九州 6 天的範例，隨便點都沒關係' : '先用九州 6 天的範例試試看' }}</p>
       <button v-for="c in CHOICES" :key="c.id" type="button" class="fs-row" :disabled="busy" :data-test="`first-${c.id}`" @click="emit('go', c.id)">
         <span :style="{ background: c.bg }" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" v-html="c.icon"></svg></span>
         <span class="fs-name"><b>{{ c.name }}</b><small>{{ c.note }}</small></span>
         <span v-if="firstRun.tried.includes(c.id)" class="fs-tried">試過了</span>
       </button>
       <button type="button" class="fs-main" :disabled="busy" data-test="first-plan" @click="emit('go', 'plan')">排我的行程</button>
-      <button type="button" class="fs-film" :disabled="busy" data-test="first-film" @click="emit('film')">先看阿琵的影片，{{ TOTAL }} 秒</button>
+      <div class="fs-links">
+        <button type="button" :disabled="busy" data-test="first-film" @click="emit('film')">{{ watched ? '再看一次影片' : `先看影片，${TOTAL} 秒` }}</button>
+        <button v-if="auth.configured" type="button" :disabled="busy" data-test="first-have" @click="have = true">已經有行程了</button>
+      </div>
     </div>
     <svg ref="art" class="fs-art" viewBox="0 0 400 264" :preserveAspectRatio="`xMidYMax ${side ? 'meet' : 'slice'}`" aria-hidden="true" v-html="scene"></svg>
+    <HaveTrip v-if="have" @close="have = false" />
   </div>
 </template>
 
 <script setup lang="ts">
 import { nextTick, onBeforeUnmount, onMounted, ref } from 'vue'
+import { useAuthStore } from '../../stores/auth'
 import { firstRun, type FirstChoice } from '../../services/firstRun'
 import { BOARD_TEXT, STILL_AT, airportArt, makeBoard, makeSky } from './airport'
+import HaveTrip from './HaveTrip.vue'
 import { TOTAL } from './scenes'
 import './first.css'
 
-const props = defineProps<{ still: boolean; busy?: boolean }>()
+const props = defineProps<{ still: boolean; busy?: boolean; /** 剛看完影片 */ watched?: boolean }>()
 const emit = defineEmits<{ go: [to: FirstChoice]; film: [] }>()
 
 const CHOICES: { id: FirstChoice; name: string; note: string; bg: string; icon: string }[] = [
@@ -36,6 +42,7 @@ const CHOICES: { id: FirstChoice; name: string; note: string; bg: string; icon: 
   { id: 'play', name: '一起玩', note: '找出藏在旅伴裡的臥底', bg: '#D64045', icon: '<path d="M3 6h18v12H3z" fill="currentColor"/><path d="M3.5 6.5L12 13l8.5-6.5" stroke="#D64045" stroke-width="1.7"/><circle cx="12" cy="13.5" r="3" fill="#E6B422"/>' },
 ]
 
+const auth = useAuthStore(), have = ref(false)
 const scene = airportArt()
 const board = ref<HTMLCanvasElement | null>(null), art = ref<SVGSVGElement | null>(null), txt = ref<HTMLElement | null>(null)
 const rowsNow = () => window.innerHeight < 700 ? 2 : 4

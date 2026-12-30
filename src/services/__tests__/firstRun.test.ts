@@ -3,7 +3,7 @@ import { beforeEach, describe, expect, it } from 'vitest'
 import { createPinia, setActivePinia } from 'pinia'
 import { useTripStore } from '../../stores/trip'
 import { useTripListStore } from '../../stores/tripList'
-import { checkReady, endFirstRun, firstRun, holdInstall, loadFirstRun, onTrial, startFirstRun } from '../firstRun'
+import { checkReady, endFirstRun, friendLink, firstRun, holdInstall, loadFirstRun, onTrial, startFirstRun } from '../firstRun'
 import { secret, startSecret } from '../secret'
 
 const boot = () => { const list = useTripListStore(), store = useTripStore(); list.loadIndex(); store.loadData(list.activeTripId); return { list, store } }
@@ -38,20 +38,15 @@ describe('第一次用', () => {
         expect([onTrial.value, holdInstall.value]).toEqual([false, false])
     })
 
-    it('排好第一趟、離開規劃頁才問，只問一次；空白的、別人的不問', async () => {
+    it('排好第一趟、離開規劃頁才問，只問一次；空白的不問', async () => {
         boot()
         await startFirstRun('plan')
-        const { store, list, id } = own()
+        const { store } = own()
         checkReady('/')
         expect(firstRun.ready).toBe(false)
         store.applyPlannedTrip({ startDate: '2027-03-01', days: [[{ title: 'a', time: '10:00' } as never]], guides: {} })
         checkReady('/plan')
         expect(firstRun.ready).toBe(false)
-        const meta = list.trips.find(t => t.id === id)!
-        Object.assign(meta, { cloud: true, ownerId: 'someone' })
-        checkReady('/')
-        expect(firstRun.ready).toBe(false)
-        Object.assign(meta, { cloud: false, ownerId: 'local' })
         expect(holdInstall.value).toBe(true)
         checkReady('/')
         expect(firstRun.ready).toBe(true)
@@ -90,5 +85,37 @@ describe('第一次用', () => {
         expect(firstRun.today).toBe(true)
         await startFirstRun('play')
         expect([Object.values(secret.days)[0], firstRun.today]).toEqual([day, false])
+    })
+
+    it('試到一半加入朋友的行程、拿離線版、登入拿回以前的：流程到這裡結束，不再擋安裝提示', async () => {
+        for (const change of [{ cloud: true, ownerId: 'someone' }, { offline: { code: 'c', tripId: 't', print: '', at: '', version: '' } }, { createdAt: '2020-01-01T00:00:00.000Z' }]) {
+            localStorage.clear()
+            setActivePinia(createPinia())
+            endFirstRun()
+            boot()
+            await startFirstRun('today')
+            const { list, id } = own('朋友的')
+            Object.assign(list.trips.find(t => t.id === id)!, change)
+            checkReady('/')
+            expect([firstRun.trip, firstRun.ready, holdInstall.value]).toEqual(['', false, false])
+        }
+    })
+
+    it('第一個畫面只給手上只有範例的人：已經有行程的直接進 App，之後也不會出現', () => {
+        const { store } = boot()
+        store.checkOnboarding()
+        expect(store.isOnboardingOpen).toBe(true)
+        store.isOnboardingOpen = false
+        own('朋友的')
+        store.checkOnboarding()
+        expect([store.isOnboardingOpen, localStorage.getItem('has_seen_onboarding_v1')]).toEqual([false, 'true'])
+    })
+
+    it('貼上朋友傳的整段文字也找得到連結；別的網址不收，也不會帶去別的網站', () => {
+        const code = 'a1b2c3d4e5f6a1b2c3d4e5f6'
+        expect(friendLink(`一起去玩！\nhttps://x.app/?invite=AbC_12-xyz&openExternalBrowser=1`)).toBe('/?invite=AbC_12-xyz')
+        expect(friendLink(`https://x.app/?copy=${code}&openExternalBrowser=1`)).toBe(`/?copy=${code}`)
+        expect(friendLink(`https://x.app/?page=${code}`)).toBe(`/?page=${code}`)
+        for (const t of ['', '你好', 'https://google.com/', 'https://x.app/?invite=', 'https://x.app/?ai=AbC12345']) expect(friendLink(t), t).toBe('')
     })
 })

@@ -127,6 +127,7 @@ import TripSwitcherModal from './components/TripSwitcherModal.vue'
 import ArchiveModal from './components/ArchiveModal.vue'
 import CopyTripModal from './components/CopyTripModal.vue'
 import TripLinkModal from './components/TripLinkModal.vue'
+import { copyDialog } from './services/copyTrip'
 import { canArchive, openArchive } from './services/archive'
 import SettingsModal from './components/SettingsModal.vue'
 import AiAssistantModal from './components/AiAssistantModal.vue'
@@ -291,6 +292,12 @@ const readOnly = computed(() => {
 
 /** 還在看範例行程：頁首下面放一條「換成我的」 */
 const exampleBand = computed(() => onTrial.value && !readOnly.value && !isFullPage.value && !isCrossTrip.value && !store.isOnboardingOpen)
+/** 還有朋友給的東西沒看完 */
+const linkBusy = computed(() => !!(pendingInvite.code || pendingPage.code || pendingTrip.code || copyDialog.open))
+// 看了朋友的連結卻說先不要：手上還是只有範例，這時才出現第一個畫面
+watch(linkBusy, (busy, was) => { if (was && !busy && route.path === '/') store.checkOnboarding() })
+// 在第一個畫面登入，拿回以前的行程：直接打開，不用再選
+watch(() => tripListStore.activeTripId, id => { if (store.isOnboardingOpen && !store.onboardingReplay && !leavingFirst && tripListStore.trips.length > 1 && !tripListStore.isPristineExample(id)) store.completeOnboarding() })
 // 手機的返回鍵一路退回去，也會回到第一個畫面
 router.afterEach(() => { if (onTrial.value && firstRun.from >= 0 && position() === firstRun.from && !leavingFirst) store.openFirstScreen() })
 watch(() => [route.path, tripListStore.activeTripId], () => checkReady(route.path), { flush: 'post' })

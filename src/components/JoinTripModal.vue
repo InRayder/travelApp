@@ -43,6 +43,7 @@
           <button v-if="offer" type="button" class="w-full h-12 rounded-2xl border border-gray-300 bg-white font-bold text-sm text-jp-dark disabled:opacity-60" :disabled="taking" data-test="offline-take" @click="take">{{ taking ? '正在拿…' : copy ? '重新拿一份最新的' : '不登入，拿離線版' }}</button>
           <p v-if="problem" class="text-sm text-[#C2363B]" role="alert">{{ problem }}</p>
         </div>
+        <button type="button" class="w-full h-11 text-sm font-bold text-gray-500" data-test="join-later" @click="dismiss">先不要</button>
       </template>
 
       <template v-else>

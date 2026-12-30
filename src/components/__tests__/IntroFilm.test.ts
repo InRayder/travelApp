@@ -10,6 +10,7 @@ import ReadySheet from '../intro/ReadySheet.vue'
 import { LOOP, airportArt, boardRows, makeSky } from '../intro/airport'
 import { SCENES, TOTAL, coverArt } from '../intro/scenes'
 import { useTripStore } from '../../stores/trip'
+import { useTripListStore } from '../../stores/tripList'
 import { useAuthStore } from '../../stores/auth'
 
 const make = (props = {}) => mount(IntroFilm, { props, global: { stubs: { FontAwesomeIcon: true } } })
@@ -73,6 +74,23 @@ describe('開場影片', () => {
             expect(w.find('[data-test="first-screen"]').exists()).toBe(true)
         }
         expect(w.emitted('close')).toBeUndefined()
+        expect(w.text()).toContain('換你了')
+        expect(w.text()).toContain('再看一次影片')
+        w.unmount()
+    })
+
+    it('已經有行程了：沒開雲端就沒有；貼錯連結會說，也可以登入或回上一頁', async () => {
+        const w = make()
+        expect(w.find('[data-test="first-have"]').exists()).toBe(false)
+        useAuthStore().configured = true
+        await w.vm.$nextTick()
+        await w.get('[data-test="first-have"]').trigger('click')
+        await w.get('[data-test="have-link"]').setValue('https://google.com')
+        await w.get('form').trigger('submit')
+        expect(w.text()).toContain('這不是 Easy Trip 的連結')
+        expect(w.find('[data-test="have-login"]').exists()).toBe(true)
+        await w.get('[data-test="have-close"]').trigger('click')
+        expect(w.find('[data-test="have-trip"]').exists()).toBe(false)
         w.unmount()
     })
 
@@ -144,7 +162,9 @@ describe('開場影片', () => {
     })
 
     it('選了一個才算看過，之後不會再出現，設定裡重看是重看模式', () => {
-        const store = useTripStore()
+        const store = useTripStore(), list = useTripListStore()
+        list.loadIndex()
+        store.loadData(list.activeTripId)
         store.checkOnboarding()
         expect([store.isOnboardingOpen, store.onboardingReplay]).toEqual([true, false])
         // 還沒選就關掉 App：下次還在

@@ -71,10 +71,17 @@ export const onTrial = computed(() => {
 /** 瀏覽器自己的安裝提示先等一等，排好行程那一頁會問 */
 export const holdInstall = computed(() => !!firstRun.trip && (onTrial.value || useTripListStore().trips.length > 1))
 
-/** 排好第一趟自己的，回到行程就問一次。旅伴的、離線版、別台裝置排的都不算 */
+/** 排好第一趟自己的，回到行程就問一次。別人的不問 */
 export function checkReady(path: string) {
   const list = useTripListStore(), store = useTripStore(), t = list.activeTrip
   if (!firstRun.trip || firstRun.ready || !t || t.id === firstRun.trip || t.id !== store.id || !['/', '/today'].includes(path)) return
-  if (t.offline || t.createdAt < firstRun.at || (t.cloud && t.ownerId !== useAuthStore().user?.uid)) return
+  // 加入朋友的、拿離線版、從別台裝置拿回來的：已經有行程了，第一次的流程到這裡結束
+  if (t.offline || t.createdAt < firstRun.at || (t.cloud && t.ownerId !== useAuthStore().user?.uid)) return endFirstRun()
   if (store.days.some(d => d.events.length)) firstRun.ready = true
+}
+
+/** 從貼上的文字找出邀請、朋友給的行程或頁面的連結；只拿代碼，一律在自己的 App 打開 */
+export function friendLink(text: string): string {
+  const m = text.match(/[?&](invite|copy|page)=([A-Za-z0-9_-]{6,64})(?![A-Za-z0-9_-])/)
+  return m ? `/?${m[1]}=${m[2]}` : ''
 }
