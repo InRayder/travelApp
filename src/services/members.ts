@@ -5,7 +5,7 @@
  * - trips/{tripId}.members[uid] = { role, canEdit, canExpense, name, photoURL, joinedAt, travelerId?, payments? }
  *   travelerId：這個帳號在行程裡是哪一位旅伴（travelers 裡的 ID），記帳時用來預設「誰付錢」。
  *   舊資料用 traveler（名字），讀取時會對應回 ID。
- * - invites/{code} = { tripId, tripTitle, canEdit, canExpense, createdBy, createdByName, createdAt, expiresAt, revoked }
+ * - invites/{code} = { tripId, tripTitle, canEdit, canExpense, createdBy, createdByName, createdAt, expiresAt, revoked, offline }
  * - trips/{tripId}/joins/{uid} = { code }：加入時用的邀請碼，旅伴讀不到（以前放在 members[uid].inviteCode，由 cloudSync 清掉）
  * - trips/{tripId}.joinAfter[uid]：擁有者移除他或改他權限的時間，在這之前產生的邀請他不能再用
  * 加入後（讀得到最新旅伴名單）再請對方選「我是哪一位旅伴」，見 askTraveler／TravelerPickModal。
@@ -42,6 +42,8 @@ export interface InviteInfo {
     createdAt: string
     expiresAt: number
     revoked: boolean
+    /** 不登入也能拿離線版（api/offline.js）。舊的邀請沒有這個欄位，不給 */
+    offline?: boolean
 }
 
 /** 剛加入、要請對方選旅伴的行程（TravelerPickModal 顯示用） */
@@ -76,13 +78,15 @@ function toInvite(code: string, d: DocumentData): InviteInfo {
         createdByName: d.createdByName || '',
         createdAt: d.createdAt || '',
         expiresAt: typeof exp?.toMillis === 'function' ? exp.toMillis() : typeof exp?.seconds === 'number' ? exp.seconds * 1000 : Number(exp) || 0,
-        revoked: d.revoked === true
+        revoked: d.revoked === true,
+        offline: d.offline === true
     }
 }
 
+/** openExternalBrowser 是 LINE 認得的參數：用手機的瀏覽器開。LINE 裡面不能用 Google 登入，離線版存在裡面之後也找不到 */
 export function inviteLink(code: string): string {
     const base = typeof window !== 'undefined' ? window.location.origin + window.location.pathname : ''
-    return `${base}?${INVITE_PARAM}=${encodeURIComponent(code)}`
+    return `${base}?${INVITE_PARAM}=${encodeURIComponent(code)}&openExternalBrowser=1`
 }
 
 export function inviteState(inv: InviteInfo, now = Date.now()): 'ok' | 'revoked' | 'expired' {
@@ -92,7 +96,7 @@ export function inviteState(inv: InviteInfo, now = Date.now()): 'ok' | 'revoked'
 }
 
 /** 擁有者建立邀請連結 */
-export async function createInvite(tripId: string, opts: { canEdit: boolean; canExpense: boolean; days: number }): Promise<InviteInfo> {
+export async function createInvite(tripId: string, opts: { canEdit: boolean; canExpense: boolean; days: number; offline?: boolean }): Promise<InviteInfo> {
     const user = requireUser()
     const meta = useTripListStore().trips.find(t => t.id === tripId)
     if (!meta?.cloud || meta.role !== 'owner') throw new Error('只有行程擁有者可以邀請旅伴')
@@ -109,7 +113,8 @@ export async function createInvite(tripId: string, opts: { canEdit: boolean; can
         createdByName: user.name,
         createdAt: new Date().toISOString(),
         expiresAt: Timestamp.fromMillis(Date.now() + opts.days * DAY_MS),
-        revoked: false
+        revoked: false,
+        offline: opts.offline === true
     }
     await setDoc(ref, data)
     return toInvite(ref.id, data)

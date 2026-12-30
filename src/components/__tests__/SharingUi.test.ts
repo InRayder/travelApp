@@ -67,7 +67,7 @@ describe('成員分頁', () => {
         await wrapper.find('[data-test="invite-can-edit"]').setValue(false)
         await wrapper.find('[data-test="create-invite"]').trigger('click')
         await flushPromises()
-        expect(createInvite).toHaveBeenCalledWith('t1', { canEdit: false, canExpense: true, days: 7 })
+        expect(createInvite).toHaveBeenCalledWith('t1', { canEdit: false, canExpense: true, days: 7, offline: true })
         expect(wrapper.text()).toContain('已產生的連結')
         // 新產生的連結直接顯示 QR Code，可以再按一次收起
         await vi.waitFor(() => expect(wrapper.find('[data-test="invite-qr"]').exists()).toBe(true), { timeout: 3000 })
@@ -193,6 +193,23 @@ describe('加入行程視窗', () => {
         await flushPromises()
         expect(joinTrip).toHaveBeenCalledWith('abc123', undefined)
         expect(pendingInvite.code).toBe('')
+    })
+
+    it('沒登入：邀請可以拿離線版才有那顆按鈕', async () => {
+        const auth = useAuthStore()
+        auth.configured = true
+        auth.ready = true
+        auth.user = null
+        pendingInvite.code = 'abc123'
+        for (const ok of [true, false]) {
+            vi.stubGlobal('fetch', vi.fn(async () => ({ ok, json: async () => ({ tripId: 't1', title: '京都', by: 'A' }) })))
+            const wrapper = mount(JoinTripModal, { global: { stubs } })
+            await flushPromises()
+            expect(wrapper.find('[data-test="offline-take"]').exists()).toBe(ok)
+            expect(wrapper.text().includes('京都')).toBe(ok)
+            wrapper.unmount()
+        }
+        vi.unstubAllGlobals()
     })
 
     it('登入後顯示邀請內容，按加入後清掉邀請', async () => {

@@ -193,6 +193,13 @@ export const useTripListStore = defineStore('tripList', {
             meta.archivedAt = at || undefined
             this.saveIndex()
         },
+        /** 記下這是哪個邀請的離線版；null 是當成自己的一趟 */
+        setOffline(id: string, from: TripMeta['offline'] | null) {
+            const meta = this.trips.find(t => t.id === id)
+            if (!meta) return
+            meta.offline = from || undefined
+            this.saveIndex()
+        },
         /** 刪除一筆行程（含其 localStorage 資料；keepData 只從清單拿掉，給回收桶用）。若刪除的是當前作用中的行程，會切到清單中的第一筆 */
         deleteTrip(id: string, keepData = false) {
             const meta = this.trips.find(t => t.id === id)

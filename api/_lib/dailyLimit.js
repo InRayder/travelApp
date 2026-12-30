@@ -5,7 +5,7 @@
 import { FieldValue } from 'firebase-admin/firestore'
 import { taipeiDayKey } from './aiCore.js'
 
-export const DAILY_LIMITS = { link: 200, tabelog: 400, calendar: 60, wallpaper: 60, line: 300, connect: 60, mcp: 600 }
+export const DAILY_LIMITS = { link: 200, tabelog: 400, calendar: 60, wallpaper: 60, line: 300, connect: 60, mcp: 600, /** 每個邀請連結 */ offline: 200 }
 
 /**
  * 記一次，回傳是不是超過了。資料庫一時連不上就先放行，不要連正常使用都擋掉。

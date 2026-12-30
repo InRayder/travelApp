@@ -54,6 +54,9 @@ export function tidyPreTrip(old: PreTrip, dest: string, booked = false, tasks: C
     return JSON.stringify(next) === JSON.stringify({ items: old.items, handled: old.handled }) ? null : next
 }
 
+/** App 自己放進來、還沒動過的那一條 */
+export const isUntouched = (i: ChecklistItem) => { const t = taskOf(i.text); return !!t && i.id === TASK_ID + t.id && i.text === t.text && !i.checked && !i.owner && !i.link && i.today === t.from }
+
 /** 今天頁現在要列的：時間到了的，沒勾的在前面、越急的越前面 */
 export function todayItems<T extends ChecklistItem>(items: T[], daysUntil: number): T[] {
     return items.filter(i => i.today !== undefined && daysUntil <= i.today)
