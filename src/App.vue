@@ -88,19 +88,19 @@
     </button>
 
     <div class="no-print">
-      <InstallPrompt v-if="!isConsent && !store.isOnboardingOpen && !store.tour && !fools.open && !holdInstall" />
+      <InstallPrompt v-if="!isConsent && !isLegal && !store.isOnboardingOpen && !store.tour && !fools.open && !holdInstall" />
       <IntroFilm v-if="store.isOnboardingOpen" :replay="store.onboardingReplay" @close="closeIntro" />
-      <ReadySheet v-if="firstRun.ready && !isConsent" @close="closeReady" />
+      <ReadySheet v-if="firstRun.ready && !isConsent && !isLegal" @close="closeReady" />
       <FoolsFilm v-if="fools.open" :egg="fools.from === 'egg'" @started="onFoolsStarted" @close="fools.open = false" />
-      <TourGuide v-if="!isConsent && store.tour && !store.isOnboardingOpen && !store.isSettingsOpen" @close="closeTour" />
+      <TourGuide v-if="!isConsent && !isLegal && store.tour && !store.isOnboardingOpen && !store.isSettingsOpen" @close="closeTour" />
       <TripSwitcherModal :isOpen="tripsOpen" @close="tripsOpen = false" />
       <ArchiveModal />
       <CopyTripModal />
-      <CloudMigrationModal v-if="authStore.configured && !isConsent && !firstRun.ready" />
+      <CloudMigrationModal v-if="authStore.configured && !isConsent && !isLegal && !firstRun.ready" />
       <JoinTripModal v-if="authStore.configured" />
       <PageLinkModal v-if="authStore.configured && pendingPage.code && !pendingInvite.code" />
       <TripLinkModal v-if="authStore.configured && pendingTrip.code && !pendingInvite.code && !pendingPage.code" />
-      <TravelerPickModal v-if="authStore.configured && !isConsent" />
+      <TravelerPickModal v-if="authStore.configured && !isConsent && !isLegal" />
     </div>
   </div>
   <SpeedInsights />
@@ -275,8 +275,10 @@ const isCrossTrip = computed(() => ['/passport', '/wardrobe', '/help', '/connect
 const isMyPage = computed(() => /^\/pages(\/|$)/.test(route.path))
 /** Claude 的授權頁：人是從那邊過來的，按完就回去，其他視窗都先不要出現 */
 const isConsent = computed(() => route.path === '/connect' && 'client_id' in route.query)
+/** 隱私權政策、條款：誰都能直接打開看，不放別的東西擋住 */
+const isLegal = computed(() => route.path.startsWith('/legal'))
 /** 整個畫面都給它用的頁面：不放頁首、導覽和 AI 按鈕 */
-const isFullPage = computed(() => route.path === '/journal' || route.path === '/plan' || isConsent.value)
+const isFullPage = computed(() => route.path === '/journal' || route.path === '/plan' || isConsent.value || isLegal.value)
 /** 手機頁首寫什麼：頁名跟選單用同一個。自己的頁面（/pages/…）有自己的頁首，不放 */
 const phoneHead = computed(() => {
   const title = route.path === '/connect' ? 'AI 提的修改' : MENU_ITEMS.find(i => i.to === route.path)?.label
@@ -400,7 +402,7 @@ onMounted(() => {
     notify.add('登入後就會自動開通 App 提供的 AI', 'info', 8000)
   }
   // 從 Claude 來的（授權、看修改）先讓他把事情做完，開場影片下次再播
-  if (!pendingInvite.code && !pendingPage.code && !pendingTrip.code && location.pathname !== '/connect') {
+  if (!pendingInvite.code && !pendingPage.code && !pendingTrip.code && location.pathname !== '/connect' && !location.pathname.startsWith('/legal')) {
     store.checkOnboarding()
     const now = new Date()
     if (shouldPlayFools({

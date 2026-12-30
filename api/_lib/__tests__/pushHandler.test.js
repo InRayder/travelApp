@@ -140,6 +140,20 @@ describe('旅途提醒：伺服器依雲端行程重排', () => {
     })
 })
 
+describe('刪除帳號', () => {
+    it('自己所有裝置的訂閱、提醒和偏好都清掉，別人的不動', async () => {
+        const reminders = [{ id: 'x', kind: 'leave', at: Date.now() + 60_000, title: 'a', body: 'b' }]
+        await call('subscribe', { uid: 'amy', body: { subscription: SUB, reminders } })
+        await call('subscribe', { uid: 'amy', body: { subscription: { ...SUB, endpoint: SUB.endpoint + '2' }, reminders } })
+        await call('subscribe', { uid: 'ben', body: { subscription: { ...SUB, endpoint: SUB.endpoint + '3' }, reminders } })
+        expect((await call('forget', { uid: 'amy' })).status).toBe(200)
+        const left = [...store.entries()].filter(([p]) => p.startsWith('push'))
+        expect(left.filter(([p, d]) => d.uid === 'amy' || p.includes('amy'))).toEqual([])
+        expect(remindersOf('ben')).toHaveLength(1)
+        expect(store.has('pushPrefs/ben')).toBe(true)
+    })
+})
+
 describe('旅伴動態', () => {
     const NOON = Date.UTC(2026, 11, 20, 4) // 台灣 12:00
     const comment = (id, at = Date.now(), over = {}) => {

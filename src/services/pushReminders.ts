@@ -58,7 +58,7 @@ async function call<T>(action: string, body?: unknown, keepalive = false): Promi
         keepalive,
     })
     const data = await res.json().catch(() => null)
-    if (!res.ok) throw new Error(data?.message || `旅途提醒服務錯誤（${res.status}）`)
+    if (!res.ok) throw Object.assign(new Error(data?.message || `旅途提醒服務錯誤（${res.status}）`), { status: res.status })
     return data as T
 }
 
@@ -142,6 +142,12 @@ export async function disablePush(): Promise<void> {
         save()
         pushState.busy = false
     }
+}
+
+/** 刪除帳號前：所有裝置的推播訂閱、排好的提醒和偏好都從伺服器刪掉。沒設定推播的網站本來就沒有，不算失敗 */
+export async function forgetMyPush(): Promise<void> {
+    await call('forget').catch(e => { if (![404, 503].includes(e?.status)) throw e })
+    if (pushState.enabled) await disablePush()
 }
 
 export async function setPushPrefs(prefs: Partial<ReminderPrefs>, trip: TripForReminders): Promise<void> {

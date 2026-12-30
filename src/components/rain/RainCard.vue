@@ -24,7 +24,7 @@
       <p class="flex-1 min-w-0 text-[13px] text-[#55504A]">對調好了。這兩站的交通已經清掉，重新查一次，也看一下營業時間。</p>
       <button type="button" class="shrink-0 h-11 px-2 text-sm font-bold text-[#23567F]" data-test="rain-undo" @click="back">復原</button>
     </div>
-    <p v-if="rainy.length" class="mt-2 text-xs text-[#5B6B76]">預報會變，出門前再看一次。資料來自 Open-Meteo。</p>
+    <p v-if="rainy.length" class="mt-2 text-xs text-[#5B6B76]">預報會變，出門前再看一次。資料來自 <a href="https://open-meteo.com/" target="_blank" rel="noopener" class="underline underline-offset-2">Open-Meteo</a>。</p>
   </section>
 </template>
 

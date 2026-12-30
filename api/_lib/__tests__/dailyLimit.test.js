@@ -11,8 +11,8 @@ describe('每人每日上限', () => {
         expect(await overLimit(db, 'ann', 'link')).toBe(true)
         expect(writes).toEqual([])
         expect(await overLimit(db, 'ben', 'link')).toBe(false)
-        expect(await overLimit(db, 'ann', 'tabelog')).toBe(false)
-        expect(writes).toEqual([{ link: { ben: 1 } }, { tabelog: { ann: 1 } }])
+        expect(await overLimit(db, 'ann', 'line')).toBe(false)
+        expect(writes).toEqual([{ link: { ben: 1 } }, { line: { ann: 1 } }])
     })
     it('資料庫連不上時先放行', async () => {
         vi.spyOn(console, 'warn').mockImplementation(() => {})

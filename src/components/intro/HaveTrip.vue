@@ -14,6 +14,7 @@
       <p>{{ auth.isSignedIn ? '已登入。以前的行程會自動打開；沒有的話，按「回上一頁」開始排。' : '換了手機也一樣，登入後行程就會回來。' }}</p>
       <p v-if="auth.error" class="fs-bad" role="alert">{{ auth.error }}</p>
       <button v-if="!auth.isSignedIn" type="button" class="fs-login" :disabled="auth.busy" data-test="have-login" @click="auth.signInWithGoogle()">{{ auth.busy ? '登入中…' : '用 Google 登入' }}</button>
+      <LoginTerms v-if="!auth.isSignedIn" />
       <button type="button" class="fs-back" data-test="have-close" @click="emit('close')">回上一頁</button>
     </div>
   </div>
@@ -23,6 +24,7 @@
 import { ref } from 'vue'
 import { friendLink } from '../../services/firstRun'
 import { useAuthStore } from '../../stores/auth'
+import LoginTerms from '../LoginTerms.vue'
 
 const emit = defineEmits<{ close: [] }>()
 const auth = useAuthStore()

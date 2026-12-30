@@ -20,6 +20,7 @@
               <span aria-hidden="true" class="w-6 h-6 rounded-full border border-gray-300 text-[13px] font-black text-[#4285F4] flex items-center justify-center">G</span>
               {{ auth.busy ? '登入中…' : '使用 Google 帳號繼續' }}
             </button>
+            <LoginTerms class="mt-2" />
             <p v-if="auth.error" class="mt-2 text-sm font-bold text-[#A33D2B]" role="alert">{{ auth.error }}</p>
           </template>
         </template>
@@ -64,6 +65,7 @@
 </template>
 
 <script setup lang="ts">
+import LoginTerms from '../LoginTerms.vue'
 import { computed, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { APP_NAMES, callbackUrl, readAuthRequest, SCOPES } from '../../../shared/connector'

@@ -18,6 +18,7 @@
             <button v-if="auth.isSignedIn" type="button" data-test="ready-invite" @click="emit('close', 'members')">邀請</button>
             <button v-else type="button" :disabled="auth.busy" data-test="ready-login" @click="auth.signInWithGoogle()">{{ auth.busy ? '登入中' : '登入' }}</button>
           </div>
+          <LoginTerms v-if="auth.configured && !auth.isSignedIn" />
           <button type="button" class="if-enter" data-test="ready-go" @click="emit('close')">看我的行程</button>
         </div>
       </div>
@@ -30,6 +31,7 @@ import { onMounted, ref } from 'vue'
 import { useDynamicZIndex } from '../../composables/useZIndex'
 import { useAuthStore } from '../../stores/auth'
 import { useTripStore } from '../../stores/trip'
+import LoginTerms from '../LoginTerms.vue'
 import { AP_FOUND } from '../mascot/apei'
 import '@fontsource/huninn/400.css'
 import './intro.css'

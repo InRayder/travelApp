@@ -11,7 +11,7 @@
           <div v-if="h.rain !== null" class="text-[11px] text-[#23567F] tabular-nums">{{ h.rain }}%</div>
         </div>
       </div>
-      <p class="mt-3 text-xs text-[#6E695F]">百分比是降雨機率，資料來自 Open-Meteo。</p>
+      <p class="mt-3 text-xs text-[#6E695F]">百分比是降雨機率，資料來自 <a href="https://open-meteo.com/" target="_blank" rel="noopener" class="underline underline-offset-2">Open-Meteo</a>。</p>
     </template>
     <p v-else class="text-sm text-[#55504A]">只查得到 16 天內的預報，而且今天要有一站標了地圖位置。沒有網路時也看不到。</p>
   </TodaySheet>

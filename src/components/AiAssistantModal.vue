@@ -317,7 +317,6 @@ import { experience, historyFor, pastTripCount } from '../services/experience'
 import { historyPrompt } from '../utils/experience'
 import { aiKind, KIND_ENUM } from '../utils/placeKind'
 import { foodLinkFor, isJapanTrip, tabelogSearchUrl } from '../utils/foodLink'
-import { upgradeTabelogLinks } from '../services/tabelogLookup'
 
 const props = defineProps<{
   isOpen: boolean
@@ -693,8 +692,6 @@ const confirmAction = async (msgIndex: number) => {
         transports: []
     }
     msg.actionStatus = 'confirmed'
-    // 日本餐廳：先去 Tabelog 找真正的店家頁（最多等幾秒，找不到用搜尋連結）
-    await upgradeTabelogLinks([newEvent], [store.destination.city || ''])
     store.insertEvent(data.dayIndex, newEvent)
   } else if (data.action === 'add_guide') {
     // 使用封裝的 action 新增 Guide

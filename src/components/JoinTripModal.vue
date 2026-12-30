@@ -37,6 +37,7 @@
           <span aria-hidden="true" class="w-6 h-6 rounded-full border border-gray-300 text-[13px] font-black text-[#4285F4] flex items-center justify-center">G</span>
           {{ auth.busy ? '登入中…' : '使用 Google 帳號繼續' }}
         </button>
+        <LoginTerms />
         <div v-if="offer || copy" class="space-y-2 border-t border-gray-200 pt-4" data-test="offline-box">
           <p class="text-sm leading-relaxed text-gray-500">{{ copy ? `你已經有一份離線版了，${takenAt(copy)}。` : '不想登入，可以拿一份離線版，存在這台裝置，沒網路也能看。之後大家改了，這份不會跟著變。想加入時再登入就好。' }}</p>
           <button v-if="copy" type="button" class="w-full h-12 rounded-2xl bg-jp-dark text-white font-bold text-sm" data-test="offline-open" @click="openCopy">打開我的離線版</button>
@@ -94,6 +95,7 @@
 </template>
 
 <script setup lang="ts">
+import LoginTerms from './LoginTerms.vue'
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { withWait } from '../composables/useWait'
 import { useDynamicZIndex } from '../composables/useZIndex'

@@ -159,5 +159,20 @@ t('信箱沒驗證不算管理者', r.body.isAdmin === false)
   t('推播：取消訂閱', r.code === 200 && (await db.collection('pushSubs').where('uid', '==', bob.uid).get()).empty)
 }
 
+// 刪除帳號：開通紀錄和推播都清掉；被停用的只留「停用」，不能靠刪掉重來
+{
+  const dan = await tokenFor('dan@example.com', true)
+  const ref = db.doc(`aiAccess/${dan.uid}`)
+  await ref.set({ email: 'dan@example.com', name: 'Dan', code: 'ABCD2345', revoked: false })
+  r = await call('forget', dan.token)
+  t('刪除帳號：開通紀錄刪掉', r.code === 200 && !(await ref.get()).exists, JSON.stringify(r.body))
+  await ref.set({ email: 'dan@example.com', name: 'Dan', code: 'ABCD2345', revoked: true })
+  r = await call('forget', dan.token)
+  const kept = (await ref.get()).data()
+  t('刪除帳號：被停用的只留停用', r.code === 200 && kept?.revoked === true && !kept.email && !kept.name && !kept.code, JSON.stringify(kept))
+  r = await call('forget', null)
+  t('刪除帳號：沒登入不行', r.code === 401)
+}
+
 console.log(`\n${pass} passed, ${fail} failed`)
 process.exit(fail ? 1 : 0)

@@ -28,6 +28,7 @@
           <!-- 拍照／選照片 -->
           <div v-if="!photo" class="flex flex-col gap-3">
             <p class="text-sm text-[#6E695F]">{{ aiSnap.mode === 'receipt' ? '拍收據，AI 讀出店名、金額、幣別與類別，確認後存進記帳。' : '拍菜單、看板或商品說明，AI 翻成中文，並告訴你要注意什麼。' }}</p>
+            <p class="text-xs text-[#6E695F]" data-test="snap-notice">照片會送給 Google Gemini 讀。先避開證件、完整卡號和別人的臉。</p>
             <label class="h-28 rounded-2xl bg-[#2E2C29] text-white flex flex-col items-center justify-center gap-2 cursor-pointer" data-test="snap-camera">
               <font-awesome-icon icon="fa-solid fa-camera" class="text-2xl text-[#F3D06B]" />
               <span class="font-bold">拍照</span>

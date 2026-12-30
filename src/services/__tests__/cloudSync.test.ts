@@ -106,7 +106,7 @@ vi.mock('firebase/firestore', () => ({
     getDocs: async (q: any) => {
         let keys = childrenOf(q.path)
         for (const w of q.wheres || []) keys = keys.filter(k => matches(db.get(k), w))
-        return { docs: keys.map(k => ({ id: k.split('/').pop(), data: () => clone(db.get(k)) })) }
+        return { docs: keys.map(k => ({ id: k.split('/').pop(), ref: { kind: 'doc', path: k }, data: () => clone(db.get(k)) })) }
     },
     getDoc: async (ref: any) => {
         const data = db.get(ref.path)
@@ -144,7 +144,7 @@ import { useNotificationStore } from '../../stores/notification'
 import { useAuthStore } from '../../stores/auth'
 import { setTripArchived } from '../archive'
 import { lockSettlement, setTransferPaid, unlockSettlement } from '../settlement'
-import { createInvite, joinTrip, revokeInvite, updateMemberPerms, removeMember, leaveTrip, listInvites } from '../members'
+import { createInvite, joinTrip, revokeInvite, updateMemberPerms, removeMember, leaveTrip, leaveAllSharedTrips, listInvites } from '../members'
 import { syncState as membersSyncState } from '../cloudSync'
 
 const flush = async (ms = 0) => {
@@ -1039,6 +1039,22 @@ describe('封存', () => {
         expect(await setTransferPaid(0, true)).toBe(true)
         expect(mainOf(id).settlement.paid['0'].by).toBe('u1')
         expect(store.settlement?.paid?.['0']).toBeTruthy()
+    })
+
+    it('刪除帳號前退出別人的行程：選一起刪只刪自己寫的；選留下就都不動', async () => {
+        const { id } = await setupUploaded()
+        const inv = await createInvite(id, { canEdit: true, canExpense: true, days: 7 })
+        await switchToUser2()
+        const mine = ['diary/2027-01-04_u2', 'comments/c2', 'pages/p2', 'pageCode/p2', 'votes/u2'], others = ['diary/2027-01-04_u1', 'comments/c1', 'votes/u1']
+        const has = (paths: string[]) => paths.map(p => db.has(`trips/${id}/${p}`))
+        for (const erase of [false, true]) {
+            await joinTrip(inv.code)
+            for (const p of [...mine, ...others]) db.set(`trips/${id}/${p}`, { uid: mine.includes(p) ? 'u2' : 'u1' })
+            expect(await leaveAllSharedTrips(erase)).toBe(1)
+            expect(has(mine)).toEqual(mine.map(() => !erase))
+            expect(has(others)).toEqual(others.map(() => true))
+            expect(mainOf(id).memberIds).toEqual(['u1'])
+        }
     })
 
     it('旅伴不能封存；封存後不能建立邀請', async () => {

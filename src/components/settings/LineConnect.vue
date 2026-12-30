@@ -26,11 +26,11 @@
         <ul>
           <li v-for="g in lineState.groups" :key="g.id" class="mt-2 flex items-center gap-3" data-test="line-group">
             <div class="flex-1 min-w-0">
-              <div class="font-bold text-jp-dark truncate">{{ g.name || 'LINE 群組' }}</div>
-              <div class="truncate">看「{{ g.trip || '我的行程' }}」，{{ dateText(g.createdAt) }}開始{{ g.morning ? '，每天早上會傳早報' : '' }}</div>
+              <div class="font-bold text-jp-dark truncate">看「{{ g.trip || '我的行程' }}」的群組</div>
+              <div class="truncate">{{ dateText(g.createdAt) }}開始{{ g.morning ? '，每天早上會傳早報' : '' }}</div>
               <div v-if="g.by" class="truncate" data-test="line-group-by">{{ g.by }}開的，你是這趟的擁有者，也可以取消</div>
             </div>
-            <button type="button" class="h-9 px-3 rounded-lg bg-gray-100 text-sm font-bold text-gray-700 shrink-0 disabled:opacity-50" :disabled="busy" :aria-label="`取消 ${g.name || 'LINE 群組'}`" data-test="line-group-remove" @click="askGroup(g)">取消</button>
+            <button type="button" class="h-9 px-3 rounded-lg bg-gray-100 text-sm font-bold text-gray-700 shrink-0 disabled:opacity-50" :disabled="busy" :aria-label="`取消看「${g.trip || '我的行程'}」的群組`" data-test="line-group-remove" @click="askGroup(g)">取消</button>
           </li>
         </ul>
       </template>
@@ -38,7 +38,8 @@
 
     <template v-if="!lineState.link">
       <button v-if="!code" type="button" class="mt-3 w-full h-11 rounded-xl bg-[#E6B422] text-[#2E2C29] text-sm font-bold disabled:opacity-50" :disabled="busy" data-test="line-start" @click="start">{{ busy ? '準備中…' : '連接 LINE' }}</button>
-      <div v-else class="mt-3 pt-3 border-t border-[#EDE6D3] text-sm" data-test="line-steps">
+      <LoginTerms v-if="!code" class="mt-2" action="連接">會存你的 LINE 名稱和帳號代號，中斷就刪。</LoginTerms>
+      <div v-if="code" class="mt-3 pt-3 border-t border-[#EDE6D3] text-sm" data-test="line-steps">
         <p class="font-bold">1. 加阿琵好友</p>
         <a :href="addFriendUrl(code.botId)" target="_blank" rel="noopener" class="step" data-test="line-add">在 LINE 加好友</a>
         <p class="mt-3 font-bold">2. 把代碼傳給阿琵</p>
@@ -54,6 +55,7 @@
 </template>
 
 <script setup lang="ts">
+import LoginTerms from '../LoginTerms.vue'
 import { onBeforeUnmount, onMounted, ref } from 'vue'
 import { addFriendUrl, createCode, lineState, loadLine, removeLineGroup, sendCodeUrl, unlinkLine, type LineCode, type LineGroup } from '../../services/lineLink'
 import { useNotificationStore } from '../../stores/notification'
@@ -109,7 +111,7 @@ onMounted(() => {
 onBeforeUnmount(() => document.removeEventListener('visibilitychange', onBack))
 
 function askGroup(g: LineGroup) {
-  dialog.open('不給這個群組看了？', `「${g.name || 'LINE 群組'}」就問不到行程了。聊天室裡之前的回覆不會消失。`, async () => {
+  dialog.open('不給這個群組看了？', `${dateText(g.createdAt)}開始看「${g.trip || '我的行程'}」的那個群組，就問不到行程了。聊天室裡之前的回覆不會消失。`, async () => {
     busy.value = true
     try {
       await removeLineGroup(g.id)

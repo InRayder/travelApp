@@ -6,6 +6,7 @@
       <template v-if="!auth.user">
         <h3 id="trip-link-title" class="text-xl font-black">朋友給你一趟行程</h3>
         <p class="text-sm leading-relaxed text-[#6E695F]">先用 Google 登入，就能看內容，再決定要不要變成自己的一趟。</p>
+        <LoginTerms />
         <p v-if="auth.error" class="text-sm text-[#C2363B]" role="alert">{{ auth.error }}</p>
       </template>
       <template v-else-if="link">
@@ -27,6 +28,7 @@
 </template>
 
 <script setup lang="ts">
+import LoginTerms from './LoginTerms.vue'
 import { computed, shallowRef, ref, watch } from 'vue'
 import { useDynamicZIndex } from '../composables/useZIndex'
 import { openCopyFrom } from '../services/copyTrip'
