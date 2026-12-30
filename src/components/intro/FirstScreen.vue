@@ -19,7 +19,8 @@
       </div>
       <div class="fs-links">
         <button type="button" :disabled="busy" data-test="first-film" @click="emit('film')">{{ watched ? '再看一次影片' : `先看影片，${TOTAL} 秒` }}</button>
-        <button v-if="auth.configured" type="button" :disabled="busy" data-test="first-have" @click="have = true">已經有行程了</button>
+        <button v-if="mine" type="button" :disabled="busy" data-test="first-mine" @click="backToMine">回我的行程</button>
+        <button v-else-if="auth.configured" type="button" :disabled="busy" data-test="first-have" @click="have = true">已經有行程了</button>
       </div>
     </div>
     <svg ref="art" class="fs-art" viewBox="0 0 400 264" :preserveAspectRatio="`xMidYMax ${side ? 'meet' : 'slice'}`" aria-hidden="true" v-html="scene"></svg>
@@ -28,8 +29,11 @@
 </template>
 
 <script setup lang="ts">
-import { nextTick, onBeforeUnmount, onMounted, ref } from 'vue'
+import { computed, nextTick, onBeforeUnmount, onMounted, ref } from 'vue'
+import { useRouter } from 'vue-router'
 import { useAuthStore } from '../../stores/auth'
+import { useTripStore } from '../../stores/trip'
+import { useTripListStore } from '../../stores/tripList'
 import { firstRun, type FirstChoice } from '../../services/firstRun'
 import { BOARD_TEXT, STILL_AT, airportArt, makeBoard, makeSky } from './airport'
 import HaveTrip from './HaveTrip.vue'
@@ -46,6 +50,15 @@ const CHOICES: { id: FirstChoice; name: string; note: string; bg: string; icon: 
 ]
 
 const auth = useAuthStore(), have = ref(false)
+const list = useTripListStore(), store = useTripStore(), router = useRouter()
+/** 已經有自己的行程、又回來看：最近更新的那一趟 */
+const mine = computed(() => list.trips.filter(t => !t.example && !t.archivedAt).sort((a, b) => b.updatedAt.localeCompare(a.updatedAt))[0])
+async function backToMine() {
+  list.setActiveTrip(mine.value.id)
+  store.loadData(mine.value.id)
+  await router.push('/').catch(() => {})
+  store.completeOnboarding()
+}
 const scene = airportArt()
 const board = ref<HTMLCanvasElement | null>(null), art = ref<SVGSVGElement | null>(null), txt = ref<HTMLElement | null>(null)
 const rowsNow = () => window.innerHeight < 700 ? 2 : 4

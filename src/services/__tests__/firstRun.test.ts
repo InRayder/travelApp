@@ -3,7 +3,7 @@ import { beforeEach, describe, expect, it } from 'vitest'
 import { createPinia, setActivePinia } from 'pinia'
 import { useTripStore } from '../../stores/trip'
 import { useTripListStore } from '../../stores/tripList'
-import { checkReady, endFirstRun, friendLink, firstRun, holdInstall, loadFirstRun, onTrial, startFirstRun } from '../firstRun'
+import { checkReady, endFirstRun, friendLink, firstRun, holdInstall, loadFirstRun, onTrial, startFirstRun, trying } from '../firstRun'
 import { secret, startSecret } from '../secret'
 
 const boot = () => { const list = useTripListStore(), store = useTripStore(); list.loadIndex(); store.loadData(list.activeTripId); return { list, store } }
@@ -23,7 +23,7 @@ describe('第一次用', () => {
         expect(firstRun.ready).toBe(false)
     })
 
-    it('範例上記了一筆還是範例；改了名稱就當成自己的；重新打開還記得', async () => {
+    it('範例上記了一筆、改了名稱和日期都還是範例；重新打開還記得', async () => {
         const { store } = boot()
         await startFirstRun('today')
         expect([onTrial.value, firstRun.today, holdInstall.value]).toEqual([true, true, true])
@@ -35,7 +35,9 @@ describe('第一次用', () => {
         loadFirstRun()
         expect([onTrial.value, firstRun.today]).toEqual([true, false])
         store.title = '我們的九州'
-        expect([onTrial.value, holdInstall.value]).toEqual([false, false])
+        store.startDate = '2027-05-01'
+        store.saveData()
+        expect([onTrial.value, useTripListStore().activeTrip?.example]).toEqual([true, true])
     })
 
     it('排好第一趟、離開規劃頁才問，只問一次；空白的不問', async () => {
@@ -99,6 +101,24 @@ describe('第一次用', () => {
             checkReady('/')
             expect([firstRun.trip, firstRun.ready, holdInstall.value]).toEqual(['', false, false])
         }
+    })
+
+    it('有自己的行程之後，從範例回到第一個畫面還是能試；自己那趟不受影響，也不會再問一次', async () => {
+        const { list } = boot(), example = list.activeTripId
+        await startFirstRun('today')
+        endFirstRun()
+        const { store, id } = own()
+        await startFirstRun('today')
+        expect(trying.value).toBe(false)
+        list.setActiveTrip(example)
+        store.loadData(example)
+        await startFirstRun('today')
+        expect([trying.value, onTrial.value, firstRun.today, holdInstall.value]).toEqual([true, false, true, false])
+        expect(localStorage.getItem('easy_trip_first_v1')).toBeNull()
+        list.setActiveTrip(id)
+        store.loadData(id)
+        checkReady('/')
+        expect([trying.value, firstRun.ready]).toEqual([false, false])
     })
 
     it('第一個畫面只給手上只有範例的人：已經有行程的直接進 App，之後也不會出現', () => {

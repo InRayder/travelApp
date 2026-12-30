@@ -47,7 +47,8 @@
                 class="px-1.5 py-0.5 rounded-full font-bold bg-[#8FA177]/20 text-[#4F6234]"
               >{{ trip.role === 'owner' ? `共用 ${trip.memberCount} 人` : '別人分享' }}</span>
               <span
-                v-if="!trip.cloud && tripListStore.isPristineExample(trip.id)"
+                v-if="trip.example"
+                data-test="trip-example"
                 class="px-1.5 py-0.5 rounded-full font-bold bg-[#F3E7CA] text-[#7A5B00]"
               >範例</span>
               <span>{{ trip.offline && !trip.cloud ? takenAt(trip) : `最後更新：${formatDate(trip.updatedAt)}` }}</span>

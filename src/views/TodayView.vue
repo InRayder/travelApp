@@ -354,7 +354,7 @@ import AlertCard from '../components/alerts/AlertCard.vue'
 import ParkedCards from '../components/parked/ParkedCards.vue'
 import MeetCard from '../components/meet/MeetCard.vue'
 import SecretStrip from '../components/secret/SecretStrip.vue'
-import { firstRun, onTrial } from '../services/firstRun'
+import { firstRun, trying } from '../services/firstRun'
 import { secret, secretArrived, secretOn } from '../services/secret'
 import { soloArrived } from '../services/solo'
 import RainCard from '../components/rain/RainCard.vue'
@@ -400,7 +400,7 @@ const aiAvailable = useAiAvailable()
 
 // 每 30 秒更新一次現在時間（倒數會跟著變）
 // 第一個畫面按「看今天」：假裝是範例的第一天 11:35，飛機剛到、五分鐘後要去飯店
-const pretend = computed(() => firstRun.today && onTrial.value)
+const pretend = computed(() => firstRun.today && trying.value && !!store.days.length)
 const clock = () => { const d = new Date(); if (pretend.value) d.setHours(11, 35, 0, 0); return d }
 const now = ref(clock())
 let timer: ReturnType<typeof setInterval> | undefined

@@ -13,7 +13,7 @@ export function useStampTrips() {
         for (const t of list.trips) {
             let span: TripSpan | null = null
             try {
-                span = tripSpan(t.id, t.id === list.activeTripId ? store : JSON.parse(localStorage.getItem(getTripStorageKey(t.id)) || '{}'), list.isPristineExample(t.id))
+                span = tripSpan(t.id, t.id === list.activeTripId ? store : JSON.parse(localStorage.getItem(getTripStorageKey(t.id)) || '{}'), list.isExample(t.id))
             } catch (e) {
                 console.warn('[stampTrips] 行程讀不出來', t.id, e)
             }

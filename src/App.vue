@@ -19,7 +19,7 @@
       >
         <font-awesome-icon :icon="readOnly.icon" class="text-xs" />{{ readOnly.text }}<span v-if="readOnly.unlock" class="ml-auto underline">解除封存</span>
       </component>
-      <div v-if="exampleBand" class="bg-[#FDFCF6] px-3.5 pt-1.5 pb-1"><ExampleBand @again="store.openFirstScreen()" /></div>
+      <div v-if="exampleBand" class="bg-[#FDFCF6] px-3.5 pt-1.5 pb-1"><ExampleBand :trial="onTrial" @again="store.openFirstScreen()" @copy="openCopy(tripListStore.activeTripId)" /></div>
     </div>
     <div v-if="!isPhone && !isFullPage" class="no-print shrink-0 flex"><TabletNav :mode="layoutMode" /></div>
     <div class="view-port flex-1 min-w-0 overflow-hidden relative"> <!-- 內距由視圖處理 (Padding handled by views) -->
@@ -40,7 +40,7 @@
       >
         <font-awesome-icon :icon="readOnly.icon" class="text-[11px]" />{{ readOnly.text }}<span v-if="readOnly.unlock" class="underline">解除</span>
       </component>
-      <div v-if="exampleBand && !isPhone" class="no-print absolute left-3 z-30" :class="layoutMode === 'tablet-portrait' ? 'bottom-28' : 'bottom-3'"><ExampleBand @again="store.openFirstScreen()" /></div>
+      <div v-if="exampleBand && !isPhone" class="no-print absolute left-3 z-30" :class="layoutMode === 'tablet-portrait' ? 'bottom-28' : 'bottom-3'"><ExampleBand :trial="onTrial" @again="store.openFirstScreen()" @copy="openCopy(tripListStore.activeTripId)" /></div>
     </div>
     
     <div class="no-print"><GlobalNotification /><ScopeSheet /></div>
@@ -127,7 +127,7 @@ import TripSwitcherModal from './components/TripSwitcherModal.vue'
 import ArchiveModal from './components/ArchiveModal.vue'
 import CopyTripModal from './components/CopyTripModal.vue'
 import TripLinkModal from './components/TripLinkModal.vue'
-import { copyDialog } from './services/copyTrip'
+import { copyDialog, openCopy } from './services/copyTrip'
 import { canArchive, openArchive } from './services/archive'
 import SettingsModal from './components/SettingsModal.vue'
 import AiAssistantModal from './components/AiAssistantModal.vue'
@@ -137,7 +137,7 @@ import { listImportOpen } from './composables/useListImport'
 import TicketBox from './components/ticket/TicketBox.vue'
 import ParkSheet from './components/parked/ParkSheet.vue'
 import MeetSheet from './components/meet/MeetSheet.vue'
-import { FIRST_PATH, checkReady, endFirstRun, position, firstRun, holdInstall, loadFirstRun, onTrial, startFirstRun, type FirstChoice } from './services/firstRun'
+import { FIRST_PATH, checkReady, endFirstRun, position, firstRun, holdInstall, loadFirstRun, onTrial, startFirstRun, trying, type FirstChoice } from './services/firstRun'
 import { letterBox, startSecret } from './services/secret'
 import { soloBox, startSolo } from './services/solo'
 import ShowCards from './components/showcard/ShowCards.vue'
@@ -293,8 +293,8 @@ const readOnly = computed(() => {
     : { icon: 'fa-solid fa-eye', text: '共用行程：只能檢視', unlock: false }
 })
 
-/** 還在看範例行程：頁首下面放一條「換成我的」 */
-const exampleBand = computed(() => onTrial.value && !readOnly.value && !isFullPage.value && !isCrossTrip.value && !store.isOnboardingOpen)
+/** 開著範例行程就一直寫著，改過也一樣；複製出來的才不寫 */
+const exampleBand = computed(() => !!tripListStore.activeTrip?.example && !readOnly.value && !isFullPage.value && !isCrossTrip.value && !store.isOnboardingOpen)
 /** 還有朋友給的東西沒看完 */
 const linkBusy = computed(() => !!(pendingInvite.code || pendingPage.code || pendingTrip.code || copyDialog.open))
 // 看了朋友的連結卻說先不要：手上還是只有範例，這時才出現第一個畫面
@@ -302,7 +302,7 @@ watch(linkBusy, (busy, was) => { if (was && !busy && route.path === '/') store.c
 // 在第一個畫面登入，拿回以前的行程：直接打開，不用再選
 watch(() => tripListStore.activeTripId, id => { if (store.isOnboardingOpen && !store.onboardingReplay && !leavingFirst && tripListStore.trips.length > 1 && !tripListStore.isPristineExample(id)) store.completeOnboarding() })
 // 手機的返回鍵一路退回去，也會回到第一個畫面
-router.afterEach(() => { if (onTrial.value && firstRun.from >= 0 && position() === firstRun.from && !leavingFirst) store.openFirstScreen() })
+router.afterEach(() => { if (trying.value && firstRun.from >= 0 && position() === firstRun.from && !leavingFirst) store.openFirstScreen() })
 watch(() => [route.path, tripListStore.activeTripId], () => checkReady(route.path), { flush: 'post' })
 
 const handleInstallPrompt = (e: Event) => {

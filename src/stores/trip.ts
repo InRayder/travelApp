@@ -1251,6 +1251,8 @@ export const useTripStore = defineStore('trip', {
                     if (!this.currencies[code] && preset) this.currencies[code] = { ...preset.currencyInfo }
                 }
 
+                // 換成檔案裡的行程了，就不是範例
+                if (parsed.days) useTripListStore().unmarkExample(this.id)
                 this.saveData()
                 return { success: true }
             } catch (err) {

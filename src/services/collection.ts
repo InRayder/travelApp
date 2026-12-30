@@ -236,7 +236,7 @@ export function startCollection() {
     document.addEventListener('visibilitychange', () => { if (!document.hidden) today.value = localIsoDate(new Date()) })
     const ready = computed(() => {
         const id = list.activeTripId, meta = list.activeTrip
-        if (!id || !meta || store.id !== id || !store.startDate || store.startDate > today.value || list.isPristineExample(id)) return null
+        if (!id || !meta || store.id !== id || !store.startDate || store.startDate > today.value || list.isExample(id)) return null
         if (!diary.loaded || diary.tripId !== id || actual.tripId !== id) return null
         if (meta.cloud && (!box.uid || syncState.tripId !== id || syncState.status !== 'synced')) return null
         return { id, cloud: !!meta.cloud }
@@ -300,7 +300,7 @@ export function markStickersSeen(ids: Iterable<string>) {
 export async function fillPastTrips(): Promise<void> {
     const list = useTripListStore(), today = localIsoDate(new Date())
     for (const meta of list.trips) {
-        if (meta.id === list.activeTripId || (meta.cloud && !box.uid) || list.isPristineExample(meta.id)) continue
+        if (meta.id === list.activeTripId || (meta.cloud && !box.uid) || list.isExample(meta.id)) continue
         const have = (meta.cloud ? box.cloud : box.local)[meta.id]
         // 結束後才算的就是最後結果，不用每次重算
         if (have?.v === FACTS_VERSION && localIsoDate(new Date(have.updatedAt)) > have.end) continue

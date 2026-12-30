@@ -9,7 +9,7 @@ export function useTripStickers() {
     const store = useTripStore(), list = useTripListStore()
     const isExample = ref(false), sample = ref<Sticker[]>([])
     watch(() => store.id, async id => {
-        isExample.value = !!id && list.isPristineExample(id)
+        isExample.value = !!id && list.isExample(id)
         if (!isExample.value || sample.value.length) return
         const facts = await exampleFacts()
         sample.value = buildCollection(facts, { today: EXAMPLE_TODAY, regions: regionData.value }).stickers

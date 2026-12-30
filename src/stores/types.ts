@@ -352,6 +352,8 @@ export interface TripMeta {
     memberCount?: number;
     /** 封存的時間（ISO）；有值代表已封存，大家只能看 */
     archivedAt?: string;
+    /** 這是 App 給的範例行程。改內容、改名、換日期都還是範例；複製出來的才是自己的 */
+    example?: boolean;
     /** 從邀請連結拿的離線版（services/offlineTrip.ts）：哪個邀請、原本那趟的 id、剛拿到時的內容指紋、什麼時候拿的、雲端的哪一版、已經提醒過的版本 */
     offline?: { code: string; tripId: string; print: string; at: string; version: string; seen?: string };
 }
