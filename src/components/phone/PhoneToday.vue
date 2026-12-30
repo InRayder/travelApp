@@ -16,8 +16,8 @@
     </div>
     <div v-else class="h-2.5"></div>
 
-    <div ref="deck" class="deck flex gap-2.5 overflow-x-auto no-scrollbar snap-x snap-mandatory overscroll-x-contain px-[18px]" :class="{ 'is-tight': height < 400 }" :style="{ height: height + 'px', '--card-h': height + 'px' }" data-test="today-deck" @scroll.passive="onScroll">
-      <article v-for="(e, i) in events" :key="e.id || i" class="card ap-scene" :class="{ 'ap-rest': i !== sel || !awake, 'td-on': jumping && i === sel }" :style="{ background: art(e).bg, color: art(e).ink }" :aria-label="e.title" :data-stop="e.id" :data-test="e === next ? 'today-next' : 'today-card'">
+    <div ref="deck" class="deck flex gap-2.5 overflow-x-auto no-scrollbar snap-x snap-mandatory overscroll-x-contain px-[18px]" :class="{ 'is-tight': height < 400 }" :style="{ height: height + 'px', '--card-h': height + 'px' }" data-test="today-deck" @scroll.passive="onScroll" @scrollend.passive="settle">
+      <article v-for="(e, i) in events" :key="e.id || i" class="card ap-scene" :class="{ 'ap-rest': i !== live || !awake, 'td-on': jumping && i === sel }" :style="{ background: art(e).bg, color: art(e).ink }" :aria-label="e.title" :data-stop="e.id" :data-test="e === next ? 'today-next' : 'today-card'">
         <div class="relative z-[1] px-4 pt-3.5 pointer-events-none">
           <span class="text-[15px] font-bold tabular-nums">{{ e === next ? '下一站・' : e === nowNext.current ? '現在・' : '' }}{{ time(e.time) }}{{ e.endTime ? `–${time(e.endTime)}` : '' }}</span>
           <h2 class="title font-black line-clamp-2 break-words">{{ e.title }}</h2>
@@ -25,7 +25,7 @@
           <span v-if="chip(e)" class="chip" :class="e === next && near && canCheckIn ? 'outline-3 outline-[#2E2C29]' : ''" :data-test="e === next ? 'today-leave' : 'today-chip'">{{ chip(e) }}</span>
         </div>
         <div class="relative mt-auto px-3 pb-3">
-          <CardScene v-if="Math.abs(i - sel) <= 1" :art="dress(art(e).art)" />
+          <CardScene v-if="drawn(i)" :art="dress(art(e).art)" />
           <button type="button" class="jump" aria-label="讓阿琵跳一下" data-test="today-jump" @click="jump"></button>
           <div class="relative flex flex-col gap-2 pointer-events-none *:pointer-events-auto">
             <div class="flex gap-1.5 flex-wrap">
@@ -46,14 +46,14 @@
         </div>
       </article>
 
-      <article class="card ap-scene" :class="{ 'ap-rest': sel !== events.length || !awake }" :style="{ background: end.bg, color: end.ink }" data-test="today-end">
+      <article class="card ap-scene" :class="{ 'ap-rest': live !== events.length || !awake }" :style="{ background: end.bg, color: end.ink }" data-test="today-end">
         <div class="relative z-[1] px-4 pt-3.5">
           <span class="text-[15px] font-bold">{{ !events.length ? '今天沒有排行程' : todo ? `還有 ${todo} 站沒走` : '今天走完了' }}</span>
           <h2 class="title font-black">{{ lastDay ? '回家囉' : !events.length || !todo ? '好好休息' : '走完就休息' }}</h2>
           <p class="text-[15px] line-clamp-2">{{ lastDay ? '這趟的回顧可以看了' : tomorrowFirst ? `明天 ${time(tomorrowFirst.time)} ${tomorrowFirst.title}` : '明天還沒排行程' }}</p>
         </div>
         <div class="relative mt-auto px-3 pb-3">
-          <CardScene v-if="sel >= events.length - 1" :art="dress(end.art)" />
+          <CardScene v-if="drawn(events.length)" :art="dress(end.art)" />
           <RouterLink :to="lastDay ? '/recap' : { path: '/', query: { day: String(events.length ? dayIndex + 1 : dayIndex) } }" class="relative big bg-[#E6B422] text-[#2E2C29] text-[17px] flex items-center justify-center" data-test="today-plan">{{ lastDay ? '看回顧' : events.length ? '看明天的行程' : '看行程' }}</RouterLink>
         </div>
       </article>
@@ -179,8 +179,31 @@ const awake = useOnScreen(deck)
 const start = () => { const { next: n, current } = props.nowNext, i = n ? props.events.indexOf(n) : current ? props.events.indexOf(current) : -1; return i < 0 ? props.events.length : i }
 const sel = ref(start())
 const step = () => { const [a, b] = Array.from(deck.value?.children || []) as HTMLElement[]; return a && b ? b.offsetLeft - a.offsetLeft : 1 }
-const to = (i: number, behavior: ScrollBehavior = 'smooth') => { sel.value = i; deck.value?.scrollTo?.({ left: step() * i, behavior }) }
-const onScroll = () => { if (deck.value) sel.value = Math.max(0, Math.min(props.events.length, Math.round(deck.value.scrollLeft / step()))) }
+/** 會動的那一張，滑動停下來才換。滑到一半就開關動畫、換插圖，手機要重畫一大堆圖層，畫面會閃 */
+const live = ref(sel.value)
+/** 滑到第幾張，1.4 是第 1、2 張之間 */
+const pos = ref(sel.value)
+/** 先畫好左右各一張；一口氣滑過好幾張時，露出來的也要有圖 */
+const drawn = (i: number) => Math.abs(i - live.value) <= 1 || Math.abs(i - pos.value) < .98
+const NATIVE_END = 'onscrollend' in window
+let idle: ReturnType<typeof setTimeout> | undefined
+const settle = () => { clearTimeout(idle); live.value = pos.value = sel.value }
+const settleIn = (ms: number) => { clearTimeout(idle); idle = setTimeout(settle, ms) }
+const to = (i: number, behavior: ScrollBehavior = 'smooth') => {
+  sel.value = i
+  deck.value?.scrollTo?.({ left: step() * i, behavior })
+  // 本來就在那一張不會有滑動事件，所以也自己收尾
+  if (behavior === 'auto') settle()
+  else settleIn(1000)
+}
+const onScroll = () => {
+  if (!deck.value) return
+  pos.value = Math.max(0, Math.min(props.events.length, deck.value.scrollLeft / step()))
+  sel.value = Math.round(pos.value)
+  // 舊手機沒有 scrollend，停一下就當作滑完
+  if (NATIVE_END) clearTimeout(idle)
+  else settleIn(160)
+}
 
 // ---- 到了：跳一下，再滑到下一站。阿琵的快速動作按的也一樣 ----
 const jumping = ref(false)
@@ -231,7 +254,7 @@ onMounted(() => {
     if (page.firstElementChild) watcher.observe(page.firstElementChild)
   }
 })
-onBeforeUnmount(() => { watcher?.disconnect(); timers.forEach(clearTimeout) })
+onBeforeUnmount(() => { watcher?.disconnect(); clearTimeout(idle); timers.forEach(clearTimeout) })
 </script>
 
 <style scoped>
