@@ -19,10 +19,10 @@
         <p class="mt-1.5 text-[15px] leading-relaxed text-[#55504A]">{{ words.text }}</p>
       </div>
       <div class="mt-4 flex items-center gap-2">
-        <button type="button" class="h-11 px-2 text-sm font-bold text-[#6E695F]" data-test="tour-skip" @click.stop="emit('close', false)">{{ mode === 'step' ? '跳過' : mode === 'ask' ? '自己逛' : '先逛逛' }}</button>
+        <button type="button" class="h-11 px-2 text-sm font-bold text-[#6E695F]" data-test="tour-skip" @click.stop="emit('close', false)">{{ mode === 'step' ? '跳過' : '先逛逛' }}</button>
         <span class="flex-1"></span>
         <button v-if="mode === 'step' && canBack" type="button" class="h-11 px-4 rounded-full border border-[#DCD4BF] text-sm font-bold" data-test="tour-back" @click.stop="move(-1)">上一步</button>
-        <button ref="main" type="button" class="h-11 px-5 rounded-full bg-[#2E2C29] text-white text-[15px] font-bold" data-test="tour-next" @click.stop="next">{{ mode === 'step' ? '下一步' : mode === 'ask' ? '帶我走一圈' : '開我的行程' }}</button>
+        <button ref="main" type="button" class="h-11 px-5 rounded-full bg-[#2E2C29] text-white text-[15px] font-bold" data-test="tour-next" @click.stop="next">{{ mode === 'step' ? '下一步' : '開我的行程' }}</button>
       </div>
     </section>
   </div>
@@ -41,8 +41,6 @@ import { TOUR_PARTS, TOUR_STEPS, type TourPart } from './steps'
 import { placeCard, type Box } from './place'
 import '../mascot/mascot.css'
 
-/** ask：剛看完開場影片，先問要不要走一圈；從說明頁重看就直接開始 */
-const props = defineProps<{ ask?: boolean }>()
 /** openTrips：結束後打開「我的行程」 */
 const emit = defineEmits<{ close: [openTrips: boolean] }>()
 
@@ -56,7 +54,7 @@ const { zIndex } = useDynamicZIndex(ref(true))
 const root = ref<HTMLElement | null>(null)
 const card = ref<HTMLElement | null>(null)
 const main = ref<HTMLElement | null>(null)
-const mode = ref<'ask' | 'step' | 'end'>(props.ask ? 'ask' : 'step')
+const mode = ref<'step' | 'end'>('step')
 const at = ref(0)
 const busy = ref(false)
 const boxes = ref<Box[]>([])
@@ -68,7 +66,6 @@ let run = 0
 
 const onExample = tripList.isPristineExample(tripList.activeTripId)
 const words = computed(() => {
-  if (mode.value === 'ask') return { title: '要我帶你走一圈嗎？', text: '分三段：排行程、出門用、收集，兩分鐘看完。只想看哪段可以直接跳，之後想看在「使用說明」最上面。' }
   if (mode.value === 'end') return { title: '走完了，換你出發', text: onExample ? '現在看的是範例行程，可以隨便點。準備好了，就開一趟自己的。' : '忘了怎麼用，「使用說明」裡每個功能都有寫。' }
   const s = TOUR_STEPS[at.value]
   if (layout.value === 'tablet-landscape' && s.wide) return { title: s.wide.title || s.title, text: s.wide.text }
@@ -175,8 +172,7 @@ function jump(id: TourPart) {
 }
 function next() {
   if (busy.value) return
-  if (mode.value === 'ask') void goTo(0, 1)
-  else if (mode.value === 'end') emit('close', true)
+  if (mode.value === 'end') emit('close', true)
   else move(1)
 }
 function onClick(e: MouseEvent) {
@@ -198,8 +194,7 @@ function onKey(e: KeyboardEvent) {
 
 onMounted(() => {
   track()
-  if (props.ask) main.value?.focus({ preventScroll: true })
-  else void goTo(0, 1)
+  void goTo(0, 1)
 })
 onBeforeUnmount(() => {
   run++

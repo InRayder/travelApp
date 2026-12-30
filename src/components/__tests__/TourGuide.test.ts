@@ -50,16 +50,14 @@ describe('帶我走一圈', () => {
         }
     })
 
-    it('先問再走；自動換頁，沒有的步驟跳過，上一步照走過的順序回去，走完打開我的行程', async () => {
+    it('自動換頁，沒有的步驟跳過，上一步照走過的順序回去，走完打開我的行程', async () => {
         put('trip', 'check', 'expense', 'nav:/accounting')
         const clicked = vi.fn()
         spots[0].addEventListener('click', clicked)
-        const w = mount(TourGuide, { props: { ask: true } })
+        const w = mount(TourGuide)
         const tap = (clientX: number, clientY: number) => w.get('[data-test="tour"]').element.dispatchEvent(new MouseEvent('click', { clientX, clientY, bubbles: true }))
         const title = () => w.get('[data-test="tour-title"]').text()
-        expect(title()).toContain('走一圈')
-        expect(push).not.toHaveBeenCalled()
-        await w.get('[data-test="tour-next"]').trigger('click'); await settle()
+        await settle()
         expect([route.path, title()]).toEqual(['/', '這是你的行程'])
         expect(w.find('[data-test="tour-back"]').exists()).toBe(false)
         expect(w.findAll('.tour-ring')).toHaveLength(1)
@@ -109,23 +107,18 @@ describe('帶我走一圈', () => {
         w.unmount()
     })
 
-    it('只有第一次會自動問；舊用戶、重看影片不會', () => {
+    it('不會自己跳出來，要從使用說明或設定打開', () => {
         const store = useTripStore()
+        // 舊版留下的「還沒問」記號也不理
+        localStorage.setItem('app_tour_v1', 'pending')
         store.checkOnboarding()
-        store.markOnboardingSeen()
         store.completeOnboarding()
-        store.askTour()
-        expect(store.tour).toBe('ask')
-        // 還沒回答就重新打開 App：接著問
-        store.tour = ''
         store.checkOnboarding()
-        expect([store.isOnboardingOpen, store.tour]).toEqual([false, 'ask'])
+        expect([store.isOnboardingOpen, store.tour]).toEqual([false, false])
+        store.startTour()
+        expect(store.tour).toBe(true)
         store.endTour()
-        store.openOnboarding(); store.markOnboardingSeen(); store.completeOnboarding(); store.askTour()
-        expect(store.tour).toBe('')
-        localStorage.removeItem('app_tour_v1')
-        store.checkOnboarding(); store.markOnboardingSeen(); store.askTour()
-        expect(store.tour).toBe('')
+        expect(store.tour).toBe(false)
     })
 
     it('主角太大、旁邊放不下時，寧可蓋到主角一角，也不蓋住下面的導覽按鈕', () => {

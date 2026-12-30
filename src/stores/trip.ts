@@ -109,7 +109,7 @@ export const useTripStore = defineStore('trip', {
         isOnboardingOpen: false,
         /** 是重看，不是第一次打開 */
         onboardingReplay: false,
-        tour: '',
+        tour: false,
         isSettingsOpen: false,
         isAiAssistantOpen: false,
         // 空字串：手機版先顯示設定清單；有值：直接打開那一項
@@ -377,25 +377,15 @@ export const useTripStore = defineStore('trip', {
         },
         // Onboarding Actions
         checkOnboarding() {
-            const seen = localStorage.getItem('has_seen_onboarding_v1')
-            if (!seen) {
-                this.onboardingReplay = false
-                this.isOnboardingOpen = true
-            } else if (localStorage.getItem('app_tour_v1') === 'pending') {
-                // 影片看到一半就關掉，或登入時整頁重新載入：接著問要不要走一圈
-                this.tour = 'ask'
-            }
+            if (localStorage.getItem('has_seen_onboarding_v1')) return
+            this.onboardingReplay = false
+            this.isOnboardingOpen = true
         },
 
-        /** 開始播就算看過：中途關掉或跳去登入再回來，不會又從頭播 */
-        markOnboardingSeen() {
-            if (!localStorage.getItem('has_seen_onboarding_v1')) localStorage.setItem('app_tour_v1', 'pending')
-            localStorage.setItem('has_seen_onboarding_v1', 'true')
-        },
-
+        /** 在第一個畫面選了一個才算看過：只看影片就關掉，下次還會出現 */
         completeOnboarding() {
             this.isOnboardingOpen = false
-            this.markOnboardingSeen()
+            localStorage.setItem('has_seen_onboarding_v1', 'true')
         },
 
         /** 從設定、使用說明重看 */
@@ -404,17 +394,12 @@ export const useTripStore = defineStore('trip', {
             this.isOnboardingOpen = true
         },
 
-        /** 第一次進 App（剛看完或跳過開場影片）才問，重看影片不會 */
-        askTour() {
-            if (localStorage.getItem('app_tour_v1') === 'pending') this.tour = 'ask'
-        },
-        /** 從使用說明、設定重看 */
+        /** 帶我走一圈：從使用說明、設定打開 */
         startTour() {
-            this.tour = 'on'
+            this.tour = true
         },
         endTour() {
-            this.tour = ''
-            localStorage.setItem('app_tour_v1', 'done')
+            this.tour = false
         },
 
         loadData(tripId?: string) {

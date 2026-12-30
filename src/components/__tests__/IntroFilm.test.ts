@@ -6,6 +6,8 @@ const music = vi.hoisted(() => ({ unlock: vi.fn(), sync: vi.fn(), mute: vi.fn(),
 const makeMusic = vi.hoisted(() => vi.fn(() => music))
 vi.mock('../intro/music', () => ({ makeMusic }))
 import IntroFilm from '../intro/IntroFilm.vue'
+import ReadySheet from '../intro/ReadySheet.vue'
+import { LOOP, airportArt, boardRows, makeSky } from '../intro/airport'
 import { SCENES, TOTAL, coverArt } from '../intro/scenes'
 import { useTripStore } from '../../stores/trip'
 import { useAuthStore } from '../../stores/auth'
@@ -46,80 +48,109 @@ describe('開場影片', () => {
         expect(coverArt()).not.toMatch(/undefined|NaN/)
     })
 
-    it('按「出發」才播、才出聲，略過後問三件事，按進 App 就關掉', async () => {
+    it('第一次：三個選項和排行程，選了哪個就帶著關掉，不會先出聲', async () => {
+        for (const go of ['today', 'expense', 'play', 'plan']) {
+            const w = make()
+            expect(w.find('[data-test="intro-go"]').exists()).toBe(false)
+            await w.get(`[data-test="first-${go}"]`).trigger('click')
+            expect(w.emitted('close')).toEqual([[go]])
+            // 換頁要一點時間，不能再按別的
+            expect(w.get('[data-test="first-plan"]').attributes('disabled')).toBeDefined()
+            w.unmount()
+        }
+        expect(music.unlock).not.toHaveBeenCalled()
+    })
+
+    it('第一次想看影片：按下去當下就出聲，略過或看完回到選項，還能再看一次', async () => {
         const w = make()
+        for (const end of ['intro-skip', 'intro-start']) {
+            music.unlock.mockClear()
+            w.get('[data-test="first-film"]').element.dispatchEvent(new MouseEvent('click'))
+            expect(music.unlock).toHaveBeenCalledTimes(1)
+            await w.vm.$nextTick()
+            expect(w.find('[data-test="first-screen"]').exists()).toBe(false)
+            await w.get(`[data-test="${end}"]`).trigger('click')
+            expect(w.find('[data-test="first-screen"]').exists()).toBe(true)
+        }
+        expect(w.emitted('close')).toBeUndefined()
+        w.unmount()
+    })
+
+    it('重看：封面是登機證，按「出發」才出聲；靜音看一開始就靜音；看完直接關掉', async () => {
+        const w = make({ replay: true })
+        expect(w.find('[data-test="first-screen"]').exists()).toBe(false)
         expect(music.unlock).not.toHaveBeenCalled()
         // 要在按下去的當下就啟動，不能等動畫
         w.get('[data-test="intro-go"]').element.dispatchEvent(new MouseEvent('click'))
         expect(music.unlock).toHaveBeenCalledTimes(1)
         expect(music.mute).toHaveBeenLastCalledWith(false)
-        expect(w.emitted('started')).toHaveLength(1)
         await vi.advanceTimersByTimeAsync(700)
-        expect(w.find('[data-test="intro-go"]').exists()).toBe(false)
-        expect(w.get('[data-test="intro-mute"]').attributes('aria-label')).toBe('靜音')
-        await w.get('[data-test="intro-skip"]').trigger('click')
-        expect(w.text()).toContain('出發前')
-        await w.get('[data-test="intro-enter"]').trigger('click')
+        await w.get('[data-test="intro-start"]').trigger('click')
         expect(w.emitted('close')).toEqual([[]])
         w.unmount()
-    })
-
-    it('靜音看：一開始就是靜音', async () => {
-        const w = make()
-        await w.get('[data-test="intro-quiet"]').trigger('click')
+        const q = make({ replay: true })
+        await q.get('[data-test="intro-quiet"]').trigger('click')
         expect(music.mute).toHaveBeenLastCalledWith(true)
         await vi.advanceTimersByTimeAsync(700)
-        expect(w.get('[data-test="intro-mute"]').attributes('aria-label')).toBe('打開聲音')
-        await w.get('[data-test="intro-mute"]').trigger('click')
+        expect(q.get('[data-test="intro-mute"]').attributes('aria-label')).toBe('打開聲音')
+        await q.get('[data-test="intro-mute"]').trigger('click')
         expect(music.mute).toHaveBeenLastCalledWith(false)
-        w.unmount()
+        q.unmount()
     })
 
-    it('最後一幕的按鈕往下一步；重看時直接關掉，不再問', async () => {
-        for (const replay of [false, true]) {
-            const w = make({ replay })
-            await w.get('[data-test="intro-go"]').trigger('click')
-            await vi.advanceTimersByTimeAsync(700)
-            await w.get('[data-test="intro-start"]').trigger('click')
-            expect(w.text().includes('出發前')).toBe(!replay)
-            expect(!!w.emitted('close')).toBe(replay)
-            w.unmount()
-        }
-    })
-
-    it('三件事：沒開雲端就不問登入；開通 AI 會打開設定；不能直接安裝時給步驟', async () => {
-        const w = make()
-        await w.get('[data-test="intro-go"]').trigger('click')
-        await vi.advanceTimersByTimeAsync(700)
-        await w.get('[data-test="intro-skip"]').trigger('click')
-        expect(w.text()).toContain('兩件事')
-        useAuthStore().configured = true
-        await w.vm.$nextTick()
-        expect(w.text()).toContain('三件事')
-        await w.get('[data-test="intro-install"]').trigger('click')
-        expect(w.text()).toContain('加入主畫面')
-        await w.get('[data-test="intro-ai"]').trigger('click')
-        expect(w.emitted('close')).toEqual([['ai']])
-        w.unmount()
-    })
-
-    it('開了「減少動態效果」：沒有聲音，自己一張一張翻', async () => {
+    it('開了「減少動態效果」：第一個畫面不動，影片沒有聲音，自己一張一張翻', async () => {
         reduce = true
+        const raf = vi.spyOn(window, 'requestAnimationFrame')
         const w = make()
-        expect(w.find('[data-test="intro-quiet"]').exists()).toBe(false)
-        await w.get('[data-test="intro-go"]').trigger('click')
+        await vi.advanceTimersByTimeAsync(3000)
+        expect(raf).not.toHaveBeenCalled()
+        await w.get('[data-test="first-film"]').trigger('click')
         for (let i = 1; i < SCENES.length; i++) await w.get('[data-test="intro-next"]').trigger('click')
         expect(w.find('[data-test="intro-next"]').exists()).toBe(false)
         expect(makeMusic).not.toHaveBeenCalled()
         w.unmount()
     })
 
-    it('只自動出現一次；開始播就算看過，設定裡重看是重看模式', () => {
+    it('機場的圖每一刻都畫得出來，班表每一格都有字、狀態跟著飛機走', () => {
+        const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg')
+        svg.innerHTML = airportArt()
+        const sky = makeSky(svg)
+        for (let t = 0; t < LOOP * 5; t += .1) { sky(t); expect(svg.innerHTML, String(t)).not.toMatch(/undefined|NaN/) }
+        for (let k = 0; k < 40; k++) {
+            const rows = boardRows(k, false, 4)
+            for (const r of rows) expect(r).toMatch(/^([01]\d|2[0-3]):[0-5]\d.{6}$/)
+            expect([rows[0].slice(8), boardRows(k, true, 4)[0].slice(8)]).toEqual(['登機中', '已起飛'])
+            // 往上翻一班：第二排變成第一排
+            expect(boardRows(k + 1, false, 4)[0].slice(0, 8)).toBe(rows[1].slice(0, 8))
+        }
+    })
+
+    it('排好才問：沒開雲端只問主畫面；不能直接安裝時給步驟；登入後可以去傳連結', async () => {
+        const w = mount(ReadySheet, { global: { stubs: { FontAwesomeIcon: true } } }), auth = useAuthStore()
+        expect(w.text()).toContain('做這件事')
+        expect(w.text()).not.toContain('旅伴')
+        await w.get('[data-test="ready-install"]').trigger('click')
+        expect(w.text()).toContain('加入主畫面')
+        auth.configured = true
+        await w.vm.$nextTick()
+        expect(w.text()).toContain('做這兩件事')
+        expect(w.find('[data-test="ready-login"]').exists()).toBe(true)
+        auth.user = { uid: 'u' } as never
+        await w.vm.$nextTick()
+        await w.get('[data-test="ready-invite"]').trigger('click')
+        await w.get('[data-test="ready-go"]').trigger('click')
+        expect(w.emitted('close')).toEqual([['members'], []])
+        w.unmount()
+    })
+
+    it('選了一個才算看過，之後不會再出現，設定裡重看是重看模式', () => {
         const store = useTripStore()
         store.checkOnboarding()
         expect([store.isOnboardingOpen, store.onboardingReplay]).toEqual([true, false])
-        store.markOnboardingSeen()
-        store.isOnboardingOpen = false
+        // 還沒選就關掉 App：下次還在
+        store.checkOnboarding()
+        expect(store.isOnboardingOpen).toBe(true)
+        store.completeOnboarding()
         store.checkOnboarding()
         expect(store.isOnboardingOpen).toBe(false)
         store.openOnboarding()

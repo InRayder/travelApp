@@ -222,6 +222,7 @@ export const EXAMPLE_TRIP: Partial<TripState> = {
     days: [
         {
             dateStr: '1/4 (Mon)',
+            lastTrain: { time: '23:42', line: '機場線', from: '中洲川端', note: '這是範例的時間，出發前要自己再查一次' },
             events: [
                 { title: '抵達福岡機場 (FUK)', location: 'Fukuoka Airport', category: 'flight', time: '08:00', endTime: '11:30', notes: 'IT720 TPE → FUK，入境約 40 分鐘', booking: { status: 'booked', code: 'TW7Q2K' }, cost: 20900, lat: 33.5859, lng: 130.4506, transports: [{ type: 'flight', flightNo: 'IT720', depAirport: 'TPE', arrAirport: 'FUK', dep: '08:00', arr: '11:15', duration: 135, cost: 20900 }] },
                 { title: 'Hotel Hakata（寄放行李）', location: '博多駅東', category: 'stay', time: '12:00', notes: '先寄放行李，15:00 後入住', booking: { status: 'booked', code: 'HKT-0104', freeCancelUntil: '2027-01-01', note: '訂在 Booking.com，三人房' }, cost: 0, lat: 33.5902, lng: 130.4284, bookingLink: 'https://www.booking.com/', stayInfo: { startDate: '2027-01-04', endDate: '2027-01-09', checkIn: '15:00', checkOut: '11:00', notes: '訂房代號 HKT-0104，三人房' }, transports: [{ type: 'public', company: '福岡市地鐵', line: '機場線', direction: '姪濱', dep: '11:40', arr: '11:46', cost: 0, fare: 260, platform: '1', note: '福岡空港 → 博多，2 站', duration: 6, passId: 'pass_subway' }, { type: 'walk', dep: '11:46', arr: '11:55', duration: 9, note: '博多口出站往東' }] },
