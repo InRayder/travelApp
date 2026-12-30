@@ -18,6 +18,7 @@ import { CARD_SIZES, clipChars, clipSentences, projectRoutes, visibleQuotes, wra
 import { dayColor } from './recapColors'
 import type { MapShot } from './recapMapShot'
 import type { Landmark } from '../../utils/landmarkShapes'
+import { drawQr, type RecapQr } from './recapQr'
 
 export interface CardData {
     recap: Recap
@@ -37,6 +38,8 @@ export interface CardData {
     cover?: string
     /** AI 畫的當地景點（只有「桌上拼貼」「一條鐵路」會用） */
     landmarks?: Landmark[]
+    /** 最後一張的 QR Code（沒算好就沒有那張） */
+    qr?: RecapQr
     /** 照片網址 → 載好的圖（載不到是 null） */
     images: Map<string, HTMLImageElement | null>
 }
@@ -515,6 +518,26 @@ function quote(p: Page, uid: string) {
     frame(p, '語錄')
 }
 
+// ── 最後一張：QR Code，掃了打開 Easy Trip ──
+
+function end(p: Page) {
+    const { ctx, h, d, t } = p
+    fill(p)
+    const box = p.size === 'story' ? 640 : 540, x = (W - box) / 2
+    let y = (h - box - 330) / 2 + 20
+    y = text(ctx, '下一趟，換你出發', W / 2, y, { size: 76, weight: 900, color: t.text, align: 'center', maxLines: 1, tracking: -1 }) + 6
+    y = text(ctx, '這趟用 Easy Trip 排的', W / 2, y, { size: 38, weight: 500, color: t.body, align: 'center', maxLines: 1 }) + 48
+    // 底一定是白的，深色版型也掃得到
+    roundRect(ctx, x, y, box, box, 40)
+    ctx.fillStyle = '#FFFFFF'
+    ctx.fill()
+    if (d.qr) {
+        drawQr(ctx, d.qr, x, y, box, '#1A1D20')
+        text(ctx, d.qr.host, W / 2, y + box + 28, { size: 30, weight: 500, color: t.muted, align: 'center', maxLines: 1 })
+    }
+    frame(p, '下一趟')
+}
+
 /**
  * 畫一張圖卡。page／total 是這張在要分享的那一疊裡的位置（頁碼、最後一頁不放滑動提示）；
  * scale 給預覽縮圖用。
@@ -537,6 +560,7 @@ export function renderCard(spec: CardSpec, size: CardSize, d: CardData, o: { the
         case 'summary': summary(p); break
         case 'awards': awards(p); break
         case 'quote': quote(p, spec.uid || ''); break
+        case 'end': end(p); break
     }
     return canvas
 }

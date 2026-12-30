@@ -6,6 +6,7 @@ import type { CardSpec } from '../../../utils/recapCards'
 import { clipChars, clipSentences, projectRoutes, visibleQuotes } from '../../../utils/recapCards'
 import { spendRemark, splitTitle, stickersOf, topSpend, type StickerId } from '../../../utils/recapScene'
 import { mapShotKey, statsMapBox } from '../recapCardDraw'
+import { drawQr } from '../recapQr'
 import type { MapShot } from '../recapMapShot'
 import {
     BLUE, clip, curl, drop, INK, light, mat, PEN, pencil, penLine, postmark, print, rect, ring, shape, squig, stamp, sticky, tape, torn, write,
@@ -532,6 +533,28 @@ function medal(c: Ctx, x: number, y: number, i: number) {
     })
 }
 
+/** 最後一張：一張貼著 QR Code 的紙條 */
+function end(c: Ctx, st: Stage, p: number) {
+    const { d, h } = st, T = tall(st), qr = d.qr, box = T ? 680 : 560, y = h * (T ? 0.52 : 0.555)
+    drop(c, p, 0.05, 540, h * (T ? 0.2 : 0.155), -0.02, k => {
+        torn(c, -440, -100, 880, 200, '#FBF6E9', 23, k)
+        write(c, '下一趟，換你出發', 0, 34, seg(p, 0.25, 0.5), { ...HANDW, s: 92, al: 'center' })
+    })
+    drop(c, p, 0.5, 540, y, 0.012, k => {
+        curl(c, -box / 2, -box / 2, box, box + 90)
+        shape(c, rect(c, -box / 2, -box / 2, box, box + 90), [-box / 2, -box / 2, box, box + 90], '#FFFFFF', k)
+        if (!qr) return
+        drawQr(c, qr, -box / 2, -box / 2, box, INK)
+        text(c, qr.host, 0, box / 2 + 34, { s: fitSize(c, qr.host, box - 90, { s: 34, w: 600 }), w: 600, c: BLUE, al: 'center' })
+    })
+    if (p > 0.8) tape(c, 540, y - box / 2 - 4, -0.05, 220, '#E58FA8', 'dot', '#FFE3EA')
+    drop(c, p, 1.1, 430, h * (T ? 0.8 : 0.9), -0.03, k => {
+        sticky(c, 640, 130, '#F8DC6A', k)
+        write(c, '這趟用 Easy Trip 排的', 0, 20, seg(p, 1.3, 0.4), { ...HANDW, s: 56, al: 'center' })
+    })
+    stick(c, p, 1.6, 900, h * (T ? 0.79 : 0.885), 0.1, 1, 'plane')
+}
+
 const daysOf = (iso: string) => (iso ? `${Number(iso.slice(5, 7))}/${Number(iso.slice(8, 10))}` : '')
 
 function drawItems(c: Ctx, st: Stage, spec: CardSpec, p: number) {
@@ -543,6 +566,7 @@ function drawItems(c: Ctx, st: Stage, spec: CardSpec, p: number) {
         case 'ratings': ratings(c, st, p); break
         case 'spend': spend(c, st, p); break
         case 'awards': awards(c, st, p); break
+        case 'end': end(c, st, p); break
         case 'summary':
             letter(c, st, p, { head: '這趟的小結', body: clipSentences(d.text?.summary || '', 80), sign: people(d), color: '#FBF6E9', art: 'suitcase', rot: -0.012 })
             break

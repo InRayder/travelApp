@@ -160,7 +160,7 @@ const RECIPES = [
         ['請店員直接點「有」或「沒有」', T('food-no')],
     ] },
     { id: 'recap-cards', open: '/recap', steps: [
-        ['在旅程回顧按「分享」', T('recap-share-open'), async (p, k) => { await tap(T('recap-share-open'))(p, k); await p.waitForTimeout(6000) }],
+        ['在旅程回顧按「分享」', T('recap-share-open'), async (p, k) => { await tap(T('recap-share-open'))(p, k); await p.waitForTimeout(10000) }],
         ['選圖卡、影片或文字', T('recap-share-mode-cards')],
         ['選喜歡的樣式', T('recap-share-theme-collage')],
         [D('按最下面的按鈕分享出去', '按最下面的按鈕下載'), T('recap-share-go')],
