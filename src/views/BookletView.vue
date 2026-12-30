@@ -37,5 +37,6 @@ watch(() => trips.trips.find(t => t.id === route.query.trip)?.id, id => {
   trips.setActiveTrip(id)
   store.loadData(id)
 }, { immediate: true })
-const goBack = () => { if (window.history.length > 1) router.back(); else void router.push('/') }
+// 看 App 自己的上一頁：history.length 會把別的網站也算進去，按返回就離開 App 了
+const goBack = () => (window.history.state?.back ? router.back() : router.push('/today'))
 </script>
