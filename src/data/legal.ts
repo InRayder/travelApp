@@ -8,7 +8,7 @@ export interface LegalLink { name: string; url: string; note: string }
 export interface LegalSection { title: string; text?: string[]; list?: string[]; links?: LegalLink[] }
 export interface LegalDoc { title: string; lead: string; sections: LegalSection[] }
 
-export const LEGAL_UPDATED = '2026-12-30'
+export const LEGAL_UPDATED = '2026-12-31'
 /** 對外的名字 */
 export const OPERATOR = 'InRay'
 /** 對外的聯絡信箱。空的就不顯示聯絡方式，等 App 改名後再補 */
