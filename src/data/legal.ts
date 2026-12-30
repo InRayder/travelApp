@@ -11,9 +11,8 @@ export interface LegalDoc { title: string; lead: string; sections: LegalSection[
 export const LEGAL_UPDATED = '2026-12-30'
 /** 對外的名字 */
 export const OPERATOR = 'InRay'
-/** 對外的聯絡信箱。空的就先請人到 GitHub 留言 */
+/** 對外的聯絡信箱。空的就不顯示聯絡方式，等 App 改名後再補 */
 export const CONTACT_EMAIL: string = ''
-export const CONTACT_URL = 'https://github.com/InRayder/travelApp/issues'
 
 export const LEGAL_PAGES: { id: LegalPage; label: string }[] = [
     { id: 'privacy', label: '隱私權政策' },
@@ -21,9 +20,8 @@ export const LEGAL_PAGES: { id: LegalPage; label: string }[] = [
     { id: 'sources', label: '資料來源' },
 ]
 
-const contact = CONTACT_EMAIL
-    ? `寫信到 ${CONTACT_EMAIL}。`
-    : '到 GitHub 留言（連結在最下面）。那裡每個人都看得到，只要寫「想聯絡你」就好，不要寫出個人資料。'
+/** 有信箱就請人寫信；沒有的話，說明現在找誰處理 */
+const contact = (withoutEmail: string) => CONTACT_EMAIL ? `請寫信到 ${CONTACT_EMAIL}。` : `${withoutEmail}對外的聯絡方式還在準備，之後會補在這一頁。`
 
 export const LEGAL: Record<LegalPage, LegalDoc> = {
     privacy: {
@@ -103,7 +101,7 @@ export const LEGAL: Record<LegalPage, LegalDoc> = {
                 title: '你可以要求什麼',
                 text: [
                     '你可以查詢、看、拿到複本、更正、刪除自己的資料，或要求停止使用，這是個人資料保護法給你的權利。大部分在 App 裡就能做：行程可以在「設定 → 備份與資料」匯出，連接的服務在「設定 → 已連接的服務」中斷。',
-                    `App 裡做不到的，或你是被旅伴放進來、自己沒有帳號的人，${contact}`,
+                    `App 裡做不到的，或你是被旅伴放進來、自己沒有帳號的人，${contact('請先找行程的擁有者幫忙。')}`,
                     '不提供資料也可以：不登入就不能同步、邀請旅伴、用 App 提供的 AI，其他功能照常。',
                 ],
             },
@@ -152,7 +150,7 @@ export const LEGAL: Record<LegalPage, LegalDoc> = {
             },
             {
                 title: '內容侵害到你',
-                text: [`發現 App 裡有侵害你權利的內容，請告訴我們是哪一份、你的權利是什麼，確認後會處理。聯絡方式：${contact}`],
+                text: [`發現 App 裡有侵害你權利的內容，${contact('請先找分享內容的人或行程的擁有者拿掉。')}`],
             },
             {
                 title: '服務可能改變或停止',

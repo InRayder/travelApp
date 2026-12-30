@@ -38,13 +38,9 @@
         </ul>
       </section>
 
-      <section v-if="page !== 'sources'" class="mt-7">
+      <section v-if="CONTACT_EMAIL && page !== 'sources'" class="mt-7">
         <h2 class="text-lg font-black">聯絡 {{ OPERATOR }}</h2>
-        <a v-if="CONTACT_EMAIL" :href="`mailto:${CONTACT_EMAIL}`" class="mt-1 inline-flex h-11 items-center font-bold text-[#7A5B00] underline underline-offset-4" data-test="legal-contact">{{ CONTACT_EMAIL }}</a>
-        <template v-else>
-          <p class="mt-2 leading-relaxed text-[#45413A]">留言每個人都看得到，請不要寫個人資料。</p>
-          <a :href="CONTACT_URL" target="_blank" rel="noopener" class="inline-flex h-11 items-center font-bold text-[#7A5B00] underline underline-offset-4" data-test="legal-contact">到 GitHub 留言</a>
-        </template>
+        <a :href="`mailto:${CONTACT_EMAIL}`" class="mt-1 inline-flex h-11 items-center font-bold text-[#7A5B00] underline underline-offset-4" data-test="legal-contact">{{ CONTACT_EMAIL }}</a>
       </section>
     </main>
   </div>
@@ -53,7 +49,7 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import { useRoute } from 'vue-router'
-import { CONTACT_EMAIL, CONTACT_URL, LEGAL, LEGAL_PAGES, LEGAL_UPDATED, OPERATOR, type LegalPage } from '../data/legal'
+import { CONTACT_EMAIL, LEGAL, LEGAL_PAGES, LEGAL_UPDATED, OPERATOR, type LegalPage } from '../data/legal'
 
 const route = useRoute()
 const page = computed<LegalPage>(() => LEGAL_PAGES.find(p => p.id === route.params.page)?.id || 'privacy')

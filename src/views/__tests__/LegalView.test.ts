@@ -15,10 +15,10 @@ describe('隱私與條款', () => {
         const w = await open(`/legal/${page}`)
         expect(w.find('h1').text()).toContain(title)
         expect(w.find(`[data-test="legal-tab-${page}"]`).attributes('aria-current')).toBe('page')
-        expect(w.find('[data-test="legal-contact"]').exists()).toBe(page !== 'sources')
+        expect(w.find('[data-test="legal-contact"]').exists()).toBe(!!CONTACT_EMAIL && page !== 'sources')
     })
 
-    it('責任條款沒有免除法律不能免除的（民法 222 條）；沒填信箱時不會出現空的信箱', () => {
+    it('責任條款沒有免除法律不能免除的（民法 222 條）；沒填信箱時不會出現聯絡連結', () => {
         expect(JSON.stringify(LEGAL.terms)).toContain('故意或重大過失')
         if (!CONTACT_EMAIL) expect(JSON.stringify(LEGAL)).not.toContain('寫信到')
     })
