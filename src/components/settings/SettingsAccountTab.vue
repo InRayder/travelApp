@@ -13,7 +13,7 @@
     <!-- 未登入 -->
     <template v-else-if="!auth.user">
       <div>
-        <h4 class="text-base font-bold text-jp-dark">登入 Easy Trip</h4>
+        <h4 class="text-base font-bold text-jp-dark">登入阿琵出發</h4>
         <p class="mt-1 text-sm leading-relaxed text-gray-500">登入後，行程會同步到你的手機、iPad 和電腦，沒網路時也能照常編輯，連上後自動上傳。</p>
       </div>
       <div class="space-y-3">

@@ -32,7 +32,7 @@
         </button>
         <a :href="jmaPage(g.office)" target="_blank" rel="noopener" class="min-h-11 inline-flex items-center gap-1.5 text-sm font-bold text-[#8E2A1C]">看氣象廳原文（日文）<font-awesome-icon icon="fa-solid fa-arrow-up-right-from-square" class="text-[11px]" /></a>
       </div>
-      <p class="mt-1 text-xs leading-relaxed text-[#6B453C]">訂好的、航班、住宿和交通不會移。出處：日本氣象廳網站，由 Easy Trip 整理。避難和交通以當地公告為準。</p>
+      <p class="mt-1 text-xs leading-relaxed text-[#6B453C]">訂好的、航班、住宿和交通不會移。出處：日本氣象廳網站，由「阿琵出發」整理。避難和交通以當地公告為準。</p>
     </div>
 
     <div v-if="undo" class="mt-2 flex items-center gap-3 rounded-2xl bg-white border border-[#EDE6D3] px-3.5 py-2" role="status">

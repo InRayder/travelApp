@@ -26,7 +26,7 @@ const contact = (withoutEmail: string) => CONTACT_EMAIL ? `請寫信到 ${CONTAC
 export const LEGAL: Record<LegalPage, LegalDoc> = {
     privacy: {
         title: '隱私權政策',
-        lead: `Easy Trip 是 ${OPERATOR} 個人製作的免費旅遊工具。這一頁說明 App 收哪些資料、拿來做什麼、誰看得到，還有你怎麼刪掉。`,
+        lead: `「阿琵出發」是 ${OPERATOR} 個人製作的免費旅遊工具。這一頁說明 App 收哪些資料、拿來做什麼、誰看得到，還有你怎麼刪掉。`,
         sections: [
             {
                 title: '不登入也能用',
@@ -53,7 +53,7 @@ export const LEGAL: Record<LegalPage, LegalDoc> = {
             },
             {
                 title: '放進別人的資料之前',
-                text: ['旅伴的名字、照片、收款帳號、訂位資料也是個人資料。請先告訴對方你會放進 Easy Trip，對方同意了再放；把照片或回顧分享出去之前，也先問過裡面的人。對方不想被放進來時，請刪掉。'],
+                text: ['旅伴的名字、照片、收款帳號、訂位資料也是個人資料。請先告訴對方你會放進阿琵出發，對方同意了再放；把照片或回顧分享出去之前，也先問過裡面的人。對方不想被放進來時，請刪掉。'],
             },
             {
                 title: '誰看得到',
@@ -117,7 +117,7 @@ export const LEGAL: Record<LegalPage, LegalDoc> = {
     },
     terms: {
         title: '使用條款',
-        lead: `Easy Trip 是 ${OPERATOR} 個人製作的免費旅遊工具，不是旅行社，也不代訂、不販售行程。使用前請看過這一頁，不同意就請不要使用。`,
+        lead: `「阿琵出發」是 ${OPERATOR} 個人製作的免費旅遊工具，不是旅行社，也不代訂、不販售行程。使用前請看過這一頁，不同意就請不要使用。`,
         sections: [
             {
                 title: '資訊請再確認一次',
@@ -162,7 +162,7 @@ export const LEGAL: Record<LegalPage, LegalDoc> = {
             },
             {
                 title: '名稱和商標',
-                text: ['文中提到的店家、交通業者、LINE、Google、Anthropic（Claude）等名稱和商標屬於各自的權利人。Easy Trip 和它們沒有合作或代言關係。'],
+                text: ['文中提到的店家、交通業者、LINE、Google、Anthropic（Claude）等名稱和商標屬於各自的權利人。「阿琵出發」和它們沒有合作或代言關係。'],
             },
             {
                 title: '未成年人、修改和適用的法律',

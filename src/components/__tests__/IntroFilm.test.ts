@@ -87,7 +87,7 @@ describe('開場影片', () => {
         await w.get('[data-test="first-have"]').trigger('click')
         await w.get('[data-test="have-link"]').setValue('https://google.com')
         await w.get('form').trigger('submit')
-        expect(w.text()).toContain('這不是 Easy Trip 的連結')
+        expect(w.text()).toContain('這不是「阿琵出發」的連結')
         expect(w.find('[data-test="have-login"]').exists()).toBe(true)
         await w.get('[data-test="have-close"]').trigger('click')
         expect(w.find('[data-test="have-trip"]').exists()).toBe(false)

@@ -39,7 +39,7 @@ const empty = () => ({
 export const connectorState = reactive(empty())
 export const connectorUrl = () => location.origin + MCP_PATH
 /** 打開 Claude 的「新增連接器」，名稱和網址都填好。https://claude.com/docs/connectors/building/directory-vs-custom */
-export const claudeInstallUrl = () => `https://claude.ai/customize/connectors?${new URLSearchParams({ modal: 'add-custom-connector', connectorName: 'Easy Trip', connectorUrl: connectorUrl() })}`
+export const claudeInstallUrl = () => `https://claude.ai/customize/connectors?${new URLSearchParams({ modal: 'add-custom-connector', connectorName: '阿琵出發 Apipi Trip', connectorUrl: connectorUrl() })}`
 export const wasLinked = () => localStorage.getItem(KEY) === '1'
 
 /** 在別台裝置連的，這台不會知道：一天問一次，之後這台也會提醒 */

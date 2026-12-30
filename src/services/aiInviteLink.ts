@@ -39,10 +39,10 @@ export function buildAiInviteMessage(code: string, opts: { link: string; dailyLi
     const until = opts.expiresAt ? `邀請在 ${opts.expiresAt.slice(0, 10).replace(/-/g, '/')} 前有效` : ''
     const extra = [limit, until].filter(Boolean).join('，')
     return [
-        `${opts.label ? `${opts.label}，` : ''}邀請你一起用 Easy Trip 的 AI 旅遊助理 ✈️`,
+        `${opts.label ? `${opts.label}，` : ''}邀請你一起用「阿琵出發」的 AI 旅遊助理 ✈️`,
         'AI 可以幫你排行程、翻譯菜單、拍收據記帳，不用自己申請金鑰。',
         '',
-        '① 點這個連結打開 Easy Trip',
+        '① 點這個連結打開阿琵出發',
         '② 用 Google 帳號登入，就會自動開通',
         opts.link,
         '',

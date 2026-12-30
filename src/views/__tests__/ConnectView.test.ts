@@ -315,7 +315,7 @@ describe('設定裡的 Claude', () => {
         grants = []
         const w = await show(), link = new URL(w.find(t('conn-add-claude')).attributes('href')!)
         expect(link.origin + link.pathname).toBe('https://claude.ai/customize/connectors')
-        expect(Object.fromEntries(link.searchParams)).toEqual({ modal: 'add-custom-connector', connectorName: 'Easy Trip', connectorUrl: 'http://localhost:3000/api/mcp' })
+        expect(Object.fromEntries(link.searchParams)).toEqual({ modal: 'add-custom-connector', connectorName: '阿琵出發 Apipi Trip', connectorUrl: 'http://localhost:3000/api/mcp' })
         grants = [grant]
         document.dispatchEvent(new Event('visibilitychange'))
         await flushPromises()

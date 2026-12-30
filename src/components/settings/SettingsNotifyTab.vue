@@ -4,7 +4,7 @@
 
     <div v-if="!pushSupported()" class="p-3 rounded-xl bg-amber-50 text-amber-800 text-sm">這個瀏覽器不支援推播通知。</div>
     <div v-else-if="needsInstallForPush()" class="p-3 rounded-xl bg-amber-50 text-amber-800 text-sm">
-      iPhone 要先在 Safari 按分享 →「加入主畫面」，再從主畫面打開 Easy Trip，才能開啟提醒（iOS 16.4 以上）。
+      iPhone 要先在 Safari 按分享 →「加入主畫面」，再從主畫面打開阿琵出發，才能開啟提醒（iOS 16.4 以上）。
     </div>
     <div v-else-if="!auth.user" class="p-3 rounded-xl bg-gray-50 text-gray-600 text-sm">請先到「帳號與同步」登入，提醒才能從伺服器送出。</div>
 

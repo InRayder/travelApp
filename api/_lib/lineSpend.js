@@ -281,6 +281,6 @@ export function spentReply(expenses, trip, uid, { day }, { now, origin, homeZone
             ...(day !== null && list.length > MAX_SPENDS ? [text(`還有 ${list.length - MAX_SPENDS} 筆，打開 App 看`, { size: 'xs', color: SOFT })] : []),
             ...(list.some(e => (e.currency || 'JPY') !== base) ? [text('不同幣別照 App 裡的匯率換算。', { size: 'xs', color: SOFT })] : []),
         ],
-        footer: [button('打開 Easy Trip', appUrl(origin, '/accounting'))],
+        footer: [button('打開阿琵出發', appUrl(origin, '/accounting'))],
     })
 }

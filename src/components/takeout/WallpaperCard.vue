@@ -88,7 +88,7 @@ watch([() => JSON.stringify([data.value, homeOutfit.value]), style, seen], async
     const blob = await new Promise<Blob | null>(ok => canvas.toBlob(ok, 'image/png'))
     if (mine !== turn) return
     if (!blob) throw new Error('沒有產生圖片')
-    const name = `easy-trip-day${day.value + 1}.png`
+    const name = `apei-day${day.value + 1}.png`
     shot.value = { url: URL.createObjectURL(blob), file: new File([blob], name, { type: 'image/png' }) }
   } catch (e) {
     console.warn('[wallpaper]', e)

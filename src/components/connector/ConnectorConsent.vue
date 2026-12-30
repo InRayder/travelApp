@@ -5,7 +5,7 @@
       <template v-if="request.error !== undefined">
         <h1 class="text-2xl font-black">不能連接</h1>
         <p class="mt-2 leading-relaxed text-[#5F5A50]" role="alert" data-test="consent-bad">{{ request.error }}</p>
-        <button type="button" class="btn bg-[#E6B422]" @click="router.replace('/')">回 Easy Trip</button>
+        <button type="button" class="btn bg-[#E6B422]" @click="router.replace('/')">回阿琵出發</button>
       </template>
 
       <template v-else>

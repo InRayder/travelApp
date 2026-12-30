@@ -67,7 +67,7 @@ export const SCENES:Scene[]=[
  +it('i6',356,278,10,P('M0-34a26 26 0 0 1 26 26c0 18-26 42-26 42s-26-24-26-42a26 26 0 0 1 26-26z',RED)+C(0,-8,10,W));},
  moves:[...[1,2,3,4,5,6].map((i,n)=>pop('.i'+i,.45+n*.42)),...[1,2,3,4,5,6].map((i,n):Move=>[`.i${i}`,3.35+n*.04,.4,{transform:['none',`translate(${[170,40,-110,-140,170,-170][n]}px,${[300,330,190,310,140,110][n]}px) scale(.05)`],opacity:[1,1]},E.in])]},
 
-{id:'logo',t:4,d:4,key:2.2,bg:'#CFE6EE',ink:INK,big:true,title:['Easy Trip'],sub:'跟阿琵走一趟',
+{id:'logo',t:4,d:4,key:2.2,bg:'#CFE6EE',ink:INK,big:true,title:['阿琵出發'],sub:'揪朋友，一起走一趟',
  art(){return ground(410,'#7FB2D6')+P('M-1600 410h3600','none','#A9D3DD',10)+P('M250 412c20-40 60-54 96-40 40-22 90-6 110 40z','#8FA177')+P('M-120 412c30-30 70-30 110 0z','#A9C48F')
   +`<g style="--p:-420px;animation:ap-drift 16s linear infinite">${cloud(20,70,1.5)+cloud(300,160,1.1)+cloud(440,70,1.5)+cloud(720,160,1.1)+cloud(-120,160,1.1)}</g>`
   +P('M-1600 452C-300 452 30 420 110 280','none',MU,9,'pathLength="1" stroke-dasharray="1" class="ln"')

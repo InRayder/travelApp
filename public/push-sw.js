@@ -15,14 +15,15 @@ async function bumpBadge() {
 
 self.addEventListener('push', (event) => {
   let data = {}
-  try { data = event.data ? event.data.json() : {} } catch (e) { data = { title: 'Easy Trip', body: event.data && event.data.text() } }
-  const title = data.title || 'Easy Trip'
+  try { data = event.data ? event.data.json() : {} } catch (e) { data = { title: '阿琵出發', body: event.data && event.data.text() } }
+  const title = data.title || '阿琵出發'
   if (data.badge) event.waitUntil(bumpBadge().catch(() => {}))
   event.waitUntil(self.registration.showNotification(title, {
     body: data.body || '',
     tag: data.tag || undefined,
     icon: '/pwa-192x192.png',
-    badge: '/pwa-192x192.png',
+    // 狀態列的小圖示：Android 只看透明度，要用透明底的剪影
+    badge: '/badge-96x96.png',
     data: { url: data.url || '/' },
   }))
 })

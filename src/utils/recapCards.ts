@@ -201,7 +201,7 @@ export function projectRoutes(days: Array<Array<{ lat?: number; lng?: number }>>
         .map(p => ({ x: ox + (p.lng! * kx - minX) * s, y: oy + (-p.lat! - minY) * s })))
 }
 
-/** 分享出去的檔名：easytrip-01-cover.png（只用英數字，有些瀏覽器下載中文檔名會變成「download」） */
+/** 分享出去的檔名：apei-01-cover.png（只用英數字，有些瀏覽器下載中文檔名會變成「download」） */
 export function cardFileName(index: number, spec: CardSpec): string {
-    return `easytrip-${String(index + 1).padStart(2, '0')}-${spec.id}.png`
+    return `apei-${String(index + 1).padStart(2, '0')}-${spec.id}.png`
 }

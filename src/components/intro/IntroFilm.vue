@@ -1,7 +1,7 @@
 <template>
   <!-- 第一次打開：第一個畫面（三個選項、想看才看的影片）。設定和使用說明重看時，封面是登機證，按了才能出聲 -->
   <div ref="root" class="intro-film fixed inset-0" :class="{ 'if-paused': step === 'film' && !playing, 'if-still': still }" :style="{ zIndex }"
-    role="dialog" aria-modal="true" aria-label="Easy Trip 開場影片" tabindex="-1" data-test="intro-film" @keydown.esc="escape">
+    role="dialog" aria-modal="true" aria-label="阿琵出發開場影片" tabindex="-1" data-test="intro-film" @keydown.esc="escape">
     <div class="if-stage">
       <div v-show="step === 'film'" ref="filmEl" class="absolute inset-0" @click="onFilmClick"></div>
 
@@ -10,7 +10,7 @@
         <svg class="if-art" viewBox="0 0 400 500" preserveAspectRatio="xMidYMax meet" aria-hidden="true" v-html="cover"></svg>
         <div class="if-txt">
           <div class="if-pass" :class="{ 'if-tear': tearing }">
-            <div class="if-pass-main"><small>登機證</small><b>Easy Trip</b><span>跟阿琵走一趟，{{ TOTAL }} 秒</span></div>
+            <div class="if-pass-main"><small>登機證</small><b>阿琵出發</b><span>揪朋友走一趟，{{ TOTAL }} 秒</span></div>
             <button type="button" class="if-stub" data-test="intro-go" @click="depart(false)">出發</button>
           </div>
           <div class="if-alt">

@@ -61,7 +61,7 @@ async function copy(value: string, done: string) {
 async function send(l: PageLink) {
   const url = linkUrl(l.code)
   if (canSend) {
-    try { await navigator.share({ title: l.name, text: `給你用我在 Easy Trip 的頁面「${l.name}」，${hoursLeft(l)} 小時內有效`, url }); return } catch (e) { if ((e as Error)?.name === 'AbortError') return }
+    try { await navigator.share({ title: l.name, text: `給你用我在「阿琵出發」的頁面「${l.name}」，${hoursLeft(l)} 小時內有效`, url }); return } catch (e) { if ((e as Error)?.name === 'AbortError') return }
   }
   if (!await copy(url, '連結複製好了')) notify.add('不能自動複製，請點下面的連結全選後複製', 'info', 5000)
 }

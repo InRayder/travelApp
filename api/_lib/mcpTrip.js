@@ -31,6 +31,6 @@ export async function memberTrip(db, tripId, uid) {
 /** 放進等使用者看的清單，回傳看的網址 */
 export async function saveChanges({ db, grant, origin, now }, { tripId, title, reason, changes, newTrip, replaces }) {
     const id = await saveProposal(db, { uid: grant.uid, grantId: grant.id, app: grant.kind, tripId, title, reason, changes, ...(newTrip ? { newTrip } : {}) }, now, replaces)
-    if (!id) throw new ToolError('已經有很多修改等使用者看了。請他先打開 Easy Trip 處理。')
+    if (!id) throw new ToolError('已經有很多修改等使用者看了。請他先打開「阿琵出發」處理。')
     return `${origin}/connect?p=${id}`
 }

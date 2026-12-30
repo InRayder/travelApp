@@ -113,7 +113,7 @@ export async function enablePush(trip: TripForReminders): Promise<void> {
         if (!pushSupported()) throw new Error('這個瀏覽器不支援推播通知')
         if (needsInstallForPush()) throw new Error('iPhone 要先按分享 →「加入主畫面」，從主畫面打開 App 才能開啟提醒')
         const perm = await Notification.requestPermission()
-        if (perm !== 'granted') throw new Error('通知權限被拒絕，請到系統設定允許 Easy Trip 傳送通知')
+        if (perm !== 'granted') throw new Error('通知權限被拒絕，請到系統設定允許「阿琵出發」傳送通知')
         await currentSubscription(true)
         pushState.enabled = true
         save()

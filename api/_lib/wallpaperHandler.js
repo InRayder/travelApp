@@ -56,7 +56,7 @@ export function pickDay(trips, now, homeZone) {
 }
 
 async function serveImage(res, db, key, now = Date.now()) {
-    const gone = () => sendText(res, 404, '這條桌布網址已經失效，請到 Easy Trip 重新複製')
+    const gone = () => sendText(res, 404, '這條桌布網址已經失效，請到「阿琵出發」重新複製')
     if (!KEY.test(key)) return gone()
     const ref = db.doc(`wallpaperFeeds/${hashKey(key)}`)
     const feed = (await ref.get()).data()

@@ -146,7 +146,7 @@ async function undoSpend(db, link, { tripId, id }) {
 }
 
 const HELLO = '嗨，我是阿琵。可以這樣跟我說：\n「今天」「下一站」「住哪」看行程\n「天氣」看那天的天氣和警報\n「回飯店」看末班車，給司機看地址\n「附近」找離你最近、還沒去的\n「17:30 大廳集合」約旅伴，「集合」看誰到了\n「抽晚餐」幫你抽一個\n「拉麵 1200」「小美付 拉麵 1200 不含阿本」記帳，「今天花多少」\n「日記 今天風好大」寫一句日記\n「買 眼藥水、明太子」記要買的，「要買什麼」\n「換行程」選要看哪一趟\n\n也可以把訂單 PDF、截圖、網頁連結傳給我，我先幫你收著，打開 App 再放進行程。\n\n想讓旅伴群組也能問我，傳「群組」。'
-const NOT_LINKED = '還沒連到你的 Easy Trip。打開 App 的「設定 → 已連接的服務 → 連接 LINE」，拿到代碼後傳給我。'
+const NOT_LINKED = '還沒連到你的阿琵出發。打開 App 的「設定 → 已連接的服務 → 連接 LINE」，拿到代碼後傳給我。'
 
 /** 約集合、回報。旅伴的推播等回覆完再送 */
 async function meetSay(db, trip, uid, want, { now, tz, homeZone, name, later }) {
@@ -179,7 +179,7 @@ async function connect(db, lineId, code, name, now) {
     const result = await db.runTransaction(async tx => {
         const found = (await tx.get(codeRef)).data(), old = (await tx.get(linkRef)).data()
         if (!found || found.expiresAt < now) return { error: '這個代碼不對，或已經過期了。到 App 再拿一個新的。' }
-        if (old && old.uid !== found.uid) return { error: '這個 LINE 已經連著另一個 Easy Trip 帳號。先傳「中斷」給我，再傳一次代碼。' }
+        if (old && old.uid !== found.uid) return { error: '這個 LINE 已經連著另一個「阿琵出發」帳號。先傳「中斷」給我，再傳一次代碼。' }
         tx.delete(codeRef)
         tx.set(linkRef, { uid: found.uid, name, homeZone: found.homeZone, tripId: '', createdAt: now, usedAt: now })
         return found
@@ -201,7 +201,7 @@ async function keep(db, uid, id, item, origin, now) {
     const what = item.kind === 'link' ? '連結' : item.kind === 'image' && !item.name ? '圖片' : `「${item.name}」`
     return {
         type: 'template', altText: `收到${what}，打開 App 再放進行程`,
-        template: { type: 'buttons', text: `收到${what.slice(0, 60)}。\n還沒放進行程，打開 App 看過再放。`, actions: [{ type: 'uri', label: '打開 Easy Trip', uri: appUrl(origin, '/share') }] },
+        template: { type: 'buttons', text: `收到${what.slice(0, 60)}。\n還沒放進行程，打開 App 看過再放。`, actions: [{ type: 'uri', label: '打開阿琵出發', uri: appUrl(origin, '/share') }] },
     }
 }
 
@@ -504,7 +504,7 @@ async function createCode(db, user, body, token, now) {
     const code = newCode()
     const expiresAt = now + CODE_MINUTES * 60_000
     await db.doc(`lineCodes/${hash(code)}`).set({
-        uid: user.uid, account: String(user.name || 'Easy Trip').slice(0, 40),
+        uid: user.uid, account: String(user.name || '阿琵出發').slice(0, 40),
         homeZone: validTimeZone(body.homeZone) ? body.homeZone : HOME_ZONE, expiresAt,
     })
     return { code: `${code.slice(0, 4)}-${code.slice(4)}`, expiresAt, botId: bot.basicId }

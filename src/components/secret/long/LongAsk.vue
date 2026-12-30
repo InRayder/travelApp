@@ -52,7 +52,7 @@ const spots = computed(() => tripSpots(trip.days, props.from, props.days)), anyS
 const split = computed(() => spotsByChapter(spots.value))
 const want = computed(() => ({ mood: mood.value, lv: lv.value, size: size.value, spots: fit.value ? spots.value : null }))
 const link = useClaudeLink(), byHand = ref(false), manual = ref('')
-const say = computed(() => `幫我在 Easy Trip 寫一本新的長篇劇本殺：${size.value}，氣氛${mood.value}，難度${lv.value}。${fit.value ? `要貼合景點。${spots.value.map((l, d) => l.length ? `第 ${d + 1} 天去${l.join('、')}。` : `第 ${d + 1} 天沒有景點。`).join('')}` : '不用貼合景點。'}寫好直接存進去，不要告訴我劇情。`)
+const say = computed(() => `幫我在「阿琵出發」寫一本新的長篇劇本殺：${size.value}，氣氛${mood.value}，難度${lv.value}。${fit.value ? `要貼合景點。${spots.value.map((l, d) => l.length ? `第 ${d + 1} 天去${l.join('、')}。` : `第 ${d + 1} 天沒有景點。`).join('')}` : '不用貼合景點。'}寫好直接存進去，不要告訴我劇情。`)
 
 const code = ref(''), list = ref<string[]>([]), raw = ref<unknown>(), made = computed((): LongPlay | undefined => raw.value ? toPlay(raw.value) : undefined)
 watch([code, want], () => { list.value = []; raw.value = undefined })

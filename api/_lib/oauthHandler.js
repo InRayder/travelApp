@@ -133,7 +133,7 @@ async function token(request, now) {
 
 const resourceInfo = (origin) => ({
     resource: origin + MCP_PATH, authorization_servers: [origin], scopes_supported: ALL_SCOPES,
-    bearer_methods_supported: ['header'], resource_name: 'Easy Trip',
+    bearer_methods_supported: ['header'], resource_name: '阿琵出發',
 })
 const serverInfo = (origin) => ({
     issuer: origin, authorization_endpoint: `${origin}/connect`, token_endpoint: `${origin}/api/oauth/token`,

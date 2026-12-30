@@ -2,7 +2,7 @@
  * 分享進 App：從其他 App 分享網站、IG、YouTube 連結、文字或圖片進來，
  * 先猜要放哪裡（攻略、行程、購物清單、記帳、翻譯），使用者可以改選。
  *
- * - Android／電腦 Chrome 安裝成 App 後，分享選單會出現 Easy Trip（manifest share_target）。
+ * - Android／電腦 Chrome 安裝成 App 後，分享選單會出現阿琵出發（manifest share_target）。
  *   有圖片時走 POST，由 public/share-sw.js 把內容暫存在 Cache Storage「share-inbox」，再導到 /share。
  * - 舊版安裝或只有文字時走 GET：/?title=&text=&url= → 路由導到 /share。
  * - iPhone 不支援分享到網頁 App，可在 /share 直接貼上連結或選圖片。

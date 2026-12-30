@@ -59,8 +59,8 @@ describe('回顧圖卡', () => {
     })
 
     it('檔名只用英數字', () => {
-        expect(cardFileName(0, { id: 'cover', kind: 'cover', label: '封面' })).toBe('easytrip-01-cover.png')
-        expect(cardFileName(11, { id: 'day-3', kind: 'day', label: 'Day 4', day: 3 })).toBe('easytrip-12-day-3.png')
+        expect(cardFileName(0, { id: 'cover', kind: 'cover', label: '封面' })).toBe('apei-01-cover.png')
+        expect(cardFileName(11, { id: 'day-3', kind: 'day', label: 'Day 4', day: 3 })).toBe('apei-12-day-3.png')
     })
 
     it('每種版型的文字、強調色對底色都達 WCAG AA（4.5:1），也不用純黑純白', () => {

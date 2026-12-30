@@ -158,7 +158,7 @@ export function readBookPage(raw) {
 }
 
 /** 給 Claude 看的格式 */
-export const BOOK_PAGE_SPEC = `# Easy Trip 口袋書：一頁的格式（format ${BOOK_PAGE_FORMAT}）
+export const BOOK_PAGE_SPEC = `# 阿琵出發口袋書：一頁的格式（format ${BOOK_PAGE_FORMAT}）
 
 口袋書是把一張 A4 折成八頁的小書，印出來帶在路上，手機沒電也能看、能玩。一頁的實際大小是 74 × 105 mm，跟手機差不多大。
 你只要給內容，App 會排版。內容是一個 JSON 物件：
@@ -195,7 +195,7 @@ export const BOOK_PAGE_SPEC = `# Easy Trip 口袋書：一頁的格式（format 
 `
 
 /** 沒連接的人用：複製貼到聊天。trip 是行程摘要，old 是要修改的那一頁 */
-export const bookPagePrompt = (wish, trip, old) => `${old ? '請修改下面這一頁 Easy Trip 口袋書' : '我想在 Easy Trip 的口袋書加一頁'}：${wish.trim()}
+export const bookPagePrompt = (wish, trip, old) => `${old ? '請修改下面這一頁「阿琵出發」口袋書' : '我想在「阿琵出發」的口袋書加一頁'}：${wish.trim()}
 
 照下面的格式，只輸出一個 JSON，放在一個 \`\`\`json 程式碼區塊裡。
 

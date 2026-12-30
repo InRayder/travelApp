@@ -383,7 +383,7 @@
           </section>
 
           <footer class="print-section px-8 py-5 text-center text-xs text-gray-300 border-t border-gray-100">
-            由 Easy Trip 產生 · {{ generatedAt }}
+            由「阿琵出發」產生 · {{ generatedAt }}
           </footer>
         </template>
       </div>

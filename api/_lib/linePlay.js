@@ -35,7 +35,7 @@ async function lotReply(db, trip, { origin, said, random }) {
                 ...(got.place && got.place !== got.title ? [text(got.place, { color: SOFT })] : []),
                 text(`從 ${lots.length} 個還沒排的${KIND_NAME[kind]}裡抽的。還沒放進行程，要去的話到 App 排。`, { size: 'xs', color: SOFT }),
             ],
-            footer: [button('開地圖', mapUrl({ title: [got.title, got.place !== got.title ? got.place : ''].filter(Boolean).join(' ') }), 'primary'), button('打開 Easy Trip', appUrl(origin, '/today'))],
+            footer: [button('開地圖', mapUrl({ title: [got.title, got.place !== got.title ? got.place : ''].filter(Boolean).join(' ') }), 'primary'), button('打開阿琵出發', appUrl(origin, '/today'))],
         }),
         quickReply: { items: [again, ...QUICK.items] },
     }

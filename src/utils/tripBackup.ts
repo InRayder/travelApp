@@ -13,9 +13,9 @@ export function formatTripBackup(raw: string | null): string | null {
     }
 }
 
-/** 匯出檔名，例如 easy_trip_backup_2026-12-06.json */
+/** 匯出檔名，例如 apei_backup_2026-12-06.json */
 export const backupFileName = (date = new Date()) =>
-    `easy_trip_backup_${date.toISOString().slice(0, 10)}.json`
+    `apei_backup_${date.toISOString().slice(0, 10)}.json`
 
 /**
  * 把使用者匯入的 JSON 轉成要寫入 localStorage 的字串（寫入後由 store.loadData 負責完整遷移）。

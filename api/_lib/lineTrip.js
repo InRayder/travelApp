@@ -103,7 +103,7 @@ export async function weatherReply(trip, { now, origin, said, homeZone }) {
     const title = dayTitle(trip, i)
     return card({
         alt: `${title} 的天氣`, kicker: `${titleOf(trip)}・天氣${phase === 'before' ? `，還有 ${-index} 天出發` : ''}`, title, body,
-        footer: [...(alerts ? [button('看氣象廳原文', jmaPage(alerts.office))] : []), button('打開 Easy Trip', appUrl(origin, '/today'))],
+        footer: [...(alerts ? [button('看氣象廳原文', jmaPage(alerts.office))] : []), button('打開阿琵出發', appUrl(origin, '/today'))],
     })
 }
 
@@ -146,7 +146,7 @@ export function backReply(trip, { now, origin, homeZone, name = '' }) {
     } else body.push(text('這是第一晚住的地方。', { size: 'xs', color: SOFT }))
     return card({
         alt: `回飯店：${clip(stay.title, 60)}`, kicker: `${titleOf(trip)}・回飯店`, title: clip(stay.title, 60), body,
-        footer: [sayButton('給司機看', `${name}給司機看`, 'primary'), button('開地圖', stopMap(stay)), button('打開 Easy Trip', appUrl(origin, '/today'))],
+        footer: [sayButton('給司機看', `${name}給司機看`, 'primary'), button('開地圖', stopMap(stay)), button('打開阿琵出發', appUrl(origin, '/today'))],
     })
 }
 
@@ -210,7 +210,7 @@ export async function nearReply(db, trip, here, { now, origin, homeZone }) {
     return card({
         alt: `附近想去的：${show.map(l => l.title).join('、')}`, kicker: `${titleOf(trip)}・附近想去的`, title: near.length ? `離你最近的 ${show.length} 個` : `${NEAR_KM} 公里內沒有，最近的是`,
         body: [...rows, text(`距離是直線算的，走路會再遠一點。${hasPoint(next) ? `離下一站「${clip(next.title, 20)}」${kmText(distanceKm(here, next))}。` : ''}`, { size: 'xs', color: SOFT })],
-        footer: [...(near.length > 1 ? [{ ...button('抽一個', '', 'primary'), action: { type: 'postback', label: '抽一個', data, displayText: '抽一個' } }] : []), button('打開 Easy Trip', appUrl(origin, '/today'))],
+        footer: [...(near.length > 1 ? [{ ...button('抽一個', '', 'primary'), action: { type: 'postback', label: '抽一個', data, displayText: '抽一個' } }] : []), button('打開阿琵出發', appUrl(origin, '/today'))],
     })
 }
 
@@ -221,6 +221,6 @@ export async function nearLot(db, trip, here, { origin, random }) {
     return card({
         alt: `阿琵抽到：${got.title}`, kicker: `${titleOf(trip)}・阿琵抽籤`, title: got.title,
         body: [text(`${KIND_NAME[got.kind]}　${kmText(got.km)}`, { color: SOFT }), text(`從附近 ${near.length} 個裡抽的。還沒放進行程，要去的話到 App 排。`, { size: 'xs', color: SOFT })],
-        footer: [button('開地圖', lotMap(got), 'primary'), button('打開 Easy Trip', appUrl(origin, '/today'))],
+        footer: [button('開地圖', lotMap(got), 'primary'), button('打開阿琵出發', appUrl(origin, '/today'))],
     })
 }

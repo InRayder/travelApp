@@ -1,4 +1,4 @@
-/** 圖卡最後一張的 QR Code：掃了打開 Easy Trip。先算好格子，畫的時候才不用等 */
+/** 圖卡最後一張的 QR Code：掃了打開阿琵出發。先算好格子，畫的時候才不用等 */
 export interface RecapQr { n: number; on: (row: number, col: number) => boolean; host: string }
 
 export async function loadQr(): Promise<RecapQr> {

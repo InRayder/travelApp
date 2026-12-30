@@ -141,6 +141,6 @@ export async function buyList(db, trip, uid, { origin }) {
     return card({
         alt: `還有 ${left.length} 樣沒買`, kicker: `${titleOf(trip.main)}・購物清單`, title: `還有 ${left.length} 樣沒買`,
         body: [...left.slice(0, MAX_SHOW).map(i => text(String(i.text).slice(0, 120))), ...(left.length > MAX_SHOW ? [text(`還有 ${left.length - MAX_SHOW} 樣，打開 App 看`, { size: 'xs', color: SOFT })] : [])],
-        footer: [button('打開 Easy Trip', appUrl(origin, '/checklist'))],
+        footer: [button('打開阿琵出發', appUrl(origin, '/checklist'))],
     })
 }

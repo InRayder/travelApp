@@ -1,6 +1,6 @@
 # 雲端登入與同步：設定步驟
 
-Easy Trip 用 Firebase（Authentication＋Firestore）做 Google 登入與跨裝置同步，免費方案（Spark）就夠用，不需要綁信用卡。
+阿琵出發用 Firebase（Authentication＋Firestore）做 Google 登入與跨裝置同步，免費方案（Spark）就夠用，不需要綁信用卡。
 **沒有完成這些設定時，App 照常只用本機資料，不會顯示登入功能。**
 
 ## 1. 建立 Firebase 專案
@@ -199,7 +199,7 @@ Easy Trip 用 Firebase（Authentication＋Firestore）做 Google 登入與跨裝
 
 使用者在 LINE 問行程、記帳、傳訂單。沒設定的話，App 裡不會出現「連接 LINE」。回覆訊息不會用到官方帳號每月的免費則數。只有群組打開的「早報」是主動傳的，照群組人數算則數，用到免費額度的 75% 就停。早報靠第 9 節的排程（`CRON_SECRET`、`VAPID_*`、GitHub Actions）送，沒設定的話開不了。
 
-1. **建立官方帳號**：到 [LINE Official Account Manager](https://manager.line.biz/) 用 LINE 登入，建立一個帳號，名稱可以用「Easy Trip 阿琵」。
+1. **建立官方帳號**：到 [LINE Official Account Manager](https://manager.line.biz/) 用 LINE 登入，建立一個帳號，名稱可以用「阿琵」。
 2. **打開 Messaging API**：同一個網站，右上角「設定」→「Messaging API」→ 啟用。會問你要選哪個 Provider（提供者），沒有就新增一個。**選了之後不能改。**
 3. **拿兩組金鑰**：到 [LINE Developers](https://developers.line.biz/console/)，打開剛剛的 channel：
    - 「Basic settings」分頁的 **Channel secret**。

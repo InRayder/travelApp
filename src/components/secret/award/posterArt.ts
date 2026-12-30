@@ -55,7 +55,7 @@ function bill(id: ScriptId, d: Film, x: number, y: number, w: number, ink: strin
   all.forEach((p, i) => { h += T(at(i), yy - size * .92 - 12, p.r, rs, ink, { b: 500 }) + T(at(i), yy, p.p, size, i < k ? acc : ink, { b: 900 }) })
   if (guest.length) h += T(x, yy += 38, `特別客串　阿琵 飾 ${guest.join('、')}`, 23, ink, { w, b: 500 })
   if (d.stops.length) h += T(x, yy + 40 + gap * 6, `拍攝地點　${d.stops.join('、')}`, 23, ink, { w })
-  return h + T(x, yy + (d.stops.length ? 74 : 44) + gap * 8, `${d.date}　${d.city}　Easy Trip 出品`, 23, ink, { w, b: 500 })
+  return h + T(x, yy + (d.stops.length ? 74 : 44) + gap * 8, `${d.date}　${d.city}　阿琵出品`, 23, ink, { w, b: 500 })
 }
 /** 結局的章：滿分、解開了、沒解開 */
 const seal = (x: number, y: number, ok: number, c: string, bg: string) => `<g transform="translate(${x} ${y}) rotate(-12)"><circle r="78" fill="${bg}"/><circle r="70" fill="none" stroke="${c}" stroke-width="6"/><circle r="60" fill="none" stroke="${c}" stroke-width="2"/>${T(0, -6, ok === 2 ? '滿分' : ok ? '真相' : '懸案', 44, c, { b: 900 })}${T(0, 40, ok === 2 ? '通關' : ok ? '大白' : '未解', 44, c, { b: 900 })}</g>`
@@ -213,7 +213,7 @@ export function ticket(f: TicketFact, hide = false): string {
   const answer = (y: number, l: string, v: string, tilt: number) => hide ? T(cx, y, l, 19, g.ink, { sp: 2 }) + tape(y + 31, tilt) : row(y, l, v)
   return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${TW} ${TH}" width="${TW}" height="${TH}" role="img" aria-label="偵探任務的票根，${g.t}，${f.ok ? '破案' : '懸案'}"><defs><clipPath id="${id}"><path clip-rule="evenodd" d="${ticketPath}${f.ok ? starPath(1076, 63, 25) : ''}"/></clipPath></defs>
   <g clip-path="url(#${id})"><svg width="${TEAR}" height="${TH}" viewBox="0 0 846 430">${g.art()}</svg><rect x="${TEAR}" width="${TW - TEAR}" height="${TH}" fill="${g.stub}"/>
-  ${T(44, 62, 'EASY TRIP 偵探任務', 20, g.c, { a: 'start', b: 900, sp: 3 })}
+  ${T(44, 62, '阿琵出發 偵探任務', 20, g.c, { a: 'start', b: 900, sp: 3 })}
   ${two.map((t, i) => T(42, n === 4 ? 172 + i * 104 : 164 + i * 92, t, n === 4 ? 100 : 82, g.c, { a: 'start', f: 'dela', w: 390 })).join('')}
   ${T(44, 350, `偵探　${f.cops.join('、')}`, 21, light ? '#FFF3D6' : g.c, { a: 'start', w: 270 })}${T(44, 384, `證人　${f.wits.join('、')}`, 21, light ? '#FFF3D6' : g.c, { a: 'start', w: 270 })}
   <path d="M${TEAR} 30V${TH - 30}" stroke="${g.stub === '#F2B632' ? '#2B1D33' : '#FFF3D6'}" stroke-width="5" stroke-linecap="round" stroke-dasharray="0 14"/>

@@ -108,9 +108,9 @@ const SAMPLE = {
 /** 範例資料：給 Claude 看格式，預覽時也用這一份 */
 export const pageSample = () => JSON.parse(JSON.stringify(SAMPLE))
 
-const RULES = `# Easy Trip 頁面規格（format ${PAGE_FORMAT}）
+const RULES = `# 阿琵出發頁面規格（format ${PAGE_FORMAT}）
 
-請做一個可以放進旅遊 App「Easy Trip」的頁面。只輸出一個完整的 HTML 檔，放在一個 \`\`\`html 程式碼區塊裡，CSS 和 JavaScript 都寫在裡面。
+請做一個可以放進旅遊 App「阿琵出發」的頁面。只輸出一個完整的 HTML 檔，放在一個 \`\`\`html 程式碼區塊裡，CSS 和 JavaScript 都寫在裡面。
 
 ## 開頭一定要有這一段（放在 <head>）
 <script type="application/json" id="easy-trip">
@@ -166,7 +166,7 @@ ${Object.entries(SAMPLE).map(([k, v]) => `ET.get('${k}') → ${JSON.stringify(v)
 export const PAGE_KIT_ICONS = [...PAGE_ICONS, 'plane', 'bus', 'car', 'person-walking', 'location-dot', 'bag-shopping', 'umbrella', 'sun', 'cloud', 'cloud-rain', 'snowflake', 'check', 'xmark', 'plus', 'minus', 'trash', 'pen', 'rotate-left', 'chevron-right', 'chevron-down', 'magnifying-glass', 'trophy', 'calendar-days', 'circle-info', 'suitcase', 'yen-sign']
 
 const STYLE_SPEC = `
-## 風格：要和 Easy Trip 一致
+## 風格：要和「阿琵出發」一致
 App 已經在頁面裡放好樣式和圖示，直接用就好，不用自己重寫，也不要重新定義 et- 開頭的類別。
 - 標題、按鈕、輸入框、表格：直接寫 HTML 標籤就有樣式，不用加類別。
 - 排版：et-wrap（整頁外框，一定要有；加 split 時電腦版變成左 320px、右邊剩下的兩欄）、et-grid（電腦上自動排成多欄的卡片）、et-card（白色卡片）、et-row（一列，左右排開）、et-grow（列裡面佔滿剩下寬度的那格）
@@ -196,7 +196,7 @@ export const newPagePrompt = (wish, free = false) => `我想做的頁面：${wis
 ${free ? RULES + FREE_SPEC : PAGE_SPEC}`
 
 /** 改現有的一頁 */
-export const editPagePrompt = (wish, html) => `請修改下面這個 Easy Trip 頁面：${wish.trim()}
+export const editPagePrompt = (wish, html) => `請修改下面這個「阿琵出發」頁面：${wish.trim()}
 
 沒提到的地方請保持原樣，風格也照它現在的樣子，並輸出改好的完整 HTML。
 

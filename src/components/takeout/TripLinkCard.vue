@@ -81,7 +81,7 @@ const stop = (l: TripLink) => run(async () => { await stopTripLink(l); notify.ad
 async function send(l: TripLink) {
   const url = tripLinkUrl(l.code)
   if (canSend) {
-    try { await navigator.share({ title: l.name, text: `給你參考我在 Easy Trip 的行程「${l.name}」，${hoursLeft(l)} 小時內可以複製成你的`, url }); return } catch (e) { if ((e as Error)?.name === 'AbortError') return }
+    try { await navigator.share({ title: l.name, text: `給你參考我在「阿琵出發」的行程「${l.name}」，${hoursLeft(l)} 小時內可以複製成你的`, url }); return } catch (e) { if ((e as Error)?.name === 'AbortError') return }
   }
   try { await navigator.clipboard.writeText(url); notify.add('連結複製好了', 'success', 3500) } catch { notify.add('不能自動複製，請點下面的連結全選後複製', 'info', 5000) }
 }

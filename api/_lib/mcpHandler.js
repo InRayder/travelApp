@@ -22,7 +22,7 @@ const failed = (text) => ({ isError: true, content: [{ type: 'text', text }] })
 /** 每個請求一個伺服器，只放這個人同意過的工具 */
 function buildServer({ authInfo }) {
     const ctx = authInfo.extra
-    const server = new McpServer({ name: 'easy-trip', title: 'Easy Trip', version: '1.0.0' }, { instructions: INSTRUCTIONS, capabilities: { tools: { listChanged: false } } })
+    const server = new McpServer({ name: 'easy-trip', title: '阿琵出發', version: '1.0.0' }, { instructions: INSTRUCTIONS, capabilities: { tools: { listChanged: false } } })
     for (const t of TOOLS.filter(t => ctx.grant.scopes.includes(t.scope))) {
         server.registerTool(t.name, t.config, async (args) => {
             try {
@@ -31,7 +31,7 @@ function buildServer({ authInfo }) {
             } catch (e) {
                 if (e instanceof ToolError) return failed(e.message)
                 console.error('mcp tool error', t.name, String(e?.message || e).slice(0, 200))
-                return failed('Easy Trip 現在讀不到資料，等一下再試。')
+                return failed('「阿琵出發」現在讀不到資料，等一下再試。')
             }
         })
     }
