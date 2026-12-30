@@ -7,7 +7,7 @@
           <font-awesome-icon icon="fa-solid fa-download" />
         </div>
         <div>
-          <h3 class="font-bold text-gray-800 text-sm">安裝 Easy Trip</h3>
+          <h3 class="font-bold text-gray-800 text-sm">安裝阿琵出發</h3>
           <p class="text-xs text-gray-500">將應用程式加入主畫面，離線也能使用！</p>
         </div>
       </div>

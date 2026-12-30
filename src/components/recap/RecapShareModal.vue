@@ -439,7 +439,7 @@ async function makeVideo() {
       onProgress: r => { if (job === mine) progress.value = Math.round(r * 100) },
     })
     if (job !== mine) return
-    const file = new File([blob], 'easytrip-recap.mp4', { type: 'video/mp4' })
+    const file = new File([blob], 'apei-recap.mp4', { type: 'video/mp4' })
     video.value = { url: URL.createObjectURL(blob), file, seconds: videoSeconds(list.length, sec) }
     await nextTick()
     videoBox.value?.scrollIntoView?.({ block: 'center' })

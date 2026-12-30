@@ -1,4 +1,4 @@
-# 🧳 Easy Trip (旅遊規劃應用)
+# 阿琵出發（旅遊規劃 App）
 
 用 **Vue 3** 做的旅遊規劃 PWA：出發前排行程、旅途中看今天要做什麼、一起記帳，回國後變成手札和回顧。每個功能的入口和步驟，看 App 裡的「更多 → 使用說明」（內容在 `src/data/helpContent.ts`）；每一版改了什麼，看 [CHANGELOG.md](CHANGELOG.md)。
 

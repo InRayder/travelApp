@@ -257,7 +257,7 @@ async function share(code: string) {
     expiresAt: inv?.expiresAt ?? null,
   })
   try {
-    const result = await shareText('Easy Trip AI 邀請', text, buildAiInviteLink(code))
+    const result = await shareText('阿琵出發 AI 邀請', text, buildAiInviteLink(code))
     if (result === 'cancelled') return
     shared.value = code
     sharedLabel.value = result === 'shared' ? '已分享' : '已複製邀請文字'

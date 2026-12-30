@@ -14,7 +14,7 @@ describe('formatTripBackup', () => {
 
 describe('backupFileName', () => {
     it('以日期命名', () => {
-        expect(backupFileName(new Date('2026-12-06T10:00:00Z'))).toBe('easy_trip_backup_2026-12-06.json')
+        expect(backupFileName(new Date('2026-12-06T10:00:00Z'))).toBe('apei_backup_2026-12-06.json')
     })
 })
 

@@ -9,7 +9,7 @@
         <input v-model="text" type="text" autocomplete="off" placeholder="貼上連結" aria-label="朋友傳的連結" data-test="have-link" />
         <button type="submit" :disabled="!text.trim()" data-test="have-open">打開</button>
       </form>
-      <p v-if="bad" class="fs-bad" role="alert">這不是 Easy Trip 的連結，請朋友再傳一次。</p>
+      <p v-if="bad" class="fs-bad" role="alert">這不是「阿琵出發」的連結，請朋友再傳一次。</p>
       <h3>我以前用過</h3>
       <p>{{ auth.isSignedIn ? '已登入。以前的行程會自動打開；沒有的話，按「回上一頁」開始排。' : '換了手機也一樣，登入後行程就會回來。' }}</p>
       <p v-if="auth.error" class="fs-bad" role="alert">{{ auth.error }}</p>

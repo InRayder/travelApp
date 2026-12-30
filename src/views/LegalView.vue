@@ -3,7 +3,7 @@
   <div class="h-full overflow-y-auto bg-[#FDFCF6] text-[#33312D]" data-test="legal-view">
     <main class="mx-auto max-w-[720px] px-5 pt-[max(12px,env(safe-area-inset-top))] pb-[max(48px,env(safe-area-inset-bottom))]">
       <RouterLink to="/" class="-ml-2 inline-flex h-11 items-center gap-2 rounded-xl px-2 text-sm font-bold text-[#6E695F]" data-test="legal-home">
-        <font-awesome-icon icon="fa-solid fa-chevron-left" />打開 Easy Trip
+        <font-awesome-icon icon="fa-solid fa-chevron-left" />打開阿琵出發
       </RouterLink>
       <nav class="mt-1 grid grid-cols-3 gap-1 rounded-2xl bg-[#F3ECD9] p-1" aria-label="隱私與條款">
         <RouterLink
@@ -18,7 +18,7 @@
         >{{ p.label }}</RouterLink>
       </nav>
 
-      <h1 class="mt-6 text-[26px] font-black md:text-[30px]">Easy Trip {{ doc.title }}</h1>
+      <h1 class="mt-6 text-[26px] font-black md:text-[30px]">阿琵出發 {{ doc.title }}</h1>
       <p class="mt-1 text-sm text-[#6E695F]">最後更新：{{ LEGAL_UPDATED }}</p>
       <p class="mt-3 leading-relaxed">{{ doc.lead }}</p>
 

@@ -1,6 +1,6 @@
 # 專案規則（給 Claude 與協作者）
 
-Easy Trip：Vue 3 `<script setup>` + Pinia + Tailwind 的旅遊規劃 PWA。
+阿琵出發：Vue 3 `<script setup>` + Pinia + Tailwind 的旅遊規劃 PWA。
 
 ## 每個改功能的 PR 都要做
 

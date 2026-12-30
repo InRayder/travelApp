@@ -59,7 +59,7 @@ import { CARD, usePlanFlow } from './planFlow'
 defineEmits<{ ai: []; blank: [] }>()
 const f = usePlanFlow()
 const wide = computed(() => !f.layout.isPhone.value)
-const SAY = '幫我在 Easy Trip 排一趟新的行程。先問我想去哪裡、哪幾天、幾個人、步調，和一定要去的地方，排好再送進 App 給我看。'
+const SAY = '幫我在「阿琵出發」排一趟新的行程。先問我想去哪裡、哪幾天、幾個人、步調，和一定要去的地方，排好再送進 App 給我看。'
 const link = useClaudeLink(SCOPES.propose), manual = ref(false)
 async function askClaude() {
   if (link.value !== 'ready') return useTripStore().setSettingsOpen(true, 'services')

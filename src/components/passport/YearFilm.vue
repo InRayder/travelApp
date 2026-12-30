@@ -120,7 +120,7 @@ async function make() {
       cards: 0, sec: 0, draw: () => document.createElement('canvas'), seconds: made.seconds, audio, frame: (c, t) => made.draw(c, t), signal: mine.signal,
       onSound: on => { sound.value = on }, onProgress: r => { if (job === mine) progress.value = Math.round(r * 100) },
     })
-    if (job === mine) file.value = new File([blob], `easytrip-${props.art.r.year}.mp4`, { type: 'video/mp4' })
+    if (job === mine) file.value = new File([blob], `apei-${props.art.r.year}.mp4`, { type: 'video/mp4' })
   } catch (e) {
     if (job !== mine) return
     console.warn('[year] 影片', e)

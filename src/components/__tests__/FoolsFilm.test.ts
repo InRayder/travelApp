@@ -89,7 +89,7 @@ describe('彩蛋：連點版本號', () => {
     it('連點 10 次才播，中間停太久就重新算', async () => {
         vi.useFakeTimers()
         fools.open = false
-        const w = mount(VersionTag, { props: { name: 'Easy Trip' } })
+        const w = mount(VersionTag, { props: { name: '阿琵出發' } })
         const taps = async (n: number) => { for (let i = 0; i < n; i++) { vi.advanceTimersByTime(200); await w.trigger('click') } }
         await taps(9)
         vi.advanceTimersByTime(3000)

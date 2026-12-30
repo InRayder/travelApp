@@ -108,7 +108,7 @@ function download() {
   const url = URL.createObjectURL(new Blob([draft.value], { type: 'text/markdown;charset=utf-8' }))
   const a = document.createElement('a')
   a.href = url
-  a.download = 'easytrip-recap.md'
+  a.download = 'apei-recap.md'
   document.body.appendChild(a)
   a.click()
   a.remove()

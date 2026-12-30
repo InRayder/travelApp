@@ -62,7 +62,7 @@ const open = ref(false), kind = ref<BookKind>('truth'), n = ref(3), mood = ref<M
 const start = () => { n.value = playersOf('truth', props.players); open.value = true }
 const link = useClaudeLink(), byHand = ref(false), manual = ref('')
 const want = computed(() => ({ kind: kind.value, n: playersOf(kind.value, n.value), mood: mood.value, lv: lv.value }))
-const say = computed(() => `幫我在 Easy Trip 寫一本新的劇本殺：${want.value.n} 個人玩，類型「${KIND_NAMES[kind.value]}」，氣氛${mood.value}，難度${lv.value}。寫好直接存進去，不要告訴我劇情。`)
+const say = computed(() => `幫我在「阿琵出發」寫一本新的劇本殺：${want.value.n} 個人玩，類型「${KIND_NAMES[kind.value]}」，氣氛${mood.value}，難度${lv.value}。寫好直接存進去，不要告訴我劇情。`)
 const rules = computed(() => scriptRules(want.value))
 
 const code = ref(''), list = ref<string[]>([]), book = ref<ScriptBook>(), ans = ref('')

@@ -130,7 +130,7 @@ function answer(key: PageDataId) {
 }
 const notes = computed(() => html.value ? [...pageWarnings(html.value), ...errors.value.map(e => `執行時出錯：${e}`)] : [])
 async function copyNotes() {
-  const text = `這一頁在 Easy Trip 裡有些地方不會動，請修好後輸出完整的 HTML：\n${notes.value.map(n => `- ${n}`).join('\n')}`
+  const text = `這一頁在「阿琵出發」裡有些地方不會動，請修好後輸出完整的 HTML：\n${notes.value.map(n => `- ${n}`).join('\n')}`
   try { await navigator.clipboard.writeText(text); notify.add('複製好了，貼回原本的對話', 'success', 3000) } catch { notify.add('不能自動複製，請長按文字複製', 'info', 4000) }
 }
 

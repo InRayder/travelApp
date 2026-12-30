@@ -61,7 +61,7 @@ const IDEAS = [
 const open = ref(!!props.page), wish = ref(''), code = ref(''), error = ref(''), manual = ref(''), busy = ref(false)
 const link = useClaudeLink(), byHand = ref(false)
 /** 連好的人貼到聊天的那一句；行程由 Claude 自己讀 */
-const say = computed(() => `幫我在 Easy Trip「${trip.title}」的口袋書${props.page?.cur ? `改「${props.page.cur.page.name}」那頁` : '加一頁'}：${wish.value.trim() || '（先在上面寫想要什麼）'}`)
+const say = computed(() => `幫我在阿琵出發「${trip.title}」的口袋書${props.page?.cur ? `改「${props.page.cur.page.name}」那頁` : '加一頁'}：${wish.value.trim() || '（先在上面寫想要什麼）'}`)
 watch(() => props.page?.id, id => { open.value = !!id; wish.value = code.value = error.value = manual.value = '' })
 watch(code, () => { error.value = '' })
 const close = () => { open.value = false; emit('close') }

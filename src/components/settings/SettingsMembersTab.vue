@@ -335,7 +335,7 @@ const share = async (inv: InviteInfo) => {
   try {
     await navigator.share({
       title: `一起規劃「${inv.tripTitle}」`,
-      text: `邀請你加入 Easy Trip 行程「${inv.tripTitle}」（${permText(inv.canEdit, inv.canExpense)}）`,
+      text: `邀請你加入「阿琵出發」行程「${inv.tripTitle}」（${permText(inv.canEdit, inv.canExpense)}）`,
       url: inviteLink(inv.code)
     })
   } catch (e: any) {

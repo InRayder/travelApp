@@ -108,7 +108,7 @@ export function tripToIcs(trip, { tripId = 'local', notes = false, now = Date.no
     const tz = destinationTimeZone(trip.destinationId, homeZone)
     const lines = [
         'BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//Easy Trip//ZH-TW', 'CALSCALE:GREGORIAN', 'METHOD:PUBLISH',
-        `X-WR-CALNAME:${esc(trip.title || 'Easy Trip')}`, 'REFRESH-INTERVAL;VALUE=DURATION:PT1H', 'X-PUBLISHED-TTL:PT1H',
+        `X-WR-CALNAME:${esc(trip.title || '阿琵出發')}`, 'REFRESH-INTERVAL;VALUE=DURATION:PT1H', 'X-PUBLISHED-TTL:PT1H',
     ]
     const seen = new Map()
     const valid = /^\d{4}-\d{2}-\d{2}$/.test(trip.startDate || '') && !Number.isNaN(Date.parse(trip.startDate))

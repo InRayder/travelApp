@@ -169,10 +169,9 @@ import SettingsSystemTab from './settings/SettingsSystemTab.vue'
 import { useDynamicZIndex, settingsLayer } from '../composables/useZIndex'
 import { useConfirmModal } from '../composables/useConfirmModal'
 import { SETTINGS_DIALOG_KEY } from './settings/dialog'
-import pkg from '../../package.json'
 import { useRouter } from 'vue-router'
 
-const appName = pkg.name
+const appName = '阿琵出發'
 
 const props = defineProps<{
   isOpen: boolean

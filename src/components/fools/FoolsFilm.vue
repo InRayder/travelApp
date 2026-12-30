@@ -1,12 +1,12 @@
 <template>
   <!-- 愚人節影片：假裝改版成 RPG（按了才能出聲）→ 影片 → 說明是開玩笑 → 回 App。4 月 1 日打開時出現一次，連點版本號 10 次也會出現 -->
-  <div ref="root" class="fools fixed inset-0" :style="{ zIndex }" role="dialog" aria-modal="true" aria-label="Easy Trip 特別影片"
+  <div ref="root" class="fools fixed inset-0" :style="{ zIndex }" role="dialog" aria-modal="true" aria-label="阿琵出發特別影片"
     tabindex="-1" data-test="fools-film" @keydown.esc="skip">
     <img v-if="step !== 'film'" class="fools-bg" :src="`${dir}${kind}.jpg`" alt="" />
 
     <div v-if="step === 'cover'" class="fools-box">
       <p class="fools-tag">系統公告</p>
-      <h2>Easy Trip 全新改版</h2>
+      <h2>阿琵出發全新改版</h2>
       <p>從今天起，旅行就是一場 RPG。<br />阿琵和夥伴已經在等你了。</p>
       <button ref="mainBtn" type="button" class="fools-go" data-test="fools-go" @click="start(false)">開始冒險</button>
       <div class="fools-alt">

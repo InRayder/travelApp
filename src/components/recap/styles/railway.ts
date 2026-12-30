@@ -616,7 +616,7 @@ function captions(c: Ctx, st: Stage, i: number, p: number) {
         const s = dayStory(d, spec.day!), more = s.photos.length ? s.places.filter(x => x !== s.place).slice(0, 3).join('、') : ''
         const words = s.quote || more
         if (words) caption(c, H, twoLines(c, words), p)
-    } else if (spec.kind === 'end') caption(c, H, ['這趟用 Easy Trip 排的'], p)
+    } else if (spec.kind === 'end') caption(c, H, ['這趟用「阿琵出發」排的'], p)
     else if (spec.kind === 'spend') {
         const cats = topSpend(d.recap), x0 = W / 2 - (cats.length * 241 - 39) / 2, y = H * 0.9
         cats.forEach((cat, j) => text(c, clipChars(cat.name, 5), x0 + j * 241 + 101, y, { s: 42, c: '#fff', al: 'center' }))

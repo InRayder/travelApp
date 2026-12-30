@@ -17,7 +17,7 @@
 
       <!-- 沒有分享內容：自己貼上或選圖片（iPhone 用這個） -->
       <section v-if="!content" class="mt-4 rounded-2xl bg-white border border-[#EEE8D8] p-4" data-test="share-paste">
-        <p class="text-sm text-[#6E695F]">複製了 IG、YouTube、網頁連結或截圖，按「貼上」就好；也可以從相簿選圖片。Android 或電腦安裝成 App 後，在其他 App 按「分享」選 Easy Trip 也會到這裡。</p>
+        <p class="text-sm text-[#6E695F]">複製了 IG、YouTube、網頁連結或截圖，按「貼上」就好；也可以從相簿選圖片。Android 或電腦安裝成 App 後，在其他 App 按「分享」選「阿琵出發」也會到這裡。</p>
         <div class="mt-3 grid grid-cols-2 gap-2">
           <button
             type="button"

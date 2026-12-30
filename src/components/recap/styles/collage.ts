@@ -550,7 +550,7 @@ function end(c: Ctx, st: Stage, p: number) {
     if (p > 0.8) tape(c, 540, y - box / 2 - 4, -0.05, 220, '#E58FA8', 'dot', '#FFE3EA')
     drop(c, p, 1.1, 430, h * (T ? 0.8 : 0.9), -0.03, k => {
         sticky(c, 640, 130, '#F8DC6A', k)
-        write(c, '這趟用 Easy Trip 排的', 0, 20, seg(p, 1.3, 0.4), { ...HANDW, s: 56, al: 'center' })
+        write(c, '這趟用「阿琵出發」排的', 0, 20, seg(p, 1.3, 0.4), { ...HANDW, s: 56, al: 'center' })
     })
     stick(c, p, 1.6, 900, h * (T ? 0.79 : 0.885), 0.1, 1, 'plane')
 }

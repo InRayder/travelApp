@@ -634,7 +634,7 @@ export const useTripStore = defineStore('trip', {
             if (!this.settings.currency) this.settings.currency = 'JPY'
             this.settings.aiSettings = resolveAiSettings(this.settings.aiSettings)
 
-            this.title = sourceData.title || 'Easy Trip'
+            this.title = sourceData.title || '我的旅程'
             this.startDate = sourceData.startDate || '2025-09-10'
             this.currencies = createDefaultCurrencies()
             this.putLists(sourceData.checklists ? clone(sourceData.checklists) : createDefaultChecklists(), null)

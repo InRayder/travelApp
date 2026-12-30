@@ -150,7 +150,7 @@ function dayCard(trip, index, kicker, origin) {
     const body = all.slice(0, MAX_ROWS).map(row)
     if (!all.length) body.push(text('這天沒有排行程，自由活動'))
     if (all.length > MAX_ROWS) body.push(text(`還有 ${all.length - MAX_ROWS} 站，打開 App 看`, { size: 'xs', color: SOFT }))
-    return card({ alt: `${title}：${all.map(e => e.title).join('、') || '自由活動'}`, kicker, title, body, footer: [button('打開 Easy Trip', appUrl(origin, '/'))] })
+    return card({ alt: `${title}：${all.map(e => e.title).join('、') || '自由活動'}`, kicker, title, body, footer: [button('打開阿琵出發', appUrl(origin, '/'))] })
 }
 
 function stopCard(trip, { e: raw, i }, kicker, origin) {
@@ -159,7 +159,7 @@ function stopCard(trip, { e: raw, i }, kicker, origin) {
     const body = [text(when, { weight: 'bold', color: GOLD })]
     if (e.location && e.location !== e.title) body.push(text(e.location, { color: SOFT }))
     body.push(...(e.transports || []).slice(0, 4).map(t => text(legText(t), { size: 'xs', color: SOFT })))
-    return card({ alt: `${kicker}：${e.title}`, kicker, title: e.title, body, footer: [button('開地圖', stopMap(raw), 'primary'), button('打開 Easy Trip', appUrl(origin, '/'))] })
+    return card({ alt: `${kicker}：${e.title}`, kicker, title: e.title, body, footer: [button('開地圖', stopMap(raw), 'primary'), button('打開阿琵出發', appUrl(origin, '/'))] })
 }
 
 /** 「換行程」的選單；current 是空字串時代表阿琵自己挑 */
@@ -184,7 +184,7 @@ function stayCard(trip, { e: raw, i }, kicker, origin) {
     const when = ISO.test(startDate || '') && ISO.test(endDate || '') ? `${shortDate(startDate)}入住，${shortDate(endDate)}退房` : `Day ${i + 1}　${shortDate(addDays(trip.startDate, i))}`
     const body = [text(when, { weight: 'bold', color: GOLD })]
     if (e.location && e.location !== e.title) body.push(text(e.location, { color: SOFT }))
-    return card({ alt: `${kicker}：${e.title}`, kicker, title: e.title, body, footer: [button('開地圖', stopMap(raw), 'primary'), button('打開 Easy Trip', appUrl(origin, '/'))] })
+    return card({ alt: `${kicker}：${e.title}`, kicker, title: e.title, body, footer: [button('開地圖', stopMap(raw), 'primary'), button('打開阿琵出發', appUrl(origin, '/'))] })
 }
 
 /** 回答一個問題，回傳一則 LINE 訊息 */

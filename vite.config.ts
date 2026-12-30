@@ -46,12 +46,13 @@ export default defineConfig({
         if (!isPreviewBuild) return html
         return html
           .replace('href="/apple-touch-icon.png"', 'href="/preview/apple-touch-icon.png"')
-          .replace(/<title>[^<]*<\/title>/, '<title>ET 測試版</title>\n  <meta name="apple-mobile-web-app-title" content="ET 測試版" />')
+          .replace(/<title>[^<]*<\/title>/, '<title>阿琵出發 測試版</title>')
+          .replace('content="阿琵"', 'content="阿琵測試版"')
       }
     },
     VitePWA({
       registerType: 'autoUpdate',
-      includeAssets: ['favicon.ico', 'apple-touch-icon.png', 'masked-icon.svg', 'example/*.svg', 'example/*.jpg', ...(isPreviewBuild ? ['preview/*.png'] : [])],
+      includeAssets: ['favicon.ico', 'apple-touch-icon.png', 'badge-96x96.png', 'example/*.svg', 'example/*.jpg', ...(isPreviewBuild ? ['preview/*.png'] : [])],
       workbox: {
         // @google/genai 使 index 主 chunk 略超過預設 2MB 上限，故放寬快取限制
         maximumFileSizeToCacheInBytes: 3 * 1024 * 1024,
@@ -79,10 +80,10 @@ export default defineConfig({
         }]
       },
       manifest: {
-        name: isPreviewBuild ? 'Easy Trip 測試版' : 'Easy Trip',
-        short_name: isPreviewBuild ? 'ET 測試版' : 'Easy Trip',
+        name: isPreviewBuild ? '阿琵出發 測試版' : '阿琵出發',
+        short_name: isPreviewBuild ? '阿琵測試版' : '阿琵',
         lang: 'zh-TW',
-        description: 'Easy Trip Itinerary',
+        description: '和旅伴一起排行程、記帳，旅途中看今天要做什麼',
         theme_color: isPreviewBuild ? '#DC2626' : '#ffffff',
         // 分享進 App：網址、文字、圖片都收（public/share-sw.js 暫存後打開 /share）
         share_target: {

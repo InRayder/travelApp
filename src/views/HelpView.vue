@@ -219,7 +219,7 @@ import { fools } from '../composables/useFools'
 import { HELP_SECTIONS, HELP_TAGS, allHelpFeatures, matchesHelp, type HelpTag } from '../data/helpContent'
 import { HELP_SHOTS } from '../data/helpShots'
 
-const appName = 'Easy Trip'
+const appName = '阿琵出發'
 
 const store = useTripStore()
 const route = useRoute()

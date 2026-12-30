@@ -191,7 +191,7 @@ function frame(p: Page, label: string, onPhoto = false) {
     ctx.textAlign = 'left'
     ctx.fillText(wrapText(d.tripTitle, 600, s => ctx.measureText(s).width, 1)[0] || '', X, h - BOT + 30)
     ctx.textAlign = 'right'
-    ctx.fillText('Easy Trip', W - X, h - BOT + 30)
+    ctx.fillText('阿琵出發', W - X, h - BOT + 30)
     // 往左滑的提示：被右邊界切一半的圓＋箭頭（最後一頁不放）
     if (page < total - 1) {
         const cy = h / 2
@@ -518,7 +518,7 @@ function quote(p: Page, uid: string) {
     frame(p, '語錄')
 }
 
-// ── 最後一張：QR Code，掃了打開 Easy Trip ──
+// ── 最後一張：QR Code，掃了打開阿琵出發──
 
 function end(p: Page) {
     const { ctx, h, d, t } = p
@@ -526,7 +526,7 @@ function end(p: Page) {
     const box = p.size === 'story' ? 640 : 540, x = (W - box) / 2
     let y = (h - box - 330) / 2 + 20
     y = text(ctx, '下一趟，換你出發', W / 2, y, { size: 76, weight: 900, color: t.text, align: 'center', maxLines: 1, tracking: -1 }) + 6
-    y = text(ctx, '這趟用 Easy Trip 排的', W / 2, y, { size: 38, weight: 500, color: t.body, align: 'center', maxLines: 1 }) + 48
+    y = text(ctx, '這趟用「阿琵出發」排的', W / 2, y, { size: 38, weight: 500, color: t.body, align: 'center', maxLines: 1 }) + 48
     // 底一定是白的，深色版型也掃得到
     roundRect(ctx, x, y, box, box, 40)
     ctx.fillStyle = '#FFFFFF'
