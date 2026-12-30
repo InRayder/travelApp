@@ -45,7 +45,7 @@ export const SETTINGS_INDEX: SettingEntry[] = [
   { tab: 'system', label: '匯入備份', keywords: '還原 JSON 資料', at: 'import' },
   { tab: 'system', label: '載入範例行程', keywords: '福岡 九州', at: 'example' },
   { tab: 'system', label: '重看開場影片、操作導覽', keywords: '帶我走一圈 教學', at: 'tour' },
-  { tab: 'system', label: '清空所有資料', keywords: '刪除 重來 重設', at: 'reset' },
+  { tab: 'system', label: '清空這趟的內容', keywords: '清空所有資料 刪除 重來 重設', at: 'reset' },
 ]
 
 const norm = (s: string) => s.toLowerCase().replace(/\s+/g, '')

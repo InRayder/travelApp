@@ -1003,6 +1003,19 @@ function describeListError(e: any): string {
     return '讀取雲端行程失敗：' + (e?.message || String(e))
 }
 
+/** 把雲端讀到的行程分開：在回收桶的（只有擁有者還讀得到）不進行程清單 */
+function mergeCloudList(docs: { id: string; data: () => DocumentData }[], uid: string) {
+    const all = docs.map(d => ({ id: d.id, data: d.data() }))
+    const trips = all.filter(d => !d.data.trashed).map(d => toMeta(d.id, d.data, uid))
+    const list = useTripListStore()
+    const removed = list.mergeCloudTrips(trips)
+    list.setCloudTrash(all.filter(d => d.data.trashed && d.data.ownerId === uid).map(d => {
+        const { at, memberIds, archivedAt } = d.data.trashed
+        return { ...toMeta(d.id, { ...d.data, memberIds: memberIds || d.data.memberIds, archivedAt }, uid), trashedAt: String(at || '') }
+    }))
+    return { trips, removed }
+}
+
 /** 讀取一次雲端上「我參加的行程」，併進行程清單 */
 export async function refreshCloudTrips(): Promise<TripMeta[]> {
     if (!currentUser) return []
@@ -1011,8 +1024,7 @@ export async function refreshCloudTrips(): Promise<TripMeta[]> {
     const { collection, query, where, getDocs } = await import('firebase/firestore')
     try {
         const snap = await getDocs(query(collection(db, 'trips'), where('memberIds', 'array-contains', uid)))
-        const list = snap.docs.map(d => toMeta(d.id, d.data(), uid))
-        useTripListStore().mergeCloudTrips(list)
+        const { trips: list } = mergeCloudList(snap.docs, uid)
         cloudListState.loaded = true
         cloudListState.count = list.length
         cloudListState.error = ''
@@ -1037,10 +1049,10 @@ export async function watchCloudTrips(): Promise<TripMeta[]> {
         let first = true
         listUnsub = onSnapshot(query(collection(db, 'trips'), where('memberIds', 'array-contains', uid)), snap => {
             if (currentUser?.uid !== uid) return
-            const list = snap.docs.map(d => toMeta(d.id, d.data(), uid))
+            const list = snap.docs.filter(d => !d.data().trashed)
             // 離線時第一次可能只拿到快取：快取是空的就先不要把清單上的雲端行程清掉
             if (!(snap.metadata?.fromCache && list.length === 0 && !first)) {
-                const removed = useTripListStore().mergeCloudTrips(list)
+                const { removed } = mergeCloudList(snap.docs, uid)
                 const store = useTripStore()
                 const active = useTripListStore().activeTripId
                 if (removed.length && store.id !== active) store.loadData(active)
@@ -1048,7 +1060,9 @@ export async function watchCloudTrips(): Promise<TripMeta[]> {
             cloudListState.loaded = true
             cloudListState.count = list.length
             cloudListState.error = ''
-            if (first) { first = false; resolve(list) }
+            // 回收桶裡放超過 30 天的，確定是雲端最新的清單才清
+            if (!snap.metadata?.fromCache) void import('./trash').then(m => m.sweepTrash())
+            if (first) { first = false; resolve(list.map(d => toMeta(d.id, d.data(), uid))) }
         }, e => {
             console.error('讀取雲端行程清單失敗', e)
             cloudListState.error = describeListError(e)
@@ -1073,7 +1087,7 @@ export function localOnlyTrips(): TripMeta[] {
  * 上傳前在本機留一份備份（easy_trip_backup_v1:{舊 id}），上傳後行程換成新的雲端 id。
  */
 /** 讀出某個行程目前的完整內容。作用中的行程以 store 為準（可能有還沒寫進 localStorage 的變更） */
-function readTripSnapshot(tripId: string): TripSnapshot {
+export function readTripSnapshot(tripId: string): TripSnapshot {
     const store = useTripStore()
     if (store.id === tripId) {
         store.persistLocal()
@@ -1090,7 +1104,7 @@ function readTripSnapshot(tripId: string): TripSnapshot {
 }
 
 /** 清單變回一份（我的和大家的合起來）。範例上傳、改回只在這台裝置時用；之後有人加入會再分 */
-function oneList(s: TripSnapshot, my: MyLists | null = null): TripSnapshot {
+export function oneList(s: TripSnapshot, my: MyLists | null = null): TripSnapshot {
     const { sharedPrep: _p, ...settings } = s.settings
     if (my) settings.preTripTasks = [...new Set([...(settings.preTripTasks || []), ...my.handled])]
     return { ...s, settings, checklists: flattenLists(my ? joinLists(s.checklists, my).lists : s.checklists) }
@@ -1226,16 +1240,21 @@ export async function deleteCloudTrip(tripId: string) {
 }
 
 /**
- * 刪除行程：雲端行程會從雲端刪除（所有裝置都會消失），本機行程只刪這台裝置。
+ * 永久刪除行程，救不回來（使用者按刪除是先進回收桶，見 services/trash.ts）：
+ * 雲端行程會從雲端刪除（所有裝置都會消失），本機行程只刪這台裝置。
  * 刪的是目前開啟的行程時，切到清單上的下一個。
  */
 export async function deleteTrip(tripId: string) {
     const list = useTripListStore()
     const store = useTripStore()
-    const meta = list.trips.find(t => t.id === tripId)
+    const trashed = list.trash.find(t => t.id === tripId)
+    const meta = trashed || list.trips.find(t => t.id === tripId)
     if (!meta) return
     if (meta.cloud) await deleteCloudTrip(tripId)
-    list.deleteTrip(tripId)
+    if (trashed) {
+        list.takeTrash(tripId)
+        list.dropData(tripId)
+    } else list.deleteTrip(tripId)
     void deleteJournal(journalId(tripId, (meta.cloud && currentUser?.uid) || '')).catch(e => console.warn('[journal] 手札沒有刪掉', e))
     if (meta.cloud) void deleteJournalCloud(tripId, currentUser?.uid || '').catch(e => console.warn('[journal] 雲端的手札沒有刪掉', e))
     void deleteActual(tripId, meta.cloud ? currentUser?.uid : '').catch(e => console.warn('[actual] 實際紀錄沒有刪掉', e))

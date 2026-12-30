@@ -1,6 +1,6 @@
 import { defineStore } from 'pinia'
 import { LANDMARK_KEY_PREFIX } from '../utils/landmarkShapes'
-import type { TripMeta } from './types'
+import type { TrashedTrip, TripMeta } from './types'
 import { hashString } from './tripCore/cloudDocs'
 import { EXAMPLE_TRIP, LEGACY_EXAMPLE_FINGERPRINTS } from '../data/exampleTrip'
 
@@ -43,6 +43,8 @@ export const LEGACY_TRIP_ID = 'local-default'
 
 const TRIP_DATA_KEY_PREFIX = 'easy_trip_data_v7'
 const INDEX_STORAGE_KEY = 'easy_trip_index_v1'
+/** 回收桶裡的本機行程（只有清單，內容留在原本的 key）；雲端的從雲端清單來，不存在這裡 */
+const TRASH_STORAGE_KEY = 'easy_trip_trash_v1'
 const EXAMPLE_MARK_PREFIX = 'easy_trip_example_v1:'
 
 /** 取得某個行程資料應該存放的 localStorage key */
@@ -52,6 +54,8 @@ export function getTripStorageKey(tripId: string): string {
 
 interface TripListState {
     trips: TripMeta[]
+    /** 回收桶：本機的和自己擁有的雲端行程。搬進搬出走 services/trash.ts */
+    trash: TrashedTrip[]
     /** 正在上傳中的雲端 id：上傳完成前，雲端清單的即時監聽不要先把它加進來（避免一瞬間出現兩筆） */
     uploadingIds: string[]
     activeTripId: string
@@ -61,6 +65,7 @@ interface TripListState {
 export const useTripListStore = defineStore('tripList', {
     state: (): TripListState => ({
         trips: [],
+        trash: [],
         uploadingIds: [],
         activeTripId: LEGACY_TRIP_ID,
         isLoaded: false
@@ -104,8 +109,32 @@ export const useTripListStore = defineStore('tripList', {
                 this.activeTripId = this.trips[0]?.id || LEGACY_TRIP_ID
             }
 
+            try {
+                const trash = JSON.parse(localStorage.getItem(TRASH_STORAGE_KEY) || '[]')
+                this.trash = Array.isArray(trash) ? trash.filter(t => t?.id && t.trashedAt && !this.trips.some(x => x.id === t.id)) : []
+            } catch {
+                this.trash = []
+            }
+
             this.isLoaded = true
             this.saveIndex()
+        },
+        saveTrash() {
+            localStorage.setItem(TRASH_STORAGE_KEY, JSON.stringify(this.trash.filter(t => !t.cloud)))
+        },
+        /** 放一趟進回收桶（新的在前） */
+        putTrash(item: TrashedTrip) {
+            this.trash = [item, ...this.trash.filter(t => t.id !== item.id)]
+            this.saveTrash()
+        },
+        /** 從回收桶拿掉（不動行程資料） */
+        takeTrash(id: string) {
+            this.trash = this.trash.filter(t => t.id !== id)
+            this.saveTrash()
+        },
+        /** 雲端清單更新時，換掉回收桶裡雲端的那些 */
+        setCloudTrash(list: TrashedTrip[]) {
+            this.trash = [...list, ...this.trash.filter(t => !t.cloud)].sort((a, b) => b.trashedAt.localeCompare(a.trashedAt))
         },
         saveIndex() {
             localStorage.setItem(INDEX_STORAGE_KEY, JSON.stringify({
@@ -164,22 +193,26 @@ export const useTripListStore = defineStore('tripList', {
             meta.archivedAt = at || undefined
             this.saveIndex()
         },
-        /** 刪除一筆行程（含其 localStorage 資料）。若刪除的是當前作用中的行程，會切到清單中的第一筆 */
-        deleteTrip(id: string) {
+        /** 刪除一筆行程（含其 localStorage 資料；keepData 只從清單拿掉，給回收桶用）。若刪除的是當前作用中的行程，會切到清單中的第一筆 */
+        deleteTrip(id: string, keepData = false) {
             const meta = this.trips.find(t => t.id === id)
             // 本機行程至少保留一筆；雲端行程（已從雲端刪除）可以刪到清單空掉，會自動補一筆空白本機行程
             if (!meta || (this.trips.length <= 1 && !meta.cloud)) return
 
             this.trips = this.trips.filter(t => t.id !== id)
-            localStorage.removeItem(getTripStorageKey(id))
-            localStorage.removeItem(EXAMPLE_MARK_PREFIX + id)
-            localStorage.removeItem(LANDMARK_KEY_PREFIX + id)
+            if (!keepData) this.dropData(id)
 
             if (this.activeTripId === id) {
                 this.activeTripId = this.trips[0]?.id || LEGACY_TRIP_ID
             }
             this.ensureActive()
             this.saveIndex()
+        },
+        /** 清掉一趟存在這台裝置的內容 */
+        dropData(id: string) {
+            localStorage.removeItem(getTripStorageKey(id))
+            localStorage.removeItem(EXAMPLE_MARK_PREFIX + id)
+            localStorage.removeItem(LANDMARK_KEY_PREFIX + id)
         },
         /** 記下「這份行程是剛載入、還沒改過的範例」：之後內容一變就不再算範例 */
         markExample(id: string) {
@@ -228,6 +261,7 @@ export const useTripListStore = defineStore('tripList', {
         removeCloudTrips() {
             this.trips.filter(t => t.cloud).forEach(t => { localStorage.removeItem(getTripStorageKey(t.id)); localStorage.removeItem(LANDMARK_KEY_PREFIX + t.id) })
             this.trips = this.trips.filter(t => !t.cloud)
+            this.trash = this.trash.filter(t => !t.cloud)
             this.ensureActive()
             this.saveIndex()
         },

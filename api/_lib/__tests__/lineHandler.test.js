@@ -131,6 +131,12 @@ describe('LINE 傳來的訊息', () => {
         expect((await type('U1', '今天')).text).toContain('還沒有填好日期的行程')
     })
 
+    it('擁有者把行程丟進回收桶後問不到', async () => {
+        await link('amy', 'U1')
+        store.set('trips/t1', { ...store.get('trips/t1'), ownerId: 'amy', trashed: { at: 'x', memberIds: ['amy'] } })
+        expect((await type('U1', '今天')).text).toContain('還沒有填好日期的行程')
+    })
+
     it('換行程：選了就看那一趟，換回自動、退出或結束後自己挑', async () => {
         store.set('trips/t2', { title: '首爾', startDate: '2027-02-01', settings: { destination: { id: 'kr' } }, memberIds: ['amy'] })
         store.set('trips/t2/days/d0', { _i: 0, events: [{ title: '明洞', time: '10:00' }] })

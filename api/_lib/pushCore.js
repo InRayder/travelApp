@@ -98,7 +98,8 @@ export function tripFromDocs(main, dayDocs) {
         startDate: String(main?.startDate || ''),
         // 沒設定目的地的從內容猜，猜不到視為日本，跟前端一樣
         destinationId: main?.settings?.destination?.id || guessCountry({ title: main?.title, days, currency: main?.settings?.currency }) || 'jp',
-        memberIds: Array.isArray(main?.memberIds) ? main.memberIds : [],
+        // 在回收桶的行程當作沒有人，提醒就不會送
+        memberIds: Array.isArray(main?.memberIds) && !main.trashed ? main.memberIds : [],
         days,
     }
 }

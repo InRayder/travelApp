@@ -354,6 +354,12 @@ export interface TripMeta {
     archivedAt?: string;
 }
 
+/** 回收桶裡的行程 */
+export interface TrashedTrip extends TripMeta {
+    /** 丟進回收桶的時間（ISO） */
+    trashedAt: string;
+}
+
 // ============================================
 // Store 狀態類型 (Store State Type)
 // ============================================

@@ -215,6 +215,13 @@ describe('Claude 能用的工具', () => {
         expect(JSON.stringify(await call(open.access_token, 'get_trip', { trip_id: 't1' }))).toContain('備註X')
     })
 
+    it('在回收桶的行程看不到', async () => {
+        const { access_token } = await connect('amy')
+        store.set('trips/t1', { ...store.get('trips/t1'), trashed: { at: 'x', memberIds: ['amy'] } })
+        expect((await call(access_token, 'list_trips')).trips).toEqual([])
+        expect((await call(access_token, 'get_trip', { trip_id: 't1' })).error).toContain('找不到')
+    })
+
     it('不給提修改的權限：看不到那個工具，硬用會要求再同意', async () => {
         const { access_token } = await connect('amy', { without: ['trips:propose', 'trips:read', 'pages:draft'] })
         expect((await result(await rpc(access_token, 'tools/list'))).tools.map(t => t.name)).toEqual(['list_trips', 'get_trip'])

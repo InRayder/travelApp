@@ -136,6 +136,7 @@ vi.mock('../firebase', () => ({
 import { useTripStore } from '../../stores/trip'
 import { useTripListStore, LEGACY_TRIP_ID } from '../../stores/tripList'
 import { setCloudUser, uploadLocalTrip, syncActiveTrip, stopTripSync, refreshCloudTrips, watchCloudTrips, syncState, deleteTrip, localOnlyTrips, unsyncTrip, deleteAllOwnedCloudTrips } from '../cloudSync'
+import { purgeTrip, restoreTrip, sweepTrash, trashTrip } from '../trash'
 import { mount } from '@vue/test-utils'
 import { expenseClashes } from '../expenseClash'
 import ExpenseClashCard from '../../components/tablet/ExpenseClashCard.vue'
@@ -313,6 +314,93 @@ describe('cloudSync', () => {
         expect(list.trips.some(t => t.id === id)).toBe(false)
         expect(list.trips.length).toBe(1)
         expect(store.id).toBe(list.activeTripId)
+    })
+
+    describe('回收桶（雲端行程）', () => {
+        const shareWith = (id: string, more: Record<string, unknown> = {}) => {
+            const main = db.get(`trips/${id}`)
+            remoteWrite(`trips/${id}`, { ...main, memberIds: ['u1', 'u2'], members: { ...main.members, u2: { role: 'member', name: '小美' } }, ...more })
+        }
+        const DAY = 86400_000
+
+        it('丟進回收桶：內容都還在，只留擁有者，清單看不到；還原後旅伴和內容都回來', async () => {
+            const { id, list, store } = await setupUploaded()
+            await watchCloudTrips()
+            shareWith(id)
+            const days = childrenOf(`trips/${id}/days`).length
+            await trashTrip(id)
+            await flush()
+            const main = db.get(`trips/${id}`)
+            expect(main.memberIds).toEqual(['u1'])
+            expect(main.trashed).toMatchObject({ memberIds: ['u1', 'u2'], archivedAt: null })
+            expect(main.archivedAt).toBeTruthy()
+            expect(childrenOf(`trips/${id}/days`)).toHaveLength(days)
+            expect(list.trips.some(t => t.id === id)).toBe(false)
+            expect(list.trash).toEqual([expect.objectContaining({ id, cloud: true, memberCount: 2 })])
+            expect(store.id).toBe(list.activeTripId)
+
+            await restoreTrip(id)
+            await flush()
+            const back = db.get(`trips/${id}`)
+            expect(back.memberIds).toEqual(['u1', 'u2'])
+            expect(back.trashed).toBeUndefined()
+            expect(back.archivedAt).toBeUndefined()
+            expect(list.trash).toEqual([])
+            expect(list.trips.find(t => t.id === id)).toMatchObject({ memberCount: 2, archivedAt: undefined })
+        })
+
+        it('原本就封存的，還原後還是封存', async () => {
+            const { id, list } = await setupUploaded()
+            shareWith(id, { archivedAt: '2026-01-01T00:00:00.000Z', archivedBy: 'u1' })
+            await trashTrip(id)
+            expect(db.get(`trips/${id}`)).toMatchObject({ trashed: { archivedAt: '2026-01-01T00:00:00.000Z' }, memberIds: ['u1'] })
+            expect(db.get(`trips/${id}`).archivedAt).toBeTruthy()
+            await refreshCloudTrips()
+            await restoreTrip(id)
+            await refreshCloudTrips()
+            expect(db.get(`trips/${id}`)).toMatchObject({ memberIds: ['u1', 'u2'], archivedAt: '2026-01-01T00:00:00.000Z' })
+            expect(list.trips.find(t => t.id === id)?.archivedAt).toBe('2026-01-01T00:00:00.000Z')
+        })
+
+        it('在回收桶期間退出的旅伴，還原時不會加回來', async () => {
+            const { id } = await setupUploaded()
+            shareWith(id)
+            await trashTrip(id)
+            const main = db.get(`trips/${id}`)
+            delete main.members.u2
+            await restoreTrip(id)
+            expect(db.get(`trips/${id}`).memberIds).toEqual(['u1'])
+        })
+
+        it('旅伴不能丟進回收桶', async () => {
+            const { id, list } = await setupUploaded()
+            list.trips.find(t => t.id === id)!.role = 'member'
+            await expect(trashTrip(id)).rejects.toThrow('擁有者')
+            expect(db.get(`trips/${id}`).trashed).toBeUndefined()
+        })
+
+        it('30 天內不動，滿 30 天才永久刪除；也可以自己先永久刪除', async () => {
+            const { id, list } = await setupUploaded()
+            await trashTrip(id)
+            await sweepTrash(Date.now() + 29 * DAY)
+            expect(db.has(`trips/${id}`)).toBe(true)
+            await sweepTrash(Date.now() + 31 * DAY)
+            expect([...db.keys()].filter(k => k.startsWith(`trips/${id}`))).toEqual([])
+            expect(list.trash).toEqual([])
+
+            const again = await uploadLocalTrip(list.activeTripId)
+            list.createTrip('另一趟')
+            await trashTrip(again)
+            await purgeTrip(again)
+            expect(db.has(`trips/${again}`)).toBe(false)
+        })
+
+        it('刪除帳號時，回收桶裡的雲端行程也一起刪', async () => {
+            const { id } = await setupUploaded()
+            await trashTrip(id)
+            expect(await deleteAllOwnedCloudTrips()).toBe(1)
+            expect([...db.keys()].filter(k => k.startsWith(`trips/${id}`))).toEqual([])
+        })
     })
 
     it('取消同步：行程改回只在這台裝置，內容保留，雲端資料刪除', async () => {

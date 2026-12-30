@@ -35,7 +35,7 @@ export function readGroup(t) {
     return null
 }
 
-export const canEditTrip = (main, uid) => main?.ownerId === uid || (!!main?.memberIds?.includes(uid) && main.members?.[uid]?.canEdit === true)
+export const canEditTrip = (main, uid) => !!main && !main.trashed && (main.ownerId === uid || (!!main.memberIds?.includes(uid) && main.members?.[uid]?.canEdit === true))
 
 const SEES = '群組裡每個人都問得到這趟的站名、時間、地點和交通，還有天氣、末班車、住宿的當地地址、約好的集合、誰到了，和想去的地方，之後加進來的人也可以。'
 export const HOW = '要選行程：能編輯行程的人，先跟我一對一聊天傳「群組」，照著做就好。'

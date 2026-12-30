@@ -104,6 +104,31 @@
           </button>
         </div>
         </template>
+
+        <template v-if="tripListStore.trash.length">
+          <button
+            type="button"
+            class="w-full h-11 px-1 flex items-center gap-2 text-sm font-bold text-gray-500"
+            :aria-expanded="trashOpen"
+            data-test="trash-group"
+            @click="trashOpen = !trashOpen"
+          >
+            <font-awesome-icon icon="fa-solid fa-trash-can" class="text-xs" />回收桶（{{ tripListStore.trash.length }}）
+            <font-awesome-icon :icon="trashOpen ? 'fa-solid fa-chevron-up' : 'fa-solid fa-chevron-down'" class="text-[10px]" />
+          </button>
+          <template v-if="trashOpen">
+            <div v-for="t in tripListStore.trash" :key="'trash-' + t.id" class="rounded-xl border border-dashed border-gray-200 p-3 flex items-center gap-2" :data-test="`trash-${t.id}`">
+              <div class="flex-1 min-w-0">
+                <div class="font-bold text-sm text-gray-600 truncate">{{ t.title }}</div>
+                <div class="text-[11px] text-gray-500 mt-0.5">{{ trashDaysLeft(t) }} 天後永久刪除{{ t.cloud && (t.memberCount || 1) > 1 ? `・共用 ${t.memberCount} 人` : '' }}</div>
+              </div>
+              <button type="button" :disabled="!!trashBusy" class="h-11 px-3 rounded-xl border border-gray-200 text-sm font-bold text-gray-700 shrink-0 disabled:opacity-50" :data-test="`trash-restore-${t.id}`" @click="handleRestore(t)">還原</button>
+              <button type="button" :disabled="!!trashBusy" class="w-11 h-11 flex items-center justify-center text-gray-400 hover:text-red-500 shrink-0 disabled:opacity-50" aria-label="永久刪除" title="永久刪除" :data-test="`trash-purge-${t.id}`" @click="pendingPurge = t">
+                <font-awesome-icon icon="fa-solid fa-xmark" class="text-sm" />
+              </button>
+            </div>
+          </template>
+        </template>
       </div>
 
       <!-- New Trip -->
@@ -129,12 +154,22 @@
 
     <ConfirmModal
       :isOpen="isConfirmOpen"
-      :title="pendingIsCloud ? '從雲端刪除行程' : '刪除行程'"
+      title="刪除行程"
       :message="deleteMessage"
       type="danger"
       confirm-text="刪除"
       @close="isConfirmOpen = false"
       @confirm="confirmDelete"
+    />
+
+    <ConfirmModal
+      :isOpen="!!pendingPurge"
+      title="永久刪除"
+      :message="`「${pendingPurge?.title}」的行程、記帳、日記和旅行手札都會刪掉，救不回來。確定要永久刪除嗎？`"
+      type="danger"
+      confirm-text="永久刪除"
+      @close="pendingPurge = null"
+      @confirm="confirmPurge"
     />
 
     <ConfirmModal
@@ -161,7 +196,9 @@ import { useAuthStore } from '../stores/auth'
 import { useNotificationStore } from '../stores/notification'
 import { canArchive, openArchive } from '../services/archive'
 import { openCopy } from '../services/copyTrip'
-import { deleteTrip, unsyncTrip, uploadLocalTrip } from '../services/cloudSync'
+import { unsyncTrip, uploadLocalTrip } from '../services/cloudSync'
+import { purgeTrip, restoreTrip, trashDaysLeft, trashTrip, TRASH_DAYS } from '../services/trash'
+import type { TrashedTrip } from '../stores/types'
 
 const props = defineProps({
   isOpen: {
@@ -279,22 +316,52 @@ const confirmDelete = async () => {
   const id = pendingDeleteId.value
   pendingDeleteId.value = null
   if (!id) return
-  const wasCloud = !!tripListStore.trips.find(t => t.id === id)?.cloud
   try {
-    if (wasCloud) await withWait('正在刪除行程', () => deleteTrip(id))
-    else await deleteTrip(id)
-    if (wasCloud) notify.add('已從雲端刪除，所有裝置都會一併移除', 'success')
+    await withWait('正在刪除行程', () => trashTrip(id))
+    notify.add(`已移到回收桶，${TRASH_DAYS} 天內可以還原`, 'success')
   } catch (e: any) {
     notify.add('刪除失敗：' + (e?.message || e), 'error')
   }
 }
 
-const pendingIsCloud = computed(() => !!tripListStore.trips.find(t => t.id === pendingDeleteId.value)?.cloud)
-const deleteMessage = computed(() => pendingIsCloud.value
-  ? ((tripListStore.trips.find(t => t.id === pendingDeleteId.value)?.memberCount || 1) > 1
-    ? '這是共用的雲端行程，刪除後你和所有旅伴的裝置都會一起消失，你的旅行手札也會刪掉，且無法復原。確定要刪除嗎？'
-    : '這是雲端行程，刪除後所有登入同一帳號的裝置都會一起消失，旅行手札也會刪掉，且無法復原。確定要刪除嗎？')
-  : '確定要刪除這筆行程嗎？此動作將刪除這台裝置上該行程的所有資料（包括旅行手札），無法復原。')
+const deleteMessage = computed(() => {
+  const trip = tripListStore.trips.find(t => t.id === pendingDeleteId.value)
+  const who = !trip?.cloud ? '' : (trip.memberCount || 1) > 1 ? '這是共用行程，所有旅伴和你的其他裝置都會看不到。' : '你的其他裝置也會看不到。'
+  return `「${trip?.title || '這趟行程'}」會移到回收桶。${who}${TRASH_DAYS} 天內可以還原，之後會永久刪除。`
+})
+
+// 回收桶：每次打開清單都先折起來
+const trashOpen = ref(false)
+const trashBusy = ref('')
+const pendingPurge = ref<TrashedTrip | null>(null)
+watch(() => props.isOpen, open => { if (open) trashOpen.value = false })
+
+const handleRestore = async (t: TrashedTrip) => {
+  trashBusy.value = t.id
+  try {
+    await withWait('正在還原行程', () => restoreTrip(t.id))
+    notify.add(`「${t.title}」還原了`, 'success')
+  } catch (e: any) {
+    notify.add('還原失敗：' + (e?.message || e), 'error')
+  } finally {
+    trashBusy.value = ''
+  }
+}
+
+const confirmPurge = async () => {
+  const t = pendingPurge.value
+  pendingPurge.value = null
+  if (!t) return
+  trashBusy.value = t.id
+  try {
+    await withWait('正在永久刪除', () => purgeTrip(t.id))
+    notify.add('已永久刪除', 'success')
+  } catch (e: any) {
+    notify.add('刪除失敗：' + (e?.message || e), 'error')
+  } finally {
+    trashBusy.value = ''
+  }
+}
 
 const canDelete = (trip: { id: string; cloud?: boolean; role?: string }) => {
   if (trip.cloud) return trip.role === 'owner'
