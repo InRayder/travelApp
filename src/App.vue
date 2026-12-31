@@ -281,7 +281,7 @@ const isLegal = computed(() => route.path.startsWith('/legal'))
 const isFullPage = computed(() => route.path === '/journal' || route.path === '/plan' || isConsent.value || isLegal.value)
 /** 手機頁首寫什麼：頁名跟選單用同一個。自己的頁面（/pages/…）有自己的頁首，不放 */
 const phoneHead = computed(() => {
-  const title = route.path === '/connect' ? 'AI 提的修改' : MENU_ITEMS.find(i => i.to === route.path)?.label
+  const title = route.path === '/connect' ? 'AI 提的修改' : route.path === '/vjw' ? '入境日本' : MENU_ITEMS.find(i => i.to === route.path)?.label
   if (!title) return null
   return { title, trip: !isCrossTrip.value, note: ['/passport', '/wardrobe'].includes(route.path) ? '所有旅行' : undefined, scope: route.path === '/checklist' && store.listsSplit ? undefined : PAGE_SCOPE[route.path] }
 })

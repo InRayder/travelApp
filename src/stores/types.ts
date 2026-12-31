@@ -111,6 +111,8 @@ export interface Event {
     mapUrl?: string;
     /** 當地寫法的店名和地址，給司機看的大字卡用。換了地點會自動拿掉 */
     local?: { name: string; addr: string };
+    /** 住宿的英文資料，填 Visit Japan Web 用（utils/visitJapan.ts）。換了地點會自動拿掉 */
+    entry?: { zip: string; addr: string; name: string; tel: string };
     category: 'fun' | 'food' | 'shop' | 'stay' | 'transport' | 'flight';
     time: string;
     endTime?: string;

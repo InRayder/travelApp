@@ -27,6 +27,12 @@ const router = createRouter({
             component: AccountingView
         },
         {
+            // 填 Visit Japan Web：從行程整理好，一格一格複製
+            path: '/vjw',
+            name: 'vjw',
+            component: () => import('../views/VisitJapanView.vue')
+        },
+        {
             path: '/conversation',
             name: 'conversation',
             component: () => import('../views/ConversationView.vue')
