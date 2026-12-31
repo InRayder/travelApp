@@ -39,7 +39,7 @@
             <p class="text-[15px]">「{{ plainTitle(stay.event.title) }}」的英文地址補一次就好。訂房確認信上通常都有。</p>
             <button type="button" class="mt-3 w-full h-12 rounded-2xl bg-[#F3ECDA] font-bold flex items-center justify-center gap-2 disabled:opacity-60" :disabled="finding" data-test="vjw-find" @click="find"><font-awesome-icon :icon="finding ? 'fa-solid fa-spinner' : 'fa-solid fa-magnifying-glass'" :spin="finding" />{{ finding ? '找找看…' : '幫我找' }}</button>
             <p v-if="hint" class="mt-2 text-sm font-bold text-[#7A5A00]" role="status" data-test="vjw-hint">{{ hint }}</p>
-            <label class="lab" for="vjw-in-addr">地址（英文，不用寫城市）</label>
+            <label class="lab" for="vjw-in-addr">地址（英文，整段貼上也可以）</label>
             <input id="vjw-in-addr" v-model="form.addr" class="inp" maxlength="160" placeholder="HAKATAEKIMAE 1-2-3" autocomplete="off" data-test="vjw-in-addr" @change="fromAddr" />
             <label class="lab" for="vjw-in-zip">郵遞區號</label>
             <input id="vjw-in-zip" v-model="form.zip" class="inp" maxlength="10" inputmode="numeric" placeholder="8120011" autocomplete="off" data-test="vjw-in-zip" />
@@ -49,7 +49,7 @@
             <input id="vjw-in-tel" v-model="form.tel" class="inp" maxlength="24" type="tel" placeholder="+81 92-123-4567" autocomplete="off" data-test="vjw-in-tel" />
             <p v-if="tried && issue" class="mt-3 text-sm font-bold text-[#B5473A]" role="alert" data-test="vjw-issue">{{ issue }}</p>
             <button type="submit" class="mt-4 w-full h-12 rounded-2xl bg-[#2E2C29] text-white font-black" data-test="vjw-save">存起來</button>
-            <p class="mt-2 text-[13px] text-[#6E695F]">{{ shared ? '會存在行程裡，旅伴填的時候也能用。' : '你不能改這趟行程，所以只存在這台裝置。' }}大小寫、電話格式會自動轉好。</p>
+            <p class="mt-2 text-[13px] text-[#6E695F]">{{ shared ? '會存在行程裡，旅伴填的時候也能用。' : '你不能改這趟行程，所以只存在這台裝置。' }}國名、城市、大小寫和電話格式會自動整理。</p>
             <button v-if="editing" type="button" class="h-11 font-bold text-sm underline" @click="editing = false">不改了</button>
           </form>
         </section>
@@ -100,7 +100,7 @@ import { saveVjw, stayKey, vjwMine } from '../services/visitJapan'
 import { useNotificationStore } from '../stores/notification'
 import { useTripStore } from '../stores/trip'
 import { plainTitle } from '../utils/showCards'
-import { arrivalOf, cleanEntry, emptyEntry, entryIssue, firstStay, isLatin, latin, splitZip } from '../utils/visitJapan'
+import { arrivalOf, cleanEntry, emptyEntry, entryIssue, firstStay, isLatin, latin, tidyAddr } from '../utils/visitJapan'
 
 const store = useTripStore(), notify = useNotificationStore()
 const arrival = computed(() => arrivalOf(store.days, store.startDate))
@@ -125,8 +125,9 @@ watch(() => [store.id, stay.value && stayKey(stay.value.event)].join(), reset, {
 onBeforeUnmount(() => abort?.abort())
 function edit() { reset(); editing.value = true }
 function fromAddr() {
-  const s = splitZip(form.addr)
-  if (s.zip) { form.addr = s.addr; form.zip ||= s.zip }
+  const s = tidyAddr(form.addr)
+  form.addr = s.addr
+  form.zip ||= s.zip
 }
 async function find() {
   const e = stay.value?.event, mine = abort = new AbortController()

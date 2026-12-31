@@ -89,7 +89,8 @@ export const digits = (s: string) => s.normalize('NFKC').replace(/\D/g, '')
 /** 日本國內的打法：+81 92-123-4567 → 0921234567 */
 export function telForm(s: string): string {
     const n = s.normalize('NFKC').trim(), d = digits(n)
-    if (!/^(\+|0081|81[-\s])/.test(n)) return d
+    // 沒打「+」的 81963120655 也是國碼：日本國內的號碼都是 0 開頭
+    if (!/^(\+|0081)/.test(n) && !/^81\d{9,11}$/.test(d)) return d
     return d.replace(/^(00)?81/, '').replace(/^0?/, '0')
 }
 const ZIP = /(^|[^\d-])〒?\s*(\d{3})-(\d{4})(?![\d-])/
@@ -99,18 +100,34 @@ export function splitZip(addr: string): { zip: string; addr: string } {
     return m ? { zip: m[2] + m[3], addr: n.replace(ZIP, '$1').replace(/[,\s]+$/, '').replace(/^[,\s]+/, '').replace(/,\s*,/g, ',') } : { zip: '', addr }
 }
 
-/** 整理成要存的樣子 */
-export const cleanEntry = (e: EntryStay): EntryStay => ({ zip: digits(e.zip).slice(0, 7), addr: latin(e.addr).slice(0, 120), name: latin(e.name).slice(0, 80), tel: telForm(e.tel).slice(0, 15) })
+/** 前面的欄位已經選過的都道府縣和大城市 */
+const BIG = new Set('HOKKAIDO AOMORI IWATE MIYAGI AKITA YAMAGATA FUKUSHIMA IBARAKI TOCHIGI GUNMA SAITAMA CHIBA TOKYO KANAGAWA NIIGATA TOYAMA ISHIKAWA FUKUI YAMANASHI NAGANO GIFU SHIZUOKA AICHI MIE SHIGA KYOTO OSAKA HYOGO NARA WAKAYAMA TOTTORI SHIMANE OKAYAMA HIROSHIMA YAMAGUCHI TOKUSHIMA KAGAWA EHIME KOCHI FUKUOKA SAGA NAGASAKI KUMAMOTO OITA MIYAZAKI KAGOSHIMA OKINAWA SAPPORO SENDAI YOKOHAMA KAWASAKI NAGOYA KOBE KITAKYUSHU NAHA KANAZAWA'.split(' '))
+/**
+ * 從 Google 地圖、訂房信貼來的整段地址，只留町名和門牌：
+ * 「日本 Kumamoto, Chuo Ward, Shimotori, 1 Chome−9−1」→「SHIMOTORI 1-9-1」。拆不出町名就只清掉國名
+ */
+export function tidyAddr(raw: string): { zip: string; addr: string } {
+    const { zip, addr } = splitZip(raw)
+    const all = latin(addr.replace(/^\s*(日本国?|JAPAN)[\s,、]*/i, '').replace(/[\s,、]*(日本|JAPAN)\s*$/i, '')).replace(/(\d+)\s*-?\s*CHOME\b[\s,-]*(?=\d)/g, '$1-').replace(/(\d+)\s*-?\s*CHOME\b/g, '$1')
+    const parts = all.split(',').map(x => x.trim()).filter(Boolean)
+    const keep = parts.filter(x => !BIG.has(x) && !/([ -](KU|WARD|SHI|CITY|KEN|PREFECTURE|PREF\.?)|^(OSAKA|KYOTO)-FU|^TOKYO-TO)$/.test(x))
+    return { zip, addr: keep.some(x => /[A-Z]{2}/.test(x)) ? keep.join(' ') : parts.join(', ') }
+}
 
+/** 整理成要存的樣子 */
+export const cleanEntry = (e: EntryStay): EntryStay => ({ zip: digits(e.zip).slice(0, 7), addr: tidyAddr(e.addr).addr.slice(0, 120), name: latin(e.name).slice(0, 80), tel: telForm(e.tel).slice(0, 15) })
+
+/** 第一段它不收的字 */
+const odd = (s: string) => /[^\x20-\x7E]+/.exec(s)?.[0].slice(0, 12) || ''
 /** 哪裡還不能用；空的就是可以 */
 export function entryIssue(raw: EntryStay): string {
     const e = cleanEntry(raw)
     if (!/^\d{7}$/.test(e.zip)) return '郵遞區號要 7 個數字'
     if (!e.addr) return '還沒填地址'
-    if (!isLatin(e.addr)) return '地址只能用英文、數字'
+    if (!isLatin(e.addr)) return `地址裡的「${odd(e.addr)}」要改成英文，符號可以用`
     if (e.addr.endsWith('-') || !/\d/.test(e.addr)) return '地址最後的門牌還沒補'
     if (!e.name) return '還沒填飯店名稱'
-    if (!isLatin(e.name)) return '飯店名稱要用英文'
+    if (!isLatin(e.name)) return `飯店名稱裡的「${odd(e.name)}」要改成英文，符號可以用`
     if (!/^0\d{9,10}$/.test(e.tel)) return '電話要是日本的號碼，例如 0921234567'
     return ''
 }
