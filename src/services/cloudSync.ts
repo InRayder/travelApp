@@ -29,7 +29,7 @@ import { mergeExpense } from '../utils/expenseMerge'
 import { mergeOne, mergePlan, slim, type TripClash } from '../utils/tripMerge'
 import { tellMerged, whereOf } from './tripClash'
 import { CLASH_KEY_PREFIX, addClash, loadClashes } from './expenseClash'
-import { resolveTravelerId } from '../utils/travelers'
+import { ownerSelfId, resolveTravelerId, travelerList } from '../utils/travelers'
 import { useNotificationStore } from '../stores/notification'
 import { backupJournals, deleteJournal, deleteJournalCloud, journalId, moveJournal, pullJournal } from './journal'
 import { deleteActual, moveActual } from './actual'
@@ -194,7 +194,8 @@ const saveDocBases = (s: { tripId: string; docBases: DocBases }) => {
 }
 const docBaseOf = (d: CloudDoc) => ({ h: hashDoc(d), d: slim(contentOf(d)) as CloudDoc })
 const expensesOf = (docs: CloudDocs): CloudDocs => Object.fromEntries(Object.entries(docs).filter(([rel]) => isExpense(rel)).map(([rel, d]) => [rel, contentOf(d)!]))
-const dropSyncRecord = (tripId: string) => {
+/** 清掉「上次同步到哪」。這台的行程內容清掉時一定要一起清：不然再打開時，空白的行程會被當成使用者把東西都刪了，雲端跟著清空 */
+export const dropSyncRecord = (tripId: string) => {
     localStorage.removeItem(BASES_KEY_PREFIX + tripId)
     localStorage.removeItem(DRAFTS_KEY_PREFIX + tripId)
     localStorage.removeItem(CLASH_KEY_PREFIX + tripId)
@@ -256,6 +257,8 @@ export function stopTripSync() {
 
 async function startTripSync(tripId: string) {
     stopTripSync()
+    // 這台沒有內容，就沒有「上次」可比（從回收桶還原、被移除又加回來）：一律以雲端為準
+    if (localStorage.getItem(getTripStorageKey(tripId)) === null) dropSyncRecord(tripId)
     const { db } = await getFirebase()
     const { doc, collection, onSnapshot } = await import('firebase/firestore')
 
@@ -534,6 +537,7 @@ function applyRemote(remoteWins = false) {
     if (currentUser && s.remote[TRIP_DOC] && !archivedAtOf(s.remote[TRIP_DOC]) && permsOf(s.remote[TRIP_DOC], currentUser.uid).role === 'owner') {
         const migrated = [store.migrateTravelerIds(), store.dropTutorialGuide()].some(Boolean)
         void linkMembersById(s.tripId, s.remote[TRIP_DOC])
+        void nameOwner(s.tripId)
         void retireExposedInvites(s.tripId, s.remote[TRIP_DOC])
         if (migrated) return
     }
@@ -566,6 +570,33 @@ async function linkMembersById(tripId: string, data: DocumentData) {
         console.warn('更新成員的旅伴連結失敗', e)
     } finally {
         linkingMembers.delete(tripId)
+    }
+}
+
+/**
+ * 擁有者在名單上還叫「我」的話，旅伴會看到「我 → 小華 ¥800」，以為是自己。
+ * 有旅伴加入、或要邀請人（inviting）時，換成擁有者的帳號名字並連起來。記帳都記 ID，不用動。
+ */
+const namingOwner = new Set<string>()
+export async function nameOwner(tripId: string, inviting = false) {
+    const store = useTripStore(), data = session?.tripId === tripId ? session.remote[TRIP_DOC] : undefined
+    const name = (currentUser?.name || '').trim().slice(0, 40), uid = currentUser?.uid
+    if (!data || !uid || data.ownerId !== uid || !name || store.id !== tripId || namingOwner.has(tripId)) return
+    const members = membersOf(data)
+    const list = travelerList(data.travelers || [], data.travelerNames)
+    const id = ownerSelfId(list, members)
+    // 舊格式（名字當 ID）等轉好再說；已經有同名的旅伴就讓他自己選
+    if (!id || !data.travelerNames?.[id] || (members.length < 2 && !inviting) || list.some(t => t.name === name)) return
+    namingOwner.add(tripId)
+    try {
+        const { db } = await getFirebase()
+        const { doc, updateDoc } = await import('firebase/firestore')
+        await updateDoc(doc(db, 'trips', tripId), { [`travelerNames.${id}`]: name, [`members.${uid}.travelerId`]: id })
+        useNotificationStore().add(`旅伴名單上的「我」換成「${name}」了，旅伴才知道是你。要改到「設定 → 行程資訊」`, 'info', 6000)
+    } catch (e) {
+        console.warn('旅伴名單上的「我」沒有換成名字，下次打開再試', e)
+    } finally {
+        namingOwner.delete(tripId)
     }
 }
 
@@ -1009,6 +1040,7 @@ function mergeCloudList(docs: { id: string; data: () => DocumentData }[], uid: s
     const trips = all.filter(d => !d.data.trashed).map(d => toMeta(d.id, d.data, uid))
     const list = useTripListStore()
     const removed = list.mergeCloudTrips(trips)
+    removed.forEach(dropSyncRecord)
     list.setCloudTrash(all.filter(d => d.data.trashed && d.data.ownerId === uid).map(d => {
         const { at, memberIds, archivedAt } = d.data.trashed
         return { ...toMeta(d.id, { ...d.data, memberIds: memberIds || d.data.memberIds, archivedAt }, uid), trashedAt: String(at || '') }

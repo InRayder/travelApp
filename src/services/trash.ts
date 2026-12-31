@@ -9,7 +9,7 @@
 import { useTripStore } from '../stores/trip'
 import { getTripStorageKey, useTripListStore } from '../stores/tripList'
 import type { TrashedTrip } from '../stores/types'
-import { deleteTrip, flushPending, getCloudUser, oneList, readTripSnapshot } from './cloudSync'
+import { deleteTrip, dropSyncRecord, flushPending, getCloudUser, oneList, readTripSnapshot } from './cloudSync'
 import { getFirebase } from './firebase'
 import { readMyLists } from './myLists'
 
@@ -65,6 +65,7 @@ export async function trashTrip(tripId: string) {
     }
     // 雲端的清掉這台的快取，還原時再下載；本機的內容留著
     list.deleteTrip(tripId, !meta.cloud)
+    if (meta.cloud) dropSyncRecord(tripId)
     list.putTrash(item)
     if (store.id !== list.activeTripId) store.loadData(list.activeTripId)
 }

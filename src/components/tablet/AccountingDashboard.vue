@@ -76,7 +76,7 @@
         </div>
       </div>
 
-      <div class="grid gap-5 items-start lg:grid-cols-[minmax(0,1.6fr)_minmax(300px,1fr)]">
+      <div class="grid gap-5 items-start grid-cols-[minmax(0,1fr)] lg:grid-cols-[minmax(0,1.6fr)_minmax(300px,1fr)]">
         <section class="rounded-[20px] bg-white border border-[#EEE8D8] overflow-hidden">
           <div class="flex items-center gap-2 py-3.5 border-b border-[#F0EBDD]" :class="compact ? 'px-4 overflow-x-auto hide-scrollbar' : 'flex-wrap px-[18px]'">
             <h2 class="mr-3 text-[17px] font-bold shrink-0">支出明細</h2>
@@ -106,7 +106,7 @@
                 <tr class="text-left text-[13px] text-[#6E695F]">
                   <th class="px-[18px] py-2.5 font-medium">日期</th>
                   <th class="px-2 py-2.5 font-medium">項目</th>
-                  <th class="px-2 py-2.5 font-medium">付款人</th>
+                  <th class="px-2 py-2.5 font-medium whitespace-nowrap">付款人</th>
                   <th class="px-2 py-2.5 font-medium">分攤</th>
                   <th class="px-[18px] py-2.5 font-medium text-right">金額</th>
                 </tr>
@@ -128,7 +128,7 @@
                     </span>
                   </td>
                   <td class="px-2 py-3 whitespace-nowrap">{{ nm(row.exp.payer) }}</td>
-                  <td class="px-2 py-3 text-[#6E695F]">{{ splitText(row.exp) }}</td>
+                  <td class="px-2 py-3 text-[#6E695F] min-w-[88px]">{{ splitText(row.exp) }}</td>
                   <td class="px-[18px] py-3 text-right font-bold tabular-nums whitespace-nowrap">{{ money(row.exp) }}</td>
                 </tr>
               </tbody>

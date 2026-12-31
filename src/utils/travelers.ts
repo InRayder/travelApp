@@ -33,6 +33,20 @@ export function travelerList(travelers: string[], names?: Record<string, string>
     return travelers.map(id => ({ id, name: names?.[id] ?? id }))
 }
 
+/** 開新行程時，名單第一位的預設名字 */
+export const DEFAULT_SELF = '我'
+
+/**
+ * 名單上還叫「我」的那位指的是擁有者。別人已經認領、或擁有者選了別位，就不算（回傳空字串）。
+ * 旅伴看到「我」會以為是自己，所以要知道是誰。
+ */
+export function ownerSelfId(list: TravelerRef[], members: { role: string; traveler: string }[]): string {
+    const id = list.find(t => t.name === DEFAULT_SELF)?.id || ''
+    const owner = members.find(m => m.role === 'owner')
+    if (!id || !owner || (owner.traveler && owner.traveler !== id)) return ''
+    return members.some(m => m !== owner && m.traveler === id) ? '' : id
+}
+
 /** 某個值（ID 或舊資料的名字）對應到哪位旅伴的 ID；都對不上就原樣回傳 */
 export function resolveTravelerId(value: string, travelers: string[], names?: Record<string, string> | null): string {
     if (!value || travelers.includes(value)) return value

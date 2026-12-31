@@ -64,6 +64,7 @@ import { useTripStore } from '../stores/trip'
 import { useNotificationStore } from '../stores/notification'
 import { syncState } from '../services/cloudSync'
 import { setMemberTraveler, travelerPrompt } from '../services/members'
+import { ownerSelfId } from '../utils/travelers'
 
 const auth = useAuthStore()
 const store = useTripStore()
@@ -76,7 +77,8 @@ const { zIndex } = useDynamicZIndex(show)
 /** 等雲端的成員名單載入（裡面要有自己）才顯示選項，名單才是最新的 */
 const loaded = computed(() => syncState.tripId === travelerPrompt.tripId
   && syncState.members.some(m => m.uid === auth.user?.uid))
-const takenBy = (t: string) => syncState.members.find(m => m.uid !== auth.user?.uid && m.traveler === t)?.name || ''
+const takenBy = (t: string) => syncState.members.find(m => m.uid !== auth.user?.uid && m.traveler === t)?.name
+  || (t === ownerSelfId(store.travelerList, syncState.members) && syncState.members.find(m => m.role === 'owner' && m.uid !== auth.user?.uid)?.name) || ''
 
 const choice = ref('')
 const newName = ref('')

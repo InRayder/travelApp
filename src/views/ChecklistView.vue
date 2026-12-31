@@ -106,6 +106,8 @@
 
       <!-- Add Category Button -->
       <button 
+        type="button"
+        aria-label="新增分類"
         @click="addCategory"
         class="ml-2 w-8 h-8 flex items-center justify-center rounded-full bg-gray-50 text-gray-400 hover:bg-jp-mustard hover:text-white transition-all flex-shrink-0 mb-1"
       >
@@ -146,8 +148,13 @@
             :class="{ 'opacity-60': item.checked }"
           >
             <button 
+              type="button"
+              role="checkbox"
+              :aria-checked="item.checked"
+              :aria-label="item.text"
+              data-test="item-check"
               @click="store.toggleChecklistItem(activeCategory.id, item.id)"
-              class="w-6 h-6 rounded-full border-2 flex items-center justify-center mr-4 transition-colors flex-shrink-0"
+              class="relative before:absolute before:-inset-3 before:content-[''] w-6 h-6 rounded-full border-2 flex items-center justify-center mr-4 transition-colors flex-shrink-0"
               :class="item.checked ? 'bg-jp-mustard border-jp-mustard text-white' : 'border-gray-300 text-transparent hover:border-jp-mustard'"
             >
               <font-awesome-icon icon="fa-solid fa-check" class="text-xs" />
@@ -155,7 +162,9 @@
             
             <div class="flex-1 min-w-0">
               <span
-                class="block text-sm font-medium transition-all"
+                class="block text-sm font-medium transition-all cursor-pointer"
+                data-test="item-text"
+                @click="store.toggleChecklistItem(activeCategory.id, item.id)"
                 :class="item.checked ? 'text-gray-400 line-through' : 'text-jp-dark'"
               >
                 {{ item.text }}

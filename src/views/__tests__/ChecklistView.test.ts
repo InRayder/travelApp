@@ -17,6 +17,18 @@ enableAutoUnmount(afterEach)
 beforeEach(() => { localStorage.clear(); setActivePinia(createPinia()) })
 
 describe('手機的清單', () => {
+    it('點圓圈或點文字都能勾，圓圈讀得出是哪一項', async () => {
+        const store = useTripStore()
+        store.checklists = [{ id: 'pre-trip', name: '行前準備', items: [{ id: 'a', text: '換日幣', checked: false }] }] as any
+        const w = mount(ChecklistView, { global: { stubs: { 'font-awesome-icon': true, 'transition-group': false, Teleport: true } } })
+        await w.get('[data-test="item-text"]').trigger('click')
+        expect(store.checklists[0].items[0].checked).toBe(true)
+        expect(w.get('[data-test="item-check"]').attributes('aria-checked')).toBe('true')
+        expect(w.get('[data-test="item-check"]').attributes('aria-label')).toContain('換日幣')
+        await w.get('[data-test="item-check"]').trigger('click')
+        expect(store.checklists[0].items[0].checked).toBe(false)
+    })
+
     it('每一項都看得到刪除鈕，確認後只刪那一項', async () => {
         const store = useTripStore()
         store.checklists = [{ id: 'pre-trip', name: '行前準備', items: [{ id: 'a', text: '換日幣', checked: false }, { id: 'b', text: '買網卡', checked: false }] }] as any
