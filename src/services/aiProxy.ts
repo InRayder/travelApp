@@ -101,6 +101,15 @@ export async function forgetMyAi(): Promise<void> {
     await request('forget', { body: {} }).catch(e => { if (!(e instanceof AiProxyError && [404, 503].includes(e.status))) throw e })
 }
 
+/** 刪除帳號前：別人放在回收桶裡的行程，自己讀不到，請伺服器幫忙。先拿照片清單，刪掉照片再離開（api/_lib/leaveTrash.js） */
+export async function trashedPhotos(): Promise<string[]> {
+    const got = await request<{ photos: string[] }>('leaveTrash', { body: { step: 'photos' } }).catch(e => { if (e instanceof AiProxyError && [404, 503].includes(e.status)) return { photos: [] }; throw e })
+    return got.photos
+}
+export async function leaveTrashed(erase: boolean): Promise<void> {
+    await request('leaveTrash', { body: { erase } }).catch(e => { if (!(e instanceof AiProxyError && [404, 503].includes(e.status))) throw e })
+}
+
 export interface ProxyGenerateResult {
     text: string
     blockReason?: string

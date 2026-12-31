@@ -18,6 +18,7 @@
         <div v-if="st(e) === 'visited'" class="mt-2 grid grid-cols-2 gap-2">
           <label class="text-[13px] text-[#6E695F]">幾點到<input type="time" :value="rec(e)?.a || ''" class="mt-0.5 block w-full h-11 px-3 rounded-xl border border-[#D8CFBA] bg-white text-base text-[#33312D]" data-test="actual-arrive" @change="time(e, 'a', $event)" /></label>
           <label class="text-[13px] text-[#6E695F]">幾點離開<input type="time" :value="rec(e)?.l || ''" class="mt-0.5 block w-full h-11 px-3 rounded-xl border border-[#D8CFBA] bg-white text-base text-[#33312D]" data-test="actual-leave" @change="time(e, 'l', $event)" /></label>
+          <p v-if="leftTooEarly(rec(e))" class="col-span-2 text-[13px] font-bold text-[#B5473A]" role="alert" data-test="actual-leave-early">離開比到達早，看看上午下午有沒有選錯。改好之前，這一站的停留和交通不算。</p>
         </div>
         <button v-else-if="st(e) === 'skipped' && canPutBack(e)" type="button" class="mt-2 h-11 px-3.5 rounded-xl bg-[#F3ECDA] text-sm font-bold" data-test="actual-put-back" @click="putBack(e)">把「{{ e.linkedGuide }}」放回想去</button>
       </li>
@@ -47,7 +48,7 @@ import TodaySheet from '../today/TodaySheet.vue'
 import { useTripStore } from '../../stores/trip'
 import { useNotificationStore } from '../../stores/notification'
 import type { Day, Event } from '../../stores/types'
-import { isHm, lateText, minutesLate, ON_TIME, recorded, type ActualStop, type ActualStops } from '../../utils/actual'
+import { isHm, lateText, leftTooEarly, minutesLate, ON_TIME, recorded, type ActualStop, type ActualStops } from '../../utils/actual'
 
 const props = defineProps<{ isOpen: boolean; day: Day | null; date: string; stops: ActualStops; /** 預覽：只是試試，不動攻略 */ demo?: boolean }>()
 const emit = defineEmits<{ close: []; set: [id: string, stop: Omit<ActualStop, 'at'> | null] }>()

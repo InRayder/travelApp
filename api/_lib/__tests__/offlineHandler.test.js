@@ -39,6 +39,15 @@ describe('不登入拿離線版', () => {
         expect(body.trip.guides['旅館'].desc).toBe('好住')
         expect(JSON.stringify(body)).not.toContain('SECRET')
     })
+    it('只給交通票價，自己估的金額不給', async () => {
+        store.set('trips/t1/days/d000', { _i: 0, events: [
+            { title: '旅館', category: 'stay', cost: 9999 }, { title: '拉麵', category: 'food', cost: 1320, transports: [{ type: 'public', cost: 210 }] },
+            { title: '特急', category: 'transport', cost: 4660 }, { title: '飛機', category: 'flight', cost: 20900 },
+        ] })
+        const { body } = await run({ code: 'abc123' })
+        expect(body.trip.days[0].events.map(e => e.cost)).toEqual([undefined, undefined, 4660, 20900])
+        expect(body.trip.days[0].events[1].transports[0].cost).toBe(210)
+    })
     it('版本：內容改了才變，私人欄位、匯率、封面圖不算', async () => {
         const v = async () => (await run({ code: 'abc123', version: '1' })).body
         const first = await v()
