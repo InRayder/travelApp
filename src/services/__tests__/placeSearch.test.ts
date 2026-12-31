@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { clearSearchCacheForTest, findLocal, localAddr, pointFromText, searchPlaces, searchVariants, setSearchGapForTest } from '../placeSearch'
+import { clearSearchCacheForTest, findEntry, findLocal, localAddr, pointFromText, searchPlaces, searchVariants, setSearchGapForTest } from '../placeSearch'
 
 const reply = (rows: unknown, ok = true) => vi.fn(async (_url: string) => ({ ok, status: ok ? 200 : 500, json: async () => rows }))
 const row = (name: string, lat: number, lon: number) => ({ name, display_name: `${name}, 福岡縣`, lat: String(lat), lon: String(lon) })
@@ -77,5 +77,19 @@ describe('當地寫法的地址', () => {
         vi.stubGlobal('fetch', vi.fn(async (url: string) => ({ ok: true, json: async () => (url.includes('/reverse') ? { ...ichiran, name: '別家' } : []) })))
         expect(await findLocal('海景咖啡廳', 'ja', { country: 'jp', near: { lat: 33.6, lng: 130.2 } })).toEqual({ name: '', addr: '福岡県福岡市博多区中洲五丁目2', sure: false })
         expect(await findLocal('海景咖啡廳', 'ja', { country: 'jp' })).toBeNull()
+    })
+})
+
+describe('住宿的英文資料（Visit Japan Web）', () => {
+    const hotel = { name: 'Hotel Gracery Shinjuku', address: { house_number: '1', administrative: 'Kabukichō 1', quarter: 'Kabukichō', city: 'Shinjuku', postcode: '160-0021', country_code: 'jp' }, extratags: { 'contact:phone': '+81-3-6833-2489' } }
+    it('用店名找到：轉成官方收的格式，門牌留給使用者補', async () => {
+        vi.stubGlobal('fetch', reply([hotel]))
+        expect(await findEntry('Hotel Gracery Shinjuku', {})).toEqual({ sure: true, entry: { zip: '1600021', addr: 'KABUKICHO 1-', name: 'HOTEL GRACERY SHINJUKU', tel: '0368332489' } })
+    })
+    it('店名找不到、只查到附近：只給町名', async () => {
+        const area = { name: '', address: { neighbourhood: 'Higashihie 1-chome', quarter: 'Hiemachi', postcode: '812-0014', country_code: 'jp' }, extratags: { phone: '+81 92 000 0000' } }
+        vi.stubGlobal('fetch', vi.fn(async (u: string) => ({ ok: true, json: async () => u.includes('/reverse') ? area : [] })))
+        expect(await findEntry('博多某飯店', { near: { lat: 33.59, lng: 130.42 } })).toEqual({ sure: false, entry: { zip: '', addr: 'HIGASHIHIE 1-', name: '', tel: '' } })
+        expect(await findEntry('博多某飯店', {})).toBeNull()
     })
 })

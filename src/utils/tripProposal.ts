@@ -152,7 +152,7 @@ function merge(e: Event, { booking, stayInfo, discounts, addNote, ...set }: Prop
     const next: Event = { ...e }
     // 換了地點：舊座標和地圖連結是別的地方；自己選過的類型也一樣
     if (set.location !== undefined && set.location !== e.location) {
-        for (const k of ['lat', 'lng', 'mapUrl', 'kind', 'dish', 'local'] as const) delete next[k]
+        for (const k of ['lat', 'lng', 'mapUrl', 'kind', 'dish', 'local', 'entry'] as const) delete next[k]
     }
     Object.assign(next, set)
     // 和照名稱判斷的一樣就不用記
@@ -165,7 +165,7 @@ function merge(e: Event, { booking, stayInfo, discounts, addNote, ...set }: Prop
         next.discounts = [...(e.discounts || []).filter(d => !add.some(x => x.name === d.name)), ...add]
     }
     // 圖釘移走了，給司機看的當地地址是照舊位置找的
-    if (pinText(e) && pinText(e) !== pinText(next)) delete next.local
+    if (pinText(e) && pinText(e) !== pinText(next)) { delete next.local; delete next.entry }
     // 航班的起飛、抵達是兩地的當地時間，相減不是飛多久
     if ((set.time || set.endTime) && next.category !== 'flight') {
         // 加一天再取餘數：跨過半夜的也算得對

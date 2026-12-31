@@ -29,7 +29,7 @@ export const slim = (v: any): any => typeof v === 'string' ? (v.length > LONG ? 
 const same = (a: unknown, b: unknown) => a === b || stableStringify(slim(a) ?? null) === stableStringify(slim(b) ?? null)
 
 /** 要一起看的欄位：只換一半會變成錯的地點、錯的時間 */
-const GROUPS = [['location', 'lat', 'lng', 'mapUrl', 'local'], ['time', 'endTime', 'duration'], ['cost', 'currency']]
+const GROUPS = [['location', 'lat', 'lng', 'mapUrl', 'local', 'entry'], ['time', 'endTime', 'duration'], ['cost', 'currency']]
 /** 整塊當一格 */
 const WHOLE = new Set(['destination', 'stayInfo', 'highlight', 'lastTrain'])
 /** 自己寫的長文字：兩個人都改過就都留，不提醒 */

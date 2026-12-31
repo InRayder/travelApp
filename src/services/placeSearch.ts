@@ -5,6 +5,7 @@
  * https://operations.osmfoundation.org/policies/nominatim/
  */
 import { parseLatLngFromMapsUrl } from '../utils/eventForm'
+import { cleanEntry, isLatin, latin, type EntryStay } from '../utils/visitJapan'
 import { distanceKm } from './tripCheck'
 
 export interface FoundPlace { name: string; address: string; lat: number; lng: number }
@@ -43,11 +44,12 @@ export function localAddr(r: any, lang: string): string {
     return full.split(', ').filter(x => x && x !== name && x !== a.country).join(', ')
 }
 
-export async function findLocal(q: string, lang: string, ctx: Ctx): Promise<LocalPlace | null> {
-    const params = { format: 'jsonv2', addressdetails: '1', 'accept-language': lang }
-    const url = (path: string, more: Record<string, string>) => {
+/** 用店名找，找不到就照座標查附近；named：用店名找到的 */
+async function lookUp(q: string, lang: string, ctx: Ctx, more: Record<string, string> = {}): Promise<{ r: any; named: boolean } | null> {
+    const params = { format: 'jsonv2', addressdetails: '1', 'accept-language': lang, ...more }
+    const url = (path: string, own: Record<string, string>) => {
         const u = new URL(path, HOST)
-        Object.entries({ ...params, ...more }).forEach(([k, v]) => u.searchParams.set(k, v))
+        Object.entries({ ...params, ...own }).forEach(([k, v]) => u.searchParams.set(k, v))
         return u
     }
     const near = ctx.near
@@ -57,12 +59,37 @@ export async function findLocal(q: string, lang: string, ctx: Ctx): Promise<Loca
         const box: Record<string, string> = near ? { bounded: '1', viewbox: [near.lng - .01, near.lat + .009, near.lng + .01, near.lat - .009].map(n => n.toFixed(4)).join(',') } : {}
         const list = await get(url('search', { ...country, ...box, q: v, limit: '1' }), ctx.signal)
         const r = Array.isArray(list) ? list[0] : null
-        if (r?.name) return { name: String(r.name).slice(0, 60), addr: localAddr(r, lang).slice(0, 160), sure: true }
+        if (r?.name) return { r, named: true }
     }
     if (!near) return null
-    const r = await get(url('reverse', { lat: String(near.lat), lon: String(near.lng), zoom: '18' }), ctx.signal)
-    const addr = localAddr(r, lang).slice(0, 160)
+    return { r: await get(url('reverse', { lat: String(near.lat), lon: String(near.lng), zoom: '18' }), ctx.signal), named: false }
+}
+
+export async function findLocal(q: string, lang: string, ctx: Ctx): Promise<LocalPlace | null> {
+    const hit = await lookUp(q, lang, ctx)
+    if (!hit) return null
+    const addr = localAddr(hit.r, lang).slice(0, 160)
+    if (hit.named) return { name: String(hit.r.name).slice(0, 60), addr, sure: true }
     return addr ? { name: '', addr, sure: false } : null
+}
+
+/**
+ * 日本住宿的英文資料，填 Visit Japan Web 用。
+ * 地圖上的門牌常常少一段（1-19-1 只有 1），看起來對其實是錯的，所以地址只給到丁目，最後留「-」請使用者自己補。
+ */
+export async function findEntry(q: string, ctx: Ctx): Promise<{ entry: EntryStay; sure: boolean } | null> {
+    const hit = await lookUp(q, 'en', { ...ctx, country: 'jp' }, { extratags: '1' })
+    const a = hit?.r?.address
+    if (!hit || a?.country_code !== 'jp') return null
+    const tags = hit.r.extratags || {}, ascii = (s: unknown) => { const t = latin(String(s || '')); return isLatin(t) ? t : '' }
+    const town = ascii([a.neighbourhood, a.administrative, a.quarter].find(x => /\d/.test(x || '')) || a.quarter || a.neighbourhood).replace(/\s*-?CHOME$/, '')
+    const entry = cleanEntry({
+        zip: String(a.postcode || ''), addr: town ? (/\d$/.test(town) ? `${town}-` : town) : '',
+        name: hit.named ? ascii(hit.r.name) : '', tel: String(tags.phone || tags['contact:phone'] || '').split(';')[0],
+    })
+    // 沒用店名找到的：電話是別人的，郵遞區號差一條街就不一樣，都留給使用者填
+    if (!hit.named) entry.tel = entry.zip = ''
+    return entry.zip || entry.addr ? { entry, sure: hit.named } : null
 }
 
 interface Ctx { country?: string; near?: { lat: number; lng: number } | null; signal?: AbortSignal }

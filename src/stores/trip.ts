@@ -917,6 +917,7 @@ export const useTripStore = defineStore('trip', {
                     const old = day.events[eventIndex]
                     const moved = merged.location !== old.location || merged.lat !== old.lat || merged.lng !== old.lng
                     if (moved && JSON.stringify(merged.local) === JSON.stringify(old.local)) delete merged.local
+                    if (moved && JSON.stringify(merged.entry) === JSON.stringify(old.entry)) delete merged.entry
                     day.events[eventIndex] = merged
                     sortEventsByTime(day.events)
                     this.validateConflicts(dayIndex)

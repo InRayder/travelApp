@@ -61,6 +61,7 @@ export const FIND_LINKS: Record<string, FindLink> = {
   expense: { icon: 'fa-solid fa-calculator', quick: 'expense', to: '/accounting?add=1' },
   'snap-receipt': { icon: 'fa-solid fa-camera', act: 'receipt', ai: true },
   'snap-menu': { icon: 'fa-solid fa-language', act: 'menu', ai: true },
+  vjw: { icon: 'fa-solid fa-plane-arrival', to: '/vjw' },
   'taxi-card': { icon: 'fa-solid fa-taxi', act: 'taxi' },
   'food-card': { icon: 'fa-solid fa-utensils', act: 'food' },
   'passport-collection': { icon: 'fa-solid fa-passport', to: '/passport?tab=collect' },

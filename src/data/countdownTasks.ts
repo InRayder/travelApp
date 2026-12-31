@@ -18,6 +18,7 @@ export interface CountdownTask {
     to?: { label: string; path: string; query?: Record<string, string> }
 }
 
+export const VJW_URL = 'https://www.vjw.digital.go.jp/'
 /** 日本退稅（2026/11 起先付含稅價，出境時海關確認後才退）：觀光廳給旅客的問答 */
 export const TAX_REFUND_URL = 'https://www.mlit.go.jp/kankocho/tax-free/page01_000001_00023.html'
 
@@ -29,7 +30,7 @@ export const COUNTDOWN_TASKS: CountdownTask[] = [
     { id: 'kr-etas', text: '確認 K-ETA 規定', same: ['申請 K-ETA 或確認免申請期間'], from: 30, only: ['kr'], link: { label: 'K-ETA', url: 'https://www.k-eta.go.kr/' } },
     { id: 'sim', text: '買網卡或 eSIM', same: ['購買 SIM 卡 / 漫遊', '買網卡／eSIM 或開漫遊', '網卡／eSIM'], from: 14 },
     { id: 'cash', text: '換外幣、開通海外刷卡與提款', same: ['兌換外幣 / 開通跨國提款'], from: 14 },
-    { id: 'vjw', text: '填 Visit Japan Web（入境與海關）', same: ['填 Visit Japan Web（入境、海關 QR code）', '填寫 Visit Japan Web'], from: 14, only: ['jp'], link: { label: 'Visit Japan Web', url: 'https://www.vjw.digital.go.jp/' } },
+    { id: 'vjw', text: '填 Visit Japan Web（入境與海關）', same: ['填 Visit Japan Web（入境、海關 QR code）', '填寫 Visit Japan Web'], from: 14, only: ['jp'], to: { label: '幫我填', path: '/vjw' } },
     { id: 'travel-alert', text: '看外交部的旅遊警示等級', from: 14, link: { label: '旅遊警示', url: 'https://www.boca.gov.tw/sp-trwa-list-1.html' } },
     { id: 'weather', text: '看當地天氣，決定要帶的衣服', from: 7 },
     { id: 'reserve', shared: true, text: '確認餐廳、門票的預約時間', from: 7 },

@@ -49,6 +49,7 @@
             </button>
             <TodayChip v-if="hasToday(category.id) && daysUntil !== null" :item="item" :daysUntil="daysUntil" class="ml-10 -mt-1 mb-2" @open="todayId = item.id" />
             </div>
+            <RouterLink v-if="taskOf(item.text)?.to && !item.checked" :to="{ path: taskOf(item.text)!.to!.path, query: taskOf(item.text)!.to!.query }" class="shrink-0 h-11 -my-2.5 px-2 flex items-center text-sm font-bold text-[#735703]" data-test="item-go">{{ taskOf(item.text)!.to!.label }}</RouterLink>
             <a v-if="webUrl(item.link)" :href="webUrl(item.link)" target="_blank" rel="noopener" class="shrink-0 w-9 h-9 rounded-lg text-[#8A6A00] hover:bg-[#F3ECD9] flex items-center justify-center" aria-label="打開連結" data-test="item-link">
               <font-awesome-icon icon="fa-solid fa-arrow-up-right-from-square" class="text-xs" />
             </a>
@@ -161,6 +162,7 @@
               </span>
               <TodayChip v-if="hasToday(activeCategory.id) && daysUntil !== null" :item="item" :daysUntil="daysUntil" class="mt-1.5" @open="todayId = item.id" />
             </div>
+            <RouterLink v-if="taskOf(item.text)?.to && !item.checked" :to="{ path: taskOf(item.text)!.to!.path, query: taskOf(item.text)!.to!.query }" class="shrink-0 h-11 -my-2.5 px-2 flex items-center text-sm font-bold text-[#735703]" data-test="item-go">{{ taskOf(item.text)!.to!.label }}</RouterLink>
             <a v-if="webUrl(item.link)" :href="webUrl(item.link)" target="_blank" rel="noopener" class="w-8 h-8 flex items-center justify-center text-jp-mustard" aria-label="打開連結" data-test="item-link">
               <font-awesome-icon icon="fa-solid fa-arrow-up-right-from-square" class="text-xs" />
             </a>
@@ -255,6 +257,7 @@ import { SHARED_PREP } from '../utils/listSplit'
 import { useNotificationStore } from '../stores/notification'
 import type { ChecklistCategory, ChecklistItem } from '../stores/types'
 import { webUrl } from '../utils/discounts'
+import { taskOf } from '../data/countdownTasks'
 import { shouldSubmitOnEnter } from '../utils/ime'
 import { ref, computed, watch } from 'vue'
 import { useTripStore } from '../stores/trip.ts'
