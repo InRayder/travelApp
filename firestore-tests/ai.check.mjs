@@ -174,5 +174,35 @@ t('信箱沒驗證不算管理者', r.body.isAdmin === false)
   t('刪除帳號：沒登入不行', r.code === 401)
 }
 
+// 刪除帳號：別人放在回收桶裡的行程，旅伴自己讀不到，由伺服器清
+{
+  const kim = await tokenFor('kim@example.com', true), u = kim.uid
+  const seed = async () => {
+    const T = db.doc('trips/trash1')
+    await T.set({ title: '九州', ownerId: 'own', memberIds: ['own'], members: { own: { name: 'O' }, [u]: { name: 'Kim' }, amy: { name: 'Amy' } }, archivedAt: 'x', trashed: { at: 'x', memberIds: ['own', u, 'amy'], archivedAt: null } })
+    await T.collection('diary').doc(`d_${u}`).set({ uid: u, photos: [{ path: `trips/trash1/diary/${u}/a.jpg` }, { path: 'trips/trash1/diary/amy/b.jpg' }] })
+    await T.collection('diary').doc('d_amy').set({ uid: 'amy' })
+    for (const c of ['comments', 'pages', 'pageCode']) await T.collection(c).doc('k').set({ uid: u })
+    await T.collection('comments').doc('a').set({ uid: 'amy' })
+    await T.collection('votes').doc(u).set({ a: 1 })
+    await db.doc('trips/trash2').set({ title: '自己的', ownerId: u, memberIds: [u], members: { [u]: { name: 'Kim' } }, trashed: { at: 'x', memberIds: [u] } })
+    return T
+  }
+  const left = async T => (await Promise.all(['diary', 'comments', 'pages', 'pageCode', 'votes'].map(c => T.collection(c).get()))).map(s => s.size).join()
+  let T = await seed()
+  r = await call('leaveTrash', null, {})
+  t('回收桶：沒登入不行', r.code === 401)
+  r = await call('leaveTrash', kim.token, { step: 'photos' })
+  t('回收桶：只給自己的照片，還沒刪東西', r.code === 200 && r.body.photos.join() === `trips/trash1/diary/${u}/a.jpg` && await left(T) === '2,2,1,1,1', JSON.stringify(r.body))
+  r = await call('leaveTrash', kim.token, {})
+  let d = (await T.get()).data()
+  t('回收桶：選留下就只離開', r.body.left === 1 && !d.members[u] && d.trashed.memberIds.join() === 'own,amy' && await left(T) === '2,2,1,1,1', JSON.stringify(d))
+  T = await seed()
+  r = await call('leaveTrash', kim.token, { erase: true })
+  d = (await T.get()).data()
+  t('回收桶：選一起刪，只刪自己寫的', !d.members[u] && !!d.members.amy && d.trashed.memberIds.join() === 'own,amy' && await left(T) === '1,1,0,0,0', await left(T))
+  t('回收桶：自己擁有的不動', (await db.doc('trips/trash2').get()).data().memberIds.join() === u)
+}
+
 console.log(`\n${pass} passed, ${fail} failed`)
 process.exit(fail ? 1 : 0)

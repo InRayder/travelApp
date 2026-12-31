@@ -128,6 +128,8 @@ vi.mock('firebase/firestore', () => ({
     deleteField: () => ({ __op: 'delete' }),
     Timestamp: { fromMillis: (ms: number) => ({ seconds: Math.floor(ms / 1000), nanoseconds: 0 }) }
 }))
+const trash = { photos: vi.fn(async () => [] as string[]), leave: vi.fn(async (_erase: boolean) => {}) }
+vi.mock('../aiProxy', async orig => ({ ...await orig<typeof import('../aiProxy')>(), trashedPhotos: () => trash.photos(), leaveTrashed: (erase: boolean) => trash.leave(erase) }))
 vi.mock('../firebase', () => ({
     isCloudConfigured: true,
     getFirebase: async () => ({ db: {}, auth: {}, app: {} })
@@ -1054,6 +1056,9 @@ describe('封存', () => {
             expect(has(mine)).toEqual(mine.map(() => !erase))
             expect(has(others)).toEqual(others.map(() => true))
             expect(mainOf(id).memberIds).toEqual(['u1'])
+            // 別人放在回收桶裡的，請伺服器處理
+            expect(trash.leave).toHaveBeenLastCalledWith(erase)
+            expect(trash.photos).toHaveBeenCalledTimes(erase ? 1 : 0)
         }
     })
 

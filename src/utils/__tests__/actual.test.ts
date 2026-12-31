@@ -4,7 +4,7 @@ import { buildExampleActual } from '../../data/exampleActual'
 import { EXAMPLE_TRIP } from '../../data/exampleTrip'
 import { buildRecap } from '../recap'
 import { materialsOf } from '../journal'
-import { compareTrip, lateText, liveNowNext, mergeStops, minutesLate, summarize, type ActualStop, type ActualStops } from '../actual'
+import { compareTrip, lateText, leftTooEarly, liveNowNext, mergeStops, minutesLate, summarize, type ActualStop, type ActualStops } from '../actual'
 
 const ev = (id: string, time: string, o: Partial<Event> = {}) => ({ id, title: id, location: '', category: 'fun', time, cost: 0, ...o }) as Event
 const rec = (o: Partial<ActualStop> = {}): ActualStop => ({ s: 'visited', by: 'checkin', d: '2027-01-07', t: 'x', at: '2027-01-07T00:00:00Z', ...o })
@@ -50,6 +50,11 @@ describe('對照計畫', () => {
     it('之後改了行程時間，還是跟當時的計畫比', () => {
         const moved = [{ ...days[0], events: [ev('a', '10:25')] }] as Day[]
         expect(compareTrip(moved, '2027-01-07', { a: rec({ a: '10:25', p: '10:00' }) })[0].rows[0].late).toBe(25)
+    })
+    it('離開比到早（上午下午選錯）不算停留和交通，跨過半夜照算', () => {
+        const [d] = compareTrip(days, '2027-01-07', { ...stops, b: rec({ a: '11:35', l: '01:10', p: '11:30' }) })
+        expect([d.rows[1].leave, d.rows[1].stay, d.rows[1].late, d.rows[2].travel]).toEqual(['', null, 5, null])
+        expect([leftTooEarly(rec({ a: '13:25', l: '09:00' })), leftTooEarly(rec({ a: '23:00', l: '00:30' })), leftTooEarly(rec({ a: '10:00', l: '10:00' })), leftTooEarly(rec({ l: '09:00' }))]).toEqual([true, false, false, false])
     })
     it('沒記時間不會硬算', () => {
         const s = summarize(compareTrip(days, '2027-01-07', { a: rec() }))

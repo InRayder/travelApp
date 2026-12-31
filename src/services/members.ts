@@ -14,6 +14,7 @@
  * 加入時自己把自己寫進 trips/{tripId}，firestore.rules 會比對邀請內容（權限、期限、是否作廢）。
  * 全部在瀏覽器端完成，不需要 Cloud Functions（免費方案可用）。
  */
+import { leaveTrashed, trashedPhotos } from './aiProxy'
 import type { DocumentData } from 'firebase/firestore'
 import { revokeTripFeeds } from './calendarFeed'
 import { getFirebase } from './firebase'
@@ -316,6 +317,9 @@ async function eraseMineIn(tripId: string, uid: string) {
 /** 刪除帳號前：退出所有「別人的」行程。erase：連我在裡面寫的日記、照片、投票、留言也刪掉 */
 export async function leaveAllSharedTrips(erase = false): Promise<number> {
     const user = requireUser()
+    // 別人放在回收桶裡的先處理：中間被還原的話，下面還找得到
+    if (erase) await (await import('./diary')).deleteMyPhotos(await trashedPhotos())
+    await leaveTrashed(erase)
     const { db } = await getFirebase()
     const { collection, query, where, getDocs } = await import('firebase/firestore')
     const snap = await getDocs(query(collection(db, 'trips'), where('memberIds', 'array-contains', user.uid)))

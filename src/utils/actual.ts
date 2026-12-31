@@ -43,6 +43,11 @@ export function minutesLate(plan: string, real: string): number {
     const n = parseTime(real) - parseTime(plan)
     return n < -720 ? n + 1440 : n > 720 ? n - 1440 : n
 }
+/** 離開比到早（多半是上午下午選錯）。23:00 到、00:30 走這種跨過半夜的不算 */
+export const leftTooEarly = (r: Pick<ActualStop, 'a' | 'l'> | null | undefined): boolean => !!r?.a && !!r.l && minutesLate(r.a, r.l) < 0
+/** 算得出來的離開時間 */
+const leaveOf = (r: ActualStop | null | undefined) => (r && !leftTooEarly(r) ? r.l || '' : '')
+
 export function lateText(n: number): string {
     if (!n) return '準時'
     const m = Math.abs(n), h = Math.floor(m / 60), t = h ? `${h} 小時${m % 60 ? ` ${m % 60} 分` : ''}` : `${m} 分`
@@ -120,8 +125,8 @@ export function compareTrip(days: Day[], startDate: string, stops: ActualStops):
             // 沒寫結束時間，就用下一站寫好的出發時間當作計畫離開的時間；都沒寫就不猜
             const nextDep = events[i + 1]?.transports?.find(t => t.dep)?.dep || null
             const went = r?.s === 'visited' ? r : null, plan = r?.p || e.time, end = planEnd(e) || nextDep
-            const arrive = went?.a || '', leave = went?.l || ''
-            const prev = i ? events[i - 1] : null, before = prev?.id && stops[prev.id]?.s === 'visited' ? stops[prev.id].l || '' : ''
+            const arrive = went?.a || '', leave = leaveOf(went)
+            const prev = i ? events[i - 1] : null, before = prev?.id && stops[prev.id]?.s === 'visited' ? leaveOf(stops[prev.id]) : ''
             const dep = e.transports?.find(t => t.dep)?.dep
             return {
                 id: e.id || `${index}-${i}`, title: e.title, category: e.category, plan, planEnd: end || '', arrive, leave, extra: false,
@@ -133,7 +138,7 @@ export function compareTrip(days: Day[], startDate: string, stops: ActualStops):
         })
         for (const [id, r] of Object.entries(stops)) {
             if (r.s !== 'visited' || r.d !== date || planned.has(id)) continue
-            rows.push({ id, title: r.t, category: r.c, plan: '', planEnd: '', arrive: r.a || '', leave: r.l || '', status: 'visited', extra: true, late: null, stay: null, travel: null })
+            rows.push({ id, title: r.t, category: r.c, plan: '', planEnd: '', arrive: r.a || '', leave: leaveOf(r), status: 'visited', extra: true, late: null, stay: null, travel: null })
         }
         rows.sort((a, b) => (a.arrive || a.plan || '99').localeCompare(b.arrive || b.plan || '99'))
         return { index, date, dateStr: day.dateStr, rows, recorded: rows.filter(r => r.status !== 'unknown').length }

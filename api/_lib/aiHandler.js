@@ -20,6 +20,7 @@ import {
     RequestError, checkQuota, explainGeminiError, inviteProblem, makeInviteCode, normalizeInviteCode, readConfig,
     redactSecrets, sanitizeGenerateRequest, taipeiDayKey, userDailyLimit
 } from './aiCore.js'
+import { leaveTrash } from './leaveTrash.js'
 
 /** 要比 vercel.json 的 maxDuration（150 秒）短；一般功能由前端先逾時，上網查票券這種才會用到這麼久 */
 const GEMINI_TIMEOUT_MS = 140_000
@@ -285,7 +286,7 @@ export default async function handler(req, res) {
     const action = String(req.query?.action || '')
     const method = req.method || 'GET'
     try {
-        if (!['status', 'redeem', 'generate', 'admin', 'forget'].includes(action)) throw new RequestError(404, 'not_found', 'Not found')
+        if (!['status', 'redeem', 'generate', 'admin', 'forget', 'leaveTrash'].includes(action)) throw new RequestError(404, 'not_found', 'Not found')
         if (action === 'status' ? method !== 'GET' : method !== 'POST') throw new RequestError(405, 'method', 'Method not allowed')
         const config = readConfig()
         let admin
@@ -300,6 +301,8 @@ export default async function handler(req, res) {
         if (action === 'status') return send(res, 200, await handleStatus(admin.db, user, config))
         if (action === 'redeem') return send(res, 200, await handleRedeem(admin.db, user, body))
         if (action === 'forget') return send(res, 200, await handleForget(admin.db, user))
+        // 跟 AI 無關，放這裡是因為 Vercel 的函式數量有上限
+        if (action === 'leaveTrash') return send(res, 200, await leaveTrash(admin.db, user.uid, body))
         if (action === 'admin') return send(res, 200, await handleAdmin(admin.db, user, body, config))
         return await handleGenerate(admin.db, user, body, config, res)
     } catch (e) {

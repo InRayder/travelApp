@@ -7,7 +7,7 @@
  *
  * 不用登入，邀請碼就是權限（20 碼亂數）。要邀請還有效、擁有者做連結時有打開 offline、行程沒有封存。
  * 舊的邀請沒有 offline 欄位，一律不給。
- * 內容一欄一欄挑：備註、旅伴、花費、確認碼、訂房和票券連結、優惠碼、票券照片、清單、攻略筆記都不給。
+ * 內容一欄一欄挑：備註、旅伴、花費、住宿和餐廳等每站填的金額、確認碼、訂房和票券連結、優惠碼、票券照片、清單、攻略筆記都不給。
  * 手機收到後會用 src/utils/sharedTrip.ts 再洗一次。
  */
 import { createHash } from 'node:crypto'
@@ -16,7 +16,7 @@ import { RequestError } from './aiCore.js'
 import { overLimit } from './dailyLimit.js'
 
 const CODE = /^[A-Za-z0-9]{6,64}$/
-const EVENT = ['title', 'location', 'lat', 'lng', 'mapUrl', 'local', 'category', 'time', 'endTime', 'duration', 'cost', 'currency', 'link', 'kind', 'dish', 'linkedGuide']
+const EVENT = ['title', 'location', 'lat', 'lng', 'mapUrl', 'local', 'category', 'time', 'endTime', 'duration', 'currency', 'link', 'kind', 'dish', 'linkedGuide']
 const LEG = ['type', 'dep', 'arr', 'cost', 'direction', 'line', 'trainNumber', 'platform', 'flightNo', 'depAirport', 'arrAirport', 'company', 'passId', 'fare', 'fareAi', 'duration', 'distanceKm', 'schedules']
 const STAY = ['startDate', 'endDate', 'checkIn', 'checkOut']
 const GUIDE = ['id', 'color', 'icon', 'desc', 'tags', 'highlights', 'tips', 'original_url', 'thumbnail_url', 'thumbnail_credit', 'thumbnail_page', 'media_type', 'location']
@@ -24,8 +24,10 @@ const PASS = ['id', 'name', 'price', 'currency', 'days', 'flexible', 'covers', '
 
 const pick = (o, keys) => Object.fromEntries(keys.filter(k => o?.[k] !== undefined).map(k => [k, o[k]]))
 const list = (v) => Array.isArray(v) ? v : []
+/** 自己估的花費不給，只留交通的票價 */
+const FARE = ['transport', 'flight']
 const stop = (e) => ({
-    ...pick(e, EVENT),
+    ...pick(e, FARE.includes(e?.category) ? [...EVENT, 'cost'] : EVENT),
     ...(e?.stayInfo ? { stayInfo: pick(e.stayInfo, STAY) } : {}),
     ...(Array.isArray(e?.transports) ? { transports: e.transports.map(t => pick(t, LEG)) } : {}),
 })

@@ -110,7 +110,7 @@
         </div>
         <label class="flex items-start gap-2 px-3 py-2 rounded-xl bg-white border cursor-pointer" :class="newOffline ? 'border-[#E6B422]' : 'border-gray-200'">
           <input v-model="newOffline" type="checkbox" class="mt-0.5 w-4 h-4 shrink-0 accent-[#E6B422]" data-test="invite-offline" />
-          <span class="text-xs leading-relaxed"><b class="text-jp-dark">不登入也能拿離線版</b><span class="block text-gray-500">對方拿到一份自己的，之後不會同步。會有日期、每天的站、交通、住宿、攻略；不會有備註、旅伴、花費、確認碼、清單。拿走後收不回來。</span></span>
+          <span class="text-xs leading-relaxed"><b class="text-jp-dark">不登入也能拿離線版</b><span class="block text-gray-500">對方拿到一份自己的，之後不會同步。會有日期、每天的站、交通和票價、住宿、攻略；不會有備註、旅伴、花費、每站估的金額、確認碼、清單。拿走後收不回來。</span></span>
         </label>
         <button
           type="button"
