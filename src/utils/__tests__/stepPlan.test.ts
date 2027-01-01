@@ -15,6 +15,26 @@ const input = (o: Partial<PlanInput> = {}): PlanInput => ({
 })
 const run = (o: Partial<PlanInput> = {}, list = spots) => computePlan(list, input(o))
 
+describe('第一站約得早', () => {
+    const at = (times: Record<string, number>) => spots.map(s => { const k = Object.keys(times).find(n => s.name.startsWith(n)); return k ? { ...s, at: times[k] } : s })
+    const day = (o: Partial<PlanInput>, times: Record<string, number>) => run({ days: 1, arr: null, dep: null, picks: picks(Object.fromEntries(Object.keys(times).map(n => [n, 2 as Want]))), moved: Object.fromEntries(Object.keys(times).map(n => [id(n), 0])), ...o }, at(times)).lines[0]
+    it('提早出門，照約好的時間到，後面也不會延後', () => {
+        const l = day({}, { 門司港: 560, 唐戶市場: 720 })
+        expect(l.rows.filter(r => !r.meal).map(r => [r.start, r.bad])).toEqual([[560, ''], [720, '']])
+        expect(l.from).toBe(560 - l.rows[0].travel!.min)
+    })
+    it('不早的照樣 9:00 出門', () => expect(day({}, { 門司港: 780 }).from).toBe(540))
+    it('抵達那天不會比下飛機還早，趕不上照樣提醒', () => {
+        const l = day({ arr: 480 }, { 門司港: 560 })
+        expect(l.from).toBe(540)
+        expect(l.rows[0].bad).toContain('會來不及')
+        expect(day({ arr: 420 }, { 門司港: 560 }).from).toBe(495)
+    })
+    it('兩站時間真的衝突，第二站還是會提醒', () => {
+        expect(day({}, { 太宰府天滿宮: 540, 門司港: 570 }).rows.filter(r => !r.meal).map(r => !!r.bad)).toEqual([false, true])
+    })
+})
+
 describe('分天', () => {
     it('同一帶排同一天，遠的自己一天，全部放得下', () => {
         const p = run()
@@ -113,12 +133,13 @@ describe('接時間', () => {
         expect(rows[rows.length - 1].start).toBeGreaterThanOrEqual(1080)
         expect(rows.some(r => r.id === 'dinner')).toBe(false)
     })
-    it('約好時間的站照時間排，早到就等，來不及會說', () => {
+    it('約好時間的站照時間排，早到就等；約得早就提早出門', () => {
         const at = (m: number) => spots.map(s => (s.id === id('福岡塔') ? { ...s, at: m } : s))
         const o = { picks: picks({ 福岡塔: 1, 櫛田神社: 1, 大濠公園: 1 }), moved: { [id('福岡塔')]: 1, [id('櫛田')]: 1, [id('大濠')]: 1 } }
         const row = (m: number) => run(o, at(m)).lines[1].rows.find(r => r.id === id('福岡塔'))!
         expect(row(900)).toMatchObject({ start: 900, bad: '' })
-        expect(row(545).bad).toContain('約 9:05')
+        // 9:05 到得了；福岡塔 9:30 才開，從開門算起
+        expect(row(545)).toMatchObject({ start: 570, bad: '' })
     })
     it('整天的樂園自己一天', () => {
         const osaka = findSpotCity('大阪')!, list: PlanStop[] = osaka.spots.map(s => ({ ...s, open: s.open && s.open * 60, close: s.close && s.close * 60 }))
