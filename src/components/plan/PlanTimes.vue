@@ -49,7 +49,7 @@
 <script setup lang="ts">
 import { computed, defineAsyncComponent } from 'vue'
 import SuitcaseScene from '../mascot/SuitcaseScene.vue'
-import { clock, spanText } from '../../utils/stepPlan'
+import { DAY_START, clock, spanText } from '../../utils/stepPlan'
 import { BTN_ROUND, BTN_SUB, dayColor, usePlanFlow } from './planFlow'
 import type { MapLine, MapPin } from './PlanMap.vue'
 
@@ -80,11 +80,11 @@ const MODE = { walk: '走路', public: '搭車', unknown: '還沒有位置，先
 const rows = computed<Row[]>(() => {
   const l = p.value.lines[i.value]
   if (!p.value.plan[i.value].length) return []
-  const out: Row[] = l.rows.map(r => {
+  const out: Row[] = l.rows.map((r, k) => {
     const s = r.meal ? null : p.value.stop(r.id)
     return {
       id: r.id, name: r.name, start: r.start, min: r.min, bad: r.bad, meal: r.meal,
-      go: r.travel ? `${MODE[r.travel.mode]}約 ${r.travel.min} 分` : '留時間吃飯',
+      go: r.travel ? `${!k && l.from < DAY_START ? `${clock(l.from)} 出門，` : ''}${MODE[r.travel.mode]}約 ${r.travel.min} 分` : '留時間吃飯',
       note: r.bad || (r.meal ? shopOf(r.meal) : `到 ${clock(r.start + r.min)}${s?.at !== undefined ? '，時間約好了' : ''}`),
     }
   })
