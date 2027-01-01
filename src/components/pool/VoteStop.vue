@@ -4,12 +4,12 @@
     <component :is="store.canEditTrip ? 'button' : 'div'" v-bind="store.canEditTrip ? { type: 'button' } : {}" class="w-full min-h-11 px-3 py-1.5 rounded-[13px] bg-[#FBF1D3] flex items-center gap-2 text-left text-[14px]" data-test="stop-votes" @click="store.canEditTrip && (sheet = true)">
       <VoterFaces :poolId="g.poolId" /><span class="flex-1 min-w-0 break-words">{{ tally.voters.map(v => v.name).join('、') }}想去{{ tally.no.length ? `，${tally.no.join('、')}不想去` : '' }}</span><b v-if="store.canEditTrip" class="shrink-0 underline">改</b>
     </component>
-    <TodaySheet :isOpen="sheet" :title="`不去${g.key}了？`" scope="all" data-test="mind-sheet" @close="sheet = false">
+    <Teleport to="body"><TodaySheet :isOpen="sheet" :title="`不去${g.key}了？`" scope="all" data-test="mind-sheet" @close="sheet = false">
       <p class="mb-3 text-[15px] text-[#625C52]">{{ others.length ? `${others.join('、')}想去，拿掉後跟大家說一聲。` : '拿掉後跟大家說一聲。' }}票都會留著。</p>
       <button type="button" class="w-full min-h-[54px] rounded-[17px] bg-[#E6B422] text-[17px] font-black" data-test="mind-swap" @click="away(true)">拿掉，換一個</button>
       <button type="button" class="mt-2 w-full min-h-[54px] rounded-[17px] bg-[#F3ECDA] text-[17px] font-black" data-test="mind-drop" @click="away(false)">拿掉就好</button>
       <button type="button" class="mt-2 w-full min-h-[54px] rounded-[17px] bg-[#F3ECDA] text-[17px] font-black" @click="sheet = false">還是要去</button>
-    </TodaySheet>
+    </TodaySheet></Teleport>
   </template>
 </template>
 

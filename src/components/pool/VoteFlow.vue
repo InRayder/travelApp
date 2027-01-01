@@ -4,8 +4,8 @@
   <Teleport to="body">
     <VoteDeck v-if="cards.length" :cards="cards" :picks="picksOf(ideaPool.myId)" :wanted="wanted" @pick="(id, p) => vote(id, p)" @star="id => guard(() => setStar(id))" @done="finish" @close="cards = []" />
     <VoteResult v-if="resultOpen" @close="resultOpen = false" @decided="resultOpen = false; router.push('/')" />
+    <VoteAsk :isOpen="!!askOpen" :nudge="askOpen === 'nudge'" @close="askOpen = ''" @sent="askOpen = ''" />
   </Teleport>
-  <VoteAsk :isOpen="!!askOpen" :nudge="askOpen === 'nudge'" @close="askOpen = ''" @sent="askOpen = ''" />
 </template>
 
 <script setup lang="ts">

@@ -161,10 +161,10 @@ describe('看結果、決定、改變主意', () => {
     it('行程上看得到誰想去；拿掉後票還在，換一個就重新挑', async () => {
         store.days[0].events.push(ev('e9', { title: '別府', linkedGuide: '別府' }))
         ideaPool.round = { done: [{ id: 'g2', name: '別府', date: '1/4' }], closed: ['g3'] }
-        const { el } = open(VoteStop, { event: store.days[0].events.at(-1) })
+        const { w, el } = open(VoteStop, { event: store.days[0].events[store.days[0].events.length - 1] })
         expect(el('stop-votes').text()).toContain('小美')
         await el('stop-votes').trigger('click')
-        await el('mind-swap').trigger('click')
+        await w.findComponent({ name: 'TodaySheet' }).find('[data-test="mind-swap"]').trigger('click')
         await flushPromises()
         expect(store.days[0].events.map(e => e.title)).not.toContain('別府')
         expect(ideaPool.round).toMatchObject({ done: [], closed: [] })
