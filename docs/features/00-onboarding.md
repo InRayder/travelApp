@@ -79,7 +79,8 @@
   ```
 - `trip` 是另外做好的成品，原始檔在專案檔案的 `apei-film/`，這裡只有壓小的版本。配樂一樣由 `music.py` 產生（128 BPM）。
 - 三支配樂共用同一首「阿琵主題曲」，只換編曲。樂器聲音來自 MuseScore General 音色庫（MIT 授權，可商用）。幕的順序或長度改了，`SEQ`、`FORM` 要一起改；和弦照 4、8 小節一句走，不要跟著換幕切。
-- 只換配樂不用重拍畫面：`ffmpeg -i 影片.mp4 -i 新配樂.wav -map 0:v -map 1:a -c:v copy -c:a aac -b:a 160k -t 秒數 -movflags +faststart 新影片.mp4`，結尾加 1 秒淡出。
+- 音效由 `scripts/share-films/sfx.py` 疊在配樂上，時間表也在那裡，幕的順序或長度改了要一起改。聲音用 [Earshot](https://github.com/Leonxlnx/earshot)（MIT，做出來的聲音可商用）產生，蓋章那聲是 freesound 448474（CC0）。用法：`EARSHOT=earshot指令的路徑 python3 scripts/share-films/sfx.py 配樂.wav 成品.wav play`。上面 `render.cjs` 用的 wav 要換成這個成品。PyPI 上同名的 earshot 是別的專案，要從 GitHub 裝。
+- 只換配樂或音效，不用重拍畫面：`ffmpeg -i 影片.mp4 -i 新成品.wav -map 0:v -map 1:a -c:v copy -c:a aac -b:a 160k -t 秒數 -movflags +faststart 新影片.mp4`，結尾加 1 秒淡出。
 
 ## 帶我走一圈
 

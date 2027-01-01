@@ -194,24 +194,7 @@ for b in range(LAST + 1):
     if first and big: play('kit', b * 4, CR, 2, 62)
     if last_of and not soft and b + 1 != LAST: fill(b)
 
-# ---------- 對畫面的小聲音：都踩在拍子上、用當下的和弦音，只留幾個 ----------
-def ding(scene, beat, k=0, ins='glock', vel=54):
-    b = AT[scene] * 4 + beat; tones = half(int(b // 4))[0][2]
-    play(ins, b, 84 + (tones[k % len(tones)] - 84 - TR) % 12 + TR, 1, vel, 0)
-def thud(scene, beat, vel=70): play('kit', AT[scene] * 4 + beat, 41, .3, vel, 0); play('kit', AT[scene] * 4 + beat, 76, .1, vel * .3, 0)
-if FILM == 'trip':
-    # 開頭的訊息越跳越快
-    for i, q in enumerate((0, 1, 2.5, 3.5, 4, 4.5, 5, 5.5, 6)): play('glock', q, 79 + TR + (5 if i % 2 else 0), .2, 62 + i * 3, 0)
-for s in AT:
-    if s == 'next': ding(s, 5.5, 0)
-    elif s == 'meet': ding(s, 3, 1); ding(s, 4, 2)
-    elif s == 'secret': thud(s, 2.5)
-    elif s == 'story': [thud(s, 2.25 + i * .75, 46) for i in range(6)]
-    elif s == 'book': thud(s, 6, 76)
-    elif s == 'collect': [thud(s, 1.5 + i * .5, 40) for i in range(6)]; [ding(s, 5.5 + i * .25, i) for i in range(3)]
-    elif s == 'year': [ding(s, 7 + i * .25, i) for i in range(3)]
-    elif s == 'lot': [play('shaker', AT[s] * 4 + 1.5 + i * .25, SHK, .1, 72, 0) for i in range(6)]; [ding(s, 4 + i * .25, i) for i in range(3)]
-    elif s == 'recap': [ding(s, 3 + i * .75, i, vel=36) for i in range(5)]
+# 對畫面的音效在 sfx.py
 
 # ---------- 每種樂器各自輸出再混音：(音色, 音量 dB, 左右, 殘響 dB) ----------
 INS = {'ukulele': (24, -14, -.35, -15), 'nylon': (24, -12, -.25, -12), 'muted': (28, -15, .45, -18), 'piano': (0, -9, .1, -14), 'epiano': (4, -14, .25, -14), 'marimba': (12, -9, -.1, -13),
