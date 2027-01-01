@@ -43,7 +43,7 @@
       <div v-if="exampleBand && !isPhone" class="no-print absolute left-3 z-30" :class="layoutMode === 'tablet-portrait' ? 'bottom-28' : 'bottom-3'"><ExampleBand :trial="onTrial" @again="store.openFirstScreen()" @copy="openCopy(tripListStore.activeTripId)" /></div>
     </div>
     
-    <div class="no-print"><GlobalNotification /><ScopeSheet /></div>
+    <div class="no-print"><GlobalNotification /><ScopeSheet /><LegalSheet /></div>
     <WaitOverlay v-if="!isConsent" />
     <!-- 預覽版標記：裝到手機時跟正式版分得出來 -->
     <div
@@ -107,6 +107,7 @@
 </template>
 
 <script setup lang="ts">
+import LegalSheet from './components/LegalSheet.vue'
 import ScopeSheet from './components/scope/ScopeSheet.vue'
 import { PAGE_SCOPE, startScope } from './composables/useScope'
 import { computed, defineAsyncComponent, h, onMounted, onBeforeUnmount, ref, watch } from 'vue'
