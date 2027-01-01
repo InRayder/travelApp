@@ -65,7 +65,7 @@ export interface PlanRow {
     /** 有問題時的說明 */
     bad: string
 }
-export interface DayLine { rows: PlanRow[]; end: number; gap: number }
+export interface DayLine { rows: PlanRow[]; /** 幾點出門 */ from: number; end: number; gap: number }
 
 export const DAY_START = 9 * 60
 export const DAY_END = 20 * 60 + 30
@@ -136,6 +136,13 @@ export function computePlan(all: PlanStop[], s: PlanInput) {
         const b = i === last && s.dep !== null ? Math.min(DAY_END, s.dep - BEFORE_FLIGHT) : DAY_END
         return [a, Math.max(a, b)]
     }
+    /** 幾點出門：第一站約得早，就提早到趕得上；抵達那天不能比下飛機還早 */
+    const leave = (i: number, first?: string): number => {
+        const a = win(i)[0], x = first ? stop(first) : undefined
+        if (x?.at === undefined) return a
+        const soonest = i === 0 && s.arr !== null ? s.arr + AFTER_ARRIVAL : 0
+        return Math.min(a, Math.max(soonest, x.at - travelOf(s.home, x).min))
+    }
     const open = (i: number) => { const [a, b] = win(i); return b - a >= MIN_DAY }
     /** 扣掉吃飯、照步調打折後，這天放得下幾分鐘 */
     const cap = (i: number) => {
@@ -169,7 +176,7 @@ export function computePlan(all: PlanStop[], s: PlanInput) {
         if (!fixed.length) return free
         const out: string[] = []
         let t = win(i)[0], p: Partial<Point> | null = s.home
-        const put = (id: string) => { t = Math.max(t + travelOf(p, stop(id)).min, stop(id).at || 0) + stayOf(id); p = stop(id); out.push(id) }
+        const put = (id: string) => { if (!out.length) t = leave(i, id); t = Math.max(t + travelOf(p, stop(id)).min, stop(id).at || 0) + stayOf(id); p = stop(id); out.push(id) }
         for (const id of free) {
             while (fixed.length && t + travelOf(p, stop(id)).min + stayOf(id) + travelOf(stop(id), stop(fixed[0])).min > stop(fixed[0]).at!) put(fixed.shift()!)
             put(id)
@@ -188,8 +195,9 @@ export function computePlan(all: PlanStop[], s: PlanInput) {
     /** 照順序把一天的時間接起來，留好吃飯 */
     const line = (i: number, ids: string[]): DayLine => {
         const [a, b] = win(i), rows: PlanRow[] = []
-        if (!open(i) && !ids.length) return { rows, end: a, gap: 0 }
-        let t = a, p: Partial<Point> | null = s.home
+        if (!open(i) && !ids.length) return { rows, from: a, end: a, gap: 0 }
+        const from = leave(i, ids[0])
+        let t = from, p: Partial<Point> | null = s.home
         let lunch = a >= 14 * 60 || b < NOON, dinner = b < 19 * 60
         const eat = (meal: 'lunch' | 'dinner') => {
             const start = meal === 'dinner' ? Math.max(t, DINNER_AT) : Math.max(t, 11 * 60 + 30), min = meal === 'dinner' ? DINNER_MIN : LUNCH_MIN
@@ -221,7 +229,7 @@ export function computePlan(all: PlanStop[], s: PlanInput) {
         const end = t
         const gap = (dinner ? b : Math.min(b, DINNER_AT)) - end
         if (!dinner) { t += 20; eat('dinner') }
-        return { rows, end, gap: Math.max(0, gap) }
+        return { rows, from, end, gap: Math.max(0, gap) }
     }
     const fits = (i: number, ids: string[]) => {
         if (line(i, arrange(i, ids)).rows.some(r => r.bad)) return false
