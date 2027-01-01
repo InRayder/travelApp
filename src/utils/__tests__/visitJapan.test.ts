@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { EXAMPLE_TRIP } from '../../data/exampleTrip'
 import type { Day, Event, Transport } from '../../stores/types'
-import { arrivalOf, cleanEntry, entryIssue, firstStay, latin, splitZip, telForm } from '../visitJapan'
+import { arrivalOf, cleanEntry, entryIssue, firstStay, latin, splitZip, telForm, tidyAddr } from '../visitJapan'
 
 const ev = (o: Partial<Event>): Event => ({ id: 'e', title: '站', location: '', category: 'fun', time: '10:00', cost: 0, ...o })
 const fly = (o: Partial<Transport>) => ev({ category: 'flight', transports: [{ type: 'flight', ...o }] })
@@ -38,6 +38,18 @@ describe('官方網站收的格式', () => {
         expect(splitZip('2-5-1 Hakataekimae, Hakata-ku, Fukuoka 812-0011')).toEqual({ zip: '8120011', addr: '2-5-1 Hakataekimae, Hakata-ku, Fukuoka' })
         expect(splitZip('092-123-4567').zip).toBe('')
     })
+    it('整段貼上的地址只留町名和門牌', () => {
+        expect(tidyAddr('日本 Kumamoto, Chuo Ward, Shimotori, 1 Chome−9−1').addr).toBe('SHIMOTORI 1-9-1')
+        expect(tidyAddr('1 Chome-9-1 Shimotori, Chuo Ward, Kumamoto, 860-0807, Japan')).toEqual({ zip: '8600807', addr: '1-9-1 SHIMOTORI' })
+        expect(tidyAddr('1-19-1 Kabukicho, Shinjuku-ku, Tokyo 160-0021, Japan')).toEqual({ zip: '1600021', addr: '1-19-1 KABUKICHO' })
+        expect(tidyAddr('2-4 Gokushomachi, Hakata-ku, Fukuoka-shi').addr).toBe('2-4 GOKUSHOMACHI')
+        for (const x of ['HAKATAEKIMAE 1-2-3', 'KABUKICHO 1-', 'KYOTO 1-2']) expect(tidyAddr(x).addr).toBe(x)
+    })
+    it('從 Google 地圖貼的那筆可以存', () => {
+        const e = { zip: '8600807', addr: '日本 Kumamoto, Chuo Ward, Shimotori, 1 Chome−9−1', name: 'Daiwa Roynet Hotel Kumamoto Ginzadori PREMIER', tel: '81963120655' }
+        expect(entryIssue(e)).toBe('')
+        expect(cleanEntry(e)).toMatchObject({ addr: 'SHIMOTORI 1-9-1', tel: '0963120655' })
+    })
     it('不能用的會說哪裡不對', () => {
         const ok = { zip: '812-0011', addr: 'Hakataekimae 1-2-3', name: 'Hotel Hakata', tel: '+81 92 123 4567' }
         expect(entryIssue(ok)).toBe('')
@@ -45,7 +57,7 @@ describe('官方網站收的格式', () => {
         expect(entryIssue({ ...ok, zip: '812' })).toContain('郵遞區號')
         expect(entryIssue({ ...ok, addr: 'KABUKICHO 1-' })).toContain('門牌')
         expect(entryIssue({ ...ok, addr: 'KABUKICHO' })).toContain('門牌')
-        expect(entryIssue({ ...ok, addr: '博多駅前' })).toContain('英文')
+        expect(entryIssue({ ...ok, addr: '博多駅前' })).toContain('「博多駅前」')
         expect(entryIssue({ ...ok, name: '博多飯店' })).toContain('英文')
         expect(entryIssue({ ...ok, tel: '0912' })).toContain('電話')
     })
