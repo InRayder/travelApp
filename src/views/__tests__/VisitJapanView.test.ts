@@ -44,6 +44,14 @@ describe('入境日本', () => {
         store.updateEvent(0, stay.id!, { location: '天神' })
         expect(store.days[0].events.find(e => e.id === stay.id)!.entry).toBeUndefined()
     })
+    it('到 Google 地圖找那家飯店，網頁用英文；存過短網址就照開', async () => {
+        const w = open(), href = () => w.find(T('vjw-google')).attributes('href')!
+        expect(new URL(href()).searchParams.get('query')).toBe('博多駅東')
+        expect(new URL(href()).searchParams.get('hl')).toBe('en')
+        store.days[0].events.find(e => e.category === 'stay')!.mapUrl = 'https://maps.app.goo.gl/abc'
+        await flushPromises()
+        expect(href()).toBe('https://maps.app.goo.gl/abc')
+    })
     it('不能改行程的人，只存在自己的裝置', async () => {
         vi.spyOn(store, 'canEditTrip', 'get').mockReturnValue(false)
         const w = open()
