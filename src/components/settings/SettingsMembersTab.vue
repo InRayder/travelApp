@@ -211,6 +211,7 @@ import { openArchive } from '../../services/archive'
 import { useNotificationStore } from '../../stores/notification'
 import { useTripStore } from '../../stores/trip'
 import { setMemberTraveler } from '../../services/members'
+import { ownerSelfId } from '../../utils/travelers'
 import { useSettingsDialog } from './dialog'
 
 const auth = useAuthStore()
@@ -229,7 +230,8 @@ const NEW_SELF = '__new_self__'
 /** 自己可以選自己是哪位旅伴；擁有者可以幫每個人選 */
 const canSetTraveler = (m: MemberInfo) => m.uid === auth.user?.uid || isOwner.value
 /** 這個旅伴名字已經被別的帳號認領時，回傳那個人的名字 */
-const takenBy = (t: string, uid: string) => members.value.find(x => x.uid !== uid && x.traveler === t)?.name || ''
+const takenBy = (t: string, uid: string) => members.value.find(x => x.uid !== uid && x.traveler === t)?.name
+  || (t === ownerSelfId(travelers.value, members.value) && members.value.find(x => x.role === 'owner' && x.uid !== uid)?.name) || ''
 
 const pickTraveler = (m: MemberInfo, value: string) => {
   const addNew = value === NEW_SELF

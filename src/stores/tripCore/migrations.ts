@@ -8,7 +8,7 @@ import { EXAMPLE_TRIP } from '../../data/exampleTrip'
 import type { SettlementLock } from '../types'
 import type { ChecklistCategory, Currency, Day, Event, Expense, Guide, Settings, TransportPass } from '../types'
 import { createDefaultChecklists } from './defaults'
-import { sortEventsByTime } from './dates'
+import { formatDayDateStr, sortEventsByTime } from './dates'
 
 const clone = <T>(value: T): T => JSON.parse(JSON.stringify(value))
 
@@ -59,8 +59,17 @@ export function migrateSingleTransport(event: Event): void {
     }
 }
 
+/** 補上畫面一定會讀的欄位。匯入的檔案少了時間或地點，排序就會出錯，整頁空白（就地修改） */
+function fillEvent(event: Event): void {
+    if (typeof event.time !== 'string') event.time = ''
+    if (typeof event.location !== 'string') event.location = ''
+    if (typeof event.title !== 'string') event.title = ''
+    if (!event.category) event.category = 'fun'
+}
+
 /** 行程事件的完整遷移：補幣別、補 id、交通欄位升級（就地修改） */
 export function migrateEvent(event: Event, defaultCurrency: string): void {
+    fillEvent(event)
     if (!event.currency) event.currency = defaultCurrency
     if (!event.id) event.id = crypto.randomUUID()
     migrateSingleTransport(event)
@@ -86,6 +95,7 @@ export function migrateGuide(guide: any): void {
 
 function normalizeSettings(saved: Partial<Settings> | undefined): Settings {
     const settings = (saved || { currency: 'JPY', timeFormat: '24h' }) as Settings
+    if (!settings.currency) settings.currency = 'JPY'
     if (!settings.timeFormat) settings.timeFormat = '24h'
     if (settings.voiceURI === undefined) settings.voiceURI = ''
     if (!settings.aiSettings) settings.aiSettings = { apiKey: '', model: DEFAULT_AI_MODEL }
@@ -102,7 +112,11 @@ export function normalizeSavedTrip(parsed: any): LoadedTripData {
     const expenses: Expense[] = parsed.expenses || clone(EXAMPLE_TRIP.expenses || [])
     const attractionGuides: Record<string, Guide> = parsed.attractionGuides || clone(DEFAULT_GUIDES)
 
-    days.forEach(day => day.events.forEach(event => migrateEvent(event, settings.currency)))
+    days.forEach((day, i) => {
+        if (!Array.isArray(day.events)) day.events = []
+        if (typeof day.dateStr !== 'string') day.dateStr = parsed.startDate ? formatDayDateStr(parsed.startDate, i) : ''
+        day.events.forEach(event => migrateEvent(event, settings.currency))
+    })
     expenses.forEach(exp => {
         if (!exp.currency) exp.currency = settings.currency
         if (!exp.id) exp.id = crypto.randomUUID()
@@ -125,6 +139,7 @@ export function normalizeSavedTrip(parsed: any): LoadedTripData {
         backups = parsed.backups || clone(EXAMPLE_TRIP.backups || [])
     }
     backups.forEach(backup => {
+        fillEvent(backup)
         if (!backup.id) backup.id = crypto.randomUUID()
         migrateFlightInfo(backup)
     })
@@ -148,7 +163,8 @@ export function normalizeSavedTrip(parsed: any): LoadedTripData {
         passes: parsed.passes || [],
         attractionGuides,
         checklists: parsed.checklists || createDefaultChecklists(),
-        currencies: parsed.currencies || undefined
+        // 空的也當成沒有：一種幣別都沒有的話，讀不到匯率會整頁空白
+        currencies: parsed.currencies && !Array.isArray(parsed.currencies) && Object.keys(parsed.currencies).length ? parsed.currencies : undefined
     }
 }
 
@@ -162,8 +178,11 @@ export function parseImportJson(jsonString: string): any {
 /** 匯入資料清理：交通/航班類行程一定要有 transports，所有行程都要有 id（就地修改） */
 export function sanitizeImportedTrip(parsed: any): void {
     if (!parsed?.days) return
-    parsed.days.forEach((day: any) => {
-        day.events?.forEach((event: any) => {
+    parsed.days.forEach((day: any, i: number) => {
+        if (!Array.isArray(day.events)) day.events = []
+        if (typeof day.dateStr !== 'string') day.dateStr = parsed.startDate ? formatDayDateStr(parsed.startDate, i) : ''
+        day.events.forEach((event: any) => {
+            fillEvent(event)
             if ((event.category === 'transport' || event.category === 'flight') && !event.transports) {
                 event.transports = [{
                     type: event.category === 'flight' ? 'flight' : 'walk',

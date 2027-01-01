@@ -134,7 +134,7 @@ export const useTripStore = defineStore('trip', {
             return !!this.myLists || this.checklists.some(c => c.mine)
         },
         currentCurrency(): Currency {
-            return this.currencies[this.settings.currency] || this.currencies['JPY']
+            return this.currencies[this.settings.currency] || this.currencies['JPY'] || createDefaultCurrencies().JPY
         },
         /** 目前這個行程封存了沒：封存後大家只能看 */
         isArchived(): boolean {

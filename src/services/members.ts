@@ -20,7 +20,7 @@ import { revokeTripFeeds } from './calendarFeed'
 import { getFirebase } from './firebase'
 import { notifyCompanions } from './pushReminders'
 import { reactive } from 'vue'
-import { getCloudUser, syncActiveTrip, watchCloudTrips } from './cloudSync'
+import { dropSyncRecord, getCloudUser, nameOwner, syncActiveTrip, watchCloudTrips } from './cloudSync'
 import { useTripListStore } from '../stores/tripList'
 import { useTripStore } from '../stores/trip'
 import { deleteJournal, journalId } from './journal'
@@ -118,6 +118,7 @@ export async function createInvite(tripId: string, opts: { canEdit: boolean; can
         offline: opts.offline === true
     }
     await setDoc(ref, data)
+    void nameOwner(tripId, true)
     return toInvite(ref.id, data)
 }
 
@@ -290,6 +291,7 @@ export async function leaveTrip(tripId: string) {
     await dropMember(tripId, user.uid)
     const store = useTripStore()
     list.deleteTrip(tripId)
+    dropSyncRecord(tripId)
     void deleteJournal(journalId(tripId, user.uid)).catch(e => console.warn('[journal] 手札沒有刪掉', e))
     void deleteActual(tripId, user.uid).catch(e => console.warn('[actual] 實際紀錄沒有刪掉', e))
     void deleteMyLists(tripId, user.uid).catch(e => console.warn('[lists] 我的清單沒有刪掉', e))
