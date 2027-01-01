@@ -13,6 +13,7 @@
       @save-notes="saveNotes"
       @plan-pool="keys => { planKeys = keys; poolPlanOpen = true }"
       @open-past="pastOpen = true"
+      @suggest="suggestOpen = true"
     />
     <PhoneGuides
       v-else
@@ -21,6 +22,7 @@
       @open="openGuide"
       @import="openImportModal"
       @add="addNewGuide"
+      @suggest="suggestOpen = true"
       @open-past="pastOpen = true"
       @plan="keys => { planKeys = keys; poolPlanOpen = true }"
     />
@@ -42,6 +44,8 @@
     />
 
     <PoolPlanModal v-if="aiAvailable" :isOpen="poolPlanOpen" :only="planKeys" @close="poolPlanOpen = false" />
+
+    <SuggestSheet :isOpen="suggestOpen" @close="suggestOpen = false" />
 
     <PastWishesModal :isOpen="pastOpen" @close="pastOpen = false" @added="onPastAdded" />
 
@@ -70,6 +74,8 @@ import { useGuideImageAutofill } from '../composables/useGuideImageAutofill'
 import PoolPlanModal from '../components/pool/PoolPlanModal.vue'
 import PhoneGuides from '../components/phone/guides/PhoneGuides.vue'
 import { useAiAvailable } from '../composables/useAiAvailable'
+import SuggestSheet from '../components/pool/SuggestSheet.vue'
+import { myCommentName, poolVisible } from '../services/ideaPool'
 import PastWishesModal from '../components/passport/PastWishesModal.vue'
 import { hasPassport } from '../services/experience'
 
@@ -84,6 +90,9 @@ const poolPlanOpen = ref(false)
 /** 只排清單上「還沒排」的，已經在行程裡的不再排一次 */
 const planKeys = ref<string[]>([])
 const pastOpen = ref(false)
+const suggestOpen = ref(false)
+/** 有旅伴時記下是誰提的，投票的卡片會寫 */
+const mine = () => poolVisible.value ? { by: myCommentName() } : {}
 const onPastAdded = (keys: string[]) => {
   if (keys[0]) splitRef.value?.select(keys[0])
   guideUpdateCount.value++
@@ -152,7 +161,7 @@ const saveNotes = (key: string, notes: string) => {
 }
 
 const handleGuideSave = (newTitle: string, data: any, oldTitle?: string) => {
-  store.updateGuide(newTitle, data, oldTitle)
+  store.updateGuide(newTitle, attractionGuides.value[oldTitle || newTitle] ? data : { ...data, ...mine() }, oldTitle)
   splitRef.value?.select(newTitle)
   guideUpdateCount.value++
   guideModalOpen.value = false
@@ -165,7 +174,7 @@ const openImportModal = () => {
 }
 
 const handleImportSave = (title: string, data: Guide) => {
-  store.updateGuide(title, data)
+  store.updateGuide(title, { ...data, ...mine() })
   splitRef.value?.select(title)
   guideUpdateCount.value++
 }

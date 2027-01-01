@@ -5,6 +5,9 @@ import { phone } from '../../composables/usePhone'
 import { ideaPool } from '../../services/ideaPool'
 import { useTripStore } from '../../stores/trip'
 import type { Event, Guide } from '../../stores/types'
+import VoteDeck from '../pool/VoteDeck.vue'
+import VoteResult from '../pool/VoteResult.vue'
+import VoteStop from '../pool/VoteStop.vue'
 import GuideDetail from '../phone/guides/GuideDetail.vue'
 import PhoneGuides from '../phone/guides/PhoneGuides.vue'
 
@@ -16,7 +19,7 @@ enableAutoUnmount(afterEach)
 
 const guide = (id: string, x: Partial<Guide> = {}): Guide => ({ id, color: '', icon: '', desc: '介紹', tags: [], highlights: [], tips: '', location: { name: '' }, status: 'want_to_go', ...x }) as Guide
 const ev = (id: string, x: Partial<Event> = {}): Event => ({ id, title: id, location: '', category: 'fun', time: '12:00', cost: 0, ...x })
-const stubs = { 'font-awesome-icon': true, GuideMap: true, TripSwitcherModal: true, Teleport: true, transition: false }
+const stubs = { 'font-awesome-icon': true, GuideMap: true, TripSwitcherModal: true, transition: false }
 let store: ReturnType<typeof useTripStore>
 
 beforeEach(() => {
@@ -31,7 +34,7 @@ beforeEach(() => {
         由布院: guide('g1'), 別府: guide('g2', { location: { name: '大分', coordinates: [33.3157, 131.4744] }, highlights: ['海地獄：鈷藍色', '溫泉布丁'], tips: '有共通券；搭巴士 1 小時' }),
         海之中道: guide('g3', { status: 'planned' }), 太宰府: guide('g4', { status: 'visited' }),
     }
-    Object.assign(ideaPool, { tripId: 't1', cloud: false, myId: 'me', votes: { mei: { g3: 'must', g2: 'love' } }, comments: [], names: { mei: '小美' } })
+    Object.assign(ideaPool, { tripId: 't1', cloud: false, myId: 'me', votes: { mei: { g3: 'must', g2: 'love' } }, comments: [], names: { mei: '小美' }, guests: {}, adds: [], round: {}, ready: true })
 })
 const list = () => { const w = mount(PhoneGuides, { props: { past: false }, global: { stubs } }); return { w, el: (n: string) => w.find(`[data-test="${n}"]`), rows: () => w.findAll('[data-test="guide-row"] b').map(b => b.text()) } }
 
@@ -80,15 +83,41 @@ describe('手機攻略清單', () => {
         await flushPromises()
         expect(store.attractionGuides['海之中道'].location.coordinates).toEqual([33.664, 130.364])
     })
-    it('翻卡：還沒投票的一張一張看，投完那一條就收起來', async () => {
+    it('投票：一張一張選，想去的不只一個再選最想去，投完看結果', async () => {
+        vi.useFakeTimers()
         const { w, el } = list()
-        expect(el('open-deck').text()).toContain('2 個地方你還沒投票')
-        await el('open-deck').trigger('click')
-        for (const b of w.findAll('[data-test="deck-love"]')) await b.trigger('click')
-        await flushPromises()
-        expect(ideaPool.votes.me).toEqual({ g2: 'love', g3: 'love' })
-        await el('deck-close').trigger('click')
-        expect(el('open-deck').exists()).toBe(false)
+        expect(el('vote-strip').text()).toContain('輪到你投')
+        expect(el('vote-strip').text()).toContain('小美投了')
+        await el('strip-deck').trigger('click')
+        const deck = w.findComponent(VoteDeck), tap = async (n: string) => { await deck.find(`[data-test="${n}"]`).trigger('click'); await vi.advanceTimersByTimeAsync(300) }
+        expect(deck.text()).toContain('小美想去')
+        // 連點兩下不會投到下一個
+        await deck.find('[data-test="vote-love"]').trigger('click')
+        await deck.find('[data-test="vote-love"]').trigger('click')
+        await vi.advanceTimersByTimeAsync(300)
+        expect(ideaPool.votes.me).toEqual({ g3: 'love' })
+        await tap('deck-back')
+        await tap('vote-ok')
+        expect(ideaPool.votes.me).toEqual({ g3: 'ok' })
+        await tap('deck-back')
+        await tap('vote-love')
+        await tap('vote-love')
+        expect(deck.find('[data-test="vote-star"]').exists()).toBe(true)
+        await deck.findAll('[data-test="star-pick"]')[0].trigger('click')
+        await deck.findAll('[data-test="star-pick"]')[1].trigger('click')
+        await vi.advanceTimersByTimeAsync(0)
+        expect(Object.values(ideaPool.votes.me).filter(v => v === 'must')).toHaveLength(1)
+        await deck.find('[data-test="star-done"]').trigger('click')
+        expect(w.findComponent(VoteDeck).exists()).toBe(false)
+        expect(el('vote-strip').text()).toContain('大家都投完了')
+        vi.useRealTimers()
+    })
+    it('自己一個人排：只有一個小按鈕可以請朋友投票', () => {
+        Object.assign(ideaPool, { tripId: 't9', votes: {}, names: {} })
+        store.id = 't9'
+        const { el } = list()
+        expect(el('vote-strip').exists()).toBe(false)
+        expect(el('strip-ask').text()).toContain('請大家投票')
     })
     it('AI 排進行程只給還沒排的；搜尋兩頁一起找', async () => {
         store.settings.aiSettings = { apiKey: 'k' } as typeof store.settings.aiSettings
@@ -98,6 +127,60 @@ describe('手機攻略清單', () => {
         await el('guides-find').trigger('click')
         await el('guides-input').setValue('院')
         expect(rows()).toEqual(['由布院'])
+    })
+})
+
+describe('看結果、決定、改變主意', () => {
+    const open = (c: unknown, props = {}) => { const w = mount(c as typeof VoteResult, { props, global: { stubs } }); return { w, el: (n: string) => w.find(`[data-test="${n}"]`) } }
+    const write = vi.fn(async () => {})
+    beforeEach(() => {
+        Object.defineProperty(navigator, 'clipboard', { value: { writeText: write }, configurable: true })
+        write.mockClear()
+        ideaPool.votes = { me: { g2: 'love', g3: 'love' }, mei: { g2: 'must', g3: 'no' } }
+    })
+    it('大家都想去的先勾好；有人想去的沒選到會提醒；決定後排進最近那天，其他的先放著', async () => {
+        const { w, el } = open(VoteResult)
+        expect(el('result-next').text()).toBe('就去這 1 個')
+        expect(el('group-talk').text()).toContain('小美不想去')
+        await el('group-go').find('[data-test="result-row"]').trigger('click')
+        await el('group-talk').findAll('[data-test="result-row"]').find(r => r.text().includes('海之中道'))!.trigger('click')
+        expect(el('result-sad').text()).toContain('小美想去的都沒選到')
+        await el('result-add').trigger('click')
+        expect(el('result-next').text()).toBe('就去這 2 個')
+        await el('group-go').findAll('[data-test="result-row"]').find(r => r.text().includes('海之中道'))!.trigger('click')
+        await el('result-next').trigger('click')
+        expect((el('day-pick').element as HTMLSelectElement).value).toBe('1')
+        await el('result-done').trigger('click')
+        await flushPromises()
+        expect(store.days[1].events.map(e => e.title)).toContain('別府')
+        expect(ideaPool.round).toMatchObject({ done: [{ id: 'g2', name: '別府', date: '1/5' }], closed: ['g3'] })
+        expect(write).toHaveBeenCalledWith('「我的旅程」決定了！去別府（1/5）'.replace('我的旅程', store.title || '這趟旅行'))
+        expect(w.emitted('decided')).toHaveLength(1)
+        phone.toast?.undo?.()
+    })
+    it('行程上看得到誰想去；拿掉後票還在，換一個就重新挑', async () => {
+        store.days[0].events.push(ev('e9', { title: '別府', linkedGuide: '別府' }))
+        ideaPool.round = { done: [{ id: 'g2', name: '別府', date: '1/4' }], closed: ['g3'] }
+        const { el } = open(VoteStop, { event: store.days[0].events.at(-1) })
+        expect(el('stop-votes').text()).toContain('小美')
+        await el('stop-votes').trigger('click')
+        await el('mind-swap').trigger('click')
+        await flushPromises()
+        expect(store.days[0].events.map(e => e.title)).not.toContain('別府')
+        expect(ideaPool.round).toMatchObject({ done: [], closed: [] })
+        expect(ideaPool.votes.mei.g2).toBe('must')
+        expect(push).toHaveBeenCalledWith({ path: '/guides', query: { vote: 'result' } })
+    })
+    it('刪掉攻略：問過才刪，可以復原', async () => {
+        const yes = vi.spyOn(window, 'confirm').mockReturnValue(false)
+        const { w, el } = open(GuideDetail, { isOpen: true, guideKey: '別府' })
+        await el('detail-delete').trigger('click')
+        expect(store.attractionGuides['別府']).toBeTruthy()
+        yes.mockReturnValue(true)
+        await el('detail-delete').trigger('click')
+        expect(store.attractionGuides['別府']).toBeUndefined()
+        expect(w.emitted('close')).toHaveLength(1)
+        yes.mockRestore()
     })
 })
 

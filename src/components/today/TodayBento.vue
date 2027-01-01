@@ -105,7 +105,8 @@ import { useNotificationStore } from '../../stores/notification'
 import type { Day, Event, Expense } from '../../stores/types'
 import type { DayWeather } from '../../services/weather'
 import { pushState } from '../../services/pushReminders'
-import { ideaPool, poolIdOf, poolVisible, rankPool, setPick, tallyOf } from '../../services/ideaPool'
+import { useGuidePlan } from '../../composables/useGuidePlan'
+import { ideaPool, poolVisible, setPick, tallyOf, wants } from '../../services/ideaPool'
 import { departureTime, directionsUrl, nowMinutes } from '../../utils/today'
 import { heroScene } from '../../utils/heroScene'
 import { skyOf } from '../../utils/navAvatar'
@@ -273,9 +274,10 @@ const snap = () => {
 }
 
 // ---- 旅伴想去、還沒排進行程的 ----
-const wishes = computed(() => !poolVisible.value ? [] : rankPool(Object.entries(store.attractionGuides)
-  .filter(([, g]) => g.status === 'want_to_go').map(([key, guide]) => ({ key, guide })))
-  .map(({ key, guide }) => ({ key, id: poolIdOf(key, guide) })).filter(w => tallyOf(w.id).voters.length))
+// 排好了沒看行程裡有沒有那一站，跟攻略頁同一套；決定這次不去的不再問
+const { todo } = useGuidePlan()
+const wishes = computed(() => !poolVisible.value ? [] : todo.value.filter(g => !ideaPool.round.closed?.includes(g.poolId))
+  .map(g => ({ key: g.key, id: g.poolId })).filter(w => tallyOf(w.id).voters.length))
 // 先給我還沒投的；投了之後排名會變，所以記住這一個，不要點完就換成別的
 const wishId = ref('')
 watch([wishes, () => ideaPool.tripId], ([list]) => {
@@ -309,7 +311,7 @@ const tail = computed(() => {
     const t = tallyOf(wish.value.id)
     list.push({
       id: 'vote', act: vote,
-      tile: { scene: TD_PALS, bg: '#CFE0F2', ink: '#1E2E40', label: wish.value.key, value: `${t.voters.length} 人想去`, sub: t.mine ? '你也投了，點開可以改' : '點一下，我也想去', state: `td-n${Math.min(3, t.voters.length)}` },
+      tile: { scene: TD_PALS, bg: '#CFE0F2', ink: '#1E2E40', label: wish.value.key, value: `${t.voters.length} 人想去`, sub: !t.mine ? '點一下，我也想去' : wants(t.mine) ? '你也投了，點開可以改' : '你投過了，點開可以改', state: `td-n${Math.min(3, t.voters.length)}` },
     })
   }
   if (props.stay && !props.lower) list.push({

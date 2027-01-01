@@ -160,7 +160,7 @@ export async function sendTestPush(): Promise<void> {
     await call('test')
 }
 
-export type ActivityKind = 'comment' | 'diary' | 'join' | 'settle'
+export type ActivityKind = 'comment' | 'diary' | 'join' | 'settle' | 'vote'
 
 /**
  * 旅伴動態：寫進雲端之後呼叫，伺服器確認過再通知同行程的旅伴。

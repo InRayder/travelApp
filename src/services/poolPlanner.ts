@@ -1,6 +1,6 @@
 /**
  * 想去池 → 行程（P3）：AI 依旅伴的票數，把「想去」的攻略排進現有行程。
- * 一定要的優先、票多的優先；排不下的列出原因。一次呼叫。
+ * 想去的人多的優先、有人最想去的優先；排不下的列出原因。一次呼叫。
  */
 import { historyPrompt } from '../utils/experience'
 import { generateJson, Type, type AiCallConfig, type Schema } from './geminiClient'
@@ -12,6 +12,8 @@ export interface PoolCandidate {
     guide: Guide
     love: number
     must: number
+    /** 不想去的幾個人 */
+    no?: number
 }
 
 export interface PoolPlacement {
@@ -99,7 +101,7 @@ export function normalizePoolPlan(raw: any, candidates: PoolCandidate[], dayCoun
 
 export async function planFromPool(ctx: { config?: AiCallConfig | null; place: string; days: Day[]; candidates: PoolCandidate[]; signal?: AbortSignal; history?: string }): Promise<PoolPlan> {
     const list = ctx.candidates.map((c, i) => {
-        const votes = [c.must ? `一定要 ${c.must} 票` : '', c.love ? `想去 ${c.love} 票` : ''].filter(Boolean).join('、') || '還沒人投票'
+        const votes = [c.must ? `最想去 ${c.must} 票` : '', c.love ? `想去 ${c.love} 票` : '', c.no ? `不想去 ${c.no} 票` : ''].filter(Boolean).join('、') || '還沒人投票'
         return `${i}. ${c.key}（${c.guide.location?.name || '地點未填'}）${votes}${c.guide.tips ? `；小撇步：${c.guide.tips.slice(0, 80)}` : ''}`
     }).join('\n')
     const prompt = [
@@ -112,7 +114,7 @@ export async function planFromPool(ctx: { config?: AiCallConfig | null; place: s
         list,
         '',
         '規則：',
-        '- 「一定要」的盡量全部排進去，其次依票數；沒人投票的只有順路又有空檔才排。',
+        '- 「最想去」的盡量全部排進去，其次依想去的票數；有人不想去的排後面，沒人投票的只有順路又有空檔才排。',
         '- 排在同一區、順路的那天，時間放進空檔，不要跟現有行程重疊；不要動現有行程。',
         '- 注意公休日與營業時間；排不下的放 skipped 並說明原因（例如「這幾天都不順路」）。',
         '- reason 用台灣繁體中文。',

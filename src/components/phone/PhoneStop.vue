@@ -41,6 +41,7 @@
             <span v-for="b in badges" :key="b.text" class="text-xs font-bold px-2 py-1 rounded-full" :class="BADGE_TONE[b.tone]" data-test="booking-badge">{{ b.text }}</span>
             <span v-if="item.cost > 0" class="ml-auto text-[13px] font-bold tabular-nums">{{ costText }}<span v-if="converted" class="font-normal text-[#6A645A]"> ≈ {{ converted }}</span></span>
           </div>
+          <VoteStop :event="item" />
           <LegLines v-if="legs.own.length" :legs="legs.own" :currency="item.currency" class="ml-1.5" />
           <TabletStayInfo v-if="item.category === 'stay' && item.stayInfo" :info="item.stayInfo" />
           <p v-if="item.notes" class="px-3 py-2 rounded-xl bg-[#F6F2E6] text-sm whitespace-pre-line break-words">{{ item.notes }}</p>
@@ -76,6 +77,7 @@ import { fareText, getTransportIcon, legArrival, legMinutes, legTitle, minutesTe
 import KindChip from '../kind/KindChip.vue'
 import TabletStayInfo from '../tablet/TabletStayInfo.vue'
 import { useTabletItinerary } from '../tablet/useTabletItinerary'
+import VoteStop from '../pool/VoteStop.vue'
 import LegLines from './LegLines.vue'
 import PassButton from './PassButton.vue'
 import StopIcon from './StopIcon.vue'

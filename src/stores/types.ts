@@ -31,6 +31,8 @@ export interface Guide {
         google_maps_id?: string;
     };
     user_notes?: string; // 個人化筆記
+    /** 誰提的（名字），有旅伴的行程才記 */
+    by?: string;
     /** 做完打勾的必看重點（存重點的文字；改了字就要重新勾） */
     done?: string[];
     status: 'want_to_go' | 'planned' | 'visited'; // 狀態

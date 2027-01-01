@@ -1,5 +1,5 @@
 /**
- * 旅伴動態推播：旅伴留言、寫日記、加入行程、結算時，通知同行程的其他人。
+ * 旅伴動態推播：旅伴留言、寫日記、加入行程、結算、請大家投票時，通知同行程的其他人。
  *
  * 前端寫進 Firestore 之後才呼叫 /api/push?action=notify，只給種類和文件 id；
  * 通知內容一律由伺服器從 Firestore 讀，並確認「是本人、剛剛寫的」，所以不能拿來亂發通知。
@@ -7,12 +7,13 @@
  * notifyLog（只有 Admin SDK 能讀寫，兩天後由每日重排順手清掉）：
  *   notifyLog/{tripId}_{key}         同一件事只送一次
  *   notifyLog/{tripId}_from_{uid}    同一個人 10 分鐘內只送一則
+ *   notifyLog/{tripId}_vote_{uid}    投票（請大家投、決定了、拿掉）也另外算，上限一樣
  *   notifyLog/{tripId}_meet_{uid}    集合另外算：10 分鐘內最多 6 則，剛留過言也送得出去
  */
 import { meetTime } from './meetCore.js'
 import { HOME_ZONE, hmToMinutes, normalizePrefs, validTimeZone } from '../../shared/reminders.js'
 
-export const ACTIVITY_KINDS = ['comment', 'diary', 'join', 'settle', 'meet', 'meetlate']
+export const ACTIVITY_KINDS = ['comment', 'diary', 'join', 'settle', 'meet', 'meetlate', 'vote']
 /** 只接受剛剛發生的事 */
 export const FRESH_MS = 5 * 60_000
 /** 同一個人多久內只送一則 */
@@ -90,7 +91,7 @@ async function readActivity(db, tripId, trip, uid, kind, id, now) {
         // 同一份文件會一直改，看伺服器記的修改時間
         if (!mainSnap.exists || !snap.exists || !isFresh(updated, now) || !Number.isFinite(m.at)) return null
         const when = meetTime(m, now), place = clip(m.place, 60)
-        const act = { key: `${kind}_${uid}_${updated}`, path: '/today', meet: true, soon: Math.abs(m.at - now) <= MEET_SOON_MS }
+        const act = { key: `${kind}_${uid}_${updated}`, path: '/today', many: 'meet', meet: true, soon: Math.abs(m.at - now) <= MEET_SOON_MS }
         if (mine) {
             const r = mine.data()
             if (m.off || r.meet !== m.id || r.s !== 'late') return null
@@ -98,6 +99,14 @@ async function readActivity(db, tripId, trip, uid, kind, id, now) {
         }
         if (m.by !== uid) return null
         return m.off ? { ...act, title: `${who} 取消了集合`, body: `原本是 ${when}，${place}` } : { ...act, title: `${when} 集合`, body: `${place}（${who} 約的）` }
+    }
+    if (kind === 'vote') {
+        const snap = await db.doc(`trips/${tripId}/votes/round`).get(), r = snap.data(), l = r?.last
+        if (!l || l.by !== uid || !isFresh(Date.parse(l.at), now)) return null
+        const act = { key: `vote_${uid}_${Date.parse(l.at)}`, path: '/guides', many: 'vote' }, name = clip(l.name, 40)
+        if (l.t === 'ask') return { ...act, title: `${who} 請大家投票`, body: '想去哪幾個？一張一張看，大概 1 分鐘' }
+        if (l.t === 'drop') return { ...act, title: `${name || '有一站'}先不去了`, body: `${who} 從行程拿掉的，票還在` }
+        return { ...act, title: `決定去 ${(r.done || []).length} 個地方`, body: clip((r.done || []).map(d => d.name).join('、'), 100) || '點開看看', path: '/' }
     }
     return null
 }
@@ -115,9 +124,9 @@ function claim(db, tripId, uid, key, now) {
     })
 }
 
-/** 集合的登記：同一次修改只送一次，10 分鐘內有上限 */
-function claimMeet(db, tripId, uid, key, now) {
-    const once = db.doc(`notifyLog/${tripId}_${key}`), from = db.doc(`notifyLog/${tripId}_meet_${uid}`)
+/** 集合、投票的登記：同一次修改只送一次，10 分鐘內有上限 */
+function claimMany(db, tripId, uid, key, now, many) {
+    const once = db.doc(`notifyLog/${tripId}_${key}`), from = db.doc(`notifyLog/${tripId}_${many}_${uid}`)
     return db.runTransaction(async (tx) => {
         const [a, b] = [await tx.get(once), await tx.get(from)]
         const old = b.exists && now - b.data().at < THROTTLE_MS ? b.data() : { at: now, n: 0 }
@@ -144,7 +153,7 @@ export async function notifyActivity(db, { tripId, uid, kind, id }, notify, now 
     const others = await Promise.all(trip.memberIds.filter(m => m !== uid).map(m => db.doc(`pushPrefs/${m}`).get()))
     const to = others.filter(p => p.exists && normalizePrefs(p.data().prefs).companions && (act.soon || !isQuiet(now, p.data().homeZone)))
     const everyone = trip.memberIds.filter(m => m !== uid)
-    if (!to.length || !(await (act.meet ? claimMeet : claim)(db, tripId, uid, act.key, now))) return { sent: 0, ...(act.meet ? { missed: everyone } : {}) }
+    if (!to.length || !(await (act.many ? claimMany : claim)(db, tripId, uid, act.key, now, act.many))) return { sent: 0, ...(act.meet ? { missed: everyone } : {}) }
 
     // trip：點開時切到這個行程（收件人可能正開著別趟）；badge：App 圖示的未讀數字加一
     const payload = { title: act.title, body: act.body, url: `${act.path}?trip=${tripId}`, tag: `c-${act.key}`, badge: true }

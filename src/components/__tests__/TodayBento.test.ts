@@ -39,7 +39,7 @@ beforeEach(() => {
     localStorage.clear()
     setActivePinia(createPinia())
     push.mockReset()
-    Object.assign(ideaPool, { tripId: '', cloud: false, myId: 'me', votes: {}, comments: [], names: {} })
+    Object.assign(ideaPool, { tripId: '', cloud: false, myId: 'me', votes: {}, comments: [], names: {}, round: {} })
     aiSnap.open = false
 })
 
@@ -121,9 +121,10 @@ describe('今天的便當格', () => {
 
     it('旅伴想去：點一下投票、不會換成別的；再點是打開來改，不會直接取消', async () => {
         ideaPool.tripId = 't1'
-        ideaPool.votes = { mei: { g1: 'love', g2: 'love' }, kai: { g2: 'love' } }
+        ideaPool.votes = { mei: { g1: 'love', g2: 'love' }, kai: { g3: 'love' } }
+        ideaPool.round = { closed: ['g2'] }
         const { store, w } = setup()
-        store.attractionGuides = { 柳川: { id: 'g1', status: 'want_to_go' }, 糸島: { id: 'g2', status: 'planned' } } as never
+        store.attractionGuides = { 柳川: { id: 'g1', status: 'want_to_go' }, 糸島: { id: 'g2', status: 'planned' }, 唐戶市場: { id: 'g3', status: 'want_to_go' } } as never
         await flushPromises()
         const tile = () => w.find(at('today-vote'))
         expect(tile().text()).toContain('柳川')

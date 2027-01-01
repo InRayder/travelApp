@@ -52,7 +52,7 @@
       data-test="preview-badge"
     >{{ previewText }}</div>
     
-    <div v-if="isPhone && !isConsent" class="no-print">
+    <div v-if="isPhone && !isConsent && !isVote" class="no-print">
       <BottomNav v-if="!isFullPage" />
       <PhoneHost :bar="!isFullPage" />
     </div>
@@ -235,6 +235,7 @@ import { loadLine, unseenItems, wasLinked } from './services/lineLink'
 import { APP_NAMES } from '../shared/connector'
 import { checkLinked, connectorState, loadProposals } from './services/connectorLink'
 import { startIdeaPool } from './services/ideaPool'
+import { startPlaceIdeas } from './services/placeIdeas'
 import { sharerName, startPageShares, takenFrom } from './services/pageShares'
 import { useLayoutMode } from './composables/useLayoutMode'
 import { useAiAvailable } from './composables/useAiAvailable'
@@ -277,7 +278,9 @@ const isMyPage = computed(() => /^\/pages(\/|$)/.test(route.path))
 /** Claude 的授權頁：人是從那邊過來的，按完就回去，其他視窗都先不要出現 */
 const isConsent = computed(() => route.path === '/connect' && 'client_id' in route.query)
 /** 隱私權政策、條款：誰都能直接打開看，不放別的東西擋住 */
-const isLegal = computed(() => route.path.startsWith('/legal'))
+const isLegal = computed(() => route.path.startsWith('/legal') || isVote.value)
+/** 從 LINE 點進來投票的人：可能第一次看到這個 App，只放投票 */
+const isVote = computed(() => route.path === '/vote')
 /** 整個畫面都給它用的頁面：不放頁首、導覽和 AI 按鈕 */
 const isFullPage = computed(() => route.path === '/journal' || route.path === '/plan' || isConsent.value || isLegal.value)
 /** 手機頁首寫什麼：頁名跟選單用同一個。自己的頁面（/pages/…）有自己的頁首，不放 */
@@ -359,6 +362,7 @@ onMounted(() => {
   // 個人收款帳號：登入後讀取，並同步到開著的雲端行程
   void installPayProfileSync()
   startIdeaPool()
+  startPlaceIdeas((name, by) => notify.add(`${by}加了「${name}」，到攻略投票`, 'info', 8000))
   startScope(text => notify.add(text, 'info', 10000))
   startMeet(m => notify.add(`${meetName(m.by)}約 ${whenText(m.at, new Date())} 在「${m.place}」集合`, 'info', 8000))
   startSecret({
@@ -403,7 +407,7 @@ onMounted(() => {
     notify.add('登入後就會自動開通 App 提供的 AI', 'info', 8000)
   }
   // 從 Claude 來的（授權、看修改）先讓他把事情做完，開場影片下次再播
-  if (!pendingInvite.code && !pendingPage.code && !pendingTrip.code && location.pathname !== '/connect' && !location.pathname.startsWith('/legal')) {
+  if (!pendingInvite.code && !pendingPage.code && !pendingTrip.code && location.pathname !== '/connect' && !location.pathname.startsWith('/legal') && location.pathname !== '/vote') {
     store.checkOnboarding()
     const now = new Date()
     if (shouldPlayFools({
