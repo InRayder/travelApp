@@ -38,8 +38,11 @@
               <font-awesome-icon icon="fa-solid fa-flag" class="text-[#E6B422]" />帶我走一圈
             </button>
             <button type="button" class="h-11 px-4 rounded-full bg-white border border-[#DCD4BF] text-sm font-bold inline-flex items-center gap-2" data-test="help-intro" @click="store.openOnboarding()">
-              <font-awesome-icon icon="fa-solid fa-circle-play" class="text-[#B8860B]" />看 68 秒開場影片
+              <font-awesome-icon icon="fa-solid fa-circle-play" class="text-[#B8860B]" />看 {{ INTRO_SECONDS }} 秒開場影片
             </button>
+            <router-link to="/recommend" class="h-11 px-4 rounded-full bg-white border border-[#DCD4BF] text-sm font-bold inline-flex items-center gap-2" data-test="help-recommend">
+              <font-awesome-icon icon="fa-solid fa-gift" class="text-[#B8860B]" />推薦給朋友
+            </router-link>
           </div>
         </header>
 
@@ -216,7 +219,7 @@ import ScrollRow from '../components/ScrollRow.vue'
 import VersionTag from '../components/fools/VersionTag.vue'
 import { useTripStore } from '../stores/trip'
 import { fools } from '../composables/useFools'
-import { HELP_SECTIONS, HELP_TAGS, allHelpFeatures, matchesHelp, type HelpTag } from '../data/helpContent'
+import { INTRO_SECONDS, HELP_SECTIONS, HELP_TAGS, allHelpFeatures, matchesHelp, type HelpTag } from '../data/helpContent'
 import { HELP_SHOTS } from '../data/helpShots'
 
 const appName = '阿琵出發'

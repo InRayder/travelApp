@@ -60,6 +60,7 @@ export const MENU_ITEMS: MenuItem[] = [
   { id: 'booklet', to: '/booklet', label: '口袋書', hint: '出發前印', icon: 'fa-solid fa-book-bookmark', group: 'out' },
   { id: 'share', to: '/share', label: '放進來', icon: 'fa-solid fa-share-from-square', group: 'io' },
   { id: 'takeout', to: '/takeout', label: '帶出去', icon: 'fa-solid fa-paper-plane', group: 'io' },
+  { id: 'recommend', to: '/recommend', label: '推薦給朋友', hint: '傳介紹影片', icon: 'fa-solid fa-gift', group: 'io' },
   { id: 'journal', to: '/journal', label: '旅行手札', hint: '路上自己貼', icon: 'fa-solid fa-book-open-reader', group: 'keep' },
   { id: 'recap', to: '/recap', label: '旅程回顧', hint: '回來後看', icon: 'fa-solid fa-images', group: 'keep' },
   { id: 'passport', to: '/passport', label: '旅行護照', icon: 'fa-solid fa-passport', group: 'keep' },

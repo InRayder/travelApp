@@ -1,4 +1,5 @@
-import { SCENES, TOTAL } from './scenes'
+import { lengthOf } from './films'
+import type { Scene } from './kit'
 
 /** 換幕時黃圈擴開的時間（秒） */
 const WIPE = .55
@@ -12,13 +13,14 @@ export interface Film {
 }
 
 /** 在 root 裡建好每一幕。插圖裡本來就會動的部分（眨眼、拍翅、下雨）交給 CSS，暫停時由外層的 if-paused 停住 */
-export function makeFilm(root: HTMLElement): Film {
-  const scenes = SCENES.map(s => {
+export function makeFilm(root: HTMLElement, list: Scene[]): Film {
+  const TOTAL = lengthOf(list)
+  const scenes = list.map(s => {
     const el = document.createElement('div')
-    el.className = `if-scene${s.big ? ' if-big' : ''}`
-    el.style.cssText = `background:${s.bg};color:${s.ink};display:none`
+    el.className = `if-scene${s.big ? ' if-big' : ''}${s.hot ? ' if-hot' : ''}`
+    el.style.cssText = `background:${s.bg};color:${s.ink};display:none${s.mark ? `;--mark:${s.mark}` : ''}`
     el.innerHTML = `<svg class="if-art" viewBox="0 0 400 500" preserveAspectRatio="xMidYMax meet" aria-hidden="true">${s.art()}</svg>`
-      + `<div class="if-txt"><p class="if-h">${s.title.map(l => `<span><b>${l}</b></span>`).join('')}</p>${s.sub ? `<p class="if-sub">${s.sub}</p>` : ''}${s.button ? `<button type="button" class="if-btn" data-test="intro-start">${s.button}</button>` : ''}</div>`
+      + `<div class="if-txt"><p class="if-h">${s.title.map((l, i) => `<span>${s.hot && i ? '<i class="if-mark"></i>' : ''}<b>${l}</b></span>`).join('')}</p>${s.sub ? `<p class="if-sub">${s.sub}</p>` : ''}${s.button ? `<button type="button" class="if-btn" data-test="intro-start">${s.button}</button>` : ''}</div>`
     root.append(el)
     const anims: Animation[] = []
     const add = (q: string, t: number, d: number, frames: PropertyIndexedKeyframes, easing: string, fill: FillMode, stagger = 0) =>
@@ -34,6 +36,7 @@ export function makeFilm(root: HTMLElement): Film {
       seen.add(q)
     }
     add('.if-h b', .2, .5, { transform: ['translateY(110%)', 'none'] }, OUT, 'both', .14)
+    add('.if-mark', .65, .35, { transform: ['scaleX(0)', 'none'] }, OUT, 'both')
     add('.if-sub', .75, .4, { opacity: [0, 1], transform: ['translateY(.6em)', 'none'] }, OUT, 'both')
     add('.if-btn', 1.8, .45, { opacity: [0, 1], transform: ['scale(.5)', 'none'] }, POP, 'both')
     return { s, el, anims, on: false, running: false }

@@ -24,7 +24,7 @@ describe('預設的選單', () => {
     const l = menuLayout(none, { ...opt, size: 3 })
     expect(l.more.map(g => [g.title, ids(g.items)])).toEqual([
       ['出門用', ['guides', 'checklist', 'conversation', 'ai-snap', 'booklet']],
-      ['放進來、帶出去', ['share', 'takeout']],
+      ['放進來、帶出去', ['share', 'takeout', 'recommend']],
       ['留作紀念', ['journal', 'recap', 'passport', 'wardrobe']],
       ['管理', ['trips', 'pages', 'help', 'settings']],
     ])

@@ -37,7 +37,7 @@ import { useTripListStore } from '../../stores/tripList'
 import { firstRun, type FirstChoice } from '../../services/firstRun'
 import { BOARD_TEXT, STILL_AT, airportArt, makeBoard, makeSky } from './airport'
 import HaveTrip from './HaveTrip.vue'
-import { TOTAL } from './scenes'
+import { TOTAL } from './films'
 import './first.css'
 
 const props = defineProps<{ still: boolean; busy?: boolean; /** 剛看完影片 */ watched?: boolean }>()
