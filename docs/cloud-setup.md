@@ -86,6 +86,8 @@
 4. **重新部署**：改了環境變數要重新部署才會生效（合併 PR 或在 Vercel 按 Redeploy）。
 5. 手機上打開主畫面的 App，重新整理一次拿到新版後再登入。
 
+有兩個正式網址（例如自訂網域 `apipitrip.com` 和原本的 `travel-app-psi-taupe.vercel.app`）時，第 1～3 步兩個都要加，第 1 步用逗號分開。先做第 2、3 步，再改第 1 步，不然新網址會登不進去。
+
 沒列在 `VITE_FIREBASE_AUTH_SELF_HOSTS` 的網址（例如 Vercel 預覽網址）照舊用 `xxx.firebaseapp.com` 登入，在一般瀏覽器分頁用彈出視窗即可。
 
 ## 7. 刪除帳號與使用者資料
