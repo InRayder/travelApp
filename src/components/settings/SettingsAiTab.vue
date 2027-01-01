@@ -25,7 +25,7 @@
           <input v-model="inviteCode" class="flex-1 min-w-0 p-2 rounded-lg bg-white border border-purple-200 text-sm uppercase tracking-widest outline-none focus:border-purple-400" placeholder="ABCD-2345" autocomplete="off" maxlength="12">
           <button type="submit" class="px-3 rounded-lg bg-purple-600 text-white text-xs font-bold disabled:opacity-50" :disabled="redeeming || !inviteCode.trim()">{{ redeeming ? '開通中…' : '開通' }}</button>
         </form>
-        <p class="text-xs leading-relaxed text-purple-800" data-test="ai-notice">滿 18 歲才能使用。按下 AI 功能時，會把那次需要的文字或照片送給 Google Gemini。AI 可能寫錯，請自己確認。開通會記下你的名字和 email，細節看<a href="/legal/privacy" target="_blank" class="font-bold underline">隱私權政策</a>。</p>
+        <p class="text-xs leading-relaxed text-purple-800" data-test="ai-notice">滿 18 歲才能使用。按下 AI 功能時，會把那次需要的文字或照片送給 Google Gemini。AI 可能寫錯，請自己確認。開通會記下你的名字和 email，細節看<LegalLink page="privacy" class="font-bold underline">隱私權政策</LegalLink>。</p>
         <p v-if="redeemError" class="text-[11px] text-red-600">{{ redeemError }}</p>
       </template>
       <p v-else class="text-[11px] text-purple-700">
@@ -159,6 +159,7 @@
 </template>
 
 <script setup lang="ts">
+import LegalLink from '../LegalLink.vue'
 import { ref, computed, watch } from 'vue'
 import { useTripStore } from '../../stores/trip'
 import { AI_MODEL_OPTIONS, DEFAULT_AI_MODEL, resolveAiModel, loadCachedModelOptions, saveCachedModelOptions, type CachedModelOptions } from '../../services/aiModels'
