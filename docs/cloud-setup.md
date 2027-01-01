@@ -76,13 +76,13 @@
 解法是讓登入流程走 App 自己的網址：`vercel.json` 把 `/__/auth/*` 轉給 `api/firebase-auth.js`，再由它轉給 Firebase。要做的設定：
 
 1. **Vercel**：Project → Settings → Environment Variables 新增
-   - `VITE_FIREBASE_AUTH_SELF_HOSTS` = 正式網址的網域，例如 `travel-app-psi-taupe.vercel.app`（有多個用逗號分隔），環境勾 Production。
+   - `VITE_FIREBASE_AUTH_SELF_HOSTS` = 正式網址的網域，例如 `apipitrip.com`（有多個用逗號分隔），環境勾 Production。
    - `VITE_FIREBASE_AUTH_DOMAIN` 維持原本的 `xxx.firebaseapp.com`，不用改。
 2. **Google Cloud Console**（跟 Firebase 同一個專案）：APIs & Services → Credentials → OAuth 2.0 Client IDs → 「Web client (auto created by Google Service)」
-   - Authorized JavaScript origins 加 `https://travel-app-psi-taupe.vercel.app`
-   - Authorized redirect URIs 加 `https://travel-app-psi-taupe.vercel.app/__/auth/handler`
+   - Authorized JavaScript origins 加 `https://apipitrip.com`
+   - Authorized redirect URIs 加 `https://apipitrip.com/__/auth/handler`
    - 按 Save，生效可能要等幾分鐘。
-3. **Firebase Console**：Authentication → 設定 → 授權網域，確認有 `travel-app-psi-taupe.vercel.app`。
+3. **Firebase Console**：Authentication → 設定 → 授權網域，確認有 `apipitrip.com`。
 4. **重新部署**：改了環境變數要重新部署才會生效（合併 PR 或在 Vercel 按 Redeploy）。
 5. 手機上打開主畫面的 App，重新整理一次拿到新版後再登入。
 
