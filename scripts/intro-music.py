@@ -1,7 +1,27 @@
-"""開場配樂：120 BPM、C 大調、34 小節（68 秒）。全部用程式合成，沒有用到別人的取樣。
-用法：python3 intro-music.py out.wav [風格]，風格：city 城市流行（預設，App 用這個）、uke 烏克麗麗口哨、cafe 咖啡館 bossa nova"""
+"""開場影片和分享影片的配樂：120 BPM、一小節 2 秒。全部用程式合成，沒有用到別人的取樣。
+用法：python3 intro-music.py out.wav [風格] [影片]
+風格：city 城市流行（預設，App 用這個）、uke 烏克麗麗口哨、cafe 咖啡館 bossa nova
+影片：intro 開場影片（預設）、play 分享影片「旅途中」、memory 分享影片「旅程結束後」
+幕的順序要跟 src/components/intro/films.ts、scripts/share-films/scenes.ts 一樣"""
 import numpy as np,sys,wave
-SR=44100;BPM=120;B=60/BPM;N=int(SR*70);STYLE=sys.argv[2] if len(sys.argv)>2 else 'city';rng=np.random.default_rng(7)
+STYLE=sys.argv[2] if len(sys.argv)>2 else 'city';FILM=sys.argv[3] if len(sys.argv)>3 else 'intro'
+SEQ={'intro':'mess logo ai claude vote rail ready pocket next rain meet park snap talk tax secret story games book recap collect year bye',
+ 'play':'bored logo next lot secret story games solo meet end','memory':'dusty logo recap actual book collect year end'}[FILM].split()
+# 每一幕的和弦，一個一小節
+CHORDS={'mess':'F G','bored':'F G','dusty':'F G','logo':'F G','ai':'F G','claude':'Em Am','vote':'F G','rail':'Em Am C','ready':'Dm G','pocket':'F G','next':'F E7','rain':'Am C','meet':'Dm G','park':'F G','snap':'F G Em Am',
+ 'talk':'Dm G','tax':'Em Am','secret':'Dm E7 Am','story':'F E7 Am','games':'F G','book':'F G C','recap':'F G Em','collect':'Am Dm G','year':'F G Am','bye':'G C','lot':'F G','solo':'Em Am C','actual':'Am C','end':'F G C'}
+if STYLE=='cafe':CHORDS|={'mess':'C Am','bored':'C Am','dusty':'C Am','logo':'Dm G','claude':'C Am','rail':'C Am Dm','snap':'F G C Am','tax':'C Am','recap':'C Am Dm','actual':'G C','year':'C Am Dm','solo':'Dm Am C'}
+# 安靜一點的幕：下雨、約集合；神祕一點的幕：祕密行動、昨天的旅人的信
+CALM={'next','rain','meet'} if FILM=='intro' else set();MYST={'secret','solo'}
+BARS=[];WHERE=[];AT={}
+for s in SEQ:
+    AT[s]=len(BARS)*2
+    for c in CHORDS[s].split():BARS.append(c);WHERE.append(s)
+LAST=len(BARS)-1;TOTAL=len(BARS)*2
+NIGHT={i for i,s in enumerate(WHERE) if s in CALM};SECRET={i for i,s in enumerate(WHERE) if s in MYST};quiet=NIGHT|SECRET
+FILL={3}|{i for i in range(4,LAST) if (i in quiet)!=(i+1 in quiet) and i+1 not in NIGHT}  # 換段前的小過門
+LIFT=max(SECRET,default=LAST//2)+1  # 從這裡開始主旋律多疊一層鐘琴
+SR=44100;BPM=120;B=60/BPM;N=int(SR*(TOTAL+2));rng=np.random.default_rng(7)
 L=np.zeros(N);R=np.zeros(N)
 def hz(m):return 440*2**((m-69)/12)
 def put(x,t,g=1,pan=0):
@@ -50,10 +70,8 @@ def shutter():
     return x/np.abs(x).max()
 def whoosh(d=.5):
     n=int(d*SR);t=np.linspace(0,1,n);x=np.convolve(rng.normal(size=n),np.ones(9)/9,'same');return x*np.sin(np.pi*t)**2
-CH={'C':(67,60,64,72),'G':(67,62,67,71),'Am':(69,60,64,69),'F':(69,60,65,69),'Dm':(69,62,65,69),'E7':(68,62,64,71)}
-RT={'C':48,'G':43,'Am':45,'F':41,'Dm':50,'E7':40}
-NIGHT=range(15,19);SECRET=range(23,26)  # 下雨、約集合那兩幕安靜一點；祕密行動神祕一點
-prog=['C','C','F','G']+['C','G','Am','F','C','G']+['Am','F','G','C','G']+['Am','F','Dm','G']+['C','G','Am','F']+['Am','E7','Am']+['F','G','C']+['F','Dm','G']+['G','C']  # 34 小節
+CH={'C':(67,60,64,72),'G':(67,62,67,71),'Am':(69,60,64,69),'F':(69,60,65,69),'Dm':(69,62,65,69),'E7':(68,62,64,71),'Em':(67,64,67,71)}
+RT={'C':48,'G':43,'Am':45,'F':41,'Dm':50,'E7':40,'Em':40}
 # 旋律：(拍, 音, 長度拍)
 M1=[(0,79,.5),(.5,76,.5),(1,79,1),(2.5,81,.5),(3,79,1)];M2=[(0,74,.5),(.5,76,.5),(1,79,1),(2.5,76,.5),(3,74,1)]
 M3=[(0,72,.5),(.5,76,.5),(1,81,1),(2.5,79,.5),(3,76,1)];M4=[(0,77,.5),(.5,76,.5),(1,72,1),(2,74,.5),(2.5,76,.5),(3,74,1)]
@@ -61,7 +79,7 @@ def strum(c,t,up=False,g=1):
     ns=CH[c][::-1] if up else CH[c]
     for i,m in enumerate(ns):put(pluck(m,.9),t+i*.011,.16*g,-.25+.1*i)
 def uke(b,c):
-    T=b*4*B;last=b==33
+    T=b*4*B;last=b==LAST
     if b<2:   # 開頭：只有零星撥弦，有點迷路
         for q,i in((0,1),(1.5,2),(2,3),(3.5,0)):put(pluck(CH[c][i],1.2),T+q*B,.3,-.1)
         if b==1:put(whoosh(.9),T+3*B,.25)
@@ -132,7 +150,7 @@ def ending(c,T,tone,g):
     for i,m in enumerate((84,88,91,95)):put(glock(m,2),T+i*.07,.13,.2)
 def cafe(b,c):
     T=b*4*B;ch=JZ[c]
-    if b==33:ending(c,T,nylon,.2);put(bass(JR[c],1.6),T,.5);return
+    if b==LAST:ending(c,T,nylon,.2);put(bass(JR[c],1.6),T,.5);return
     if b<2:
         for q,i in((0,0),(1.5,1),(2.5,3)):put(nylon(ch[i],1.6),T+q*B,.26,-.1)
         if b==1:put(whoosh(.9),T+3*B,.2)
@@ -156,7 +174,7 @@ def cafe(b,c):
         else:put(flute(m,d*B*.95),T+q*B,.16,.05)
 def city(b,c):
     T=b*4*B;ch=JZ[c];night=b in NIGHT or b in SECRET
-    if b==33:ending(c,T,epiano,.17);put(sbass(JR[c],1.4),T,.4);put(kick(),T,.4);return
+    if b==LAST:ending(c,T,epiano,.17);put(sbass(JR[c],1.4),T,.4);put(kick(),T,.4);return
     if b<2:
         for q,i in((0,0),(1.5,1),(2.5,3)):put(epiano(ch[i],1.8),T+q*B,.2,-.1)
         if b==1:put(whoosh(.9),T+3*B,.25)
@@ -174,43 +192,82 @@ def city(b,c):
             for q in(1,3):put(snare(),T+q*B,.17,.05)
     if b>=8 or b<4:
         for s in range(16):put(arp(ch[(0,1,2,3,2,1,3,2)[s%8]]+12),T+s*B/4,.035 if b>=8 else .05,.5 if s%2 else -.5)
-    if b in(3,18,22,25):
-        for i in range(4):put(snare(),T+(3+i/4)*B,.07+.03*i)   # 換段前的小過門
+    if b in FILL:
+        for i in range(4):put(snare(),T+(3+i/4)*B,.07+.03*i)
     if b>=4:
         for q,m,d in CITY[c][(b//4)%2]:
             if night:put(epiano(m,1.4),T+q*B,.16,.15)
             else:
                 put(lead(m,d*B*.95),T+q*B,.16,.05)
-                if b>=26:put(glock(m,.7),T+q*B,.045,.35)
-prog2={'cafe':['C','Am','Dm','G']+['Dm','G','C','Am','Dm','G']+['C','Am','E7','Dm','G']+['Dm','E7','Am','Am']+['Dm','G','C','Am']+['Dm','E7','Am']+['F','G','C']+['Am','Dm','G']+['G','C'],
- 'city':['F','G','F','G']+['F','G','Em','Am','F','G']+['Em','Am','C','F','G']+['F','E7','Am','C']+['F','G','Em','Am']+['Dm','E7','Am']+['F','G','C']+['Am','Dm','G']+['G','C']}
+                if b>=LIFT:put(glock(m,.7),T+q*B,.045,.35)
 play={'uke':uke,'cafe':cafe,'city':city}[STYLE]
-P34=prog2.get(STYLE,prog);assert len(P34)==34
-for b,c in enumerate(P34):play(b,c)
-# 對畫面的音效（秒）
-for t in(4,8,12,16,20,26,30,34,38,46,52,58,64):put(whoosh(.45),t-.25,.16)
-for i in range(5):put(glock(91),8.3+i*.24,.07,-.3)   # 五個泡泡
-put(glock(88,.6),12.35,.08,-.2);put(glock(96),14.6,.12,.2)  # 說一句話、建立行程
-for i in range(6):put(glock((88,91,93,96,98,100)[i],.6),17.2+i*.2,.05,.2)  # 愛心
-for t,m in((20.5,84),(21.1,88),(21.8,91)):put(glock(m),t,.1,-.2)  # 三站
-for t in(27.05,27.5):put(whoosh(.3),t,.14)  # 折紙
-for t,m in((27.85,88),(28.35,91),(28.5,95)):put(glock(m,.8),t,.09,.2)  # 三本小書
-put(glock(96),32.5,.12)  # 到了
-for t,m in((34.3,88),(35.5,93),(35.85,96)):put(glock(m,.7),t,.09,.2)  # 傳訊息、到了
-put(shutter(),39,.35);put(glock(100),44.55,.12,.2);put(glock(103),44.8,.12,.3)
-for i in range(4):put(glock((88,91,93,96)[i],.6),40.85+i*.25,.07,.2)  # 菜單備註
-put(stamp(),47.25,.5);put(whoosh(.5),47.8,.14)  # 蠟封裂開、抽出信紙
-for i,m in enumerate((81,84,88,93)):put(glock(m,1.2),50+i*.07,.1,.2)  # 臥底是你
-put(stamp(),55,.6)
-for i in range(6):put(stamp(),58.7+i*.3,.22)  # 六張貼紙貼上去
-for i,m in enumerate((88,93,100)):put(glock(m,.8),60.7+i*.09,.09,.2)  # 升金框
-for t in(61.5,62.5):put(glock(93,.7),t,.08,-.2);put(glock(100,.7),t+.1,.08,.2)  # 換裝
+for b,c in enumerate(BARS):play(b,c)
+# 對畫面的音效：每一幕自己從 0 秒算起
+def g_(t,m,g=.1,p=.2,d=.8):put(glock(m,d),t,g,p)
+def cue(s,T):
+    if s=='ai':
+        for i in range(5):g_(T+.3+i*.24,91,.07,-.3,1.3)  # 五個泡泡
+    elif s=='claude':g_(T+.35,88,.08,-.2);g_(T+2.6,96,.12)  # 說一句話、建立行程
+    elif s=='vote':
+        for i in range(6):g_(T+1.2+i*.2,(88,91,93,96,98,100)[i],.05)  # 愛心
+    elif s=='rail':
+        for t,m in((.5,84),(1.1,88),(1.8,91)):g_(T+t,m,.1,-.2)  # 三站
+    elif s=='ready':
+        for i in range(3):g_(T+1+i*.3,(84,88,91)[i],.08,-.2)  # 打勾
+        for i in range(3):g_(T+2.55+i*.25,(93,96,98)[i],.07,.3)  # 複製
+    elif s=='pocket':
+        for t in(1.05,1.5):put(whoosh(.3),T+t,.14)  # 折紙
+        for t,m in((1.85,88),(2.35,91),(2.5,95)):g_(T+t,m,.09)  # 三本小書
+    elif s=='next':g_(T+2.5,96,.12)  # 到了
+    elif s=='rain':put(whoosh(.5),T+2,.14);g_(T+2.8,91,.1);g_(T+2.95,96,.1)  # 對調
+    elif s=='meet':
+        for t,m in((.3,88),(1.5,93),(1.85,96)):g_(T+t,m,.09)  # 傳訊息、到了
+    elif s=='park':put(stamp(),T+1.6,.3);g_(T+2,93,.1)  # 關上置物櫃
+    elif s=='snap':
+        put(shutter(),T+1,.35);g_(T+6.55,100,.12);g_(T+6.8,103,.12,.3)
+        for i in range(4):g_(T+2.85+i*.25,(88,91,93,96)[i],.07)  # 菜單備註
+    elif s=='talk':g_(T+1.35,88,.1,.3);g_(T+2.5,96,.12)  # 唸出來、沒有
+    elif s=='tax':
+        for i in range(3):g_(T+2+i*.35,(88,91,96)[i],.1)
+    elif s=='secret':
+        put(stamp(),T+1.25,.5);put(whoosh(.5),T+1.8,.14)  # 蠟封裂開、抽出信紙
+        for i,m in enumerate((81,84,88,93)):g_(T+4+i*.07,m,.1,.2,1.2)  # 臥底是你
+    elif s=='story':
+        for i in range(6):put(stamp(),T+1.12+i*.38,.24)  # 六張郵票
+        put(whoosh(.5),T+3.6,.14)
+        for i,m in enumerate((84,88,91,96)):g_(T+4+i*.07,m,.1,.2,1.2)  # 海報
+    elif s=='games':
+        for i in range(9):g_(T+1.6+i*.167,(79,81,84,86,88,91,93,96,98)[i],.05,(-1)**i*.3,.4)
+        g_(T+3.1,100,.1)
+    elif s=='book':put(stamp(),T+3,.6)
+    elif s=='recap':
+        for i in range(6):g_(T+1.5+i*.35,(81,84,86,88,91,93)[i],.08,-.3+i*.12)  # 足跡一站一站點亮
+        for t in(3.5,3.75):put(whoosh(.3),T+t,.12)
+        g_(T+4.5,96,.1)
+    elif s=='collect':
+        for i in range(6):put(stamp(),T+.7+i*.3,.22)  # 六張貼紙貼上去
+        for i,m in enumerate((88,93,100)):g_(T+2.7+i*.09,m,.09)  # 升金框
+        for t in(3.5,4.5):g_(T+t,93,.08,-.2);g_(T+t+.1,100,.08)  # 換裝
+    elif s=='year':
+        put(whoosh(.5),T+.3,.14);put(whoosh(.3),T+1.3,.12);put(whoosh(.3),T+1.6,.12)
+        for i,m in enumerate((88,93,100)):g_(T+3.4+i*.09,m,.09)
+    elif s=='lot':
+        for i in range(8):put(rim(),T+.75+i*.1,.14,(-1)**i*.3)  # 搖籤筒
+        for i,m in enumerate((88,93,100)):g_(T+1.95+i*.09,m,.1)  # 抽到了
+    elif s=='solo':
+        put(stamp(),T+1.1,.3);put(whoosh(.5),T+1.8,.14);g_(T+4.4,84,.1,.2,1.3);g_(T+4.6,91,.1,.2,1.3)
+    elif s=='bored':put(whoosh(.5),T+3.3,.16)
+    elif s=='actual':
+        for i in range(4):g_(T+1.5+i*.25,(84,88,91,93)[i],.08)
+for s in SEQ:
+    if AT[s]:put(whoosh(.45),AT[s]-.25,.16)
+    cue(s,AT[s])
 # 一點點空間感
 for X in(L,R):
     d=np.zeros(N)
     for ms,g in((37,.13),(61,.09),(97,.06)):k=int(ms*SR/1000);d[k:]+=X[:-k]*g
     X+=d
-S=np.stack([L,R],1);S[int(68.6*SR):]*=np.linspace(1,0,N-int(68.6*SR))[:,None]
+S=np.stack([L,R],1);cut=int((TOTAL+.6)*SR);S[cut:]*=np.linspace(1,0,N-cut)[:,None]
 # 手機喇叭放不出的超低音拿掉，免得喇叭破音
 F=np.fft.rfft(S,axis=0);f=np.fft.rfftfreq(N,1/SR);F[f>14000]=0;S=np.fft.irfft(F*(1/np.sqrt(1+(75/np.maximum(f,1))**4))[:,None],N,axis=0)
 # 只把太大聲的瞬間慢慢壓下來（不用削波，削波聽起來會沙沙破破的）
@@ -218,4 +275,4 @@ S/=np.abs(S).max();H=441;pk=np.abs(S).max(1);pk=np.pad(pk,(0,-N%H)).reshape(-1,H
 g=np.minimum(1,.5/np.maximum(pk,1e-6));g=np.array([g[max(0,i-3):i+4].min() for i in range(len(g))])
 g=np.convolve(np.pad(g,3,'edge'),np.ones(7)/7,'valid');S*=np.interp(np.arange(N),np.arange(len(g))*H+H/2,g)[:,None];S*=.6/np.abs(S).max()
 w=wave.open(sys.argv[1],'wb');w.setnchannels(2);w.setsampwidth(2);w.setframerate(SR);w.writeframes((S*32767).astype('<i2').tobytes())
-seg=[20*np.log10(np.sqrt((S[int(a*SR):int((a+2)*SR)]**2).mean())+1e-9) for a in range(0,70,2)];print([round(x,1) for x in seg])
+seg=[20*np.log10(np.sqrt((S[int(a*SR):int((a+2)*SR)]**2).mean())+1e-9) for a in range(0,TOTAL+2,2)];print([round(x,1) for x in seg])

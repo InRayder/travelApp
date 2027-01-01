@@ -21,7 +21,7 @@
 
 - 平常只加最後一碼，見上面。一整批功能做完、repo 擁有者說要發布大版本時，才加中間那碼（0.17.x → 0.18.0），CHANGELOG 用一句話寫這版的主題。
 - major.minor 變了時，對照 CHANGELOG 把 `src/data/helpContent.ts` 整份對過一次，再把 `HELP_REVIEWED_FOR` 改成新版號（沒改測試會失敗）。
-- major.minor 變了時，也看一次開場影片（`src/components/intro/scenes.ts`）：演到的功能有沒有改名、改樣子或拿掉，有沒有值得放進去的新功能。總長維持 69 秒以內，總長變了要改 `scripts/intro-music.py` 重新產生配樂。小版本不用管影片。
+- major.minor 變了時，也看一次開場影片（`src/components/intro/scenes.ts`）：演到的功能有沒有改名、改樣子或拿掉，有沒有值得放進去的新功能。順序在 `films.ts`，總長 110 秒，不要超過 2 分鐘。順序或長度變了，`scripts/intro-music.py` 的 `SEQ` 要一起改，重新產生配樂。「推薦給朋友」的三支分享影片（`public/share-film/`）也看一次，重做方法在 `docs/features/00-onboarding.md`。小版本不用管影片。
 
 ## 寫作
 

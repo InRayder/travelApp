@@ -42,7 +42,8 @@ import { onBeforeUnmount, onMounted, ref, shallowRef } from 'vue'
 import { useDynamicZIndex } from '../../composables/useZIndex'
 import type { FirstChoice } from '../../services/firstRun'
 import FirstScreen from './FirstScreen.vue'
-import { SCENES, TOTAL, coverArt } from './scenes'
+import { coverArt } from './scenes'
+import { SCENES, TOTAL } from './films'
 import { makeFilm, type Film } from './film'
 import { makeMusic, type Music } from './music'
 import '@fontsource/huninn/400.css'
@@ -120,7 +121,7 @@ function depart(quiet: boolean) {
 }
 function startFilm() {
   step.value = 'film'
-  if (filmEl.value && !film.value) film.value = makeFilm(filmEl.value)
+  if (filmEl.value && !film.value) film.value = makeFilm(filmEl.value, SCENES)
   if (still) return flip(0)
   t = 0
   draw()

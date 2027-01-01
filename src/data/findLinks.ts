@@ -25,6 +25,7 @@ export const FIND_LINKS: Record<string, FindLink> = {
   ...Object.fromEntries([
     ...page('/accounting', 'fa-solid fa-calculator', ['tax-refund-list', 'expense-stats', 'budget', 'settle', 'pay-accounts']),
     ...page('/takeout', 'fa-solid fa-paper-plane', ['calendar-feed', 'day-wallpaper', 'wallpaper-daily', 'trip-link', 'line-share', 'day-route']),
+    ...page('/recommend', 'fa-solid fa-gift', ['share-film']),
     ...page('/checklist', 'fa-solid fa-list-check', ['checklist-template', 'checklist-owner']),
     ...page('/conversation', 'fa-solid fa-comments', ['phrases', 'translate']),
     ...page('/guides', 'fa-solid fa-book-open', ['guide-past', 'votes']),

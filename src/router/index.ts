@@ -88,6 +88,12 @@ const router = createRouter({
             component: () => import('../views/TakeoutView.vue')
         },
         {
+            // 推薦給朋友：勾朋友在乎的事，挑一支介紹影片傳出去
+            path: '/recommend',
+            name: 'recommend',
+            component: () => import('../views/RecommendView.vue')
+        },
+        {
             // 從 Claude 按「連接」來的授權頁，以及看它們提的修改
             path: '/connect',
             name: 'connect',
