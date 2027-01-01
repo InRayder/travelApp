@@ -40,7 +40,7 @@ describe('推薦給朋友', () => {
   })
 
   it('每支影片的幕，配樂也照一樣的順序', () => {
-    const py = readFileSync('scripts/intro-music.py', 'utf8')
+    const py = readFileSync('scripts/share-films/music.py', 'utf8')
     for (const id of ['play', 'memory']) expect(py).toContain(`'${SHARE[id].map(s => s.id.replace(/^end-.*/, 'end')).join(' ')}'`)
   })
 
