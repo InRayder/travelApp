@@ -1,62 +1,19 @@
-/** 開場影片的內容：14 幕 68 秒，配樂 120 BPM（一小節 2 秒，換幕都落在小節頭，要改時間請連 scripts/intro-music.py 一起改）。
- * 插圖座標 400×500，下緣貼齊畫面底部；背景往四周多畫，直式橫式都蓋得滿。阿琵和場景沿用 App 的插圖。 */
+/** 開場影片原本的 14 幕。誰先誰後、哪支影片用哪幾幕在 films.ts，新加的在 scenesMore.ts。插圖和場景沿用 App 的。 */
 import { TD_BOOK, TD_CAMERA, TD_PALS, TD_PURSE, TD_RAINY, TD_TRAIN } from '../today/art'
 import { AP_CHEER, AP_FLYING, AP_LOST, AP_SITTING } from '../mascot/apei'
 import { doll, envBack, envFlap, envPocket, own, waxSeal } from '../secret/art'
 import { dollInner, wearThumb } from '../mascot/doll'
 import { badgeSvg } from '../../utils/badgeSvg'
 import type { Outfit } from '../../utils/wardrobe'
-
-/** [選擇器, 開始秒, 長度秒, 影格, 緩動] */
-export type Move = [string, number, number, PropertyIndexedKeyframes, string]
-export interface Scene {
-  id: string
-  /** 開始、長度（秒） */
-  t: number
-  d: number
-  /** 這一幕畫面最完整的時間，「減少動態效果」時拿來當靜態圖 */
-  key: number
-  bg: string
-  ink: string
-  big?: boolean
-  title: string[]
-  sub?: string
-  button?: string
-  art: () => string
-  moves: Move[]
-}
+import { INK, at, k, T, R, P, C, ground, cloud, heart, tick, plane, put, suitcase, pal, E, pop, drop, go, show, press, W, RED, MU, NAVY, type Move, type SceneDraft } from './kit'
 
 /** 電車單獨一台；大樓和鐵軌單獨一段，橫式畫面往左補 */
 const trainAt = TD_TRAIN.lastIndexOf('<g', TD_TRAIN.indexOf('td-rattle'))
 const TRAIN_ONLY = TD_TRAIN.slice(trainAt, TD_TRAIN.indexOf('<path d="M456 192l110'))
 const NIGHT_BACK = TD_TRAIN.slice(TD_TRAIN.indexOf('<g style="--p:-600px'), trainAt)
 
-const INK='#2E2C29',W='#FFFDF6',RED='#D64045',MU='#E6B422',NAVY='#2B4A6F';
-const at=(x:number,y:number,s:number,i:string,r=0)=>`<g transform="translate(${x} ${y}) rotate(${r}) scale(${s})">${i}</g>`;
-const k=(c:string,i:string)=>`<g class="if-k ${c}">${i}</g>`; // 會動的一組，支點在自己中心
-const T=(x:number,y:number,t:string,z=16,f=INK,a='start')=>`<text x="${x}" y="${y}" font-size="${z}" fill="${f}" text-anchor="${a}">${t}</text>`;
-export const R=(x:number,y:number,w:number,h:number,f:string,r=0,o='')=>`<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="${r}" fill="${f}" ${o}/>`;
-const P=(d:string,f='none',s='',w=4,o='')=>`<path d="${d}" fill="${f}" ${s?`stroke="${s}" stroke-width="${w}" stroke-linecap="round" stroke-linejoin="round"`:''} ${o}/>`;
-const C=(x:number,y:number,r:number,f:string)=>`<circle cx="${x}" cy="${y}" r="${r}" fill="${f}"/>`;
-const ground=(y:number,f:string)=>R(-1600,y,3600,1500,f);
-const cloud=(x:number,y:number,s:number)=>at(x,y,s,`<path d="M8 26a11 11 0 0 1 2-22 16 16 0 0 1 29-3 12 12 0 0 1 17 10 8 8 0 0 1 0 15z" fill="${W}"/>`);
-const heart=(x:number,y:number,s:number)=>at(x,y,s,P('M0 7C-14-3-9-13-3-11 0-10 0-7 0-7s0-3 3-4c6-2 11 8-3 18z',RED));
-const tick=(x:number,y:number,s=1)=>at(x,y,s,C(0,0,13,'#5E8C52')+P('M-6 0l4 5 8-9','none',W,3.6));
-const plane=(x:number,y:number,s:number)=>at(x,y,s,P('M-46 4c0-7 8-10 18-10h42c16 0 30 6 34 12-6 7-18 9-34 9h-40c-12 0-20-4-20-11z',W)+P('M-44 2l-10-22h11l16 16z',RED)+P('M-4 4l-20 26h13L18 6z','#D8D2C4')+P('M30 0c6 0 11 2 14 5H30z','#5B84B1')+C(-14,2,2.4,'#5B84B1')+C(-4,2,2.4,'#5B84B1')+C(6,2,2.4,'#5B84B1')+C(16,2,2.4,'#5B84B1'));
-const put=(svg:string,x:number,y:number,w:number,h:number)=>svg.replace(/^<svg /,`<svg x="${x}" y="${y}" width="${w}" height="${h}" preserveAspectRatio="xMidYMax meet" `);
-const suitcase=R(56,242,246,60,'#2F6E9E',14)+P('M56 262h246','none','#235A85',5)+P('M96 244v56M262 244v56','none','#7B4A3A',12,'style="stroke-linecap:butt"')+C(80,304,8,INK)+C(278,304,8,INK)+P('M70 196h218a14 14 0 0 1 14 14v32H56v-32a14 14 0 0 1 14-14z','#3A80B3')+P('M96 196v46M262 196v46','none','#7B4A3A',12,'style="stroke-linecap:butt"')+P('M160 242h38v8a6 6 0 0 1-6 6h-26a6 6 0 0 1-6-6z',MU);
-const pal=(s:string,c:string)=>s.replace(/#E6B422/g,c);
-
-const E={out:'cubic-bezier(.2,.8,.2,1)',back:'cubic-bezier(.3,1.7,.5,1)',in:'cubic-bezier(.6,0,.9,.4)',io:'cubic-bezier(.6,0,.3,1)',lin:'linear'};
-/* 常用動作：[選擇器, 開始秒, 長度秒, 影格, 緩動] */
-const pop=(q:string,t:number,d=.45):Move=>[q,t,d,{transform:['scale(0)','scale(1)'],opacity:[0,1]},E.back];
-const drop=(q:string,t:number,y=-60,d=.5):Move=>[q,t,d,{transform:[`translateY(${y}px)`,'none'],opacity:[0,1]},E.back];
-const go=(q:string,t:number,d:number,a:string,b:string,e=E.io):Move=>[q,t,d,{transform:[a,b]},e];
-const show=(q:string,t:number,d=.2):Move=>[q,t,d,{opacity:[0,1]},E.lin];
-const press=(q:string,t:number):Move=>[q,t,.3,{transform:['none','scale(.86)','none']},E.io];
-
-export const SCENES:Scene[]=[
-{id:'mess',t:0,d:4,key:2.6,bg:'#F3E7CA',ink:INK,title:['想去的地方','都散在截圖裡？'],
+export const BASE: SceneDraft[] = [
+{id:'mess',d:4,key:2.6,bg:'#F3E7CA',ink:INK,title:['想去的地方','都散在截圖裡？'],
  art(){const it=(c:string,x:number,y:number,r:number,i:string)=>at(x,y,1,k('it '+c,i),r);
   return ground(436,'#E3CF9C')+at(92,238,1,AP_LOST)
  +it('i1',20,60,-9,R(0,0,72,118,INK,12)+R(5,6,62,106,'#CFE6EE',8)+C(48,34,10,'#F6CF57')+P('M5 78c18-16 40-16 62-2v28a8 8 0 0 1-8 8H13a8 8 0 0 1-8-8z','#8FA177')+T(36,102,'截圖 128',10,W,'middle'))
@@ -67,14 +24,14 @@ export const SCENES:Scene[]=[
  +it('i6',356,278,10,P('M0-34a26 26 0 0 1 26 26c0 18-26 42-26 42s-26-24-26-42a26 26 0 0 1 26-26z',RED)+C(0,-8,10,W));},
  moves:[...[1,2,3,4,5,6].map((i,n)=>pop('.i'+i,.45+n*.42)),...[1,2,3,4,5,6].map((i,n):Move=>[`.i${i}`,3.35+n*.04,.4,{transform:['none',`translate(${[170,40,-110,-140,170,-170][n]}px,${[300,330,190,310,140,110][n]}px) scale(.05)`],opacity:[1,1]},E.in])]},
 
-{id:'logo',t:4,d:4,key:2.2,bg:'#CFE6EE',ink:INK,big:true,title:['阿琵出發'],sub:'揪朋友，一起走一趟',
+{id:'logo',d:4,key:2.2,bg:'#CFE6EE',ink:INK,big:true,title:['阿琵出發'],sub:'揪朋友，一起走一趟',
  art(){return ground(410,'#7FB2D6')+P('M-1600 410h3600','none','#A9D3DD',10)+P('M250 412c20-40 60-54 96-40 40-22 90-6 110 40z','#8FA177')+P('M-120 412c30-30 70-30 110 0z','#A9C48F')
   +`<g style="--p:-420px;animation:ap-drift 16s linear infinite">${cloud(20,70,1.5)+cloud(300,160,1.1)+cloud(440,70,1.5)+cloud(720,160,1.1)+cloud(-120,160,1.1)}</g>`
   +P('M-1600 452C-300 452 30 420 110 280','none',MU,9,'pathLength="1" stroke-dasharray="1" class="ln"')
   +k('pl',plane(76,96,1.1))+k('ap',at(96,150,1,`<g class="ap-lift">${AP_FLYING}</g>`,-8));},
  moves:[['.ln',.1,1.1,{strokeDashoffset:[1,0]},E.out],go('.ap',.1,1.3,'translate(-1000px,300px)','none',E.out),go('.pl',.5,1.6,'translate(-1050px,60px)','none',E.out),go('.ap',3.3,.7,'none','translate(420px,-160px)',E.in),go('.pl',3.2,.8,'none','translate(480px,-80px)',E.in)]},
 
-{id:'ai',t:8,d:4,key:3.4,bg:NAVY,ink:W,title:['回答 5 題','AI 排好整趟'],sub:'不想用 AI，也能五步自己排',
+{id:'ai',d:4,key:3.4,bg:NAVY,ink:W,title:['回答 5 題','AI 排好整趟'],sub:'不想用 AI，也能五步自己排',
  art(){const tk=(c:string,y:number,d:string,p:string,t1:string,t2:string)=>k('tk '+c,R(28,y,344,84,W,12)+C(28,y+42,10,NAVY)+C(372,y+42,10,NAVY)+P(`M112 ${y+12}v60`,'none','#D8D2C4',3,'stroke-dasharray="1 8"')+T(70,y+36,'Day',15,'#8A857A','middle')+T(70,y+63,d,27,INK,'middle')+T(128,y+36,p,21)+T(128,y+63,t1,14,'#6B655B')+T(260,y+63,t2,14,'#6B655B'))+k('ck'+c.slice(-1),tick(340,y+26,1.05));
   const chip=(c:string,x:number,y:number,w:number,t:string,f:string)=>k('cp '+c,R(x,y,w,38,f,19)+T(x+w/2,y+26,t,18,INK,'middle'));
   return ground(456,'#223C5B')+tk('t1',110,'1','福岡','11:40 抵達','¥3,960')+tk('t2',206,'2','由布院','9:15 出發','¥5,200')+tk('t3',302,'3','門司港','10:05 出發','¥4,100')
@@ -83,7 +40,7 @@ export const SCENES:Scene[]=[
  moves:[...[1,2,3,4,5].map((i,n)=>pop('.c'+i,.25+n*.24,.35)),...[1,2,3,4,5].map((i,n):Move=>[`.c${i}`,1.7+n*.04,.35,{transform:['none','translateY(130px) scale(.4)'],opacity:[1,0]},E.in]),
   ...[1,2,3].map((i,n)=>drop('.t'+i,1.85+n*.25,-90)),...[1,2,3].map((i,n)=>pop('.ck'+i,2.25+n*.25,.3)),go('.ap',.2,.6,'translateY(180px)','none',E.back)]},
 
-{id:'claude',t:12,d:4,key:3.4,bg:'#F2C9A0',ink:INK,title:['跟 Claude 聊聊','也能排好一趟'],sub:'訂單、收據、會話句，也能請它放進來',
+{id:'claude',d:4,key:3.4,bg:'#F2C9A0',ink:INK,title:['跟 Claude 聊聊','也能排好一趟'],sub:'訂單、收據、會話句，也能請它放進來',
  art(){// 左右兩句話，再送來整趟：看過、按「建立行程」才會有
   const day=(i:number,n:string,t:string)=>k('dy y'+i,R(18,0+i*50,308,42,'#F3EBD8',10)+T(32,27+i*50,'Day '+(i+1),15,'#8A857A')+T(92,28+i*50,n,18)+T(312,27+i*50,t,14,'#6B655B','end'));
   return ground(462,'#D9A673')
@@ -95,7 +52,7 @@ export const SCENES:Scene[]=[
   +k('ok',R(170,366,200,44,W,20)+P('M180 384l-18 14 26 2z',W)+T(270,395,'看過、按了才會建立',18,INK,'middle'));},
  moves:[['.me',.3,.4,{transform:['translate(80px,20px) scale(.4)','none'],opacity:[0,1]},E.back],drop('.pg',.95,60),...[0,1,2].map((i):Move=>['.y'+i,1.3+i*.22,.35,{transform:['translateX(-40px)','none'],opacity:[0,1]},E.out]),pop('.bt',2),press('.bt',2.55),go('.ap',.4,.5,'translateY(200px)','none',E.back),pop('.ok',2.75,.35)]},
 
-{id:'vote',t:16,d:4,key:2.7,bg:'#F2B8A8',ink:INK,title:['想去哪？','大家一起投票'],sub:'兩個人同時改，也會合在一起',
+{id:'vote',d:4,key:2.7,bg:'#F2B8A8',ink:INK,title:['想去哪？','大家一起投票'],sub:'兩個人同時改，也會合在一起',
  art(){const cd=(c:string,x:number,y:number,n:string,v:string,b:string)=>k('cd '+c,at(x,y,1,R(0,0,112,140,W,10)+b+T(12,104,n,18)+heart(20,124,.9)+T(34,129,v,15,RED)));
   const sky=(f:string,i:string)=>R(7,7,98,72,f,6)+i;
   return cd('c1',12,40,'由布院','3 票',sky('#A9D3DD',P('M7 70l28-34 18 18 16-22 36 40v1a6 6 0 0 1-6 6H13a6 6 0 0 1-6-6z','#8FA177')+C(88,24,7,'#F6CF57')))
@@ -107,7 +64,7 @@ export const SCENES:Scene[]=[
  moves:[...[1,2,3].map((i,n):Move=>[`.td-p${i}`,.3+n*.3,.5,{transform:['translateY(92px)','none']},E.back]),['.td-heart',.1,.1,{opacity:[0,0]},E.lin],...[1,2,3].map((i,n)=>drop('.c'+i,.25+n*.18,-70)),
   ...[0,1,2,3,4,5].map((i):Move=>[`.h${i}`,1.2+i*.2,.8,{transform:['translateY(20px) scale(.4)',`translate(${[-20,0,30,-30,-110,-170][i]}px,-150px) scale(1)`],opacity:[0,1,1,0]},E.out]),go('.c1',2.4,.35,'none','scale(1.13)',E.back),pop('.ad',2.5)]},
 
-{id:'rail',t:20,d:6,key:4.4,bg:'#F3CE7A',ink:INK,title:['怎麼搭、幾點到','都接好了'],sub:'周遊券划不划算，也幫你算',
+{id:'rail',d:6,key:4.4,bg:'#F3CE7A',ink:INK,title:['怎麼搭、幾點到','都接好了'],sub:'周遊券划不划算，也幫你算',
  art(){const st=(c:string,x:number,y:number,n:string,t:string)=>k('st '+c,C(x,y,13,W)+C(x,y,7,RED))+k('sn '+c+'n',T(x+24,y-1,n,20)+T(x+24,y+20,t,14,'#7A5B14'));
   const line='M-1600 36H22Q50 36 50 64V432';
   return P(line,'none','#C99A3A',16)+P(line,'none',W,7,'pathLength="1" stroke-dasharray="1" class="ln"')
@@ -117,7 +74,7 @@ export const SCENES:Scene[]=[
   +ground(440,'#C98F3C')+R(-1600,432,3600,10,INK)+k('tr',at(-62,216,1.02,TRAIN_ONLY));},
  moves:[['.ln',.2,2.2,{strokeDashoffset:[1,0]},E.io],pop('.s1',.5),show('.s1n',.6),pop('.s2',1.1),show('.s2n',1.2),pop('.s3',1.8),show('.s3n',1.9),go('.tr',.2,2.6,'translateX(-1300px)','none',E.out),['.ps',2.9,.6,{transform:['translate(260px,-60px) rotate(30deg)','none'],opacity:[0,1]},E.out],pop('.ok',3.75,.35),go('.tr',5.1,.9,'none','translateX(1000px)',E.in)]},
 
-{id:'pocket',t:26,d:4,key:3.4,bg:'#BFD8AE',ink:INK,title:['印一張 A4','折成口袋書'],sub:'手機沒電也看得到，每個人都不一樣',
+{id:'pocket',d:4,key:3.4,bg:'#BFD8AE',ink:INK,title:['印一張 A4','折成口袋書'],sub:'手機沒電也看得到，每個人都不一樣',
  art(){// 一張紙八格：上半往下折、左右收起來，變成三本小書
   const ic=[P('M10 34l14-18 10 10 8-12 18 20z','#8FA177')+C(56,14,5,'#F6CF57'),P('M14 12h40M14 22h40M14 32h26','none','#CFC6B1',4),R(18,10,34,26,'#A9D3DD',4)+P('M18 30l12-10 10 8 12-10v14H18z','#2F6E9E'),P('M35 8l8 16 18 2-13 12 3 17-16-8-16 8 3-17L9 26l18-2z',MU,'',4,'transform="translate(9 2) scale(.72)"'),
    C(35,24,13,'#F2B8A8')+P('M29 24h12M35 18v12','none',RED,4),P('M12 40c14-26 28 4 46-28','none',RED,3,'stroke-dasharray="1 6"')+C(12,40,4,RED)+C(58,12,4,RED),R(14,10,18,14,'#F6CF57',3)+R(38,10,18,14,'#CFE6EE',3)+R(14,28,18,14,'#BFD8AE',3)+R(38,28,18,14,'#F2B8A8',3),heart(35,26,1.1)];
@@ -128,14 +85,14 @@ export const SCENES:Scene[]=[
  moves:[drop('.dn',.2,-120),drop('.up',.2,-120),['.up',1.05,.35,{transform:['none','translateY(61px) scaleY(0)']},E.in],['.dn',1.5,.35,{transform:['none','scaleX(.3)'],opacity:[1,1]},E.in],['.dn',1.85,.1,{opacity:[1,0],transform:['scaleX(.3)','scaleX(.3)']},E.lin],
   pop('.b2',1.8),['.b1',2.3,.45,{transform:['translate(120px,-40px) scale(.5)','none'],opacity:[0,1]},E.back],['.b3',2.45,.45,{transform:['translate(-120px,-20px) scale(.5)','none'],opacity:[0,1]},E.back]]},
 
-{id:'next',t:30,d:4,key:2.9,bg:'#8FB8CC',ink:INK,title:['下一站去哪','看一眼就好'],sub:'到了按一下，晚餐也能請阿琵抽籤',
+{id:'next',d:4,key:2.9,bg:'#8FB8CC',ink:INK,title:['下一站去哪','看一眼就好'],sub:'到了按一下，晚餐也能請阿琵抽籤',
  art(){return at(4,166,1.38,TD_RAINY)+ground(496,'#4A6E86')
   +k('cd',R(24,26,352,128,W,18)+T(46,58,'下一站',15,'#8A857A')+T(46,92,'太宰府',29)+T(46,130,'12 分鐘後出門',17,RED)+P('M206 126h26m-9-8l9 8-9 8','none','#5B84B1',3.5))
   +k('bt',R(262,60,94,60,MU,16)+T(309,98,'到了',24,INK,'middle'))
   +k('bd',R(236,150,136,38,'#5E8C52',19)+T(304,175,'早到 3 分鐘',18,W,'middle'));},
  moves:[drop('.cd',.3,-80),drop('.bt',.5,-80),press('.bt',2),['.bd',2.35,.4,{transform:['translateY(-24px) scale(.4)','none'],opacity:[0,1]},E.back]]},
 
-{id:'meet',t:34,d:4,key:3.2,bg:'#2A2F4A',ink:W,title:['分頭逛街','約好再集合'],sub:'在 LINE 說一句就好，也能問末班車',
+{id:'meet',d:4,key:3.2,bg:'#2A2F4A',ink:W,title:['分頭逛街','約好再集合'],sub:'在 LINE 說一句就好，也能問末班車',
  art(){const who=(i:number,n:string,f:string,t:string,g:string)=>P(`M18 ${116+i*40}h316`,'none','#EAE3D2',2)+C(34,136+i*40,11,f)+T(54,142+i*40,n,17)+k('re r'+i,T(334,142+i*40,t,17,g,'end'));
   return at(-773,176,1.08,NIGHT_BACK)+at(-1421,176,1.08,NIGHT_BACK)+at(-125,176,1.08,NIGHT_BACK)+at(523,176,1.08,NIGHT_BACK)+ground(438,'#3F466E')
   +k('me',R(56,4,322,46,'#8FE07A',20)+P('M346 42l22 20-2-28z','#8FE07A')+T(217,34,'阿琵，17:30 鋼彈前面集合',19,INK,'middle'))
@@ -144,7 +101,7 @@ export const SCENES:Scene[]=[
  moves:[['.me',.25,.4,{transform:['translate(80px,20px) scale(.4)','none'],opacity:[0,1]},E.back],drop('.cd',.8,60),show('.ln',.95,.1),['.ln',1,1.2,{strokeDashoffset:[1,.35]},E.out],pop('.r0',1.5,.3),pop('.r1',1.85,.3),pop('.r2',2.3,.3),
   go('.p1',1.3,.5,'translateX(-300px)','none',E.out),go('.p2',1.65,.5,'translateX(-420px)','none',E.out),go('.p3',2.1,1.1,'translate(420px,-60px)','none',E.out)]},
 
-{id:'snap',t:38,d:8,key:4.4,bg:'#A8D5C5',ink:INK,title:['拍一下','菜單、帳都搞定'],sub:'生食、酒精標給你看，花費也自動平分',
+{id:'snap',d:8,key:4.4,bg:'#A8D5C5',ink:INK,title:['拍一下','菜單、帳都搞定'],sub:'生食、酒精標給你看，花費也自動平分',
  art(){// 原文翻成中文，再貼上備註（App 會標生食、辣度、酒精、過敏原）
   const row=(i:number,y:number,j:string,z:string,p:string,n:string,f:string)=>(i>1?P(`M20 ${y-31}h324`,'none','#EAE3D2',2):'')+k('ja j'+i,T(20,y,j,22))+k('zh z'+i,T(20,y,z,22,INK))+T(344,y,p,16,'#8A857A','end')+k('nt q'+i,R(190,y-23,82,31,f,15.5)+T(231,y-1.5,n,16,W,'middle'));
   const who=(c:string,x:number,n:string,f:string)=>k('w '+c,R(x,60,112,62,W,14)+C(x+24,91,12,f)+T(x+44,84,n,15,'#6B655B')+T(x+44,107,'¥1,320',17));
@@ -163,7 +120,7 @@ export const SCENES:Scene[]=[
   ['.td-coin',6.1,.55,{opacity:[0,1,1,0],transform:['translateY(-50px)','translateY(74px)']},E.in],['.td-c2',6.35,.55,{opacity:[0,1,1,0],transform:['translateY(-50px)','translateY(74px)']},E.in],['.td-lid',6,1,{transform:['none','rotate(-9deg)','rotate(-9deg)','none']},E.io],
   pop('.tt',5.7),...[1,2,3].map((i,n)=>pop('.w'+i,6.5+n*.15))]},
 
-{id:'secret',t:46,d:6,key:5.1,bg:'#3B2C45',ink:W,title:['每天一封密信','今天誰在演戲？'],sub:'臥底、劇本殺、拆彈，旅伴一起玩',
+{id:'secret',d:6,key:5.1,bg:'#3B2C45',ink:W,title:['每天一封密信','今天誰在演戲？'],sub:'臥底、劇本殺、拆彈，旅伴一起玩',
  art(){// 蠟封裂開、信紙抽出來，最後燈打在臥底身上
   const in_=(v:string)=>v.replace(/^<svg[^>]*>/,'').replace(/<\/svg>$/,'');
   const [fo,fi]=own(envFlap).split('<g class="in">');
@@ -188,7 +145,7 @@ export const SCENES:Scene[]=[
   ['.le',1.85,.55,{transform:['none','translateY(-126px)']},E.back],...[0,1,2].map((i)=>pop('.q'+i,2.9+i*.18,.3)),
   show('.lt',4,.12),['.d2',4,.1,{opacity:[1,0]},E.lin],['.spy',4,.4,{transform:['scale(.8,1.1)','none'],opacity:[0,1]},E.back],...[0,1,2].map((i):Move=>['.q'+i,4,.2,{opacity:[1,0]},E.lin]),pop('.tg',4.35)]},
 
-{id:'book',t:52,d:6,key:4.6,bg:'#1F4D43',ink:W,title:['回家以後','變成一本手札'],sub:'照片、車票、印章，每天一頁',
+{id:'book',d:6,key:4.6,bg:'#1F4D43',ink:W,title:['回家以後','變成一本手札'],sub:'照片、車票、印章，每天一頁',
  art(){const b=TD_BOOK,i=b.indexOf('<g transform="rotate(-8 82 194)">'),j=b.indexOf('<g class="td-new">');
   const book=b.slice(0,i),st=b.slice(j).replace('td-new','');
   return ground(486,'#17392F')+k('bk',at(-22,128,1.53,book))
@@ -202,7 +159,7 @@ export const SCENES:Scene[]=[
  moves:[go('.bk',.1,.6,'translateY(320px)','none',E.back),['.ph',.9,.7,{transform:['translate(-80px,-330px) rotate(-50deg)','none'],opacity:[0,1]},E.out],pop('.tp',1.6,.3),['.tc',1.4,.6,{transform:['translate(60px,-330px) rotate(60deg)','none'],opacity:[0,1]},E.out],['.mp',1.9,.6,{transform:['translate(140px,-360px) rotate(-60deg)','none'],opacity:[0,1]},E.out],show('.tx',2.4,.4),
   ['.sm',2.75,.25,{transform:['translateY(-60px) scale(2.4)','none'],opacity:[0,1]},E.in],['.bk',3,.3,{transform:['none','translateY(7px)','none']},E.out],...[1,2,3].map((i,n):Move=>[`.f${i}`,.6+n*.5,4,{transform:['translateY(-160px) rotate(0)','translate(-60px,420px) rotate(320deg)']},E.lin])]},
 
-{id:'collect',t:58,d:6,key:5.4,bg:'#F6CF57',ink:INK,title:['去過就有貼紙','阿琵也換新裝'],sub:'20 種地點、12 種美食、103 件裝扮',
+{id:'collect',d:6,key:5.4,bg:'#F6CF57',ink:INK,title:['去過就有貼紙','阿琵也換新裝'],sub:'20 種地點、12 種美食、103 件裝扮',
  art(){// 一頁圖鑑：空格貼滿，水族館那張升成金框；下面的阿琵穿上拿到的裝扮
   const st=(id:string,name:string,lv=1)=>badgeSvg({id,name,date:'2027-01-06',lv}).replace('<svg ','<svg x="-63" y="-67" ');
   const slot=(i:number,id:string,name:string)=>{const x=[78,200,322][i%3],y=i<3?88:226;return at(x,y,.92,k('o o'+i,`<circle r="48" fill="#F3EBD8" stroke="#CFC6B1" stroke-width="3" stroke-dasharray="3 8" stroke-linecap="round"/>`+T(0,13,'?',38,'#CFC6B1','middle'))+k('s s'+i,st(id,name)));};
@@ -219,16 +176,13 @@ export const SCENES:Scene[]=[
   ...[1,2,3].map(i=>drop('.h'+i,2+i*.15,-30,.4)),['.h1',3.5,.15,{opacity:[1,0]},E.lin],['.h2',4.5,.15,{opacity:[1,0]},E.lin],['.h3',4.5,.15,{opacity:[1,0]},E.lin],pop('.h4',3.65,.3),pop('.h5',4.65,.3),pop('.h6',4.75,.3),
   ...[1,2].flatMap((n):Move[]=>[[`.k${n-1}`,n+2.5,.12,{opacity:[1,0]},E.lin],[`.k${n}`,n+2.5,.5,{transform:['translateY(-16px) scale(.7,1.08)','translateY(-10px) scale(1.06,.96)','none'],opacity:[0,1,1]},E.out]])]},
 
-{id:'bye',t:64,d:4,key:3.2,bg:'#CFE6EE',ink:INK,title:['換你出發'],button:'開始我的旅程',
+{id:'bye',d:4,key:3.2,bg:'#CFE6EE',ink:INK,title:['換你出發'],button:'開始我的旅程',
  art(){return C(330,120,44,'#F6CF57')+P('M-1600 420C-600 340-300 400 0 360S700 340 2000 410v200H-1600z','#A9C48F')+ground(448,'#EBCB8B')
   +`<g style="--p:-420px;animation:ap-drift 40s linear infinite">${cloud(10,120,1.5)+cloud(430,120,1.5)+cloud(250,190,1)+cloud(670,190,1)}</g>`+k('pl',P('M-1700 60H-70','none',W,5,'stroke-dasharray="2 14"')+plane(-10,56,1))
   +k('p1',at(-26,300,.74,pal(AP_CHEER,'#E58AA0')))+k('p2',at(426,300,.74,`<g transform="scale(-1 1)">${pal(AP_CHEER,'#5B84B1')}</g>`))
   +k('su',at(30,176,.95,suitcase))+k('ap',at(108,214,.9,AP_SITTING));},
  moves:[drop('.su',.2,-260,.6),['.ap',.7,.6,{transform:['translateY(-330px)','none']},E.back],go('.p1',1.2,.5,'translate(-160px,120px)','none',E.back),go('.p2',1.4,.5,'translate(160px,120px)','none',E.back),go('.pl',.6,3.4,'translateX(-900px)','translateX(760px)',E.lin)]},
 ];
-/** 全長（秒） */
-export const TOTAL=68;
-
 /** 封面：阿琵在登機門等，大窗外停著飛機 */
 export const coverArt=()=>ground(440,'#C98F3C')+R(-1600,436,3600,6,'#A87125')
  // 登機門的大窗，外面停著飛機

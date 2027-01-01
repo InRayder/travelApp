@@ -90,6 +90,9 @@
       <button @click="startTour" class="w-full py-3 rounded-xl bg-orange-50 border border-orange-100 text-orange-600 font-bold hover:bg-orange-100 flex items-center justify-center gap-2 text-sm" data-test="settings-tour">
         <font-awesome-icon icon="fa-solid fa-flag" /> 帶我走一圈（操作導覽）
       </button>
+      <button @click="openRecommend" data-setting="recommend" class="w-full py-3 rounded-xl bg-orange-50 border border-orange-100 text-orange-600 font-bold hover:bg-orange-100 flex items-center justify-center gap-2 text-sm" data-test="settings-recommend">
+        <font-awesome-icon icon="fa-solid fa-gift" /> 推薦給朋友（傳介紹影片）
+      </button>
       <button @click="showAiHelper = !showAiHelper" class="w-full py-3 rounded-xl bg-gradient-to-r from-purple-50 to-blue-50 border border-purple-100 text-purple-700 font-bold hover:from-purple-100 hover:to-blue-100 flex items-center justify-center gap-2 text-sm">
         <font-awesome-icon icon="fa-solid fa-wand-magic-sparkles" /> AI 行程轉換助手
       </button>
@@ -144,6 +147,7 @@
 
 <script setup lang="ts">
 import { ref, computed } from 'vue'
+import { useRouter } from 'vue-router'
 import { flattenLists } from '../../utils/listSplit'
 import { useTripStore, getTripStorageKey } from '../../stores/trip'
 import { LEGACY_TRIP_ID, useTripListStore } from '../../stores/tripList'
@@ -190,6 +194,12 @@ const handleLoadExample = () => {
 const startTour = () => {
   store.startTour()
   emit('close')
+}
+
+const router = useRouter()
+const openRecommend = () => {
+  emit('close')
+  void router?.push('/recommend')
 }
 
 const openOnboarding = () => {
