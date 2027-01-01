@@ -15,7 +15,7 @@ export const SHARE_FILMS: ShareFilm[] = [
 ]
 
 export const SHARE_POINTS: SharePoint[] = [
-  { id: 'decide', label: '每次都沒人決定去哪', film: 'trip' },
+  { id: 'decide', label: '每次都不知道大家想去哪', film: 'trip' },
   { id: 'money', label: '分帳算到頭痛', film: 'trip' },
   { id: 'menu', label: '看不懂外文菜單', film: 'trip' },
   { id: 'rain', label: '怕下雨打亂行程', film: 'trip' },
