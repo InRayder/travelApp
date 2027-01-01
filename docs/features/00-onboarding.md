@@ -73,10 +73,11 @@
 - `play`、`memory` 的場景在 `scripts/share-films/scenes.ts`，大多直接用開場影片的插圖。重做：
   ```
   npx vite --port 5199
-  python3 scripts/intro-music.py /tmp/play.wav city play      # memory 用 cafe
+  python3 scripts/intro-music.py /tmp/play.wav play      # 或 memory、trip
   node scripts/share-films/render.cjs play portrait /tmp/play.wav public/share-film/play-portrait.mp4
   ```
-- `trip` 是另外做好的成品，原始檔在專案檔案的 `apei-film/`，這裡只有壓小的版本。
+- `trip` 是另外做好的成品，原始檔在專案檔案的 `apei-film/`，這裡只有壓小的版本。配樂一樣由 `intro-music.py` 產生（128 BPM）。
+- 只換配樂不用重拍畫面：`ffmpeg -i 影片.mp4 -i 新配樂.wav -map 0:v -map 1:a -c:v copy -c:a aac -b:a 160k -t 秒數 -movflags +faststart 新影片.mp4`，結尾加 1 秒淡出。
 
 ## 帶我走一圈
 
@@ -114,9 +115,10 @@
 | `src/components/tour/place.ts` | 說明卡放哪裡才不會蓋到圈起來的地方 |
 | `src/components/intro/intro.css` | 版面。用容器單位，直式和橫式各一套 |
 | `src/components/intro/music.ts` | 播配樂。用 Web Audio，跟著畫面的時間走；iPad 不能先靜音啟動再打開聲音 |
-| `public/intro/bgm.mp3` | 配樂，由 `scripts/intro-music.py` 合成，沒有用到別人的素材 |
+| `public/intro/bgm.mp3` | 配樂。曲子在 `scripts/intro-music.py`，樂器聲音來自 MuseScore General 音色庫（MIT 授權，可商用） |
 
 - 整包在第一次打開或重看時才下載；下載不到就直接進 App。
-- 配樂 120 BPM，換幕落在小節頭。改順序或時間，`intro-music.py` 的 `SEQ`、`CHORDS` 要一起改：
-  `python3 scripts/intro-music.py bgm.wav city && ffmpeg -i bgm.wav -t 111.5 -b:a 128k public/intro/bgm.mp3`
+- 配樂 120 BPM，換幕落在小節頭。改順序或時間，`intro-music.py` 的 `SEQ`、`FORM` 要一起改。四支影片共用同一首主題曲，只換編曲；和弦照 4、8 小節一句走，不要跟著換幕切，不然聽起來會斷斷續續。
+  先裝 `apt install fluidsynth musescore-general-soundfont-small`、`pip install mido numpy`，再跑：
+  `python3 scripts/intro-music.py bgm.wav intro && ffmpeg -i bgm.wav -t 111.5 -b:a 128k public/intro/bgm.mp3`
 - 功能改名或拿掉時，記得看 `scenes.ts`、`scenesMore.ts` 裡有沒有演到。

@@ -1,6 +1,6 @@
 /**
  * 把分享影片輸出成 mp4。先開 `npx vite --port 5199`，再：
- *   python3 scripts/intro-music.py /tmp/play.wav city play        （旅程結束後：cafe memory）
+ *   python3 scripts/intro-music.py /tmp/play.wav play        （旅程結束後：memory）
  *   node scripts/share-films/render.cjs play portrait /tmp/play.wav out.mp4
  * 一格一格定住畫面再截圖，所以每次輸出都一樣，不會掉格。
  */
