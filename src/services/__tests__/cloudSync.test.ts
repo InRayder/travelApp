@@ -136,7 +136,7 @@ vi.mock('../firebase', () => ({
 }))
 
 import { useTripStore } from '../../stores/trip'
-import { useTripListStore, LEGACY_TRIP_ID } from '../../stores/tripList'
+import { getTripStorageKey, useTripListStore, LEGACY_TRIP_ID } from '../../stores/tripList'
 import { setCloudUser, uploadLocalTrip, syncActiveTrip, stopTripSync, refreshCloudTrips, watchCloudTrips, syncState, deleteTrip, localOnlyTrips, unsyncTrip, deleteAllOwnedCloudTrips } from '../cloudSync'
 import { purgeTrip, restoreTrip, sweepTrash, trashTrip } from '../trash'
 import { mount } from '@vue/test-utils'
@@ -349,6 +349,55 @@ describe('cloudSync', () => {
             expect(back.archivedAt).toBeUndefined()
             expect(list.trash).toEqual([])
             expect(list.trips.find(t => t.id === id)).toMatchObject({ memberCount: 2, archivedAt: undefined })
+        })
+
+        /** 再打開這趟：內容要從雲端拿回來，不能把雲端清空 */
+        const reopen = async (id: string) => {
+            const list = useTripListStore(), store = useTripStore()
+            list.setActiveTrip(id)
+            store.loadData(id)
+            await syncActiveTrip()
+            await flush(1300)
+            return store
+        }
+
+        it('還原後再打開：雲端的行程和記帳都在，不會被空白的蓋掉', async () => {
+            const { id, store } = await setupUploaded()
+            await watchCloudTrips()
+            const days = store.days.length, expenses = store.expenses.length
+            await trashTrip(id)
+            await syncActiveTrip()
+            await restoreTrip(id)
+            await reopen(id)
+            expect(childrenOf(`trips/${id}/days`)).toHaveLength(days)
+            expect(childrenOf(`trips/${id}/expenses`)).toHaveLength(expenses)
+            expect(store.days).toHaveLength(days)
+            expect(store.expenses).toHaveLength(expenses)
+        })
+
+        it('旅伴那邊行程消失又回來（還原、移除後再加回來）：打開也不會清空雲端', async () => {
+            const { id, store } = await setupUploaded()
+            await watchCloudTrips()
+            const main = db.get(`trips/${id}`), days = store.days.length
+            const shared = { ...main, ownerId: 'u9', memberIds: ['u9', 'u1'], members: { u9: { role: 'owner', name: '擁有者' }, u1: { role: 'member', name: '我', canEdit: true, canExpense: true } } }
+            remoteWrite(`trips/${id}`, shared)
+            remoteWrite(`trips/${id}`, { ...shared, memberIds: ['u9'] })
+            await syncActiveTrip()
+            expect(useTripListStore().trips.some(t => t.id === id)).toBe(false)
+            remoteWrite(`trips/${id}`, shared)
+            await reopen(id)
+            expect(childrenOf(`trips/${id}/days`)).toHaveLength(days)
+            expect(store.days).toHaveLength(days)
+        })
+
+        it('這台沒有內容、卻留著舊的同步紀錄（舊版留下的）：以雲端為準', async () => {
+            const { id, store } = await setupUploaded()
+            const days = store.days.length
+            stopTripSync()
+            localStorage.removeItem(getTripStorageKey(id))
+            await reopen(id)
+            expect(childrenOf(`trips/${id}/days`)).toHaveLength(days)
+            expect(store.days).toHaveLength(days)
         })
 
         it('原本就封存的，還原後還是封存', async () => {
@@ -566,6 +615,39 @@ describe('共用行程：邀請與權限', () => {
         await flush(100)
         expect(db.get(`trips/${id}`).joinAfter.u2 >= db.get(`invites/${good.code}`).createdAt).toBe(true)
         expect(list.trips.some(t => t.id === id)).toBe(false)
+    })
+
+    it('改過權限的行程（joinAfter）不會被當成本機改過：不重寫，也不跳沒有權限', async () => {
+        const { id, store } = await setupUploaded()
+        const main = db.get(`trips/${id}`)
+        remoteWrite(`trips/${id}`, { ...main, memberIds: ['u1', 'u2'], members: { ...main.members, u2: { role: 'member', canEdit: true, canExpense: true } }, joinAfter: { u2: '2027-01-01T00:00:00.000Z' }, updatedAt: '旅伴寫的' })
+        await flush(1300)
+        expect(db.get(`trips/${id}`).updatedAt).toBe('旅伴寫的')
+        store.startDate = '2027-05-05'
+        store.saveData()
+        await flush(1300)
+        expect(db.get(`trips/${id}`)).toMatchObject({ startDate: '2027-05-05', joinAfter: { u2: '2027-01-01T00:00:00.000Z' } })
+    })
+
+    it('有旅伴加入時，名單上擁有者的「我」換成他的名字', async () => {
+        const { id, store } = await setupUploaded()
+        setCloudUser({ ...user, name: '小明' })
+        const main = db.get(`trips/${id}`), me = main.members.u1
+        const base = { ...main, travelers: ['ta'], travelerNames: { ta: '我' } }
+        remoteWrite(`trips/${id}`, base)
+        await flush(1000)
+        expect(db.get(`trips/${id}`).travelerNames).toEqual({ ta: '我' })
+
+        // 旅伴先選走「我」：不要改
+        remoteWrite(`trips/${id}`, { ...base, memberIds: ['u1', 'u2'], members: { u1: me, u2: { role: 'member', canEdit: true, canExpense: true, travelerId: 'ta' } } })
+        await flush(1000)
+        expect(db.get(`trips/${id}`).travelerNames).toEqual({ ta: '我' })
+
+        remoteWrite(`trips/${id}`, { ...base, memberIds: ['u1', 'u2'], members: { u1: me, u2: { role: 'member', canEdit: true, canExpense: true } } })
+        await flush(1000)
+        expect(db.get(`trips/${id}`).travelerNames.ta).toBe('小明')
+        expect(db.get(`trips/${id}`).members.u1.travelerId).toBe('ta')
+        expect(store.nameOf('ta')).toBe('小明')
     })
 
     it('擁有者打開行程時，主文件上的舊邀請碼會作廢並清掉', async () => {

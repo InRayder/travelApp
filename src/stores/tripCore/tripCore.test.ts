@@ -44,6 +44,15 @@ describe('normalizeSavedTrip', () => {
 
     it('沒有幣別資料時回傳 undefined，讓 store 沿用現值', () => {
         expect(normalizeSavedTrip({ days: [] }).currencies).toBeUndefined()
+        expect(normalizeSavedTrip({ days: [], currencies: {} }).currencies).toBeUndefined()
+        expect(normalizeSavedTrip({ days: [], settings: {} }).settings.currency).toBe('JPY')
+    })
+
+    it('少了時間、地點或行程點的，補上空的，畫面才不會壞掉', () => {
+        const { days, backups } = normalizeSavedTrip({ startDate: '2027-01-05', days: [{ events: [{ title: '甲' }, { title: '乙', time: '08:00' }] }, {}], backups: [{ title: '丙' }] })
+        expect(days[0].events.map(e => [e.title, e.time, e.location, e.category])).toEqual([['甲', '', '', 'fun'], ['乙', '08:00', '', 'fun']])
+        expect(days[1]).toEqual({ events: [], dateStr: '1/6 (Wed)' })
+        expect(backups[0].time).toBe('')
     })
 
     it('不會修改範例行程本身', () => {
@@ -66,5 +75,9 @@ describe('匯入', () => {
         expect(data.days[0].events[0].transports?.[0]).toMatchObject({ type: 'flight', dep: '07:00', arr: '07:00' })
         expect(data.days[0].events[0].id).toBeTruthy()
         expect(() => sanitizeImportedTrip({})).not.toThrow()
+        const bare: any = { days: [{ events: [{ title: '甲' }] }, {}] }
+        sanitizeImportedTrip(bare)
+        expect(bare.days[0].events[0]).toMatchObject({ time: '', location: '' })
+        expect(bare.days[1].events).toEqual([])
     })
 })

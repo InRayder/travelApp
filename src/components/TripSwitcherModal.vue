@@ -36,7 +36,7 @@
               <font-awesome-icon v-if="trip.id === tripListStore.activeTripId" icon="fa-solid fa-check" class="text-jp-mustard text-xs" />
               <span class="truncate">{{ trip.title }}</span>
             </div>
-            <div class="text-[11px] text-gray-400 mt-0.5 flex items-center gap-2">
+            <div class="text-[11px] text-gray-400 mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-1 [&>span]:whitespace-nowrap">
               <span
                 v-if="authStore.configured"
                 class="px-1.5 py-0.5 rounded-full font-bold"

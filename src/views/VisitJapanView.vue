@@ -37,7 +37,11 @@
 
           <form v-else class="mt-3" data-test="vjw-form" @submit.prevent="save">
             <p class="text-[15px]">「{{ plainTitle(stay.event.title) }}」的英文地址補一次就好。訂房確認信上通常都有。</p>
-            <button type="button" class="mt-3 w-full h-12 rounded-2xl bg-[#F3ECDA] font-bold flex items-center justify-center gap-2 disabled:opacity-60" :disabled="finding" data-test="vjw-find" @click="find"><font-awesome-icon :icon="finding ? 'fa-solid fa-spinner' : 'fa-solid fa-magnifying-glass'" :spin="finding" />{{ finding ? '找找看…' : '幫我找' }}</button>
+            <div class="mt-3 grid grid-cols-2 gap-2">
+              <a :href="googleUrl" target="_blank" rel="noopener" class="h-12 rounded-2xl bg-[#F3ECDA] font-bold text-[15px] flex items-center justify-center gap-2" data-test="vjw-google"><font-awesome-icon icon="fa-solid fa-map-location-dot" />到 Google 地圖找</a>
+              <button type="button" class="h-12 rounded-2xl bg-[#F3ECDA] font-bold flex items-center justify-center gap-2 disabled:opacity-60" :disabled="finding" data-test="vjw-find" @click="find"><font-awesome-icon :icon="finding ? 'fa-solid fa-spinner' : 'fa-solid fa-magnifying-glass'" :spin="finding" />{{ finding ? '找找看…' : '幫我找' }}</button>
+            </div>
+            <p class="mt-2 text-[13px] text-[#6E695F]">在 Google 地圖複製地址和電話，整段貼到下面就好。地址是中文或日文時，把 Google 地圖的語言換成英文。</p>
             <p v-if="hint" class="mt-2 text-sm font-bold text-[#7A5A00]" role="status" data-test="vjw-hint">{{ hint }}</p>
             <label class="lab" for="vjw-in-addr">地址（英文，整段貼上也可以）</label>
             <input id="vjw-in-addr" v-model="form.addr" class="inp" maxlength="160" placeholder="HAKATAEKIMAE 1-2-3" autocomplete="off" data-test="vjw-in-addr" @change="fromAddr" />
@@ -99,6 +103,7 @@ import { findEntry } from '../services/placeSearch'
 import { saveVjw, stayKey, vjwMine } from '../services/visitJapan'
 import { useNotificationStore } from '../stores/notification'
 import { useTripStore } from '../stores/trip'
+import { englishMapUrl } from '../utils/mapLink'
 import { plainTitle } from '../utils/showCards'
 import { arrivalOf, cleanEntry, emptyEntry, entryIssue, firstStay, isLatin, latin, tidyAddr } from '../utils/visitJapan'
 
@@ -109,6 +114,7 @@ const flight = computed(() => arrival.value.airline + arrival.value.number)
 
 // ---- 住宿：能改行程的存在行程裡，旅伴一起用；不能改的存在自己的裝置 ----
 const stay = computed(() => firstStay(store.days, arrival.value.date))
+const googleUrl = computed(() => stay.value ? englishMapUrl(stay.value.event) : '')
 const shared = computed(() => store.canEditTrip && !!stay.value?.event.id)
 const entry = computed(() => stay.value ? stay.value.event.entry || vjwMine.value.stays[stayKey(stay.value.event)] || null : null)
 const editing = ref(false), tried = ref(false), finding = ref(false), hint = ref('')

@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { migrateTravelers, resolveTravelerId, travelerIdFor, travelerList, isLegacyTravelers } from '../travelers'
+import { migrateTravelers, ownerSelfId, resolveTravelerId, travelerIdFor, travelerList, isLegacyTravelers } from '../travelers'
 import type { Expense } from '../../stores/types'
 
 const exp = (payer: string, split: string[]): Expense => ({
@@ -43,5 +43,15 @@ describe('travelers utils', () => {
         const r = migrateTravelers({ travelers: [a], travelerNames: { [a]: 'A' }, expenses: [exp('A', ['A'])] })
         expect(r.changed).toBe(true)
         expect(r.expenses[0].payer).toBe(a)
+    })
+
+    it('名單上的「我」是擁有者：別人認領、擁有者選了別位就不算', () => {
+        const list = [{ id: 't1', name: '我' }, { id: 't2', name: '小華' }]
+        const m = (role: string, traveler = '') => ({ role, traveler })
+        expect(ownerSelfId(list, [m('owner'), m('member', 't2')])).toBe('t1')
+        expect(ownerSelfId(list, [m('owner', 't1')])).toBe('t1')
+        expect(ownerSelfId(list, [m('owner', 't2')])).toBe('')
+        expect(ownerSelfId(list, [m('owner'), m('member', 't1')])).toBe('')
+        expect(ownerSelfId([list[1]], [m('owner')])).toBe('')
     })
 })

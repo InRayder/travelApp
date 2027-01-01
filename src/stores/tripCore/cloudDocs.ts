@@ -43,8 +43,9 @@ export type SubcollectionName = typeof SUBCOLLECTIONS[number]
  */
 // archivedAt／archivedBy（封存）只由擁有者直接寫主文件（services/archive.ts）
 // trashed（在回收桶）也是擁有者直接寫（services/trash.ts）
+// joinAfter（移除、改權限的時間）由擁有者直接寫（services/members.ts）；漏掉的話會被當成「本機改過」，旅伴的 App 會一直互相重寫
 // settlement（結算鎖定）由有記帳權限的人直接寫主文件，不跟著行程內容比對、上傳
-export const META_KEYS = ['ownerId', 'memberIds', 'members', 'createdAt', 'createdBy', 'updatedAt', 'updatedBy', 'schemaVersion', 'settlement', 'archivedAt', 'archivedBy', 'trashed'] as const
+export const META_KEYS = ['ownerId', 'memberIds', 'members', 'createdAt', 'createdBy', 'updatedAt', 'updatedBy', 'schemaVersion', 'settlement', 'archivedAt', 'archivedBy', 'trashed', 'joinAfter'] as const
 
 /** 文件超過這個大小（字元數）就不上傳圖片；Firestore 單一文件上限 1 MiB */
 export const MAX_INLINE_IMAGE_CHARS = 700_000
