@@ -49,7 +49,7 @@ export function copyTrip(src: CopySource, o: { startDate: string; guides: boolea
     const copy: TripCopy = {
         startDate: o.startDate, days: src.days.map(d => d.events.map(ev)), backups: src.backups.map(ev),
         passes: src.passes.map(p => ({ ...p, imageUrl: '' })),
-        guides: o.guides ? Object.fromEntries(Object.entries(src.guides).map(([k, { done: _d, ...g }]) => [k, { ...g, status: g.status === 'visited' ? 'planned' : g.status }])) : {},
+        guides: o.guides ? Object.fromEntries(Object.entries(src.guides).map(([k, { done: _d, by: _b, ...g }]) => [k, { ...g, status: g.status === 'visited' ? 'planned' : g.status }])) : {},
         checklists: o.lists ? src.checklists.map(c => ({ id: c.id, name: c.name, items: c.items.map(({ owner: _o, ...i }) => ({ ...i, id: crypto.randomUUID(), checked: false })) })) : [],
         currency: src.currency, currencies: src.currencies, destination: src.destination,
     }

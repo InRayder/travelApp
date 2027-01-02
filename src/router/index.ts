@@ -121,6 +121,12 @@ const router = createRouter({
             component: () => import('../views/HelpView.vue')
         },
         {
+            // 大家一起投票：從 LINE 點進來的人用的，不用登入
+            path: '/vote',
+            name: 'vote',
+            component: () => import('../views/VoteView.vue')
+        },
+        {
             // 隱私權政策、使用條款、資料來源：不用登入，Google 登入和 LINE 的設定也要填這裡的網址
             path: '/legal',
             redirect: '/legal/privacy'

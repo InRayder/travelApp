@@ -1,5 +1,5 @@
 /**
- * 範例行程的想去池：三位旅伴對攻略按「想去／一定要」和留言，讓新使用者看得到投票排序與留言。
+ * 範例行程的想去池：三位旅伴對攻略投的票（想去、都可以、不想去、最想去）和留言，讓新使用者看得到投票排序與留言。
  * 旅伴用固定的假 id，名字放在 names 裡（本機行程沒有雲端成員可以對）。
  */
 import type { Pick, PoolComment } from '../services/ideaPool'
@@ -9,8 +9,8 @@ export const EXAMPLE_POOL_NAMES: Record<string, string> = { ex_mei: '小美', ex
 export const EXAMPLE_POOL: { votes: Record<string, Record<string, Pick>>; comments: PoolComment[] } = {
     votes: {
         me: { guide_yufuin: 'must', guide_yatai: 'love', guide_dazaifu: 'love', guide_itoshima: 'love' },
-        ex_mei: { guide_yufuin: 'love', guide_itoshima: 'must', guide_tenjin: 'love', guide_lalaport: 'love', guide_yanagawa: 'must' },
-        ex_kai: { guide_yatai: 'must', guide_mojiko: 'love', guide_karato: 'must', guide_ichiran: 'love', guide_beppu: 'love', guide_yanagawa: 'love' },
+        ex_mei: { guide_yufuin: 'love', guide_itoshima: 'must', guide_tenjin: 'love', guide_lalaport: 'love', guide_yanagawa: 'must', guide_beppu: 'ok', guide_uminonakamichi: 'no' },
+        ex_kai: { guide_yatai: 'must', guide_mojiko: 'love', guide_karato: 'must', guide_ichiran: 'love', guide_beppu: 'love', guide_yanagawa: 'love', guide_uminonakamichi: 'ok' },
     },
     comments: [
         { id: 'ex_c1', guideId: 'guide_yufuin', uid: 'ex_mei', name: '小美', text: '金鱗湖的霧要早上去才有，我們搭第一班由布院之森好不好？', createdAt: '2026-12-01T12:10:00.000Z' },

@@ -11,7 +11,7 @@
       <span class="flex-1"></span><ScopeMark kind="all" />
       <button type="button" class="hbtn w-11 h-11 shrink-0 text-lg" :aria-label="finding ? '關閉搜尋' : '搜尋攻略'" :aria-expanded="finding" data-test="guides-find" @click="toggleFind"><font-awesome-icon :icon="finding ? 'fa-solid fa-xmark' : 'fa-solid fa-magnifying-glass'" /></button>
       <button type="button" class="hbtn w-11 h-11 shrink-0 text-lg" :aria-label="snap === 'full' ? '看地圖' : '看清單'" data-test="guides-map" @click="setSnap(snap === 'full' ? 'half' : 'full')"><font-awesome-icon :icon="snap === 'full' ? 'fa-solid fa-map' : 'fa-solid fa-list'" /></button>
-      <button v-if="store.canEditTrip" type="button" class="hbtn w-11 h-11 shrink-0 text-xl" aria-label="加一個地方" data-test="guides-add" @click="addOpen = true"><font-awesome-icon icon="fa-solid fa-plus" /></button>
+      <button v-if="store.canEditTrip || canSuggest" type="button" class="hbtn w-11 h-11 shrink-0 text-xl" aria-label="加一個地方" data-test="guides-add" @click="store.canEditTrip ? addOpen = true : emit('suggest')"><font-awesome-icon icon="fa-solid fa-plus" /></button>
     </header>
 
     <div class="sheet absolute inset-0 z-10 bg-[#FDFCF6] flex flex-col" :class="{ 'is-drag': dragging, 'is-round': snap !== 'full' || dragging }" :style="{ transform: `translateY(${offset}px)` }">
@@ -42,9 +42,9 @@
         </template>
 
         <template v-else-if="tab === 'todo'">
-          <button v-if="unvoted" type="button" class="w-full min-h-[52px] mb-1 px-4 rounded-2xl bg-[#FBE7A8] font-bold flex items-center gap-2.5 text-left" data-tour="votes" data-test="open-deck" @click="deckOpen = true"><font-awesome-icon icon="fa-solid fa-heart" class="text-[#B4533A]" /><span class="flex-1">{{ unvoted }} 個地方你還沒投票</span><font-awesome-icon icon="fa-solid fa-chevron-right" class="text-xs" /></button>
+          <div class="mb-1.5"><VoteFlow /></div>
           <button v-if="snap !== 'full' && lost.length" type="button" class="w-full min-h-12 mb-1 px-4 rounded-2xl border-[1.5px] border-dashed border-[#CFC6AF] font-bold text-left" :disabled="searching" data-test="locate-all" @click="locate(lost.map(g => g.key))"><font-awesome-icon :icon="searching ? 'fa-solid fa-spinner' : 'fa-solid fa-location-crosshairs'" :spin="searching" class="mr-2" />{{ searching ? '正在找位置…' : `${lost.length} 個還沒有位置，幫我找` }}</button>
-          <GuideRow v-for="(g, i) in todo" :key="g.key" :item="g" :days="store.days" :canPut="canPut(g)" :data-key="g.key" :data-tour="!unvoted && !i ? 'votes' : undefined" @open="emit('open', g.key)" @put="putting = g.key" />
+          <GuideRow v-for="(g, i) in todo" :key="g.key" :item="g" :days="store.days" :canPut="canPut(g)" :data-key="g.key" :data-tour="!poolVisible && !i ? 'votes' : undefined" @open="emit('open', g.key)" @put="putting = g.key" />
           <button v-if="todo.length && ai && store.canEditTrip" type="button" class="w-full min-h-[58px] mt-4 px-4 py-2 rounded-2xl bg-[#F3ECDA] text-left flex items-center gap-3" data-test="open-pool-plan" @click="emit('plan', todo.map(g => g.key))"><font-awesome-icon icon="fa-solid fa-wand-magic-sparkles" class="text-lg" /><span><b class="block">{{ poolVisible ? '請 AI 依票數排進行程' : '請 AI 把這些排進行程' }}</b><span class="block text-sm text-[#6A645A]">先看過再加，用 1 次</span></span></button>
           <div v-if="!todo.length" class="py-12 flex flex-col items-center gap-4 text-center" data-test="guides-empty">
             <p class="text-xl font-black">{{ placed.length ? '都排進行程了' : '把想去的地方先收在這' }}</p>
@@ -67,7 +67,6 @@
       <button v-for="a in adds" :key="a.id" type="button" class="w-full min-h-[62px] mb-2 px-4 py-2 rounded-[18px] bg-[#F3ECDA] flex items-center gap-3 text-left" :data-test="a.id" @click="addOpen = false; a.act()"><font-awesome-icon :icon="a.icon" class="w-6 text-lg" /><span><b class="block text-[17px]">{{ a.label }}</b><span class="block text-sm text-[#55504A]">{{ a.sub }}</span></span></button>
     </TodaySheet>
     <PutSheet :guideKey="putting" @close="putting = ''" />
-    <GuideDeck :isOpen="deckOpen" @close="deckOpen = false" />
     <TripSwitcherModal :isOpen="tripsOpen" @close="tripsOpen = false" />
   </div>
 </template>
@@ -81,14 +80,14 @@ import { useLayoutMode } from '../../../composables/useLayoutMode'
 import { useCaro, useMapDrawer } from '../../../composables/useMapDrawer'
 import { useOwnHeader } from '../../../composables/usePhone'
 import { displayPrefs } from '../../../services/displayPrefs'
-import { poolVisible, tallyOf } from '../../../services/ideaPool'
+import { ideaPool, poolVisible } from '../../../services/ideaPool'
 import { dateText } from '../../../utils/dayLabel'
 import { track } from '../../../utils/gesture'
 import { guideHit, keyLine, nearText } from '../../../utils/guidePlan'
 import { formatTime } from '../../../utils/time'
 import TodaySheet from '../../today/TodaySheet.vue'
 import TripSwitcherModal from '../../TripSwitcherModal.vue'
-import GuideDeck from './GuideDeck.vue'
+import VoteFlow from '../../pool/VoteFlow.vue'
 import GuideRow from './GuideRow.vue'
 import GuideThumb from './GuideThumb.vue'
 import PutSheet from './PutSheet.vue'
@@ -96,17 +95,18 @@ import PutSheet from './PutSheet.vue'
 const GuideMap = defineAsyncComponent(() => import('./GuideMap.vue'))
 
 const props = defineProps<{ past: boolean }>()
-const emit = defineEmits<{ open: [key: string]; import: []; add: []; 'open-past': []; plan: [keys: string[]] }>()
+const emit = defineEmits<{ open: [key: string]; import: []; add: []; suggest: []; 'open-past': []; plan: [keys: string[]] }>()
 useOwnHeader(ref(true))
 const { store, items, todo, placed, lost, finding: searching, locate } = useGuidePlan()
 const ai = useAiAvailable()
+/** 只能看的旅伴也能提地點 */
+const canSuggest = computed(() => ideaPool.cloud && !store.isArchived)
 const { height } = useLayoutMode()
 
 const TABS = [{ id: 'todo', label: '還沒排' }, { id: 'done', label: '排好的' }] as const
 const tab = ref<'todo' | 'done'>('todo')
-const addOpen = ref(false), deckOpen = ref(false), tripsOpen = ref(false), putting = ref('')
+const addOpen = ref(false), tripsOpen = ref(false), putting = ref('')
 const canPut = (g: GuideItem) => store.canEditTrip && !g.stops.length && g.guide.status !== 'visited'
-const unvoted = computed(() => poolVisible.value && !store.isArchived ? todo.value.filter(g => !tallyOf(g.poolId).mine).length : 0)
 
 const placedText = (g: GuideItem) => `${dateText(store.days[g.stops[0].day].dateStr)} ${formatTime(g.stops[0].event.time, displayPrefs.timeFormat)}`
 const groups = computed(() => {

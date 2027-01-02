@@ -8,7 +8,7 @@ export interface LegalLink { name: string; url: string; note: string }
 export interface LegalSection { title: string; text?: string[]; list?: string[]; links?: LegalLink[] }
 export interface LegalDoc { title: string; lead: string; sections: LegalSection[] }
 
-export const LEGAL_UPDATED = '2026-12-31'
+export const LEGAL_UPDATED = '2027-01-01'
 /** 對外的名字 */
 export const OPERATOR = 'InRay'
 /** 對外的聯絡信箱。空的就不顯示聯絡方式，等 App 改名後再補 */
@@ -61,6 +61,7 @@ export const LEGAL: Record<LegalPage, LegalDoc> = {
                     '旅伴：共用的行程、花費、日記和照片、投票和留言，還有你的收款帳號。每一種誰看得到，寫在「設定 → 誰看得到」。',
                     '拿到分享連結的人：在連結失效前，看得到你選的內容。拿到行事曆或桌布網址的人，也看得到裡面的行程，請不要貼到公開的地方。',
                     '拿到邀請連結的人：你產生連結時留著「不登入也能拿離線版」的勾，對方不用登入就能拿走一份行程，看得到你的名字、每天的站、交通和票價、住宿和攻略；備註、旅伴、花費、每站估的金額、確認碼、清單不會給。邀請過期後，已經拿走的收不回來。',
+                    '拿到投票連結的人：你按「請大家投票」傳出去的連結，不用登入就打得開，看得到行程名稱、還沒排的地方、旅伴名字，和誰想去哪裡。沒登入的人投票時選的或打的名字、投的票、提的地方，會跟這趟行程存在一起，刪掉行程就一起刪。連結兩週後過期，也可以隨時作廢。',
                     'LINE 群組裡的人：你讓群組問行程之後，群組每個人都問得到。',
                     `製作者：維護服務時技術上接觸得到雲端資料，只會在處理問題、防止濫用、你要求或法律規定時查看。`,
                 ],

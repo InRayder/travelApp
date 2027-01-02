@@ -122,6 +122,7 @@
         <div v-if="conflictIds.includes(selected.id || '')" class="rounded-xl bg-red-50 border border-red-200 text-red-700 px-3 py-2 text-sm">
           <font-awesome-icon icon="fa-solid fa-triangle-exclamation" class="mr-1.5" />和前後行程的時間或交通有衝突
         </div>
+        <VoteStop :key="selected.id" :event="selected" />
         <TabletStayInfo v-if="selected.category === 'stay' && selected.stayInfo" :info="selected.stayInfo" />
         <div v-if="selected.booking" class="rounded-xl bg-[#FFFBEF] border border-[#E9DDB4] px-3 py-2.5 text-sm flex flex-col gap-1" data-test="booking-detail">
           <div class="flex flex-wrap items-center gap-1.5">
@@ -171,6 +172,7 @@ import ScrollRow from '../ScrollRow.vue'
 import { ref, computed, watch } from 'vue'
 import type { Day, Event } from '../../stores/trip.ts'
 import TripSwitcherModal from '../TripSwitcherModal.vue'
+import VoteStop from '../pool/VoteStop.vue'
 import TripMap from './TripMap.vue'
 import TabletDayExtras from './TabletDayExtras.vue'
 import TabletStayInfo from './TabletStayInfo.vue'

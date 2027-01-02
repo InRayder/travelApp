@@ -1,14 +1,14 @@
-import { setPick, tallyOf, type Pick } from '../../services/ideaPool'
+import { setPick, type Pick } from '../../services/ideaPool'
 import { useNotificationStore } from '../../stores/notification'
 import { useTripStore } from '../../stores/trip'
 
-/** 按一下投票，再按一次取消。存到了回傳 true */
+/** 投票，沒存到會說一聲。存到了回傳 true */
 export function useVote() {
     const notify = useNotificationStore(), store = useTripStore()
-    return async (poolId: string, p: Pick): Promise<boolean> => {
+    async function guard(run: () => Promise<unknown>): Promise<boolean> {
         if (!store.guardArchived()) return false
         try {
-            await setPick(poolId, tallyOf(poolId).mine === p ? null : p)
+            await run()
             return true
         } catch (e: any) {
             console.error(e)
@@ -16,4 +16,5 @@ export function useVote() {
             return false
         }
     }
+    return { guard, vote: (poolId: string, p: Pick | null) => guard(() => setPick(poolId, p)) }
 }

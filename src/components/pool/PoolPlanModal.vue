@@ -8,7 +8,7 @@
           <span class="w-9 h-9 rounded-full bg-[#2E2C29] text-[#F3D06B] flex items-center justify-center"><font-awesome-icon icon="fa-solid fa-wand-magic-sparkles" /></span>
           <div class="flex-1 min-w-0">
             <h3 class="text-lg font-black leading-tight">{{ poolVisible ? '依票數排進行程' : '把想去的排進行程' }}</h3>
-            <p class="text-xs text-[#8A8478]">想去池 {{ candidates.length }} 個景點，一定要的優先</p>
+            <p class="text-xs text-[#8A8478]">想去池 {{ candidates.length }} 個地方，越多人想去越優先</p>
           </div>
           <button type="button" class="w-9 h-9 rounded-full text-gray-400 hover:text-gray-600" aria-label="關閉" @click="close"><font-awesome-icon icon="fa-solid fa-times" /></button>
         </header>
@@ -96,7 +96,7 @@ const candidates = computed<PoolCandidate[]>(() => {
   const want = Object.entries(store.attractionGuides).filter(([key, g]) => props.only ? props.only.includes(key) : g.status === 'want_to_go').map(([key, guide]) => ({ key, guide }))
   return rankPool(want).slice(0, 30).map(({ key, guide }) => {
     const t = tallyOf(poolIdOf(key, guide))
-    return { key, guide, love: t.love, must: t.must }
+    return { key, guide, love: t.love, must: t.must, no: t.no.length }
   })
 })
 

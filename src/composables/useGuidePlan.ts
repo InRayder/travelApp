@@ -43,10 +43,10 @@ export function useGuidePlan() {
     }))
     const itemOf = (key: string) => items.value.find(g => g.key === key) || null
 
-    /** 排進某一天。沒填時間就接在那天最近的一站後面 */
-    function put(key: string, day: number, time = '') {
+    /** 排進某一天，回傳幾點和怎麼復原。沒填時間就接在那天最近的一站後面 */
+    function place(key: string, day: number, time = '') {
         const g = itemOf(key), d = store.days[day]
-        if (!g || !d || !store.guardEdit()) return false
+        if (!g || !d || !store.guardEdit()) return null
         const id = crypto.randomUUID(), { guide, point } = g
         const event: Event = {
             id, title: key, location: guide.location?.name || key, category: guideCategory(guide), cost: 0,
@@ -57,13 +57,18 @@ export function useGuidePlan() {
         store.addEvent(day, event)
         const was = guide.status
         if (was === 'want_to_go') store.updateGuide(key, { ...guide, status: 'planned' })
-        buzz(15)
-        phoneToast(`${key}排進 ${dateText(d.dateStr)} ${event.time}`, () => {
+        return { time: event.time, undo() {
             const i = store.days.findIndex(x => x.events.some(e => e.id === id))
             if (i >= 0) store.removeEvent(i, id)
             const now = store.attractionGuides[key]
             if (now && now.status !== was) store.updateGuide(key, { ...now, status: was })
-        })
+        } }
+    }
+    function put(key: string, day: number, time = '') {
+        const r = place(key, day, time)
+        if (!r) return false
+        buzz(15)
+        phoneToast(`${key}排進 ${dateText(store.days[day].dateStr)} ${r.time}`, r.undo)
         return true
     }
     /** 接在那天最近的一站後面；不知道位置就接在最後一站後面 */
@@ -115,5 +120,5 @@ export function useGuidePlan() {
 
     const openStop = (s: GuideStop) => router.push({ path: '/', query: { day: String(s.day), ...(s.event.id ? { stop: s.event.id } : {}) } })
 
-    return { store, items, todo, placed, itemOf, put, patch, center, lost, finding, locate, openStop }
+    return { store, items, todo, placed, itemOf, place, put, patch, center, lost, finding, locate, openStop }
 }

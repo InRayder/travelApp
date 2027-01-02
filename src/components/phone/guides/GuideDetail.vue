@@ -57,6 +57,7 @@
             <details v-if="g.desc" class="mt-6"><summary class="min-h-11 flex items-center gap-2 text-[17px] font-black">介紹<font-awesome-icon icon="fa-solid fa-chevron-down" class="text-xs" /></summary><p class="leading-relaxed whitespace-pre-line break-words">{{ g.desc }}</p></details>
             <p v-if="g.tags?.length" class="mt-4 flex flex-wrap gap-x-3 gap-y-1 text-[15px] text-[#6A645A]"><span v-for="t in g.tags" :key="t">#{{ t }}</span></p>
             <button v-if="store.canEditTrip" type="button" class="mt-5 min-h-11 px-4 rounded-2xl font-bold text-[15px]" :class="g.status === 'visited' ? 'bg-[#DDEBD8] text-[#2F6B33]' : 'bg-[#F3ECDA]'" :aria-pressed="g.status === 'visited'" data-test="detail-visited" @click="visited"><font-awesome-icon icon="fa-solid fa-check" class="mr-2" />{{ g.status === 'visited' ? '去過了，按一下改回來' : '標成去過了' }}</button>
+            <button v-if="store.canEditTrip" type="button" class="mt-2 ml-2 min-h-11 px-4 rounded-2xl bg-[#F3ECDA] font-bold text-[15px] text-[#8B2E1D]" data-test="detail-delete" @click="remove"><font-awesome-icon icon="fa-solid fa-trash" class="mr-2" />刪掉這個地方</button>
           </div>
         </div>
 
@@ -79,6 +80,7 @@
 import ScopeMark from '../../scope/ScopeMark.vue'
 import { computed, nextTick, onBeforeUnmount, ref, toRef, watch } from 'vue'
 import { useAiAvailable } from '../../../composables/useAiAvailable'
+import { useRemoveGuide } from '../../../composables/useRemoveGuide'
 import { useGuidePlan } from '../../../composables/useGuidePlan'
 import { buzz, phoneToast } from '../../../composables/usePhone'
 import { useDynamicZIndex } from '../../../composables/useZIndex'
@@ -130,6 +132,9 @@ watch(() => [props.isOpen, props.guideKey] as const, async ([open]) => {
 watch(() => item.value?.guide.user_notes, v => { if (note.value === loaded && (v || '') !== loaded) load() })
 onBeforeUnmount(saveNote)
 const close = () => { saveNote(); emit('close') }
+
+const removeGuide = useRemoveGuide()
+function remove() { if (removeGuide(props.guideKey)) { loaded = note.value; emit('close') } }
 
 const done = computed(() => new Set(g.value.done || []))
 function tick(h: string) {

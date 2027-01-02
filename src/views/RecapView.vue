@@ -262,8 +262,7 @@
                 <span class="block font-bold truncate">{{ w.title }}</span>
                 <span class="block text-xs rc-muted truncate">{{ w.desc }}</span>
               </span>
-              <span v-if="w.must" class="shrink-0 text-xs font-bold rc-bad">一定要 {{ w.must }}</span>
-              <span v-else-if="w.love" class="shrink-0 text-xs font-bold rc-accent">想去 {{ w.love }}</span>
+              <span v-if="w.must + w.love" class="shrink-0 text-xs font-bold rc-accent">{{ w.must + w.love }} 人想去</span>
             </li>
           </ul>
           <RouterLink to="/guides" class="mt-2 inline-flex items-center gap-1 text-sm font-bold rc-accent">看全部攻略<font-awesome-icon icon="fa-solid fa-chevron-right" class="text-[10px]" /></RouterLink>

@@ -40,6 +40,7 @@
 | `trips/{tripId}/guides/{id}` | 攻略 |
 | `trips/{tripId}/checklists/{id}` | 清單分類 |
 | `trips/{tripId}/passes/{id}` | 票券（圖片超過約 700 KB 不上傳） |
+| `trips/{tripId}/votes` | 投票：登入的旅伴一人一份；`guest_…`（沒登入、從連結投的）、`add_…`（旅伴提的地方）、`round`（投票連結和這一輪決定了什麼）只有 `api/vote.js` 能寫 |
 | `invites/{code}` | 邀請連結：行程、權限（可編輯行程／可記帳）、期限、是否作廢、能不能不登入拿離線版（`offline`，由 `api/offline.js` 讀） |
 
 - **只留在裝置上**：自己的 AI 金鑰與 AI 設定、會話紀錄。

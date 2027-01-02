@@ -11,10 +11,11 @@
           <button v-if="hasPassport" type="button" class="w-10 h-10 rounded-xl border border-[#DCD4BF] bg-white text-[#6E695F] hover:border-[#E6B422]" aria-label="從過去的行程帶入" title="從過去的行程帶入" data-test="open-past-wishes" @click="emit('open-past')">
             <font-awesome-icon icon="fa-solid fa-clock-rotate-left" />
           </button>
-          <button type="button" class="w-10 h-10 rounded-xl bg-[#2E2C29] text-white" aria-label="新增攻略" title="新增攻略" @click="emit('add-new')">
+          <button type="button" class="w-10 h-10 rounded-xl bg-[#2E2C29] text-white" aria-label="新增攻略" title="新增攻略" @click="store.canEditTrip || !ideaPool.cloud ? emit('add-new') : emit('suggest')">
             <font-awesome-icon icon="fa-solid fa-plus" />
           </button>
         </div>
+        <div class="mt-3"><VoteFlow /></div>
         <button v-if="todo.length && ai && store.canEditTrip" type="button" class="mt-3 w-full h-11 rounded-xl bg-[#2E2C29] text-white text-sm font-bold flex items-center justify-center gap-2" data-test="open-pool-plan" @click="emit('plan-pool', todo.map(g => g.key))">
           <font-awesome-icon icon="fa-solid fa-wand-magic-sparkles" class="text-[#F3D06B]" />{{ poolVisible ? '依票數排進行程' : '把想去的排進行程' }}（還沒排 {{ todo.length }}）
         </button>
@@ -51,8 +52,8 @@
             <span class="flex items-center gap-2 text-xs">
               <span class="font-bold px-2 py-0.5 rounded-full whitespace-nowrap tabular-nums" :class="stateOf(g).chip">{{ stateOf(g).label }}</span>
               <template v-for="t in (poolVisible ? [tallyOf(poolIdOf(g.key, g.guide))] : [])" :key="'t'">
-                <span v-if="t.must" class="text-[#7A5B00]"><font-awesome-icon icon="fa-solid fa-star" class="text-[#E6B422]" /> {{ t.must }}</span>
-                <span v-if="t.love" class="text-[#C0394B]"><font-awesome-icon :icon="t.mine === 'love' ? 'fa-solid fa-heart' : 'fa-regular fa-heart'" /> {{ t.love }}</span>
+                <VoterFaces :poolId="poolIdOf(g.key, g.guide)" />
+                <span v-if="t.no.length" class="text-[#5A4B82] whitespace-nowrap">{{ t.no.length }} 人不想去</span>
                 <span v-if="t.comments" class="text-[#8A8478]"><font-awesome-icon icon="fa-regular fa-comment" /> {{ t.comments }}</span>
               </template>
             </span>
@@ -97,6 +98,9 @@
               <font-awesome-icon v-else-if="current.guide.media_type === 'youtube'" :icon="['fab', 'youtube']" class="text-red-600" />
               <font-awesome-icon v-else icon="fa-solid fa-globe" class="text-blue-500" />原始連結
             </a>
+            <button v-if="store.canEditTrip" type="button" class="h-11 w-11 rounded-xl border border-[#E5DFCE] bg-white flex items-center justify-center" aria-label="刪除攻略" title="刪除攻略" data-test="guide-delete" @click="removeGuide(current.key)">
+              <font-awesome-icon icon="fa-solid fa-trash" class="text-sm" />
+            </button>
             <button type="button" class="h-11 w-11 rounded-xl border border-[#E5DFCE] bg-white flex items-center justify-center" aria-label="編輯攻略" title="編輯攻略" @click="emit('edit', current.key)">
               <font-awesome-icon icon="fa-solid fa-pen" class="text-sm" />
             </button>
@@ -156,23 +160,28 @@ import { webUrl } from '../../utils/discounts'
 import { computed, ref, watch } from 'vue'
 import type { Guide } from '../../stores/types'
 import GuideVotes from '../pool/GuideVotes.vue'
+import VoteFlow from '../pool/VoteFlow.vue'
+import VoterFaces from '../phone/guides/VoterFaces.vue'
 import GuideComments from '../pool/GuideComments.vue'
-import { poolIdOf, poolVisible, rankPool, tallyOf } from '../../services/ideaPool'
+import { ideaPool, poolIdOf, poolVisible, rankPool, tallyOf } from '../../services/ideaPool'
 import { hasPassport } from '../../services/experience'
 import { displayPrefs } from '../../services/displayPrefs'
 import { useGuidePlan, type GuideItem } from '../../composables/useGuidePlan'
+import { useRemoveGuide } from '../../composables/useRemoveGuide'
 import { useAiAvailable } from '../../composables/useAiAvailable'
 import { useTripStore } from '../../stores/trip'
 import { dateText } from '../../utils/dayLabel'
 import type { GuideStop } from '../../utils/guidePlan'
 import { formatTime } from '../../utils/time'
 
+const removeGuide = useRemoveGuide()
 const store = useTripStore(), ai = useAiAvailable()
 
 const props = defineProps<{ guides: Record<string, Guide> }>()
 const emit = defineEmits<{
   (e: 'open-import'): void
   (e: 'add-new'): void
+  (e: 'suggest'): void
   (e: 'edit', key: string): void
   (e: 'add-to-itinerary', key: string, guide: Guide): void
   (e: 'set-status', key: string, status: Guide['status']): void
@@ -202,7 +211,7 @@ const stateOf = (g: GuideItem) => g.guide.status === 'visited' ? { label: '去�
   : g.stops.length ? { label: stopText(g.stops[0]), chip: 'bg-[#E6EEF7] text-[#2F5277]' }
   : { label: '還沒排', chip: 'bg-[#FFF4D6] text-[#7A5B00]' }
 
-// 「全部」和「還沒排」依票數排（一定要＞想去＞原順序），「排好的」照行程的順序
+// 「全部」和「還沒排」依票數排（想去的人多的在前面），「排好的」照行程的順序
 const list = computed(() => {
   const q = query.value.trim().toLowerCase()
   const from = filter.value === 'todo' ? todo.value : filter.value === 'done' ? placed.value : rankPool(items.value)

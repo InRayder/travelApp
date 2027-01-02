@@ -64,7 +64,7 @@ describe('想去池', () => {
         await setPick('g1', 'must')
         await setPick('g2', 'love')
         await addComment('g1', '  一定要去！ ', '我')
-        expect(tallyOf('g1')).toMatchObject({ must: 1, love: 0, score: 3, mine: 'must', comments: 1 })
+        expect(tallyOf('g1')).toMatchObject({ must: 1, love: 0, mine: 'must', comments: 1 })
         expect(tallyOf('g1').voters[0].name).toBe('我')
         await setPick('g2', null)
         expect(tallyOf('g2').love).toBe(0)
@@ -82,12 +82,14 @@ describe('想去池', () => {
         expect(tallyOf('g1').comments).toBe(0)
     })
 
-    it('排序：一定要＞想去＞原順序', () => {
+    it('排序：想去的人多的在前，一樣多看誰不想去、誰最想去', () => {
         ideaPool.myId = 'u1'
         ideaPool.votes = { u1: { b: 'love', c: 'must' }, u2: { b: 'love' } }
         ideaPool.comments = []
         const items = ['a', 'b', 'c'].map(k => ({ key: k, guide: guide(k) }))
-        expect(rankPool(items).map(i => i.key)).toEqual(['c', 'b', 'a'])
+        expect(rankPool(items).map(i => i.key)).toEqual(['b', 'c', 'a'])
+        ideaPool.votes = { u1: { a: 'love', b: 'love', c: 'must' }, u2: { b: 'no' } }
+        expect(rankPool(items).map(i => i.key)).toEqual(['c', 'a', 'b'])
     })
 
     it('AI 排程結果：過濾重複、超出天數、壞時間，沒提到的列為沒排進去', () => {
@@ -112,7 +114,7 @@ describe('想去池', () => {
             candidates: [{ key: '太宰府', guide: guide('太宰府'), love: 2, must: 1 }],
         })
         const prompt = proxyGenerate.mock.calls[0][0].contents as string
-        expect(prompt).toContain('太宰府（太宰府）一定要 1 票、想去 2 票')
+        expect(prompt).toContain('太宰府（太宰府）最想去 1 票、想去 2 票')
         expect(prompt).toContain('19:00 屋台')
         expect(r.placements[0]).toMatchObject({ key: '太宰府', time: '14:00' })
     })
