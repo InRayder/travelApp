@@ -49,7 +49,7 @@
           </div>
           <div class="grid grid-cols-4 gap-1.5">
             <button type="button" class="act" data-test="stop-how" @click="emit('how')"><font-awesome-icon icon="fa-solid fa-route" />怎麼去</button>
-            <button type="button" class="act" data-test="stop-tickets" :aria-label="ticketLabel(item)" @click="openTickets(item)"><font-awesome-icon icon="fa-solid fa-qrcode" />{{ tickets.length ? '票券' : '放票券' }}</button>
+            <button type="button" class="act" data-test="stop-tickets" :aria-label="ticketLabel(item)" @click="openTickets(item)"><font-awesome-icon icon="fa-solid fa-qrcode" />{{ ticketShort(item) }}</button>
             <button type="button" class="act" data-test="stop-expense" @click="emit('open-expense')"><font-awesome-icon icon="fa-solid fa-calculator" />記一筆</button>
             <button type="button" class="act" data-test="stop-edit" @click="emit('edit', false)"><font-awesome-icon icon="fa-solid fa-pen" />編輯</button>
           </div>
@@ -63,7 +63,7 @@
 
 <script setup lang="ts">
 import { computed } from 'vue'
-import { openTickets, ticketLabel } from '../../composables/useTickets'
+import { openTickets, ticketLabel, ticketShort } from '../../composables/useTickets'
 import { ticketsOf } from '../../services/tickets'
 import { useTripStore } from '../../stores/trip'
 import type { Event } from '../../stores/types'
