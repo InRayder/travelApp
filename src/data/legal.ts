@@ -210,6 +210,7 @@ export const LEGAL: Record<LegalPage, LegalDoc> = {
                     { name: '霞鶩文楷 TC', url: 'https://github.com/lxgw/LxgwWenkaiTC', note: 'LXGW' },
                     { name: 'LXGW Marker Gothic', url: 'https://github.com/lxgw/LxgwMarkerGothic', note: 'LXGW' },
                     { name: 'Barlow Condensed', url: 'https://github.com/jpt/barlow', note: 'The Barlow Project Authors' },
+                    { name: 'Noto Serif TC', url: 'https://fonts.google.com/noto/specimen/Noto+Serif+TC', note: 'Google' },
                     { name: 'Noto Sans KR', url: 'https://fonts.google.com/noto/specimen/Noto+Sans+KR', note: 'Adobe、Google' },
                 ],
             },

@@ -65,9 +65,12 @@ const RECIPES = [
     ] },
     { id: 'today-actual', open: '/today', toast: true, steps: [
         [D('到了那一站，按黃色的「到了」', '到了那一站，按大圖下面的「到了」'), ARRIVE, async (p, k) => { await tap(ARRIVE)(p, k); await p.waitForTimeout(1500) }],
-        [D('卡片自動換到下一站。按錯了點「復原」', '早就到了的話，在這裡改時間'), D(p => p.getByText('復原', { exact: true }), T('arrived-time'))],
-        [D(null, '按錯了，點「按錯了，復原」'), D(null, T('arrived-undo'))],
+        ['第一次到這座城市，會問要不要拍一下。按錯了點「按錯了，還沒到」', T('arrive-undo')],
     ] },
+    { id: 'arrive-snap', open: '/today', toast: true, steps: [
+        ['第一次到一座城市，按「到了」就會跳出來。按「拍一下」', p => p.locator('label:has([data-test="arrive-snap"])'), async p => { await p.setInputFiles('[data-test="arrive-snap"]', path.join(ROOT, 'public/example/diary-yatai.jpg')); await T('arrive-end')(p).waitFor({ timeout: 40000 }); await p.waitForTimeout(1200) }],
+        ['城市升起來，浮出地名。左右滑可以轉，不想看就按「跳過」', T('arrive-again')],
+    ], before: async (p, k) => { await tap(ARRIVE)(p, k); await p.waitForTimeout(1800) } },
     { id: 'diary', open: '/today', steps: [
         ['在「今天」頁往下捲，找到「一分鐘日記」', T('today-diary-write'), tap(T('today-diary-write'))],
         ['選今天的心情', T('diary-mood-great')],

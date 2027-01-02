@@ -32,6 +32,7 @@ import { CLASH_KEY_PREFIX, addClash, loadClashes } from './expenseClash'
 import { ownerSelfId, resolveTravelerId, travelerList } from '../utils/travelers'
 import { useNotificationStore } from '../stores/notification'
 import { backupJournals, deleteJournal, deleteJournalCloud, journalId, moveJournal, pullJournal } from './journal'
+import { dropTripShots, moveShots } from './arrive'
 import { deleteActual, moveActual } from './actual'
 import { deleteRefunds, moveRefunds } from './refunds'
 import { deleteMyLists, readMyLists } from './myLists'
@@ -1200,6 +1201,7 @@ export async function uploadLocalTrip(localId: string): Promise<string> {
             ...meta!, offline: undefined, id: newId, ownerId: user.uid, collaborators: [], cloud: true, role: 'owner', updatedAt: now
         })
         moveActual(localId, newId, '', user.uid)
+        await moveShots(localId, newId, user.uid).catch(e => console.warn('[arrive] 抵達的照片沒有跟著搬過去', e))
         moveRefunds(localId, newId, '', user.uid)
         await moveTickets(localId, newId, user.uid).catch(e => console.warn('[tickets] 票券沒有跟著搬過去', e))
         moveFacts(localId, newId, '', user.uid)
@@ -1290,6 +1292,7 @@ export async function deleteTrip(tripId: string) {
     void deleteJournal(journalId(tripId, (meta.cloud && currentUser?.uid) || '')).catch(e => console.warn('[journal] 手札沒有刪掉', e))
     if (meta.cloud) void deleteJournalCloud(tripId, currentUser?.uid || '').catch(e => console.warn('[journal] 雲端的手札沒有刪掉', e))
     void deleteActual(tripId, meta.cloud ? currentUser?.uid : '').catch(e => console.warn('[actual] 實際紀錄沒有刪掉', e))
+    void dropTripShots(tripId).catch(e => console.warn('[arrive] 抵達的照片沒有刪掉', e))
     void deleteRefunds(tripId, meta.cloud ? currentUser?.uid : '').catch(e => console.warn('[refunds] 退稅進度沒有刪掉', e))
     void deleteMyLists(tripId, meta.cloud ? currentUser?.uid : '').catch(e => console.warn('[lists] 我的清單沒有刪掉', e))
     void import('./secret').then(m => m.deleteSecretHere(tripId))
@@ -1325,6 +1328,7 @@ export async function unsyncTrip(cloudId: string): Promise<string> {
         ...meta, id: localId, ownerId: 'local', collaborators: [], cloud: false, role: undefined, updatedAt: now
     })
     moveActual(cloudId, localId, currentUser?.uid || '', '')
+    void moveShots(cloudId, localId, '').catch(e => console.warn('[arrive] 抵達的照片沒有跟著搬過去', e))
     moveRefunds(cloudId, localId, currentUser?.uid || '', '')
     await moveTickets(cloudId, localId, uid).catch(e => console.warn('[tickets] 票券沒有跟著搬過去', e))
     moveFacts(cloudId, localId, currentUser?.uid || '', '')

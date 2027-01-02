@@ -7,6 +7,7 @@
         <input type="time" :value="rec.a" class="h-11 px-3 rounded-xl border border-[#D8CFBA] bg-white text-base text-[#33312D]" data-test="arrived-time" @change="changeTime" />
       </label>
       <p v-if="gains" class="mt-3 rounded-2xl bg-[#E3EEE1] px-3.5 py-3 text-sm text-[#1F3A2E]" data-test="arrived-gains">手札多了可以貼的：{{ gains }}</p>
+      <button v-if="today" type="button" class="mt-3 w-full h-12 rounded-2xl border border-[#D8CFBA] font-bold" data-test="arrived-snap" @click="snap"><font-awesome-icon icon="fa-solid fa-mountain-sun" class="mr-2" />拍一下，記住這一站</button>
       <p v-if="demo" class="mt-3 text-[13px] text-[#6E695F]">現在是預覽，這筆不會存起來。</p>
       <div class="mt-4 flex gap-2">
         <button type="button" class="h-12 px-4 rounded-2xl bg-[#F3ECDA] font-bold" data-test="arrived-undo" @click="emit('undo')">按錯了，復原</button>
@@ -20,11 +21,20 @@
 import { computed } from 'vue'
 import type { Event } from '../../stores/types'
 import { isHm, lateText, minutesLate, type ActualStop } from '../../utils/actual'
+import { askStop } from '../../services/arrive'
+import { localIsoDate } from '../../utils/today'
 import TodaySheet from './TodaySheet.vue'
 
 const props = defineProps<{ isOpen: boolean; event: Event | null; rec: ActualStop | null; demo: boolean }>()
 const emit = defineEmits<{ close: []; time: [hm: string]; undo: [] }>()
 const late = computed(() => (props.rec?.a && props.rec.p ? minutesLate(props.rec.p, props.rec.a) : null))
+/** 補記以前的日子就不用拍了；預覽哪一天都能試 */
+const today = computed(() => props.demo || props.rec?.d === localIsoDate(new Date()))
+function snap() {
+  const { event: e, rec: r, demo } = props
+  emit('close')
+  if (e && r) void askStop(e, r.d, r.a || '', demo)
+}
 const changeTime = (ev: globalThis.Event) => { const v = (ev.target as HTMLInputElement).value; if (isHm(v)) emit('time', v) }
 /** 這一站在手札多出哪些東西（跟 utils/journal 的 materialsOf 一致） */
 const gains = computed(() => {

@@ -27,6 +27,7 @@
       <MeetCard :now="now" :day="dayIndex" />
       <SecretStrip v-if="secretOn" :now="now" />
       <ParkedCards :now="now" />
+      <ArriveLate v-if="activeDay && !demo" :now="now" :stops="stops" />
 
       <!-- 還沒出發／已經回國：倒數或回顧，並可預覽旅途中的樣子 -->
       <!-- 出發前：阿琵收行李，下面的事勾一件，箱子就關起來一點 -->
@@ -343,7 +344,7 @@ import ReplanModal from '../components/ReplanModal.vue'
 import JournalCard from '../components/journal/JournalCard.vue'
 import ActualDaySheet from '../components/actual/ActualDaySheet.vue'
 import { actual, setStop } from '../services/actual'
-import { hm, lateText, liveNowNext, minutesLate, ON_TIME, recorded, type ActualStop, type ActualStops } from '../utils/actual'
+import { arrivedText, hm, lateText, liveNowNext, minutesLate, ON_TIME, recorded, type ActualStop, type ActualStops } from '../utils/actual'
 import { useNearStop } from '../composables/useNearStop'
 import { useNotificationStore } from '../stores/notification'
 import { useTripListStore } from '../stores/tripList'
@@ -351,6 +352,8 @@ import TodayTools from '../components/today/TodayTools.vue'
 import DayPicker from '../components/phone/DayPicker.vue'
 import TodayBento from '../components/today/TodayBento.vue'
 import AlertCard from '../components/alerts/AlertCard.vue'
+import ArriveLate from '../components/arrive/ArriveLate.vue'
+import { askArrival } from '../services/arrive'
 import ParkedCards from '../components/parked/ParkedCards.vue'
 import MeetCard from '../components/meet/MeetCard.vue'
 import SecretStrip from '../components/secret/SecretStrip.vue'
@@ -472,10 +475,13 @@ const record = (id: string, stop: Omit<ActualStop, 'at'> | null) => {
 const recOf = (e: Event) => { const r = e.id ? stops.value[e.id] : undefined; return recorded(r) ? r : null }
 const lateOf = (e: Event) => { const r = recOf(e), plan = r?.p || e.time; return r?.a && plan ? minutesLate(plan, r.a) : null }
 const arrive = (e: Event, a: string) => {
+  const again = !!recOf(e), before = sortedEvents.value.filter(x => x !== e && recOf(x)?.s === 'visited')
   record(e.id!, { s: 'visited', by: 'checkin', d: isoDate.value, p: recOf(e)?.p || e.time, t: e.title, c: e.category, a })
   // 祕密行動：到了就拆信封
   if (!demo.value || secret.kind === 'demo') void secretArrived(e.id!, dayIndex.value, now.value).catch(err => useNotificationStore().add(`祕密行動的信沒有打開：${(err as Error).message}`, 'error', 6000))
   if (!demo.value || secret.kind === 'demo') soloArrived({ id: e.id!, title: e.title, lat: e.lat, lng: e.lng }, dayIsoDate(store.startDate, dayIndex.value), now.value)
+  // 第一次到這座城市：問要不要拍一下。改時間不算
+  if (!again) void askArrival({ event: e, date: isoDate.value, time: a, text: arrivedText(a, e.time), demo: demo.value, before, undo: () => record(e.id!, null), still: () => !!recOf(e) })
 }
 const leave = (e: Event) => { const r = recOf(e); if (r) { const { at: _at, ...rest } = r; record(e.id!, { ...rest, l: hm(now.value) }) } }
 const actualOpen = ref(false)

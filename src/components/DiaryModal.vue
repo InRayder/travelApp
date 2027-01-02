@@ -31,6 +31,7 @@
                 <input type="file" accept="image/*" multiple class="hidden" data-test="diary-file" @change="onFiles" />
               </label>
             </div>
+            <p v-if="shots.length && newPhotos.length" class="mt-1.5 text-xs text-[#55504A]" data-test="diary-shots">抵達時拍的照片先放進來了，不要的按 ×。存了旅伴也看得到。</p>
             <p v-if="photoHint" class="mt-1.5 text-xs text-[#B4533A]">{{ photoHint }}</p>
           </section>
 
@@ -107,6 +108,7 @@ import { useTripStore } from '../stores/trip'
 import { useNotificationStore } from '../stores/notification'
 import { shrinkImageDataUrl } from '../utils/imageResize'
 import { diary, MAX_PHOTOS, MAX_TEXT, MOODS, myEntry, saveDiary, diaryName, storageReady, type DiaryPhoto, type Rating } from '../services/diary'
+import { diaryShots, doneDiary, photoOf, type Shot } from '../services/arrive'
 import { getCloudUser } from '../services/cloudSync'
 import { suggestDiary } from '../services/diaryAi'
 import { toAiError } from '../services/geminiClient'
@@ -144,10 +146,23 @@ watch(() => props.isOpen, open => {
   ratings.value = { ...(e?.ratings || {}) }
   keep.value = [...(e?.photos || [])]
   newPhotos.value = []
+  void bringShots()
   error.value = ''
   aiCtl?.abort()
   Object.assign(ai, { loading: false, drafts: [], error: '' })
 })
+
+// 抵達時拍的照片先放進來，不要的可以拿掉
+const shots = ref<Shot[]>([])
+async function bringShots() {
+  shots.value = []
+  const date = props.date, list = diaryShots(store.id, date).slice(0, MAX_PHOTOS - keep.value.length), side = diary.cloud ? 1600 : 800
+  const pics = await Promise.all(list.map(async s => { const p = await photoOf(s); return p && shrinkImageDataUrl(p, side, 0.82, 0) })).catch(() => [])
+  if (!props.isOpen || props.date !== date) return
+  const room = MAX_PHOTOS - shownPhotos.value.length
+  shots.value = list.filter((_, i) => pics[i]).slice(0, Math.max(0, room))
+  newPhotos.value.push(...pics.filter(Boolean).slice(0, Math.max(0, room)))
+}
 
 async function askAi() {
   aiCtl?.abort()
@@ -219,6 +234,7 @@ async function save() {
     const name = diary.cloud && user ? diaryName(user.uid, user.name) : '我'
     const add = diary.cloud && !storageReady() ? [] : newPhotos.value
     await withWait(add.length ? '正在上傳照片' : '正在儲存日記', () => saveDiary(props.date, { text: text.value, mood: mood.value, ratings: ratings.value, keep: keep.value, add }, name))
+    if (add.length || !newPhotos.value.length) void doneDiary(shots.value).catch(e => console.warn('[arrive]', e))
     notify.add('記下來了，明天見！', 'success')
     emit('saved')
     emit('close')

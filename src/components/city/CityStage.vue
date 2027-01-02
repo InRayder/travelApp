@@ -12,6 +12,7 @@
 
 <script setup lang="ts">
 import { onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { arrive } from '../../services/arrive'
 import type { Sky, Stage, Wx } from '../../city3d/stage'
 
 const props = withDefaults(defineProps<{ name: string; base?: string; country?: string; label?: string; wx: Wx; hour: number }>(), { base: '', country: 'jp', label: '' })
@@ -28,7 +29,7 @@ const stops: (() => void)[] = []
 let slow = 0, lite = false
 function loop(ms: number) {
   frame = requestAnimationFrame(loop)
-  if (!stage || !seen || document.hidden || (calm && !need) || (!drag && Math.abs(speed) < .0005 && ms - last < 30)) return
+  if (!stage || !seen || arrive.show || document.hidden || (calm && !need) || (!drag && Math.abs(speed) < .0005 && ms - last < 30)) return
   const gap = ms - last
   if (!drag && speed) {
     const n = Math.min(4, gap / 33)

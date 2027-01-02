@@ -1,7 +1,7 @@
 {
   "name": "travel-app",
   "private": true,
-  "version": "0.17.22",
+  "version": "0.17.23",
   "type": "module",
   "scripts": {
     "dev": "vite",
@@ -24,6 +24,7 @@
     "@fontsource/lxgw-marker-gothic": "^5.3.2",
     "@fontsource/lxgw-wenkai-tc": "^5.3.2",
     "@fontsource/noto-sans-kr": "^6.0.0",
+    "@fontsource/noto-serif-tc": "^6.0.2",
     "@fortawesome/fontawesome-svg-core": "^7.1.0",
     "@fortawesome/free-regular-svg-icons": "^7.1.0",
     "@fortawesome/free-solid-svg-icons": "^7.1.0",

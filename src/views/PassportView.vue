@@ -25,7 +25,7 @@
         <button v-for="t in TABS" :key="t.id" type="button" role="tab" :aria-selected="tab === t.id" class="flex-1 h-11 rounded-xl text-sm font-bold" :class="tab === t.id ? 'pp-dark' : ''" :data-test="`passport-tab-${t.id}`" @click="setTab(t.id)">{{ t.label }}</button>
       </div>
 
-      <CollectionBook v-if="tab === 'collect'" @open="openTrip($event)" />
+      <CollectionBook v-if="tab === 'collect'" :start="typeof route.query.card === 'string' ? route.query.card : ''" @open="openTrip($event)" />
       <StampBox v-else-if="tab === 'stamps'" />
       <template v-else>
 
