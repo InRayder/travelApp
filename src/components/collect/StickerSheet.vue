@@ -4,8 +4,9 @@
     <div v-if="card" class="fixed inset-0 flex items-end sm:items-center justify-center" :style="{ zIndex }" data-test="sticker-sheet" @keydown.esc="emit('close')">
       <div class="absolute inset-0 bg-black/40" @click="emit('close')"></div>
       <div ref="box" tabindex="-1" class="relative w-full sm:max-w-md max-h-[88dvh] overflow-y-auto bg-[#FDFCF6] text-[#33312D] rounded-t-3xl sm:rounded-3xl shadow-2xl px-5 pt-5 pb-[max(24px,env(safe-area-inset-bottom))] outline-none" role="dialog" aria-modal="true" :aria-label="card.title">
-        <button type="button" class="absolute right-3 top-3 w-11 h-11 rounded-full text-[#6E695F]" aria-label="關閉" @click="emit('close')"><font-awesome-icon icon="fa-solid fa-times" /></button>
-        <StickerArt :info="card.sticker || card.info" :off="!card.sticker" class="w-44 mx-auto" />
+        <button type="button" class="absolute right-3 top-3 z-10 w-11 h-11 rounded-full text-[#6E695F]" :class="{ 'bg-[#FDFCF6]': card.sticker && card.model }" aria-label="關閉" @click="emit('close')"><font-awesome-icon icon="fa-solid fa-times" /></button>
+        <CityModel v-if="card.sticker && card.model" :name="card.model" class="-mx-5 -mt-5 mb-4" />
+        <StickerArt :info="card.sticker || card.info" :off="!card.sticker" class="mx-auto" :class="card.sticker && card.model ? 'w-28' : 'w-44'" />
         <h3 class="mt-3 text-center text-xl font-black">{{ card.title }}</h3>
         <p class="mt-1 text-center text-sm text-[#5F5B52]" data-test="sticker-how"><b>完成條件：</b>{{ card.how }}</p>
         <p v-if="card.sticker" class="mt-3 text-center text-sm font-bold" data-test="sticker-got">
@@ -55,6 +56,7 @@ import { computed, nextTick, ref, watch } from 'vue'
 import { useDynamicZIndex } from '../../composables/useZIndex'
 import { STICKER_LEVELS, stickerLevel, type StickerInfo } from '../../utils/badge'
 import type { CollectedPlace, Sticker } from '../../utils/collection'
+import CityModel from '../city/CityModel.vue'
 import StickerArt from './StickerArt.vue'
 
 export interface StickerCard {
@@ -66,6 +68,8 @@ export interface StickerCard {
   /** 還沒拿到時的樣子 */
   info: StickerInfo
   sticker: Sticker | null
+  /** 有立體模型的城市，拿到貼紙才看得到 */
+  model?: string
   /** 同類型的全部貼紙 */
   all?: Sticker[]
   places?: CollectedPlace[]

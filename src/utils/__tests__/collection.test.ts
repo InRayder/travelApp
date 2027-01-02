@@ -161,10 +161,10 @@ describe('全部加起來', () => {
         const regions = { maps: REGIONS, airports: airports as Record<string, number[]> }
         const at = (n: string, la: number, ln: number, d = '2027-01-04') => ({ n, d, la, ln })
         const trip = (...places: TripFacts['places']): Record<string, TripFacts> => ({ t: { v: 1, title: '中部', start: '2027-01-04', end: '2027-01-06', places, moves: [], hits: {}, updatedAt: '' } })
-        const all = trip(at('駿府城', 34.98, 138.38), at('濱名湖', 34.72, 137.6, '2027-01-05'), at('全州韓屋村', 35.82, 127.15), at('太宰府', 33.52, 130.53), at('桃園機場第二航廈', 25.08, 121.23), at('巴黎郊外', 48.4, 2.7))
+        const all = trip(at('濱松城', 34.71, 137.72), at('濱名湖', 34.72, 137.6, '2027-01-05'), at('全州韓屋村', 35.82, 127.15), at('太宰府', 33.52, 130.53), at('桃園機場第二航廈', 25.08, 121.23), at('巴黎郊外', 48.4, 2.7))
         const c = buildCollection(all, { today: '2027-01-20', regions })
         expect(c.regions.map(r => [r.id, r.days])).toEqual([['region:jp:靜岡縣', 2], ['region:kr:全羅北道', 1]])
-        expect(c.regions[0].places.map(p => p.name)).toEqual(['駿府城', '濱名湖'])
+        expect(c.regions[0].places.map(p => p.name)).toEqual(['濱松城', '濱名湖'])
         expect(c.cities.map(x => x.name)).toEqual(['太宰府'])
         expect(c.countries.sort()).toEqual(['jp', 'kr'])
         expect(c.stickers.map(s => s.key)).toContain('region:jp:靜岡縣')
@@ -173,7 +173,7 @@ describe('全部加起來', () => {
         expect(buildCollection(all, { today: '2027-01-20' }).regions).toEqual([])
         expect([needsRegions(all), needsRegions(trip(at('太宰府', 33.52, 130.53)))]).toEqual([true, false])
         // 舊護照的足跡沒有名字：機場旁邊的不算
-        expect(buildCollection(trip(at('', 25.0777, 121.2328), at('', 34.98, 138.38)), { today: '2027-01-20', regions }).regions.map(r => r.name)).toEqual(['靜岡縣'])
+        expect(buildCollection(trip(at('', 25.0777, 121.2328), at('', 34.71, 137.72)), { today: '2027-01-20', regions }).regions.map(r => r.name)).toEqual(['靜岡縣'])
     })
     it('還沒出發的行程不算', () => {
         expect(buildCollection({ a: trip({}) }, { today: '2026-03-01' }).stickers).toEqual([])
