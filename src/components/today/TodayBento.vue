@@ -110,6 +110,7 @@ import { departureTime, directionsUrl, nowMinutes } from '../../utils/today'
 import { heroScene } from '../../utils/heroScene'
 import { skyOf } from '../../utils/navAvatar'
 import { hm, recorded, type ActualStops, type LiveNext } from '../../utils/actual'
+import { arrive as asking } from '../../services/arrive'
 import { getTransportIcon, legArrival, legTitle } from '../../utils/transportDisplay'
 import { getDayLight, lightHint } from '../../utils/sunTimes'
 import { openAiSnap, aiSnap } from '../../composables/useAiSnap'
@@ -213,8 +214,8 @@ const arrive = () => {
   arrivedId.value = e.id!
   emit('arrive', e, hm(props.now))
   jump()
-  // 先讓阿琵翻完一圈，再出來講結果
-  timers.push(setTimeout(() => { if (sheet.value === '' && arrivedRec.value) sheet.value = 'arrived' }, 900))
+  // 先讓阿琵翻完一圈，再出來講結果；第一次到的城市會問要不要拍，就不用再開這個
+  timers.push(setTimeout(() => { if (sheet.value === '' && arrivedRec.value && !asking.ask) sheet.value = 'arrived' }, 900))
 }
 const undo = () => { if (arrived.value) emit('undo', arrived.value); sheet.value = '' }
 // ---- 天氣 ----

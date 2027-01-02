@@ -22,6 +22,9 @@ export interface ActualStop {
     c?: Event['category']
     /** 行程上沒有、臨時多去的 */
     x?: boolean
+    /** 臨時多去的在哪裡（「拍一下」記的才有），城市貼紙用 */
+    la?: number
+    ln?: number
     /** 什麼時候改的（ISO），兩台裝置合併時新的贏 */
     at: string
 }
@@ -42,6 +45,11 @@ export const isHm = (t?: string): t is string => /^([01]\d|2[0-3]):[0-5]\d$/.tes
 export function minutesLate(plan: string, real: string): number {
     const n = parseTime(real) - parseTime(plan)
     return n < -720 ? n + 1440 : n > 720 ? n - 1440 : n
+}
+/** 「11:52 到，跟計畫一樣準」 */
+export function arrivedText(a: string, plan?: string): string {
+    const late = plan ? minutesLate(plan, a) : null
+    return `${a} 到${late === null ? '' : `，${late ? `比計畫${lateText(late)}` : '跟計畫一樣準'}`}`
 }
 /** 離開比到早（多半是上午下午選錯）。23:00 到、00:30 走這種跨過半夜的不算 */
 export const leftTooEarly = (r: Pick<ActualStop, 'a' | 'l'> | null | undefined): boolean => !!r?.a && !!r.l && minutesLate(r.a, r.l) < 0

@@ -130,7 +130,9 @@ import TripCompanions from './TripCompanions.vue'
 
 const SECTIONS = [{ id: 'kind', label: '地點' }, { id: 'food', label: '美食' }, { id: 'ach', label: '成就' }, { id: 'film', label: '海報' }, { id: 'city', label: '城市' }, { id: 'map', label: '地圖' }] as const
 const TEASE: StickerInfo[] = [{ id: 'ach:ferry', name: '', date: '' }, { id: 'food:ramen', name: '一蘭拉麵', date: '' }, { id: 'city:jp:福岡', name: '福岡', date: '' }]
-const section = ref<typeof SECTIONS[number]['id']>('kind')
+/** start：打開就先看這一張（抵達動畫的「看圖鑑」） */
+const props = defineProps<{ start?: string }>()
+const section = ref<typeof SECTIONS[number]['id']>(/^(city|region):/.test(props.start || '') ? 'city' : 'kind')
 
 // 背景的圖比較大，圖鑑先出來再載入
 const LookCard = defineAsyncComponent(() => import('../mascot/LookCard.vue'))
@@ -206,7 +208,8 @@ const tripInfo = computed(() => Object.fromEntries(Object.entries(sampleFacts.va
   cover: sample.value ? undefined : passportEntries.value[id]?.cover, who: f.with && WHO[f.with], open: !sample.value && list.trips.some(t => t.id === id),
 }])))
 
-const opened = ref('')
+const opened = ref(props.start || '')
+watch(() => props.start, id => { if (id) { section.value = 'city'; opened.value = id } })
 const card = computed((): StickerCard | null => {
   const id = opened.value, d = data.value
   const t = [...d.kinds, ...d.foods].find(x => x.id === id)

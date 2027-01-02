@@ -71,6 +71,8 @@ export interface FactsInput {
 
 const ISO = /^\d{4}-\d{2}-\d{2}$/
 const VISIT = new Set<Event['category'] | undefined>(['fun', 'food', 'shop'])
+/** 這一站算不算去了一個地方（拿得到城市貼紙的那種） */
+export const countsAsPlace = (e: Event) => e.category !== 'flight' && e.category !== 'transport' && !!shortName(e.title) && (VISIT.has(e.category) || !!kindOf(e))
 const SAKURA = /賞櫻|夜櫻|櫻花(?!蝦)|お花見|桜まつり|sakura|cherry blossom|벚꽃/i
 /** 看站名就知道的季節和節日 */
 const EVENTS: [AchievementId, RegExp][] = [
@@ -82,7 +84,7 @@ const EVENTS: [AchievementId, RegExp][] = [
 const r2 = (n: number) => Math.round(n * 100) / 100
 const clip = (s: string, n: number) => { const c = Array.from((s || '').trim()); return c.length > n ? c.slice(0, n - 1).join('') + '…' : c.join('') }
 /** 寫上貼紙的名字：括號裡的補充拿掉，「渡輪 → 唐戶市場」只留到的地方，「晚餐：牛腸鍋」只留吃的 */
-const shortName = (s: string) => clip(s.replace(/[（(].*?[）)]/g, '').replace(/^\s*(?:早餐|早午餐|午餐|晚餐|宵夜|下午茶)\s*[:：]\s*/, '').split(/→|➡️?|⇒/).pop()!.trim() || s, 40)
+export const shortName = (s: string) => clip(s.replace(/[（(].*?[）)]/g, '').replace(/^\s*(?:早餐|早午餐|午餐|晚餐|宵夜|下午茶)\s*[:：]\s*/, '').split(/→|➡️?|⇒/).pop()!.trim() || s, 40)
 
 /** 飛行距離；機場代號查不到就算 0 */
 export function flightKm(from: string | undefined, to: string | undefined, airports: AirportTable): number {
@@ -127,7 +129,7 @@ export function buildTripFacts(o: FactsInput): TripFacts | null {
             for (const [id, re] of EVENTS) if (re.test(e.title)) hit(id, d)
         }
         went.filter(e => e.category !== 'flight' && e.category !== 'transport').forEach(add)
-        extra.forEach(r => add({ title: r.t, category: r.c || 'fun' }))
+        extra.forEach(r => add({ title: r.t, category: r.c || 'fun', lat: r.la, lng: r.ln }))
 
         let rail = 0, fly = 0, walk = 0
         went.flatMap(e => e.transports || []).forEach(t => {

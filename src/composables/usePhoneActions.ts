@@ -5,9 +5,13 @@ import type { QuickAction, SwipeLeft } from '../utils/quickPrefs'
 import type { MenuItem } from '../data/menuItems'
 import { openLink, seenNew } from '../services/menu'
 import { ticketsOf } from '../services/tickets'
-import { parkSheet } from '../services/parked'
+import { askArrival, askHere, askStop } from '../services/arrive'
+import { parkSheet, whereNow } from '../services/parked'
+import { distanceKm } from '../services/tripCheck'
+import { arrivedText, hm } from '../utils/actual'
+import { countsAsPlace } from '../utils/collection'
 import { activeMeet, canMeet, openMeet } from '../services/meet'
-import { directionsUrl } from '../utils/today'
+import { dayIsoDate, directionsUrl } from '../utils/today'
 import { openAiSnap } from './useAiSnap'
 import { openLots } from './useLots'
 import { openTickets } from './useTickets'
@@ -37,11 +41,16 @@ export function usePhoneActions(openTrips: () => void) {
         openTickets(event)
     }
 
-    function arrive(event: Event, day: number) {
+    function arrive(event: Event, day: number, snap = false) {
         if (!event.id) return
+        const before = (store.days[day]?.events || []).filter(e => e !== event && trip.recOf(e)?.s === 'visited'), iso = dayIsoDate(store.startDate, day)
         const { time, undo } = trip.mark(event, day)
         buzz(15)
         phoneToast(`到${event.title}了${time ? `，${time}` : ''}${trip.demo.value ? '（範例，不會存）' : ''}`, undo)
+        // 今天到的才問要不要拍；補記以前的不問
+        if (!time) return
+        if (snap) return void askStop(event, iso, time, trip.demo.value)
+        void askArrival({ event, date: iso, time, text: arrivedText(time, event.time), demo: trip.demo.value, before, undo, still: () => !!trip.recOf(event) })
     }
 
     /** 票券：下一站、現在這站有票就直接出示，都沒有就挑一站 */
@@ -50,6 +59,22 @@ export function usePhoneActions(openTrips: () => void) {
         if (has) return openTickets(has)
         if (store.days.some(d => d.events.some(e => ticketsOf(e.id).length || e.transports?.some(t => t.passId)))) return openFind('ticket')
         phoneToast('還沒有放票券。在行程點開一站，按「票券」就能放')
+    }
+
+    /** 拍一下：在今天某一站旁邊就拍那一站，不然看現在在哪座城市 */
+    async function snap(day: number) {
+        phoneToast('看一下這裡是哪裡…')
+        const at = await whereNow(), iso = dayIsoDate(store.startDate, day), time = hm(new Date()), demo = trip.demo.value
+        const places = trip.todayEvents.value.filter(countsAsPlace)
+        const far = (e: Event) => (at && distanceKm(at, e)) ?? Infinity
+        const near = places.filter(e => far(e) <= .3).sort((a, b) => far(a) - far(b))[0]
+        phone.toast = null
+        if (near) return trip.recOf(near) ? askStop(near, iso, time, demo) : arrive(near, day, true)
+        if (at) { if (!await askHere(at, iso, time, demo)) phoneToast('這裡還認不出是哪座城市'); return }
+        // 抓不到位置：拍最後到的那一站
+        const last = places.filter(e => trip.recOf(e)?.s === 'visited').pop()
+        if (last) return askStop(last, iso, time, demo)
+        phoneToast('抓不到現在的位置。到手機設定允許定位，或先在今天頁按「到了」')
     }
 
     function run(a: QuickAction) {
@@ -71,6 +96,7 @@ export function usePhoneActions(openTrips: () => void) {
                 const event = next || (here ? null : current)
                 return event ? arrive(event, day) : phoneToast('今天的都記好了')
             }
+            case 'snap': if (during('拍一下')) void snap(day); return
             case 'ticket': return tickets()
             case 'nav': return next || current ? navigate((next || current)!) : openFind('nav')
             case 'find': return openFind()

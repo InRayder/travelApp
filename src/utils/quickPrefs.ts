@@ -16,6 +16,7 @@ export const QUICK_ACTIONS: QuickAction[] = [
   { id: 'receipt', label: '拍收據', icon: 'fa-solid fa-camera', ai: true },
   { id: 'expense', label: '記一筆', icon: 'fa-solid fa-calculator' },
   { id: 'arrive', label: '到了', icon: 'fa-solid fa-check' },
+  { id: 'snap', label: '拍一下', icon: 'fa-solid fa-mountain-sun' },
   { id: 'ticket', label: '出示票券', icon: 'fa-solid fa-qrcode' },
   { id: 'find', label: '找東西', icon: 'fa-solid fa-magnifying-glass' },
   { id: 'menu', label: '拍菜單', icon: 'fa-solid fa-language', ai: true },

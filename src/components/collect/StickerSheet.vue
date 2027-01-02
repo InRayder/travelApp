@@ -12,6 +12,10 @@
         <p v-if="card.sticker" class="mt-3 text-center text-sm font-bold" data-test="sticker-got">
           {{ dateText(card.sticker.date) }} 拿到<template v-if="card.sticker.tripTitle">・{{ card.sticker.tripTitle }}</template>
         </p>
+        <div v-if="town" class="mt-3 flex flex-col items-center">
+          <button type="button" class="h-12 px-6 rounded-2xl bg-[#E6B422] text-[#2E2C29] font-black" data-test="sticker-replay" @click="again"><font-awesome-icon icon="fa-solid fa-play" class="mr-2" />重播抵達動畫</button>
+          <button v-if="shot" type="button" class="h-11 px-3 text-sm text-[#6E695F]" data-test="sticker-photo-drop" @click="forget">{{ sure ? '再按一次，刪掉抵達的照片' : '刪掉抵達的照片' }}</button>
+        </div>
         <div v-if="card.goal" class="mt-4">
           <div class="flex justify-between text-sm"><span>{{ card.sticker ? '目前累計' : '進度' }}</span><b class="tabular-nums">{{ Math.floor(card.have || 0).toLocaleString() }}{{ card.sticker ? '' : ` / ${card.goal.toLocaleString()}` }} {{ card.unit }}</b></div>
           <div v-if="!card.sticker" class="mt-1.5 h-2.5 rounded-full bg-[#EDE6D3] overflow-hidden"><div class="h-full rounded-full bg-[#E6B422]" :style="{ width: `${Math.min(100, (card.have || 0) / card.goal * 100)}%` }"></div></div>
@@ -56,6 +60,9 @@ import { computed, nextTick, ref, watch } from 'vue'
 import { useDynamicZIndex } from '../../composables/useZIndex'
 import { STICKER_LEVELS, stickerLevel, type StickerInfo } from '../../utils/badge'
 import type { CollectedPlace, Sticker } from '../../utils/collection'
+import { deleteShot, replay, shotOf } from '../../services/arrive'
+import { unlock } from '../arrive/sound'
+import { townOf } from '../../utils/weatherTown'
 import CityModel from '../city/CityModel.vue'
 import StickerArt from './StickerArt.vue'
 
@@ -89,6 +96,14 @@ const next = computed(() => {
   const c = props.card, l = STICKER_LEVELS[level.value]
   return !c ? '' : !level.value ? '次數越多，外框越高級' : l ? `再 ${l.from - c.count} ${c.countUnit}換成${l.name}` : '已經是最高級'
 })
-watch(() => props.card?.id, async id => { limit.value = 9; if (id) { await nextTick(); box.value?.focus({ preventScroll: true }) } })
+watch(() => props.card?.id, async id => { limit.value = 9; sure.value = false; if (id) { await nextTick(); box.value?.focus({ preventScroll: true }) } })
+/** 去過的城市可以重播；縣市沒有牌子上的地形資料，先不放 */
+const town = computed(() => { const c = props.card, [type, country, name] = c?.sticker ? c.id.split(':') : []; return type === 'city' ? townOf({ name, country }) : null })
+const shot = computed(() => props.card && shotOf(props.card.id)), sure = ref(false)
+function again() { unlock(); if (town.value) void replay(town.value) }
+function forget() {
+  if (sure.value && props.card) void deleteShot(props.card.id)
+  sure.value = !sure.value
+}
 const dateText = (iso: string) => (iso ? `${Number(iso.slice(0, 4))}/${Number(iso.slice(5, 7))}/${Number(iso.slice(8, 10))}` : '')
 </script>

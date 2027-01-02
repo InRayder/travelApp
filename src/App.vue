@@ -64,6 +64,8 @@
       <MeetSheet />
       <LetterOver v-if="letterBox.queue.length" />
       <SoloOver v-else-if="soloBox.open" />
+      <ArriveSheet v-if="arrive.ask" />
+      <ArriveView v-if="arrive.show" />
       <LotSheet v-if="lotSheet.open || lotUsed" />
       <ShowCards />
       <OrderImportModal />
@@ -151,6 +153,9 @@ import InstallPrompt from './components/InstallPrompt.vue'
 // 開場影片只在第一次打開（或重看）時才下載
 /** 祕密行動的信：有信才下載 */
 const LetterOver = defineAsyncComponent(() => import('./components/secret/LetterOver.vue'))
+/** 到新地方拍一下、抵達動畫 */
+const ArriveSheet = defineAsyncComponent(() => import('./components/arrive/ArriveSheet.vue'))
+const ArriveView = defineAsyncComponent(() => import('./components/arrive/ArriveView.vue'))
 const SoloOver = defineAsyncComponent(() => import('./components/secret/solo/SoloOver.vue'))
 /** 按了才載入；用過就留著，關閉動畫才做得完 */
 const TripListImport = defineAsyncComponent(() => import('./components/plan/TripListImport.vue'))
@@ -244,6 +249,7 @@ import { startRefunds } from './services/refunds'
 import { startMyLists } from './services/myLists'
 import { startTickets } from './services/tickets'
 import { startParked } from './services/parked'
+import { arrive, startArrive } from './services/arrive'
 import { meetName, startMeet } from './services/meet'
 import { whenText } from './utils/meet'
 import { lotSheet } from './composables/useLots'
@@ -344,6 +350,7 @@ onMounted(() => {
   startMyLists()
   startTickets()
   startParked()
+  startArrive()
   startRates()
   startStamps()
   // 旅行護照：行程結束後自動整理一份到自己的護照
