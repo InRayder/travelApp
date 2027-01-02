@@ -57,13 +57,18 @@ export default defineConfig({
         // @google/genai 使 index 主 chunk 略超過預設 2MB 上限，故放寬快取限制
         maximumFileSizeToCacheInBytes: 3 * 1024 * 1024,
         // 讀 PDF 的套件很大又很少用，匯入訂單時才下載
-        globIgnores: ['**/vendor-pdf-*.js', 'isolation.html', 'isolation/**', 'assets/isolation-*.js'],
+        // 立體小城市也是打開天氣或圖鑑才下載，用過的留著（下面的 city3d）
+        globIgnores: ['**/vendor-pdf-*.js', '**/vendor-three-*.js', '**/city3d-*.js', 'isolation.html', 'isolation/**', 'assets/isolation-*.js'],
         // 登入代理（/__/auth）與 API 要真的連到伺服器，不能被離線快取的首頁攔下來
         navigateFallbackDenylist: [/^\/__\//, /^\/\.well-known\//, /^\/api\//, /^\/share-target/, /^\/isolation/],
         // 旅途提醒：收到推播時顯示通知、點通知打開 App（public/push-sw.js）；分享進 App（public/share-sw.js）
         importScripts: ['push-sw.js', 'share-sw.js'],
         // 圖卡字型分成上百個小檔，不預先下載；用過的留在裝置上，下次不用重抓
         runtimeCaching: [{
+          urlPattern: /\/assets\/(?:vendor-three|city3d)-[^/]+\.js$/,
+          handler: 'CacheFirst',
+          options: { cacheName: 'city3d', expiration: { maxEntries: 6 }, cacheableResponse: { statuses: [200] } }
+        }, {
           // 使用說明的配圖：打開那一項才下載，看過的離線也看得到；檔名不變，所以有網路時順便換新的
           urlPattern: /\/help\/[^/]+\.webp$/,
           handler: 'StaleWhileRevalidate',
@@ -142,7 +147,9 @@ export default defineConfig({
       output: {
         // 把大型第三方套件拆成獨立檔案：首頁可平行下載，且 App 更新時這些檔案不變、可沿用瀏覽器快取
         manualChunks(id) {
+          if (id.includes('/src/city3d/')) return 'city3d'
           if (!id.includes('node_modules')) return
+          if (id.includes('/node_modules/three/')) return 'vendor-three'
           if (id.includes('/@google/genai/')) return 'vendor-genai'
           if (id.includes('/pdfjs-dist/')) return 'vendor-pdf'
           if (id.includes('/@fortawesome/')) return 'vendor-icons'
