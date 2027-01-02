@@ -21,7 +21,7 @@ vi.mock('../weather', () => ({ fetchDayWeather: async () => ({ label: '陰', hou
 import { useNotificationStore } from '../../stores/notification'
 import { useTripStore } from '../../stores/trip'
 import type { Event } from '../../stores/types'
-import { firstTime, hourOf, regionLine, townId } from '../../utils/arrive'
+import { visitOf, hourOf, regionLine, townId } from '../../utils/arrive'
 import { townOf } from '../../utils/weatherTown'
 import { actual } from '../actual'
 import { arrive, askArrival, askHere, askStop, deleteMyShots, deleteShot, diaryShots, doneDiary, dropLate, dropTripShots, moveShots, photoOf, replay, saveShot, shotOf, showFor } from '../arrive'
@@ -43,11 +43,11 @@ beforeEach(() => {
 })
 
 describe('第一次到', () => {
-    it('別趟去過就不是；這趟前幾天來過還是可以拍', () => {
-        expect(firstTime([], '2027-01-05', 't1')).toBe('new')
-        expect(firstTime([{ date: '2027-01-05', tripId: 't1' }], '2027-01-05', 't1')).toBe('new')
-        expect(firstTime([{ date: '2027-01-04', tripId: 't1' }], '2027-01-05', 't1')).toBe('again')
-        expect(firstTime([{ date: '2025-01-04', tripId: 't0' }], '2027-01-05', 't1')).toBe('old')
+    it('別趟去過說「又來到」，這趟前幾天來過只說「到了」', () => {
+        expect(visitOf([], '2027-01-05', 't1')).toBe('new')
+        expect(visitOf([{ date: '2027-01-05', tripId: 't1' }], '2027-01-05', 't1')).toBe('new')
+        expect(visitOf([{ date: '2027-01-04', tripId: 't1' }], '2027-01-05', 't1')).toBe('again')
+        expect(visitOf([{ date: '2025-01-04', tripId: 't0' }], '2027-01-05', 't1')).toBe('back')
     })
     it('貼紙 id 和圖鑑一樣，縣市另外算', () => {
         expect(townId({ name: '由布院', country: 'jp' })).toBe(YUFUIN)
@@ -62,18 +62,29 @@ describe('第一次到', () => {
 describe('按了到了', () => {
     it('第一次到就問，也留著當天補拍；同一座城市不再問', async () => {
         await askArrival({ event: stop(), ...day })
-        expect(arrive.ask).toMatchObject({ stop: '金鱗湖', full: true, fresh: true, town: { name: '由布院' } })
+        expect(arrive.ask).toMatchObject({ stop: '金鱗湖', full: true, visit: 'new', town: { name: '由布院' } })
         expect(JSON.parse(localStorage.getItem('easy_trip_arrive_v1')!).late.town.name).toBe('由布院')
         arrive.ask = null
         await askArrival({ event: stop({ id: 'b', title: '湯之坪街道' }), ...day })
         expect(arrive.ask).toBeNull()
     })
-    it('機場、飯店、沒有座標的不問；去過的城市、按了復原也不問', async () => {
+    it('機場、飯店、沒有座標的不問；按了復原也不問', async () => {
         for (const e of [stop({ category: 'flight' }), stop({ category: 'transport' }), stop({ category: 'stay', title: '某某旅館' }), stop({ lat: undefined })]) await askArrival({ event: e, ...day })
         await askArrival({ event: stop(), ...day, still: () => false })
-        city.cities = [{ id: YUFUIN, places: [{ date: '2025-01-01', tripId: 'old' }], sticker: { date: '2025-01-01', tripId: 'old' } }]
-        await askArrival({ event: stop(), ...day })
         expect(arrive.ask).toBeNull()
+    })
+    it('不同趟再來同一座城市，一樣會問；就算上一趟拍過', async () => {
+        await askArrival({ event: stop(), ...day })
+        await shoot()
+        city.cities = [{ id: YUFUIN, places: [{ date: day.date, tripId: 't1' }], sticker: { date: day.date, tripId: 't1' } }]
+        useTripStore().id = 't2'
+        await askArrival({ event: stop({ id: 'z' }), ...day, date: '2027-06-01' })
+        expect(arrive.ask).toMatchObject({ full: true, visit: 'back' })
+        await shoot()
+        arrive.ask = null
+        await askArrival({ event: stop({ id: 'y' }), ...day, date: '2027-06-01' })
+        expect(arrive.ask).toBeNull()
+        expect(shotOf(YUFUIN)?.tripId).toBe('t2')
     })
     it('範例不留紀錄、不存照片，同一天第二站不問', async () => {
         await askArrival({ event: stop({ id: 'b' }), ...day, demo: true, before: [stop()] })

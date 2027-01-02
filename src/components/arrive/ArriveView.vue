@@ -76,7 +76,7 @@ const fontSize = computed(() => {
 })
 const hasModel = computed(() => !!cityModel(show.value.town.name))
 const when = computed(() => { const [, m, d] = show.value.date.split('-').map(Number), s = show.value; return s.date ? `${s.replay ? `${s.date.slice(0, 4)}/` : ''}${m}/${d}${s.time ? ` ${s.time}` : ''}` : '' })
-const headline = computed(() => { const s = show.value; return s.replay ? s.town.label : s.full ? `拿到${s.town.label}的貼紙${hasModel.value ? '和模型' : ''}` : `${when.value} 到${s.title}` })
+const headline = computed(() => { const s = show.value; return s.replay ? s.town.label : s.full && s.ask?.visit === 'back' ? `又來到${s.town.label}了` : s.full ? `拿到${s.town.label}的貼紙${hasModel.value ? '和模型' : ''}` : `${when.value} 到${s.title}` })
 const detail = computed(() => {
   const s = show.value
   if (s.demo) return '現在是範例，不會存起來'

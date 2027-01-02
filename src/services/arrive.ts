@@ -8,7 +8,7 @@ import { useNotificationStore } from '../stores/notification'
 import { useTripStore } from '../stores/trip'
 import type { Event } from '../stores/types'
 import { isQuotaError, openIdb } from '../utils/idb'
-import { firstTime, hourOf, noteLine, regionLine, townId } from '../utils/arrive'
+import { hourOf, noteLine, regionLine, townId, visitOf, type Visit } from '../utils/arrive'
 import { countsAsPlace, shortName } from '../utils/collection'
 import { localIsoDate } from '../utils/today'
 import { asWx, weatherTown, type Town } from '../utils/weatherTown'
@@ -46,8 +46,8 @@ export interface Ask {
     eventId?: string
     /** 完整版；不是就只浮出站名 */
     full: boolean
-    /** 第一次到這座城市 */
-    fresh: boolean
+    /** 第一次、又來了，還是這趟前幾天來過 */
+    visit: Visit
     /** 這趟是範例或預覽，不會存 */
     demo: boolean
     date: string
@@ -78,7 +78,7 @@ export interface Show {
     ask?: Ask
 }
 /** 今天還沒拍的城市 */
-interface Late { tripId: string; date: string; town: Town; stop: string; eventId?: string; fresh: boolean }
+interface Late { tripId: string; date: string; town: Town; stop: string; eventId?: string; visit: Visit }
 
 const KEY = 'easy_trip_arrive_v1'
 interface Kept { late: Late | null; /** 問過的城市：行程 id|城市 */ asked: string[] }
@@ -125,9 +125,9 @@ export const shotOf = (town: string) => arrive.shots.filter(s => s.full && s.tow
 /** 從這趟的紀錄和圖鑑，看這座城市要不要問 */
 function stateOf(town: Town, date: string, tripId: string, demo: boolean) {
     const id = townId(town), card = [...collection.value.cities, ...collection.value.regions].find(c => c.id === id)
-    const kind = demo ? 'new' : firstTime(card ? [...card.places, card.sticker] : [], date, tripId)
-    const shot = !demo && arrive.shots.some(s => s.full && s.town === id)
-    return { id, kind: shot ? 'old' as const : kind }
+    const visit: Visit = demo ? 'new' : visitOf(card ? [...card.places, card.sticker] : [], date, tripId)
+    const shot = !demo && arrive.shots.some(s => s.full && s.town === id && s.tripId === tripId)
+    return { id, visit, done: shot }
 }
 
 export interface Arrival {
@@ -143,45 +143,44 @@ export interface Arrival {
     /** 還算數嗎：問之前可能已經按了復原 */
     still?: () => boolean
 }
-/** 按了「到了」：第一次到這座城市就問要不要拍 */
+/** 按了「到了」：這趟第一次到這座城市就問要不要拍 */
 export async function askArrival(a: Arrival): Promise<void> {
     const e = a.event, tripId = useTripStore().id
     if (e.lat == null || e.lng == null || !countsAsPlace(e)) return
     const town = await weatherTown({ lat: e.lat, lng: e.lng })
     if (!town.label) return
-    const { id, kind } = stateOf(town, a.date, tripId, a.demo), key = `${tripId}|${id}`
-    if (kind === 'old') return
+    const { id, visit, done } = stateOf(town, a.date, tripId, a.demo), key = `${tripId}|${id}`
+    if (done) return
     if (a.demo) {
         for (const b of a.before || []) if (b.lat != null && b.lng != null && countsAsPlace(b) && townId(await weatherTown({ lat: b.lat, lng: b.lng })) === id) return
     } else if (arrive.asked.includes(key) && arrive.late?.eventId !== e.id) return
     if (arrive.ask || arrive.show || useTripStore().id !== tripId || a.still?.() === false) return
-    const fresh = kind === 'new'
     if (!a.demo) {
-        arrive.late = { tripId, date: a.date, town, stop: shortName(e.title), eventId: e.id, fresh }
+        arrive.late = { tripId, date: a.date, town, stop: shortName(e.title), eventId: e.id, visit }
         arrive.asked = [...arrive.asked.filter(k => k !== key), key]
         keep()
     }
-    arrive.ask = { town, stop: shortName(e.title), eventId: e.id, full: true, fresh, demo: a.demo, date: a.date, time: a.time, arrived: a.text, undo: a.undo, at: { lat: e.lat, lng: e.lng } }
+    arrive.ask = { town, stop: shortName(e.title), eventId: e.id, full: true, visit, demo: a.demo, date: a.date, time: a.time, arrived: a.text, undo: a.undo, at: { lat: e.lat, lng: e.lng } }
 }
 /** 自己按「拍一下」：這一站拍過完整版就播短的 */
 export async function askStop(e: Event, date: string, time: string, demo: boolean): Promise<void> {
     const at = e.lat != null && e.lng != null ? { lat: e.lat, lng: e.lng } : null
     const town = at ? await weatherTown(at) : null
-    const kind = town?.label && countsAsPlace(e) ? stateOf(town, date, useTripStore().id, demo).kind : 'old'
-    arrive.ask = { town: town || { name: '', label: '', base: '', country: '' }, stop: shortName(e.title), eventId: e.id, full: kind !== 'old', fresh: kind === 'new', demo, date, time, ...(at ? { at } : {}) }
+    const s = town?.label && countsAsPlace(e) ? stateOf(town, date, useTripStore().id, demo) : null
+    arrive.ask = { town: town || { name: '', label: '', base: '', country: '' }, stop: shortName(e.title), eventId: e.id, full: !!s && !s.done, visit: s?.visit || 'again', demo, date, time, ...(at ? { at } : {}) }
 }
 /** 不在行程裡的地方：看現在在哪座城市。找不到是哪裡回傳 false */
 export async function askHere(at: { lat: number; lng: number }, date: string, time: string, demo: boolean): Promise<boolean> {
     const town = await weatherTown(at)
     if (!town.label) return false
-    const { kind } = stateOf(town, date, useTripStore().id, demo), full = kind !== 'old'
-    arrive.ask = { town, stop: '', full, fresh: kind === 'new', demo, date, time, at, extra: full }
+    const { visit, done } = stateOf(town, date, useTripStore().id, demo), full = !done
+    arrive.ask = { town, stop: '', full, visit, demo, date, time, at, extra: full }
     return true
 }
 /** 今天頁的「還沒拍」 */
 export function askLate(time: string) {
     const l = arrive.late
-    if (l) arrive.ask = { town: l.town, stop: l.stop, eventId: l.eventId, full: true, fresh: l.fresh, demo: false, date: l.date, time }
+    if (l) arrive.ask = { town: l.town, stop: l.stop, eventId: l.eventId, full: true, visit: l.visit || 'new', demo: false, date: l.date, time }
 }
 export function dropLate() { arrive.late = null; keep() }
 

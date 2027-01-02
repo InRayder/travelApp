@@ -11,7 +11,7 @@
           <span class="block mt-0.5 text-sm text-[#55504A]">{{ ask.full ? '拍下眼前的風景，看看這是哪裡' : '拍下眼前的風景，浮出這裡的名字' }}</span>
         </div>
       </div>
-      <p v-if="ask.extra" class="mt-2 text-sm text-[#55504A]">行程上沒有這裡。拍了會記成今天「臨時多去」的地方，才拿得到貼紙。</p>
+      <p v-if="ask.extra" class="mt-2 text-sm text-[#55504A]">行程上沒有這裡。拍了會記成今天「臨時多去」的地方{{ ask.visit === 'new' ? '，才拿得到貼紙' : '' }}。</p>
       <p v-if="error" class="mt-3 text-sm font-bold text-[#B5473A]" role="alert">{{ error }}</p>
       <div class="mt-4 flex gap-2">
         <button type="button" class="h-14 px-5 rounded-2xl bg-[#F3ECDA] font-bold" data-test="arrive-no" @click="close">先不要</button>
@@ -38,7 +38,7 @@ import { phone } from '../../composables/usePhone'
 import { arrive, dropLate, saveShot, showFor } from '../../services/arrive'
 import { letterBox } from '../../services/secret'
 import { soloBox } from '../../services/solo'
-import { brightness, townId } from '../../utils/arrive'
+import { brightness, townId, visitText } from '../../utils/arrive'
 import { shrinkImageDataUrl } from '../../utils/imageResize'
 import StickerArt from '../collect/StickerArt.vue'
 import TodaySheet from '../today/TodaySheet.vue'
@@ -47,7 +47,7 @@ import { unlock } from './sound'
 
 const ask = computed(() => arrive.ask)
 const title = computed(() => { const a = ask.value; return !a ? '' : a.arrived ? `到${a.stop}了` : `拍${a.full ? a.town.label : a.stop || a.town.label}` })
-const lead = computed(() => { const a = ask.value; return !a ? '' : a.full ? a.fresh ? `第一次到${a.town.label}！` : `到${a.town.label}了！` : a.stop || a.town.label })
+const lead = computed(() => { const a = ask.value; return !a ? '' : a.full ? visitText(a.visit, a.town.label) : a.stop || a.town.label })
 const busy = ref(false), error = ref(''), ready = ref(false)
 // 剛按「到了」先讓阿琵跳完；祕密行動的信也先看
 const open = computed(() => !!ask.value && ready.value && !letterBox.queue.length && !soloBox.open && !arrive.show)

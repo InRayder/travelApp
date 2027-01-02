@@ -9,13 +9,16 @@ export const townId = (t: Pick<Town, 'name' | 'country'>) => `${LISTED.has(`${t.
 
 export interface Been { date: string; tripId: string }
 /**
- * 要不要播第一次到的動畫。
- * old：以前別趟就去過了。again：這趟前幾天來過，只是沒拍，還是可以播，但不說「第一次」
+ * 是第幾次來，決定怎麼說；每一趟第一次到都會問。
+ * new：第一次。back：別趟去過，這趟又來了。again：這趟前幾天來過，只是還沒拍
  */
-export function firstTime(places: Been[], date: string, tripId: string): 'new' | 'again' | 'old' {
+export type Visit = 'new' | 'back' | 'again'
+export function visitOf(places: Been[], date: string, tripId: string): Visit {
     const before = places.filter(p => p.date < date)
-    return before.some(p => p.tripId !== tripId) ? 'old' : before.length ? 'again' : 'new'
+    return before.some(p => p.tripId === tripId) ? 'again' : before.length ? 'back' : 'new'
 }
+
+export const visitText = (v: Visit, city: string) => v === 'new' ? `第一次到${city}！` : v === 'back' ? `又來到${city}了！` : `到${city}了！`
 
 /** 地名上面那一行：九州・沖繩、韓國 */
 export function regionLine(t: Town): string {
