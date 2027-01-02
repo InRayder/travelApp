@@ -11,6 +11,9 @@ export interface DayWeather {
     icon: string
     /** 逐 3 小時（6–21 點）；沒有逐時資料時是空陣列 */
     hours: HourWeather[]
+    /** 查的是哪裡、海拔幾公尺（天氣頁用來挑立體小城市） */
+    at?: { lat: number; lng: number }
+    elevation?: number
 }
 
 export interface HourWeather {
@@ -18,6 +21,7 @@ export interface HourWeather {
     temp: number
     rain: number | null
     icon: string
+    label: string
 }
 
 /** WMO 天氣代碼 → 中文與圖示 */
@@ -43,7 +47,7 @@ function parseHours(h: { time?: string[]; temperature_2m?: number[]; precipitati
             hour,
             temp: Math.round(h.temperature_2m[i]),
             rain: h.precipitation_probability?.[i] ?? null,
-            icon: describeWeather(Number(h.weather_code?.[i] ?? 3)).icon,
+            ...describeWeather(Number(h.weather_code?.[i] ?? 3)),
         })
     })
     return out
@@ -73,6 +77,8 @@ export async function fetchDayWeather(lat: number, lng: number, isoDate: string,
             rain: d.precipitation_probability_max?.[0] ?? null,
             ...describeWeather(code),
             hours: parseHours(data?.hourly),
+            at: { lat, lng },
+            elevation: Number(data.elevation) || 0,
         }
         cache.set(key, { at: Date.now(), value })
         return value
