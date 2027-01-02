@@ -1,7 +1,7 @@
 {
   "name": "travel-app",
   "private": true,
-  "version": "0.17.22",
+  "version": "0.17.23",
   "type": "module",
   "scripts": {
     "dev": "vite",
@@ -47,6 +47,7 @@
     "qrcode": "^1.5.4",
     "sass": "^1.94.2",
     "sortablejs": "^1.15.6",
+    "three": "^0.186.1",
     "vite-plugin-pwa": "^1.2.0",
     "vue": "^3.5.24",
     "vue-chartjs": "^5.3.3",

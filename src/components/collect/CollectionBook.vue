@@ -70,6 +70,7 @@
           <i v-if="isNew(c.sticker)" class="new">新</i>
           <StickerArt :info="c.sticker" />
           <b class="sr-only">{{ c.name }}</b><span>{{ COUNTRY_NAMES[c.country] || '' }}・待過 {{ c.days }} 天</span>
+          <span v-if="cityModel(c.name)" class="font-bold" data-test="city-has-model"><font-awesome-icon icon="fa-solid fa-cube" /> 有模型</span>
         </button>
       </div>
       <p v-else-if="!regions.length" class="rounded-[18px] pp-card px-5 py-8 text-center text-sm pp-muted">第一次去一座城市，就會拿到那座城市的貼紙。</p>
@@ -83,6 +84,16 @@
             <b class="sr-only">{{ c.name }}</b><span>{{ COUNTRY_NAMES[c.country] || '' }}・待過 {{ c.days }} 天</span>
           </button>
         </div>
+      </section>
+      <section data-test="city-models-left">
+        <h2 class="font-bold">還沒去的城市模型 <span class="font-normal text-sm pp-muted">{{ modelsGot }} / {{ modelsAll }}</span></h2>
+        <p class="text-sm pp-muted">去一次就拿到，點貼紙可以轉著看。</p>
+        <template v-for="g in modelsLeft" :key="g.region">
+          <h3 class="mt-4 mb-1 text-sm font-bold">{{ g.region }}</h3>
+          <div class="book four">
+            <button v-for="m in g.list" :key="m.id" type="button" class="cell" :aria-label="`${m.name}，還沒去過`" data-test="city-locked" @click="opened = m.id"><StickerArt :info="m" off /></button>
+          </div>
+        </template>
       </section>
     </template>
 
@@ -102,6 +113,7 @@ import { newGear, owned, points, wearing } from '../../services/wardrobe'
 import { defineAsyncComponent, computed, onBeforeUnmount, onMounted, ref, shallowRef, watch } from 'vue'
 import { ACHIEVEMENT_GROUPS } from '../../data/achievements'
 import { COUNTRY_NAMES } from '../../data/cities'
+import { CITY_MODELS, cityModel } from '../../data/cityModels'
 import { allFacts, collection, collectionState, exampleFacts, EXAMPLE_TODAY, fillPastTrips, finishedTrips, markStickersSeen, newStickers, pickSticker, regionData, setCompanion } from '../../services/collection'
 import { passportEntries } from '../../services/passport'
 import { loadStamps, stampBox } from '../../services/stampBox'
@@ -163,6 +175,13 @@ const lastCountry = computed(() => data.value.stickers.find(s => s.type === 'cit
 const close = computed(() => almost(data.value).slice(0, 2))
 const newestFirst = (l: CityCard[]) => [...l].sort((a, b) => b.sticker.date.localeCompare(a.sticker.date))
 const cities = computed(() => newestFirst(data.value.cities)), regions = computed(() => newestFirst(data.value.regions))
+/** 有模型、還沒去過的城市，照地區排 */
+const modelsLeft = computed(() => {
+  const been = new Set(data.value.cities.map(c => c.id))
+  return Object.entries(CITY_MODELS).map(([region, l]) => ({ region, list: Object.keys(l).map((name): StickerInfo => ({ id: `city:${region === '台灣' ? 'tw' : 'jp'}:${name}`, name, date: '' })).filter(m => !been.has(m.id)) })).filter(g => g.list.length)
+})
+const modelsAll = Object.values(CITY_MODELS).reduce((n, l) => n + Object.keys(l).length, 0)
+const modelsGot = computed(() => modelsAll - modelsLeft.value.reduce((n, g) => n + g.list.length, 0))
 const achGroups = computed(() => ACHIEVEMENT_GROUPS.filter(g => !('secret' in g) || data.value.secret).map(g => {
   const items = g.items.map(i => data.value.achievements.find(a => a.id === i.id)!)
   return { name: g.name, items, got: got(items) }
@@ -196,7 +215,9 @@ const card = computed((): StickerCard | null => {
     return { id, title: t.name, how: food ? `吃一次${t.name}就拿到，貼紙上會寫店名和日期` : `去一次${t.name}就拿到，貼紙上會寫你去的地方和日期`, info: blank(id), sticker: t.sticker, all: t.all, count: t.all.length, countUnit: food ? '家' : '個地方' }
   }
   const c = d.cities.find(x => x.id === id)
-  if (c) return { id, title: c.name, how: `第一次去${c.name}就拿到的城市貼紙`, info: c.sticker, sticker: c.sticker, places: c.places, count: c.days, countUnit: '天' }
+  if (c) return { id, title: c.name, how: `第一次去${c.name}就拿到的城市貼紙`, info: c.sticker, sticker: c.sticker, model: cityModel(c.name) && c.name, places: c.places, count: c.days, countUnit: '天' }
+  const m = modelsLeft.value.flatMap(g => g.list).find(x => x.id === id)
+  if (m) return { id, title: m.name, how: `去一次${m.name}，就拿到貼紙和立體模型（${cityModel(m.name)}）`, info: m, sticker: null, count: 0, countUnit: '天' }
   const r = d.regions.find(x => x.id === id)
   if (r) return { id, title: r.name, how: `去${r.name}裡沒有城市貼紙的地方就拿到`, info: r.sticker, sticker: r.sticker, places: r.places, count: r.days, countUnit: '天' }
   const a = d.achievements.find(x => `ach:${x.id}` === id)
