@@ -14,7 +14,7 @@
           <span v-if="heroNote" class="max-w-full truncate" data-test="today-hero-note">{{ heroNote }}</span>
           <span class="mt-1 px-2.5 py-0.5 rounded-xl bg-[#FFFDF6] text-[#20303A] text-[15px] font-black tabular-nums" data-test="today-leave">{{ heroChip }}</span>
           <button v-for="e in withTickets" :key="e.id" type="button" class="mt-1.5 h-11 max-w-[70%] px-3.5 rounded-2xl bg-[#2E2C29] text-[#FFFDF6] text-[15px] font-black flex items-center gap-2 pointer-events-auto" data-test="today-ticket" @click="openTickets(e)">
-            <font-awesome-icon icon="fa-solid fa-qrcode" class="text-[#F3D06B]" /><span class="truncate">{{ e === next ? '出示票券' : `${e.title}的票` }}</span>
+            <font-awesome-icon icon="fa-solid fa-qrcode" class="text-[#F3D06B]" /><span class="truncate">{{ e === next ? showText(e) : `${e.title}的${isBoarding(e) ? '登機證' : '票'}` }}</span>
           </button>
           <button v-if="nowNext.here && nowNext.current && canCheckIn" type="button" class="mt-1.5 h-9 max-w-[70%] px-3 rounded-xl border-2 border-[#20303A]/70 bg-[#FFFDF6]/85 text-[#20303A] text-[13px] font-bold truncate pointer-events-auto" data-test="today-left" @click="emit('leave', nowNext.current)">離開{{ nowNext.current.title }}了</button>
         </template>
@@ -22,7 +22,7 @@
           <span>{{ nowNext.current ? nowNext.here ? `${nowNext.here.a || ''} 到，今天最後一站` : '現在，今天最後一站' : day.events.length ? '今天的行程都走完了' : '今天沒有排行程' }}</span>
           <h2 class="max-w-full text-[22px] lg:text-[26px] leading-tight font-black line-clamp-2">{{ nowNext.current ? nowNext.current.title : tomorrowFirst ? `明天 ${tomorrowFirst.time}：${tomorrowFirst.title}` : '好好休息' }}</h2>
           <button v-for="e in withTickets" :key="e.id" type="button" class="mt-1.5 h-11 px-3.5 rounded-2xl bg-[#2E2C29] text-[#FFFDF6] text-[15px] font-black flex items-center gap-2 pointer-events-auto" data-test="today-ticket" @click="openTickets(e)">
-            <font-awesome-icon icon="fa-solid fa-qrcode" class="text-[#F3D06B]" />出示票券
+            <font-awesome-icon icon="fa-solid fa-qrcode" class="text-[#F3D06B]" />{{ showText(e) }}
           </button>
         </template>
       </div>
@@ -113,7 +113,7 @@ import { hm, recorded, type ActualStops, type LiveNext } from '../../utils/actua
 import { getTransportIcon, legArrival, legTitle } from '../../utils/transportDisplay'
 import { getDayLight, lightHint } from '../../utils/sunTimes'
 import { openAiSnap, aiSnap } from '../../composables/useAiSnap'
-import { openTickets } from '../../composables/useTickets'
+import { isBoarding, openTickets } from '../../composables/useTickets'
 import { ticketsOf } from '../../services/tickets'
 import { useAiAvailable } from '../../composables/useAiAvailable'
 import { useJournalStatus } from '../../composables/useJournalStatus'
@@ -186,6 +186,7 @@ const jump = () => {
 onBeforeUnmount(() => timers.forEach(clearTimeout))
 const next = computed(() => props.nowNext.next)
 /** 放了票的下一站和現在這站：按了「到了」之後，還在門口的那一站也要打得開 */
+const showText = (e: Event) => isBoarding(e) ? '出示登機證' : '出示票券'
 const withTickets = computed(() => [props.nowNext.next, props.nowNext.current].filter((e): e is Event => !!e && ticketsOf(e.id).length > 0))
 const heroNote = computed(() => {
   const t = next.value?.transports?.[0]

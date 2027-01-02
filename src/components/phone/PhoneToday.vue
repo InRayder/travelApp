@@ -35,7 +35,7 @@
             </div>
             <div class="grid grid-cols-3 gap-1.5">
               <button type="button" class="act" data-test="today-how" @click="openSheet('how', { day: dayIndex, event: e })"><font-awesome-icon icon="fa-solid fa-route" />怎麼去</button>
-              <button type="button" class="act" :class="ticketsOf(e.id).length ? 'is-dark' : ''" :aria-label="ticketLabel(e)" data-test="today-ticket" @click="openTickets(e)"><font-awesome-icon icon="fa-solid fa-qrcode" />{{ ticketsOf(e.id).length ? '票券' : '放票券' }}</button>
+              <button type="button" class="act" :class="ticketsOf(e.id).length ? 'is-dark' : ''" :aria-label="ticketLabel(e)" data-test="today-ticket" @click="openTickets(e)"><font-awesome-icon icon="fa-solid fa-qrcode" />{{ ticketShort(e) }}</button>
               <button type="button" class="act" data-test="today-expense" @click="pay(e)"><font-awesome-icon icon="fa-solid fa-calculator" />記帳</button>
             </div>
             <template v-if="canCheckIn && e.id">
@@ -75,7 +75,7 @@ import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useAiAvailable } from '../../composables/useAiAvailable'
 import { useOnScreen } from '../../composables/useOnScreen'
 import { buzz, openSheet, phoneToast } from '../../composables/usePhone'
-import { openTickets, ticketLabel } from '../../composables/useTickets'
+import { openTickets, ticketLabel, ticketShort } from '../../composables/useTickets'
 import { useHomeApei } from '../../composables/useHomeApei'
 import { ticketsOf } from '../../services/tickets'
 import type { DayWeather } from '../../services/weather'
